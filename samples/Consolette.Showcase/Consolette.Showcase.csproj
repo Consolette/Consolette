@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Consolette.Showcase</RootNamespace>
+    <AssemblyName>Consolette.Showcase</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Consolette</RootNamespace>
+    <AssemblyName>Consolette</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>Consolette</PackageId>
+    <Description>A fast, beautiful console UI library: tables, prompts, progress, live screens.</Description>
+  </PropertyGroup>
+
+</Project>

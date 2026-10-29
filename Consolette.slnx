@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Consolette.Showcase/Consolette.Showcase.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Consolette/Consolette.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Consolette.Showcase.Tests/Consolette.Showcase.Tests.csproj" />
+    <Project Path="tests/Consolette.Tests/Consolette.Tests.csproj" />
+  </Folder>
+</Solution>
