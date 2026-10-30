@@ -18,6 +18,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Build
-        run: dotnet build -c Release -warnaserror
+        run: dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true
       - name: Test
-        run: dotnet test -c Release --no-build --solution Consolette.slnx
+        run: dotnet test Consolette.slnx -c Release --no-build
