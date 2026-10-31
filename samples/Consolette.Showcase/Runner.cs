@@ -5,6 +5,6 @@ public static class Runner
 {
     public static void Run(string[] args)
     {
-        Console.WriteLine("Consolette showcase (placeholder). Batch 0 setup complete.");
+        Console.WriteLine("placeholder-v2 args=" + args.Length);
     }
 }
