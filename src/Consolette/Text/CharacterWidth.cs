@@ -106,9 +106,23 @@ public static class CharacterWidth
                 continue;
             }
 
-            // Any further non-zero-width rune extends the cluster (e.g. keycaps, tags).
-            runeCount++;
-            i++;
+            // Extenders (combining marks, VS, tags, keycap) join the cluster.
+            if (IsExtender(cp))
+            {
+                runeCount++;
+                i++;
+                continue;
+            }
+
+            // Two regional indicators form one flag cluster; a lone one stands alone.
+            if (IsRegional(cp) && runeCount == 1 && IsRegional(runes[0].Value))
+            {
+                runeCount++;
+                i++;
+                continue;
+            }
+
+            break; // next cluster starts here
         }
 
         if (emojiForced) baseWidth = Math.Max(baseWidth, 2);
@@ -118,6 +132,8 @@ public static class CharacterWidth
     private static bool IsZeroWidth(int cp)
     {
         if (cp is 0x00AD or 0x200B or 0x200E or 0x200F) return true;
+        // ZWJ and ZWNJ are Cf (Format) but must stay visible to cluster logic.
+        if (cp is 0x200D or 0x200C) return false;
         if (cp is >= 0xFE00 and <= 0xFE0F) return true;      // variation selectors
         if (cp is >= 0xFE20 and <= 0xFE2F) return true;      // combining half marks
         if (cp is >= 0xE0100 and <= 0xE01EF) return true;    // variation selectors supplement
@@ -131,6 +147,18 @@ public static class CharacterWidth
 
         return false;
     }
+
+    private static bool IsExtender(int cp)
+    {
+        if (IsZeroWidth(cp)) return true;
+        if (cp is >= 0xE0020 and <= 0xE007F) return true;   // variation selectors supplement
+        if (cp is >= 0x1F3FB and <= 0x1F3FF) return true;   // skin tone modifiers
+        if (cp is >= 0x1F1E6 and <= 0x1F1FF) return true;   // regional indicators
+        if (cp is 0x20E3 or 0x200D or 0x200C) return true;  // keycap, ZWJ, ZWNJ
+        return false;
+    }
+
+    private static bool IsRegional(int cp) => cp is >= 0x1F1E6 and <= 0x1F1FF;
 
     private static bool IsWide(int cp)
     {
