@@ -41,6 +41,7 @@ public static class Pages
     private static readonly List<ShowcasePage> _pages =
     [
         new TextAndLayoutPage(),
+        new TablePage(),
     ];
 
     public static IReadOnlyList<ShowcasePage> All => _pages;

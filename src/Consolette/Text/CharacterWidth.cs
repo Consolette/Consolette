@@ -45,6 +45,22 @@ public static class CharacterWidth
         (0x20000, 0x3FFFD), // CJK ext B..
     ];
 
+    /// <summary>Display width in terminal columns of a string, computed per grapheme cluster.</summary>
+    public static int Width(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        Rune[] runes = [.. text.EnumerateRunes()];
+        int total = 0;
+        int i = 0;
+        while (i < runes.Length)
+        {
+            total += ClusterWidth(runes.AsSpan(i), out int count);
+            i += count;
+        }
+
+        return total;
+    }
+
     /// <summary>Width of a single rune in terminal columns: 0, 1 or 2.</summary>
     public static int Width(Rune rune)
     {
