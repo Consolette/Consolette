@@ -43,6 +43,7 @@ public static class Pages
         new TextAndLayoutPage(),
         new TablePage(),
         new ChartsPage(),
+        new LiveDemoPage(),
     ];
 
     public static IReadOnlyList<ShowcasePage> All => _pages;

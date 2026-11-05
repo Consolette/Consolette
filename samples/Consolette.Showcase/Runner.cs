@@ -54,6 +54,12 @@ public static class Runner
             return 2;
         }
 
+        // Special case: live-demo runs asynchronously
+        if (page is LiveDemoPage liveDemo)
+        {
+            return RunLiveDemo(liveDemo);
+        }
+
         RenderToConsole(page);
         return 0;
     }
@@ -102,6 +108,21 @@ public static class Runner
                 Console.Out.WriteLine(trimmed);
             }
         }
+    }
+
+    private static int RunLiveDemo(LiveDemoPage page)
+    {
+        // For now, just run the live demo with a 5-second timeout
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Console.CancelKeyPress += (s, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+
+        var output = new StreamTerminalOutput(Console.OpenStandardOutput());
+        page.RunLiveDemoAsync(output, cts.Token).GetAwaiter().GetResult();
+        return 0;
     }
 
     private static int RunInteractive()
