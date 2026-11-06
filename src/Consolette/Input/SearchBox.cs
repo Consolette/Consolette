@@ -1,0 +1,158 @@
+using Consolette.Rendering;
+using Consolette.Style;
+using Consolette.Theming;
+
+namespace Consolette.Input;
+
+/// <summary>
+/// A search box with filtering and result highlighting.
+/// </summary>
+public sealed class SearchBox<T> where T : notnull
+{
+    private readonly TextBox _searchBox;
+    private readonly List<T> _allItems = new();
+    private readonly List<T> _filteredItems = new();
+    private Func<T, string>? _searchTextSelector;
+    private Action<List<T>>? _onFilterChanged;
+    private int _selectedIndex = -1;
+    private string _label = "Search";
+    private bool _focused;
+
+    public IReadOnlyList<T> FilteredItems => _filteredItems;
+    public int SelectedIndex => _selectedIndex;
+    public bool IsFocused => _focused;
+    public string SearchText => _searchBox.Text;
+
+    public SearchBox(IInputReader reader)
+    {
+        _searchBox = new TextBox(reader)
+            .WithPlaceholder("Type to search...")
+            .WithLabel("");
+    }
+
+    public SearchBox<T> WithLabel(string label)
+    {
+        _label = label;
+        return this;
+    }
+
+    public SearchBox<T> WithSearchTextSelector(Func<T, string> selector)
+    {
+        _searchTextSelector = selector;
+        return this;
+    }
+
+    public SearchBox<T> WithItems(IEnumerable<T> items)
+    {
+        _allItems.AddRange(items);
+        _filteredItems.AddRange(_allItems);
+        if (_filteredItems.Count > 0)
+        {
+            _selectedIndex = 0;
+        }
+        return this;
+    }
+
+    public SearchBox<T> OnFilterChanged(Action<List<T>> callback)
+    {
+        _onFilterChanged = callback;
+        return this;
+    }
+
+    public void Focus()
+    {
+        _focused = true;
+        _searchBox.Focus();
+    }
+
+    public void Blur()
+    {
+        _focused = false;
+        _searchBox.Blur();
+    }
+
+    public void HandleKey(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.DownArrow && _selectedIndex < _filteredItems.Count - 1)
+        {
+            _selectedIndex++;
+        }
+        else if (key.Key == ConsoleKey.UpArrow && _selectedIndex > 0)
+        {
+            _selectedIndex--;
+        }
+        else
+        {
+            _searchBox.HandleKey(key);
+            Filter();
+        }
+    }
+
+    private void Filter()
+    {
+        string query = SearchText.Trim().ToLowerInvariant();
+        
+        if (string.IsNullOrEmpty(query))
+        {
+            _filteredItems.Clear();
+            _filteredItems.AddRange(_allItems);
+        }
+        else if (_searchTextSelector is not null)
+        {
+            _filteredItems.Clear();
+            foreach (T item in _allItems)
+            {
+                string searchText = _searchTextSelector(item);
+                if (searchText.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    _filteredItems.Add(item);
+                }
+            }
+        }
+
+        _selectedIndex = _filteredItems.Count > 0 ? 0 : -1;
+        _onFilterChanged?.Invoke(_filteredItems);
+    }
+
+    public void Render(ScreenBuffer buffer, int x, int y, int width)
+    {
+        int currentY = y;
+        if (!string.IsNullOrEmpty(_label))
+        {
+            buffer.WriteText(x, currentY, _label, ThemeManager.Current.MutedStyle);
+            currentY++;
+        }
+
+        _searchBox.Render(buffer, x, currentY, width);
+        currentY++;
+
+        // Render filtered results
+        int maxResults = Math.Min(5, _filteredItems.Count);
+        for (int i = 0; i < maxResults; i++)
+        {
+            int itemIndex = i;
+            if (itemIndex >= _filteredItems.Count)
+            {
+                break;
+            }
+
+            T item = _filteredItems[itemIndex];
+            string itemText = item?.ToString() ?? "(null)";
+            
+            int availableWidth = Math.Max(0, width - 4);
+            if (itemText.Length > availableWidth)
+            {
+                itemText = itemText.Substring(0, availableWidth);
+            }
+
+            bool isSelected = itemIndex == _selectedIndex;
+            string prefix = isSelected ? "▶ " : "  ";
+            UiStyle style = isSelected 
+                ? UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true)
+                : UiStyle.Plain;
+            
+            buffer.WriteText(x, currentY, prefix + itemText, style);
+            currentY++;
+        }
+    }
+}

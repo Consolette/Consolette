@@ -1,0 +1,159 @@
+using Consolette.Rendering;
+using Consolette.Style;
+using Consolette.Theming;
+
+namespace Consolette.Input;
+
+/// <summary>
+/// A single-select list with keyboard navigation and scrolling.
+/// </summary>
+public sealed class Select<T> where T : notnull
+{
+    private readonly IInputReader _reader;
+    private readonly List<T> _items = new();
+    private int _selectedIndex = -1;
+    private int _scrollOffset;
+    private string _label = string.Empty;
+    private int _maxVisibleItems = 10;
+    private UiStyle _itemStyle = UiStyle.Plain;
+    private UiStyle _selectedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true);
+    private bool _focused;
+
+    public T? SelectedItem => _selectedIndex >= 0 && _selectedIndex < _items.Count ? _items[_selectedIndex] : default;
+    public int SelectedIndex => _selectedIndex;
+    public bool IsFocused => _focused;
+    public string Label { get => _label; set => _label = value ?? string.Empty; }
+    public int MaxVisibleItems { get => _maxVisibleItems; set => _maxVisibleItems = Math.Max(1, value); }
+
+    public Select(IInputReader reader)
+    {
+        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+    }
+
+    public Select<T> AddItems(IEnumerable<T> items)
+    {
+        _items.AddRange(items);
+        if (_items.Count > 0 && _selectedIndex < 0)
+        {
+            _selectedIndex = 0;
+        }
+        return this;
+    }
+
+    public Select<T> WithLabel(string label)
+    {
+        Label = label;
+        return this;
+    }
+
+    public Select<T> WithMaxVisibleItems(int maxVisibleItems)
+    {
+        MaxVisibleItems = maxVisibleItems;
+        return this;
+    }
+
+    public Select<T> WithItemStyle(UiStyle style)
+    {
+        _itemStyle = style;
+        return this;
+    }
+
+    public Select<T> WithSelectedStyle(UiStyle style)
+    {
+        _selectedStyle = style;
+        return this;
+    }
+
+    public void Focus()
+    {
+        _focused = true;
+    }
+
+    public void Blur()
+    {
+        _focused = false;
+    }
+
+    public void HandleKey(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.UpArrow)
+        {
+            MoveUp();
+        }
+        else if (key.Key == ConsoleKey.DownArrow)
+        {
+            MoveDown();
+        }
+        else if (key.Key == ConsoleKey.Enter)
+        {
+            // Selection complete
+        }
+    }
+
+    private void MoveUp()
+    {
+        if (_selectedIndex > 0)
+        {
+            _selectedIndex--;
+            EnsureVisible();
+        }
+    }
+
+    private void MoveDown()
+    {
+        if (_selectedIndex < _items.Count - 1)
+        {
+            _selectedIndex++;
+            EnsureVisible();
+        }
+    }
+
+    private void EnsureVisible()
+    {
+        if (_selectedIndex < _scrollOffset)
+        {
+            _scrollOffset = _selectedIndex;
+        }
+        else if (_selectedIndex >= _scrollOffset + MaxVisibleItems)
+        {
+            _scrollOffset = _selectedIndex - MaxVisibleItems + 1;
+        }
+    }
+
+    public void Render(ScreenBuffer buffer, int x, int y, int width)
+    {
+        int currentY = y;
+        if (!string.IsNullOrEmpty(Label))
+        {
+            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
+            currentY++;
+        }
+
+        int visibleCount = Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
+        for (int i = 0; i < visibleCount; i++)
+        {
+            int itemIndex = _scrollOffset + i;
+            if (itemIndex >= _items.Count)
+            {
+                break;
+            }
+
+            T item = _items[itemIndex];
+            string itemText = item?.ToString() ?? "(null)";
+            
+            // Truncate to width
+            int availableWidth = Math.Max(0, width - 4); // Leave space for bullet
+            if (itemText.Length > availableWidth)
+            {
+                itemText = itemText.Substring(0, availableWidth);
+            }
+
+            bool isSelected = itemIndex == _selectedIndex;
+            string prefix = isSelected ? "▶ " : "  ";
+            UiStyle style = isSelected ? _selectedStyle : _itemStyle;
+            
+            buffer.WriteText(x, currentY, prefix + itemText, style);
+            currentY++;
+        }
+    }
+}

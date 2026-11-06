@@ -1,0 +1,131 @@
+using Consolette.Rendering;
+using Consolette.Style;
+using Consolette.Theming;
+
+namespace Consolette.Input;
+
+/// <summary>
+/// A numeric input field that only accepts digits and handles numeric navigation.
+/// </summary>
+public sealed class NumberBox
+{
+    private readonly IInputReader _reader;
+    private long _value;
+    private long _min = long.MinValue;
+    private long _max = long.MaxValue;
+    private string _label = string.Empty;
+    private UiStyle _style = UiStyle.Plain;
+    private UiStyle _focusedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent);
+    private bool _focused;
+
+    public long Value => _value;
+    public bool IsFocused => _focused;
+    public long Min { get => _min; set => _min = value; }
+    public long Max { get => _max; set => _max = value; }
+    public string Label { get => _label; set => _label = value ?? string.Empty; }
+
+    public NumberBox(IInputReader reader)
+    {
+        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+    }
+
+    public NumberBox WithLabel(string label)
+    {
+        Label = label;
+        return this;
+    }
+
+    public NumberBox WithMin(long min)
+    {
+        Min = min;
+        return this;
+    }
+
+    public NumberBox WithMax(long max)
+    {
+        Max = max;
+        return this;
+    }
+
+    public NumberBox WithStyle(UiStyle style)
+    {
+        _style = style;
+        return this;
+    }
+
+    public NumberBox WithFocusedStyle(UiStyle style)
+    {
+        _focusedStyle = style;
+        return this;
+    }
+
+    public void Focus()
+    {
+        _focused = true;
+    }
+
+    public void Blur()
+    {
+        _focused = false;
+    }
+
+    public void HandleKey(ConsoleKeyInfo key)
+    {
+        if (key.KeyChar >= '0' && key.KeyChar <= '9')
+        {
+            // Simplified: just append digits
+            string currentText = _value.ToString();
+            if (currentText.Length < 18) // Prevent overflow
+            {
+                _value = _value * 10 + (key.KeyChar - '0');
+                _value = Math.Clamp(_value, Min, Max);
+            }
+        }
+        else if (key.Key == ConsoleKey.UpArrow)
+        {
+            Increment();
+        }
+        else if (key.Key == ConsoleKey.DownArrow)
+        {
+            Decrement();
+        }
+    }
+
+    public void Increment()
+    {
+        if (_value < Max)
+        {
+            _value = Math.Min(_value + 1, Max);
+        }
+    }
+
+    public void Decrement()
+    {
+        if (_value > Min)
+        {
+            _value = Math.Max(_value - 1, Min);
+        }
+    }
+
+    public void Render(ScreenBuffer buffer, int x, int y, int width)
+    {
+        int currentY = y;
+        if (!string.IsNullOrEmpty(Label))
+        {
+            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
+            currentY++;
+        }
+
+        UiStyle fieldStyle = _focused ? _focusedStyle : _style;
+        string valueText = _value.ToString();
+        
+        // Truncate to width
+        int availableWidth = Math.Max(0, width - 2);
+        if (valueText.Length > availableWidth)
+        {
+            valueText = valueText.Substring(0, availableWidth);
+        }
+
+        buffer.WriteText(x, currentY, valueText, fieldStyle);
+    }
+}
