@@ -44,6 +44,8 @@ public static class Pages
         new TablePage(),
         new ChartsPage(),
         new LiveDemoPage(),
+        new InputPage(),
+        new ProgressPage(),
     ];
 
     public static IReadOnlyList<ShowcasePage> All => _pages;
