@@ -112,16 +112,22 @@ public static class Runner
 
     private static int RunLiveDemo(LiveDemoPage page)
     {
-        // For now, just run the live demo with a 5-second timeout
+        // The terminal session owns the cursor, colors and input mode; disposing
+        // it (even on Ctrl+C or an exception) restores everything.
+        using var session = TerminalSession.Begin();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        Console.CancelKeyPress += (s, e) =>
-        {
-            e.Cancel = true;
-            cts.Cancel();
-        };
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, session.CtrlC);
 
         var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        page.RunLiveDemoAsync(output, cts.Token).GetAwaiter().GetResult();
+        try
+        {
+            page.RunLiveDemoAsync(output, linked.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            // Ctrl+C or timeout: expected.
+        }
+
         return 0;
     }
 
@@ -129,6 +135,7 @@ public static class Runner
     {
         // Interactive full-screen mode arrives with the live engine (batch 6).
         // Until then, show the menu as plain text so the command works.
+        using var session = TerminalSession.Begin();
         Console.WriteLine("Consolette showcase — interactive mode arrives with batch 6 (live engine).");
         Console.WriteLine("Pages:");
         ListPages();

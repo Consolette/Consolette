@@ -26,37 +26,48 @@ public sealed class LiveDemoPage : ShowcasePage
 
     /// <summary>
     /// Runs the live demo (called by the runner, not by Render).
+    /// The live region is always stopped and disposed — even when the caller
+    /// throws or cancels — so the terminal is left in a clean state.
     /// </summary>
     public async Task RunLiveDemoAsync(ITerminalOutput output, CancellationToken cancellationToken = default)
     {
         _region = new Live.LiveRegion(output, column: 0, row: 5, width: 80);
-        _region.Start(async context =>
-        {
-            // Simulate work: render a counter and a progress bar
-            context.Buffer.Clear();
-            context.Buffer.WriteText(0, 0, $"Counter: {_counter++}", ThemeManager.Current.AccentStyle.WithBold());
-            
-            // Progress bar
-            int progress = _counter % 80;
-            string bar = new string('█', progress) + new string('░', 80 - progress);
-            context.Buffer.WriteText(0, 2, bar, Consolette.Style.UiStyle.Plain.WithForeground(ThemeManager.Current.Success));
-            
-            context.Buffer.WriteText(0, 4, "Press Ctrl+C to exit", ThemeManager.Current.MutedStyle);
-            
-            await Task.Delay(100, cancellationToken);
-        }, minHeight: 6);
-
-        // Wait for cancellation
         try
         {
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected
-        }
+            _region.Start(async context =>
+            {
+                // Simulate work: render a counter and a progress bar
+                context.Buffer.Clear();
+                context.Buffer.WriteText(0, 0, $"Counter: {_counter++}", ThemeManager.Current.AccentStyle.WithBold());
 
-        await _region.StopAsync();
-        _region.Dispose();
+                // Progress bar
+                int progress = _counter % 80;
+                string bar = new string('█', progress) + new string('░', 80 - progress);
+                context.Buffer.WriteText(0, 2, bar, Consolette.Style.UiStyle.Plain.WithForeground(ThemeManager.Current.Success));
+
+                context.Buffer.WriteText(0, 4, "Press Ctrl+C to exit", ThemeManager.Current.MutedStyle);
+
+                await Task.Delay(100, cancellationToken);
+            }, minHeight: 6);
+
+            // Wait for cancellation
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected
+            }
+        }
+        finally
+        {
+            if (_region is not null)
+            {
+                await _region.StopAsync();
+                _region.Dispose();
+                _region = null;
+            }
+        }
     }
 }
