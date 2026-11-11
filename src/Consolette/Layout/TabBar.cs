@@ -81,6 +81,9 @@ public sealed class TabBar
         }
 
         // Draw bottom border
-        buffer.WriteText(x, y + 1, new string('─', width), _borderStyle);
+        if (width > 0)
+        {
+            buffer.WriteText(x, y + 1, new string('─', width), _borderStyle);
+        }
     }
 }

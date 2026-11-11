@@ -1,4 +1,5 @@
 using Consolette.Rendering;
+using Consolette.Layout;
 using Consolette.Style;
 using Consolette.Theming;
 
@@ -7,7 +8,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A single-select list with keyboard navigation and scrolling.
 /// </summary>
-public sealed class Select<T> where T : notnull
+public sealed class Select<T> : IFormInput where T : notnull
 {
     private readonly IInputReader _reader;
     private readonly List<T> _items = new();

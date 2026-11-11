@@ -97,12 +97,14 @@ public sealed class SearchBox<T> where T : notnull
             _filteredItems.Clear();
             _filteredItems.AddRange(_allItems);
         }
-        else if (_searchTextSelector is not null)
+        else
         {
             _filteredItems.Clear();
             foreach (T item in _allItems)
             {
-                string searchText = _searchTextSelector(item);
+                string searchText = _searchTextSelector is not null
+                    ? _searchTextSelector(item)
+                    : item.ToString() ?? string.Empty;
                 if (searchText.Contains(query, StringComparison.OrdinalIgnoreCase))
                 {
                     _filteredItems.Add(item);

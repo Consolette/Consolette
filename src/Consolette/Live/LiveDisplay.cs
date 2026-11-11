@@ -134,7 +134,14 @@ public sealed class LiveDisplay : IDisposable
         _disposed = true;
         _cts.Cancel();
         _cts.Dispose();
-        _renderLoop?.GetAwaiter().GetResult();
+        try
+        {
+            _renderLoop?.GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when disposing while the render loop is running
+        }
     }
 }
 

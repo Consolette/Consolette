@@ -1,4 +1,5 @@
 using Consolette.Rendering;
+using Consolette.Layout;
 using Consolette.Style;
 using Consolette.Theming;
 
@@ -7,7 +8,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A multi-select list with checkbox toggles and keyboard navigation.
 /// </summary>
-public sealed class MultiSelect<T> where T : notnull
+public sealed class MultiSelect<T> : IFormInput where T : notnull
 {
     private readonly IInputReader _reader;
     private readonly List<T> _items = new();

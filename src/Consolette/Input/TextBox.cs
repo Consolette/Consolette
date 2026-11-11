@@ -1,4 +1,5 @@
 using System.Text;
+using Consolette.Layout;
 using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Text;
@@ -9,7 +10,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A single-line text input field with cursor, placeholder, and validation.
 /// </summary>
-public sealed class TextBox
+public sealed class TextBox : IFormInput
 {
     private readonly StringBuilder _text = new();
     private readonly IInputReader _reader;
@@ -205,12 +206,15 @@ public sealed class TextBox
         UiStyle displayStyle = _text.Length == 0 ? ThemeManager.Current.MutedStyle : fieldStyle;
 
         // Truncate to width
-        int availableWidth = Math.Max(0, width - 2); // Leave space for border
+        int availableWidth = Math.Max(1, width - 2); // Leave space for border
         var clipped = StyledText.Wrap(displayText, availableWidth);
-        buffer.WriteText(x, currentY, clipped[0], displayStyle);
+        if (clipped.Count > 0)
+        {
+            buffer.WriteText(x, currentY, clipped[0], displayStyle);
+        }
 
         // Cursor
-        if (_focused && _cursorPosition < availableWidth)
+        if (_focused && _cursorPosition < availableWidth && clipped.Count > 0)
         {
             // Move cursor to position (simplified: just draw a block at cursor position)
             int cursorX = x + _cursorPosition;

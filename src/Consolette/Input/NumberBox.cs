@@ -1,4 +1,5 @@
 using Consolette.Rendering;
+using Consolette.Layout;
 using Consolette.Style;
 using Consolette.Theming;
 
@@ -7,7 +8,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A numeric input field that only accepts digits and handles numeric navigation.
 /// </summary>
-public sealed class NumberBox
+public sealed class NumberBox : IFormInput
 {
     private readonly IInputReader _reader;
     private long _value;

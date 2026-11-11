@@ -1,4 +1,5 @@
 using System.Text;
+using Consolette.Layout;
 using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Text;
@@ -9,7 +10,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A password input field that masks characters.
 /// </summary>
-public sealed class PasswordBox
+public sealed class PasswordBox : IFormInput
 {
     private readonly StringBuilder _text = new();
     private readonly IInputReader _reader;

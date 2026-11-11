@@ -17,7 +17,10 @@ public sealed class TestInputReader : IInputReader
     {
         lock (_lock)
         {
-            _keys.Enqueue(new ConsoleKeyInfo(keyChar, key, false, false, modifiers != ConsoleModifiers.None));
+            bool shift = modifiers.HasFlag(ConsoleModifiers.Shift);
+            bool alt = modifiers.HasFlag(ConsoleModifiers.Alt);
+            bool control = modifiers.HasFlag(ConsoleModifiers.Control);
+            _keys.Enqueue(new ConsoleKeyInfo(keyChar, key, shift, alt, control));
         }
     }
 
@@ -116,6 +119,6 @@ public sealed class TestInputReader : IInputReader
         }
 
         key = default;
-        return !cancellationToken.IsCancellationRequested;
+        return false;
     }
 }

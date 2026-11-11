@@ -1,4 +1,5 @@
 using Consolette.Rendering;
+using Consolette.Layout;
 using Consolette.Style;
 using Consolette.Theming;
 
@@ -7,7 +8,7 @@ namespace Consolette.Input;
 /// <summary>
 /// A yes/no confirmation prompt.
 /// </summary>
-public sealed class Confirm
+public sealed class Confirm : IFormInput
 {
     private readonly IInputReader _reader;
     private bool? _result;
@@ -40,6 +41,16 @@ public sealed class Confirm
     {
         _promptStyle = style;
         return this;
+    }
+
+    public void Focus()
+    {
+        // Confirm has no visual focus state; kept for IFormInput.
+    }
+
+    public void Blur()
+    {
+        // Confirm has no visual focus state; kept for IFormInput.
     }
 
     public void HandleKey(ConsoleKeyInfo key)

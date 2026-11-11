@@ -83,13 +83,6 @@ public sealed class ProgressBar
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
         int currentY = y;
-        
-        if (!string.IsNullOrEmpty(Label))
-        {
-            buffer.WriteText(x, currentY, Label, _labelStyle);
-            currentY++;
-        }
-
         double percent = Progress / Max;
         int barWidth = width;
         
@@ -108,7 +101,7 @@ public sealed class ProgressBar
         if (!string.IsNullOrEmpty(Label))
         {
             int labelWidth = CharacterWidth.Width(Label);
-            buffer.WriteText(textX, y, Label, _labelStyle);
+            buffer.WriteText(textX, currentY, Label, _labelStyle);
             textX += labelWidth + 1;
         }
 

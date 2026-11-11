@@ -46,7 +46,7 @@ public sealed class Pane
 
     public void Render(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        if (!ShowBorder)
+        if (!ShowBorder || width < 2 || height < 1)
         {
             return;
         }
