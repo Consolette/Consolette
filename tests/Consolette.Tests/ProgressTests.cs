@@ -181,13 +181,16 @@ public sealed class ProgressTests
 
         Assert.True(spinner.IsRunning);
 
+        // Wait for the first timer tick (5ms interval + margin for slow CI runners)
+        Thread.Sleep(50);
+
         var buffer1 = ScreenBuffer.Create(80, 5);
         spinner.Render(buffer1, 0, 0, 10);
         string frame1 = Row(buffer1, 0);
 
-        // Poll up to 500ms for the frame to change (Timer may be slow on loaded CI)
+        // Poll up to 2 seconds for the frame to change (Timer may be slow on loaded CI)
         string frame2 = frame1;
-        for (int i = 0; i < 50 && frame2 == frame1; i++)
+        for (int i = 0; i < 200 && frame2 == frame1; i++)
         {
             Thread.Sleep(10);
             var buffer = ScreenBuffer.Create(80, 5);

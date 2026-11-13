@@ -133,14 +133,17 @@ public static class Runner
 
     private static int RunInteractive()
     {
-        // Interactive full-screen mode arrives with the live engine (batch 6).
-        // Until then, show the menu as plain text so the command works.
-        using var session = TerminalSession.Begin();
-        Console.WriteLine("Consolette showcase — interactive mode arrives with batch 6 (live engine).");
-        Console.WriteLine("Pages:");
-        ListPages();
-        Console.WriteLine();
-        Console.WriteLine("Use --page <name> or --all for static output.");
+        var menu = new MenuPage();
+        ShowcasePage? selected = menu.Run();
+
+        if (selected is null)
+            return 0;
+
+        // If the selected page is a live demo, run it asynchronously
+        if (selected is LiveDemoPage liveDemo)
+            return RunLiveDemo(liveDemo);
+
+        RenderToConsole(selected);
         return 0;
     }
 }

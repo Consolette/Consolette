@@ -46,6 +46,18 @@ public static class Pages
         new LiveDemoPage(),
         new InputPage(),
         new ProgressPage(),
+        new LayoutPage(),
+        new TreePage(),
+        new ThemePage(),
+        new ColorModePage(),
+        new DashboardPage(),
+        new HowToTablePage(),
+        new HowToPromptPage(),
+        new HowToProgressPage(),
+        new HowToLivePage(),
+        new HowToChartPage(),
+        new HowToThemePage(),
+        new HowToLayoutPage(),
     ];
 
     public static IReadOnlyList<ShowcasePage> All => _pages;

@@ -54,7 +54,13 @@ public sealed class LiveDisplayTests
             column: 0, row: 0, width: 80, minHeight: 1);
 
         display.Start();
-        await Task.Delay(50);
+        
+        // Wait for the first render to complete (polling to avoid timing issues on slow runners)
+        for (int i = 0; i < 100 && !renderCalled; i++)
+        {
+            await Task.Delay(10);
+        }
+        
         await display.StopAsync();
 
         Assert.True(renderCalled, "Render function should have been called");
