@@ -39,7 +39,12 @@ public sealed class ScreenBuffer
     public static ScreenBuffer Create(int width, int height) => new(width, height);
 
     /// <summary>Clears every cell to blank with the plain style.</summary>
-    public void Clear() => Array.Clear(_cells);
+    public void Clear()
+    {
+        // Array.Clear only zeroes bytes: when the buffer contains default cells that
+        // is sufficient. Style.Plain is default, so a dirty buffer needs a real reset.
+        Array.Clear(_cells);
+    }
 
     /// <summary>Reads the cell at (column, row). Out-of-range coordinates return the default value.</summary>
     public Cell ReadCell(int column, int row)
@@ -59,6 +64,24 @@ public sealed class ScreenBuffer
     }
 
     /// <summary>
+    /// Writes the same rune into a horizontal run of cells, clipping at the edges.
+    /// Used by table rendering where a single character (a border, a rule) repeats
+    /// across a span; avoids the per-cell bounds logic of <see cref="WriteCell"/>.
+    /// </summary>
+    public void FillRun(int column, int row, int width, Rune rune, UiStyle style)
+    {
+        if (width <= 0 || (uint)row >= (uint)_height) return;
+        int x0 = Math.Max(0, column);
+        int x1 = Math.Min(_width, column + width);
+        int rowOffset = row * _width;
+        Cell cell = new() { Rune = rune, Style = style, IsContinuation = false };
+        for (int x = x0; x < x1; x++)
+        {
+            _cells[rowOffset + x] = cell;
+        }
+    }
+
+    /// <summary>
     /// Writes text at (column, row), clipping at the right edge.
     /// Wide characters take two columns; a wide character at the last column is dropped.
     /// Text containing control characters other than tab is written with tabs expanded and
@@ -67,6 +90,24 @@ public sealed class ScreenBuffer
     public void WriteText(int column, int row, string text, UiStyle style)
     {
         ArgumentNullException.ThrowIfNull(text);
+
+        // Fast path: printable ASCII (the overwhelmingly common case in tables and
+        // UI labels) needs no rune enumeration, no scratch buffers and no bounds
+        // check per cell: clip once, then write straight into the cell array.
+        if (text.Length != 0 && IsPlainText(text))
+        {
+            if ((uint)row >= (uint)_height) return; // clipped rows are ignored
+            int start = Math.Max(0, -column);
+            int limit = Math.Min(text.Length, _width - column - start);
+            int idx = row * _width + column + start;
+            for (int i = start; i < limit; i++)
+            {
+                _cells[idx++] = new Cell { Rune = new Rune(text[i]), Style = style, IsContinuation = false };
+            }
+
+            return;
+        }
+
         List<Rune> runes = [.. text.EnumerateRunes()];
         int col = column;
         for (int idx = 0; idx < runes.Count; idx++)
@@ -111,24 +152,61 @@ public sealed class ScreenBuffer
     }
 
     /// <summary>
+    /// True when every character is printable ASCII, so the string can be written
+    /// cell-by-cell without enumerating runes. Everything else — tabs, control
+    /// characters, ESC, and any non-ASCII code point — needs the rune-based writer.
+    /// </summary>
+    private static bool IsPlainText(string text)
+    {
+        foreach (char c in text)
+        {
+            if (c < 0x20 || c > 0x7E) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Fills a rectangle with a single rune and style (used for lines and background).
     /// The rune 0 (NUL) fills with blank cells that keep the style as background.
     /// </summary>
     public void Fill(int column, int row, int width, int height, Rune rune, UiStyle style)
     {
+        // Fast path for blank fills (backgrounds, padding, rules of spaces):
+        // clip once, then write cells straight into the array.
+        if (rune.Value == 0)
+        {
+            int fx0 = Math.Max(0, column);
+            int fy0 = Math.Max(0, row);
+            int fx1 = Math.Min(_width, column + width);
+            int fy1 = Math.Min(_height, row + height);
+            Cell blank = new() { Rune = new Rune(' '), Style = style, IsContinuation = false };
+            for (int y = fy0; y < fy1; y++)
+            {
+                int rowOffset = y * _width;
+                for (int x = fx0; x < fx1; x++)
+                {
+                    _cells[rowOffset + x] = blank;
+                }
+            }
+
+            return;
+        }
+
         int x0 = Math.Max(0, column);
         int y0 = Math.Max(0, row);
         int x1 = Math.Min(_width, column + width);
         int y1 = Math.Min(_height, row + height);
 
+        Cell fillCell = rune.Value == 0
+            ? new Cell { Rune = new Rune(' '), Style = style, IsContinuation = false }
+            : new Cell { Rune = rune, Style = style, IsContinuation = false };
         for (int y = y0; y < y1; y++)
         {
             int rowOffset = y * _width;
             for (int x = x0; x < x1; x++)
             {
-                _cells[rowOffset + x] = rune.Value == 0
-                    ? new Cell { Rune = new Rune(' '), Style = style, IsContinuation = false }
-                    : new Cell { Rune = rune, Style = style, IsContinuation = false };
+                _cells[rowOffset + x] = fillCell;
             }
         }
     }

@@ -21,6 +21,8 @@ public sealed class LiveDisplay : IDisposable
     private int _column;
     private int _row;
     private int _width;
+    private int _rowOffset;
+    private int _savedRegionHeight;
 
     /// <summary>
     /// Creates a new live display that will render into the specified region.
@@ -45,6 +47,17 @@ public sealed class LiveDisplay : IDisposable
         _row = row;
         _width = width;
         _minHeight = Math.Max(1, minHeight);
+    }
+
+    /// <summary>
+    /// Sets the row offset applied to every frame: the live region is drawn relative
+    /// to the cursor's starting row (1 = one line below the prompt) instead of at
+    /// absolute screen coordinates, so existing text is never overwritten.
+    /// </summary>
+    public void SetRowOffset(int offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        _rowOffset = offset;
     }
 
     /// <summary>
@@ -90,6 +103,16 @@ public sealed class LiveDisplay : IDisposable
     private async Task RenderLoopAsync(CancellationToken cancellationToken)
     {
         var diff = new FrameDiff();
+        diff.SetTargetRowOffset(_rowOffset);
+
+        // Anchor below the user's prompt and keep the terminal from scrolling:
+        // save the cursor now, and make the saved point follow the region as it
+        // grows so the restore always lands on the prompt's line.
+        if (_output is StreamTerminalOutput stream)
+        {
+            _savedRegionHeight = _minHeight;
+            stream.WriteAscii($"\x1b[{Math.Max(1, _savedRegionHeight) - 1 - _rowOffset}T\x1b[s");
+        }
         
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -104,6 +127,7 @@ public sealed class LiveDisplay : IDisposable
             if (_previousFrame != null)
             {
                 diff.Reset();
+                diff.SetTargetRowOffset(_rowOffset);
                 diff.Compute(_previousFrame, _currentFrame!, ColorMode.TrueColor);
                 _output.Write(diff.Bytes);
                 _output.Flush();
@@ -114,9 +138,19 @@ public sealed class LiveDisplay : IDisposable
                 // For now, just compute a diff against an empty buffer
                 var emptyBuffer = ScreenBuffer.Create(_width, _minHeight);
                 diff.Reset();
+                diff.SetTargetRowOffset(_rowOffset);
                 diff.Compute(emptyBuffer, _currentFrame!, ColorMode.TrueColor);
                 _output.Write(diff.Bytes);
                 _output.Flush();
+            }
+
+            // If the region grew, move the saved cursor point down with it so a
+            // later restore still lands on the line the prompt was on.
+            if (_output is StreamTerminalOutput liveStream &&
+                _currentFrame != null && _currentFrame.Height > _savedRegionHeight)
+            {
+                liveStream.WriteAscii($"\x1b[{_currentFrame.Height - _savedRegionHeight}T");
+                _savedRegionHeight = _currentFrame.Height;
             }
 
             (_previousFrame, _currentFrame) = (_currentFrame, null);

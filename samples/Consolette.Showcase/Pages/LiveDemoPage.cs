@@ -32,6 +32,8 @@ public sealed class LiveDemoPage : ShowcasePage
     public async Task RunLiveDemoAsync(ITerminalOutput output, CancellationToken cancellationToken = default)
     {
         _region = new Live.LiveRegion(output, column: 0, row: 5, width: 80);
+        // Draw below the user's prompt instead of over absolute screen coordinates.
+        _region.SetRowOffset(1);
         try
         {
             _region.Start(async context =>
@@ -67,6 +69,15 @@ public sealed class LiveDemoPage : ShowcasePage
                 await _region.StopAsync();
                 _region.Dispose();
                 _region = null;
+            }
+
+            // Hand the cursor back to where the user was: restore the point saved
+            // by the live region, then move to a fresh line below the output.
+            if (output is StreamTerminalOutput stream)
+            {
+                stream.RestoreCursor();
+                stream.WriteAscii("\r\n");
+                stream.Flush();
             }
         }
     }

@@ -90,6 +90,16 @@ public abstract class TableContent
             => WriteClipped(buffer, x, y, _text, _style, width);
     }
 
+    private static bool IsPlainText(string text)
+    {
+        foreach (char c in text)
+        {
+            if (c < 0x20 || c > 0x7E) return false;
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Writes <paramref name="text"/> at (x, y) truncated to <paramref name="width"/>
     /// columns on grapheme-cluster boundaries (never splits a cluster),
@@ -98,6 +108,35 @@ public abstract class TableContent
     internal static void WriteClipped(ScreenBuffer buffer, int x, int y, string text, UiStyle style, int width)
     {
         if (width <= 0) return;
+
+        // Fast path: printable ASCII is exactly one column per character, so the
+        // table hot loop needs no rune enumeration, no cluster walking and no
+        // per-cell method calls: clip, write straight into the cell array, fill.
+        if (IsPlainText(text))
+        {
+            int visible = Math.Min(text.Length, width);
+            if (visible > 0)
+            {
+                if ((uint)y < (uint)buffer.Height)
+                {
+                    int start = Math.Max(0, -x);
+                    int limit = Math.Min(visible, buffer.Width - x - start);
+                    int idx = y * buffer.Width + x + start;
+                    for (int k = start; k < limit; k++)
+                    {
+                        buffer.Cells[idx++] = new Cell { Rune = new Rune(text[k]), Style = style, IsContinuation = false };
+                    }
+                }
+            }
+
+            int rest = width - visible;
+            if (rest > 0)
+            {
+                buffer.FillRun(x + visible, y, rest, new Rune(' '), style);
+            }
+
+            return;
+        }
 
         System.Text.Rune[] runes = [.. text.EnumerateRunes()];
         int total = 0;

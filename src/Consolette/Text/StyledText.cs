@@ -136,11 +136,113 @@ public static class StyledText
         return rows;
     }
 
+    private static bool IsPlainText(string text)
+    {
+        foreach (char c in text)
+        {
+            if (c < 0x20 || c > 0x7E) return false;
+        }
+
+        return true;
+    }
+
+    private static void WrapAsciiParagraph(string paragraph, int width, List<string> lines)
+    {
+        // Exact mirror of the generic cluster-walking algorithm below, specialized
+        // to printable ASCII where every cluster is one column wide. Identical
+        // semantics: words wrap only when they do not fit the current line,
+        // overlong words hard-break at cluster boundaries, spaces are only kept
+        // when the line still has room.
+        var line = new StringBuilder();
+        int lineWidth = 0;
+        int wordStart = -1;
+        int wordWidth = 0;
+
+        void FlushWord()
+        {
+            if (wordStart < 0) return;
+            if (lineWidth + wordWidth > width && line.Length > 0)
+            {
+                lines.Add(line.ToString());
+                line.Clear();
+                lineWidth = 0;
+            }
+
+            line.Append(paragraph.AsSpan(wordStart, wordWidth));
+            lineWidth += wordWidth;
+            wordStart = -1;
+            wordWidth = 0;
+        }
+
+        void FlushWordWithBreaks()
+        {
+            // Word wider than the line: flush the current line, then emit whole
+            // lines of exactly `width` characters, keeping the remainder as the
+            // in-progress word — same as the generic per-cluster loop.
+            while (wordWidth > width)
+            {
+                if (line.Length > 0)
+                {
+                    lines.Add(line.ToString());
+                    line.Clear();
+                    lineWidth = 0;
+                }
+
+                lines.Add(paragraph.Substring(wordStart, width));
+                wordStart += width;
+                wordWidth -= width;
+            }
+        }
+
+        int i = 0;
+        while (i < paragraph.Length)
+        {
+            char c = paragraph[i];
+            if (c == ' ')
+            {
+                FlushWord();
+                if (lineWidth + 1 <= width)
+                {
+                    line.Append(' ');
+                    lineWidth++;
+                }
+
+                i++;
+                continue;
+            }
+
+            if (wordStart < 0) wordStart = i;
+            wordWidth++;
+            i++;
+
+            if (wordWidth > width)
+            {
+                // Generic path only hard-breaks when the accumulated word width
+                // exceeds the line width.
+                FlushWordWithBreaks();
+            }
+        }
+
+        FlushWord();
+        if (line.Length > 0)
+        {
+            lines.Add(line.ToString());
+        }
+    }
+
     private static void WrapParagraph(string paragraph, int width, List<string> lines)
     {
         if (paragraph.Length == 0)
         {
             lines.Add(string.Empty);
+            return;
+        }
+
+        // Fast path: printable ASCII words wrap on spaces at exactly one column
+        // per character. Avoids the rune array, cluster lists and per-line StringBuilders.
+        if (IsPlainText(paragraph))
+        {
+            WrapAsciiParagraph(paragraph, width, lines);
             return;
         }
 
@@ -428,8 +530,10 @@ public static class StyledText
     }
 
     /// <summary>
-    /// Writes a single-line styled string padded to <paramref name="width"/>
-    /// columns with the given alignment. Long text is truncated to the width.
+    /// Writes <paramref name="text"/> into <paramref name="buffer"/> at
+    /// (column, row), clipped to <paramref name="width"/> columns and aligned
+    /// within that width. Never writes past column + width. Allocation-free on
+    /// the common plain-text path.
     /// </summary>
     public static void WritePadded(
         ScreenBuffer buffer,
@@ -442,6 +546,28 @@ public static class StyledText
     {
         ArgumentNullException.ThrowIfNull(buffer);
         if (width <= 0) return;
+
+        // Fast path: plain single-code-unit text. Measure with the UTF-16 length,
+        // clip, then write the pieces directly — no rune arrays, no string building.
+        if (text.Length != 0 && IsPlainText(text))
+        {
+            int pad = 0;
+            if (alignment == TextAlignment.Center) pad = Math.Max(0, (width - text.Length) / 2);
+            else if (alignment == TextAlignment.Right) pad = Math.Max(0, width - text.Length);
+
+            if (pad > 0)
+            {
+                buffer.Fill(column, row, Math.Min(pad, buffer.Width - column), 1, new Rune(' '), style);
+            }
+
+            int visible = Math.Min(text.Length, width - pad);
+            if (visible > 0 && column + pad < buffer.Width)
+            {
+                buffer.WriteText(column + pad, row, text.AsSpan(0, visible).ToString(), style);
+            }
+
+            return;
+        }
 
         List<string> pieces = [];
         int textWidth = 0;
@@ -456,14 +582,14 @@ public static class StyledText
             idx += count;
         }
 
-        int pad = 0;
-        if (alignment == TextAlignment.Center) pad = Math.Max(0, (width - textWidth) / 2);
-        else if (alignment == TextAlignment.Right) pad = Math.Max(0, width - textWidth);
+        int padFull = 0;
+        if (alignment == TextAlignment.Center) padFull = Math.Max(0, (width - textWidth) / 2);
+        else if (alignment == TextAlignment.Right) padFull = Math.Max(0, width - textWidth);
 
-        if (pad > 0 && column + pad < buffer.Width)
+        if (padFull > 0 && column + padFull < buffer.Width)
         {
-            buffer.WriteText(column, row, new string(' ', Math.Min(pad, buffer.Width - column)), style);
-            column += pad;
+            buffer.WriteText(column, row, new string(' ', Math.Min(padFull, buffer.Width - column)), style);
+            column += padFull;
         }
 
         if (pieces.Count > 0 && column < buffer.Width)

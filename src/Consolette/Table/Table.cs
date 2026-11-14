@@ -28,6 +28,16 @@ public sealed class Table
     private int _maxWidth;
     private string[]? _footer;
 
+    // Layout cache: column widths depend only on content and the available width,
+    // so repeated renders of an unchanged table (live screens in particular) skip
+    // the O(columns x rows) measurement pass. Invalidated by every mutation.
+    private TableLayout? _cachedLayout;
+
+    private void InvalidateLayout()
+    {
+        _cachedLayout = null;
+    }
+
     public Table()
     {
     }
@@ -45,6 +55,7 @@ public sealed class Table
         TableColumnWidth widthMode = TableColumnWidth.Auto, int width = 0)
     {
         _columns.Add(new TableColumn { Header = header, Alignment = alignment, WidthMode = widthMode, Width = width });
+        InvalidateLayout();
         return this;
     }
 
@@ -52,6 +63,7 @@ public sealed class Table
     public Table AddRow(params TableContent[] cells)
     {
         _rows.Add(new TableRow(cells));
+        InvalidateLayout();
         return this;
     }
 
@@ -94,9 +106,12 @@ public sealed class Table
         ArgumentNullException.ThrowIfNull(rows);
         foreach (string[] row in rows)
         {
-            AddRow(row);
+            var contents = new TableContent[row.Length];
+            for (int i = 0; i < row.Length; i++) contents[i] = new TableContent.PlainText(row[i]);
+            _rows.Add(new TableRow(contents));
         }
 
+        InvalidateLayout();
         return this;
     }
 
@@ -105,6 +120,7 @@ public sealed class Table
     {
         _showFooter = true;
         _footer = [.. cells];
+        InvalidateLayout();
         return this;
     }
 
@@ -135,6 +151,7 @@ public sealed class Table
     public Table MaxWidth(int maxWidth)
     {
         _maxWidth = maxWidth;
+        InvalidateLayout();
         return this;
     }
 
@@ -148,7 +165,17 @@ public sealed class Table
         int available = _maxWidth > 0 ? Math.Min(_maxWidth, buffer.Width - column) : buffer.Width - column;
         if (available <= 0) return 0;
 
-        var layout = ComputeLayout(available);
+        TableLayout layout;
+        if (_cachedLayout is { } cached && cached.Available == available)
+        {
+            layout = cached;
+        }
+        else
+        {
+            layout = ComputeLayout(available);
+            _cachedLayout = layout;
+        }
+
         if (layout.Widths.Length == 0) return 0;
 
         int inset = _framed ? 1 : 0;
@@ -286,23 +313,20 @@ public sealed class Table
         buffer.WriteCell(column, row + height - 1, new Rune(glyphs.BottomLeft[0]), style);
         buffer.WriteCell(column + width - 1, row + height - 1, new Rune(glyphs.BottomRight[0]), style);
         // Sides
-        for (int i = 1; i < width - 1; i++)
+        buffer.FillRun(column + 1, row, width - 2, new Rune(glyphs.Horizontal[0]), style);
+        buffer.FillRun(column + 1, row + height - 1, width - 2, new Rune(glyphs.Horizontal[0]), style);
+        // Vertical sides: one cell per row.
+        for (int i = row + 1; i < row + height - 1; i++)
         {
-            buffer.WriteCell(column + i, row, new Rune(glyphs.Horizontal[0]), style);
-            buffer.WriteCell(column + i, row + height - 1, new Rune(glyphs.Horizontal[0]), style);
-        }
-
-        for (int i = 1; i < height - 1; i++)
-        {
-            buffer.WriteCell(column, row + i, new Rune(glyphs.Vertical[0]), style);
-            buffer.WriteCell(column + width - 1, row + i, new Rune(glyphs.Vertical[0]), style);
+            buffer.WriteCell(column, i, new Rune(glyphs.Vertical[0]), style);
+            buffer.WriteCell(column + width - 1, i, new Rune(glyphs.Vertical[0]), style);
         }
     }
 
     private void RenderRule(ScreenBuffer buffer, int column, int row, int totalWidth, UiStyle style)
     {
         ThemeGlyphs glyphs = _ascii ? ThemeGlyphs.Ascii : ThemeManager.Current.Glyphs;
-        buffer.Fill(column, row, Math.Min(totalWidth, buffer.Width - column), 1, new Rune(glyphs.Horizontal[0]), style);
+        buffer.FillRun(column, row, Math.Min(totalWidth, buffer.Width - column), new Rune(glyphs.Horizontal[0]), style);
     }
 
     private TableLayout ComputeLayout(int available)
@@ -311,7 +335,10 @@ public sealed class Table
         var widths = new int[n];
         var flex = new List<int>();
 
-        // Pass 1: fixed and natural widths.
+        // Pass 1: fixed and natural widths. Natural widths are measured in one
+        // single pass over all rows (not one pass per column) so a wide table
+        // does not re-measure its rows for every column.
+        MeasureNaturalWidths(widths);
         int naturalTotal = 0;
         for (int i = 0; i < n; i++)
         {
@@ -322,8 +349,7 @@ public sealed class Table
             }
             else
             {
-                int natural = NaturalWidth(i);
-                widths[i] = Math.Max(MinColumnWidth, natural);
+                widths[i] = Math.Max(MinColumnWidth, widths[i]);
                 if (col.WidthMode == TableColumnWidth.Flexible) flex.Add(i);
             }
 
@@ -350,40 +376,47 @@ public sealed class Table
 
         int total = 0;
         for (int i = 0; i < n; i++) total += widths[i];
-        return new TableLayout(widths, total + Gap * (n - 1), Gap);
+        return new TableLayout(widths, total + Gap * (n - 1), Gap, available);
     }
 
-    private int NaturalWidth(int columnIndex)
+    private int[]? _widthScratch;
+
+    /// <summary>
+    /// Measures every row once and writes the maximum cell width per column into
+    /// <paramref name="dest"/> (headers and footer included, capped at MaxColumnWidth).
+    /// </summary>
+    private void MeasureNaturalWidths(int[] dest)
     {
-        int max = 0;
+        Array.Clear(dest);
+        int n = _columns.Count;
+        _widthScratch ??= new int[n];
+        int[] scratch = _widthScratch;
+
         foreach (TableRow row in _rows)
         {
-            if (columnIndex < row.Cells.Count)
+            row.MeasureWidths(scratch);
+            for (int i = 0; i < n && i < scratch.Length; i++)
             {
-                TableContent content = row.Cells[columnIndex];
-                int width = content switch
-                {
-                    TableContent.PlainText plain => CharacterWidth.Width(plain.Value),
-                    TableContent.Styled styled => CharacterWidth.Width(styled.Text),
-                    TableContent.Wrapped wrapped => Math.Min(CharacterWidth.Width(wrapped.Text), MaxColumnWidth),
-                    _ => 0,
-                };
-                max = Math.Max(max, width);
+                if (scratch[i] > dest[i]) dest[i] = scratch[i];
             }
         }
 
-        if (_columns[columnIndex].Header.Length > 0)
+        for (int i = 0; i < n; i++)
         {
-            max = Math.Max(max, CharacterWidth.Width(_columns[columnIndex].Header));
-        }
+            if (_columns[i].Header.Length > 0)
+            {
+                int headerWidth = CharacterWidth.Width(_columns[i].Header);
+                if (headerWidth > dest[i]) dest[i] = headerWidth;
+            }
 
-        // Include footer width if footer is shown
-        if (_showFooter && _footer is not null && columnIndex < _footer.Length)
-        {
-            max = Math.Max(max, CharacterWidth.Width(_footer[columnIndex]));
-        }
+            if (_showFooter && _footer is not null && i < _footer.Length)
+            {
+                int footerWidth = CharacterWidth.Width(_footer[i]);
+                if (footerWidth > dest[i]) dest[i] = footerWidth;
+            }
 
-        return Math.Min(max, MaxColumnWidth);
+            dest[i] = Math.Min(dest[i], MaxColumnWidth);
+        }
     }
 
     private static void ShrinkToFit(int[] widths, int available, int n)
@@ -391,22 +424,46 @@ public sealed class Table
         int budget = available - Gap * (n - 1);
         if (budget < n) budget = n; // each column keeps 1 column; overflow will be cut
 
-        // Reduce the columns with the largest width first, down to MinColumnWidth.
-        while (true)
+        int total = 0;
+        for (int i = 0; i < n; i++) total += widths[i];
+        if (total <= budget) return;
+
+        // Reduce the widest columns first, down to MinColumnWidth, using a
+        // water-filling algorithm: shrink the currently widest group together to
+        // the next distinct width level. Sorting (width, columnIndex) pairs keeps
+        // every column's identity, so the result can be written back in order.
+        // Decrementing one column at a time instead cost O(totalWidth) iterations
+        // with an O(n) scan each, which dominated wide-table renders.
+        int excess = total - budget;
+        if (excess <= 0) return;
+
+        var pairs = new (int Width, int Index)[n];
+        for (int i = 0; i < n; i++) pairs[i] = (widths[i], i);
+        Array.Sort(pairs, static (a, b) => a.Width.CompareTo(b.Width));
+
+        int idx = n - 1;
+        while (excess > 0 && idx > 0)
         {
-            int total = 0;
-            for (int i = 0; i < n; i++) total += widths[i];
-            if (total <= budget) break;
+            int current = pairs[idx].Width;
+            if (current <= MinColumnWidth) break;
 
-            int widest = -1;
-            for (int i = 0; i < n; i++)
-            {
-                if (widths[i] > MinColumnWidth && (widest < 0 || widths[i] > widths[widest])) widest = i;
-            }
+            // Find the first pair at this width level.
+            int firstAtLevel = idx;
+            while (firstAtLevel > 0 && pairs[firstAtLevel - 1].Width == current) firstAtLevel--;
+            int groupSize = idx - firstAtLevel + 1;
 
-            if (widest < 0) break;
-            widths[widest]--;
+            // Shrink the group as a whole as far as the excess allows.
+            int newLevel = Math.Max(MinColumnWidth, current - (excess + groupSize - 1) / groupSize);
+            if (newLevel == current) newLevel = Math.Max(MinColumnWidth, current - 1);
+
+            for (int i = firstAtLevel; i <= idx; i++) widths[pairs[i].Index] = newLevel;
+            excess -= (current - newLevel) * groupSize;
+
+            idx = firstAtLevel - 1;
         }
+
+        // If everything hit MinColumnWidth and excess remains, accept the overflow
+        // (the table renderer cuts content beyond the available width).
     }
 
 }
@@ -418,11 +475,15 @@ internal readonly struct TableLayout
     public int TotalWidth { get; }
     public int Gap { get; }
 
-    public TableLayout(int[] widths, int totalWidth, int gap)
+    /// <summary>The available width this layout was computed for (cache key).</summary>
+    public int Available { get; }
+
+    public TableLayout(int[] widths, int totalWidth, int gap, int available)
     {
         Widths = widths;
         TotalWidth = totalWidth;
         Gap = gap;
+        Available = available;
     }
 }
 
@@ -432,6 +493,23 @@ public sealed class TableRow
     internal IReadOnlyList<TableContent> Cells { get; }
 
     internal TableRow(params TableContent[] cells) => Cells = cells;
+
+    private const int MaxColumnWidth = 80; // matches Table.MaxColumnWidth
+
+    /// <summary>Writes the display width of each cell into <paramref name="dest"/> at the same index.</summary>
+    internal void MeasureWidths(Span<int> dest)
+    {
+        for (int i = 0; i < Cells.Count && i < dest.Length; i++)
+        {
+            dest[i] = Cells[i] switch
+            {
+                TableContent.PlainText plain => CharacterWidth.Width(plain.Value),
+                TableContent.Styled styled => CharacterWidth.Width(styled.Text),
+                TableContent.Wrapped wrapped => Math.Min(CharacterWidth.Width(wrapped.Text), MaxColumnWidth),
+                _ => 0,
+            };
+        }
+    }
 
     /// <summary>Number of screen lines this row occupies at the given column widths.</summary>
     internal int LineCount(TableLayout layout)

@@ -14,10 +14,26 @@ public sealed class StreamTerminalOutput : ITerminalOutput
 
     public long BytesWritten => _bytesWritten;
 
+    /// <summary>
+    /// Saves the cursor position (DEC private mode 25, <c>CSI s</c>). The terminal
+    /// will not move this point when it scrolls.
+    /// </summary>
+    public void SaveCursor() => WriteAscii("\x1b[s");
+
+    /// <summary>Restores a position saved with <see cref="SaveCursor"/> (<c>CSI u</c>).</summary>
+    public void RestoreCursor() => WriteAscii("\x1b[u");
+
     public void Write(ReadOnlySpan<byte> data)
     {
         _stream.Write(data);
         _bytesWritten += data.Length;
+    }
+
+    /// <summary>Writes an ASCII escape sequence directly to the stream.</summary>
+    public void WriteAscii(string sequence)
+    {
+        for (int i = 0; i < sequence.Length; i++) _stream.WriteByte((byte)sequence[i]);
+        _bytesWritten += sequence.Length;
     }
 
     public void Flush() => _stream.Flush();

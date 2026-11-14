@@ -49,6 +49,10 @@ public static class CharacterWidth
     public static int Width(string text)
     {
         if (string.IsNullOrEmpty(text)) return 0;
+
+        // Fast path: printable ASCII is exactly one column per character.
+        if (text.Length < 64 && IsAscii(text)) return text.Length;
+
         Rune[] runes = [.. text.EnumerateRunes()];
         int total = 0;
         int i = 0;
@@ -59,6 +63,28 @@ public static class CharacterWidth
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="dest"/> with the display width of every string in
+    /// <paramref name="texts"/>, without per-string allocations for ASCII input.
+    /// </summary>
+    public static void Widths(ReadOnlySpan<string> texts, Span<int> dest)
+    {
+        for (int i = 0; i < texts.Length && i < dest.Length; i++)
+        {
+            dest[i] = Width(texts[i]);
+        }
+    }
+
+    private static bool IsAscii(string text)
+    {
+        foreach (char c in text)
+        {
+            if (c < 0x20 || c > 0x7E) return false;
+        }
+
+        return true;
     }
 
     /// <summary>Width of a single rune in terminal columns: 0, 1 or 2.</summary>

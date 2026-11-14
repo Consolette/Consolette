@@ -66,10 +66,18 @@ public static class Runner
 
     private static int PrintAll()
     {
+        bool interactive = TerminalDetection.IsOutputInteractive();
+        if (interactive)
+        {
+            // Each page renders in the same anchored region; clear it between
+            // pages so they don't stack on top of each other.
+            Console.Clear();
+        }
+
         foreach (var page in Pages.All)
         {
             RenderToConsole(page);
-            Console.WriteLine();
+            if (!interactive) Console.WriteLine();
         }
 
         return 0;
@@ -88,9 +96,18 @@ public static class Runner
         if (TerminalDetection.IsOutputInteractive())
         {
             var output = new StreamTerminalOutput(Console.OpenStandardOutput());
+
+            // Anchor the frame below the cursor's current line so the text already on
+            // screen (the prompt, command output) is never overwritten, save the
+            // cursor so it can be handed back after the run, and end with a newline
+            // so the next shell prompt starts at column 1.
+            output.SaveCursor();
             var diff = new FrameDiff();
-            diff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height), buffer, TerminalDetection.DetectColorMode(true));
+            diff.SetTargetRowOffset(1);
+            diff.SetEndWithNewline(true);
+            diff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height + 1), buffer, TerminalDetection.DetectColorMode(true));
             output.Write(diff.Bytes);
+            output.RestoreCursor();
             output.Flush();
             return;
         }

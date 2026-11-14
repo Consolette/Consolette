@@ -15,11 +15,32 @@ public sealed class FrameDiff
 {
     private byte[] _buffer;
     private int _length;
+    private int _rowOffset;
+    private bool _endWithNewline;
 
     public FrameDiff()
     {
         _buffer = new byte[256];
     }
+
+    /// <summary>
+    /// When greater than zero, target positions are emitted relative to the cursor's
+    /// starting row: buffer row 0 draws one line below the prompt instead of on the
+    /// prompt's own line, and a frame is one screen taller than the terminal.
+    /// Must be set before <see cref="Compute(ScreenBuffer, ScreenBuffer, ColorMode)"/>.
+    /// </summary>
+    public void SetTargetRowOffset(int offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        _rowOffset = offset;
+    }
+
+    /// <summary>
+    /// Appends a carriage return + line feed after the diff so the terminal cursor
+    /// lands at the start of the next line (used by the showcase to hand a clean
+    /// position back to the shell).
+    /// </summary>
+    public void SetEndWithNewline(bool value) => _endWithNewline = value;
 
     /// <summary>The number of bytes produced by the last <see cref="Compute"/> call.</summary>
     public int Length => _length;
@@ -28,7 +49,12 @@ public sealed class FrameDiff
     public ReadOnlySpan<byte> Bytes => _buffer.AsSpan(0, _length);
 
     /// <summary>Reuses the internal byte buffer (for callers that want to keep results).</summary>
-    public void Reset() => _length = 0;
+    public void Reset()
+    {
+        _length = 0;
+        _rowOffset = 0;
+        _endWithNewline = false;
+    }
 
     /// <summary>
     /// Computes the diff. When <paramref name="current"/> is larger than
@@ -62,6 +88,10 @@ public sealed class FrameDiff
 
         for (int i = 0; i < compared; i++)
         {
+            // Anchored mode never touches the untouched tail of the final row.
+            if (_rowOffset > 0 && i % width >= width - _rowOffset && newCells[i].IsEmpty)
+                continue;
+
             ref readonly Cell next = ref newCells[i];
             ref readonly Cell old = ref oldCells[i];
             if (next.Rune == old.Rune && next.Style == old.Style && next.IsContinuation == old.IsContinuation)
@@ -115,16 +145,23 @@ public sealed class FrameDiff
             StyleSequence.Reset.Utf8.CopyTo(_buffer.AsSpan(_length));
             _length += StyleSequence.Reset.Utf8.Length;
         }
+
+        if (_endWithNewline)
+        {
+            Ensure(2);
+            _buffer[_length++] = (byte)'\r';
+            _buffer[_length++] = (byte)'\n';
+        }
     }
 
     private void WriteCursor(int row, int col)
     {
-        // CSI row ; col H (1-based)
+        // CSI row ; col H (1-based), anchored below the cursor's starting row.
         Span<byte> tmp = stackalloc byte[16];
         int pos = 0;
         tmp[pos++] = 0x1b;
         tmp[pos++] = (byte)'[';
-        pos += WriteNumber(tmp[pos..], row + 1);
+        pos += WriteNumber(tmp[pos..], row + _rowOffset + 1);
         tmp[pos++] = (byte)';';
         pos += WriteNumber(tmp[pos..], col + 1);
         tmp[pos++] = (byte)'H';

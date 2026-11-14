@@ -13,6 +13,7 @@ public sealed class LiveRegion : IDisposable
     private int _column;
     private int _row;
     private int _width;
+    private int _rowOffset;
     private bool _disposed;
     private LiveDisplay? _display;
 
@@ -32,11 +33,24 @@ public sealed class LiveRegion : IDisposable
     }
 
     /// <summary>
+    /// Sets the row offset applied to every frame: the region is drawn relative to
+    /// the cursor's starting row instead of at absolute screen coordinates, so
+    /// existing text is never overwritten.
+    /// </summary>
+    public void SetRowOffset(int offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        _rowOffset = offset;
+        _display?.SetRowOffset(offset);
+    }
+
+    /// <summary>
     /// Starts the live display with the specified render function.
     /// </summary>
     public void Start(Func<RenderContext, Task> renderAsync, int minHeight = 1)
     {
         _display = new LiveDisplay(_output, renderAsync, _column, _row, _width, minHeight);
+        _display.SetRowOffset(_rowOffset);
         _display.Start();
     }
 
