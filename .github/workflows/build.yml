@@ -21,3 +21,9 @@ jobs:
         run: dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true
       - name: Test
         run: dotnet test Consolette.slnx -c Release --no-build
+      - name: Terminal checks (pty)
+        if: runner.os == 'Linux'
+        run: |
+          # The check script builds the scratch project itself with --build.
+          # On Linux, `script` uses -e -c flags (util-linux), unlike macOS.
+          python3 tests/terminal/check_terminal.py --build

@@ -66,18 +66,10 @@ public static class Runner
 
     private static int PrintAll()
     {
-        bool interactive = TerminalDetection.IsOutputInteractive();
-        if (interactive)
-        {
-            // Each page renders in the same anchored region; clear it between
-            // pages so they don't stack on top of each other.
-            Console.Clear();
-        }
-
         foreach (var page in Pages.All)
         {
             RenderToConsole(page);
-            if (!interactive) Console.WriteLine();
+            Console.Out.WriteLine();
         }
 
         return 0;
@@ -86,28 +78,26 @@ public static class Runner
     private static void RenderToConsole(ShowcasePage page)
     {
         (int width, int height) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(width, height);
-        page.Render(buffer, new PageInput { Width = width, Height = height });
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), Math.Max(height, 10));
+        page.Render(buffer, new PageInput { Width = buffer.Width, Height = buffer.Height });
         PrintBuffer(buffer);
     }
 
+    /// <summary>
+    /// Prints a rendered buffer with purely relative output: it starts at the
+    /// current cursor position, scrolls like Console.WriteLine when it needs more
+    /// lines than are left on the screen, and ends at column 1 of a new line.
+    /// No absolute positions, no screen clears, no cursor save/restore.
+    /// </summary>
     private static void PrintBuffer(ScreenBuffer buffer)
     {
         if (TerminalDetection.IsOutputInteractive())
         {
             var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-
-            // Anchor the frame below the cursor's current line so the text already on
-            // screen (the prompt, command output) is never overwritten, save the
-            // cursor so it can be handed back after the run, and end with a newline
-            // so the next shell prompt starts at column 1.
-            output.SaveCursor();
             var diff = new FrameDiff();
-            diff.SetTargetRowOffset(1);
             diff.SetEndWithNewline(true);
-            diff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height + 1), buffer, TerminalDetection.DetectColorMode(true));
+            diff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height), buffer, TerminalDetection.DetectColorMode(true));
             output.Write(diff.Bytes);
-            output.RestoreCursor();
             output.Flush();
             return;
         }

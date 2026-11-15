@@ -109,10 +109,28 @@ public static class UI
     private static int RenderTable(Table table)
     {
         (int width, int height) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), Math.Max(height, 10));
-        int used = table.Render(buffer);
+        int bufferWidth = Math.Max(width, 40);
+        int bufferHeight = Math.Max(height, 10);
 
-        if (used == 0)
+        // A table can be taller than the terminal (and a pipe has no terminal at
+        // all): grow the buffer until the whole table fits so no rows are lost.
+        int probe = 10;
+        for (int attempt = 0; attempt < 24; attempt++)
+        {
+            int used = table.Render(ScreenBuffer.Create(bufferWidth, probe));
+            if (used <= probe)
+            {
+                bufferHeight = Math.Max(bufferHeight, probe);
+                break;
+            }
+
+            probe = used;
+        }
+
+        var buffer = ScreenBuffer.Create(bufferWidth, bufferHeight);
+        int usedRows = table.Render(buffer);
+
+        if (usedRows == 0)
         {
             return 0;
         }
@@ -120,14 +138,14 @@ public static class UI
         ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
         if (mode == ColorMode.None)
         {
-            PrintPlainRows(buffer, used);
+            PrintPlainRows(buffer, usedRows);
         }
         else
         {
-            PrintAnsiRows(buffer, used, mode);
+            PrintAnsiRows(buffer, usedRows, mode);
         }
 
-        return used;
+        return usedRows;
     }
 
     private static void PrintPlainRows(ScreenBuffer buffer, int rows)
@@ -217,15 +235,30 @@ public static class UI
             .WithPrompt(prompt)
             .WithDefaultToYes(defaultToYes);
 
+        // Print the first frame; redraws move the cursor back relatively.
+        RenderPromptLine(prompt, confirm);
+        bool first = true;
         while (confirm.Result is null)
         {
-            RenderPromptLine(prompt, confirm);
             if (!reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
             {
                 throw new OperationCanceledException();
             }
 
             confirm.HandleKey(key);
+
+            if (confirm.Result is null && !first)
+            {
+                using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
+                out1.WriteAscii("\x1b[1A\r");
+                out1.Flush();
+            }
+
+            if (confirm.Result is null)
+            {
+                RenderPromptLine(prompt, confirm);
+                first = false;
+            }
         }
 
         Console.Out.WriteLine();
@@ -268,6 +301,12 @@ public static class UI
             }
 
             box.HandleKey(key);
+
+            // Move back up to the prompt's first line for the redraw. PrintBuffer
+            // always leaves the cursor on a fresh line below the region.
+            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
+            out1.WriteAscii($"\x1b[{PromptRegionLines(prompt, box)}A\r");
+            out1.Flush();
         }
 
         Console.Out.WriteLine();
@@ -293,18 +332,30 @@ public static class UI
             }
 
             box.HandleKey(key);
+
+            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
+            out1.WriteAscii($"\x1b[{PromptRegionLines(prompt, box)}A\r");
+            out1.Flush();
         }
 
         Console.Out.WriteLine();
         return box.Text;
     }
 
+    private static int PromptRegionLines(string prompt, TextBox box) =>
+        (prompt.Length > 0 ? 1 : 0) + 1;
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RenderPromptLine(string prompt, TextBox box)
     {
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 4);
-        box.Render(buffer, 0, 0, buffer.Width);
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 2);
+        if (prompt.Length > 0)
+        {
+            buffer.WriteText(0, 0, prompt, ThemeManager.Current.TextStyle);
+        }
+
+        box.Render(buffer, 0, prompt.Length > 0 ? 1 : 0, buffer.Width);
         PrintBuffer(buffer);
     }
 
@@ -312,29 +363,35 @@ public static class UI
     private static void RenderPromptLine(string prompt, Confirm confirm)
     {
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 4);
-        confirm.Render(buffer, 0, 0, buffer.Width);
+        int promptLines = prompt.Length > 0 ? 1 : 0;
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), promptLines + 1);
+        if (promptLines > 0)
+        {
+            buffer.WriteText(0, 0, prompt, ThemeManager.Current.TextStyle);
+        }
+
+        confirm.Render(buffer, 0, promptLines, buffer.Width);
         PrintBuffer(buffer);
     }
 
-    private static void PrintBuffer(ScreenBuffer buffer)
+    /// <summary>
+    /// Prints a rendered buffer at the current cursor position using purely
+    /// relative output, then leaves the cursor on a fresh line below it.
+    /// The first frame starts at the cursor; later frames (same height) must be
+    /// printed after moving the cursor back up <c>lines</c> — callers use the
+    /// return value for that. Absolute positions are never used.
+    /// </summary>
+    private static int PrintBuffer(ScreenBuffer buffer)
     {
         ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
         var diff = new FrameDiff();
-        var empty = ScreenBuffer.Create(buffer.Width, 1);
-        var line = ScreenBuffer.Create(buffer.Width, 1);
-        for (int col = 0; col < buffer.Width; col++)
-        {
-            Cell cell = buffer.ReadCell(col, 0);
-            line.WriteCell(col, 0, cell.Rune, cell.Style, cell.IsContinuation);
-        }
-
-        diff.Compute(empty, line, mode);
+        var empty = ScreenBuffer.Create(buffer.Width, buffer.Height);
+        diff.SetEndWithNewline(true);
+        diff.Compute(empty, buffer, mode);
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
         output.Write(diff.Bytes);
-        // Move the cursor back to column 0 so the next frame redraws in place.
-        output.Write("\x1b[G"u8);
         output.Flush();
+        return buffer.Height;
     }
 
     // ------------------------------------------------------------------ progress

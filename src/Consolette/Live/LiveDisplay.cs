@@ -21,8 +21,6 @@ public sealed class LiveDisplay : IDisposable
     private int _column;
     private int _row;
     private int _width;
-    private int _rowOffset;
-    private int _savedRegionHeight;
 
     /// <summary>
     /// Creates a new live display that will render into the specified region.
@@ -50,14 +48,14 @@ public sealed class LiveDisplay : IDisposable
     }
 
     /// <summary>
-    /// Sets the row offset applied to every frame: the live region is drawn relative
-    /// to the cursor's starting row (1 = one line below the prompt) instead of at
-    /// absolute screen coordinates, so existing text is never overwritten.
+    /// Sets the row offset applied to every frame. The live region is drawn relative
+    /// to the cursor's starting position, so existing text is never overwritten; the
+    /// engine emits only relative moves and never needs an offset, so this is kept
+    /// for API compatibility and has no effect.
     /// </summary>
     public void SetRowOffset(int offset)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        _rowOffset = offset;
     }
 
     /// <summary>
@@ -103,17 +101,11 @@ public sealed class LiveDisplay : IDisposable
     private async Task RenderLoopAsync(CancellationToken cancellationToken)
     {
         var diff = new FrameDiff();
-        diff.SetTargetRowOffset(_rowOffset);
 
-        // Anchor below the user's prompt and keep the terminal from scrolling:
-        // save the cursor now, and make the saved point follow the region as it
-        // grows so the restore always lands on the prompt's line.
-        if (_output is StreamTerminalOutput stream)
-        {
-            _savedRegionHeight = _minHeight;
-            stream.WriteAscii($"\x1b[{Math.Max(1, _savedRegionHeight) - 1 - _rowOffset}T\x1b[s");
-        }
-        
+        // Purely relative output: the first frame is written at the current
+        // cursor position and reserves its lines; every later frame moves the
+        // cursor back up N lines (N = reserved height) and rewrites the region.
+        // No absolute positions and no cursor save/restore are ever emitted.
         while (!cancellationToken.IsCancellationRequested)
         {
             lock (_lock)
@@ -127,30 +119,27 @@ public sealed class LiveDisplay : IDisposable
             if (_previousFrame != null)
             {
                 diff.Reset();
-                diff.SetTargetRowOffset(_rowOffset);
                 diff.Compute(_previousFrame, _currentFrame!, ColorMode.TrueColor);
                 _output.Write(diff.Bytes);
                 _output.Flush();
             }
             else
             {
-                // First frame: write everything (TODO: implement full write)
-                // For now, just compute a diff against an empty buffer
+                // First frame: diff against an empty buffer and reserve the region
+                // by leaving the cursor on a fresh line below it (endWithNewline).
                 var emptyBuffer = ScreenBuffer.Create(_width, _minHeight);
                 diff.Reset();
-                diff.SetTargetRowOffset(_rowOffset);
+                diff.SetEndWithNewline(true);
                 diff.Compute(emptyBuffer, _currentFrame!, ColorMode.TrueColor);
                 _output.Write(diff.Bytes);
                 _output.Flush();
             }
 
-            // If the region grew, move the saved cursor point down with it so a
-            // later restore still lands on the line the prompt was on.
-            if (_output is StreamTerminalOutput liveStream &&
-                _currentFrame != null && _currentFrame.Height > _savedRegionHeight)
+            // Move back to the top of the region so the next frame rewrites in place.
+            if (_output is StreamTerminalOutput liveStream && _currentFrame != null)
             {
-                liveStream.WriteAscii($"\x1b[{_currentFrame.Height - _savedRegionHeight}T");
-                _savedRegionHeight = _currentFrame.Height;
+                liveStream.WriteAscii($"\x1b[{_currentFrame.Height}A\r");
+                liveStream.Flush();
             }
 
             (_previousFrame, _currentFrame) = (_currentFrame, null);

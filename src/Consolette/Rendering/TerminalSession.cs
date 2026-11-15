@@ -59,7 +59,6 @@ public static partial class TerminalSession
     public sealed class Scope : IDisposable
     {
         private readonly bool _cursorVisible;
-        private readonly int _savedLflag;
         private readonly uint _savedWindowsMode;
         private readonly bool _savedWasInteractive;
         private readonly CancellationTokenSource _ctrlC = new();
@@ -79,11 +78,13 @@ public static partial class TerminalSession
             {
                 _savedWindowsMode = NativeWindows.TryGetConsoleMode(out int mode) ? (uint)mode : 0;
             }
-            else
-            {
-                _savedLflag = NativePosix.GetLflag();
-            }
 
+            // On macOS/Linux we deliberately do NOT touch termios. .NET's
+            // Console.ReadKey(intercept: true) already switches the terminal to
+            // the input mode it needs and restores the exact state it found when
+            // the console was first used — any termios changes we make here would
+            // corrupt that saved state (the process would exit with OPOST off,
+            // ICANON off and no echo, breaking the shell prompt). 
             ApplyInputMode();
             ApplyCursor();
             ApplyColorReset();
@@ -178,6 +179,9 @@ public static partial class TerminalSession
 
         private void ApplyInputMode()
         {
+            // Windows: switch to processed input so Console.ReadKey works without
+            // Enter. POSIX: nothing — Console.ReadKey(intercept: true) manages the
+            // input mode itself and restores the original termios on exit.
             if (!_savedWasInteractive) return;
 
             if (OperatingSystem.IsWindows())
@@ -185,10 +189,6 @@ public static partial class TerminalSession
                 NativeWindows.SetConsoleMode(NativeWindows.STD_INPUT_HANDLE,
                     NativeWindows.ENABLE_WINDOW_INPUT | NativeWindows.ENABLE_MOUSE_INPUT |
                     NativeWindows.ENABLE_PROCESSED_INPUT);
-            }
-            else
-            {
-                NativePosix.MakeRaw();
             }
         }
 
@@ -199,10 +199,6 @@ public static partial class TerminalSession
             if (OperatingSystem.IsWindows())
             {
                 NativeWindows.SetConsoleMode(NativeWindows.STD_INPUT_HANDLE, _savedWindowsMode);
-            }
-            else
-            {
-                NativePosix.RestoreLflag(_savedLflag);
             }
         }
 
@@ -287,116 +283,6 @@ public static partial class TerminalSession
             IntPtr h = GetStdHandle(handle);
             if (h == IntPtr.Zero || h == new IntPtr(-1)) return;
             SetConsoleMode(h, mode);
-        }
-    }
-
-    private static partial class NativePosix
-    {
-        // c_lflag bits we clear for raw mode.
-        private const int ECHO = 0x8;
-        private const int ICANON = 0x2;
-        private const int ISIG = 0x1;
-        private const int IEXTEN = 0x40;
-        private const int NOFLUSH = 0x10;
-
-        // c_iflag bits we clear.
-        private const int ICRNL = 0x100;
-        private const int IGNCR = 0x40;
-        private const int INLCR = 0x80;
-
-        // c_oflag bits we clear.
-        private const int OPOST = 0x1;
-
-        // struct termios layout differs between platforms:
-        //   - macOS: tcflag_t is 8 bytes (unsigned long); the four flag fields
-        //     occupy offsets 0/8/16/24; the struct is 72 bytes.
-        //   - Linux: tcflag_t is 4 bytes (unsigned int); the four flag fields
-        //     occupy offsets 0/4/8/12; the struct is 60 bytes.
-        // We therefore never use a typed struct for termios — we pass a byte
-        // buffer and touch only the flag fields at platform-correct offsets.
-        // (A `fixed byte` buffer inside a LibraryImport struct also crashes the
-        // runtime at process exit on macOS, so a plain byte[] is doubly safe.)
-        private static readonly bool _flagsAreWide = OperatingSystem.IsMacCatalyst() || OperatingSystem.IsMacOS();
-        private static readonly int _iflagOffset = 0;
-        private static readonly int _oflagOffset = _flagsAreWide ? 8 : 4;
-        private static readonly int _cflagOffset = _flagsAreWide ? 16 : 8;
-        private static readonly int _lflagOffset = _flagsAreWide ? 24 : 12;
-
-        [LibraryImport("libc")]
-        private static partial int tcgetattr(int fd, byte[] termios);
-
-        [LibraryImport("libc")]
-        private static partial int tcsetattr(int fd, int optional_actions, byte[] termios);
-
-        private const int STDIN_FILENO = 0;
-        private const int TCSETS = 0;
-        private const int BUF_SIZE = 72; // large enough for any termios
-
-        private static byte[] GetTermios()
-        {
-            byte[] buf = new byte[BUF_SIZE];
-            if (tcgetattr(STDIN_FILENO, buf) != 0) return [];
-            return buf;
-        }
-
-        private static ulong ReadFlag(byte[] buf, int offset)
-        {
-            if (_flagsAreWide)
-            {
-                return BitConverter.ToUInt64(buf, offset);
-            }
-
-            return BitConverter.ToUInt32(buf, offset);
-        }
-
-        private static void WriteFlag(byte[] buf, int offset, ulong value)
-        {
-            if (_flagsAreWide)
-            {
-                BitConverter.TryWriteBytes(buf.AsSpan(offset, 8), value);
-            }
-            else
-            {
-                BitConverter.TryWriteBytes(buf.AsSpan(offset, 4), (uint)value);
-            }
-        }
-
-        /// <summary>Returns the current c_lflag, or -1 when it cannot be read.</summary>
-        public static int GetLflag()
-        {
-            byte[] buf = GetTermios();
-            if (buf.Length == 0) return -1;
-            return (int)ReadFlag(buf, _lflagOffset);
-        }
-
-        public static void MakeRaw()
-        {
-            byte[] buf = GetTermios();
-            if (buf.Length == 0) return;
-
-            ulong iflag = ReadFlag(buf, _iflagOffset);
-            ulong oflag = ReadFlag(buf, _oflagOffset);
-            ulong lflag = ReadFlag(buf, _lflagOffset);
-
-            iflag &= ~(ulong)(ICRNL | IGNCR | INLCR);
-            oflag &= ~(ulong)OPOST;
-            lflag &= ~(ulong)(ECHO | ICANON | IEXTEN | NOFLUSH);
-            // Keep ISIG so Ctrl+C still generates SIGINT (we handle it via CancelKeyPress).
-
-            WriteFlag(buf, _iflagOffset, iflag);
-            WriteFlag(buf, _oflagOffset, oflag);
-            WriteFlag(buf, _lflagOffset, lflag);
-
-            tcsetattr(STDIN_FILENO, TCSETS, buf);
-        }
-
-        public static void RestoreLflag(int savedLflag)
-        {
-            byte[] buf = GetTermios();
-            if (buf.Length == 0) return;
-
-            WriteFlag(buf, _lflagOffset, (ulong)(uint)savedLflag);
-            tcsetattr(STDIN_FILENO, TCSETS, buf);
         }
     }
 }

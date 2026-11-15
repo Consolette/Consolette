@@ -15,7 +15,7 @@ public sealed class FrameDiff
 {
     private byte[] _buffer;
     private int _length;
-    private int _rowOffset;
+    private int _firstRow = -1;
     private bool _endWithNewline;
 
     public FrameDiff()
@@ -24,21 +24,19 @@ public sealed class FrameDiff
     }
 
     /// <summary>
-    /// When greater than zero, target positions are emitted relative to the cursor's
-    /// starting row: buffer row 0 draws one line below the prompt instead of on the
-    /// prompt's own line, and a frame is one screen taller than the terminal.
-    /// Must be set before <see cref="Compute(ScreenBuffer, ScreenBuffer, ColorMode)"/>.
+    /// (Obsolete API — kept for compatibility.) The diff is now purely relative:
+    /// it starts at the current cursor position and never emits absolute positions.
+    /// This method no longer changes behavior; it is a no-op.
     /// </summary>
     public void SetTargetRowOffset(int offset)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        _rowOffset = offset;
+        // Relative output ignores offsets entirely.
     }
 
     /// <summary>
-    /// Appends a carriage return + line feed after the diff so the terminal cursor
-    /// lands at the start of the next line (used by the showcase to hand a clean
-    /// position back to the shell).
+    /// Appends a carriage return + line feed after the diff so the cursor returns
+    /// to column 1 of a new line below the last written line.
     /// </summary>
     public void SetEndWithNewline(bool value) => _endWithNewline = value;
 
@@ -52,7 +50,9 @@ public sealed class FrameDiff
     public void Reset()
     {
         _length = 0;
-        _rowOffset = 0;
+        _firstRow = -1;
+        _virtualRow = -1;
+        _virtualCol = 0;
         _endWithNewline = false;
     }
 
@@ -81,17 +81,19 @@ public sealed class FrameDiff
         Cell[] oldCells = previous.Cells;
         Cell[] newCells = current.Cells;
 
-        int cursorRow = -1;
-        int cursorCol = -1;
-        UiStyle activeStyle = default;
-        bool hasActiveStyle = false;
+        // The terminal's style is unknown when a diff starts, so the first visible
+        // cell always emits its style sequence, even if it equals the style of the
+        // previous frame; later cells emit only on change. `sawVisibleCell` tracks
+        // that the first run is a force-emit regardless of the terminal's mode
+        // (None mode adapts every style to empty, yet must still close with a reset
+        // because the terminal may have an active style from earlier output).
+        UiStyle emittedStyle = default;
+        bool emittedAny = false;
+        bool sawVisibleCell = false;
+        _virtualRow = -1; // uninitialized: the first cell sets the anchor row
 
         for (int i = 0; i < compared; i++)
         {
-            // Anchored mode never touches the untouched tail of the final row.
-            if (_rowOffset > 0 && i % width >= width - _rowOffset && newCells[i].IsEmpty)
-                continue;
-
             ref readonly Cell next = ref newCells[i];
             ref readonly Cell old = ref oldCells[i];
             if (next.Rune == old.Rune && next.Style == old.Style && next.IsContinuation == old.IsContinuation)
@@ -104,42 +106,63 @@ public sealed class FrameDiff
             if (next.IsEmpty && old.IsEmpty)
                 continue;
 
-            // Move cursor if it is not already there.
-            if (cursorRow != row || cursorCol != col)
+            // Move the cursor to this cell — purely relatively: the first
+            // visible cell anchors at the current cursor position (its row is
+            // assumed to be the row the cursor is already on, so nothing is
+            // emitted for row 0); later rows scroll like Console.WriteLine and
+            // later columns move with spaces / CSI nD. Absolute positions are
+            // never emitted.
+            if (_virtualRow < 0)
             {
-                Ensure(16);
-                WriteCursor(row, col);
+                _firstRow = row;
+                _virtualRow = row;
+                _virtualCol = 0;
+            }
+            else if (row > _virtualRow)
+            {
+                Ensure(8);
+                WriteRelativeLines(row - _virtualRow);
+            }
+            else
+            {
+                // Same row: forward moves are spaces, backward moves CSI nD — all relative.
+                Ensure(8);
+                WriteRelativeColumns(col);
             }
 
             if (next.IsContinuation)
             {
                 // Wide-character continuation cell: skip writing, just advance position.
-                cursorCol = col + 1;
+                _virtualCol = col + 1;
                 continue;
             }
 
-            // Emit style change only when the sequence actually differs from what is
-            // active: an empty style emits nothing, and the reset code only appears once.
+            // Emit style change only when the sequence differs from the one last
+            // emitted. An empty style emits nothing (and ends the previous run);
+            // the reset code only appears once per run. The first visible cell
+            // always emits, because the terminal's active style is unknown.
             UiStyle adapted = next.Style.Adapt(mode);
-            if (!hasActiveStyle || (next.Style != activeStyle && !adapted.IsEmpty))
+            bool forceEmit = !sawVisibleCell && !adapted.IsEmpty;
+            if ((next.Style != emittedStyle || forceEmit) && !adapted.IsEmpty)
             {
                 StyleSequence seq = StyleSequence.For(next.Style, mode);
                 Ensure(seq.Utf8.Length);
                 seq.Utf8.CopyTo(_buffer.AsSpan(_length));
                 _length += seq.Utf8.Length;
-                activeStyle = next.Style;
-                hasActiveStyle = true;
+                emittedAny = true;
             }
+
+            sawVisibleCell = true;
+            emittedStyle = next.Style;
 
             Ensure(4);
             Rune rune = next.Rune.Value == 0 ? new Rune(' ') : next.Rune;
             _length += WriteRune(rune);
 
-            cursorCol = col + 1;
-            cursorRow = row;
+            _virtualCol = col + 1;
         }
 
-        if (hasActiveStyle)
+        if (emittedAny)
         {
             Ensure(StyleSequence.Reset.Utf8.Length);
             StyleSequence.Reset.Utf8.CopyTo(_buffer.AsSpan(_length));
@@ -154,19 +177,56 @@ public sealed class FrameDiff
         }
     }
 
-    private void WriteCursor(int row, int col)
+    // Virtual cursor tracking for relative movement: models "where the terminal
+    // cursor is after writing N cells" without querying the terminal.
+    private int _virtualRow;
+    private int _virtualCol;
+
+    private void WriteRelativeLines(int rows)
     {
-        // CSI row ; col H (1-based), anchored below the cursor's starting row.
-        Span<byte> tmp = stackalloc byte[16];
-        int pos = 0;
-        tmp[pos++] = 0x1b;
-        tmp[pos++] = (byte)'[';
-        pos += WriteNumber(tmp[pos..], row + _rowOffset + 1);
-        tmp[pos++] = (byte)';';
-        pos += WriteNumber(tmp[pos..], col + 1);
-        tmp[pos++] = (byte)'H';
-        tmp[..pos].CopyTo(_buffer.AsSpan(_length));
-        _length += pos;
+        // Advance `rows` lines, returning to column 1 first when the terminal
+        // wraps automatically. CR before LF keeps column-1 alignment even when
+        // the terminal has autowrap off; a trailing CR+LF is appended by the
+        // caller when _endWithNewline is set, so ending exactly at column 1 of
+        // a new line is guaranteed.
+        if (rows <= 0) return;
+        _buffer[_length++] = (byte)'\r';
+        _buffer[_length++] = (byte)'\n';
+        for (int i = 1; i < rows; i++)
+        {
+            _buffer[_length++] = (byte)'\n';
+        }
+
+        _virtualRow += rows;
+        _virtualCol = 0;
+    }
+
+    private void WriteRelativeColumns(int col)
+    {
+        if (col > _virtualCol)
+        {
+            int spaces = col - _virtualCol;
+            Ensure(spaces);
+            for (int i = 0; i < spaces; i++)
+            {
+                _buffer[_length++] = (byte)' ';
+            }
+
+            _virtualCol = col;
+        }
+        else if (col < _virtualCol)
+        {
+            // Move back: CSI nD
+            Span<byte> tmp = stackalloc byte[12];
+            int pos = 0;
+            tmp[pos++] = 0x1b;
+            tmp[pos++] = (byte)'[';
+            pos += WriteNumber(tmp[pos..], _virtualCol - col);
+            tmp[pos++] = (byte)'D';
+            tmp[..pos].CopyTo(_buffer.AsSpan(_length));
+            _length += pos;
+            _virtualCol = col;
+        }
     }
 
     private int WriteRune(Rune rune)

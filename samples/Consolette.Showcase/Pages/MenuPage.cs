@@ -13,6 +13,7 @@ public sealed class MenuPage
     private int _selectedIndex;
     private string _searchText = string.Empty;
     private bool _running = true;
+    private bool _quit;
     private readonly List<ShowcasePage> _filteredPages;
 
     public MenuPage()
@@ -33,13 +34,14 @@ public sealed class MenuPage
         var diff = new FrameDiff();
 
         // Take over the screen without destroying it: the alternate screen buffer
-        // (when the terminal supports it) preserves everything the user had, and
-        // the cursor is saved so it can be handed back exactly where it was.
-        output.WriteAscii("\x1b[?1049h\x1b[s");
+        // (when the terminal supports it) preserves everything the user had and
+        // is restored exactly when we leave it. No cursor save/restore is needed.
+        output.WriteAscii("\x1b[?1049h");
 
         try
         {
             _running = true;
+            _quit = false;
             while (_running && !linked.Token.IsCancellationRequested)
             {
                 var buffer = RenderFrame();
@@ -62,18 +64,28 @@ public sealed class MenuPage
                 }
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            // Ctrl+C: treat as a quit, not a selection.
+            _quit = true;
+        }
         finally
         {
-            // Give the screen and the cursor back: leave the alternate buffer,
-            // restore the saved position and continue on a fresh line so the shell
-            // prompt starts at column 1.
-            output.WriteAscii("\x1b[u\x1b[?1049l\r\n");
+            // Give the screen back: leave the alternate buffer (the user's screen
+            // reappears exactly as it was) and continue on a fresh line so the
+            // shell prompt starts at column 1.
+            output.WriteAscii("\x1b[?1049l\r\n");
             output.Flush();
         }
-        return _selectedIndex >= 0 && _selectedIndex < _filteredPages.Count
-            ? _filteredPages[_selectedIndex]
-            : null;
+
+        // Quitting (q, Esc, Ctrl+C) must print nothing extra: only Enter selects.
+        if (_quit || linked.Token.IsCancellationRequested ||
+            _selectedIndex < 0 || _selectedIndex >= _filteredPages.Count)
+        {
+            return null;
+        }
+
+        return _filteredPages[_selectedIndex];
     }
 
     private ScreenBuffer RenderFrame()
@@ -134,9 +146,11 @@ public sealed class MenuPage
         {
             case ConsoleKey.Escape:
                 // Esc always quits, even with a typed search.
+                _quit = true;
                 _running = false;
                 break;
             case ConsoleKey.Q when string.IsNullOrEmpty(_searchText):
+                _quit = true;
                 _running = false;
                 break;
             case ConsoleKey.UpArrow:

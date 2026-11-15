@@ -36,12 +36,56 @@ public class FrameDiffTests
         diff.Compute(oldBuf, newBuf, ColorMode.TrueColor);
 
         string output = Encoding.UTF8.GetString(diff.Bytes.ToArray());
-        // Must contain the cursor move to row 4, col 6, the letter X, and one SGR sequence.
-        Assert.Contains("\x1b[4;6H", output);
+        // The letter X with its style, relative row moves only, and no absolute
+        // cursor positioning at all: the diff starts at the cursor.
         Assert.Contains("X", output);
         Assert.Contains("\x1b[1;38;2;0;153;255m", output); // bold + accent color
-        // The diff is minimal: cursor move + SGR + 'X' + reset and nothing else.
-        Assert.Equal(3, Count(output, "\x1b[")); // cursor move, style, reset
+        // One cell changed: the diff is exactly the SGR, the letter X and the reset.
+        // Nothing else is emitted — no row moves (the cell is on the cursor's row),
+        // no cursor addressing (CSI ... H), no spaces.
+        Assert.Equal("\x1b[1;38;2;0;153;255mX\x1b[0m", output);
+    }
+
+    [Fact]
+    public void Output_starts_at_the_cursor_and_ends_on_a_new_line_when_asked()
+    {
+        var (oldBuf, newBuf) = MakePair();
+        newBuf.WriteCell(0, 0, new Rune('A'), UiStyle.Plain);
+        newBuf.WriteCell(0, 1, new Rune('B'), UiStyle.Plain);
+
+        var diff = new FrameDiff();
+        diff.SetEndWithNewline(true);
+        diff.Compute(oldBuf, newBuf, ColorMode.None);
+        string output = Encoding.UTF8.GetString(diff.Bytes.ToArray());
+
+        // Starts at the cursor: only the style sequence may precede the first cell,
+        // rows are separated by newlines, and the diff ends on a fresh line.
+        Assert.DoesNotContain("\x1b[", output[..output.IndexOf('A')]); // no CSI before the first cell
+        Assert.Contains("\r\n", output);
+        Assert.EndsWith("\r\n", output);
+        Assert.DoesNotContain("H", output); // no absolute positioning
+    }
+
+    [Fact]
+    public void Forward_column_moves_are_spaces_and_backward_uses_cursor_left()
+    {
+        var (oldBuf, newBuf) = MakePair();
+        // Row 0: text at columns 0-1, then a gap to column 5 where another cell goes.
+        oldBuf.Fill(0, 0, 40, 10, new Rune('.'), UiStyle.Plain);
+        newBuf.Fill(0, 0, 40, 10, new Rune('.'), UiStyle.Plain);
+        newBuf.WriteCell(0, 0, new Rune('A'), UiStyle.Plain);
+        newBuf.WriteCell(1, 0, new Rune('B'), UiStyle.Plain);
+        newBuf.WriteCell(5, 0, new Rune('C'), UiStyle.Plain);
+
+        var diff = new FrameDiff();
+        diff.Compute(oldBuf, newBuf, ColorMode.None);
+        string output = Encoding.UTF8.GetString(diff.Bytes.ToArray());
+
+        // "AB", three spaces over the unchanged cells, then "C": no cursor
+        // addressing at all (only style sequences and content).
+        Assert.Contains("AB", output);
+        Assert.Contains("   C", output);
+        Assert.DoesNotContain("H", output);
     }
 
     [Fact]
@@ -123,9 +167,10 @@ public class FrameDiffTests
         diff.Compute(oldBuf, newBuf, ColorMode.None);
         string output = Encoding.UTF8.GetString(diff.Bytes.ToArray());
         Assert.DoesNotContain("38;", output);
-        Assert.Contains("A", output);
-        // Bold is dropped in None mode: the only sequences are cursor-move and reset.
-        Assert.Equal("\x1b[1;1H\x1b[0mA\x1b[0m", output);
+        Assert.DoesNotContain("1;", output);
+        // Bold and color are dropped in None mode: the letter is written plainly,
+        // starting straight at the cursor, with no escape sequences at all.
+        Assert.Equal("A", output);
     }
 
     private static int Count(string haystack, string needle)

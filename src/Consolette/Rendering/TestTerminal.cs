@@ -19,6 +19,8 @@ public sealed class TestTerminal
     private UiStyle _activeStyle;
     private readonly int _width;
     private readonly int _height;
+    private bool _onAltScreen;
+    private string _savedMainText = string.Empty;
 
     /// <summary>A write that happened with a non-default style.</summary>
     public readonly record struct StyleEvent(int Row, int Col, UiStyle Style);
@@ -78,6 +80,24 @@ public sealed class TestTerminal
     /// <summary>Returns the whole screen as one string with rows separated by newlines.</summary>
     public string GetScreenText() => string.Join('\n', GetRows());
 
+    private void RestoreScreen(string text)
+    {
+        _screen.Clear();
+        _cursorCol = 0;
+        _cursorRow = 0;
+        string[] lines = text.Split('\n');
+        for (int r = 0; r < lines.Length && r < _height; r++)
+        {
+            for (int c = 0; c < lines[r].Length && c < _width; c++)
+            {
+                _screen.WriteCell(c, r, new Rune(lines[r][c]), _activeStyle);
+            }
+        }
+
+        _cursorRow = Math.Min(lines.Length, _height) - 1;
+        if (_cursorRow < 0) _cursorRow = 0;
+    }
+
     /// <summary>Finds the row whose text contains <paramref name="text"/>, or -1.</summary>
     public int FindRow(string text)
     {
@@ -113,10 +133,12 @@ public sealed class TestTerminal
                 if (i + 1 < data.Length && data[i + 1] == (byte)'[')
                 {
                     int end = i + 2;
+                    bool isPrivate = end < data.Length && data[end] == (byte)'?';
+                    if (isPrivate) end++;
                     while (end < data.Length && (data[end] is <(byte)'@' or >(byte)'~')) end++;
                     if (end < data.Length)
                     {
-                        ParseCsi(data[(i + 2)..end], data[end]);
+                        ParseCsi(data[(i + 2)..end], data[end], isPrivate);
                         i = end + 1;
                         continue;
                     }
@@ -125,6 +147,40 @@ public sealed class TestTerminal
                 }
 
                 i += 2; // other two-character escapes: skip
+                continue;
+            }
+
+            // Control characters.
+            if (data[i] == (byte)'\r')
+            {
+                _cursorCol = 0;
+                i++;
+                continue;
+            }
+
+            if (data[i] == (byte)'\n')
+            {
+                // A real terminal scrolls the screen when a newline would move the
+                // cursor past the last row; model that, or endWithNewline diffs
+                // against an empty previous frame would never show output.
+                if (_cursorRow >= _height - 1)
+                {
+                    _screen.Clear();
+                    _cursorRow = _height - 1;
+                }
+                else
+                {
+                    _cursorRow++;
+                }
+
+                i++;
+                continue;
+            }
+
+            if (data[i] == (byte)'\b')
+            {
+                _cursorCol = Math.Max(0, _cursorCol - 1);
+                i++;
                 continue;
             }
 
@@ -138,10 +194,46 @@ public sealed class TestTerminal
 
     private readonly record struct ParsedCsi(int Param1, int Param2, char Final);
 
-    private void ParseCsi(ReadOnlySpan<byte> params_, byte finalByte)
+    private void ParseCsi(ReadOnlySpan<byte> params_, byte finalByte, bool isPrivate = false)
     {
         char final = (char)finalByte;
         string paramText = Encoding.ASCII.GetString(params_);
+
+        if (isPrivate)
+        {
+            switch (final)
+            {
+                case 'h': // DEC private mode set
+                    if (paramText.Contains("25")) { /* show cursor: cursor already modeled visible */ }
+                    if (paramText.Contains("1049"))
+                    {
+                        if (!_onAltScreen)
+                        {
+                            _savedMainText = GetScreenText();
+                            _onAltScreen = true;
+                        }
+
+                        _screen.Clear();
+                        _cursorRow = 0;
+                        _cursorCol = 0;
+                    }
+
+                    break;
+                case 'l': // DEC private mode reset
+                    if (paramText.Contains("25")) { /* hide cursor */ }
+                    if (paramText.Contains("1049") && _onAltScreen)
+                    {
+                        _onAltScreen = false;
+                        RestoreScreen(_savedMainText);
+                    }
+
+                    break;
+                default:
+                    break; // other private modes: ignore
+            }
+
+            return;
+        }
 
         switch (final)
         {

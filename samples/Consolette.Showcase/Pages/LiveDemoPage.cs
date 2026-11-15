@@ -71,11 +71,10 @@ public sealed class LiveDemoPage : ShowcasePage
                 _region = null;
             }
 
-            // Hand the cursor back to where the user was: restore the point saved
-            // by the live region, then move to a fresh line below the output.
+            // Hand the position back: the live engine leaves the cursor below the
+            // region; a plain newline ends the demo cleanly.
             if (output is StreamTerminalOutput stream)
             {
-                stream.RestoreCursor();
                 stream.WriteAscii("\r\n");
                 stream.Flush();
             }

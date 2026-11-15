@@ -51,17 +51,27 @@ public class TestTerminalTests
     {
         var term = new TestTerminal(40, 5);
         var buffer = ScreenBuffer.Create(40, 5);
-        buffer.WriteText(1, 1, "rendered", UiStyle.Plain.WithForeground(UiColor.Ansi256(208)));
+        // Relative diffs anchor the first cell at the cursor, so content written
+        // after a blank frame starts at the top-left of the screen.
+        buffer.WriteText(0, 0, "rendered", UiStyle.Plain.WithForeground(UiColor.Ansi256(208)));
 
         var output = term.CreateOutput();
         var diff = new FrameDiff();
         var blank = ScreenBuffer.Create(40, 5);
+        // endWithNewline keeps the terminal cursor on a fresh line below the
+        // content, exactly like UI.PrintBuffer does for printed frames.
+        diff.SetEndWithNewline(true);
         diff.Compute(blank, buffer, ColorMode.Ansi256);
         output.Write(diff.Bytes);
         output.Flush();
 
-        Assert.Equal(" rendered", term.GetRowText(1)); // leading blank preserved, trailing trimmed
-        Assert.Equal(UiColor.Ansi256(208), term.GetStyle(1, 1).Foreground);
+        // Relative diff: the leading blank cell is skipped, text starts at the cursor.
+        // The text lands at the top-left; the endWithNewline CR+LF simply leaves
+        // the model's cursor on the next line.
+        Assert.Equal("rendered", term.GetRowText(0));
+        Assert.Equal(UiColor.Ansi256(208), term.GetStyle(0, 0).Foreground);
+        Assert.Equal(1, term.CursorRow);
+        Assert.Equal(0, term.CursorColumn);
     }
 
     [Fact]
