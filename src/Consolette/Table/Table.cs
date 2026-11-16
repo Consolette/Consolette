@@ -24,7 +24,6 @@ public sealed class Table
 
     private bool _showFooter;
     private string? _title;
-    private bool _ascii;
     private int _maxWidth;
     private string[]? _footer;
 
@@ -132,6 +131,28 @@ public sealed class Table
     }
 
     private bool _framed;
+    private TableStyle? _style;
+
+    /// <summary>The active style. When null, the airy default is used.</summary>
+    public TableStyle Style => _style ?? TableStyles.Airy;
+
+    /// <summary>Applies a predefined look. Old methods (WithFrame, WithAscii) still work on top.</summary>
+    public Table WithStyle(TableStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        _framed = TableStyleHelper.HasSideBorders(style) || style.Cards;
+        return this;
+    }
+
+    /// <summary>Maximum total table width (builder alias for MaxWidth).</summary>
+    public Table Width(int maxWidth) => MaxWidth(maxWidth);
+
+    /// <summary>
+    /// Renders the table to stdout through the same path as <see cref="UI.Table(Table)"/>
+    /// (probe-loop sizing so tall tables are never clipped, relative output), then
+    /// leaves the cursor on a fresh line below it. Returns rows printed.
+    /// </summary>
+    public int Print() => UI.Table(this);
 
     /// <summary>Sets a title rendered above the header (or embedded in the frame).</summary>
     public Table Title(string title)
@@ -143,7 +164,8 @@ public sealed class Table
     /// <summary>Uses the ASCII glyph set (plain fallback) instead of the theme's Unicode glyphs.</summary>
     public Table WithAscii()
     {
-        _ascii = true;
+        TableStyle baseStyle = _style ?? (_framed ? TableStyles.Rounded : TableStyles.Airy);
+        _style = baseStyle with { Ascii = true, Frame = TableFrame.Ascii };
         return this;
     }
 
@@ -162,6 +184,19 @@ public sealed class Table
         theme ??= ThemeManager.Current;
         if (_columns.Count == 0) return 0;
 
+        TableStyle style = Style;
+        bool markdown = style.Markdown;
+        bool compact = style.Compact;
+        bool spacious = style.Spacious && !compact;
+        bool zebra = style.Zebra;
+        bool rowLines = style.RowLines;
+        bool headerBand = style.HeaderBand;
+        bool accentBar = style.AccentBar;
+        bool cards = style.Cards;
+        bool reportTotals = style.ReportTotals;
+        FrameGlyphs glyphs = TableStyleHelper.GlyphsFor(style, theme);
+        bool boxed = TableStyleHelper.HasSideBorders(style);
+
         int available = _maxWidth > 0 ? Math.Min(_maxWidth, buffer.Width - column) : buffer.Width - column;
         if (available <= 0) return 0;
 
@@ -178,21 +213,29 @@ public sealed class Table
 
         if (layout.Widths.Length == 0) return 0;
 
-        int inset = _framed ? 1 : 0;
-        int contentX = column + inset;
+        // Row decoration adds one cell on the left of each row.
+        int contentX = column + (accentBar ? 1 : 0);
+        int inset = boxed ? 1 : 0;
+        contentX += inset;
 
+        // Rows are single lines; "spacious" in the airy language means generous
+        // column gaps (already in the layout), not blank lines between rows.
+        int rowPad = 1;
+
+        // Cards: each row gets its own box; total height accounts for card borders.
         int rows = 0;
-        if (_framed)
+        if (boxed)
         {
             // Compute total height first, then draw the frame.
             int frameHeight = 2; // top/bottom borders
             if (_title is not null) frameHeight += 2;
             frameHeight += 1; // header
             frameHeight += 1; // rule
-            foreach (TableRow rowCells in _rows) frameHeight += Math.Max(1, rowCells.LineCount(layout));
+            foreach (TableRow rowCells in _rows) frameHeight += Math.Max(1, rowCells.LineCount(layout)) * rowPad;
+            if (rowLines) frameHeight += Math.Max(0, _rows.Count - 1);
             if (_showFooter && _footer is not null) frameHeight += 2;
 
-            RenderFrame(buffer, column, row, layout.TotalWidth + 2, frameHeight, theme);
+            RenderFrame(buffer, column, row, layout.TotalWidth + 2 + (accentBar ? 1 : 0), frameHeight, glyphs, style.FrameColor ?? theme.Muted, theme);
             rows++;
             if (_title is not null)
             {
@@ -207,52 +250,128 @@ public sealed class Table
             rows++;
         }
 
-        // Header: accent + bold, one row, then a dim rule.
-        RenderHeaderRow(buffer, contentX, row + rows, layout, theme);
-        rows++;
-        RenderRule(buffer, contentX, row + rows, layout.TotalWidth, theme.MutedStyle);
-        rows++;
-
-        foreach (TableRow rowCells in _rows)
+        // Header: accent + bold (or a filled band), then a rule (unless markdown puts its own separator there).
+        UiColor headerColor = style.HeaderColor ?? theme.Accent;
+        UiStyle headerStyle = headerBand
+            ? UiStyle.Plain.WithForeground(headerColor).WithBackground(theme.IsLight ? UiColor.Rgb(226, 232, 240) : UiColor.Rgb(38, 42, 52)).WithBold()
+            : UiStyle.Plain.WithForeground(headerColor).WithBold();
+        if (headerBand)
         {
-            RenderDataRow(buffer, contentX, row + rows, layout, rowCells, theme);
-            rows += Math.Max(1, rowCells.LineCount(layout));
+            // Fill the whole header row with the band background first.
+            buffer.Fill(contentX, row + rows, layout.TotalWidth, 1, new Rune(' '), headerStyle);
+            RenderHeaderRow(buffer, contentX, row + rows, layout, headerStyle);
+        }
+        else
+        {
+            RenderHeaderRow(buffer, contentX, row + rows, layout, headerStyle);
+        }
+        rows++;
+        if (!markdown)
+        {
+            RenderRule(buffer, contentX, row + rows, layout.TotalWidth + (accentBar ? 1 : 0), glyphs.Horizontal, style.FrameColor ?? theme.Muted);
+            rows++;
+        }
+
+        // Data rows.
+        UiColor zebraBg = TableStyleHelper.ZebraBackground(style, theme);
+        UiColor accentColor = style.AccentColor ?? theme.Accent;
+        for (int rowIndex = 0; rowIndex < _rows.Count; rowIndex++)
+        {
+            TableRow rowCells = _rows[rowIndex];
+            int lineCount = Math.Max(1, rowCells.LineCount(layout));
+
+            if (cards)
+            {
+                // Card: one box per row.
+                int cardHeight = lineCount + 2;
+                RenderFrame(buffer, contentX - 1, row + rows, layout.TotalWidth + 2 + (accentBar ? 1 : 0), cardHeight, glyphs, style.FrameColor ?? theme.Muted, theme);
+                rows++;
+            }
+            else if (zebra && rowIndex % 2 == 1)
+            {
+                // Zebra: fill the row background first.
+                int rowWidth = layout.TotalWidth + (accentBar ? 1 : 0);
+                UiStyle zebraStyle = UiStyle.Plain.WithBackground(zebraBg);
+                for (int i = 0; i < lineCount * rowPad; i++)
+                {
+                    buffer.Fill(column + (boxed ? 1 : 0), row + rows + i, rowWidth, 1, new Rune(' '), zebraStyle);
+                }
+            }
+
+            if (accentBar)
+            {
+                for (int i = 0; i < lineCount * rowPad; i++)
+                {
+                    buffer.WriteCell(contentX - 1, row + rows + i, new Rune(glyphs.Vertical), UiStyle.Plain.WithForeground(accentColor).WithBold());
+                }
+            }
+
+            RenderDataRow(buffer, contentX, row + rows, layout, rowCells, theme, rowPad, markdown, glyphs);
+            rows += lineCount * rowPad;
+
+            if (rowLines && rowIndex < _rows.Count - 1)
+            {
+                RenderRule(buffer, contentX, row + rows, layout.TotalWidth + (accentBar ? 1 : 0), glyphs.Horizontal, style.FrameColor ?? theme.Muted);
+                rows++;
+            }
         }
 
         if (_showFooter && _footer is not null)
         {
-            RenderRule(buffer, contentX, row + rows, layout.TotalWidth, theme.MutedStyle);
-            rows++;
-            RenderFooterRow(buffer, contentX, row + rows, layout, theme);
+            if (reportTotals)
+            {
+                // Strong rule: heavy horizontal.
+                RenderRule(buffer, contentX, row + rows, layout.TotalWidth + (accentBar ? 1 : 0), glyphs.Horizontal, style.FrameColor ?? theme.Accent);
+                rows++;
+            }
+            else
+            {
+                RenderRule(buffer, contentX, row + rows, layout.TotalWidth + (accentBar ? 1 : 0), glyphs.Horizontal, style.FrameColor ?? theme.Muted);
+                rows++;
+            }
+            RenderFooterRow(buffer, contentX, row + rows, layout, theme, reportTotals);
             rows++;
         }
 
         return rows;
     }
 
-    private void RenderHeaderRow(ScreenBuffer buffer, int column, int row, TableLayout layout, UiTheme theme)
+    private void RenderHeaderBand(ScreenBuffer buffer, int column, int row, TableLayout layout, UiStyle style, FrameGlyphs glyphs, bool boxed)
     {
         int x = column;
         for (int i = 0; i < _columns.Count; i++)
         {
             TableColumn col = _columns[i];
             int w = layout.Widths[i];
-            StyledText.WritePadded(buffer, x, row, col.Header, theme.HeadingStyle, w, col.Alignment);
+            StyledText.WritePadded(buffer, x, row, col.Header, style, w, col.Alignment);
             x += w + layout.Gap;
         }
     }
 
-    private void RenderFooterRow(ScreenBuffer buffer, int column, int row, TableLayout layout, UiTheme theme)
+    private void RenderHeaderRow(ScreenBuffer buffer, int column, int row, TableLayout layout, UiStyle headerStyle)
+    {
+        int x = column;
+        for (int i = 0; i < _columns.Count; i++)
+        {
+            TableColumn col = _columns[i];
+            int w = layout.Widths[i];
+            StyledText.WritePadded(buffer, x, row, col.Header, headerStyle, w, col.Alignment);
+            x += w + layout.Gap;
+        }
+    }
+
+    private void RenderFooterRow(ScreenBuffer buffer, int column, int row, TableLayout layout, UiTheme theme, bool reportTotals)
     {
         int x = column;
         for (int i = 0; i < _footer!.Length && i < _columns.Count; i++)
         {
-            StyledText.WritePadded(buffer, x, row, _footer[i], theme.MutedStyle, layout.Widths[i], _columns[i].Alignment);
+            UiStyle style = reportTotals ? theme.AccentStyle : theme.MutedStyle;
+            StyledText.WritePadded(buffer, x, row, _footer[i], style, layout.Widths[i], _columns[i].Alignment);
             x += layout.Widths[i] + layout.Gap;
         }
     }
 
-    private void RenderDataRow(ScreenBuffer buffer, int column, int row, TableLayout layout, TableRow rowCells, UiTheme theme)
+    private void RenderDataRow(ScreenBuffer buffer, int column, int row, TableLayout layout, TableRow rowCells, UiTheme theme, int rowPad, bool markdown, FrameGlyphs glyphs)
     {
         int x = column;
         for (int i = 0; i < _columns.Count; i++)
@@ -270,6 +389,12 @@ public sealed class Table
             else
             {
                 RenderAligned(buffer, x, row, w, content, col.Alignment, theme);
+            }
+
+            // Markdown: pipe separator between columns.
+            if (markdown && i < _columns.Count - 1)
+            {
+                buffer.WriteCell(x + w, row, new Rune('|'), theme.MutedStyle);
             }
 
             x += w + layout.Gap;
@@ -303,30 +428,29 @@ public sealed class Table
         content.Render(buffer, x + pad, y, w - pad, theme);
     }
 
-    private void RenderFrame(ScreenBuffer buffer, int column, int row, int width, int height, UiTheme theme)
+    private void RenderFrame(ScreenBuffer buffer, int column, int row, int width, int height, FrameGlyphs glyphs, UiColor color, UiTheme theme)
     {
-        ThemeGlyphs glyphs = _ascii ? ThemeGlyphs.Ascii : theme.Glyphs;
-        UiStyle style = theme.MutedStyle;
+        UiStyle style = theme.MutedStyle.WithForeground(color);
         // Corners
-        buffer.WriteCell(column, row, new Rune(glyphs.TopLeft[0]), style);
-        buffer.WriteCell(column + width - 1, row, new Rune(glyphs.TopRight[0]), style);
-        buffer.WriteCell(column, row + height - 1, new Rune(glyphs.BottomLeft[0]), style);
-        buffer.WriteCell(column + width - 1, row + height - 1, new Rune(glyphs.BottomRight[0]), style);
+        buffer.WriteCell(column, row, new Rune(glyphs.TopLeft), style);
+        buffer.WriteCell(column + width - 1, row, new Rune(glyphs.TopRight), style);
+        buffer.WriteCell(column, row + height - 1, new Rune(glyphs.BottomLeft), style);
+        buffer.WriteCell(column + width - 1, row + height - 1, new Rune(glyphs.BottomRight), style);
         // Sides
-        buffer.FillRun(column + 1, row, width - 2, new Rune(glyphs.Horizontal[0]), style);
-        buffer.FillRun(column + 1, row + height - 1, width - 2, new Rune(glyphs.Horizontal[0]), style);
+        buffer.FillRun(column + 1, row, width - 2, new Rune(glyphs.Horizontal), style);
+        buffer.FillRun(column + 1, row + height - 1, width - 2, new Rune(glyphs.Horizontal), style);
         // Vertical sides: one cell per row.
         for (int i = row + 1; i < row + height - 1; i++)
         {
-            buffer.WriteCell(column, i, new Rune(glyphs.Vertical[0]), style);
-            buffer.WriteCell(column + width - 1, i, new Rune(glyphs.Vertical[0]), style);
+            buffer.WriteCell(column, i, new Rune(glyphs.Vertical), style);
+            buffer.WriteCell(column + width - 1, i, new Rune(glyphs.Vertical), style);
         }
     }
 
-    private void RenderRule(ScreenBuffer buffer, int column, int row, int totalWidth, UiStyle style)
+    private void RenderRule(ScreenBuffer buffer, int column, int row, int totalWidth, char horizontal, UiColor color)
     {
-        ThemeGlyphs glyphs = _ascii ? ThemeGlyphs.Ascii : ThemeManager.Current.Glyphs;
-        buffer.FillRun(column, row, Math.Min(totalWidth, buffer.Width - column), new Rune(glyphs.Horizontal[0]), style);
+        UiStyle style = ThemeManager.Current.MutedStyle.WithForeground(color);
+        buffer.FillRun(column, row, Math.Min(totalWidth, buffer.Width - column), new Rune(horizontal), style);
     }
 
     private TableLayout ComputeLayout(int available)
