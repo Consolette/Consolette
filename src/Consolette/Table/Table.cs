@@ -49,6 +49,16 @@ public sealed class Table
         }
     }
 
+    /// <summary>Sets the alignment of an existing column (used by the data builder).</summary>
+    internal void SetColumnAlignment(int index, TextAlignment alignment)
+    {
+        if ((uint)index < (uint)_columns.Count)
+        {
+            _columns[index].Alignment = alignment;
+            InvalidateLayout();
+        }
+    }
+
     /// <summary>Defines a column: header text, alignment and width policy.</summary>
     public Table AddColumn(string header = "", TextAlignment alignment = TextAlignment.Left,
         TableColumnWidth widthMode = TableColumnWidth.Auto, int width = 0)
@@ -159,6 +169,20 @@ public sealed class Table
     {
         _title = title;
         return this;
+    }
+
+    /// <summary>Starts a data-bound table from a sequence of rows.</summary>
+    public static DataTableBuilder<T> From<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> rows) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return new DataTableBuilder<T>(rows);
+    }
+
+    /// <summary>Starts a data-bound table from an async sequence of rows.</summary>
+    public static DataTableBuilder<T> From<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] T>(IAsyncEnumerable<T> rows) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return new DataTableBuilder<T>(rows);
     }
 
     /// <summary>Uses the ASCII glyph set (plain fallback) instead of the theme's Unicode glyphs.</summary>

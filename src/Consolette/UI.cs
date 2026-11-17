@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Consolette.Input;
@@ -100,6 +101,30 @@ public static class UI
     }
 
     /// <summary>Renders an already-built table and prints it. Returns the number of rows used.</summary>
+    /// <summary>Renders a sequence of objects as a table: one column per public property.</summary>
+    public static int Table<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> rows) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var props = typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        var headers = props.Select(p => p.Name).ToArray();
+        var table = new Table(headers);
+        foreach (T row in rows)
+        {
+            var cells = props.Select(p =>
+            {
+                object? value = p.GetValue(row);
+                return value switch
+                {
+                    null => "\u2013",
+                    IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                    _ => value.ToString() ?? string.Empty,
+                };
+            }).ToArray();
+            table.AddRow(cells);
+        }
+        return Table(table);
+    }
+
     public static int Table(Table table)
     {
         ArgumentNullException.ThrowIfNull(table);

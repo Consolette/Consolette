@@ -25,7 +25,7 @@ public sealed class TableColumn
     public string Header { get; init; } = string.Empty;
 
     /// <summary>Horizontal alignment of cell content within the column.</summary>
-    public TextAlignment Alignment { get; init; } = TextAlignment.Left;
+    public TextAlignment Alignment { get; set; } = TextAlignment.Left;
 
     /// <summary>Width policy. Defaults to <see cref="TableColumnWidth.Auto"/>.</summary>
     public TableColumnWidth WidthMode { get; init; } = TableColumnWidth.Auto;
