@@ -15,6 +15,7 @@ public sealed class Select<T> : IFormInput where T : notnull
     private int _selectedIndex = -1;
     private int _scrollOffset;
     private string _label = string.Empty;
+    private Func<T, string>? _itemSelector;
     private int _maxVisibleItems = 10;
     private UiStyle _itemStyle = UiStyle.Plain;
     private UiStyle _selectedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true);
@@ -44,6 +45,13 @@ public sealed class Select<T> : IFormInput where T : notnull
     public Select<T> WithLabel(string label)
     {
         Label = label;
+        return this;
+    }
+
+    /// <summary>Chooses the display text for an item. Defaults to item.ToString().</summary>
+    public Select<T> WithItemSelector(Func<T, string> selector)
+    {
+        _itemSelector = selector ?? throw new ArgumentNullException(nameof(selector));
         return this;
     }
 
@@ -140,7 +148,7 @@ public sealed class Select<T> : IFormInput where T : notnull
             }
 
             T item = _items[itemIndex];
-            string itemText = item?.ToString() ?? "(null)";
+            string itemText = item is not null ? (_itemSelector?.Invoke(item) ?? item.ToString() ?? "(null)") : "(null)";
             
             // Truncate to width
             int availableWidth = Math.Max(0, width - 4); // Leave space for bullet

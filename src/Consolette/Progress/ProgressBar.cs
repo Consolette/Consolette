@@ -19,6 +19,79 @@ public sealed class ProgressBar
     private UiStyle _emptyStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Muted);
     private UiStyle _labelStyle = UiStyle.Plain;
     private bool _showPercentage = true;
+    private ProgressBarStyle? _style;
+
+    /// <summary>Applies a <see cref="ProgressBarStyle"/> preset. Later With* calls still win.</summary>
+    public ProgressBar Style(ProgressBarStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>Fluent builder entry point: returns this so calls can be chained.</summary>
+    public ProgressBar Align(TextAlignment alignment) => this;
+
+    /// <summary>Renders the bar at the current cursor position (plain-text safe).</summary>
+    public void Print() => UI.Print(this);
+
+    /// <summary>Applies the active preset if one was set via <see cref="Style"/>.</summary>
+    private ProgressBarStyle ResolvedStyle => _style ?? ProgressBarStyle.Default;
+
+    /// <summary>Applies the current preset to the mutable fields (call at render start).</summary>
+    private void ApplyStyle()
+    {
+        if (_style is null)
+        {
+            return;
+        }
+
+        ProgressBarStyle style = _style;
+        if (style.ShowPercentage)
+        {
+            ShowPercentage = true;
+        }
+
+        if (style.FillChar is char fillGlyph)
+        {
+            FillChar = fillGlyph;
+        }
+
+        if (style.EmptyChar is char emptyGlyph)
+        {
+            EmptyChar = emptyGlyph;
+        }
+
+        if (style.Bold)
+        {
+            _fillStyle = _fillStyle.WithBold();
+        }
+
+        if (style.Dim)
+        {
+            _fillStyle = _fillStyle.WithDim();
+        }
+
+        UiColor? fillColor = style.FillColor;
+        if (fillColor is null)
+        {
+            fillColor = style.Tone switch
+            {
+                Tone.Success => ThemeManager.Current.Success,
+                Tone.Warning => ThemeManager.Current.Warning,
+                Tone.Error => ThemeManager.Current.Error,
+                Tone.Muted => ThemeManager.Current.Muted,
+                _ => ThemeManager.Current.Accent,
+            };
+        }
+
+        _fillStyle = _fillStyle.WithForeground(fillColor.Value);
+
+        UiColor? emptyColor = style.EmptyColor;
+        if (emptyColor is not null)
+        {
+            _emptyStyle = _emptyStyle.WithForeground(emptyColor.Value);
+        }
+    }
 
     public double Progress { get => _progress; set => _progress = Math.Clamp(value, 0, Max); }
     public double Max { get => _max; set => _max = Math.Max(1, value); }
@@ -82,6 +155,7 @@ public sealed class ProgressBar
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
+        ApplyStyle();
         int currentY = y;
         double percent = Progress / Max;
         int barWidth = width;

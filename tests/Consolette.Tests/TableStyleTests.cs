@@ -95,6 +95,90 @@ public sealed class TableStyleTests
     }
 
     [Fact]
+    public void TreeStyles_All_Presets_Render_Distinctly()
+    {
+        var results = new Dictionary<string, string>();
+        foreach (TreeStyle style in TreeStyles.All)
+        {
+            var tree = new Tree().Style(style);
+            tree.Add("root").Add("child1").Add("child2").Add("grandchild");
+            tree.Add("root2").Add("leaf");
+            var buffer = ScreenBuffer.Create(80, 24);
+            tree.Render(buffer, 0, 0, UiThemes.Aurora);
+            string text = RenderTreeText(buffer);
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{StyleName(style)} rendered empty");
+            Assert.True(results.All(kv => kv.Value != text), $"{StyleName(style)} renders identically to another preset");
+            results[StyleName(style)] = text;
+        }
+    }
+
+    private static string StyleName(TreeStyle style) => style switch
+    {
+        _ when ReferenceEquals(style, TreeStyles.Round) => "Round",
+        _ when ReferenceEquals(style, TreeStyles.BoldRoots) => "BoldRoots",
+        _ when ReferenceEquals(style, TreeStyles.AccentRoots) => "AccentRoots",
+        _ when ReferenceEquals(style, TreeStyles.MutedLeaves) => "MutedLeaves",
+        _ when ReferenceEquals(style, TreeStyles.Heavy) => "Heavy",
+        _ when ReferenceEquals(style, TreeStyles.Double) => "Double",
+        _ when ReferenceEquals(style, TreeStyles.Flat) => "Flat",
+        _ when ReferenceEquals(style, TreeStyles.Ascii) => "Ascii",
+        _ when ReferenceEquals(style, TreeStyles.Rounded) => "Rounded",
+        _ => "Unknown",
+    };
+
+    private static string RenderTreeText(ScreenBuffer buffer)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int row = 0; row < buffer.Height; row++)
+        {
+            string line = "";
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                var cell = buffer.ReadCell(col, row);
+                line += cell.Rune.ToString();
+
+                // Include style identity so preset-only differences (bold/accent/muted) count.
+                line += cell.Style.GetHashCode().ToString("x8");
+            }
+            sb.AppendLine(line.TrimEnd());
+        }
+        return sb.ToString();
+    }
+
+    private static string RenderTreePlain(ScreenBuffer buffer)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int row = 0; row < buffer.Height; row++)
+        {
+            string line = "";
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                line += buffer.ReadCell(col, row).Rune.ToString();
+            }
+            sb.AppendLine(line.TrimEnd());
+        }
+        return sb.ToString();
+    }
+
+    [Fact]
+    public void Tree_From_Binds_Hierarchical_Data()
+    {
+        var root = new Folder { Name = "root", Children = [new Folder { Name = "sub", Children = [] }] };
+        Tree tree = Tree.From(root, f => f.Name, f => f.Children);
+        var buffer = ScreenBuffer.Create(80, 24);
+        tree.Render(buffer, 0, 0, UiThemes.Aurora);
+        string text = RenderTreePlain(buffer);
+        Assert.Contains("root", text);
+        Assert.Contains("sub", text);
+    }
+
+    private sealed class Folder
+    {
+        public required string Name { get; init; }
+        public required IReadOnlyList<Folder> Children { get; init; }
+    }
+
+    [Fact]
     public void Ascii_preset_uses_ascii_glyphs()
     {
         var buffer = ScreenBuffer.Create(80, 24);

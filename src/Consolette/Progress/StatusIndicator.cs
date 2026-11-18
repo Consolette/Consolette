@@ -13,6 +13,17 @@ public sealed class StatusIndicator
     private StatusLevel _level = StatusLevel.Info;
     private string? _symbol;
     private UiStyle _messageStyle = UiStyle.Plain;
+    private StatusStyle _style = StatusStyles.Default;
+
+    /// <summary>Applies a <see cref="StatusStyle"/> preset (glyph set and emphasis).</summary>
+    public StatusIndicator WithStyle(StatusStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>The active style.</summary>
+    public StatusStyle Style => _style;
 
     public string Message { get => _message; set => _message = value ?? string.Empty; }
     public StatusLevel Level { get => _level; set => _level = value; }
@@ -68,24 +79,25 @@ public sealed class StatusIndicator
     {
         return Level switch
         {
-            StatusLevel.Success => "●",
-            StatusLevel.Warning => "●",
-            StatusLevel.Error => "●",
-            StatusLevel.Info => "●",
-            _ => "●"
+            StatusLevel.Success => _style.Success,
+            StatusLevel.Warning => _style.Warning,
+            StatusLevel.Error => _style.Error,
+            StatusLevel.Info => _style.Info,
+            _ => "●",
         };
     }
 
     private UiStyle GetLevelStyle()
     {
-        return Level switch
+        UiStyle style = Level switch
         {
             StatusLevel.Success => UiStyle.Plain.WithForeground(ThemeManager.Current.Success),
             StatusLevel.Warning => UiStyle.Plain.WithForeground(ThemeManager.Current.Warning),
             StatusLevel.Error => UiStyle.Plain.WithForeground(ThemeManager.Current.Error),
             StatusLevel.Info => UiStyle.Plain.WithForeground(ThemeManager.Current.Accent),
-            _ => UiStyle.Plain
+            _ => UiStyle.Plain,
         };
+        return _style.Bold ? style.WithBold() : style;
     }
 }
 

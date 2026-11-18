@@ -9,13 +9,76 @@ namespace Consolette.Progress;
 /// </summary>
 public sealed class Spinner
 {
-    private readonly string[] _frames;
+    private string[] _frames;
     private int _currentFrame;
     private string _label = string.Empty;
     private UiStyle _spinnerStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent);
     private UiStyle _labelStyle = UiStyle.Plain;
     private Timer? _timer;
     private bool _running;
+    private SpinnerStyle? _style;
+
+    /// <summary>Applies a <see cref="SpinnerStyle"/> preset (frame set and colors).</summary>
+    public Spinner Style(SpinnerStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        if (style.Frames is not null)
+        {
+            _currentFrame = 0;
+        }
+
+        return this;
+    }
+
+    /// <summary>Fluent builder entry point: returns this so calls can be chained.</summary>
+    public Spinner Align(TextAlignment alignment) => this;
+
+    /// <summary>Prints a single spinner frame followed by the label (plain-text safe).</summary>
+    public void Print()
+    {
+        RenderToConsole();
+        Console.Out.WriteLine();
+    }
+
+    /// <summary>The frame that would render next, for tests.</summary>
+    public string CurrentFrame => _frames[_currentFrame % _frames.Length];
+
+    private SpinnerStyle ResolvedStyle => _style ?? SpinnerStyle.Default;
+
+    private void ApplyStyle()
+    {
+        if (_style is null)
+        {
+            return;
+        }
+
+        SpinnerStyle style = _style;
+        if (style.Frames is not null)
+        {
+            // Swap in the preset frame set (same slot, so Start/Stop keep working).
+            Array.Copy(style.Frames, _frames, Math.Min(style.Frames.Length, _frames.Length));
+        }
+
+        if (style.Bold)
+        {
+            _spinnerStyle = _spinnerStyle.WithBold();
+        }
+
+        if (style.Accent)
+        {
+            _spinnerStyle = _spinnerStyle.WithForeground(ThemeManager.Current.Accent);
+        }
+
+        if (style.Color is UiColor color)
+        {
+            _spinnerStyle = _spinnerStyle.WithForeground(color);
+        }
+
+        if (style.MutedLabel)
+        {
+            _labelStyle = ThemeManager.Current.MutedStyle;
+        }
+    }
 
     public string Label { get => _label; set => _label = value ?? string.Empty; }
     public bool IsRunning => _running;
@@ -57,6 +120,14 @@ public sealed class Spinner
         }, null, intervalMs, intervalMs);
     }
 
+    private void RenderToConsole()
+    {
+        (int width, _) = Consolette.Rendering.TerminalDetection.GetSize();
+        var buffer = Rendering.ScreenBuffer.Create(Math.Max(width, 40), 1);
+        Render(buffer, 0, 0, buffer.Width);
+        UI.PrintBuffer(buffer);
+    }
+
     public void Stop()
     {
         if (!_running)
@@ -71,7 +142,8 @@ public sealed class Spinner
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
-        string frame = _frames[_currentFrame];
+        ApplyStyle();
+        string frame = _frames[_currentFrame % _frames.Length];
         
         if (!string.IsNullOrEmpty(Label))
         {

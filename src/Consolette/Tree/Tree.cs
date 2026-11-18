@@ -1,5 +1,6 @@
 using Consolette.Theming;
 using Consolette.Rendering;
+using Consolette.Style;
 
 namespace Consolette;
 
@@ -10,6 +11,7 @@ public sealed class Tree
 {
     private readonly List<TreeNode> _roots = [];
     private ThemeGlyphs _glyphs = ThemeGlyphs.Unicode;
+    private TreeStyle? _style;
 
     /// <summary>
     /// Adds a root node to the tree.
@@ -32,6 +34,50 @@ public sealed class Tree
         _glyphs = ascii ? ThemeGlyphs.Ascii : ThemeGlyphs.Unicode;
     }
 
+    /// <summary>Applies a style preset (see <see cref="TreeStyles"/>). Changes connector glyphs and title styling.</summary>
+    public Tree Style(TreeStyle style)
+    {
+        _style = style;
+        return this;
+    }
+
+    /// <summary>Starts a data-bound tree: <c>Tree.From(root, f => f.Name, f => f.Children)</c>.</summary>
+    public static Tree From<T>(T root, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(nameSelector);
+        ArgumentNullException.ThrowIfNull(childrenSelector);
+
+        var tree = new Tree();
+        BuildNode(tree, root, nameSelector, childrenSelector);
+        return tree;
+    }
+
+    private static void BuildNode<T>(Tree tree, T item, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
+    {
+        var node = tree.Add(nameSelector(item));
+        foreach (T child in childrenSelector(item))
+        {
+            AddChild(node, child, nameSelector, childrenSelector);
+        }
+    }
+
+    private static void AddChild<T>(TreeNode parent, T item, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
+    {
+        var node = parent.Add(nameSelector(item));
+        foreach (T child in childrenSelector(item))
+        {
+            AddChild(node, child, nameSelector, childrenSelector);
+        }
+    }
+
+    /// <summary>Renders the tree to the console and returns the number of rows used.</summary>
+    public int Print()
+    {
+        var buffer = ScreenBuffer.Create(80, 24);
+        return Render(buffer, 0, 0);
+    }
+
     /// <summary>
     /// Renders the tree into the buffer at the specified position.
     /// </summary>
@@ -45,41 +91,84 @@ public sealed class Tree
         theme ??= ThemeManager.Current;
         int currentRow = row;
 
-        foreach (TreeNode root in _roots)
+        // Effective connector glyphs are resolved below via ResolveConnectors().
+
+        UiStyle rootStyle = theme.TextStyle;
+        UiStyle leafStyle = theme.TextStyle;
+        if (_style is { } st)
         {
-            currentRow += RenderNode(buffer, column, currentRow, root, indent: "", isLast: true, theme);
+            if (st.BoldRoots) rootStyle = rootStyle.WithBold();
+            if (st.AccentRoots) rootStyle = st.RootColor is { } rc ? rootStyle.WithForeground(rc) : theme.AccentStyle;
+            if (st.MutedLeaves) leafStyle = st.LeafColor is { } lc ? leafStyle.WithForeground(lc) : theme.MutedStyle;
+        }
+
+        (string End, string Line, string Branch) connectors = ResolveConnectors();
+        for (int i = 0; i < _roots.Count; i++)
+        {
+            bool rootIsLast = i == _roots.Count - 1;
+            currentRow += RenderNode(buffer, column, currentRow, _roots[i], indent: "", isLast: rootIsLast, theme, connectors, rootStyle, leafStyle);
         }
 
         return currentRow - row;
     }
 
-    private int RenderNode(ScreenBuffer buffer, int column, int row, TreeNode node, string indent, bool isLast, UiTheme theme)
+    private (string End, string Line, string Branch) ResolveConnectors()
+    {
+        if (_style is { } st)
+        {
+            if (st.Ascii || st.Family == TreeConnector.Ascii) return ("`--", "|  ", "+--");
+            return st.Family switch
+            {
+                TreeConnector.Heavy => ("╹─", "┃ ", "┣━"),   // heavy verticals
+                TreeConnector.Double => ("╚═", "║ ", "╠═"),  // double lines
+                TreeConnector.Square => ("\\__", "|  ", "|__"), // square corners
+                _ => (ThemeGlyphs.Unicode.TreeEnd + ThemeGlyphs.Unicode.TreeLine, ThemeGlyphs.Unicode.TreeLine + " ", ThemeGlyphs.Unicode.TreeBranch + ThemeGlyphs.Unicode.TreeLine),
+            };
+        }
+
+        if (_glyphs == ThemeGlyphs.Ascii) return ("`--", "|  ", "+--");
+        return (ThemeGlyphs.Unicode.TreeEnd + ThemeGlyphs.Unicode.TreeLine, ThemeGlyphs.Unicode.TreeLine + " ", ThemeGlyphs.Unicode.TreeBranch + ThemeGlyphs.Unicode.TreeLine);
+    }
+
+    private int RenderNode(ScreenBuffer buffer, int column, int row, TreeNode node, string indent, bool isLast, UiTheme theme, (string End, string Line, string Branch) connectors, UiStyle selfStyle, UiStyle leafStyle)
     {
         if (row >= buffer.Height)
             return 0;
 
         // Render this node
-        string prefix = indent + (isLast ? _glyphs.TreeEnd + _glyphs.TreeLine : _glyphs.TreeBranch + _glyphs.TreeLine);
+        bool isLeaf = node.Children.Count == 0;
+        UiStyle style = isLeaf ? leafStyle : selfStyle;
+        string prefix = _style is { FlatIndent: true }
+            ? indent
+            : indent + (isLast ? connectors.End : connectors.Branch) + connectors.Line;
         int textX = column + prefix.Length;
         int availableWidth = buffer.Width - textX;
 
+        if (prefix.Length > 0 && column >= 0)
+        {
+            buffer.WriteText(column, row, prefix, theme.MutedStyle);
+        }
+
         if (availableWidth > 0)
         {
-            buffer.WriteText(textX, row, node.Title, theme.TextStyle);
+            buffer.WriteText(textX, row, node.Title, style);
         }
 
         int rowsUsed = 1;
         row++;
 
         // Render children
-        string childIndent = indent + (isLast ? "  " : _glyphs.TreeLine + " ");
+        string childIndent = _style is { FlatIndent: true }
+            ? indent + "  "
+            : indent + (isLast ? "  " : connectors.Line);
         for (int i = 0; i < node.Children.Count; i++)
         {
             bool childIsLast = i == node.Children.Count - 1;
             if (row >= buffer.Height)
                 break;
 
-            rowsUsed += RenderNode(buffer, column, row, node.Children[i], childIndent, childIsLast, theme);
+            bool childIsLeaf = node.Children[i].Children.Count == 0;
+            rowsUsed += RenderNode(buffer, column, row, node.Children[i], childIndent, childIsLast, theme, connectors, selfStyle, childIsLeaf ? leafStyle : selfStyle);
             row++;
         }
 

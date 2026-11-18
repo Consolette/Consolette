@@ -11,6 +11,17 @@ public sealed class ShareChart
 {
     private readonly List<ShareChartItem> _items = [];
     private char _barGlyph = '█';
+    private ShareChartStyle _style = ShareChartStyles.Default;
+
+    /// <summary>Applies a <see cref="ShareChartStyle"/> preset.</summary>
+    public ShareChart WithStyle(ShareChartStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>The active style.</summary>
+    public ShareChartStyle Style => _style;
 
     /// <summary>
     /// Adds a segment to the chart.
@@ -66,16 +77,26 @@ public sealed class ShareChart
             ShareChartItem item = _items[i];
             double share = item.Value / total;
             int barLength = (int)(share * barWidth);
-            UiColor barColor = item.Color ?? theme.Accent;
+            UiColor barColor = item.Color ?? (_style.BarColor ?? theme.Accent);
+            char glyph = _style.Ascii ? '#' : (_style.BarGlyph ?? '█');
 
             // Render label
+            UiStyle labelStyle = _style.LabelColor is UiColor labelColor
+                ? UiStyle.Plain.WithForeground(labelColor)
+                : theme.TextStyle;
             string paddedLabel = item.Label.PadRight(labelWidth);
-            buffer.WriteText(column, currentRow, paddedLabel, theme.TextStyle);
+            buffer.WriteText(column, currentRow, paddedLabel, labelStyle);
 
             // Render bar
             int barX = column + labelWidth + 1;
-            string bar = new(_barGlyph, barLength);
-            buffer.WriteText(barX, currentRow, bar, UiStyle.Plain.WithForeground(barColor));
+            string bar = new(glyph, barLength);
+            UiStyle barStyle = UiStyle.Plain.WithForeground(barColor);
+            if (_style.Dim)
+            {
+                barStyle = barStyle.WithDim();
+            }
+
+            buffer.WriteText(barX, currentRow, bar, barStyle);
 
             // Render value and percent
             int valueX = barX + barLength + 1;

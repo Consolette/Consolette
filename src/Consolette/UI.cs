@@ -250,6 +250,82 @@ public static class UI
     }
 
     /// <summary>
+    /// Shows a keyboard-driven single-select list and returns the chosen item.
+    /// Enter accepts, arrow keys move, Esc or Ctrl+C cancels (returns null).
+    /// Throws <see cref="InvalidOperationException"/> when input is redirected.
+    /// </summary>
+    public static T? Select<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
+        CancellationToken cancellationToken = default)
+        where T : class
+    {
+        IInputReader reader = CreateInteractiveReader();
+        var select = new Select<T>(reader)
+            .WithLabel(prompt)
+            .AddItems(items);
+        if (labelSelector is not null)
+        {
+            select.WithItemSelector(labelSelector);
+        }
+
+        return RunSelect(reader, prompt, select, cancellationToken);
+    }
+
+    /// <summary>Async version of <see cref="Select{T}"/>.</summary>
+    public static Task<T?> SelectAsync<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
+        CancellationToken cancellationToken = default)
+        where T : class
+        => Task.Run(() => Select(prompt, items, labelSelector, cancellationToken), cancellationToken);
+
+    private static T? RunSelect<T>(IInputReader reader, string prompt, Select<T> select,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        (int width, _) = TerminalDetection.GetSize();
+        int width1 = Math.Max(width, 40);
+        int height = Math.Min(select.MaxVisibleItems + 1, 24);
+        select.Focus();
+        int linesPrinted = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Print the first frame; redraws move the cursor back relatively.
+            var buffer = ScreenBuffer.Create(width1, height);
+            select.Render(buffer, 0, 0, width1);
+            PrintBuffer(buffer);
+            linesPrinted = height;
+
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (key.Key == ConsoleKey.Enter)
+            {
+                break;
+            }
+
+            if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
+            {
+                select.Blur();
+                return null;
+            }
+
+            select.HandleKey(key);
+
+            // Back up over the list for the redraw. PrintBuffer always leaves the
+            // cursor on a fresh line below the region.
+            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
+            out1.WriteAscii($"\x1b[{linesPrinted}A\r");
+            out1.Flush();
+        }
+
+        select.Blur();
+        Console.Out.WriteLine();
+        return select.SelectedItem;
+    }
+
+    /// <summary>
     /// Asks a yes/no question. Enter accepts the default. Throws
     /// <see cref="InvalidOperationException"/> when input is redirected.
     /// </summary>
@@ -406,7 +482,7 @@ public static class UI
     /// printed after moving the cursor back up <c>lines</c> — callers use the
     /// return value for that. Absolute positions are never used.
     /// </summary>
-    private static int PrintBuffer(ScreenBuffer buffer)
+    internal static int PrintBuffer(ScreenBuffer buffer)
     {
         ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
         var diff = new FrameDiff();
@@ -429,6 +505,90 @@ public static class UI
     public static ProgressTask Progress(string label, int total = 100)
     {
         return new ProgressTask(label, total);
+    }
+
+    /// <summary>Prints a one-shot progress bar at the current cursor position.</summary>
+    public static void Print(ProgressBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        if (!TerminalDetection.IsOutputInteractive())
+        {
+            // Redirected: print a plain line, no bar.
+            double percent = bar.Max > 0 ? bar.Progress / bar.Max * 100 : 0;
+            string label = string.IsNullOrEmpty(bar.Label) ? "Progress" : bar.Label;
+            Console.Out.WriteLine($"{label}: {percent:0}%");
+            return;
+        }
+
+        (int width, _) = TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        bar.Render(buffer, 0, 0, buffer.Width);
+        PrintBuffer(buffer);
+    }
+
+    /// <summary>Prints a bar chart at the current cursor position.</summary>
+    public static void Print(BarChart chart)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        if (!TerminalDetection.IsOutputInteractive())
+        {
+            Console.Out.WriteLine("(bar chart omitted: output is redirected)");
+            return;
+        }
+
+        (int width, _) = TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        int rows = chart.Render(buffer, 0, 0);
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, rows)));
+    }
+
+    /// <summary>Prints a share chart at the current cursor position.</summary>
+    public static void Print(ShareChart chart)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        if (!TerminalDetection.IsOutputInteractive())
+        {
+            Console.Out.WriteLine("(share chart omitted: output is redirected)");
+            return;
+        }
+
+        (int width, _) = TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        int rows = chart.Render(buffer, 0, 0);
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, rows)));
+    }
+
+    /// <summary>Prints a status indicator at the current cursor position.</summary>
+    public static void Print(StatusIndicator status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        if (!TerminalDetection.IsOutputInteractive())
+        {
+            string symbol = status.Symbol ?? "●";
+            Console.Out.WriteLine($"{symbol} {status.Message}");
+            return;
+        }
+
+        (int width, _) = TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        status.Render(buffer, 0, 0, buffer.Width);
+        PrintBuffer(buffer);
+    }
+
+    private static ScreenBuffer CropBuffer(ScreenBuffer buffer, int rows)
+    {
+        int height = Math.Min(rows, buffer.Height);
+        var cropped = ScreenBuffer.Create(buffer.Width, height);
+        for (int row = 0; row < height; row++)
+        {
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                Cell cell = buffer.ReadCell(col, row);
+                cropped.WriteCell(col, row, cell.Rune, cell.Style, cell.IsContinuation);
+            }
+        }
+
+        return cropped;
     }
 
     /// <summary>Runs <paramref name="work"/> with a progress bar, advancing 1% per step.</summary>
