@@ -51,15 +51,12 @@ public class TreeTests
         int rows = tree.Render(buffer, column: 0, row: 0, theme: UiThemes.Aurora);
 
         Assert.Equal(3, rows);
-        // Check that each row contains some expected text
-        bool foundRoot = false, foundChild1 = false, foundChild2 = false;
-        for (int col = 0; col < buffer.Width; col++)
-        {
-            if (buffer.ReadCell(col, 0).Rune == new Rune('R')) foundRoot = true;
-            if (buffer.ReadCell(col, 1).Rune == new Rune('C')) foundChild1 = true;
-            if (buffer.ReadCell(col, 2).Rune == new Rune('C')) foundChild2 = true;
-        }
-        Assert.True(foundRoot && foundChild1 && foundChild2);
+        string row0 = GetRowText(buffer, 0);
+        string row1 = GetRowText(buffer, 1);
+        string row2 = GetRowText(buffer, 2);
+        Assert.Contains("Root", row0);
+        Assert.Contains("Child 1", row1);
+        Assert.Contains("Child 2", row2);
     }
 
     [Fact]
@@ -74,15 +71,9 @@ public class TreeTests
         int rows = tree.Render(buffer, column: 0, row: 0, theme: UiThemes.Aurora);
 
         Assert.Equal(3, rows);
-        // Check that each row has content
-        bool hasContent0 = false, hasContent1 = false, hasContent2 = false;
-        for (int col = 0; col < buffer.Width; col++)
-        {
-            if (buffer.ReadCell(col, 0).Rune != default) hasContent0 = true;
-            if (buffer.ReadCell(col, 1).Rune != default) hasContent1 = true;
-            if (buffer.ReadCell(col, 2).Rune != default) hasContent2 = true;
-        }
-        Assert.True(hasContent0 && hasContent1 && hasContent2);
+        Assert.Contains("Root", GetRowText(buffer, 0));
+        Assert.Contains("Child", GetRowText(buffer, 1));
+        Assert.Contains("Grandchild", GetRowText(buffer, 2));
     }
 
     [Fact]
@@ -174,5 +165,20 @@ public class TreeTests
         int rows = tree.Render(buffer, column: 0, row: 0, theme: UiThemes.Aurora);
 
         Assert.Equal(4, rows);
+    }
+
+    private static string GetRowText(ScreenBuffer buffer, int row)
+    {
+        var sb = new StringBuilder();
+        for (int col = 0; col < buffer.Width; col++)
+        {
+            Cell cell = buffer.ReadCell(col, row);
+            if (cell.Rune.Value != 0)
+            {
+                sb.Append(cell.Rune.ToString());
+            }
+        }
+
+        return sb.ToString().TrimEnd();
     }
 }

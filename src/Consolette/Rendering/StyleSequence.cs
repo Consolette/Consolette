@@ -35,7 +35,12 @@ public sealed class StyleSequence
     private static string Build(UiStyle style)
     {
         Span<byte> buffer = stackalloc byte[64];
+        // Always start with '0' (reset): a new sequence switches off whatever
+        // style the terminal currently has. `ESC[0;1;37m` = bold white, never
+        // dim+bold leftovers from an earlier cell.
         int pos = 0;
+        buffer[pos++] = (byte)'0';
+
 
         pos = WriteFlag(buffer, pos, style.IsBold, "1");
         pos = WriteFlag(buffer, pos, style.IsDim, "2");
@@ -48,8 +53,6 @@ public sealed class StyleSequence
             pos = AppendColor(buffer, pos, style.Foreground, foreground: true);
         if (style.Background.Kind != ColorKind.None)
             pos = AppendColor(buffer, pos, style.Background, foreground: false);
-
-        if (pos == 0) buffer[pos++] = (byte)'0';
 
         return "\x1b[" + System.Text.Encoding.ASCII.GetString(buffer[..pos]) + "m";
     }

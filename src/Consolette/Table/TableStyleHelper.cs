@@ -11,18 +11,19 @@ namespace Consolette;
 /// </summary>
 internal readonly record struct FrameGlyphs(
     char TopLeft, char TopRight, char BottomLeft, char BottomRight,
-    char Horizontal, char Vertical, char Cross)
+    char Horizontal, char Vertical, char Cross,
+    char TopTee, char BottomTee, char LeftTee, char RightTee)
 {
     public static FrameGlyphs Get(TableFrame frame) => frame switch
     {
-        TableFrame.Rounded => new FrameGlyphs('╭', '╮', '╰', '╯', '─', '│', '┼'),
-        TableFrame.Heavy => new FrameGlyphs('┏', '┓', '┗', '┛', '━', '┃', '╋'),
-        TableFrame.Double => new FrameGlyphs('╔', '╗', '╚', '╝', '═', '║', '╬'),
-        TableFrame.Ascii => new FrameGlyphs('+', '+', '+', '+', '-', '|', '+'),
+        TableFrame.Rounded => new FrameGlyphs('╭', '╮', '╰', '╯', '─', '│', '┼', '┬', '┴', '├', '┤'),
+        TableFrame.Heavy => new FrameGlyphs('┏', '┓', '┗', '┛', '━', '┃', '╋', '┳', '┻', '┣', '┫'),
+        TableFrame.Double => new FrameGlyphs('╔', '╗', '╚', '╝', '═', '║', '╬', '╦', '╩', '╠', '╣'),
+        TableFrame.Ascii => new FrameGlyphs('+', '+', '+', '+', '-', '|', '+', '+', '+', '+', '+'),
         _ => default,
     };
 
-    public static FrameGlyphs AsciiSet { get; } = new('+', '+', '+', '+', '-', '|', '+');
+    public static FrameGlyphs AsciiSet { get; } = new('+', '+', '+', '+', '-', '|', '+', '+', '+', '+', '+');
 }
 
 /// <summary>
@@ -52,7 +53,7 @@ internal static class TableStyleHelper
             _ => new FrameGlyphs(
                 theme.Glyphs.TopLeft[0], theme.Glyphs.TopRight[0],
                 theme.Glyphs.BottomLeft[0], theme.Glyphs.BottomRight[0],
-                theme.Glyphs.Horizontal[0], theme.Glyphs.Vertical[0], '+'),
+                theme.Glyphs.Horizontal[0], theme.Glyphs.Vertical[0], '+', '+', '+', '+', '+'),
         };
     }
 

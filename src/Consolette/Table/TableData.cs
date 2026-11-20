@@ -120,6 +120,7 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
     private bool _sortDescending;
     private Func<T, object?>? _groupBy;
     private bool _showTotals;
+    private List<T>? _rowsSourceForAlignment;
 
     internal DataTableBuilder(IEnumerable<T> rows)
     {
@@ -245,12 +246,29 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
             }
         }
 
+        // readable defaults — auto right-align numeric and bool columns
+        // when the user did not pick an alignment explicitly.
+        if (_rowsSourceForAlignment is { Count: > 0 } sampleRows)
+        {
+            for (int c = 0; c < _alignments.Count; c++)
+            {
+                if (_alignments[c] != TextAlignment.Left) continue;
+                object? first = null;
+                try { first = _selectors[c](sampleRows[0]); } catch (Exception) { }
+                if (first is double or float or decimal or int or long or bool)
+                {
+                    table.SetColumnAlignment(c, TextAlignment.Right);
+                }
+            }
+        }
+
         if (_style is { } style) table = table.WithStyle(style);
         if (_title is { } title) table = table.Title(title);
         table.MaxWidth(_width);
 
         // Materialize rows (async or sync).
         List<T> rows = _asyncRows is not null ? EnumerateAsync(_asyncRows).GetAwaiter().GetResult() : _rows.ToList();
+        _rowsSourceForAlignment = rows;
         UiTheme theme = ThemeManager.Current;
 
         // Sort.
@@ -338,6 +356,11 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
             else if (value is IFormattable formattable && _formats[c] is { } format)
             {
                 text = formattable.ToString(format, CultureInfo.InvariantCulture);
+            }
+            else if (value is bool b)
+            {
+                // readable defaults — a check mark / word, not "True".
+                text = _formats[c] ?? (b ? "✓" : "✗");
             }
             else if (value is double or float or decimal or int or long)
             {

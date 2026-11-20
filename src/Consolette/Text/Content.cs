@@ -13,6 +13,15 @@ public abstract class TableContent
 {
     internal abstract void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme);
 
+    internal abstract void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme, UiStyle rowStyle);
+
+    /// <summary>Merges the row background into a cell style .</summary>
+    internal static UiStyle MergeBackground(UiStyle style, UiStyle rowStyle)
+    {
+        if (rowStyle.Background == UiColor.None) return style;
+        return style.WithBackground(rowStyle.Background);
+    }
+
     /// <summary>Plain text content, written literally and wrapped or cut by the table.</summary>
     public sealed class PlainText : TableContent
     {
@@ -29,6 +38,9 @@ public abstract class TableContent
 
         internal override void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme)
             => WriteClipped(buffer, x, y, _text, theme.TextStyle, width);
+
+        internal override void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme, UiStyle rowStyle)
+            => WriteClipped(buffer, x, y, _text, MergeBackground(theme.TextStyle, rowStyle), width);
     }
 
     /// <summary>Text that wraps inside its column when wider than the column.</summary>
@@ -65,6 +77,16 @@ public abstract class TableContent
                 row++;
             }
         }
+
+        internal override void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme, UiStyle rowStyle)
+        {
+            int row = y;
+            foreach (string line in Lines(width))
+            {
+                buffer.WriteText(x, row, line, MergeBackground(theme.TextStyle, rowStyle));
+                row++;
+            }
+        }
     }
 
     /// <summary>A fixed-width styled run (used for colored status dots and the like).</summary>
@@ -88,6 +110,9 @@ public abstract class TableContent
 
         internal override void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme)
             => WriteClipped(buffer, x, y, _text, _style, width);
+
+        internal override void Render(ScreenBuffer buffer, int x, int y, int width, UiTheme theme, UiStyle rowStyle)
+            => WriteClipped(buffer, x, y, _text, MergeBackground(_style, rowStyle), width);
     }
 
     private static bool IsPlainText(string text)

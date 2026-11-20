@@ -10,6 +10,11 @@ namespace Consolette;
 public sealed class ShareChart
 {
     private readonly List<ShareChartItem> _items = [];
+
+
+    /// <summary>Number of items in the chart.</summary>
+    public int Count => _items.Count;
+
     private char _barGlyph = '█';
     private ShareChartStyle _style = ShareChartStyles.Default;
 
@@ -100,7 +105,8 @@ public sealed class ShareChart
 
             // Render value and percent
             int valueX = barX + barLength + 1;
-            string valueText = $"{item.Value:F1} ({share:P1})";
+            string valueText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F1} ({1:P1})", item.Value, share);
             buffer.WriteText(valueX, currentRow, valueText, theme.MutedStyle);
 
             currentRow++;

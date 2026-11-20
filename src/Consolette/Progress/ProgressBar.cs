@@ -29,7 +29,15 @@ public sealed class ProgressBar
     }
 
     /// <summary>Fluent builder entry point: returns this so calls can be chained.</summary>
-    public ProgressBar Align(TextAlignment alignment) => this;
+    /// <summary>Alignment of the bar within its render area.</summary>
+    public TextAlignment Alignment { get; private set; } = TextAlignment.Left;
+
+    /// <summary>Aligns the bar within its render area .</summary>
+    public ProgressBar Align(TextAlignment alignment)
+    {
+        Alignment = alignment;
+        return this;
+    }
 
     /// <summary>Renders the bar at the current cursor position (plain-text safe).</summary>
     public void Print() => UI.Print(this);
@@ -157,40 +165,46 @@ public sealed class ProgressBar
     {
         ApplyStyle();
         int currentY = y;
-        double percent = Progress / Max;
-        int barWidth = width;
-        
-        if (ShowPercentage)
-        {
-            barWidth -= 6; // Leave space for " 100%"
-        }
+        double percent = Math.Clamp(Progress / Max, 0, 1);
 
-        barWidth = Math.Max(10, barWidth); // Minimum bar width
+        // label width and percentage space are subtracted from the
+        // available width BEFORE clamping, so the row never overflows and the
+        // percentage is visible next to labeled bars.
+        int labelWidth = string.IsNullOrEmpty(Label) ? 0 : CharacterWidth.Width(Label) + 1;
+        int percentWidth = ShowPercentage ? 6 : 0; // " 100%"
+        int barWidth = width - labelWidth - percentWidth;
+        barWidth = Math.Max(4, barWidth);
+
+        int textX = Alignment switch
+        {
+            TextAlignment.Right => x + Math.Max(0, width - (labelWidth + barWidth + percentWidth)),
+            TextAlignment.Center => x + Math.Max(0, (width - (labelWidth + barWidth + percentWidth)) / 2),
+            _ => x,
+        };
+
+        if (labelWidth > 0)
+        {
+            buffer.WriteText(textX, currentY, Label, _labelStyle);
+            textX += labelWidth;
+        }
 
         int filledWidth = (int)(barWidth * percent);
         int emptyWidth = barWidth - filledWidth;
 
-        // Draw label, bar, and percentage on the same line
-        int textX = x;
-        if (!string.IsNullOrEmpty(Label))
+        if (filledWidth > 0)
         {
-            int labelWidth = CharacterWidth.Width(Label);
-            buffer.WriteText(textX, currentY, Label, _labelStyle);
-            textX += labelWidth + 1;
+            buffer.WriteText(textX, currentY, new string(FillChar, filledWidth), _fillStyle);
         }
 
-        string filled = new string(FillChar, filledWidth);
-        string empty = new string(EmptyChar, emptyWidth);
-        
-        buffer.WriteText(textX, currentY, filled, _fillStyle);
-        textX += filledWidth;
-        
-        buffer.WriteText(textX, currentY, empty, _emptyStyle);
-        
+        if (emptyWidth > 0)
+        {
+            buffer.WriteText(textX + filledWidth, currentY, new string(EmptyChar, emptyWidth), _emptyStyle);
+        }
+
         if (ShowPercentage)
         {
             string percentText = $" {(percent * 100):F0}%";
-            buffer.WriteText(textX + emptyWidth, currentY, percentText, _labelStyle);
+            buffer.WriteText(textX + barWidth, currentY, percentText, _labelStyle);
         }
     }
 }

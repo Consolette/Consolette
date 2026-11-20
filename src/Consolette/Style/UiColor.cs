@@ -49,6 +49,12 @@ public readonly struct UiColor : IEquatable<UiColor>
     /// <summary>A 24-bit true color.</summary>
     public static UiColor Rgb(byte r, byte g, byte b) => new(ColorKind.Rgb, 0, r, g, b);
 
+    /// <summary>Equality operator .</summary>
+    public static bool operator ==(UiColor left, UiColor right) => left.Equals(right);
+
+    /// <summary>Inequality operator.</summary>
+    public static bool operator !=(UiColor left, UiColor right) => !left.Equals(right);
+
     /// <summary>A 24-bit true color from <paramref name="hex"/> (RRGGBB or #RRGGBB).</summary>
     public static UiColor FromHex(string hex)
     {

@@ -46,7 +46,10 @@ public sealed class MenuPage
             {
                 var buffer = RenderFrame();
 
-                // Compute diff and write
+                // Compute diff and write. The alternate screen is ours, so the
+                // diff may anchor at the frame's top-left (CSI H) instead of the
+                // cursor's current position.
+                output.WriteAscii("\x1b[H");
                 diff.Compute(prevBuffer, buffer, TerminalDetection.DetectColorMode(true));
                 output.Write(diff.Bytes);
                 output.Flush();

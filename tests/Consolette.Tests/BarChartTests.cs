@@ -65,7 +65,7 @@ public class BarChartTests
     public void Custom_glyph_used_for_bars()
     {
         var chart = new BarChart();
-        chart.WithGlyph('▓');
+        chart = chart.WithGlyph('▓');
         chart.Add("Test", 10.0);
 
         var buffer = ScreenBuffer.Create(80, 24);

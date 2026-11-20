@@ -74,8 +74,31 @@ public sealed class Tree
     /// <summary>Renders the tree to the console and returns the number of rows used.</summary>
     public int Print()
     {
-        var buffer = ScreenBuffer.Create(80, 24);
-        return Render(buffer, 0, 0);
+        // Measure first so the buffer is exactly as tall as the tree.
+        int height = 0;
+        foreach (TreeNode root in _roots)
+        {
+            height += CountRows(root);
+        }
+
+        if (height == 0) return 0;
+
+        int width = 80;
+        var buffer = ScreenBuffer.Create(width, height);
+        int used = Render(buffer, 0, 0);
+        UI.PrintTreeRows(buffer, used);
+        return used;
+    }
+
+    private static int CountRows(TreeNode node)
+    {
+        int rows = 1;
+        foreach (TreeNode child in node.Children)
+        {
+            rows += CountRows(child);
+        }
+
+        return rows;
     }
 
     /// <summary>
@@ -119,16 +142,25 @@ public sealed class Tree
             if (st.Ascii || st.Family == TreeConnector.Ascii) return ("`--", "|  ", "+--");
             return st.Family switch
             {
-                TreeConnector.Heavy => ("╹─", "┃ ", "┣━"),   // heavy verticals
-                TreeConnector.Double => ("╚═", "║ ", "╠═"),  // double lines
-                TreeConnector.Square => ("\\__", "|  ", "|__"), // square corners
-                _ => (ThemeGlyphs.Unicode.TreeEnd + ThemeGlyphs.Unicode.TreeLine, ThemeGlyphs.Unicode.TreeLine + " ", ThemeGlyphs.Unicode.TreeBranch + ThemeGlyphs.Unicode.TreeLine),
+                TreeConnector.Heavy => ("┗━ ", "┃ ", "┣━ "),   // heavy verticals
+                TreeConnector.Double => ("╚═ ", "║ ", "╠═ "),  // double lines
+                TreeConnector.Square => ("\\__ ", "|  ", "|__ "), // square corners
+                _ => RoundConnectors(),
             };
         }
 
         if (_glyphs == ThemeGlyphs.Ascii) return ("`--", "|  ", "+--");
-        return (ThemeGlyphs.Unicode.TreeEnd + ThemeGlyphs.Unicode.TreeLine, ThemeGlyphs.Unicode.TreeLine + " ", ThemeGlyphs.Unicode.TreeBranch + ThemeGlyphs.Unicode.TreeLine);
+        return RoundConnectors();
     }
+
+    /// <summary>
+    /// Round connectors: End/Branch carry the horizontal stub ("└─", "├─"),
+    /// Line is the vertical continuation of ancestor levels ("│ "). The stub is
+    /// NOT repeated — the old code built "└" + "│" + "│ " which rendered as
+    /// "└││" .
+    /// </summary>
+    private static (string End, string Line, string Branch) RoundConnectors() =>
+        (ThemeGlyphs.Unicode.TreeEnd + "─ ", ThemeGlyphs.Unicode.TreeLine + " ", ThemeGlyphs.Unicode.TreeBranch + "─ ");
 
     private int RenderNode(ScreenBuffer buffer, int column, int row, TreeNode node, string indent, bool isLast, UiTheme theme, (string End, string Line, string Branch) connectors, UiStyle selfStyle, UiStyle leafStyle)
     {
@@ -138,9 +170,12 @@ public sealed class Tree
         // Render this node
         bool isLeaf = node.Children.Count == 0;
         UiStyle style = isLeaf ? leafStyle : selfStyle;
+        // The connector carries its own stub and spacing ("└─ ", "├─ "); Line
+        // ("│ ") is only for indenting children's prefixes. Concatenating Line
+        // here too was the "└││" bug .
         string prefix = _style is { FlatIndent: true }
             ? indent
-            : indent + (isLast ? connectors.End : connectors.Branch) + connectors.Line;
+            : indent + (isLast ? connectors.End : connectors.Branch);
         int textX = column + prefix.Length;
         int availableWidth = buffer.Width - textX;
 
@@ -168,8 +203,9 @@ public sealed class Tree
                 break;
 
             bool childIsLeaf = node.Children[i].Children.Count == 0;
-            rowsUsed += RenderNode(buffer, column, row, node.Children[i], childIndent, childIsLast, theme, connectors, selfStyle, childIsLeaf ? leafStyle : selfStyle);
-            row++;
+            int used = RenderNode(buffer, column, row, node.Children[i], childIndent, childIsLast, theme, connectors, selfStyle, childIsLeaf ? leafStyle : selfStyle);
+            row += used;
+            rowsUsed += used;
         }
 
         return rowsUsed;

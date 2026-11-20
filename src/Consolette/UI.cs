@@ -116,6 +116,9 @@ public static class UI
                 return value switch
                 {
                     null => "\u2013",
+                    bool b => b ? "\u2713" : "\u2717", // readable bools
+                    DateTime dt => dt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    DateTimeOffset dto => dto.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                     IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
                     _ => value.ToString() ?? string.Empty,
                 };
@@ -205,9 +208,29 @@ public static class UI
             }
         }
 
+        // endWithNewline: after the frame the cursor sits on a fresh line, so
+        // text printed after the table never continues on its last row.
+        diff.SetEndWithNewline(true);
         diff.Compute(empty, tableOnly, mode);
         output.Write(diff.Bytes);
         output.Flush();
+    }
+
+    /// <summary>
+    /// Prints the first <paramref name="rows"/> rows of a rendered buffer as
+    /// plain relative output (used by Tree.Print and other components that must
+    /// print, not just render). Ends on a fresh line.
+    /// </summary>
+    internal static void PrintTreeRows(ScreenBuffer buffer, int rows)
+    {
+        ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
+        if (mode == ColorMode.None)
+        {
+            PrintPlainRows(buffer, rows);
+            return;
+        }
+
+        PrintAnsiRows(buffer, rows, mode);
     }
 
     // ------------------------------------------------------------------ prompts
@@ -536,10 +559,12 @@ public static class UI
             return;
         }
 
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
-        int rows = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, rows)));
+        (int width, int height) = TerminalDetection.GetSize();
+        int rows = Math.Max(chart.Count, 1);
+        int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), bufferHeight);
+        int used = chart.Render(buffer, 0, 0);
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
     }
 
     /// <summary>Prints a share chart at the current cursor position.</summary>
@@ -552,10 +577,12 @@ public static class UI
             return;
         }
 
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
-        int rows = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, rows)));
+        (int width, int height) = TerminalDetection.GetSize();
+        int rows = Math.Max(chart.Count, 1);
+        int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), bufferHeight);
+        int used = chart.Render(buffer, 0, 0);
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
     }
 
     /// <summary>Prints a status indicator at the current cursor position.</summary>

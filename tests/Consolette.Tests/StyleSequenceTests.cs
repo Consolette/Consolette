@@ -17,7 +17,7 @@ public class StyleSequenceTests
     {
         var style = UiStyle.Plain.WithForeground(UiColor.Rgb(1, 2, 3)).WithUnderline();
         var seq = StyleSequence.For(style, ColorMode.TrueColor);
-        Assert.Equal("\x1b[4;38;2;1;2;3m", seq.Sequence);
+        Assert.Equal("\x1b[0;4;38;2;1;2;3m", seq.Sequence);
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class StyleSequenceTests
     {
         var style = UiStyle.Plain.WithForeground(UiColor.Ansi16(9)); // bright red
         var seq = StyleSequence.For(style, ColorMode.Ansi16);
-        Assert.Equal("\x1b[91m", seq.Sequence);
+        Assert.Equal("\x1b[0;91m", seq.Sequence);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class StyleSequenceTests
     {
         var style = UiStyle.Plain.WithBackground(UiColor.Ansi256(236));
         var seq = StyleSequence.For(style, ColorMode.Ansi256);
-        Assert.Equal("\x1b[48;5;236m", seq.Sequence);
+        Assert.Equal("\x1b[0;48;5;236m", seq.Sequence);
     }
 
     [Fact]
@@ -41,6 +41,6 @@ public class StyleSequenceTests
     {
         var style = UiStyle.Plain.WithBold().WithForeground(UiColor.Ansi16(1));
         var seq = StyleSequence.For(style, ColorMode.Ansi16);
-        Assert.StartsWith("\x1b[1;31m", seq.Sequence);
+        Assert.StartsWith("\x1b[0;1;31m", seq.Sequence);
     }
 }

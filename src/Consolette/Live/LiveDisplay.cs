@@ -135,10 +135,17 @@ public sealed class LiveDisplay : IDisposable
                 _output.Flush();
             }
 
-            // Move back to the top of the region so the next frame rewrites in place.
-            if (_output is StreamTerminalOutput liveStream && _currentFrame != null)
+            // Move back to the top of the region so the next frame rewrites in
+            // place: up exactly CursorRow rows (the diff's last written row) and
+            // back to column 1. Nothing is emitted when the diff was empty.
+            if (diff.Length > 0 && _output is StreamTerminalOutput liveStream)
             {
-                liveStream.WriteAscii($"\x1b[{_currentFrame.Height}A\r");
+                if (diff.CursorRow > 0)
+                {
+                    liveStream.WriteAscii($"\x1b[{diff.CursorRow}A");
+                }
+
+                liveStream.WriteAscii("\r");
                 liveStream.Flush();
             }
 

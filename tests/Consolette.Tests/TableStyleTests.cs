@@ -45,24 +45,58 @@ public sealed class TableStyleTests
         return (string.Join('\n', rows), styles);
     }
 
+    // a full dump including style hashes — SequenceEqual on
+    // List<int[]> compares int[] by REFERENCE, so the old distinctness test
+    // could never fail. This compares by VALUE.
+    private static string RenderDump(TableStyle style)
+    {
+        var buffer = ScreenBuffer.Create(80, 24);
+        BuildTable(style).Render(buffer, 0, 0, UiThemes.Aurora);
+        var sb = new System.Text.StringBuilder();
+        for (int r = 0; r < 24; r++)
+        {
+            for (int c = 0; c < 80; c++)
+            {
+                var cell = buffer.ReadCell(c, r);
+                sb.Append(cell.Rune.Value);
+                sb.Append('|');
+                sb.Append(cell.Style.GetHashCode().ToString("x8"));
+                sb.Append(';');
+            }
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
     [Fact]
     public void Every_preset_renders_distinctly()
     {
-        var rendered = new List<(TableStyle style, string text, List<int[]> styles)>();
-        foreach (TableStyle preset in TableStyles.All)
+        // compares dumps BY VALUE (rune + style hash), not by array reference.
+        // Use reflection to get preset names from TableStyles
+        var allProps = typeof(TableStyles).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        var namedPresets = new List<(string name, TableStyle style)>();
+        foreach (var prop in allProps)
         {
-            rendered.Add((preset, Render(preset).text, Render(preset).styles));
+            if (prop.PropertyType == typeof(TableStyle) && prop.GetValue(null) is TableStyle ts)
+            {
+                namedPresets.Add((prop.Name, ts));
+            }
         }
 
-        for (int i = 0; i < rendered.Count; i++)
+        var dumps = new List<(string name, TableStyle style, string dump)>();
+        foreach (var (name, preset) in namedPresets)
         {
-            for (int j = i + 1; j < rendered.Count; j++)
+            dumps.Add((name, preset, RenderDump(preset)));
+        }
+
+        for (int i = 0; i < dumps.Count; i++)
+        {
+            for (int j = i + 1; j < dumps.Count; j++)
             {
-                bool sameText = rendered[i].text == rendered[j].text;
-                bool sameStyles = rendered[i].styles.SequenceEqual(rendered[j].styles);
-                if (sameText && sameStyles)
+                if (dumps[i].dump == dumps[j].dump)
                 {
-                    Assert.Fail($"Presets {rendered[i].style.GetType()}[{i}] and [{j}] render identically (text AND styles match).");
+                    Console.Error.WriteLine($"DUP: [{i}]={dumps[i].name} == [{j}]={dumps[j].name}");
+                    Assert.Fail($"Presets [{i}]=TableStyle and [{j}]=TableStyle render identically (text AND styles match).");
                 }
             }
         }

@@ -44,6 +44,9 @@ public sealed record TableStyle
     /// <summary>Force the ASCII glyph set regardless of the theme.</summary>
     public bool Ascii { get; init; }
 
+    /// <summary>Draw vertical lines between columns (requires a frame).</summary>
+    public bool ColumnLines { get; init; }
+
     /// <summary>Explicit frame color; null = theme muted color.</summary>
     public UiColor? FrameColor { get; init; }
 
