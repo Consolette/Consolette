@@ -27,3 +27,9 @@ jobs:
           # The check script builds the scratch project itself with --build.
           # On Linux, `script` uses -e -c flags (util-linux), unlike macOS.
           python3 tests/terminal/check_terminal.py --build
+      - name: Screen checks (pty, showcase menu)
+        if: runner.os == 'Linux'
+        run: |
+          # drive the real showcase through a pty and compare the
+          # final screen at five window sizes. Exits nonzero on any FAIL.
+          python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll

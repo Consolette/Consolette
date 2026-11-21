@@ -106,6 +106,8 @@ public sealed class LiveDisplay : IDisposable
         // cursor position and reserves its lines; every later frame moves the
         // cursor back up N lines (N = reserved height) and rewrites the region.
         // No absolute positions and no cursor save/restore are ever emitted.
+        try
+        {
         while (!cancellationToken.IsCancellationRequested)
         {
             lock (_lock)
@@ -153,6 +155,16 @@ public sealed class LiveDisplay : IDisposable
 
             // Yield to avoid busy-waiting
             await Task.Delay(16, cancellationToken); // ~60 FPS
+        }
+        }
+        finally
+        {
+            // Leave the cursor on the fresh line below the region, so the next text does not overwrite it.
+            if (_previousFrame is not null && _output is StreamTerminalOutput stream)
+            {
+                stream.WriteAscii($"\x1b[{_previousFrame.Height}B\r");
+                stream.Flush();
+            }
         }
     }
 

@@ -305,7 +305,11 @@ public static class UI
     {
         (int width, _) = TerminalDetection.GetSize();
         int width1 = Math.Max(width, 40);
-        int height = Math.Min(select.MaxVisibleItems + 1, 24);
+        // Reserve exactly the prompt line plus the visible items :
+        // never a fixed 10-line block for a 3-item list.
+        int itemCount = select.ItemCount;
+        int visible = Math.Min(itemCount, select.MaxVisibleItems);
+        int height = visible + (select.Label.Length > 0 ? 1 : 0);
         select.Focus();
         int linesPrinted = 0;
         while (true)
@@ -486,15 +490,11 @@ public static class UI
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RenderPromptLine(string prompt, Confirm confirm)
     {
+        // Confirm.Render draws the prompt itself (prompt + [Y/n]); adding another
+        // line here would print the question twice .
         (int width, _) = TerminalDetection.GetSize();
-        int promptLines = prompt.Length > 0 ? 1 : 0;
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), promptLines + 1);
-        if (promptLines > 0)
-        {
-            buffer.WriteText(0, 0, prompt, ThemeManager.Current.TextStyle);
-        }
-
-        confirm.Render(buffer, 0, promptLines, buffer.Width);
+        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        confirm.Render(buffer, 0, 0, buffer.Width);
         PrintBuffer(buffer);
     }
 
@@ -680,39 +680,24 @@ public sealed class ProgressTask : IDisposable
         }
 
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        // Clear the two bar lines (label + bar) and move the cursor back up so
-        // the final state line lands where the bar started.
-        output.Write("\r\x1b[K\x1b[A\r\x1b[K\x1b[A"u8);
+        // The bar is one line and the cursor is still on it: replace that line.
+        output.Write("\r\x1b[0m\x1b[K"u8);
         output.Write(Encoding.UTF8.GetBytes($"{_label}: {_bar.Progress:0}/{_total} done" + Environment.NewLine));
         output.Flush();
     }
 
     private void RenderBar(int percent)
     {
+        // One line, redrawn in place. The cursor stays on the line of the bar.
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 2);
-        _bar.Render(buffer, 0, 0, buffer.Width);
-        ColorMode mode = TerminalDetection.DetectColorMode(true);
+        int cells = Math.Max(width - 1, 20);
+        var frame = ScreenBuffer.Create(cells, 1);
+        _bar.Render(frame, 0, 0, cells);
         var diff = new FrameDiff();
-        var empty = ScreenBuffer.Create(buffer.Width, 2);
-
-        // Copy the two rendered rows (label + bar) into a fresh buffer so the
-        // diff starts from an empty screen and writes both lines.
-        var frame = ScreenBuffer.Create(buffer.Width, 2);
-        for (int row = 0; row < 2; row++)
-        {
-            for (int col = 0; col < buffer.Width; col++)
-            {
-                Cell cell = buffer.ReadCell(col, row);
-                frame.WriteCell(col, row, cell.Rune, cell.Style, cell.IsContinuation);
-            }
-        }
-
-        diff.Compute(empty, frame, mode);
+        diff.Compute(ScreenBuffer.Create(cells, 1), frame, TerminalDetection.DetectColorMode(true));
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
+        output.Write("\r\x1b[0m\x1b[K"u8);
         output.Write(diff.Bytes);
-        // Return to the top of the 2-line region and clear each line as we go up.
-        output.Write("\r\x1b[K\x1b[A\r\x1b[K"u8);
         output.Flush();
     }
 

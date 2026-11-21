@@ -13,10 +13,10 @@ namespace Consolette;
 public static class TableStyles
 {
     /// <summary>The airy default: bold accent header over a dim rule, no frame, generous spacing.</summary>
-    public static TableStyle Airy { get; } = new() { Spacious = true };
+    public static TableStyle Airy { get; } = new();
 
     /// <summary>Bare header and rows with no decoration at all.</summary>
-    public static TableStyle Borderless { get; } = new() { Frame = TableFrame.None, Spacious = false };
+    public static TableStyle Borderless { get; } = new() { Frame = TableFrame.None, HeaderRule = false };
 
     /// <summary>Markdown pipes: header, separator row, pipe-aligned cells. Pastes into docs.</summary>
     public static TableStyle Markdown { get; } = new() { Frame = TableFrame.None, Markdown = true, Spacious = false };
@@ -40,7 +40,7 @@ public static class TableStyles
     public static TableStyle DoubleBand { get; } = new() { Frame = TableFrame.Double, HeaderBand = true, ColumnLines = true };
 
     /// <summary>Classic +---+ ASCII frame for terminals without Unicode.</summary>
-    public static TableStyle AsciiBox { get; } = new() { Frame = TableFrame.Ascii, Ascii = true };
+    public static TableStyle AsciiBox { get; } = new() { Frame = TableFrame.Ascii, Ascii = true, ColumnLines = true };
 
     /// <summary>Classic +---+ ASCII frame, compact rows.</summary>
     public static TableStyle AsciiCompact { get; } = new() { Frame = TableFrame.Ascii, Ascii = true, Compact = true, Spacious = false };
@@ -64,7 +64,7 @@ public static class TableStyles
     public static TableStyle Compact { get; } = new() { Frame = TableFrame.None, Compact = true, Spacious = false, HeaderColor = UiColor.Ansi256(244) };
 
     /// <summary>Compact rows inside a rounded box.</summary>
-    public static TableStyle CompactRounded { get; } = new() { Frame = TableFrame.Rounded, Compact = true, Spacious = false, ColumnLines = true };
+    public static TableStyle CompactRounded { get; } = new() { Frame = TableFrame.Rounded, Compact = true };
 
     /// <summary>Every row is its own rounded card.</summary>
     public static TableStyle Cards { get; } = new() { Frame = TableFrame.None, Cards = true };
@@ -79,7 +79,7 @@ public static class TableStyles
     public static TableStyle ReportRounded { get; } = new() { Frame = TableFrame.Rounded, ReportTotals = true, Zebra = true, HeaderBand = true, ColumnLines = true };
 
     /// <summary>The airy default spelled out: generous rows AND row lines, for <c>with</c>-based customization.</summary>
-    public static TableStyle Spacious { get; } = new() { Frame = TableFrame.Airy, Spacious = true, RowLines = true };
+    public static TableStyle Spacious { get; } = new() { Frame = TableFrame.Airy, Spacious = true };
 
     /// <summary>Every preset, in a stable order for cycling and docs.</summary>
     public static IReadOnlyList<TableStyle> All { get; } =

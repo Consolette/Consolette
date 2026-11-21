@@ -49,7 +49,7 @@ public class TestTerminalTests
     [Fact]
     public void Works_as_library_output()
     {
-        var term = new TestTerminal(40, 5);
+        var term = new TestTerminal(40, 8); // one line more than the frame: it ends on a fresh line
         var buffer = ScreenBuffer.Create(40, 5);
         // Relative diffs anchor the first cell at the cursor, so content written
         // after a blank frame starts at the top-left of the screen.
@@ -67,10 +67,10 @@ public class TestTerminalTests
 
         // Relative diff: the leading blank cell is skipped, text starts at the cursor.
         // The text lands at the top-left; the endWithNewline CR+LF simply leaves
-        // the model's cursor on the next line.
+        // the model's cursor on the line below the 5-row frame.
         Assert.Equal("rendered", term.GetRowText(0));
         Assert.Equal(UiColor.Ansi256(208), term.GetStyle(0, 0).Foreground);
-        Assert.Equal(1, term.CursorRow);
+        Assert.Equal(5, term.CursorRow);
         Assert.Equal(0, term.CursorColumn);
     }
 

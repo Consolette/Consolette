@@ -63,7 +63,7 @@ public sealed class Pane
                 buffer.WriteCell(x + 1, y, '─', _borderStyle);
                 // Write title in the middle-ish
                 buffer.WriteText(x + 2, y, titleText, _titleStyle);
-                int remaining = width - titleWidth - 4;
+                int remaining = width - titleWidth - 3;
                 if (remaining > 0)
                 {
                     buffer.WriteText(x + 2 + titleWidth, y, new string('─', remaining), _borderStyle);

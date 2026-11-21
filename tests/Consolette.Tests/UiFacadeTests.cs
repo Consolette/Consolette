@@ -34,12 +34,11 @@ public sealed class UiFacadeTests
         var buffer = ScreenBuffer.Create(80, 10);
         int used = table.Render(buffer);
 
-        // header + rule + 2 data rows + 2 spacious-row blank lines = 6
-        // 
-        Assert.Equal(6, used);
+        // header + rule + 2 data rows = 4 (only the Spacious preset adds blank lines)
+        Assert.Equal(4, used);
         Assert.Contains("Name", Row(buffer, 0));
         Assert.Contains("apple", Row(buffer, 2));
-        Assert.Contains("pear", Row(buffer, 4)); // blank line between rows
+        Assert.Contains("pear", Row(buffer, 3));
     }
 
     [Fact]

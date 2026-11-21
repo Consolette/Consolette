@@ -61,7 +61,7 @@ public sealed class FrameDiff
     /// callers move up <see cref="CursorRow"/> rows and emit <c>\r</c> to return
     /// to the frame's top-left.
     /// </summary>
-    public int CursorRow => Math.Max(0, _lastWrittenRow);
+    public int CursorRow => _virtualRow;
 
     /// <summary>Reuses the internal byte buffer (for callers that want to keep results).</summary>
     public void Reset()
@@ -80,6 +80,7 @@ public sealed class FrameDiff
     /// </summary>
     public void Compute(ScreenBuffer previous, ScreenBuffer current, ColorMode mode)
     {
+        _length = 0;
         if (previous.Width != current.Width || previous.Height != current.Height)
         {
             Ensure(32);
@@ -178,15 +179,14 @@ public sealed class FrameDiff
             {
                 // Move down to the last row of the frame, then a fresh line.
                 // A frame with N rows always occupies exactly N lines.
-                if (_virtualRow < _lastWrittenRow)
-                {
-                    Ensure(8);
-                    WriteRelativeLines(_lastWrittenRow - _virtualRow);
-                }
+                if (_virtualRow < current.Height - 1)
+                    WriteRelativeLines(current.Height - 1 - _virtualRow);
 
                 Ensure(2);
                 _buffer[_length++] = (byte)'\r';
                 _buffer[_length++] = (byte)'\n';
+                _virtualRow = current.Height;
+                _virtualCol = 0;
             }
         }
     }
@@ -196,6 +196,7 @@ public sealed class FrameDiff
         // Advance `rows` lines, returning to column 1 first. CR before LF keeps
         // column-1 alignment even when the terminal has autowrap off.
         if (rows <= 0) return;
+        Ensure(rows + 1);
         _buffer[_length++] = (byte)'\r';
         _buffer[_length++] = (byte)'\n';
         for (int i = 1; i < rows; i++)

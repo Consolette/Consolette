@@ -142,7 +142,6 @@ public sealed class Table
 
     private bool _framed;
     private TableStyle? _style;
-    private int _frameRightInset;
 
     /// <summary>The active style. When null, the airy default is used.</summary>
     public TableStyle Style => _style ?? TableStyles.Airy;
@@ -210,7 +209,7 @@ public sealed class Table
         if (_columns.Count == 0) return 0;
 
         TableStyle style = Style;
-        bool markdown = style.Markdown;
+        bool markdown = style.Markdown && !style.Cards;
         bool compact = style.Compact;
         bool spacious = style.Spacious && !compact;
         bool zebra = style.Zebra;
@@ -220,10 +219,11 @@ public sealed class Table
         bool cards = style.Cards;
         bool reportTotals = style.ReportTotals;
         FrameGlyphs glyphs = TableStyleHelper.GlyphsFor(style, theme);
-        bool boxed = TableStyleHelper.HasSideBorders(style);
+        bool boxed = TableStyleHelper.HasSideBorders(style) && !style.Cards;
         bool columnLines = style.ColumnLines && boxed && !style.Ascii && !style.Markdown && !style.Cards;
 
         int available = _maxWidth > 0 ? Math.Min(_maxWidth, buffer.Width - column) : buffer.Width - column;
+        if (boxed) available -= _columns.Count + 3; // a framed column needs 3 extra cells, an open one only Gap
         if (available <= 0) return 0;
 
         TableLayout layout;
@@ -238,12 +238,11 @@ public sealed class Table
         }
 
         if (layout.Widths.Length == 0) return 0;
+        if (boxed) return RenderBoxed(buffer, column, row, layout, style, glyphs, theme);
 
         // Row decoration adds one cell on the left of each row.
         int contentX = column + (accentBar ? 1 : 0);
-        int inset = boxed ? 1 : 0;
-        contentX += inset;
-        _frameRightInset = boxed ? 2 : 0; // left border + left pad: the rule must stop 2 cells short
+        int inset = 0; // boxed early-returns above: this path is borderless
 
         // Rows are single lines. Spacious adds a blank line between rows;
         // Compact keeps the minimum .
@@ -293,7 +292,11 @@ public sealed class Table
             RenderHeaderRow(buffer, contentX, row + rows, layout, headerStyle, markdown, columnLines, glyphs);
         }
         rows++;
-        if (!markdown)
+        if (!markdown && !style.HeaderRule)
+        {
+            // Borderless: no line under the header.
+        }
+        else if (!markdown)
         {
             if (columnLines)
             {
@@ -345,7 +348,7 @@ public sealed class Table
                 // card interior is tinted so CardsZebra is distinct from Cards
                 // .
                 int cardHeight = lineCount + 2;
-                int cardWidth = layout.TotalWidth + inset + (accentBar ? 1 : 0) + 2;
+                int cardWidth = layout.TotalWidth + inset + (accentBar ? 1 : 0) + 3;
                 RenderFrame(buffer, contentX, row + rows, cardWidth, cardHeight, glyphs, style.FrameColor ?? theme.Muted, theme);
                 if (zebra && rowIndex % 2 == 1)
                 {
@@ -415,16 +418,88 @@ public sealed class Table
         return rows;
     }
 
-    private void RenderHeaderBand(ScreenBuffer buffer, int column, int row, TableLayout layout, UiStyle style, FrameGlyphs glyphs, bool boxed)
+    /// <summary>
+    /// Draws a framed table. All horizontal positions come from one array:
+    /// edges[i] is the vertical line left of column i, edges[n] is the right border.
+    /// Every column owns one space, its width, and one space.
+    /// </summary>
+    private int RenderBoxed(ScreenBuffer buffer, int column, int row, TableLayout layout, TableStyle style, FrameGlyphs g, UiTheme theme)
     {
-        int x = column;
-        for (int i = 0; i < _columns.Count; i++)
+        int n = _columns.Count;
+        var edges = new int[n + 1];
+        edges[0] = column;
+        for (int i = 0; i < n; i++) edges[i + 1] = edges[i] + layout.Widths[i] + 3;
+        int innerWidth = edges[n] - column - 1;
+        UiStyle line = theme.MutedStyle.WithForeground(style.FrameColor ?? theme.Muted);
+        UiStyle leftLine = style.AccentBar ? UiStyle.Plain.WithForeground(style.AccentColor ?? theme.Accent).WithBold() : line;
+        bool inner = style.ColumnLines;
+        int y = row;
+
+        void Rule(char left, char joint, char right)
         {
-            TableColumn col = _columns[i];
-            int w = layout.Widths[i];
-            StyledText.WritePadded(buffer, x, row, col.Header, style, w, col.Alignment);
-            x += w + layout.Gap;
+            buffer.FillRun(column + 1, y, innerWidth, new Rune(g.Horizontal), line);
+            buffer.WriteCell(column, y, new Rune(left), line);
+            if (inner)
+                for (int i = 1; i < n; i++) buffer.WriteCell(edges[i], y, new Rune(joint), line);
+            buffer.WriteCell(edges[n], y, new Rune(right), line);
+            y++;
         }
+
+        // Background and vertical lines of a row that is `lines` high; the cells are written afterwards.
+        void RowBase(int lines, UiStyle background)
+        {
+            for (int k = 0; k < lines; k++)
+            {
+                if (background.Background != UiColor.None)
+                    buffer.Fill(column + 1, y + k, innerWidth, 1, new Rune(' '), background);
+                buffer.WriteCell(column, y + k, new Rune(g.Vertical), leftLine);
+                if (inner)
+                    for (int i = 1; i < n; i++) buffer.WriteCell(edges[i], y + k, new Rune(g.Vertical), line.WithBackground(background.Background));
+                buffer.WriteCell(edges[n], y + k, new Rune(g.Vertical), line);
+            }
+        }
+
+        Rule(g.TopLeft, g.TopTee, g.TopRight);
+        if (_title is not null) buffer.WriteText(column + 2, row, $" {_title} ", theme.HeadingStyle);
+
+        UiStyle headerStyle = UiStyle.Plain.WithForeground(style.HeaderColor ?? theme.Accent).WithBold();
+        if (style.HeaderBand)
+            headerStyle = headerStyle.WithBackground(theme.IsLight ? UiColor.Rgb(226, 232, 240) : UiColor.Rgb(38, 42, 52));
+        RowBase(1, headerStyle);
+        for (int i = 0; i < n; i++)
+            StyledText.WritePadded(buffer, edges[i] + 2, y, _columns[i].Header, headerStyle, layout.Widths[i], _columns[i].Alignment);
+        y++;
+        Rule(g.LeftTee, g.Cross, g.RightTee);
+
+        UiStyle zebra = UiStyle.Plain.WithBackground(TableStyleHelper.ZebraBackground(style, theme));
+        for (int r = 0; r < _rows.Count; r++)
+        {
+            TableRow cells = _rows[r];
+            int lines = Math.Max(1, cells.LineCount(layout));
+            UiStyle background = style.Zebra && r % 2 == 1 ? zebra : UiStyle.Plain;
+            RowBase(lines, background);
+            for (int i = 0; i < n && i < cells.Cells.Count; i++)
+            {
+                TableContent content = cells.Cells[i];
+                if (content is TableContent.Wrapped) content.Render(buffer, edges[i] + 2, y, layout.Widths[i], theme, background);
+                else RenderAligned(buffer, edges[i] + 2, y, layout.Widths[i], content, _columns[i].Alignment, theme, background);
+            }
+            y += lines;
+            if (style.RowLines && r < _rows.Count - 1) Rule(g.LeftTee, g.Cross, g.RightTee);
+        }
+
+        if (_showFooter && _footer is not null)
+        {
+            Rule(g.LeftTee, g.Cross, g.RightTee);
+            UiStyle footerStyle = style.ReportTotals ? theme.AccentStyle.WithBold() : theme.MutedStyle;
+            RowBase(1, UiStyle.Plain);
+            for (int i = 0; i < n && i < _footer.Length; i++)
+                StyledText.WritePadded(buffer, edges[i] + 2, y, _footer[i], footerStyle, layout.Widths[i], _columns[i].Alignment);
+            y++;
+        }
+
+        Rule(g.BottomLeft, g.BottomTee, g.BottomRight);
+        return y - row;
     }
 
     private void RenderHeaderRow(ScreenBuffer buffer, int column, int row, TableLayout layout, UiStyle headerStyle, bool markdown, bool columnLines = false, FrameGlyphs? glyphs = null)
@@ -594,10 +669,7 @@ public sealed class Table
     private void RenderRule(ScreenBuffer buffer, int column, int row, int totalWidth, char horizontal, UiColor color)
     {
         UiStyle style = ThemeManager.Current.MutedStyle.WithForeground(color);
-        // Inside a frame the rule must stop one cell short of the right border
-        // .
-        int width = totalWidth - _frameRightInset;
-        buffer.FillRun(column, row, Math.Min(width, buffer.Width - column), new Rune(horizontal), style);
+        buffer.FillRun(column, row, Math.Min(totalWidth, buffer.Width - column), new Rune(horizontal), style);
     }
 
     /// <summary>

@@ -60,7 +60,10 @@ public class FrameDiffTests
         // B at (0,1) is reached by scrolling to row 1 (the only way to move down
         // without overwriting), and endWithNewline puts the cursor on a fresh line.
         // No absolute positioning.
-        Assert.Equal("\x1b[0mA\r\nB\x1b[0m\r\n", output);
+        // The frame has more rows than were written, and it always occupies all of them.
+        string rest = new('\n', newBuf.Height - 2);
+        Assert.Equal("\x1b[0mA\r\nB\x1b[0m\r" + rest + "\r\n", output);
+        Assert.Equal(newBuf.Height, diff.CursorRow);
         Assert.DoesNotContain("H", output); // no absolute positioning
     }
 
@@ -207,4 +210,28 @@ public class FrameDiffTests
 
     private static string Describe(ReadOnlySpan<byte> bytes) =>
         string.Join(' ', bytes.ToArray().Select(b => b < 32 ? $"\\x{b:x2}" : ((char)b).ToString()));
+
+    [Fact]
+    public void A_second_compute_does_not_send_the_first_frame_again()
+    {
+        var a = ScreenBuffer.Create(20, 3); var b = ScreenBuffer.Create(20, 3); var c = ScreenBuffer.Create(20, 3);
+        b.WriteText(0, 0, "first", UiStyle.Plain); c.WriteText(0, 0, "first!", UiStyle.Plain);
+        var diff = new FrameDiff();
+        diff.Compute(a, b, ColorMode.None);
+        diff.Compute(b, c, ColorMode.None);
+        Assert.DoesNotContain("first", Encoding.UTF8.GetString(diff.Bytes.ToArray()));
+    }
+
+    [Theory]
+    [InlineData(24)] [InlineData(40)] [InlineData(60)] [InlineData(200)] [InlineData(1500)]
+    public void A_long_jump_down_does_not_overflow_the_buffer(int height)
+    {
+        for (int fill = 0; fill < 300; fill++)
+        {
+            var next = ScreenBuffer.Create(320, height);
+            next.WriteText(0, 0, new string('x', fill), UiStyle.Plain);
+            next.WriteText(0, height - 1, "end", UiStyle.Plain);
+            new FrameDiff().Compute(ScreenBuffer.Create(320, height), next, ColorMode.None);
+        }
+    }
 }

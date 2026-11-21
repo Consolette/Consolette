@@ -27,6 +27,9 @@ public sealed class Select<T> : IFormInput where T : notnull
     public string Label { get => _label; set => _label = value ?? string.Empty; }
     public int MaxVisibleItems { get => _maxVisibleItems; set => _maxVisibleItems = Math.Max(1, value); }
 
+    /// <summary>Number of items added so far.</summary>
+    public int ItemCount => _items.Count;
+
     public Select(IInputReader reader)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));

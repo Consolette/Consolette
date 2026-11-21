@@ -231,4 +231,29 @@ public sealed class TableStyleTests
         Assert.DoesNotContain('│', text);
         Assert.Contains("+--", text);
     }
+
+    [Fact]
+    public void Rounded_frame_is_exact()
+    {
+        var table = new Table("Service", "CPU").WithStyle(TableStyles.Rounded);
+        table.AddRow("api-1", "41.5");
+        table.AddRow("worker-1", "12.0");
+        var buffer = ScreenBuffer.Create(40, 8);
+        Assert.Equal(6, table.Render(buffer));
+        string[] expected =
+        [
+            "╭──────────┬──────╮",
+            "│ Service  │ CPU  │",
+            "├──────────┼──────┤",
+            "│ api-1    │ 41.5 │",
+            "│ worker-1 │ 12.0 │",
+            "╰──────────┴──────╯",
+        ];
+        for (int y = 0; y < expected.Length; y++)
+        {
+            var line = new System.Text.StringBuilder();
+            for (int x = 0; x < 40; x++) { var r = buffer.ReadCell(x, y).Rune; line.Append(r.Value == 0 ? " " : r.ToString()); }
+            Assert.Equal(expected[y], line.ToString().TrimEnd());
+        }
+    }
 }

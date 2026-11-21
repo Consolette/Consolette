@@ -30,7 +30,7 @@ public sealed record TableStyle
     public bool Compact { get; init; }
 
     /// <summary>Extra space above and below each row (the airy default).</summary>
-    public bool Spacious { get; init; } = true;
+    public bool Spacious { get; init; }
 
     /// <summary>Render each row as its own card (frame per row).</summary>
     public bool Cards { get; init; }
@@ -43,6 +43,9 @@ public sealed record TableStyle
 
     /// <summary>Force the ASCII glyph set regardless of the theme.</summary>
     public bool Ascii { get; init; }
+
+    /// <summary>Draw the line under the header of an open (unframed) table.</summary>
+    public bool HeaderRule { get; init; } = true;
 
     /// <summary>Draw vertical lines between columns (requires a frame).</summary>
     public bool ColumnLines { get; init; }
