@@ -10,4 +10,8 @@
     <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog/*.cs" />
+  </ItemGroup>
+
 </Project>

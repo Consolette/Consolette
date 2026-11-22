@@ -28,6 +28,13 @@ public sealed class TabBar
         return this;
     }
 
+    /// <summary>Selects the tab at <paramref name="index"/> (clamped).</summary>
+    public TabBar Select(int index)
+    {
+        if (_tabs.Count > 0) _selectedIndex = Math.Clamp(index, 0, _tabs.Count - 1);
+        return this;
+    }
+
     public TabBar WithTabStyle(UiStyle style)
     {
         _tabStyle = style;

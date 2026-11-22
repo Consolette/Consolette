@@ -43,6 +43,20 @@ public sealed class Spinner
     /// <summary>The frame that would render next, for tests.</summary>
     public string CurrentFrame => _frames[_currentFrame % _frames.Length];
 
+    /// <summary>Number of animation frames this spinner cycles through.</summary>
+    public int CurrentFrameCount => _frames.Length;
+
+    /// <summary>
+    /// Advances the animation to the given frame index without timing (used for
+    /// recordings and deterministic tests). <c>0</c> is the first frame.
+    /// </summary>
+    public Spinner ShowFrame(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(index, 0);
+        _currentFrame = index % _frames.Length;
+        return this;
+    }
+
     private SpinnerStyle ResolvedStyle => _style ?? SpinnerStyle.Default;
 
     private void ApplyStyle()
