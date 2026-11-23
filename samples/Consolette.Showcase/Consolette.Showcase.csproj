@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Catalog/*.cs" />
+    <EmbeddedResource Include="Catalog/site.css" />
+    <EmbeddedResource Include="Catalog/site.js" />
   </ItemGroup>
 
 </Project>

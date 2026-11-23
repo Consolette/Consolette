@@ -1,3 +1,4 @@
+using Consolette.Input;
 using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Theming;
@@ -150,7 +151,79 @@ public static class Runner
         if (selected is LiveDemoPage liveDemo)
             return RunLiveDemo(liveDemo);
 
+        // Catalog pages are interactive: example list on the left, live
+        // preview on the right. ←/→ changes the example, t the theme, c the
+        // code pane, Esc goes back to the menu.
+        if (selected is CatalogPage catalog)
+            return RunCatalog(catalog);
+
         RenderToConsole(selected);
+        return 0;
+    }
+
+    private static int RunCatalog(CatalogPage catalog)
+    {
+        using var session = TerminalSession.Begin();
+        using var cts = new CancellationTokenSource();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, session.CtrlC);
+
+        var reader = new ConsoleInputReader();
+        var output = new StreamTerminalOutput(Console.OpenStandardOutput());
+        var (width, height) = TerminalDetection.GetSize();
+        var prevBuffer = ScreenBuffer.Create(width, height);
+        var diff = new FrameDiff();
+        bool running = true;
+        output.WriteAscii("\x1b[?1049h");
+
+        try
+        {
+            while (running && !linked.Token.IsCancellationRequested)
+            {
+                var buffer = ScreenBuffer.Create(width, height);
+                catalog.Render(buffer, new PageInput { Width = width, Height = height });
+                output.WriteAscii("\x1b[H");
+                diff.Compute(prevBuffer, buffer, TerminalDetection.DetectColorMode(true));
+                output.Write(diff.Bytes);
+                output.Flush();
+                (prevBuffer, buffer) = (buffer, prevBuffer);
+
+                if (reader.TryReadKey(out var key, linked.Token))
+                {
+                    switch (key.Key)
+                    {
+                        case ConsoleKey.LeftArrow:
+                            catalog.PrevExample();
+                            break;
+                        case ConsoleKey.RightArrow:
+                            catalog.NextExample();
+                            break;
+                        case ConsoleKey.T:
+                            catalog.NextTheme();
+                            break;
+                        case ConsoleKey.C:
+                            catalog.ToggleCode();
+                            break;
+                        case ConsoleKey.Escape:
+                            running = false;
+                            break;
+                    }
+                }
+                else
+                {
+                    Thread.Sleep(16);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ctrl+C: leave.
+        }
+        finally
+        {
+            output.WriteAscii("\x1b[?1049l\r\n");
+            output.Flush();
+        }
+
         return 0;
     }
 }

@@ -183,7 +183,7 @@ public static class TabBarExamples
         var buffer = ScreenBuffer.Create(48, 2);
         var tabs = new TabBar()
             .WithTabs(["Dev", "Staging", "Prod"])
-            .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.Ansi16(0)).WithBackground(theme.Accent).WithBold());
+            .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.Ansi16(15)).WithBackground(theme.Accent).WithBold());
         tabs.Select(2);
         tabs.Render(buffer, 0, 0, 48);
         return buffer;

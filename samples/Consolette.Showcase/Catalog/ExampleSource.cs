@@ -38,7 +38,7 @@ public static class ExampleSource
             "Outline" => "RenderWithStyle",
             "Pane" => example.Name == "Titled pane" ? "RenderTitled" : "RenderPlain",
             "TabBar" => "RenderTabs",
-            "Themes" => "RenderSwatch",
+            "Themes" => "RenderDashboard",
             _ => "RenderWithStyle",
         };
         string? method = Extract(source, marker);
@@ -57,7 +57,7 @@ public static class ExampleSource
         "Outline" => "TreePaneExamples.cs",
         "Pane" => "TreePaneExamples.cs",
         "TabBar" => "TreePaneExamples.cs",
-        "Themes" => "TreePaneExamples.cs",
+        "Themes" => "ThemeDashboard.cs",
         _ => component + "Examples.cs",
     };
 

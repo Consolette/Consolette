@@ -120,16 +120,7 @@ public sealed class MenuPage
 
             string line = prefix + page.Name.PadRight(14) + page.Title;
             buffer.WriteText(2, row, line, style);
-
-            if (selected && !string.IsNullOrEmpty(page.Description))
-            {
-                buffer.WriteText(4, row + 1, page.Description, theme.MutedStyle);
-                row += 2;
-            }
-            else
-            {
-                row++;
-            }
+            row++;
         }
 
         if (_filteredPages.Count == 0)
