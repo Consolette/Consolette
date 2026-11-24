@@ -41,17 +41,16 @@ public sealed class TableColumnBuilder<T>
 {
     internal Func<T, object?> ValueSelector { get; }
     internal string Header { get; private set; }
-    internal TextAlignment Alignment { get; private set; }
+    /// <summary>Null until the caller picks one: numbers then go right, everything else left.</summary>
+    internal TextAlignment? Alignment { get; private set; }
     internal string? FormatString { get; private set; }
-    internal Func<T, bool>? TonePredicate { get; private set; }
-    internal Tone Tone { get; private set; } = Tone.Default;
+    internal List<(Func<T, bool> When, Tone Tone)> Rules { get; } = [];
     internal Func<T, string>? DisplaySelector { get; private set; }
 
     internal TableColumnBuilder(string header, Func<T, object?> valueSelector)
     {
         Header = header;
         ValueSelector = valueSelector;
-        Alignment = TextAlignment.Left;
     }
 
     /// <summary>Right-aligns the column (typical for numbers and dates).</summary>
@@ -82,11 +81,10 @@ public sealed class TableColumnBuilder<T>
         return this;
     }
 
-    /// <summary>Colors the cell with the given semantic tone when <paramref name="predicate"/> matches the row.</summary>
+    /// <summary>Colors the cell with the given semantic tone when <paramref name="predicate"/> matches the row. The first matching rule wins.</summary>
     public TableColumnBuilder<T> ToneWhen(Func<T, bool> predicate, Tone tone)
     {
-        TonePredicate = predicate;
-        Tone = tone;
+        Rules.Add((predicate, tone));
         return this;
     }
 
@@ -105,13 +103,12 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
 {
     private readonly List<Func<T, object?>> _selectors = [];
     private readonly List<string> _headers = [];
-    private readonly List<TextAlignment> _alignments = [];
+    private readonly List<TextAlignment?> _alignments = [];
     private readonly List<string?> _formats = [];
     private readonly List<Func<T, string>?> _displaySelectors = [];
-    private readonly List<Tone?> _tones = [];
-    private readonly List<Func<T, bool>?> _tonePredicates = [];
     private readonly IEnumerable<T> _rows;
     private readonly IAsyncEnumerable<T>? _asyncRows;
+    private readonly List<List<(Func<T, bool> When, Tone Tone)>> _rules = [];
     private string? _title;
     private TableStyle? _style;
     private int _width = 80;
@@ -120,7 +117,6 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
     private bool _sortDescending;
     private Func<T, object?>? _groupBy;
     private bool _showTotals;
-    private List<T>? _rowsSourceForAlignment;
 
     internal DataTableBuilder(IEnumerable<T> rows)
     {
@@ -135,35 +131,19 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
     }
 
     /// <summary>Adds a column bound to a property or expression.</summary>
-    public DataTableBuilder<T> Column(string header, Func<T, object?> selector)
-    {
-        _headers.Add(header);
-        _selectors.Add(selector);
-        _alignments.Add(TextAlignment.Left);
-        _formats.Add(null);
-        _displaySelectors.Add(null);
-        _tones.Add(null);
-        _tonePredicates.Add(null);
-        return this;
-    }
+    public DataTableBuilder<T> Column(string header, Func<T, object?> selector) => Column(header, selector, _ => { });
 
     /// <summary>Adds a column with fluent configuration (alignment, format, tone, custom display).</summary>
     public DataTableBuilder<T> Column(string header, Func<T, object?> selector, Action<TableColumnBuilder<T>> configure)
     {
         var builder = new TableColumnBuilder<T>(header, selector);
         configure(builder);
-        return Column(builder.Header, builder.ValueSelector, builder.Alignment, builder.FormatString, builder.DisplaySelector, builder.Tone, builder.TonePredicate);
-    }
-
-    private DataTableBuilder<T> Column(string header, Func<T, object?> selector, TextAlignment alignment, string? format, Func<T, string>? displaySelector, Tone tone, Func<T, bool>? tonePredicate)
-    {
-        _headers.Add(header);
-        _selectors.Add(selector);
-        _alignments.Add(alignment);
-        _formats.Add(format);
-        _displaySelectors.Add(displaySelector);
-        _tones.Add(tone == Tone.Default ? null : tone);
-        _tonePredicates.Add(tonePredicate);
+        _headers.Add(builder.Header);
+        _selectors.Add(builder.ValueSelector);
+        _alignments.Add(builder.Alignment);
+        _formats.Add(builder.FormatString);
+        _displaySelectors.Add(builder.DisplaySelector);
+        _rules.Add(builder.Rules);
         return this;
     }
 
@@ -237,39 +217,20 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
     {
         var table = new Table(_headers.ToArray());
 
-        // Column alignment (right-aligned numbers/dates by explicit .Right()).
-        for (int c = 0; c < _alignments.Count; c++)
-        {
-            if (_alignments[c] != TextAlignment.Left)
-            {
-                table.SetColumnAlignment(c, _alignments[c]);
-            }
-        }
+        // Materialize rows (async or sync).
+        List<T> rows = _asyncRows is not null ? EnumerateAsync(_asyncRows).GetAwaiter().GetResult() : _rows.ToList();
+        UiTheme theme = ThemeManager.Current;
 
-        // readable defaults — auto right-align numeric and bool columns
-        // when the user did not pick an alignment explicitly.
-        if (_rowsSourceForAlignment is { Count: > 0 } sampleRows)
+        // Alignment: what the caller picked, else numbers to the right.
+        for (int c = 0; c < _headers.Count; c++)
         {
-            for (int c = 0; c < _alignments.Count; c++)
-            {
-                if (_alignments[c] != TextAlignment.Left) continue;
-                object? first = null;
-                try { first = _selectors[c](sampleRows[0]); } catch (Exception) { }
-                if (first is double or float or decimal or int or long or bool)
-                {
-                    table.SetColumnAlignment(c, TextAlignment.Right);
-                }
-            }
+            bool number = _displaySelectors[c] is null && IsNumber(rows.Select(_selectors[c]).FirstOrDefault(v => v is not null));
+            table.SetColumnAlignment(c, _alignments[c] ?? (number ? TextAlignment.Right : TextAlignment.Left));
         }
 
         if (_style is { } style) table = table.WithStyle(style);
         if (_title is { } title) table = table.Title(title);
         table.MaxWidth(_width);
-
-        // Materialize rows (async or sync).
-        List<T> rows = _asyncRows is not null ? EnumerateAsync(_asyncRows).GetAwaiter().GetResult() : _rows.ToList();
-        _rowsSourceForAlignment = rows;
-        UiTheme theme = ThemeManager.Current;
 
         // Sort.
         if (_sortKey is not null)
@@ -279,32 +240,27 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
                 : rows.OrderBy(r => _sortKey(r)).ToList();
         }
 
-        // Group.
+        // Row limit: applies to data rows, also inside groups.
+        int hidden = _maxRows > 0 ? Math.Max(0, rows.Count - _maxRows) : 0;
+        if (hidden > 0) table.Caption($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
+
         if (_groupBy is not null)
         {
-            var groups = rows.GroupBy(_groupBy);
-            foreach (var group in groups)
+            // Limit after grouping, so the visible rows are the first ones on the screen.
+            var visible = rows.GroupBy(_groupBy).SelectMany(g => g).Take(rows.Count - hidden);
+            foreach (var group in visible.GroupBy(_groupBy))
             {
-                // Group header row (key repeated across columns; styled muted by the table).
-                table.AddRow([.. Enumerable.Repeat(group.Key?.ToString() ?? "(none)", _headers.Count)]);
-                foreach (T row in group)
-                {
-                    table.AddRow(BuildRowCells(row, theme));
-                }
+                // Group header row: the name once, in the first column.
+                var header = new TableContent[_headers.Count];
+                Array.Fill(header, new TableContent.PlainText(string.Empty));
+                header[0] = new TableContent.Styled(group.Key?.ToString() ?? "(none)", theme.AccentStyle.WithBold(true));
+                table.AddRow(header);
+                foreach (T row in group) table.AddRow(BuildRowCells(row, theme));
             }
         }
         else
         {
-            // Row limit.
-            int limit = _maxRows > 0 && _maxRows < rows.Count ? _maxRows : rows.Count;
-            for (int i = 0; i < limit; i++)
-            {
-                table.AddRow(BuildRowCells(rows[i], theme));
-            }
-            if (_maxRows > 0 && rows.Count > _maxRows)
-            {
-                table.AddRow([.. Enumerable.Repeat($"and {rows.Count - _maxRows} more rows", _headers.Count)]);
-            }
+            foreach (T row in rows.Take(rows.Count - hidden)) table.AddRow(BuildRowCells(row, theme));
         }
 
         // Totals row.
@@ -313,17 +269,16 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
             var totals = new string?[_headers.Count];
             for (int c = 0; c < _selectors.Count; c++)
             {
-                double sum = 0;
-                bool allNumeric = true;
-                foreach (T row in rows)
+                object?[] values = rows.Select(_selectors[c]).Where(v => v is not null).ToArray();
+                if (values.Length > 0 && values.All(IsNumber))
                 {
-                    object? value = _selectors[c](row);
-                    if (value is double d) sum += d;
-                    else if (value is int i) sum += i;
-                    else if (value is not null) allNumeric = false;
+                    string format = _formats[c] ?? "0.##";
+                    totals[c] = values.All(v => v is not (double or float))
+                        ? values.Sum(v => Convert.ToDecimal(v, CultureInfo.InvariantCulture)).ToString(format, CultureInfo.InvariantCulture)
+                        : values.Sum(v => Convert.ToDouble(v, CultureInfo.InvariantCulture)).ToString(format, CultureInfo.InvariantCulture);
                 }
-                totals[c] = allNumeric ? sum.ToString("0.##", CultureInfo.InvariantCulture) : null;
             }
+            totals[0] ??= "Total";
             table.Footer([.. totals.Select(t => t ?? "")]);
         }
 
@@ -373,18 +328,9 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
 
             // Conditional tone: ToneWhen predicate decides the semantic tone for this cell.
             UiStyle style = theme.TextStyle;
-            if (_tonePredicates[c] is { } predicate)
+            if (_rules[c].FirstOrDefault(rule => rule.When(row)) is { When: not null } match)
             {
-                bool match = false;
-                try { match = predicate(row); } catch (Exception) { match = false; }
-                if (match && _tones[c] is { } tone)
-                {
-                    style = ToneResolver.Resolve(tone, theme);
-                }
-            }
-            else if (_tones[c] is { } staticTone)
-            {
-                style = ToneResolver.Resolve(staticTone, theme);
+                style = ToneResolver.Resolve(match.Tone, theme);
             }
             else if (value is null)
             {
@@ -397,6 +343,9 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
         }
         return cells;
     }
+
+    private static bool IsNumber(object? value) =>
+        value is double or float or decimal or int or long or short or byte or uint or ulong;
 
     private static async Task<List<T>> EnumerateAsync(IAsyncEnumerable<T> source)
     {

@@ -24,6 +24,7 @@ public sealed class Table
 
     private bool _showFooter;
     private string? _title;
+    private string? _caption;
     private int _maxWidth;
     private string[]? _footer;
 
@@ -164,6 +165,13 @@ public sealed class Table
     /// </summary>
     public int Print() => UI.Table(this);
 
+    /// <summary>Sets a muted note under the table, such as "and 12 more rows". It never changes the column widths.</summary>
+    public Table Caption(string caption)
+    {
+        _caption = caption;
+        return this;
+    }
+
     /// <summary>Sets a title rendered above the header (or embedded in the frame).</summary>
     public Table Title(string title)
     {
@@ -203,6 +211,15 @@ public sealed class Table
 
     /// <summary>Renders the table into <paramref name="buffer"/> at (column, row). Returns rows used.</summary>
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
+    {
+        int rows = RenderCore(buffer, column, row, theme);
+        if (_caption is null || rows == 0) return rows;
+        if (row + rows < buffer.Height)
+            buffer.WriteText(column + 1, row + rows, _caption, (theme ?? ThemeManager.Current).MutedStyle);
+        return rows + 1; // counted even when it did not fit, so callers can grow the buffer
+    }
+
+    private int RenderCore(ScreenBuffer buffer, int column, int row, UiTheme? theme)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         theme ??= ThemeManager.Current;
