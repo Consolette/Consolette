@@ -7,8 +7,16 @@ Rules that must hold for every layout of the menu:
   1. it never crashes, at any window size;
   2. Down changes the screen, and the title stays on its row;
   3. Down, Down, Down, Up, Up, Up gives exactly the first screen again.
+
+Rules for every page in the menu:
+  4. Enter opens the page and the application stays open until the user leaves it;
+  5. the last line shows the keys, with Esc;
+  6. keys named in that line work: with arrows in it, Right changes the page;
+  7. Esc goes back to the menu with the same entry selected, and a page can be opened again;
+  8. on the page "input" the user can really type;
+  9. q in the menu ends the program and gives the old screen back without extra lines.
 """
-import fcntl, os, pty, re, select, struct, subprocess, sys, termios, time
+import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time
 
 DLL = os.path.abspath(sys.argv[1])
 SHOW = "--show" in sys.argv
@@ -192,5 +200,93 @@ def check(rows, cols):
     return not problems
 
 
-results = [check(r, c) for r, c in ((24, 80), (30, 100), (40, 120), (50, 160), (60, 200))]
-sys.exit(0 if all(results) else 1)
+def start(rows, cols, before=""):
+    global ROWS, COLS
+    ROWS, COLS = rows, cols
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    screen = Screen()
+    screen.feed(before.encode())
+    p = subprocess.Popen(["dotnet", DLL], stdin=slave, stdout=slave, stderr=slave, env=ENV, start_new_session=True)
+    os.close(slave)
+    return p, master, screen
+
+
+def check_page(job):
+    """Opens one page of the menu, uses it, goes back, opens it again and quits."""
+    index, name = job
+    p, master, screen = start(30, 100, "shell line 1\r\nshell line 2\r\n")
+    shell = text(screen)
+    problems = []
+
+    def press(keys, quiet=0.3):
+        for key in keys:
+            try: os.write(master, key)
+            except OSError: return
+            time.sleep(0.03)
+        pump(master, screen, quiet=quiet, limit=2.5)
+
+    def ended():
+        try: p.wait(0.3); return True
+        except subprocess.TimeoutExpired: return False
+
+    def selected():
+        return next((r for r in text(screen) if "\u25b6" in r), None)
+
+    try:
+        pump(master, screen, need="Consolette Showcase")
+        press([b"\x1b[B"] * index)
+        menu = selected()
+        press([b"\r"])
+        if ended():
+            problems.append("the program ended after Enter")
+            return name, problems
+        page = text(screen)
+        if "Consolette Showcase" in "\n".join(page[:4]): problems.append("Enter did not open the page")
+        hint = next((r for r in reversed(page) if r.strip()), "")
+        if "Esc" not in hint: problems.append(f"no key hints in the last line: {hint.strip()[:50]!r}")
+        if "\u2190" in hint or "\u2192" in hint:
+            press([b"\x1b[C"])
+            if text(screen) == page: problems.append("Right changed nothing")
+        if name == "input":
+            press([b"h", b"e", b"l", b"l", b"o"])
+            if "hello" not in "\n".join(text(screen)): problems.append("typed text is not visible")
+        for attempt in ("first", "second"):
+            press([b"\x1b"], quiet=0.5)
+            if ended():
+                problems.append(f"the program ended after Esc ({attempt} time)")
+                return name, problems
+            if "Consolette Showcase" not in "\n".join(text(screen)[:4]):
+                problems.append(f"Esc did not go back to the menu ({attempt} time)")
+                return name, problems
+            if selected() != menu: problems.append(f"another entry is selected after going back: {selected()!r}")
+            if attempt == "first": press([b"\r"])
+        press([b"q"])
+        if not ended(): problems.append("q did not quit")
+        after = text(screen)
+        if after[:2] != shell[:2]: problems.append("the text above the program was changed")
+        if screen.y > 3: problems.append(f"{screen.y - 2} empty lines were added to the shell")
+        return name, problems
+    finally:
+        if p.poll() is None: p.kill()
+        os.close(master)
+
+
+def size_job(size):
+    passed = check(*size)
+    sys.stdout.flush()  # a pool worker is stopped without flushing
+    return passed
+
+
+if __name__ == "__main__":
+    listing = subprocess.run(["dotnet", DLL, "--list"], capture_output=True, text=True, env=ENV).stdout
+    pages = [line.split()[0] for line in listing.splitlines() if line.strip()]
+    ok = bool(pages)
+    # A few at a time, each in its own process with its own terminal.
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        sizes = pool.map_async(size_job, [(24, 80), (30, 100), (40, 120), (50, 160), (60, 200)], 1)
+        for name, problems in pool.imap(check_page, list(enumerate(pages)), 1):
+            print(f"{'FAIL' if problems else 'PASS'} page {name}", *problems, sep="  ")
+            ok = ok and not problems
+        ok = all(sizes.get()) and ok
+    sys.exit(0 if ok else 1)

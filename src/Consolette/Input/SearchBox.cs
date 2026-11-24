@@ -2,12 +2,14 @@ using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Theming;
 
+using Consolette.Layout;
+
 namespace Consolette.Input;
 
 /// <summary>
 /// A search box with filtering and result highlighting.
 /// </summary>
-public sealed class SearchBox<T> where T : notnull
+public sealed class SearchBox<T> : IFormInput where T : notnull
 {
     private readonly TextBox _searchBox;
     private readonly List<T> _allItems = new();

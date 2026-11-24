@@ -81,5 +81,7 @@ public sealed class LayoutPage : ShowcasePage
                 fieldRow += 2;
             }
         }
+
+        WriteHints(buffer, "q quit  Esc back");
     }
 }

@@ -83,9 +83,11 @@ public sealed class FrameDiff
         _length = 0;
         if (previous.Width != current.Width || previous.Height != current.Height)
         {
+            // The previous frame does not describe this screen (the terminal was
+            // resized, or this is the first frame): clear and paint every cell.
             Ensure(32);
             WriteAscii("\x1b[2J\x1b[H");
-            ComputeCells(previous, current, mode);
+            ComputeCells(ScreenBuffer.Create(current.Width, current.Height), current, mode);
             return;
         }
 
@@ -95,7 +97,7 @@ public sealed class FrameDiff
     private void ComputeCells(ScreenBuffer previous, ScreenBuffer current, ColorMode mode)
     {
         int width = current.Width;
-        int compared = Math.Min(previous.Capacity, current.Capacity);
+        int compared = Math.Min(previous.Cells.Length, current.Cells.Length);
         Cell[] oldCells = previous.Cells;
         Cell[] newCells = current.Cells;
 
@@ -121,6 +123,9 @@ public sealed class FrameDiff
             int row = i / width;
             int col = i % width;
 
+            // Blank-over-blank is skippable: an empty cell is empty on screen.
+            // A change INTO or OUT OF empty still paints, because the terminal's
+            // previous content is unknown (a style may have been left active).
             if (next.IsEmpty && old.IsEmpty)
                 continue;
 

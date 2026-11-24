@@ -84,5 +84,7 @@ public sealed class ColorModePage : ShowcasePage
             buffer.WriteText(col, row, $"Detected mode: {mode}", t.TextStyle);
             row++;
         }
+
+        WriteHints(buffer, "q quit  Esc back");
     }
 }

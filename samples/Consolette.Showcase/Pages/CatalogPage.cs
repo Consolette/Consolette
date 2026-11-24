@@ -6,11 +6,11 @@ using Consolette.Theming;
 namespace Consolette.Showcase;
 
 /// <summary>
-/// Catalog-driven showcase page. One instance per component (Name = the
-/// component name in lower case). Renders the selected example on the left
-/// (live, every theme) and the example list on the right. The interactive
-/// runner drives it with ←/→ (example), t (theme), c (code), Esc (menu).
-/// Static batch mode (--page &lt;component&gt;) prints the first example.
+/// Catalog-driven showcase page. One instance per component. Renders the
+/// example list on the left and the live preview of the selected example on
+/// the right. Interactive keys: ←/→ (example), ↑/↓ (example), t (theme),
+/// c (code), Esc (back to the menu). Static batch mode (--page &lt;component&gt;)
+/// prints the first example.
 /// </summary>
 public sealed class CatalogPage : ShowcasePage
 {
@@ -24,31 +24,60 @@ public sealed class CatalogPage : ShowcasePage
     {
         _component = component;
         _examples = Consolette.Showcase.Catalog.Catalog.ForComponent(component);
+        int found = -1;
+        for (int i = 0; i < ThemeNames.All.Count; i++)
+        {
+            if (ReferenceEquals(ThemeNames.All[i].Theme, ThemeManager.Current)) { found = i; break; }
+        }
+        _themeIndex = Math.Max(0, found);
     }
 
     public override string Name => _component.ToLowerInvariant();
     public override string Title => _component;
     public override string Description => $"{_examples.Count} examples — {string.Join(", ", _examples.Take(4).Select(e => e.Name))}{(_examples.Count > 4 ? ", …" : string.Empty)}";
 
-    /// <summary>Advances to the next example (wraps). Used by the runner.</summary>
+    /// <summary>The theme currently selected for this page (not global).</summary>
+    private UiTheme CurrentTheme => ThemeNames.All[_themeIndex].Theme;
+
+    /// <summary>Advances to the next example (wraps).</summary>
     public void NextExample() => _exampleIndex = (_exampleIndex + 1) % _examples.Count;
 
-    /// <summary>Goes to the previous example (wraps). Used by the runner.</summary>
+    /// <summary>Goes to the previous example (wraps).</summary>
     public void PrevExample() => _exampleIndex = (_exampleIndex - 1 + _examples.Count) % _examples.Count;
 
-    /// <summary>Cycles to the next theme and applies it. Used by the runner.</summary>
-    public void NextTheme()
-    {
-        _themeIndex = (_themeIndex + 1) % ThemeNames.All.Count;
-        ThemeManager.Use(ThemeNames.All[_themeIndex].Theme);
-    }
+    /// <summary>Cycles to the next theme.</summary>
+    public void NextTheme() => _themeIndex = (_themeIndex + 1) % ThemeNames.All.Count;
 
-    /// <summary>Toggles the code pane. Used by the runner.</summary>
+    /// <summary>Toggles the code pane.</summary>
     public void ToggleCode() => _showCode = !_showCode;
+
+    /// <summary>
+    /// Interactive keys. Esc (back to the menu) is handled by the app.
+    /// </summary>
+    public override void HandleKey(ConsoleKeyInfo key)
+    {
+        switch (key.Key)
+        {
+            case ConsoleKey.LeftArrow:
+            case ConsoleKey.UpArrow:
+                PrevExample();
+                break;
+            case ConsoleKey.RightArrow:
+            case ConsoleKey.DownArrow:
+                NextExample();
+                break;
+            case ConsoleKey.T:
+                NextTheme();
+                break;
+            case ConsoleKey.C:
+                ToggleCode();
+                break;
+        }
+    }
 
     public override void Render(ScreenBuffer buffer, PageInput input)
     {
-        UiTheme t = ThemeManager.Current;
+        UiTheme t = CurrentTheme;
         int width = buffer.Width;
         int height = buffer.Height;
 
@@ -113,7 +142,8 @@ public sealed class CatalogPage : ShowcasePage
         // Footer: key hints.
         if (height > 3)
         {
-            string hints = "←/→ example  t theme  c code  Esc menu";
+            string hints = "←/→ example  t theme  c code  Esc back";
+            if (hints.Length > width - 2) hints = hints[..(width - 2)];
             buffer.WriteText(1, height - 1, hints, t.MutedStyle.WithDim());
         }
     }

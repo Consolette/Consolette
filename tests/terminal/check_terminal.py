@@ -395,7 +395,7 @@ def main():
                    expect=["howto-layout"], wait_text="Consolette")
     # Open a page (Enter) then quit (q): page must render, quit must not print it again.
     check_scenario("showcase open page then quit", showcase_cmd, keys=[0x0d, ord("q")],
-                   expect=["1/18"], wait_text="1/18")
+                   expect=["Enter open"], wait_text="Enter open")
 
     # 2. UI.Table: 100 rows in a terminal.
     check_scenario("ui.table 100 rows (pty)", checks_cmd + " table",

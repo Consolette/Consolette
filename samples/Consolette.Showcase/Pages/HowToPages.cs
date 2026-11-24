@@ -36,6 +36,15 @@ public abstract class HowToPageBase : ShowcasePage
         }
         return linesWritten;
     }
+
+    /// <summary>Every how-to page ends with the standard key hints.</summary>
+    protected static void WriteHints(ScreenBuffer buffer)
+    {
+        var t = ThemeManager.Current;
+        string hints = "q quit  Esc back";
+        if (hints.Length > buffer.Width - 2) hints = hints[..(buffer.Width - 2)];
+        buffer.WriteText(1, buffer.Height - 1, hints, t.MutedStyle.WithDim());
+    }
 }
 
 public sealed class HowToTablePage : HowToPageBase
@@ -67,7 +76,8 @@ public sealed class HowToTablePage : HowToPageBase
         demo.AddRow(["api-gateway", "running"]);
         demo.AddRow(["worker", "stopped"]);
         row += demo.Render(buffer, col, row, t);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToPromptPage : HowToPageBase
@@ -99,7 +109,8 @@ public sealed class HowToPromptPage : HowToPageBase
         WriteHeading(buffer, col, row++, "interactive demo");
         row++;
         buffer.WriteText(col, row, "Use the 'input' page for interactive demos.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToProgressPage : HowToPageBase
@@ -134,7 +145,8 @@ public sealed class HowToProgressPage : HowToPageBase
         WriteHeading(buffer, col, row++, "output");
         row++;
         buffer.WriteText(col, row, "See the 'progress' page for live demos.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToLivePage : HowToPageBase
@@ -169,7 +181,8 @@ public sealed class HowToLivePage : HowToPageBase
         WriteHeading(buffer, col, row++, "output");
         row++;
         buffer.WriteText(col, row, "See the 'live-demo' page for a running example.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToChartPage : HowToPageBase
@@ -203,7 +216,8 @@ public sealed class HowToChartPage : HowToPageBase
         WriteHeading(buffer, col, row++, "output");
         row++;
         buffer.WriteText(col, row, "See the 'charts' page for live examples.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToThemePage : HowToPageBase
@@ -239,7 +253,8 @@ public sealed class HowToThemePage : HowToPageBase
         WriteHeading(buffer, col, row++, "output");
         row++;
         buffer.WriteText(col, row, "See the 'theme' page for the theme switcher.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }
 
 public sealed class HowToLayoutPage : HowToPageBase
@@ -276,5 +291,6 @@ public sealed class HowToLayoutPage : HowToPageBase
         WriteHeading(buffer, col, row++, "output");
         row++;
         buffer.WriteText(col, row, "See the 'layout' page for live examples.", t.MutedStyle);
-    }
+
+        WriteHints(buffer);    }
 }

@@ -5,13 +5,19 @@ using Consolette.Theming;
 namespace Consolette.Showcase;
 
 /// <summary>
-/// Dashboard page — a live overview of library capabilities and live benchmark numbers.
+/// Dashboard page — a live overview of library capabilities, live benchmark
+/// numbers and a ticking uptime counter. IsAnimated so the app redraws it
+/// while it is open.
 /// </summary>
 public sealed class DashboardPage : ShowcasePage
 {
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
     public override string Name => "dashboard";
     public override string Title => "Dashboard";
     public override string Description => "Live overview of capabilities and benchmark numbers";
+
+    public override bool IsAnimated => true;
 
     public override void Render(ScreenBuffer buffer, PageInput input)
     {
@@ -22,6 +28,13 @@ public sealed class DashboardPage : ShowcasePage
 
         buffer.WriteText(col, row++, "dashboard", t.HeadingStyle);
         row++;
+
+        // Live uptime counter — proves the page redraws while it is open.
+        if (row < buffer.Height - 1)
+        {
+            buffer.WriteText(col, row, $"open for {_clock.Elapsed:hh\\:mm\\:ss} — this page redraws while you watch it", t.AccentStyle);
+            row += 2;
+        }
 
         // Status indicators
         if (row + 6 < buffer.Height)
@@ -80,5 +93,7 @@ public sealed class DashboardPage : ShowcasePage
                 row++;
             }
         }
+
+        WriteHints(buffer, "q quit  Esc back");
     }
 }

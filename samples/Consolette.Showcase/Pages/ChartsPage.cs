@@ -59,7 +59,7 @@ public sealed class ChartsPage : ShowcasePage
         }
 
         // Code section
-        if (row < buffer.Height - 3)
+        if (row < buffer.Height - 2)
         {
             buffer.WriteText(2, row++, "code", theme.AccentStyle.WithBold());
             buffer.WriteText(2, row++, "Create a chart, add data, and render it into a buffer.", theme.MutedStyle);
@@ -81,5 +81,7 @@ public sealed class ChartsPage : ShowcasePage
                 buffer.WriteText(2, row++, clipped, theme.TextStyle);
             }
         }
+
+        WriteHints(buffer, "q quit  Esc back");
     }
 }

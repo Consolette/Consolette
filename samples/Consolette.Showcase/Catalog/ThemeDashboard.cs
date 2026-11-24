@@ -12,11 +12,13 @@ namespace Consolette.Showcase.Catalog;
 /// </summary>
 public static class ThemeDashboard
 {
+    // <example:RenderDashboard>
     public static ScreenBuffer Render(UiTheme theme)
     {
         var buffer = ScreenBuffer.Create(64, 16);
         int row = 0;
 
+        UiTheme previous = ThemeManager.Current;
         ThemeManager.Current = theme;
         try
         {
@@ -61,8 +63,9 @@ public static class ThemeDashboard
         }
         finally
         {
-            ThemeManager.Current = UiThemes.Aurora;
+            ThemeManager.Current = previous;
         }
         return buffer;
     }
+    // </example:RenderDashboard>
 }

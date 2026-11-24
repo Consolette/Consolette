@@ -6,119 +6,71 @@ using Consolette.Theming;
 namespace Consolette.Showcase;
 
 /// <summary>
-/// Full-screen interactive menu with search. Navigated with arrows, selected with Enter.
+/// Full-screen interactive menu with search. A view: the app owns the loop and
+/// the input reader; the menu renders itself and handles keys.
 /// </summary>
 public sealed class MenuPage
 {
     private int _selectedIndex;
     private string _searchText = string.Empty;
-    private bool _running = true;
-    private bool _quit;
+    private int _scrollOffset;
     private readonly List<ShowcasePage> _filteredPages;
 
     public MenuPage()
     {
-        _filteredPages = [.. Pages.All];
+        _filteredPages = [.. Pages.ForInteractiveApp()];
     }
 
-    public ShowcasePage? Run()
+    /// <summary>The page under the selection, or null when the list is empty.</summary>
+    public ShowcasePage? Selected =>
+        _selectedIndex >= 0 && _selectedIndex < _filteredPages.Count ? _filteredPages[_selectedIndex] : null;
+
+    public string SearchText => _searchText;
+
+    /// <summary>Raises when Enter is pressed on a page (the app opens it).</summary>
+    public event Action<ShowcasePage>? Entered;
+
+    /// <summary>Raises on q or Ctrl+C (the app quits).</summary>
+    public event Action? Quit;
+
+    public ScreenBuffer RenderFrame()
     {
-        using var session = TerminalSession.Begin();
-        using var cts = new CancellationTokenSource();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, session.CtrlC);
-
-        var reader = new ConsoleInputReader();
-        var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        var (width, height) = TerminalDetection.GetSize();
-        var prevBuffer = ScreenBuffer.Create(width, height);
-        var diff = new FrameDiff();
-
-        // Take over the screen without destroying it: the alternate screen buffer
-        // (when the terminal supports it) preserves everything the user had and
-        // is restored exactly when we leave it. No cursor save/restore is needed.
-        output.WriteAscii("\x1b[?1049h");
-
-        try
-        {
-            _running = true;
-            _quit = false;
-            while (_running && !linked.Token.IsCancellationRequested)
-            {
-                var buffer = RenderFrame();
-
-                // Compute diff and write. The alternate screen is ours, so the
-                // diff may anchor at the frame's top-left (CSI H) instead of the
-                // cursor's current position.
-                output.WriteAscii("\x1b[H");
-                diff.Compute(prevBuffer, buffer, TerminalDetection.DetectColorMode(true));
-                output.Write(diff.Bytes);
-                output.Flush();
-
-                // Swap buffers
-                (prevBuffer, buffer) = (buffer, prevBuffer);
-
-                if (reader.TryReadKey(out var key, linked.Token))
-                {
-                    HandleKey(key);
-                }
-                else
-                {
-                    Thread.Sleep(16);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Ctrl+C: treat as a quit, not a selection.
-            _quit = true;
-        }
-        finally
-        {
-            // Give the screen back: leave the alternate buffer (the user's screen
-            // reappears exactly as it was) and continue on a fresh line so the
-            // shell prompt starts at column 1.
-            output.WriteAscii("\x1b[?1049l\r\n");
-            output.Flush();
-        }
-
-        // Quitting (q, Esc, Ctrl+C) must print nothing extra: only Enter selects.
-        if (_quit || linked.Token.IsCancellationRequested ||
-            _selectedIndex < 0 || _selectedIndex >= _filteredPages.Count)
-        {
-            return null;
-        }
-
-        return _filteredPages[_selectedIndex];
-    }
-
-    private ScreenBuffer RenderFrame()
-    {
-        var theme = ThemeManager.Current;
-        var (width, height) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(width, height);
+        UiTheme theme = ThemeManager.Current;
+        (int width, int height) = Consolette.Rendering.TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(width, 20), Math.Max(height, 8));
+        var hintStyle = theme.MutedStyle.WithDim();
+        int listTop = 8;
+        int listBottom = height - 2; // footer line
 
         // Title
         buffer.WriteText(2, 1, "Consolette Showcase", theme.HeadingStyle);
-        buffer.WriteText(2, 2, "Type to search, arrows to navigate, Enter to select, Esc/q to quit", theme.MutedStyle);
+        buffer.WriteText(2, 2, "Type to search, arrows to navigate, Enter to open, q to quit", theme.MutedStyle);
 
         // Search box
         buffer.WriteText(2, 4, "> ", theme.AccentStyle);
         buffer.WriteText(4, 4, _searchText.Length > 0 ? _searchText : "search...", _searchText.Length > 0 ? theme.TextStyle : theme.MutedStyle);
 
         // Separator
-        int sepWidth = Math.Min(width - 4, 60);
+        int sepWidth = Math.Min(Math.Max(width - 4, 1), 60);
         buffer.WriteText(2, 6, new string('─', sepWidth), theme.MutedStyle);
 
-        // Page list
-        int row = 8;
-        for (int i = 0; i < _filteredPages.Count && row < height - 2; i++)
+        // Page list with scrolling when it does not fit
+        int visibleRows = Math.Max(1, listBottom - listTop);
+        if (_selectedIndex < _scrollOffset)
+            _scrollOffset = _selectedIndex;
+        if (_selectedIndex >= _scrollOffset + visibleRows)
+            _scrollOffset = _selectedIndex - visibleRows + 1;
+
+        int row = listTop;
+        for (int i = _scrollOffset; i < _filteredPages.Count && row < listBottom; i++)
         {
-            var page = _filteredPages[i];
+            ShowcasePage page = _filteredPages[i];
             bool selected = i == _selectedIndex;
             UiStyle style = selected ? theme.AccentStyle : theme.TextStyle;
             string prefix = selected ? "▶ " : "  ";
 
             string line = prefix + page.Name.PadRight(14) + page.Title;
+            if (line.Length > width - 3) line = line[..(width - 3)];
             buffer.WriteText(2, row, line, style);
             row++;
         }
@@ -128,24 +80,40 @@ public sealed class MenuPage
             buffer.WriteText(4, 8, "No pages match your search.", theme.MutedStyle);
         }
 
-        // Footer
-        buffer.WriteText(2, height - 2, $"{_selectedIndex + 1}/{_filteredPages.Count}", theme.MutedStyle);
+        // Footer: position and keys (Esc appears once a search is typed — Esc
+        // clears the search in that case; q quits either way).
+        string footer = _searchText.Length > 0
+            ? $"{_selectedIndex + 1}/{_filteredPages.Count}   Esc clear   q quit"
+            : $"{_selectedIndex + 1}/{_filteredPages.Count}   ↑/↓ move   Enter open   q quit";
+        buffer.WriteText(2, height - 1, footer, hintStyle);
 
         return buffer;
     }
 
-    private void HandleKey(ConsoleKeyInfo key)
+    public void HandleKey(ConsoleKeyInfo key)
     {
+        if (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0)
+        {
+            Quit?.Invoke();
+            return;
+        }
+
         switch (key.Key)
         {
             case ConsoleKey.Escape:
-                // Esc always quits, even with a typed search.
-                _quit = true;
-                _running = false;
+                // With a typed search, Esc clears it; otherwise Esc quits.
+                if (_searchText.Length > 0)
+                {
+                    _searchText = string.Empty;
+                    FilterPages();
+                }
+                else
+                {
+                    Quit?.Invoke();
+                }
                 break;
             case ConsoleKey.Q when string.IsNullOrEmpty(_searchText):
-                _quit = true;
-                _running = false;
+                Quit?.Invoke();
                 break;
             case ConsoleKey.UpArrow:
                 if (_selectedIndex > 0) _selectedIndex--;
@@ -154,8 +122,10 @@ public sealed class MenuPage
                 if (_selectedIndex < _filteredPages.Count - 1) _selectedIndex++;
                 break;
             case ConsoleKey.Enter:
-                // Selected — exit menu
-                _running = false;
+                if (Selected is { } page)
+                {
+                    Entered?.Invoke(page);
+                }
                 break;
             case ConsoleKey.Backspace:
                 if (_searchText.Length > 0)
@@ -165,7 +135,7 @@ public sealed class MenuPage
                 }
                 break;
             default:
-                if (!char.IsControl(key.KeyChar))
+                if (!char.IsControl(key.KeyChar) && key.KeyChar >= ' ')
                 {
                     _searchText += key.KeyChar;
                     FilterPages();
@@ -177,7 +147,7 @@ public sealed class MenuPage
     private void FilterPages()
     {
         _filteredPages.Clear();
-        _filteredPages.AddRange(Pages.All.Where(p =>
+        _filteredPages.AddRange(Pages.ForInteractiveApp().Where(p =>
             string.IsNullOrEmpty(_searchText) ||
             p.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
             p.Title.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
@@ -185,5 +155,6 @@ public sealed class MenuPage
 
         if (_selectedIndex >= _filteredPages.Count)
             _selectedIndex = Math.Max(0, _filteredPages.Count - 1);
+        _scrollOffset = 0;
     }
 }

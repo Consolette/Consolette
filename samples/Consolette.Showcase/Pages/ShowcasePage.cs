@@ -6,8 +6,9 @@ using Consolette.Theming;
 namespace Consolette.Showcase;
 
 /// <summary>
-/// One showcase page. Pages render themselves into a ScreenBuffer and may be
-/// interactive (full-screen mode) or static (batch mode: --page / --all).
+/// One showcase page. Pages render themselves into a ScreenBuffer. In
+/// interactive mode (App) a page may also handle keys; in batch mode
+/// (--page / --all) pages are rendered once and printed.
 /// </summary>
 public abstract class ShowcasePage
 {
@@ -25,6 +26,35 @@ public abstract class ShowcasePage
     /// height). Static pages ignore <paramref name="input"/>.
     /// </summary>
     public abstract void Render(ScreenBuffer buffer, PageInput input);
+
+    /// <summary>
+    /// True when the page is interactive: the app keeps it open and routes
+    /// keys to <see cref="HandleKey"/> until the user presses Esc.
+    /// </summary>
+    public virtual bool IsInteractive => true;
+
+    /// <summary>
+    /// Handles one key press while the page is open. Pages that do not
+    /// override this show their keys as static hints.
+    /// </summary>
+    public virtual void HandleKey(ConsoleKeyInfo key)
+    {
+    }
+
+    /// <summary>
+    /// True while the page animates on its own (progress bars, spinners, live
+    /// data). The app redraws such pages without a key press.
+    /// </summary>
+    public virtual bool IsAnimated => false;
+
+    /// <summary>Key hints for the last line of the page (static pages).</summary>
+    protected static void WriteHints(ScreenBuffer buffer, string hints)
+    {
+        UiTheme t = ThemeManager.Current;
+        int width = buffer.Width;
+        if (hints.Length > width - 2) hints = hints[..(width - 2)];
+        buffer.WriteText(1, buffer.Height - 1, hints, t.MutedStyle.WithDim());
+    }
 }
 
 /// <summary>Keyboard state passed to interactive pages.</summary>
@@ -59,6 +89,20 @@ public static class Pages
         new HowToThemePage(),
         new HowToLayoutPage(),
     ];
+
+    /// <summary>
+    /// Same pages plus the component catalogs that only the interactive app
+    /// can show (the batch printers already cover Text, Tables and Themes).
+    /// </summary>
+    public static IReadOnlyList<ShowcasePage> ForInteractiveApp()
+    {
+        var all = new List<ShowcasePage>(_pages);
+        foreach (string component in new[] { "Spinner", "Status", "Pane", "TabBar" })
+        {
+            all.Add(new CatalogPage(component));
+        }
+        return all;
+    }
 
     public static IReadOnlyList<ShowcasePage> All => _pages;
 

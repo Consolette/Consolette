@@ -57,5 +57,7 @@ public sealed class TreePage : ShowcasePage
 
             row += deps.Render(buffer, col, row) + 2;
         }
+
+        WriteHints(buffer, "q quit  Esc back");
     }
 }

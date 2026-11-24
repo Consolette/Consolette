@@ -1,83 +1,87 @@
-using System.Text;
 using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Theming;
 
 namespace Consolette.Showcase;
 
+/// <summary>
+/// Live demo page — a counter and a progress bar that keep moving while the
+/// page is open. Space pauses and resumes. The demo runs until the user
+/// presses Esc (or q to quit the whole app).
+/// </summary>
 public sealed class LiveDemoPage : ShowcasePage
 {
-    private int _counter;
-    private Live.LiveRegion? _region;
+    private readonly System.Diagnostics.Stopwatch _clock = new();
+    private long _counter;
+    private bool _paused;
+    private TimeSpan _pausedAt;
 
     public override string Name => "live-demo";
     public override string Title => "Live demo";
     public override string Description => "A live-updating display that proves frame diffing works.";
 
-    public override void Render(ScreenBuffer buffer, PageInput input)
+    public override bool IsAnimated => !_paused;
+
+    public override void HandleKey(ConsoleKeyInfo key)
     {
-        UiTheme theme = ThemeManager.Current;
-        
-        // This page is a placeholder; the live demo runs via a separate code path.
-        buffer.WriteText(2, 1, Title, theme.HeadingStyle);
-        buffer.WriteText(2, 3, Description, theme.MutedStyle);
-        buffer.WriteText(2, 5, "This page demonstrates the live engine. Press any key to exit.", theme.TextStyle);
+        if (key.Key == ConsoleKey.Spacebar)
+        {
+            if (_paused)
+            {
+                _paused = false;
+                _clock.Start();
+            }
+            else
+            {
+                _paused = true;
+                _pausedAt = _clock.Elapsed;
+                _clock.Stop();
+            }
+        }
     }
 
-    /// <summary>
-    /// Runs the live demo (called by the runner, not by Render).
-    /// The live region is always stopped and disposed — even when the caller
-    /// throws or cancels — so the terminal is left in a clean state.
-    /// </summary>
-    public async Task RunLiveDemoAsync(ITerminalOutput output, CancellationToken cancellationToken = default)
+    public override void Render(ScreenBuffer buffer, PageInput input)
     {
-        _region = new Live.LiveRegion(output, column: 0, row: 5, width: 80);
-        // Draw below the user's prompt instead of over absolute screen coordinates.
-        _region.SetRowOffset(1);
-        try
+        UiTheme t = ThemeManager.Current;
+        int width = buffer.Width;
+        int col = 2;
+        int row = 1;
+
+        buffer.WriteText(col, row++, Title, t.HeadingStyle);
+        row++;
+        buffer.WriteText(col, row++, Description, t.MutedStyle);
+        row++;
+
+        if (!_paused && !_clock.IsRunning)
         {
-            _region.Start(async context =>
-            {
-                // Simulate work: render a counter and a progress bar
-                context.Buffer.Clear();
-                context.Buffer.WriteText(0, 0, $"Counter: {_counter++}", ThemeManager.Current.AccentStyle.WithBold());
-
-                // Progress bar
-                int progress = _counter % 80;
-                string bar = new string('█', progress) + new string('░', 80 - progress);
-                context.Buffer.WriteText(0, 2, bar, Consolette.Style.UiStyle.Plain.WithForeground(ThemeManager.Current.Success));
-
-                context.Buffer.WriteText(0, 4, "Press Ctrl+C to exit", ThemeManager.Current.MutedStyle);
-
-                await Task.Delay(100, cancellationToken);
-            }, minHeight: 6);
-
-            // Wait for cancellation
-            try
-            {
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                // Expected
-            }
+            _clock.Start();
         }
-        finally
+
+        TimeSpan elapsed = _paused ? _pausedAt : _clock.Elapsed;
+        _counter = (long)(elapsed.TotalSeconds * 10);
+
+        if (row < buffer.Height - 1)
         {
-            if (_region is not null)
-            {
-                await _region.StopAsync();
-                _region.Dispose();
-                _region = null;
-            }
-
-            // Hand the position back: the live engine leaves the cursor below the
-            // region; a plain newline ends the demo cleanly.
-            if (output is StreamTerminalOutput stream)
-            {
-                stream.WriteAscii("\r\n");
-                stream.Flush();
-            }
+            buffer.WriteText(col, row, $"Counter: {_counter}", t.AccentStyle.WithBold(true));
+            row += 2;
         }
+
+        // A progress bar that loops, proving frames keep moving.
+        if (row < buffer.Height - 1)
+        {
+            int barWidth = Math.Min(60, Math.Max(10, width - col - 2));
+            int progress = (int)((elapsed.TotalSeconds * 15) % (barWidth + 10));
+            string bar = new string('█', Math.Min(progress, barWidth)) + new string('░', Math.Max(0, barWidth - Math.Min(progress, barWidth)));
+            buffer.WriteText(col, row, bar, t.SuccessStyle);
+            row += 2;
+        }
+
+        if (row < buffer.Height - 1)
+        {
+            buffer.WriteText(col, row, _paused ? "(paused — Space resumes)" : "running — Space pauses", t.MutedStyle);
+            row++;
+        }
+
+        WriteHints(buffer, "Space pause  q quit  Esc back");
     }
 }
