@@ -12,6 +12,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # Branch "try" is the rehearsal for main (tools/ship.sh). A red job there is read by
+    # the script and stops the push to main, but it does not fail the run, so no e-mail.
+    continue-on-error: ${{ github.ref_name == 'try' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

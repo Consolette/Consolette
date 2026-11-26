@@ -1,0 +1,6 @@
+#!/bin/sh
+# No commit unless everything is green. Turn on once per clone: git config core.hooksPath .githooks
+if ! "$(git rev-parse --show-toplevel)/tools/check.sh"; then
+  echo "pre-commit: commit REFUSED. Repair the cause and commit again. Never use --no-verify."
+  exit 1
+fi

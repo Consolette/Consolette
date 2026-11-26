@@ -26,6 +26,7 @@ import argparse
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -148,9 +149,20 @@ def script_cmd(command, logfile):
     """Platform-appropriate invocation of `script` to run a command in a pty."""
     import platform
     if platform.system() == "Darwin":
-        return ["script", "-q", logfile, "sh", "-c", command]
-    # Linux (util-linux): script -q -e -c "command" logfile
-    return ["script", "-q", "-e", "-c", command, logfile]
+        # -F / -f: write the log at once. Without it the log stays empty until the
+        # end and every wait_text below runs into its 10 second limit.
+        return ["script", "-q", "-F", logfile, "sh", "-c", command]
+    # Linux (util-linux): script -q -e -f -c "command" logfile
+    return ["script", "-q", "-e", "-f", "-c", command, logfile]
+
+
+def strip_script_header(text):
+    """util-linux `script` writes "Script started on ... [COMMAND=...]" as the first line
+    of the log and "Script done on ..." as the last. They were never on the screen, and
+    the first one contains the whole command, so it would also satisfy wait_text."""
+    if text.startswith("Script started on"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+    return text.split("\nScript done on", 1)[0]
 
 
 def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
@@ -161,11 +173,12 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
     backgrounded (then Ctrl+C would be ignored)."""
     log = tempfile.NamedTemporaryFile(suffix=".log", delete=False)
     log.close()
+    before_path, after_path = log.name + ".before", log.name + ".after"
     full = (f"stty cols {cols} rows {rows}; "
             f"printf 'PRE-EXISTING LINE 1\\r\\nPRE-EXISTING LINE 2\\r\\n'; "
-            f"stty -a > /tmp/consolette_stty_before.txt; "
+            f"stty -a > {before_path}; "
             f"{cmd}; "
-            f"stty -a > /tmp/consolette_stty_after.txt; "
+            f"stty -a > {after_path}; "
             f"printf 'POST-PROGRAM MARKER\\r\\n'")
     proc = subprocess.Popen(script_cmd(full, log.name),
                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -176,14 +189,14 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
             # wait until the expected text appears in the log
             # instead of a fixed sleep, then send the keys.
             deadline = time.time() + (10 if wait_text else 1.2)
-            pos = 0
             while time.time() < deadline:
                 try:
                     with open(log.name, "rb") as f:
                         data = f.read()
-                    if wait_text and wait_text.encode() in data[pos:]:
+                    seen = strip_script_header(data.decode("utf-8", errors="replace"))
+                    if wait_text and wait_text in seen:
+                        time.sleep(0.3)  # let the program finish its first frame
                         break
-                    pos = len(data)
                 except OSError:
                     pass
                 time.sleep(0.05)
@@ -204,10 +217,12 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
     with open(log.name, "rb") as f:
         raw = f.read()
     os.unlink(log.name)
-    before_path, after_path = "/tmp/consolette_stty_before.txt", "/tmp/consolette_stty_after.txt"
     before = stty_normalise(open(before_path).read()) if os.path.exists(before_path) else []
     after = stty_normalise(open(after_path).read()) if os.path.exists(after_path) else []
-    return before, after, raw.decode("utf-8", errors="replace")
+    for path in (before_path, after_path):
+        if os.path.exists(path):
+            os.unlink(path)
+    return before, after, strip_script_header(raw.decode("utf-8", errors="replace"))
 
 
 class ScreenModel:
@@ -370,6 +385,9 @@ def check_scenario(name, cmd, keys=None, expect=None, wait_text=None, screen_exp
 
 
 def main():
+    # A shell starts background jobs (`&`, as in tools/check.sh) with SIGINT ignored and the
+    # programs under test inherit that, so Ctrl+C would do nothing. Set it back to normal.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", action="store_true", help="build the solution first")
     ap.add_argument("--keep", action="store_true", help="keep temp files")

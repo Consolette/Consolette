@@ -1,0 +1,56 @@
+#!/bin/sh
+# Runs everything that GitHub runs, on a clean copy of the files that are in the commit.
+#   tools/check.sh            checks the staged files (used by .githooks/pre-commit)
+#   tools/check.sh <commit>   checks that commit
+# A clean copy also finds files that were forgotten in `git add`.
+# Exit code 0 = everything green.
+set -u
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/consolette-check.XXXXXX") || exit 1
+WORK=$(cd "$WORK" && pwd -P)
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 1' INT TERM
+SRC="$WORK/src"
+mkdir -p "$SRC" "$WORK/tmp"
+
+if [ $# -gt 0 ]; then
+  git archive --format=tar "$1" > "$WORK/src.tar" || exit 1
+  tar -xf "$WORK/src.tar" -C "$SRC" || exit 1
+else
+  git checkout-index --all --prefix="$SRC/" || exit 1
+fi
+
+# Git sets these for hooks. The checks must not see them.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+export TMPDIR="$WORK/tmp"
+cd "$SRC" || exit 1
+
+echo "check: build"
+if ! dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true -v q --nologo > "$WORK/build.log" 2>&1; then
+  grep -E "error|warning" "$WORK/build.log" | sort -u | head -30
+  echo "check: RED, the build failed (if a file is missing here, you forgot git add)"
+  exit 1
+fi
+
+echo "check: tests, terminal checks, screen checks (in parallel)"
+run() { name=$1; shift; "$@" > "$WORK/$name.log" 2>&1; echo $? > "$WORK/$name.code"; }
+run tests    dotnet test Consolette.slnx -c Release --no-build --nologo &
+run terminal python3 tests/terminal/check_terminal.py &
+run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
+wait
+
+red=0
+for name in tests terminal screen; do
+  if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
+    echo "check: $name green"
+  else
+    red=1
+    echo "check: $name RED"
+    grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback" "$WORK/$name.log" | cut -c1-240 | head -30
+    echo "  ... last lines:"
+    tail -8 "$WORK/$name.log" | cut -c1-240
+  fi
+done
+[ $red -eq 0 ] && echo "check: ALL GREEN"
+exit $red

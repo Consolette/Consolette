@@ -1,0 +1,13 @@
+#!/bin/sh
+# main only accepts a commit that is already green on GitHub (Linux and Windows) on branch "try".
+# Use tools/ship.sh, it does both steps.
+root=$(git rev-parse --show-toplevel)
+while read -r _ sha remote_ref _; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  case "$sha" in *[!0]*) ;; *) echo "pre-push: main must not be deleted."; exit 1 ;; esac
+  if ! "$root/tools/ci_green.sh" "$sha"; then
+    echo "pre-push: push to main REFUSED, $sha is not green on branch try. Run tools/ship.sh"
+    exit 1
+  fi
+done
+exit 0

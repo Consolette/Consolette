@@ -10,11 +10,14 @@ namespace Consolette.Showcase;
 /// <summary>
 /// Real, interactive input controls: the user types in the text, password,
 /// number and search boxes, chooses in Select and MultiSelect, and answers
-/// Confirm. Tab / Shift+Tab move between controls; Esc goes back to the menu
-/// when no control is focused.
+/// Confirm. Tab / Shift+Tab move between controls; Esc goes back to the menu.
+/// Each control gets the rows it really uses; the focused control is marked
+/// with a ▸ and its current value is shown in a column on the right.
 /// </summary>
 public sealed class InputPage : ShowcasePage, IDisposable
 {
+    private const int ControlCount = 7;
+
     private readonly IInputReader _reader;
     private readonly List<IFormInput> _controls;
     private int _focusIndex;
@@ -88,13 +91,6 @@ public sealed class InputPage : ShowcasePage, IDisposable
             return;
         }
 
-        // q quits only when no control is focused; with focus, q is a letter.
-        if (key.Key == ConsoleKey.Q && (key.Modifiers & ConsoleModifiers.Control) == 0 && !HasFocus)
-        {
-            // The app handles plain q; nothing to do here.
-            return;
-        }
-
         // Up/Down and letters go to the focused control.
         _controls[_focusIndex].HandleKey(key);
     }
@@ -102,55 +98,88 @@ public sealed class InputPage : ShowcasePage, IDisposable
     /// <summary>Esc: when a control has focus it keeps it (no global Esc here).</summary>
     public void ClearFocus() => FocusFirst();
 
+    /// <summary>Rows a control really uses when rendered at (col, row).</summary>
+    private int RowsUsed(int index) => index switch
+    {
+        0 => 2, // TextBox: label + field
+        1 => 2, // PasswordBox: label + field
+        2 => 2, // NumberBox: label + field
+        3 => 2 + Math.Min(5, Math.Max(1, _searchBox.FilteredItems.Count)), // SearchBox + results
+        4 => 1 + Math.Min(_select.MaxVisibleItems, Math.Max(1, _select.ItemCount)),
+        5 => 1 + Math.Min(_multiSelect.MaxVisibleItems, Math.Max(1, _multiSelect.SelectedItems.Count > 0 ? _multiSelect.SelectedItems.Count : 3)),
+        6 => 1, // Confirm: one line
+        _ => 1,
+    };
+
+    private string ValueText(int index) => index switch
+    {
+        0 => _textBox.Text.Length == 0 ? "…" : $"{_textBox.Text.Length} chars",
+        1 => _passwordBox.Text.Length == 0 ? "…" : $"{_passwordBox.Text.Length} chars",
+        2 => _numberBox.Value.ToString(),
+        3 => _searchBox.SearchText.Length == 0 ? "…" : $"\"{_searchBox.SearchText}\"",
+        4 => _select.SelectedIndex >= 0 ? _select.SelectedIndex.ToString() : "…",
+        5 => _multiSelect.SelectedItems.Count == 0 ? "…" : $"{_multiSelect.SelectedItems.Count} chosen",
+        6 => _confirm.Result is bool b ? (b ? "yes" : "no") : "…",
+        _ => "…",
+    };
+
     public override void Render(ScreenBuffer buffer, PageInput input)
     {
         UiTheme t = ThemeManager.Current;
-        int width = buffer.Width;
         int col = 2;
-        int row = 1;
+        int row = 2;
 
-        buffer.WriteText(col, row++, "input controls", t.HeadingStyle);
-        row++;
+        buffer.WriteText(1, 0, "input controls", t.HeadingStyle);
 
-        int fieldWidth = Math.Min(60, Math.Max(20, width - col - 2));
+        int fieldWidth = Math.Min(60, Math.Max(20, buffer.Width - col - 30));
+        int valueCol = col + fieldWidth + 3;
 
-        // Text boxes
-        _textBox.Render(buffer, col, row, fieldWidth);
-        row += 2;
-        _passwordBox.Render(buffer, col, row, fieldWidth);
-        row += 2;
-        _numberBox.Render(buffer, col, row, fieldWidth);
-        row += 2;
-        _searchBox.Render(buffer, col, row, fieldWidth);
-        row += 2;
+        for (int i = 0; i < _controls.Count; i++)
+        {
+            if (row + 1 >= buffer.Height - 1) break;
 
-        // Current values beside the controls
-        string values =
-            $"name: {_textBox.Text.Length} chars   password: {_passwordBox.Text.Length} chars   " +
-            $"amount: {_numberBox.Value}   find: {_searchBox.SearchText}";
-        if (values.Length > width - col - 2) values = values[..(width - col - 2)];
-        buffer.WriteText(col, row, values, t.MutedStyle);
-        row += 2;
+            bool focused = i == _focusIndex;
+            // Focus marker in the left margin.
+            if (focused)
+            {
+                buffer.WriteText(col - 1, row, "▸", t.AccentStyle);
+            }
 
-        // Select
-        _select.Render(buffer, col, row, fieldWidth);
-        row += Math.Min(_select.MaxVisibleItems, _select.ItemCount) + 1;
+            switch (i)
+            {
+                case 0:
+                    _textBox.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 1:
+                    _passwordBox.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 2:
+                    _numberBox.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 3:
+                    _searchBox.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 4:
+                    _select.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 5:
+                    _multiSelect.Render(buffer, col, row, fieldWidth);
+                    break;
+                case 6:
+                    _confirm.Render(buffer, col, row, fieldWidth);
+                    break;
+            }
 
-        // MultiSelect
-        _multiSelect.Render(buffer, col, row, fieldWidth);
-        string selected = _multiSelect.SelectedItems.Count > 0
-            ? string.Join(", ", _multiSelect.SelectedItems)
-            : "(none)";
-        if (selected.Length > width - col - 2) selected = selected[..(width - col - 2)];
-        buffer.WriteText(col, row, "selected: " + selected, t.MutedStyle);
-        row += Math.Min(_multiSelect.MaxVisibleItems, 5) + 2;
+            string value = ValueText(i);
+            if (valueCol + value.Length <= buffer.Width - 1)
+            {
+                buffer.WriteText(valueCol, row, "→ " + value, focused ? t.AccentStyle : t.MutedStyle);
+            }
 
-        // Confirm
-        _confirm.Render(buffer, col, row, fieldWidth);
-        string confirmText = _confirm.Result is bool b ? (b ? "yes" : "no") : "…";
-        buffer.WriteText(col + 2, row, "answered: " + confirmText, t.MutedStyle);
+            row += RowsUsed(i) + 1;
+        }
 
-        WriteHints(buffer, "Tab focus  Space/Enter choose  y/n confirm  q quit  Esc back");
+        WriteHints(buffer, "Tab focus  Space/Enter choose  y/n confirm  Esc back");
     }
 
     public void Dispose()
