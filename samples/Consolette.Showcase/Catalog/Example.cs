@@ -20,6 +20,13 @@ public sealed record Example
     /// The site shows a play control that steps through these in order.
     /// </summary>
     public Func<UiTheme, IReadOnlyList<ScreenBuffer>>? Frames { get; init; }
+
+    /// <summary>
+    /// When set, this is the marker name that holds the example's source (the
+    /// example's display name can differ from it). Used for the website's code
+    /// block and the showcase's code view.
+    /// </summary>
+    public string? NameMarker { get; init; }
 }
 
 /// <summary>

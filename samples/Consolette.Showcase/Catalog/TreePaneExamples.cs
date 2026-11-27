@@ -23,6 +23,7 @@ public static class TreeExamples
             {
                 Component = "Outline",
                 Name = name,
+                NameMarker = "RenderWithStyle",
                 Description = $"TreeStyles.{name}",
                 Render = theme => RenderWithStyle(style, theme),
             });
@@ -45,6 +46,8 @@ public static class TreeExamples
         tree.Render(buffer, 0, 0, theme);
         return buffer;
     }
+
+    // </example:RenderWithStyle>
 }
 
 /// <summary>Panes: bordered regions with a title.</summary>
@@ -59,7 +62,6 @@ public static class PaneExamples
         new() { Component = "Pane", Name = "Nested panes", Description = "Panes inside a pane's content area.", Render = RenderNested },
     ];
 
-    // </example:RenderWithStyle>
     // <example:RenderTitled>
     // <example:Titled>
     private static ScreenBuffer RenderTitled(UiTheme theme)

@@ -17,8 +17,8 @@ public static class ChartExamples
     public static IReadOnlyList<Example> All { get; } =
     [
         .. BuildBarStyleExamples(),
-        new() { Component = "Charts", Name = "Share chart", Description = "ShareChart shows proportions of a whole.", Render = RenderShare },
-        new() { Component = "Charts", Name = "From<T> binding", Description = "BarChart.From builds a chart from objects and a property selector.", Render = RenderFrom },
+        new() { Component = "Charts", Name = "Share chart", NameMarker = "Share", Description = "ShareChart shows proportions of a whole.", Render = RenderShare },
+        new() { Component = "Charts", Name = "From<T> binding", NameMarker = "From", Description = "BarChart.From builds a chart from objects and a property selector.", Render = RenderFrom },
     ];
 
     private static List<Example> BuildBarStyleExamples()

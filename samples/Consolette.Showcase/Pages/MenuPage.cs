@@ -69,7 +69,9 @@ public sealed class MenuPage
             UiStyle style = selected ? theme.AccentStyle : theme.TextStyle;
             string prefix = selected ? "▶ " : "  ";
 
-            string line = prefix + page.Name.PadRight(14) + page.Title;
+            // The name column is wide enough for the longest page name
+            // ("howto-progress" is 14) so names never touch their titles.
+            string line = prefix + page.Name.PadRight(16) + page.Title;
             if (line.Length > width - 3) line = line[..(width - 3)];
             buffer.WriteText(2, row, line, style);
             row++;
@@ -147,11 +149,28 @@ public sealed class MenuPage
     private void FilterPages()
     {
         _filteredPages.Clear();
-        _filteredPages.AddRange(Pages.ForInteractiveApp().Where(p =>
-            string.IsNullOrEmpty(_searchText) ||
-            p.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
-            p.Title.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
-            p.Description.Contains(_searchText, StringComparison.OrdinalIgnoreCase)));
+        if (string.IsNullOrEmpty(_searchText))
+        {
+            _filteredPages.AddRange(Pages.ForInteractiveApp());
+        }
+        else
+        {
+            // Search order: pages whose name starts with the search come
+            // first, then pages whose title or description match.
+            var matches = Pages.ForInteractiveApp()
+                .Where(p => p.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                            p.Title.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                            p.Description.Contains(_searchText, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var byStartsWith = matches
+                .Where(p => p.Name.StartsWith(_searchText, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var rest = matches
+                .Where(p => !p.Name.StartsWith(_searchText, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            _filteredPages.AddRange(byStartsWith);
+            _filteredPages.AddRange(rest);
+        }
 
         if (_selectedIndex >= _filteredPages.Count)
             _selectedIndex = Math.Max(0, _filteredPages.Count - 1);

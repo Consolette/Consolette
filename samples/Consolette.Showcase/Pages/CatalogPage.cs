@@ -9,16 +9,20 @@ namespace Consolette.Showcase;
 /// Catalog-driven showcase page. One instance per component. Renders the
 /// example list on the left and the live preview of the selected example on
 /// the right. Interactive keys: ←/→ (example), ↑/↓ (example), t (theme),
-/// c (code), Esc (back to the menu). Static batch mode (--page &lt;component&gt;)
-/// prints the first example.
+/// c (code — full width, replacing the preview), Esc (back to the menu).
+/// Static batch mode (--page &lt;component&gt;) prints the first example.
 /// </summary>
 public sealed class CatalogPage : ShowcasePage
 {
+    private const int FrameMs = 250; // one animation frame every 250 ms
+
     private readonly string _component;
     private readonly IReadOnlyList<Example> _examples;
     private int _exampleIndex;
     private int _themeIndex;
     private bool _showCode;
+    private int _listScroll;
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
     public CatalogPage(string component)
     {
@@ -40,16 +44,27 @@ public sealed class CatalogPage : ShowcasePage
     private UiTheme CurrentTheme => ThemeNames.All[_themeIndex].Theme;
 
     /// <summary>Advances to the next example (wraps).</summary>
-    public void NextExample() => _exampleIndex = (_exampleIndex + 1) % _examples.Count;
+    public void NextExample() => SelectExample((_exampleIndex + 1) % _examples.Count);
 
     /// <summary>Goes to the previous example (wraps).</summary>
-    public void PrevExample() => _exampleIndex = (_exampleIndex - 1 + _examples.Count) % _examples.Count;
+    public void PrevExample() => SelectExample((_exampleIndex - 1 + _examples.Count) % _examples.Count);
+
+    private void SelectExample(int index)
+    {
+        _exampleIndex = index;
+    }
 
     /// <summary>Cycles to the next theme.</summary>
     public void NextTheme() => _themeIndex = (_themeIndex + 1) % ThemeNames.All.Count;
 
     /// <summary>Toggles the code pane.</summary>
     public void ToggleCode() => _showCode = !_showCode;
+
+    /// <summary>
+    /// True while the selected example is an animation (it has Frames): the app
+    /// redraws such pages without a key press so the frames play.
+    /// </summary>
+    public override bool IsAnimated => _examples[_exampleIndex].Frames is not null;
 
     /// <summary>
     /// Interactive keys. Esc (back to the menu) is handled by the app.
@@ -93,27 +108,80 @@ public sealed class CatalogPage : ShowcasePage
         int previewX = listWidth + 1;
         int previewWidth = width - previewX - 1;
 
-        // Left: example list.
-        int row = 3;
-        buffer.WriteText(1, row++, "examples", t.MutedStyle);
-        for (int i = 0; i < _examples.Count; i++)
+        // Left: example list, scrolled so the selected example is always
+        // visible (the list is longer than one screen for most components).
+        RenderExampleList(buffer, listWidth, t, height);
+
+        Example example = _examples[_exampleIndex];
+        if (_showCode)
         {
-            if (row >= height - 1) break;
+            // Code view replaces the preview (full right-side width).
+            RenderCode(buffer, example, previewX, 2, previewWidth, height - 3, t);
+        }
+        else
+        {
+            RenderExamplePreview(buffer, example, previewX, t, height);
+            // Description under the preview.
+            int descRow = 2 + CurrentExampleBuffer(t).Height + 1;
+            if (descRow < height - 1 && previewWidth > 4)
+            {
+                string desc = example.Description;
+                if (desc.Length > previewWidth) desc = desc[..previewWidth];
+                buffer.WriteText(previewX, descRow, desc, t.MutedStyle);
+            }
+        }
+
+        // Footer: key hints.
+        if (height > 3)
+        {
+            string hints = IsAnimated
+                ? "←/→ example  t theme  c code  (playing)"
+                : "←/→ example  t theme  c code  Esc back";
+            if (hints.Length > width - 2) hints = hints[..(width - 2)];
+            buffer.WriteText(1, height - 1, hints, t.MutedStyle.WithDim());
+        }
+    }
+
+    private void RenderExampleList(ScreenBuffer buffer, int listWidth, UiTheme t, int height)
+    {
+        buffer.WriteText(1, 2, "examples", t.MutedStyle);
+        int firstRow = 3;
+        int lastRow = Math.Max(firstRow + 1, height - 2); // keep the hint line clear
+        int rows = lastRow - firstRow;
+        if (rows <= 0) rows = 1;
+
+        // Keep the selection inside the visible window (24 examples do not fit
+        // in 21 rows — the list scrolls).
+        if (_exampleIndex < _listScroll) _listScroll = _exampleIndex;
+        if (_exampleIndex >= _listScroll + rows) _listScroll = _exampleIndex - rows + 1;
+
+        for (int i = _listScroll; i < _examples.Count && i < _listScroll + rows; i++)
+        {
             bool selected = i == _exampleIndex;
             string marker = selected ? "▸ " : "  ";
             string text = marker + _examples[i].Name;
             if (text.Length > listWidth - 1) text = text[..(listWidth - 1)];
-            buffer.WriteText(1, row, text, selected ? t.AccentStyle.WithBold(true) : t.TextStyle);
-            row++;
+            buffer.WriteText(1, firstRow + (i - _listScroll), text, selected ? t.AccentStyle.WithBold(true) : t.TextStyle);
         }
+    }
 
-        // Right: live preview of the selected example.
-        Example example = _examples[_exampleIndex];
-        ScreenBuffer exampleBuffer = example.Render(t);
+    private void RenderExamplePreview(ScreenBuffer buffer, Example example, int previewX, UiTheme t, int height)
+    {
+        ScreenBuffer exampleBuffer = CurrentExampleBuffer(t);
 
-        if (_showCode)
+        // Clear the preview area first so an old, larger example never leaves
+        // cells behind (nothing clears the area otherwise).
+        int clearH = Math.Min(exampleBuffer.Height, height - 3);
+        for (int y = 0; y < clearH; y++)
         {
-            RenderCodePane(buffer, example, 1, 2, listWidth - 1, height - 3, t);
+            int row = 2 + y;
+            if (row >= height - 1) break;
+            for (int x = 0; x < exampleBuffer.Width; x++)
+            {
+                int col = previewX + x;
+                if (col >= buffer.Width) break;
+                buffer.WriteCell(col, row, ' ', t.TextStyle);
+            }
         }
 
         // Draw the example buffer into the preview area, clipped to it.
@@ -124,48 +192,64 @@ public sealed class CatalogPage : ShowcasePage
             for (int x = 0; x < exampleBuffer.Width; x++)
             {
                 int targetX = previewX + x;
-                if (targetX >= width - 1) break;
+                if (targetX >= buffer.Width) break;
                 Cell cell = exampleBuffer.ReadCell(x, y);
                 buffer.WriteCell(targetX, targetY, cell.Rune, cell.Style);
             }
         }
-
-        // Description under the preview.
-        int descRow = 2 + exampleBuffer.Height + 1;
-        if (descRow < height - 1 && previewWidth > 4)
-        {
-            string desc = example.Description;
-            if (desc.Length > previewWidth) desc = desc[..previewWidth];
-            buffer.WriteText(previewX, descRow, desc, t.MutedStyle);
-        }
-
-        // Footer: key hints.
-        if (height > 3)
-        {
-            string hints = "←/→ example  t theme  c code  Esc back";
-            if (hints.Length > width - 2) hints = hints[..(width - 2)];
-            buffer.WriteText(1, height - 1, hints, t.MutedStyle.WithDim());
-        }
     }
 
-    private static void RenderCodePane(ScreenBuffer buffer, Example example, int x, int y, int width, int height, UiTheme t)
+    /// <summary>
+    /// The buffer to draw now: the selected example, advanced to the current
+    /// animation frame when the example has Frames. The frame index advances
+    /// on a wall-clock schedule so it plays at a steady rate.
+    /// </summary>
+    private ScreenBuffer CurrentExampleBuffer(UiTheme t)
     {
-        buffer.WriteText(x, y, "source", t.MutedStyle);
+        Example example = _examples[_exampleIndex];
+        if (example.Frames is null)
+            return example.Render(t);
+
+        IReadOnlyList<ScreenBuffer> frames = example.Frames(t);
+        if (frames.Count == 0)
+            return example.Render(t);
+
+        long now = _clock.ElapsedMilliseconds;
+        return frames[(int)((now / FrameMs) % frames.Count)];
+    }
+
+    /// <summary>
+    /// The source of the example, wrapped to the code area width and clipped to
+    /// its height. Marker lines are already removed by <see cref="ExampleSource"/>.
+    /// </summary>
+    private static void RenderCode(ScreenBuffer buffer, Example example, int x, int y, int width, int height, UiTheme t)
+    {
         string? code = ExampleSource.Get(example);
         if (code is null)
         {
-            buffer.WriteText(x, y + 1, "(no source marker)", t.MutedStyle.WithDim());
+            buffer.WriteText(x, y, "(no source marker)", t.MutedStyle.WithDim());
             return;
         }
 
-        int row = y + 1;
-        foreach (string line in code.Split('\n'))
+        int row = y;
+        foreach (string raw in code.Split('\n'))
         {
             if (row >= y + height) break;
-            string text = line.TrimEnd();
-            if (text.Length > width) text = text[..width];
-            buffer.WriteText(x, row, text, t.TextStyle);
-            row++;
+            string line = raw.TrimEnd();
+            if (line.Length == 0)
+            {
+                row++;
+                continue;
+            }
+
+            // Long lines wrap inside the code area instead of being cut off.
+            while (line.Length > 0 && row < y + height)
+            {
+                int take = Math.Min(width, line.Length);
+                buffer.WriteText(x, row, line[..take], t.TextStyle);
+                row++;
+                line = line[take..];
+            }
         }
     }
 }
