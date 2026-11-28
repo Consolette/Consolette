@@ -1,6 +1,7 @@
-using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Theming;
+
+using Consolette.Rendering;
 
 namespace Consolette.Progress;
 
@@ -89,4 +90,17 @@ public static class StatusIndicatorStyleExtensions
 
     /// <summary>Renders the indicator at the current cursor position (plain-text safe).</summary>
     public static void Print(this StatusIndicator status) => UI.Print(status);
+}
+/// <summary>Fluent helpers for status indicators: preset styling and one-shot printing.</summary>
+public static class StatusIndicatorExtensions
+{
+    /// <summary>Prints a status line with the given message (plain-text safe).</summary>
+    public static void Print(this StatusIndicator indicator, string message)
+    {
+        ArgumentNullException.ThrowIfNull(indicator);
+        indicator.WithMessage(message);
+        var buffer = ScreenBuffer.Create(Math.Max(80, message.Length + 4), 1);
+        indicator.Render(buffer, 0, 0, Math.Max(80, message.Length + 4));
+        UI.PrintTreeRows(buffer, 1);
+    }
 }

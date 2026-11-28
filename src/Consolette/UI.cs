@@ -100,32 +100,14 @@ public static class UI
         return RenderTable(table);
     }
 
-    /// <summary>Renders an already-built table and prints it. Returns the number of rows used.</summary>
     /// <summary>Renders a sequence of objects as a table: one column per public property.</summary>
     public static int Table<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> rows) where T : class
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var props = typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        var headers = props.Select(p => p.Name).ToArray();
-        var table = new Table(headers);
-        foreach (T row in rows)
-        {
-            var cells = props.Select(p =>
-            {
-                object? value = p.GetValue(row);
-                return value switch
-                {
-                    null => "\u2013",
-                    bool b => b ? "\u2713" : "\u2717", // readable bools
-                    DateTime dt => dt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                    DateTimeOffset dto => dto.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                    IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
-                    _ => value.ToString() ?? string.Empty,
-                };
-            }).ToArray();
-            table.AddRow(cells);
-        }
-        return Table(table);
+        // Same path as Table.From(rows).Build(): numbers right-aligned with a fixed
+        // number of decimals per column, nulls as a muted dash, bools as marks.
+        Consolette.Table table = Consolette.Table.From(rows).Build();
+        return RenderTable(table);
     }
 
     public static int Table(Table table)
@@ -530,6 +512,26 @@ public static class UI
         return new ProgressTask(label, total);
     }
 
+    // Renders a chart into a buffer sized from its data and prints the rows as
+    // plain text (or ANSI when color is on). Used when output is redirected.
+    private static void PrintChartRows(BarChart chart)
+    {
+        int height = Math.Max(chart.Count, 1);
+        int width = Math.Max(80, 40 + chart.Count * 4);
+        var buffer = ScreenBuffer.Create(width, height);
+        int used = chart.Render(buffer, 0, 0);
+        PrintTreeRows(buffer, Math.Max(1, used));
+    }
+
+    private static void PrintShareRows(ShareChart chart)
+    {
+        int height = Math.Max(chart.Count, 1);
+        int width = Math.Max(80, 40 + chart.Count * 4);
+        var buffer = ScreenBuffer.Create(width, height);
+        int used = chart.Render(buffer, 0, 0);
+        PrintTreeRows(buffer, Math.Max(1, used));
+    }
+
     /// <summary>Prints a one-shot progress bar at the current cursor position.</summary>
     public static void Print(ProgressBar bar)
     {
@@ -555,7 +557,8 @@ public static class UI
         ArgumentNullException.ThrowIfNull(chart);
         if (!TerminalDetection.IsOutputInteractive())
         {
-            Console.Out.WriteLine("(bar chart omitted: output is redirected)");
+            // Redirected (pipe, CI, docs): print the chart as plain text, like tables.
+            PrintChartRows(chart);
             return;
         }
 
@@ -573,7 +576,7 @@ public static class UI
         ArgumentNullException.ThrowIfNull(chart);
         if (!TerminalDetection.IsOutputInteractive())
         {
-            Console.Out.WriteLine("(share chart omitted: output is redirected)");
+            PrintShareRows(chart);
             return;
         }
 

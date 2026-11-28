@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Globalization;
 using System.Text.Json;
 using Consolette.Style;
@@ -124,6 +125,25 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
         _asyncRows = null;
     }
 
+    /// <summary>
+    /// Default columns: one per public property, in declaration order, for the
+    /// property's type (number right-aligned, DateTime formatted, bool as a mark).
+    /// Used when the caller gives no .Column at all.
+    /// </summary>
+    private void ApplyDefaultColumns()
+    {
+        PropertyInfo[] props = typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        foreach (PropertyInfo p in props)
+        {
+            _headers.Add(p.Name);
+            _selectors.Add(row => p.GetValue(row));
+            _alignments.Add(null);
+            _formats.Add(null);
+            _displaySelectors.Add(null);
+            _rules.Add([]);
+        }
+    }
+
     internal DataTableBuilder(IAsyncEnumerable<T> rows)
     {
         _rows = [];
@@ -215,6 +235,11 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
     /// <summary>Builds the underlying <see cref="Table"/> (for custom rendering).</summary>
     public Table Build()
     {
+        if (_selectors.Count == 0)
+        {
+            ApplyDefaultColumns();
+        }
+
         var table = new Table(_headers.ToArray());
 
         // Materialize rows (async or sync).

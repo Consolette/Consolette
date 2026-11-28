@@ -12,7 +12,7 @@ namespace Consolette;
 /// language: a bold accent header over a dim rule, no vertical bars, generous
 /// column gaps. Long content wraps inside its column; fixed-width columns cut.
 /// </summary>
-public sealed class Table
+public sealed class Table : IUiComponent
 {
     private const int MinColumnWidth = 1;
     private const int MaxColumnWidth = 80; // safety cap so one huge cell cannot eat the terminal
@@ -207,6 +207,30 @@ public sealed class Table
         _maxWidth = maxWidth;
         InvalidateLayout();
         return this;
+    }
+
+    /// <summary>Measures the size the table wants at the given maximum width.</summary>
+    public (int Width, int Height) Measure(int availableWidth)
+    {
+        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), 1);
+        int rows = Render(buffer, 0, 0, ThemeManager.Current);
+        int width = 0;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                if (buffer.ReadCell(col, row).Rune != new System.Text.Rune(' '))
+                    width = Math.Max(width, col + 1);
+            }
+        }
+        return (Math.Min(width, availableWidth), rows);
+    }
+
+    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
+    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        int rows = Render(buffer, x, y, ThemeManager.Current);
+        return Math.Min(rows, height);
     }
 
     /// <summary>Renders the table into <paramref name="buffer"/> at (column, row). Returns rows used.</summary>

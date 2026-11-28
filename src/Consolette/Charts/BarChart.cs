@@ -1,14 +1,15 @@
 using System.Diagnostics.CodeAnalysis;
-using Consolette.Rendering;
 using Consolette.Style;
 using Consolette.Theming;
+
+using Consolette.Rendering;
 
 namespace Consolette;
 
 /// <summary>
 /// A horizontal bar chart for visualizing numeric data.
 /// </summary>
-public sealed class BarChart
+public sealed class BarChart : IUiComponent
 {
     private readonly List<BarChartItem> _items = [];
 
@@ -120,6 +121,30 @@ public sealed class BarChart
     /// <param name="row">The row to start rendering at (0-based).</param>
     /// <param name="theme">The theme to use for colors. If null, uses the current theme.</param>
     /// <returns>The number of rows used.</returns>
+    /// <summary>Measures the size the component wants at the given maximum width.</summary>
+    public (int Width, int Height) Measure(int availableWidth)
+    {
+        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), 1);
+        int rows = Render(buffer, 0, 0, ThemeManager.Current);
+        int width = 0;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                if (buffer.ReadCell(col, row).Rune != new System.Text.Rune(' '))
+                    width = Math.Max(width, col + 1);
+            }
+        }
+        return (Math.Min(width, availableWidth), rows);
+    }
+
+    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
+    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        int rows = Render(buffer, x, y, ThemeManager.Current);
+        return Math.Min(rows, height);
+    }
+
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
         theme ??= ThemeManager.Current;
@@ -293,4 +318,26 @@ public sealed class BarChart
     }
 
     private sealed record BarChartItem(string Label, double Value, UiColor? Color);
+}
+/// <summary>Fluent helpers for bar charts: preset styling and one-shot printing.</summary>
+public static class BarChartStyleExtensions
+{
+    /// <summary>Applies a <see cref="BarChartStyle"/> preset (glyph set and colors).</summary>
+    public static BarChart Style(this BarChart chart, BarChartStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        ArgumentNullException.ThrowIfNull(style);
+        return chart.WithStyle(style);
+    }
+
+    /// <summary>Prints the bar chart at the current position and returns the rows used.</summary>
+    public static int Print(this BarChart chart)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        int width = Math.Max(40, 40 + chart.Count * 4);
+        var buffer = ScreenBuffer.Create(width, Math.Max(chart.Count, 1));
+        chart.Render(buffer, 0, 0);
+        UI.PrintTreeRows(buffer, Math.Max(1, chart.Count));
+        return Math.Max(1, chart.Count);
+    }
 }

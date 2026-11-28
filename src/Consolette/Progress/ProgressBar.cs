@@ -8,7 +8,7 @@ namespace Consolette.Progress;
 /// <summary>
 /// A progress bar showing completion of a task.
 /// </summary>
-public sealed class ProgressBar
+public sealed class ProgressBar : IUiComponent
 {
     private string _label = string.Empty;
     private double _progress;
@@ -159,6 +159,36 @@ public sealed class ProgressBar
     public void Advance(double amount = 1)
     {
         Progress += amount;
+    }
+
+    /// <summary>Measures the size the component wants at the given maximum width.</summary>
+    public (int Width, int Height) Measure(int availableWidth)
+    {
+        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), 1);
+        Render(buffer, 0, 0, buffer.Width);
+        int width = 0;
+        int height = 0;
+        for (int row = 0; row < buffer.Height; row++)
+        {
+            bool any = false;
+            for (int col = 0; col < buffer.Width; col++)
+            {
+                if (buffer.ReadCell(col, row).Rune != new System.Text.Rune(' '))
+                {
+                    width = Math.Max(width, col + 1);
+                    any = true;
+                }
+            }
+            if (any) height = row + 1;
+        }
+        return (Math.Min(width, availableWidth), Math.Max(1, height));
+    }
+
+    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
+    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        Render(buffer, x, y, width);
+        return Math.Min(1, height);
     }
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)
