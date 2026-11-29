@@ -13,8 +13,9 @@ namespace Consolette.Input;
 public sealed class PasswordBox : IFormInput
 {
     private readonly StringBuilder _text = new();
-    private readonly IInputReader _reader;
+    private readonly IInputReader? _reader;
     private int _cursorPosition;
+    private int _scroll;
     private char _maskChar = '•';
     private string _placeholder = string.Empty;
     private string _label = string.Empty;
@@ -30,9 +31,15 @@ public sealed class PasswordBox : IFormInput
     public string Label { get => _label; set => _label = value ?? string.Empty; }
     public int MaxLength { get; set; } = int.MaxValue;
 
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public PasswordBox()
+    {
+    }
+
     public PasswordBox(IInputReader reader)
     {
-        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+        _reader = reader;
     }
 
     public PasswordBox WithMaskChar(char maskChar)
@@ -162,36 +169,60 @@ public sealed class PasswordBox : IFormInput
         _cursorPosition = Math.Clamp(position, 0, _text.Length);
     }
 
+    /// <summary>The rows the field needs in this width: question and text.</summary>
+    public int Rows(int width) => LabelLines(width).Count + 1;
+
+    /// <summary>Draws the field into <paramref name="width"/> columns. A long password scrolls like in <see cref="TextBox"/>.</summary>
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
-        int currentY = y;
-        if (!string.IsNullOrEmpty(Label))
+        width = Math.Min(width, buffer.Width - x);
+        if (width <= 0) return;
+
+        foreach (string line in LabelLines(width))
         {
-            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
-            currentY++;
+            buffer.WriteText(x, y++, line, ThemeManager.Current.MutedStyle);
         }
 
+        bool empty = _text.Length == 0;
         UiStyle fieldStyle = _focused ? _focusedStyle : _style;
-        string maskedText = new string(_maskChar, _text.Length);
-        string displayText = _text.Length == 0 ? Placeholder : maskedText;
-        UiStyle displayStyle = _text.Length == 0 ? ThemeManager.Current.MutedStyle : fieldStyle;
+        UiStyle textStyle = empty ? ThemeManager.Current.MutedStyle : fieldStyle;
+        string shown = empty ? Placeholder : new string(_maskChar, _text.Length);
+        int cursor = !_focused ? -1 : empty ? 0 : _cursorPosition;
+        FieldView.Write(buffer, x, y, width, shown, cursor, ref _scroll, textStyle, fieldStyle.WithReverse(true));
+    }
 
-        int availableWidth = Math.Max(0, width - 2);
-        var clipped = StyledText.Wrap(displayText, availableWidth);
-        buffer.WriteText(x, currentY, clipped[0], displayStyle);
+    private IReadOnlyList<string> LabelLines(int width) => Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
 
-        if (_focused && _cursorPosition < availableWidth && _cursorPosition < clipped[0].Length)
+    /// <summary>Asks the user and returns the password. The field follows the size of the window. Enter accepts.</summary>
+    public string Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
         {
-            int cursorX = x + _cursorPosition;
-            var cell = buffer.ReadCell(cursorX, currentY);
-            if (cell.Rune == default(Rune))
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue; // the window has a new size
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
             {
-                buffer.WriteCell(cursorX, currentY, ' ', fieldStyle.WithReverse(true));
+                throw new OperationCanceledException(cancellationToken);
             }
-            else
-            {
-                buffer.WriteCell(cursorX, currentY, cell.Rune, fieldStyle.WithReverse(true));
-            }
+
+            if (key.Key == ConsoleKey.Enter) break;
+            HandleKey(key);
         }
+
+        Blur();
+        Draw(region); // the answer stays on the screen without a cursor
+        Console.Out.WriteLine();
+        return Text;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, Rows(width));
+        Render(frame, 0, 0, width);
+        region.Print(frame);
     }
 }

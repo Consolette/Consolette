@@ -9,11 +9,13 @@ namespace Consolette.Input;
 
 /// <summary>
 /// A single-line text input field with cursor, placeholder, and validation.
+/// The field needs no size: it uses the columns it gets and scrolls sideways when the text is
+/// longer, so the cursor is always visible.
 /// </summary>
 public sealed class TextBox : IFormInput
 {
     private readonly StringBuilder _text = new();
-    private readonly IInputReader _reader;
+    private readonly IInputReader? _reader;
     private int _cursorPosition;
     private string _placeholder = string.Empty;
     private string _label = string.Empty;
@@ -22,6 +24,9 @@ public sealed class TextBox : IFormInput
     private bool _focused;
     private Func<string, (bool IsValid, string Error)>? _validator;
     private string _lastError = string.Empty;
+    private int? _width;
+    private int _scroll;
+    private UiStyle? _labelStyle;
 
     public string Text => _text.ToString();
     public int CursorPosition => _cursorPosition;
@@ -29,6 +34,15 @@ public sealed class TextBox : IFormInput
     public string Placeholder { get => _placeholder; set => _placeholder = value ?? string.Empty; }
     public string Label { get => _label; set => _label = value ?? string.Empty; }
     public int MaxLength { get; set; } = int.MaxValue;
+
+    /// <summary>
+    /// A fixed field width. When set, the field never auto-sizes. Optional.
+    /// </summary>
+    public int? Width
+    {
+        get => _width;
+        set => _width = value;
+    }
 
     public Func<string, (bool IsValid, string Error)>? Validator
     {
@@ -43,9 +57,15 @@ public sealed class TextBox : IFormInput
         }
     }
 
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public TextBox()
+    {
+    }
+
     public TextBox(IInputReader reader)
     {
-        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+        _reader = reader;
     }
 
     public TextBox WithPlaceholder(string placeholder)
@@ -75,6 +95,13 @@ public sealed class TextBox : IFormInput
     public TextBox WithMaxLength(int maxLength)
     {
         MaxLength = maxLength;
+        return this;
+    }
+
+    /// <summary>Fixes the field width (optional; the default is content-sized).</summary>
+    public TextBox WithWidth(int width)
+    {
+        _width = Math.Max(1, width);
         return this;
     }
 
@@ -156,8 +183,9 @@ public sealed class TextBox : IFormInput
     {
         if (_cursorPosition > 0)
         {
-            _cursorPosition--;
-            _text.Remove(_cursorPosition, 1);
+            int start = FieldView.Step(Text, _cursorPosition, -1);
+            _text.Remove(start, _cursorPosition - start);
+            _cursorPosition = start;
         }
     }
 
@@ -165,24 +193,18 @@ public sealed class TextBox : IFormInput
     {
         if (_cursorPosition < _text.Length)
         {
-            _text.Remove(_cursorPosition, 1);
+            _text.Remove(_cursorPosition, FieldView.Step(Text, _cursorPosition, 1) - _cursorPosition);
         }
     }
 
     private void MoveCursorLeft()
     {
-        if (_cursorPosition > 0)
-        {
-            _cursorPosition--;
-        }
+        _cursorPosition = FieldView.Step(Text, _cursorPosition, -1);
     }
 
     private void MoveCursorRight()
     {
-        if (_cursorPosition < _text.Length)
-        {
-            _cursorPosition++;
-        }
+        _cursorPosition = FieldView.Step(Text, _cursorPosition, 1);
     }
 
     public void MoveCursorTo(int position)
@@ -190,54 +212,80 @@ public sealed class TextBox : IFormInput
         _cursorPosition = Math.Clamp(position, 0, _text.Length);
     }
 
+    /// <summary>The rows the field needs in this width: question, text, error message.</summary>
+    public int Rows(int width) => LabelLines(width).Count + 1 + ErrorLines(width).Count;
+
+    /// <summary>
+    /// Draws the field into <paramref name="width"/> columns. Long text scrolls so that the cursor
+    /// is always visible; <c>…</c> marks the side where text is hidden.
+    /// </summary>
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
-        // Label
-        int currentY = y;
-        if (!string.IsNullOrEmpty(Label))
+        width = Math.Min(width, buffer.Width - x);
+        if (width <= 0) return;
+
+        foreach (string line in LabelLines(width))
         {
-            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
-            currentY++;
+            buffer.WriteText(x, y++, line, _labelStyle ?? ThemeManager.Current.MutedStyle);
         }
 
-        // Input field
+        bool empty = _text.Length == 0;
         UiStyle fieldStyle = _focused ? _focusedStyle : _style;
-        string displayText = _text.Length == 0 ? Placeholder : Text;
-        UiStyle displayStyle = _text.Length == 0 ? ThemeManager.Current.MutedStyle : fieldStyle;
+        UiStyle textStyle = empty ? ThemeManager.Current.MutedStyle : fieldStyle;
+        string shown = empty ? Placeholder : Text;
+        int cursor = !_focused ? -1 : empty ? 0 : _cursorPosition;
+        FieldView.Write(buffer, x, y++, Math.Min(_width ?? width, width), shown, cursor, ref _scroll,
+            textStyle, fieldStyle.WithReverse(true));
 
-        // Truncate to width
-        int availableWidth = Math.Max(1, width - 2); // Leave space for border
-        var clipped = StyledText.Wrap(displayText, availableWidth);
-        if (clipped.Count > 0)
+        foreach (string line in ErrorLines(width))
         {
-            buffer.WriteText(x, currentY, clipped[0], displayStyle);
+            buffer.WriteText(x, y++, line, UiStyle.Plain.WithForeground(ThemeManager.Current.Error));
         }
+    }
 
-        // Cursor
-        if (_focused && _cursorPosition < availableWidth && clipped.Count > 0)
+    private IReadOnlyList<string> LabelLines(int width) => Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
+
+    private IReadOnlyList<string> ErrorLines(int width) => _lastError.Length == 0 ? [] : StyledText.Wrap(_lastError, width);
+
+    /// <summary>
+    /// Asks the user and returns the text. The field follows the size of the window. Enter accepts,
+    /// but only a valid text when there is a <see cref="Validator"/>.
+    /// </summary>
+    public string Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
         {
-            // Move cursor to position (simplified: just draw a block at cursor position)
-            int cursorX = x + _cursorPosition;
-            if (_cursorPosition < clipped[0].Length)
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue; // the window has a new size
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
             {
-                // Draw inverse video at cursor position
-                var cell = buffer.ReadCell(cursorX, currentY);
-                if (cell.Rune == default(Rune))
-                {
-                    buffer.WriteCell(cursorX, currentY, ' ', fieldStyle.WithReverse(true));
-                }
-                else
-                {
-                    buffer.WriteCell(cursorX, currentY, cell.Rune, fieldStyle.WithReverse(true));
-                }
+                throw new OperationCanceledException(cancellationToken);
             }
+
+            if (key.Key != ConsoleKey.Enter) HandleKey(key);
+            else if (Validate()) break;
         }
 
-        // Error message
-        if (!string.IsNullOrEmpty(_lastError))
-        {
-            currentY++;
-            buffer.WriteText(x, currentY, _lastError, UiStyle.Plain.WithForeground(ThemeManager.Current.Error));
-        }
+        Blur();
+        Draw(region); // the answer stays on the screen without a cursor
+        Console.Out.WriteLine();
+        return Text;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, Rows(width));
+        Render(frame, 0, 0, width);
+        region.Print(frame);
+    }
+
+    internal TextBox WithLabelStyle(UiStyle style)
+    {
+        _labelStyle = style;
+        return this;
     }
 }

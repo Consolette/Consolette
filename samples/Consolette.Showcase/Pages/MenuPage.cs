@@ -39,20 +39,30 @@ public sealed class MenuPage
         (int width, int height) = Consolette.Rendering.TerminalDetection.GetSize();
         var buffer = ScreenBuffer.Create(Math.Max(width, 20), Math.Max(height, 8));
         var hintStyle = theme.MutedStyle.WithDim();
-        int listTop = 8;
         int listBottom = height - 2; // footer line
 
-        // Title
-        buffer.WriteText(2, 1, "Consolette Showcase", theme.HeadingStyle);
-        buffer.WriteText(2, 2, "Type to search, arrows to navigate, Enter to open, q to quit", theme.MutedStyle);
+        // A small window (fewer than 14 rows) has no room for the title, the
+        // help line and the separator: the list starts right below the search.
+        bool compact = height < 14;
+        int listTop = compact ? 3 : 8;
+
+        if (!compact)
+        {
+            // Title
+            buffer.WriteText(2, 1, "Consolette Showcase", theme.HeadingStyle);
+            buffer.WriteText(2, 2, "Type to search, arrows to navigate, Enter to open, q to quit", theme.MutedStyle);
+        }
 
         // Search box
-        buffer.WriteText(2, 4, "> ", theme.AccentStyle);
-        buffer.WriteText(4, 4, _searchText.Length > 0 ? _searchText : "search...", _searchText.Length > 0 ? theme.TextStyle : theme.MutedStyle);
+        buffer.WriteText(2, compact ? 1 : 4, "> ", theme.AccentStyle);
+        buffer.WriteText(4, compact ? 1 : 4, _searchText.Length > 0 ? _searchText : "search...", _searchText.Length > 0 ? theme.TextStyle : theme.MutedStyle);
 
-        // Separator
-        int sepWidth = Math.Min(Math.Max(width - 4, 1), 60);
-        buffer.WriteText(2, 6, new string('─', sepWidth), theme.MutedStyle);
+        if (!compact)
+        {
+            // Separator
+            int sepWidth = Math.Min(Math.Max(width - 4, 1), 60);
+            buffer.WriteText(2, 6, new string('─', sepWidth), theme.MutedStyle);
+        }
 
         // Page list with scrolling when it does not fit
         int visibleRows = Math.Max(1, listBottom - listTop);
@@ -79,14 +89,16 @@ public sealed class MenuPage
 
         if (_filteredPages.Count == 0)
         {
-            buffer.WriteText(4, 8, "No pages match your search.", theme.MutedStyle);
+            buffer.WriteText(4, listTop, "No pages match your search.", theme.MutedStyle);
         }
 
         // Footer: position and keys (Esc appears once a search is typed — Esc
-        // clears the search in that case; q quits either way).
+        // clears the search in that case; q quits either way). With nothing to
+        // select the position is 0/0, not 1/0.
+        int position = _filteredPages.Count == 0 ? 0 : _selectedIndex + 1;
         string footer = _searchText.Length > 0
-            ? $"{_selectedIndex + 1}/{_filteredPages.Count}   Esc clear   q quit"
-            : $"{_selectedIndex + 1}/{_filteredPages.Count}   ↑/↓ move   Enter open   q quit";
+            ? $"{position}/{_filteredPages.Count}   Esc clear   q quit"
+            : $"{position}/{_filteredPages.Count}   ↑/↓ move   Enter open   q quit";
         buffer.WriteText(2, height - 1, footer, hintStyle);
 
         return buffer;

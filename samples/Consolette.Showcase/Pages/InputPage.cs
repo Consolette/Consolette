@@ -21,6 +21,7 @@ public sealed class InputPage : ShowcasePage, IDisposable
     private readonly IInputReader _reader;
     private readonly List<IFormInput> _controls;
     private int _focusIndex;
+    private int _firstVisible;
     private bool _ownsReader;
 
     private readonly TextBox _textBox;
@@ -99,11 +100,11 @@ public sealed class InputPage : ShowcasePage, IDisposable
     public void ClearFocus() => FocusFirst();
 
     /// <summary>Rows a control really uses when rendered at (col, row).</summary>
-    private int RowsUsed(int index) => index switch
+    private int RowsUsed(int index, int fieldWidth) => index switch
     {
-        0 => 2, // TextBox: label + field
-        1 => 2, // PasswordBox: label + field
-        2 => 2, // NumberBox: label + field
+        0 => _textBox.Rows(fieldWidth),
+        1 => _passwordBox.Rows(fieldWidth),
+        2 => _numberBox.Rows(fieldWidth),
         3 => 2 + Math.Min(5, Math.Max(1, _searchBox.FilteredItems.Count)), // SearchBox + results
         4 => 1 + Math.Min(_select.MaxVisibleItems, Math.Max(1, _select.ItemCount)),
         5 => 1 + Math.Min(_multiSelect.MaxVisibleItems, Math.Max(1, _multiSelect.SelectedItems.Count > 0 ? _multiSelect.SelectedItems.Count : 3)),
@@ -134,49 +135,73 @@ public sealed class InputPage : ShowcasePage, IDisposable
         int fieldWidth = Math.Min(60, Math.Max(20, buffer.Width - col - 30));
         int valueCol = col + fieldWidth + 3;
 
-        for (int i = 0; i < _controls.Count; i++)
+        // The list scrolls: the focused control is always on the screen. The
+        // first visible control is remembered between frames so the page does
+        // not jump back to the top when the user tabs down.
+        int first = Math.Clamp(_firstVisible, 0, Math.Max(0, _controls.Count - 1));
+        int bottom = buffer.Height - 1; // the hint line owns the last row
+
+        // Scroll until the focused control fits (top first, then bottom).
+        int top = first;
+        int used = 0;
+        while (top < _focusIndex && used + RowsUsed(top, fieldWidth) + 1 <= bottom - row)
         {
-            if (row + 1 >= buffer.Height - 1) break;
+            used += RowsUsed(top, fieldWidth) + 1;
+            top++;
+        }
+
+        used = 0;
+        while (top > 0 && used + RowsUsed(_focusIndex, fieldWidth) > bottom - row)
+        {
+            used += RowsUsed(top - 1, fieldWidth) + 1;
+            top--;
+        }
+
+        _firstVisible = top;
+        int drawRow = row;
+        for (int i = top; i < _controls.Count; i++)
+        {
+            if (drawRow + 1 >= bottom) break;
 
             bool focused = i == _focusIndex;
             // Focus marker in the left margin.
             if (focused)
             {
-                buffer.WriteText(col - 1, row, "▸", t.AccentStyle);
+                buffer.WriteText(col - 1, drawRow, "▸", t.AccentStyle);
             }
 
             switch (i)
             {
                 case 0:
-                    _textBox.Render(buffer, col, row, fieldWidth);
+                    _textBox.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 1:
-                    _passwordBox.Render(buffer, col, row, fieldWidth);
+                    _passwordBox.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 2:
-                    _numberBox.Render(buffer, col, row, fieldWidth);
+                    _numberBox.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 3:
-                    _searchBox.Render(buffer, col, row, fieldWidth);
+                    _searchBox.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 4:
-                    _select.Render(buffer, col, row, fieldWidth);
+                    _select.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 5:
-                    _multiSelect.Render(buffer, col, row, fieldWidth);
+                    _multiSelect.Render(buffer, col, drawRow, fieldWidth);
                     break;
                 case 6:
-                    _confirm.Render(buffer, col, row, fieldWidth);
+                    _confirm.Render(buffer, col, drawRow, fieldWidth);
                     break;
             }
 
             string value = ValueText(i);
             if (valueCol + value.Length <= buffer.Width - 1)
             {
-                buffer.WriteText(valueCol, row, "→ " + value, focused ? t.AccentStyle : t.MutedStyle);
+                buffer.WriteText(valueCol, drawRow, "→ " + value, focused ? t.AccentStyle : t.MutedStyle);
             }
 
-            row += RowsUsed(i) + 1;
+            drawRow += RowsUsed(i, fieldWidth) + 1;
         }
 
         WriteHints(buffer, "Tab focus  Space/Enter choose  y/n confirm  Esc back");

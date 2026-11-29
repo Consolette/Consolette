@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Checks that nobody has to think about sizes: prompts, live output and showcase pages must
+fit the window by themselves and follow it when the user makes it wider or narrower.
+
+usage: python3 tests/terminal/resize_check.py <path to Consolette.Showcase.dll> [--show]
+
+Needs a finished Release build. The screen model wraps long lines when the window gets
+narrower, like Terminal and iTerm do, so output that counts its old lines wrong is found.
+Main rule for the showcase: after a resize the screen must be the same as when the program
+had been started in a window of that size.
+"""
+import multiprocessing, os, shutil, signal, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screen_check as sc
+from screen_check import Screen, fcntl, pty, pump, struct, termios, re
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
+SHOWCASE = os.path.abspath(sys.argv[1])
+SHOW = "--show" in sys.argv
+KEYS = {"<Down>": b"\x1b[B", "<Home>": b"\x1b[H", "<Tab>": b"\t", "<Enter>": b"\r"}
+LONG = "this-is-a-very-long-project-name-that-does-not-fit-into-the-window-END"
+STATIC = ["text", "table", "charts", "input", "layout", "tree", "theme", "colors", "howto-table", "howto-prompt",
+          "howto-progress", "howto-live", "howto-chart", "howto-theme", "howto-layout"]
+PROGRAM = '''using Consolette;
+Console.WriteLine("line before");
+if (args[0] == "ask") { string? a = UI.Ask("Project name?"); Console.WriteLine("got " + a?.Length); }
+if (args[0] == "select") { string s = UI.Select("Which server?", new[] { "api-1 in London with a rather long description", "worker-1", "cache-1" }, x => x); Console.WriteLine("got " + s); }
+if (args[0] == "progress") { UI.Progress("Downloading", 100, t => { for (int i = 0; i < 100; i++) { t.Advance(); Thread.Sleep(60); } }); Console.WriteLine("end"); }
+'''
+
+
+class Run:
+    def __init__(self, command, rows, cols, need=None, limit=6):
+        self.size(rows, cols)
+        self.master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        self.process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=sc.ENV, start_new_session=True)
+        os.close(slave)
+        self.screen = Screen()
+        self.wait(limit=limit, need=need)
+
+    @staticmethod
+    def size(rows, cols):
+        sc.ROWS, sc.COLS = rows, cols
+
+    def wait(self, quiet=0.3, limit=1.2, need=None):
+        pump(self.master, self.screen, quiet=quiet, limit=limit, need=need)
+
+    def keys(self, text):
+        for part in re.findall(r"<\w+>|[^<]+", text):
+            os.write(self.master, KEYS.get(part, part.encode()))
+            self.wait(quiet=0.2, limit=0.8)
+
+    def resize(self, rows, cols):
+        s, old_cols = self.screen, sc.COLS
+        lines, y, x = [], s.y, s.x
+        for i, row in enumerate(s.g):
+            used = len("".join(row).rstrip())
+            parts = [row[k:k + cols] for k in range(0, max(1, used), cols)] if s.alt is None and cols < old_cols else [row[:cols]]
+            if i == s.y:
+                y, x = len(lines) + min(s.x // cols, len(parts) - 1), min(s.x % cols if len(parts) > 1 else s.x, cols - 1)
+            lines += [p + [" "] * (cols - len(p)) for p in parts]
+        while len(lines) > rows and not "".join(lines[-1]).strip() and y < len(lines) - 1:
+            lines.pop()
+        cut = max(0, len(lines) - rows)
+        s.g = lines[cut:] + [[" "] * cols for _ in range(rows - (len(lines) - cut))]
+        s.y, s.x = max(0, min(rows - 1, y - cut)), x
+        self.size(rows, cols)
+        fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        try:  # a real terminal tells the program about the new size, this pty does not
+            os.killpg(self.process.pid, signal.SIGWINCH)
+        except (ProcessLookupError, PermissionError):
+            pass
+        self.wait(limit=1.2)
+
+    def lines(self):
+        return ["".join(r).rstrip() for r in self.screen.g]
+
+    def close(self):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+        os.close(self.master)
+
+
+def verdict(run, *checks):
+    """checks: (function that returns True when fine, explanation). A slow computer gets a second look."""
+    if not all(ok() for ok, _ in checks):
+        run.wait(quiet=1, limit=2)
+    bad = [why for ok, why in checks if not ok()]
+    lines = run.lines()
+    picture = "\n".join("      |" + l for l in lines if l.strip())
+    return bad, picture
+
+
+def prompts(job):
+    name, app = job
+    count = lambda run, t: sum(t in l for l in run.lines())
+    if name == "ask: long text in a 40 column window":
+        r = Run([*app, "ask"], 12, 40, "Project name?")
+        r.keys(LONG)
+        first = verdict(r, (lambda: count(r, "END") == 1, "the end of the text, where the user types, is not visible"))
+        r.keys("<Home>")
+        second = verdict(r, (lambda: count(r, "this-is-a-very") == 1, "after Home the start of the text is not visible"))
+        result = first if first[0] else second
+    elif name == "ask: window gets wider, no key pressed":
+        r = Run([*app, "ask"], 12, 50, "Project name?")
+        r.keys(LONG)
+        r.resize(12, 100)
+        result = verdict(r, (lambda: count(r, LONG) == 1, "the text does not use the new width until the next key"), (lambda: count(r, "Project name?") == 1, "the question is not there exactly once"))
+    elif name == "ask: window gets narrower":
+        r = Run([*app, "ask"], 12, 80, "Project name?")
+        r.keys(LONG)
+        r.resize(12, 50)
+        r.keys("X")
+        result = verdict(r, (lambda: count(r, "ENDX") == 1, "the end of the text is not visible"), (lambda: count(r, "Project name?") == 1, "the question is not there exactly once"),
+                         (lambda: count(r, "line before") == 1, "earlier output was damaged"))
+    elif name == "select: 30 column window":
+        r = Run([*app, "select"], 12, 30, "cache-1")
+        r.keys("<Down>")
+        result = verdict(r, (lambda: count(r, "Which server?") == 1, "the question is not there exactly once"),
+                         (lambda: count(r, "worker-1") == 1 and count(r, "api-1") == 1 and count(r, "cache-1") == 1, "an option is missing, double or mixed with old text"),
+                         (lambda: len([l for l in r.lines() if l.strip()]) <= 6, "old lines are left on the screen"))
+    else:
+        r = Run([*app, "progress"], 10, 80, "Downloading", limit=1.2)
+        r.resize(10, 120)
+        wide = max(map(len, r.lines()))
+        r.resize(10, 45)
+        bars = lambda: [l for l in r.lines() if "Downloading" in l or "░" in l or "█" in l]
+        narrow = verdict(r, (lambda: wide > 90, "the bar does not grow with the window"), (lambda: len(bars()) == 1, "more than one line of the bar is on the screen"))
+        r.wait(quiet=9, limit=7)
+        result = narrow if narrow[0] else verdict(r, (lambda: count(r, "100/100") == 1 or count(r, "100%") == 1, "the finished bar is not there exactly once"))
+    r.close()
+    return name, *result
+
+
+def open_page(page, rows, cols):
+    r = Run(["dotnet", SHOWCASE], rows, cols, "Consolette")
+    r.keys(page)
+    r.keys("<Enter>")
+    r.wait(quiet=0.4, limit=4, need="Esc" if cols >= 50 else None)
+    return r
+
+
+def pages(page):
+    if page == "menu in 30x8":
+        r = Run(["dotnet", SHOWCASE], 8, 30, "Consolette")
+        result = verdict(r, (lambda: any("▶" in l for l in r.lines()), "no menu entry is visible"))
+        r.close()
+        return page, *result
+    if page == "input: every field can be reached in 50x20":
+        r = open_page("input", 20, 50)
+        hidden = []
+        for i in range(7):
+            if not any("▸" in l for l in r.lines()):
+                hidden.append(i + 1)
+            r.keys("<Tab>")
+        result = verdict(r, (lambda: not hidden, f"the focused field is not on the screen, field number {hidden}"))
+        r.close()
+        return page, *result
+    r = open_page(page, 30, 100)
+    problems, picture, footers = [], "", {}
+    for rows, cols in ((30, 140), (20, 50), (12, 36), (30, 100)):
+        r.resize(rows, cols)
+        fresh = open_page(page, rows, cols)
+        if r.lines() != fresh.lines():  # a second look, for a slow computer
+            r.wait(quiet=1, limit=2)
+            fresh.wait(quiet=1, limit=2)
+        after, same = r.lines(), fresh.lines()
+        fresh.close()
+        footers[cols] = after[-1]
+        if after != same:
+            problems.append(f"{cols}x{rows}: differs from a fresh start at this size")
+        elif not footers[140].startswith(after[-1]):
+            problems.append(f"{cols}x{rows}: page text runs into the bottom line: {after[-1].strip()!r}")
+        if problems and not picture:
+            picture = "\n".join("      |" + l for l in after if l.strip())
+    r.close()
+    return f"page {page}", problems, picture
+
+
+def job(item):
+    kind, value = item
+    try:
+        return (prompts if kind == "prompt" else pages)(value)
+    except Exception as e:  # a crash of the program under test must be a failure, not a stop
+        return str(value[0] if kind == "prompt" else value), [f"{type(e).__name__}: {e}"], ""
+
+
+def main():
+    if not os.path.exists(LIBRARY):
+        sys.exit("resize_check: build the solution first (dotnet build Consolette.slnx -c Release)")
+    work = os.path.realpath(tempfile.mkdtemp(prefix="consolette-resize-"))
+    with open(os.path.join(work, "resize.csproj"), "w") as f:
+        f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
+                '<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'
+                f'<Reference Include="Consolette"><HintPath>{LIBRARY}</HintPath></Reference></ItemGroup></Project>')
+    with open(os.path.join(work, "Program.cs"), "w") as f:
+        f.write(PROGRAM)
+    if os.path.exists(os.path.join(ROOT, "global.json")):
+        shutil.copy(os.path.join(ROOT, "global.json"), work)
+    r = subprocess.run(["dotnet", "build", work, "-c", "Release", "-v", "q", "--nologo"], capture_output=True, text=True, timeout=300)
+    if r.returncode:
+        print(r.stdout[-2000:])
+        sys.exit("resize_check: the test program does not build")
+    app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "resize.dll")]
+    names = ["ask: long text in a 40 column window", "ask: window gets wider, no key pressed", "ask: window gets narrower",
+             "select: 30 column window", "progress: wider, then narrower"]
+    jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *STATIC]]
+    failed = 0
+    with multiprocessing.get_context("fork").Pool(6) as pool:
+        for name, problems, picture in pool.imap(job, jobs):
+            print(("FAIL " if problems else "PASS ") + name)
+            for p in problems:
+                print("     ", p)
+            if problems and SHOW:
+                print(picture)
+            failed += bool(problems)
+    shutil.rmtree(work)
+    print(f"resize_check: {len(jobs)} checks, {failed} FAILED")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

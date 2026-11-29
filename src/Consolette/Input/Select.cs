@@ -1,6 +1,8 @@
+using System.Text;
 using Consolette.Rendering;
 using Consolette.Layout;
 using Consolette.Style;
+using Consolette.Text;
 using Consolette.Theming;
 
 namespace Consolette.Input;
@@ -132,13 +134,23 @@ public sealed class Select<T> : IFormInput where T : notnull
         }
     }
 
+    /// <summary>The rows the list needs in this width: question and visible items.</summary>
+    public int Rows(int width) =>
+        (string.IsNullOrEmpty(Label) ? 0 : StyledText.Wrap(Label, width).Count) +
+        Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
+
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
+        width = Math.Min(width, buffer.Width - x);
+        if (width <= 0) return;
+
         int currentY = y;
         if (!string.IsNullOrEmpty(Label))
         {
-            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
-            currentY++;
+            foreach (string line in StyledText.Wrap(Label, width))
+            {
+                buffer.WriteText(x, currentY++, line, ThemeManager.Current.MutedStyle);
+            }
         }
 
         int visibleCount = Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
@@ -152,20 +164,36 @@ public sealed class Select<T> : IFormInput where T : notnull
 
             T item = _items[itemIndex];
             string itemText = item is not null ? (_itemSelector?.Invoke(item) ?? item.ToString() ?? "(null)") : "(null)";
-            
-            // Truncate to width
-            int availableWidth = Math.Max(0, width - 4); // Leave space for bullet
-            if (itemText.Length > availableWidth)
-            {
-                itemText = itemText.Substring(0, availableWidth);
-            }
 
             bool isSelected = itemIndex == _selectedIndex;
             string prefix = isSelected ? "▶ " : "  ";
             UiStyle style = isSelected ? _selectedStyle : _itemStyle;
-            
+
+            int availableWidth = Math.Max(1, width - 2);
+            if (CharacterWidth.Width(itemText) > availableWidth)
+            {
+                itemText = Truncate(itemText, availableWidth);
+            }
+
             buffer.WriteText(x, currentY, prefix + itemText, style);
             currentY++;
         }
+    }
+
+    private static string Truncate(string text, int room)
+    {
+        // Keep whole runes; the last one becomes … when it does not fit.
+        int used = 0;
+        var result = new StringBuilder();
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            int w = Math.Max(1, CharacterWidth.Width(rune));
+            if (used + w > room - 1) break;
+            result.Append(rune);
+            used += w;
+        }
+
+        result.Append('…');
+        return result.ToString();
     }
 }

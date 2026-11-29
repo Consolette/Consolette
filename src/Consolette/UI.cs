@@ -119,7 +119,7 @@ public static class UI
     private static int RenderTable(Table table)
     {
         (int width, int height) = TerminalDetection.GetSize();
-        int bufferWidth = Math.Max(width, 40);
+        int bufferWidth = Math.Max(1, width);
         int bufferHeight = Math.Max(height, 10);
 
         // A table can be taller than the terminal (and a pipe has no terminal at
@@ -285,25 +285,18 @@ public static class UI
         CancellationToken cancellationToken)
         where T : class
     {
-        (int width, _) = TerminalDetection.GetSize();
-        int width1 = Math.Max(width, 40);
-        // Reserve exactly the prompt line plus the visible items :
-        // never a fixed 10-line block for a 3-item list.
-        int itemCount = select.ItemCount;
-        int visible = Math.Min(itemCount, select.MaxVisibleItems);
-        int height = visible + (select.Label.Length > 0 ? 1 : 0);
+        var region = new PromptRegion();
         select.Focus();
-        int linesPrinted = 0;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Print the first frame; redraws move the cursor back relatively.
-            var buffer = ScreenBuffer.Create(width1, height);
-            select.Render(buffer, 0, 0, width1);
-            PrintBuffer(buffer);
-            linesPrinted = height;
+            int width = PromptRegion.WindowWidth();
+            var buffer = ScreenBuffer.Create(width, select.Rows(width));
+            select.Render(buffer, 0, 0, width);
+            region.Print(buffer);
 
+            if (!region.WaitForKey(reader, cancellationToken)) continue; // window resized
             if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
             {
                 throw new OperationCanceledException(cancellationToken);
@@ -321,15 +314,13 @@ public static class UI
             }
 
             select.HandleKey(key);
-
-            // Back up over the list for the redraw. PrintBuffer always leaves the
-            // cursor on a fresh line below the region.
-            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
-            out1.WriteAscii($"\x1b[{linesPrinted}A\r");
-            out1.Flush();
         }
 
         select.Blur();
+        int finalWidth = PromptRegion.WindowWidth();
+        var final = ScreenBuffer.Create(finalWidth, select.Rows(finalWidth));
+        select.Render(final, 0, 0, finalWidth);
+        region.Print(final);
         Console.Out.WriteLine();
         return select.SelectedItem;
     }
@@ -382,7 +373,7 @@ public static class UI
         return Task.Run(() => Confirm(prompt, defaultToYes), cancellationToken);
     }
 
-    private static IInputReader CreateInteractiveReader()
+    internal static IInputReader CreateInteractiveReader()
     {
         if (!TerminalDetection.IsInputInteractive())
         {
@@ -394,80 +385,11 @@ public static class UI
         return new ConsoleInputReader();
     }
 
-    private static string RunPrompt(IInputReader reader, string prompt, TextBox box)
-    {
-        box.Focus();
-        while (true)
-        {
-            RenderPromptLine(prompt, box);
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
-            {
-                throw new OperationCanceledException();
-            }
+    private static string RunPrompt(IInputReader reader, string prompt, TextBox box, CancellationToken cancellationToken = default) =>
+        box.WithLabel(prompt).WithLabelStyle(ThemeManager.Current.TextStyle).Ask(cancellationToken);
 
-            if (key.Key == ConsoleKey.Enter)
-            {
-                break;
-            }
-
-            box.HandleKey(key);
-
-            // Move back up to the prompt's first line for the redraw. PrintBuffer
-            // always leaves the cursor on a fresh line below the region.
-            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
-            out1.WriteAscii($"\x1b[{PromptRegionLines(prompt, box)}A\r");
-            out1.Flush();
-        }
-
-        Console.Out.WriteLine();
-        return box.Text;
-    }
-
-    private static async Task<string> RunPromptAsync(IInputReader reader, string prompt, TextBox box,
-        CancellationToken cancellationToken)
-    {
-        box.Focus();
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            RenderPromptLine(prompt, box);
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key == ConsoleKey.Enter)
-            {
-                break;
-            }
-
-            box.HandleKey(key);
-
-            using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
-            out1.WriteAscii($"\x1b[{PromptRegionLines(prompt, box)}A\r");
-            out1.Flush();
-        }
-
-        Console.Out.WriteLine();
-        return box.Text;
-    }
-
-    private static int PromptRegionLines(string prompt, TextBox box) =>
-        (prompt.Length > 0 ? 1 : 0) + 1;
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void RenderPromptLine(string prompt, TextBox box)
-    {
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 2);
-        if (prompt.Length > 0)
-        {
-            buffer.WriteText(0, 0, prompt, ThemeManager.Current.TextStyle);
-        }
-
-        box.Render(buffer, 0, prompt.Length > 0 ? 1 : 0, buffer.Width);
-        PrintBuffer(buffer);
-    }
+    private static Task<string> RunPromptAsync(IInputReader reader, string prompt, TextBox box, CancellationToken cancellationToken) =>
+        Task.Run(() => RunPrompt(reader, prompt, box, cancellationToken), cancellationToken);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RenderPromptLine(string prompt, Confirm confirm)
@@ -546,7 +468,7 @@ public static class UI
         }
 
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
         bar.Render(buffer, 0, 0, buffer.Width);
         PrintBuffer(buffer);
     }
@@ -565,7 +487,7 @@ public static class UI
         (int width, int height) = TerminalDetection.GetSize();
         int rows = Math.Max(chart.Count, 1);
         int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), bufferHeight);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), bufferHeight);
         int used = chart.Render(buffer, 0, 0);
         PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
     }
@@ -583,7 +505,7 @@ public static class UI
         (int width, int height) = TerminalDetection.GetSize();
         int rows = Math.Max(chart.Count, 1);
         int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), bufferHeight);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), bufferHeight);
         int used = chart.Render(buffer, 0, 0);
         PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
     }
@@ -600,7 +522,7 @@ public static class UI
         }
 
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
         status.Render(buffer, 0, 0, buffer.Width);
         PrintBuffer(buffer);
     }
@@ -641,6 +563,7 @@ public sealed class ProgressTask : IDisposable
     private readonly int _total;
     private readonly string _label;
     private readonly bool _interactive;
+    private readonly PromptRegion _region = new();
     private int _lastPercent = -1;
 
     internal ProgressTask(string label, int total)
@@ -655,7 +578,7 @@ public sealed class ProgressTask : IDisposable
 
         if (_interactive)
         {
-            RenderBar(0);
+            RenderBar();
         }
     }
 
@@ -670,7 +593,7 @@ public sealed class ProgressTask : IDisposable
         if (_interactive && percent != _lastPercent)
         {
             _lastPercent = percent;
-            RenderBar(percent);
+            RenderBar();
         }
     }
 
@@ -682,26 +605,23 @@ public sealed class ProgressTask : IDisposable
             return;
         }
 
+        // Clear the whole region (it may have wrapped into more than one row)
+        // and print the final line.
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        // The bar is one line and the cursor is still on it: replace that line.
-        output.Write("\r\x1b[0m\x1b[K"u8);
+        output.Write("\r\x1b[0J"u8);
         output.Write(Encoding.UTF8.GetBytes($"{_label}: {_bar.Progress:0}/{_total} done" + Environment.NewLine));
         output.Flush();
     }
 
-    private void RenderBar(int percent)
+    private void RenderBar()
     {
-        // One line, redrawn in place. The cursor stays on the line of the bar.
-        (int width, _) = TerminalDetection.GetSize();
-        int cells = Math.Max(width - 1, 20);
-        var frame = ScreenBuffer.Create(cells, 1);
-        _bar.Render(frame, 0, 0, cells);
-        var diff = new FrameDiff();
-        diff.Compute(ScreenBuffer.Create(cells, 1), frame, TerminalDetection.DetectColorMode(true));
-        using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        output.Write("\r\x1b[0m\x1b[K"u8);
-        output.Write(diff.Bytes);
-        output.Flush();
+        // One line at the real width, redrawn in place. PromptRegion counts the
+        // wrapped rows of the previous frame, so a narrower window no longer
+        // leaves a second bar line on the screen.
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(Math.Max(1, width), 1);
+        _bar.Render(frame, 0, 0, frame.Width);
+        _region.Print(frame);
     }
 
     public void Dispose() => Complete();

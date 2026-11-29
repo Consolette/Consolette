@@ -1,6 +1,7 @@
 using Consolette.Rendering;
 using Consolette.Layout;
 using Consolette.Style;
+using Consolette.Text;
 using Consolette.Theming;
 
 namespace Consolette.Input;
@@ -108,25 +109,32 @@ public sealed class NumberBox : IFormInput
         }
     }
 
+    /// <summary>The rows the field needs in this width: question and value.</summary>
+    public int Rows(int width) => LabelLines(width).Count + 1;
+
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
+        width = Math.Min(width, buffer.Width - x);
+        if (width <= 0) return;
+
         int currentY = y;
-        if (!string.IsNullOrEmpty(Label))
+        foreach (string line in LabelLines(width))
         {
-            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
-            currentY++;
+            buffer.WriteText(x, currentY++, line, ThemeManager.Current.MutedStyle);
         }
 
         UiStyle fieldStyle = _focused ? _focusedStyle : _style;
         string valueText = _value.ToString();
-        
-        // Truncate to width
-        int availableWidth = Math.Max(0, width - 2);
+
+        int availableWidth = Math.Max(1, width - 2);
         if (valueText.Length > availableWidth)
         {
-            valueText = valueText.Substring(0, availableWidth);
+            valueText = valueText[..(availableWidth - 1)] + "…";
         }
 
         buffer.WriteText(x, currentY, valueText, fieldStyle);
     }
+
+    private IReadOnlyList<string> LabelLines(int width) =>
+        Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
 }
