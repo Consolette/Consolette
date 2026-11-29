@@ -36,3 +36,6 @@ jobs:
           # drive the real showcase through a pty and compare the
           # final screen at five window sizes. Exits nonzero on any FAIL.
           python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
+      - name: Resize checks (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll

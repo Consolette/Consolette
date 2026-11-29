@@ -10,7 +10,7 @@ namespace Consolette.Input;
 /// </summary>
 public sealed class Confirm : IFormInput
 {
-    private readonly IInputReader _reader;
+    private readonly IInputReader? _reader;
     private bool? _result;
     private string _prompt = string.Empty;
     private bool _defaultToYes;
@@ -19,6 +19,12 @@ public sealed class Confirm : IFormInput
     public bool? Result => _result;
     public string Prompt { get => _prompt; set => _prompt = value ?? string.Empty; }
     public bool DefaultToYes { get => _defaultToYes; set => _defaultToYes = value; }
+
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public Confirm()
+    {
+    }
 
     public Confirm(IInputReader reader)
     {
@@ -84,5 +90,40 @@ public sealed class Confirm : IFormInput
         string fullText = displayPrompt + " " + options;
         
         buffer.WriteText(x, y, fullText, _promptStyle);
+    }
+
+    /// <summary>
+    /// Asks the user and returns the result. The field follows the size of the window. Enter accepts the default.
+    /// </summary>
+    public bool Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
+        {
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue;
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (key.Key != ConsoleKey.Enter) HandleKey(key);
+            else if (Result is not null) break;
+        }
+
+        Blur();
+        Draw(region);
+        Console.Out.WriteLine();
+        return Result ?? DefaultToYes;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, 1);
+        Render(frame, 0, 0, width);
+        region.Print(frame);
     }
 }

@@ -1,5 +1,6 @@
 using Consolette.Rendering;
 using Consolette.Style;
+using Consolette.Text;
 using Consolette.Theming;
 
 using Consolette.Layout;
@@ -12,6 +13,7 @@ namespace Consolette.Input;
 public sealed class SearchBox<T> : IFormInput where T : notnull
 {
     private readonly TextBox _searchBox;
+    private readonly IInputReader? _reader;
     private readonly List<T> _allItems = new();
     private readonly List<T> _filteredItems = new();
     private Func<T, string>? _searchTextSelector;
@@ -25,8 +27,18 @@ public sealed class SearchBox<T> : IFormInput where T : notnull
     public bool IsFocused => _focused;
     public string SearchText => _searchBox.Text;
 
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public SearchBox()
+    {
+        _searchBox = new TextBox()
+            .WithPlaceholder("Type to search...")
+            .WithLabel("");
+    }
+
     public SearchBox(IInputReader reader)
     {
+        _reader = reader;
         _searchBox = new TextBox(reader)
             .WithPlaceholder("Type to search...")
             .WithLabel("");
@@ -158,5 +170,53 @@ public sealed class SearchBox<T> : IFormInput where T : notnull
             buffer.WriteText(x, currentY, prefix + itemText, style);
             currentY++;
         }
+    }
+
+    /// <summary>The rows the field needs in this width: label, search box, results.</summary>
+    public int Rows(int width)
+    {
+        int rows = 0;
+        if (!string.IsNullOrEmpty(_label)) rows++;
+        rows += _searchBox.Rows(width);
+        int maxResults = Math.Min(5, _filteredItems.Count);
+        rows += maxResults;
+        return rows;
+    }
+
+    /// <summary>
+    /// Asks the user and returns the selected item. The field follows the size of the window. Enter accepts.
+    /// </summary>
+    public T? Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
+        {
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue;
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (key.Key != ConsoleKey.Enter) HandleKey(key);
+            else if (_selectedIndex >= 0 && _selectedIndex < _filteredItems.Count) break;
+        }
+
+        Blur();
+        Draw(region);
+        Console.Out.WriteLine();
+        return _selectedIndex >= 0 && _selectedIndex < _filteredItems.Count
+            ? _filteredItems[_selectedIndex]
+            : default;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, Rows(width));
+        Render(frame, 0, 0, width);
+        region.Print(frame);
     }
 }

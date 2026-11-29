@@ -11,7 +11,7 @@ namespace Consolette.Input;
 /// </summary>
 public sealed class NumberBox : IFormInput
 {
-    private readonly IInputReader _reader;
+    private readonly IInputReader? _reader;
     private long _value;
     private long _min = long.MinValue;
     private long _max = long.MaxValue;
@@ -25,6 +25,12 @@ public sealed class NumberBox : IFormInput
     public long Min { get => _min; set => _min = value; }
     public long Max { get => _max; set => _max = value; }
     public string Label { get => _label; set => _label = value ?? string.Empty; }
+
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public NumberBox()
+    {
+    }
 
     public NumberBox(IInputReader reader)
     {
@@ -137,4 +143,39 @@ public sealed class NumberBox : IFormInput
 
     private IReadOnlyList<string> LabelLines(int width) =>
         Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
+
+    /// <summary>
+    /// Asks the user and returns the value. The field follows the size of the window. Enter accepts.
+    /// </summary>
+    public long Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
+        {
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue;
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (key.Key != ConsoleKey.Enter) HandleKey(key);
+            else break;
+        }
+
+        Blur();
+        Draw(region);
+        Console.Out.WriteLine();
+        return Value;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, Rows(width));
+        Render(frame, 0, 0, width);
+        region.Print(frame);
+    }
 }

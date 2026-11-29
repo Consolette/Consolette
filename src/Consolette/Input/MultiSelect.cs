@@ -1,6 +1,7 @@
 using Consolette.Rendering;
 using Consolette.Layout;
 using Consolette.Style;
+using Consolette.Text;
 using Consolette.Theming;
 
 namespace Consolette.Input;
@@ -10,7 +11,7 @@ namespace Consolette.Input;
 /// </summary>
 public sealed class MultiSelect<T> : IFormInput where T : notnull
 {
-    private readonly IInputReader _reader;
+    private readonly IInputReader? _reader;
     private readonly List<T> _items = new();
     private readonly HashSet<T> _selected = new();
     private int _cursorIndex;
@@ -26,6 +27,12 @@ public sealed class MultiSelect<T> : IFormInput where T : notnull
     public bool IsFocused => _focused;
     public string Label { get => _label; set => _label = value ?? string.Empty; }
     public int MaxVisibleItems { get => _maxVisibleItems; set => _maxVisibleItems = Math.Max(1, value); }
+
+    /// <summary>Reader-less constructor: the field can be rendered by tests and
+    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
+    public MultiSelect()
+    {
+    }
 
     public MultiSelect(IInputReader reader)
     {
@@ -166,5 +173,45 @@ public sealed class MultiSelect<T> : IFormInput where T : notnull
             buffer.WriteText(x, currentY, prefix + checkbox + " " + itemText, style);
             currentY++;
         }
+    }
+
+    /// <summary>The rows the list needs in this width: question and visible items.</summary>
+    public int Rows(int width) =>
+        (string.IsNullOrEmpty(Label) ? 0 : StyledText.Wrap(Label, width).Count) +
+        Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
+
+    /// <summary>
+    /// Asks the user and returns the selected items. The field follows the size of the window. Enter accepts.
+    /// </summary>
+    public IReadOnlyCollection<T> Ask(CancellationToken cancellationToken = default)
+    {
+        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
+        var region = new PromptRegion();
+        Focus();
+        while (true)
+        {
+            Draw(region);
+            if (!region.WaitForKey(reader, cancellationToken)) continue;
+            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (key.Key != ConsoleKey.Enter) HandleKey(key);
+            else break;
+        }
+
+        Blur();
+        Draw(region);
+        Console.Out.WriteLine();
+        return SelectedItems;
+    }
+
+    private void Draw(PromptRegion region)
+    {
+        int width = PromptRegion.WindowWidth();
+        var frame = ScreenBuffer.Create(width, Rows(width));
+        Render(frame, 0, 0, width);
+        region.Print(frame);
     }
 }

@@ -47,6 +47,32 @@ public abstract class ShowcasePage
     /// </summary>
     public virtual bool IsAnimated => false;
 
+    /// <summary>
+    /// Renders <paramref name="render"/> into a fresh screen-sized buffer and
+    /// then blits it into <paramref name="buffer"/> at (0, 0), clipping to
+    /// (buffer.Width, buffer.Height - 1). Use this instead of rendering
+    /// directly into <paramref name="buffer"/> when the content is taller than
+    /// the page can show, so the last row stays free for the hint line.
+    /// </summary>
+    protected static void RenderClipped(ScreenBuffer buffer, Action<ScreenBuffer> render)
+    {
+        int width = Math.Max(20, buffer.Width);
+        int height = Math.Max(8, buffer.Height);
+        var scratch = ScreenBuffer.Create(width, height);
+        render(scratch);
+        int rows = Math.Min(height - 1, scratch.Height);
+        int cols = Math.Min(width, scratch.Width);
+        for (int r = 0; r < rows; r++)
+        {
+            for (int c = 0; c < cols; c++)
+            {
+                Cell cell = scratch.ReadCell(c, r);
+                if (cell.IsEmpty) continue;
+                buffer.WriteCell(c, r, cell.Rune, cell.Style, cell.IsContinuation);
+            }
+        }
+    }
+
     /// <summary>Key hints for the last line of the page (static pages).</summary>
     protected static void WriteHints(ScreenBuffer buffer, string hints)
     {
