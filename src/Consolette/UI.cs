@@ -53,6 +53,9 @@ public static class UI
     /// <summary>Writes a dimmed, secondary line.</summary>
     public static void Muted(string text) => WriteAnsi(text, ThemeManager.Current.MutedStyle);
 
+    /// <summary>Starts a styled line that you build with .Text(), .Accent(), .Success(), etc.</summary>
+    public static StyledLine Line(string text = "") => new(text);
+
     private static void WriteAnsi(string text, UiStyle? style)
     {
         if (!TerminalDetection.IsOutputInteractive())
