@@ -99,8 +99,9 @@ public static class StatusIndicatorExtensions
     {
         ArgumentNullException.ThrowIfNull(indicator);
         indicator.WithMessage(message);
-        var buffer = ScreenBuffer.Create(Math.Max(80, message.Length + 4), 1);
-        indicator.Render(buffer, 0, 0, Math.Max(80, message.Length + 4));
+        (int width, _) = TerminalDetection.GetSize();
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
+        indicator.Render(buffer, 0, 0, buffer.Width);
         UI.PrintTreeRows(buffer, 1);
     }
 }

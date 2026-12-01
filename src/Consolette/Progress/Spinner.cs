@@ -141,7 +141,7 @@ public sealed class Spinner : IUiComponent
     private void RenderToConsole()
     {
         (int width, _) = Consolette.Rendering.TerminalDetection.GetSize();
-        var buffer = Rendering.ScreenBuffer.Create(Math.Max(width, 40), 1);
+        var buffer = Rendering.ScreenBuffer.Create(Math.Max(1, width), 1);
         Render(buffer, 0, 0, buffer.Width);
         UI.PrintBuffer(buffer);
     }

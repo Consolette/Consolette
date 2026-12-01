@@ -89,7 +89,27 @@ public class ScreenBufferTests
     [Fact]
     public void Create_rejects_invalid_sizes()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ScreenBuffer.Create(0, 10));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ScreenBuffer.Create(10, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ScreenBuffer.Create(-1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ScreenBuffer.Create(10, -1));
+    }
+
+    [Fact]
+    public void Create_without_sizes_makes_growable_buffer()
+    {
+        var buffer = ScreenBuffer.Create();
+        Assert.Equal(0, buffer.Width);
+        Assert.Equal(0, buffer.Height);
+
+        buffer.WriteText(0, 0, "hello", Consolette.Style.UiStyle.Plain);
+        Assert.Equal(5, buffer.Width);
+        Assert.Equal(1, buffer.Height);
+
+        buffer.WriteText(0, 5, "world", Consolette.Style.UiStyle.Plain);
+        Assert.Equal(5, buffer.Width);
+        Assert.Equal(6, buffer.Height);
+
+        buffer.WriteText(100, 0, "far", Consolette.Style.UiStyle.Plain);
+        Assert.Equal(103, buffer.Width);
+        Assert.Equal(6, buffer.Height);
     }
 }

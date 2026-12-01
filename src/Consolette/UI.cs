@@ -400,7 +400,7 @@ public static class UI
         // Confirm.Render draws the prompt itself (prompt + [Y/n]); adding another
         // line here would print the question twice .
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(width, 40), 1);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
         confirm.Render(buffer, 0, 0, buffer.Width);
         PrintBuffer(buffer);
     }
@@ -442,8 +442,8 @@ public static class UI
     private static void PrintChartRows(BarChart chart)
     {
         int height = Math.Max(chart.Count, 1);
-        int width = Math.Max(80, 40 + chart.Count * 4);
-        var buffer = ScreenBuffer.Create(width, height);
+        (int width, _) = chart.Measure(80);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), height);
         int used = chart.Render(buffer, 0, 0);
         PrintTreeRows(buffer, Math.Max(1, used));
     }
@@ -451,8 +451,8 @@ public static class UI
     private static void PrintShareRows(ShareChart chart)
     {
         int height = Math.Max(chart.Count, 1);
-        int width = Math.Max(80, 40 + chart.Count * 4);
-        var buffer = ScreenBuffer.Create(width, height);
+        (int width, _) = chart.Measure(80);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), height);
         int used = chart.Render(buffer, 0, 0);
         PrintTreeRows(buffer, Math.Max(1, used));
     }
@@ -489,10 +489,21 @@ public static class UI
 
         (int width, int height) = TerminalDetection.GetSize();
         int rows = Math.Max(chart.Count, 1);
-        int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), bufferHeight);
+        // The window height never limits Print(): the terminal scrolls.
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), rows);
         int used = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, used)));
+    }
+
+    /// <summary>Prints any component that implements IUiComponent.</summary>
+    public static void Print(IUiComponent component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        (int width, _) = TerminalDetection.GetSize();
+        var (compWidth, compHeight) = component.Measure(Math.Max(1, width));
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, compHeight));
+        component.RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
+        PrintBuffer(buffer);
     }
 
     /// <summary>Prints a share chart at the current cursor position.</summary>
@@ -507,10 +518,10 @@ public static class UI
 
         (int width, int height) = TerminalDetection.GetSize();
         int rows = Math.Max(chart.Count, 1);
-        int bufferHeight = Math.Max(1, Math.Min(rows, Math.Max(height - 1, 1)));
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), bufferHeight);
+        // The window height never limits Print(): the terminal scrolls.
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), rows);
         int used = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, Math.Min(used, bufferHeight))));
+        PrintBuffer(CropBuffer(buffer, Math.Max(1, used)));
     }
 
     /// <summary>Prints a status indicator at the current cursor position.</summary>

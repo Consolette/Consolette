@@ -14,11 +14,16 @@ public sealed class ScreenBuffer
     private Cell[] _cells;
     private int _width;
     private int _height;
+    private readonly bool _growable;
 
-    internal ScreenBuffer(int width, int height)
+    internal ScreenBuffer(int width, int height, bool growable = false)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        if (width < 0 || height < 0)
+        {
+            throw new ArgumentOutOfRangeException(width < 0 ? nameof(width) : nameof(height));
+        }
+
+        _growable = growable;
         _width = width;
         _height = height;
         _cells = new Cell[width * height];
@@ -38,6 +43,16 @@ public sealed class ScreenBuffer
     /// <summary>Creates a new empty buffer.</summary>
     public static ScreenBuffer Create(int width, int height) => new(width, height);
 
+    /// <summary>Creates a growable buffer that starts at 0x0 and grows as content is written.</summary>
+    public static ScreenBuffer Create() => new(0, 0, growable: true);
+
+    /// <summary>Prints the buffer content and returns the rows used.</summary>
+    public int Print()
+    {
+        if (_width == 0 || _height == 0) return 0;
+        return UI.PrintBuffer(this);
+    }
+
     /// <summary>Clears every cell to blank with the plain style.</summary>
     public void Clear()
     {
@@ -53,14 +68,34 @@ public sealed class ScreenBuffer
         return _cells[row * _width + column];
     }
 
-    /// <summary>Writes a cell at (column, row). Out-of-range coordinates are ignored.</summary>
+    /// <summary>Writes a cell at (column, row). Grows the buffer if needed.</summary>
     public void WriteCell(int column, int row, char rune, UiStyle style, bool isContinuation = false)
         => WriteCell(column, row, new Rune(rune), style, isContinuation);
 
     public void WriteCell(int column, int row, Rune rune, UiStyle style, bool isContinuation = false)
     {
+        if (column < 0 || row < 0) return;
+        // Only grow for growable buffers (created with Create() without sizes).
+        if (_growable)
+        {
+            GrowIfNeeded(column + 1, row + 1);
+        }
+
         if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return;
         _cells[row * _width + column] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
+    }
+
+    private void GrowIfNeeded(int minWidth, int minHeight)
+    {
+        if (minWidth <= _width && minHeight <= _height) return;
+
+        int newWidth = Math.Max(_width, minWidth);
+        int newHeight = Math.Max(_height, minHeight);
+        var newCells = new Cell[newWidth * newHeight];
+        Array.Copy(_cells, newCells, _cells.Length);
+        _cells = newCells;
+        _width = newWidth;
+        _height = newHeight;
     }
 
     /// <summary>
@@ -90,13 +125,24 @@ public sealed class ScreenBuffer
     public void WriteText(int column, int row, string text, UiStyle style)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0) return;
+
+        // Growable buffers grow on every write that would go out of bounds.
+        // Fixed-size buffers (Create(w, h)) clip at their edges as before.
+        bool growable = _growable;
+        if (growable)
+        {
+            int endCol = column + text.Length;
+            int endRow = row + 1;
+            GrowIfNeeded(endCol, endRow);
+        }
 
         // Fast path: printable ASCII (the overwhelmingly common case in tables and
         // UI labels) needs no rune enumeration, no scratch buffers and no bounds
         // check per cell: clip once, then write straight into the cell array.
-        if (text.Length != 0 && IsPlainText(text))
+        if (IsPlainText(text))
         {
-            if ((uint)row >= (uint)_height) return; // clipped rows are ignored
+            if (!growable && (uint)row >= (uint)_height) return; // clipped rows are ignored
             int start = Math.Max(0, -column);
             int limit = Math.Min(text.Length, _width - column - start);
             int idx = row * _width + column + start;

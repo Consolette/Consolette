@@ -212,14 +212,21 @@ public sealed class Table : IUiComponent
     /// <summary>Measures the size the table wants at the given maximum width.</summary>
     public (int Width, int Height) Measure(int availableWidth)
     {
-        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), 1);
+        // A table has a header row, a separator, and one row per data row, plus borders and caption.
+        int estimatedRows = 1 + _rows.Count + (_caption is not null ? 2 : 0) + 2; // +2 for borders
+        
+        // Measure the width by rendering into a properly-sized buffer.
+        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), Math.Max(10, estimatedRows));
         int rows = Render(buffer, 0, 0, ThemeManager.Current);
+        
         int width = 0;
         for (int row = 0; row < rows; row++)
         {
             for (int col = 0; col < buffer.Width; col++)
             {
-                if (buffer.ReadCell(col, row).Rune != new System.Text.Rune(' '))
+                var cell = buffer.ReadCell(col, row);
+                // An empty cell has Rune value 0, not a space.
+                if (cell.Rune.Value != 0)
                     width = Math.Max(width, col + 1);
             }
         }
