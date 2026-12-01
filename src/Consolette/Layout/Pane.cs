@@ -16,6 +16,8 @@ public sealed class Pane : IUiComponent
     private PaneStyle _style = PaneStyles.Rounded;
     private bool _showBorder = true;
     private bool _showTitle = true;
+    private IUiComponent? _content;
+    private string? _textContent;
 
     public string Title { get => _title; set => _title = value ?? string.Empty; }
     public bool ShowBorder { get => _showBorder; set => _showBorder = value; }
@@ -53,11 +55,35 @@ public sealed class Pane : IUiComponent
         return this;
     }
 
+    /// <summary>Sets the content of the pane to another component.</summary>
+    public Pane WithContent(IUiComponent content)
+    {
+        _content = content;
+        _textContent = null;
+        return this;
+    }
+
+    /// <summary>Sets the content of the pane to a string (rendered as plain text).</summary>
+    public Pane WithContent(string text)
+    {
+        _textContent = text;
+        _content = null;
+        return this;
+    }
+
     /// <summary>Measures the size the pane wants at the given maximum width.</summary>
     public (int Width, int Height) Measure(int availableWidth)
     {
-        // A pane wants a fixed height (default 10) and the available width.
-        return (availableWidth, 10);
+        if (_content is null && string.IsNullOrEmpty(_textContent))
+        {
+            // A pane without content wants a fixed height (default 10) and the available width.
+            return (availableWidth, 10);
+        }
+
+        // With content, measure it and add space for borders and padding.
+        int contentWidth = Math.Max(1, availableWidth - 2); // -2 for borders
+        var (contentW, contentH) = _content?.Measure(contentWidth) ?? (CharacterWidth.Width(_textContent ?? ""), 1);
+        return (Math.Min(availableWidth, contentW + 2), contentH + 2); // +2 for borders
     }
 
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
@@ -117,6 +143,18 @@ public sealed class Pane : IUiComponent
 
         // Bottom border
         buffer.WriteText(x, y + height - 1, _style.BottomLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.BottomRight.ToString(), borderStyle);
+
+        // Render content inside the pane if there is any.
+        if (_content is not null && width > 2 && height > 2)
+        {
+            var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
+            _content.RenderComponent(buffer, cx, cy, cw, ch);
+        }
+        else if (!string.IsNullOrEmpty(_textContent) && width > 2 && height > 2)
+        {
+            var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
+            buffer.WriteText(cx, cy, _textContent, ThemeManager.Current.TextStyle);
+        }
     }
 
     private static UiColor ResolveRole(PaneColorRole role, UiTheme theme) => role switch

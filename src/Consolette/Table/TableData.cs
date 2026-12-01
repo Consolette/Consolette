@@ -342,8 +342,14 @@ public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAcce
                 // readable defaults — a check mark / word, not "True".
                 text = _formats[c] ?? (b ? "✓" : "✗");
             }
-            else if (value is double or float or decimal or int or long)
+            else if (value is double or float)
             {
+                // Doubles and floats always show at least one decimal place: 41.5, 12.0, 0.0.
+                text = ((IFormattable)value).ToString(_formats[c] ?? "0.0", CultureInfo.InvariantCulture);
+            }
+            else if (value is decimal or int or long)
+            {
+                // Decimals, ints and longs use the user's format or a default that shows the value as-is.
                 text = ((IFormattable)value).ToString(_formats[c] ?? "0.##", CultureInfo.InvariantCulture);
             }
             else

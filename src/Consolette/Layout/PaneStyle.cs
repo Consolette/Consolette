@@ -76,6 +76,7 @@ public static class PaneStyles
     public static PaneStyle Heavy { get; } = new()
     {
         TopLeft = '┏', TopRight = '┓', BottomLeft = '┗', BottomRight = '┛',
+        Horizontal = '━', Vertical = '┃',
     };
 
     /// <summary>Double-line corners and lines.</summary>
@@ -102,6 +103,7 @@ public static class PaneStyles
     public static PaneStyle HeavyAccent { get; } = new()
     {
         TopLeft = '┏', TopRight = '┓', BottomLeft = '┗', BottomRight = '┛',
+        Horizontal = '━', Vertical = '┃',
         BorderRole = PaneColorRole.Accent,
     };
 

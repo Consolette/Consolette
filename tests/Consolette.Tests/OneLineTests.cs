@@ -88,12 +88,22 @@ public sealed class OneLineTests
         int cpuIndex = header.IndexOf("Cpu", StringComparison.Ordinal);
         Assert.True(cpuIndex >= 0);
 
-        // In a right-aligned column, the last digit of "41.5" and "12" sit in the
+        // In a right-aligned column, the last digit of "41.5" and "12.0" sit in the
         // same column: find where each number ends.
         int apiEnd = lines[2].IndexOf("41.5", StringComparison.Ordinal);
-        int workerEnd = lines[4].IndexOf("12", StringComparison.Ordinal);
+        int workerEnd = lines[4].IndexOf("12.0", StringComparison.Ordinal);
         Assert.True(apiEnd >= 0 && workerEnd >= 0);
-        Assert.Equal(apiEnd + 4, workerEnd + 2); // right edges line up
+        Assert.Equal(apiEnd + 4, workerEnd + 4); // right edges line up
+    }
+
+    [Fact]
+    public void UI_Table_of_objects_shows_fixed_decimals()
+    {
+        // Doubles always show at least one decimal place: 41.5, 12.0, 0.0.
+        string output = CaptureOutput(() => UI.Table(Servers()));
+        Assert.Contains("41.5", output);
+        Assert.Contains("12.0", output);
+        Assert.Contains("0.0", output);
     }
 
     [Fact]

@@ -15,6 +15,9 @@ public sealed class TabBar : IUiComponent
     private UiStyle _selectedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true);
     private UiStyle _borderStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Muted);
     private TabBarStyle _style = TabBarStyles.Default;
+    private bool _userSetTabStyle;
+    private bool _userSetSelectedStyle;
+    private bool _userSetBorderStyle;
 
     public IReadOnlyList<string> Tabs => _tabs;
     public int SelectedIndex => _selectedIndex;
@@ -39,18 +42,21 @@ public sealed class TabBar : IUiComponent
     public TabBar WithTabStyle(UiStyle style)
     {
         _tabStyle = style;
+        _userSetTabStyle = true;
         return this;
     }
 
     public TabBar WithSelectedStyle(UiStyle style)
     {
         _selectedStyle = style;
+        _userSetSelectedStyle = true;
         return this;
     }
 
     public TabBar WithBorderStyle(UiStyle style)
     {
         _borderStyle = style;
+        _userSetBorderStyle = true;
         return this;
     }
 
@@ -90,10 +96,11 @@ public sealed class TabBar : IUiComponent
     public void Render(ScreenBuffer buffer, int x, int y, int width)
     {
         // Colors come from the active theme so presets follow light/dark themes.
+        // A user-set style (via WithTabStyle, WithSelectedStyle, WithBorderStyle) wins over the preset.
         var theme = ThemeManager.Current;
-        UiStyle tabStyle = _tabStyle.WithForeground(ResolveRole(_style.TabRole, theme));
-        UiStyle selectedStyle = _selectedStyle.WithForeground(ResolveRole(_style.SelectedRole, theme));
-        UiStyle borderStyle = _borderStyle.WithForeground(ResolveRole(_style.BorderRole, theme));
+        UiStyle tabStyle = _userSetTabStyle ? _tabStyle : _tabStyle.WithForeground(ResolveRole(_style.TabRole, theme));
+        UiStyle selectedStyle = _userSetSelectedStyle ? _selectedStyle : _selectedStyle.WithForeground(ResolveRole(_style.SelectedRole, theme));
+        UiStyle borderStyle = _userSetBorderStyle ? _borderStyle : _borderStyle.WithForeground(ResolveRole(_style.BorderRole, theme));
 
         int currentX = x;
         for (int i = 0; i < _tabs.Count; i++)
