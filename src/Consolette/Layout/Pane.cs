@@ -82,7 +82,25 @@ public sealed class Pane : IUiComponent
 
         // With content, measure it and add space for borders and padding.
         int contentWidth = Math.Max(1, availableWidth - 2); // -2 for borders
-        var (contentW, contentH) = _content?.Measure(contentWidth) ?? (CharacterWidth.Width(_textContent ?? ""), 1);
+        int contentW, contentH;
+        if (_content is not null)
+        {
+            (contentW, contentH) = _content.Measure(contentWidth);
+        }
+        else if (!string.IsNullOrEmpty(_textContent))
+        {
+            // Wrap the text to the content width and count the rows.
+            var lines = WrapText(_textContent, contentWidth);
+            contentW = 0;
+            foreach (var line in lines)
+                contentW = Math.Max(contentW, CharacterWidth.Width(line));
+            contentH = lines.Count;
+        }
+        else
+        {
+            contentW = 0;
+            contentH = 0;
+        }
         return (Math.Min(availableWidth, contentW + 2), contentH + 2); // +2 for borders
     }
 
@@ -153,7 +171,11 @@ public sealed class Pane : IUiComponent
         else if (!string.IsNullOrEmpty(_textContent) && width > 2 && height > 2)
         {
             var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
-            buffer.WriteText(cx, cy, _textContent, ThemeManager.Current.TextStyle);
+            var lines = WrapText(_textContent, cw);
+            for (int i = 0; i < lines.Count && i < ch; i++)
+            {
+                buffer.WriteText(cx, cy + i, lines[i], ThemeManager.Current.TextStyle);
+            }
         }
     }
 
@@ -179,5 +201,40 @@ public sealed class Pane : IUiComponent
         int contentHeight = height - 2;
 
         return (contentX, contentY, contentWidth, contentHeight);
+    }
+
+    private static List<string> WrapText(string text, int width)
+    {
+        var lines = new List<string>();
+        if (string.IsNullOrEmpty(text) || width <= 0) return lines;
+
+        // Split on newlines first.
+        var paragraphs = text.Split('\n');
+        foreach (var paragraph in paragraphs)
+        {
+            if (string.IsNullOrEmpty(paragraph))
+            {
+                lines.Add(string.Empty);
+                continue;
+            }
+
+            // Wrap the paragraph to the given width.
+            var words = paragraph.Split(' ');
+            var current = new System.Text.StringBuilder();
+            foreach (var word in words)
+            {
+                if (current.Length > 0 && CharacterWidth.Width(current.ToString()) + 1 + CharacterWidth.Width(word) > width)
+                {
+                    lines.Add(current.ToString());
+                    current.Clear();
+                }
+                if (current.Length > 0) current.Append(' ');
+                current.Append(word);
+            }
+            if (current.Length > 0)
+                lines.Add(current.ToString());
+        }
+
+        return lines;
     }
 }

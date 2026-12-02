@@ -38,11 +38,12 @@ run() { name=$1; shift; "$@" > "$WORK/$name.log" 2>&1; echo $? > "$WORK/$name.co
 run tests    dotnet test Consolette.slnx -c Release --no-build --nologo &
 run terminal python3 tests/terminal/check_terminal.py &
 run resize   python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
+run print    python3 tests/terminal/print_check.py &
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 wait
 
 red=0
-for name in tests terminal screen resize; do
+for name in tests terminal screen resize print; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

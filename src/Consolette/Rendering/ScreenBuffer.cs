@@ -14,6 +14,8 @@ public sealed class ScreenBuffer
     private Cell[] _cells;
     private int _width;
     private int _height;
+    private int _capacityWidth;   // actual allocated width (>= _width for growable buffers)
+    private int _capacityHeight;  // actual allocated height (>= _height for growable buffers)
     private readonly bool _growable;
 
     internal ScreenBuffer(int width, int height, bool growable = false)
@@ -26,6 +28,8 @@ public sealed class ScreenBuffer
         _growable = growable;
         _width = width;
         _height = height;
+        _capacityWidth = width;
+        _capacityHeight = height;
         _cells = new Cell[width * height];
     }
 
@@ -65,7 +69,7 @@ public sealed class ScreenBuffer
     public Cell ReadCell(int column, int row)
     {
         if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return default;
-        return _cells[row * _width + column];
+        return _cells[row * _capacityWidth + column];
     }
 
     /// <summary>Writes a cell at (column, row). Grows the buffer if needed.</summary>
@@ -82,20 +86,32 @@ public sealed class ScreenBuffer
         }
 
         if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return;
-        _cells[row * _width + column] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
+        _cells[row * _capacityWidth + column] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
     }
 
     private void GrowIfNeeded(int minWidth, int minHeight)
     {
         if (minWidth <= _width && minHeight <= _height) return;
 
-        int newWidth = Math.Max(_width, minWidth);
-        int newHeight = Math.Max(_height, minHeight);
-        var newCells = new Cell[newWidth * newHeight];
-        Array.Copy(_cells, newCells, _cells.Length);
+        // Grow in bigger steps: double the capacity, but keep Width and Height exact.
+        // This avoids slow repeated growth when drawing something large.
+        int newCapWidth = Math.Max(_capacityWidth * 2, minWidth);
+        int newCapHeight = Math.Max(_capacityHeight * 2, minHeight);
+        var newCells = new Cell[newCapWidth * newCapHeight];
+
+        // Copy row by row: when the width changes, a single Array.Copy would land
+        // every row after the first one in the wrong place.
+        for (int row = 0; row < _height; row++)
+        {
+            Array.Copy(_cells, row * _capacityWidth, newCells, row * newCapWidth, _capacityWidth);
+        }
+
         _cells = newCells;
-        _width = newWidth;
-        _height = newHeight;
+        _capacityWidth = newCapWidth;
+        _capacityHeight = newCapHeight;
+        // Width and Height stay exact: the extra capacity is simply unused.
+        _width = Math.Max(_width, minWidth);
+        _height = Math.Max(_height, minHeight);
     }
 
     /// <summary>
@@ -108,7 +124,7 @@ public sealed class ScreenBuffer
         if (width <= 0 || (uint)row >= (uint)_height) return;
         int x0 = Math.Max(0, column);
         int x1 = Math.Min(_width, column + width);
-        int rowOffset = row * _width;
+        int rowOffset = row * _capacityWidth;
         Cell cell = new() { Rune = rune, Style = style, IsContinuation = false };
         for (int x = x0; x < x1; x++)
         {
@@ -132,7 +148,8 @@ public sealed class ScreenBuffer
         bool growable = _growable;
         if (growable)
         {
-            int endCol = column + text.Length;
+            // Use CharacterWidth.Width, not text.Length: wide characters take 2 columns.
+            int endCol = column + CharacterWidth.Width(text);
             int endRow = row + 1;
             GrowIfNeeded(endCol, endRow);
         }
@@ -145,7 +162,7 @@ public sealed class ScreenBuffer
             if (!growable && (uint)row >= (uint)_height) return; // clipped rows are ignored
             int start = Math.Max(0, -column);
             int limit = Math.Min(text.Length, _width - column - start);
-            int idx = row * _width + column + start;
+            int idx = row * _capacityWidth + column + start;  // use capacityWidth for the stride
             for (int i = start; i < limit; i++)
             {
                 _cells[idx++] = new Cell { Rune = new Rune(text[i]), Style = style, IsContinuation = false };

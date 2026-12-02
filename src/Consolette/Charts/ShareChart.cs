@@ -62,15 +62,15 @@ public sealed class ShareChart : IUiComponent
     /// <summary>Measures the size the component wants at the given maximum width.</summary>
     public (int Width, int Height) Measure(int availableWidth)
     {
-        // Each item takes one row, plus a header and a footer.
-        int rows = Math.Max(_items.Count + 2, 1);
+        // Each item takes one row. No header or footer.
+        int rows = Math.Max(_items.Count, 1);
         
         // Measure the width by rendering into a properly-sized buffer.
         var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), rows);
-        Render(buffer, 0, 0, ThemeManager.Current);
+        int used = Render(buffer, 0, 0, ThemeManager.Current);
         
         int width = 0;
-        for (int row = 0; row < rows; row++)
+        for (int row = 0; row < used; row++)
         {
             for (int col = 0; col < buffer.Width; col++)
             {
@@ -80,7 +80,7 @@ public sealed class ShareChart : IUiComponent
                     width = Math.Max(width, col + 1);
             }
         }
-        return (Math.Min(width, availableWidth), rows);
+        return (Math.Min(width, availableWidth), used);
     }
 
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>

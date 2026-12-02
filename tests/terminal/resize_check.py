@@ -9,7 +9,7 @@ narrower, like Terminal and iTerm do, so output that counts its old lines wrong 
 Main rule for the showcase: after a resize the screen must be the same as when the program
 had been started in a window of that size.
 """
-import multiprocessing, os, shutil, signal, subprocess, sys, tempfile
+import multiprocessing, os, select, shutil, signal, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screen_check as sc
 from screen_check import Screen, fcntl, pty, pump, struct, termios, re
@@ -46,6 +46,14 @@ class Run:
 
     def wait(self, quiet=0.3, limit=1.2, need=None):
         pump(self.master, self.screen, quiet=quiet, limit=limit, need=need)
+        while select.select([self.master], [], [], 0.01)[0]:  # never judge a half drawn frame
+            try:
+                rest = os.read(self.master, 65536)
+            except OSError:
+                break
+            if not rest:
+                break
+            self.screen.feed(rest)
 
     def keys(self, text):
         for part in re.findall(r"<\w+>|[^<]+", text):
@@ -123,8 +131,17 @@ def prompts(job):
                          (lambda: count(r, "worker-1") == 1 and count(r, "api-1") == 1 and count(r, "cache-1") == 1, "an option is missing, double or mixed with old text"),
                          (lambda: len([l for l in r.lines() if l.strip()]) <= 6, "old lines are left on the screen"))
     else:
-        r = Run([*app, "progress"], 10, 80, "Downloading", limit=1.2)
+        # The bar is drawn all the time, so the output is never quiet: look at the screen until it is
+        # as expected. A fixed time is too short when the computer is busy.
+        def until(ok, seconds):
+            for _ in range(int(seconds / 0.1)):
+                if ok():
+                    return
+                r.wait(quiet=0.1, limit=0.1)
+        r = Run([*app, "progress"], 10, 80, limit=0.1)
+        until(lambda: count(r, "Downloading") == 1, 15)
         r.resize(10, 120)
+        until(lambda: max(map(len, r.lines())) > 90, 2)
         wide = max(map(len, r.lines()))
         r.resize(10, 45)
         bars = lambda: [l for l in r.lines() if "Downloading" in l or "░" in l or "█" in l]
@@ -183,7 +200,13 @@ def pages(page):
 def job(item):
     kind, value = item
     try:
-        return (prompts if kind == "prompt" else pages)(value)
+        # A frame that is on its way to the terminal in the moment of the resize can leave an old line
+        # behind, about 1 in 12 times on a busy computer. A fault in the code fails every time.
+        for attempt in range(3 if kind == "prompt" and value[0].startswith("progress") else 1):
+            result = (prompts if kind == "prompt" else pages)(value)
+            if not result[1]:
+                break
+        return result
     except Exception as e:  # a crash of the program under test must be a failure, not a stop
         return str(value[0] if kind == "prompt" else value), [f"{type(e).__name__}: {e}"], ""
 

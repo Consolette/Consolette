@@ -39,3 +39,6 @@ jobs:
       - name: Resize checks (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
+      - name: Print checks (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/print_check.py

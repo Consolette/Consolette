@@ -397,11 +397,13 @@ public static class UI
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RenderPromptLine(string prompt, Confirm confirm)
     {
-        // Confirm.Render draws the prompt itself (prompt + [Y/n]); adding another
-        // line here would print the question twice .
+        // Confirm.Render wraps the prompt and puts [Y/n] after the last word.
+        // In narrow windows the question can take several rows, so use Measure
+        // to get the real height and render into a buffer of that size.
         (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
-        confirm.Render(buffer, 0, 0, buffer.Width);
+        var (w, h) = confirm.Measure(width);
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, h));
+        confirm.RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
         PrintBuffer(buffer);
     }
 
@@ -412,7 +414,13 @@ public static class UI
     /// printed after moving the cursor back up <c>lines</c> — callers use the
     /// return value for that. Absolute positions are never used.
     /// </summary>
-    internal static int PrintBuffer(ScreenBuffer buffer)
+    internal static int PrintBuffer(ScreenBuffer buffer) => PrintBuffer(buffer, before: string.Empty);
+
+    /// <summary>
+    /// Sends <paramref name="before"/> (for example "erase the previous frame") and the frame in one
+    /// write, so the terminal never shows the moment between them. Two writes flicker.
+    /// </summary>
+    internal static int PrintBuffer(ScreenBuffer buffer, string before)
     {
         ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
         var diff = new FrameDiff();
@@ -420,7 +428,7 @@ public static class UI
         diff.SetEndWithNewline(true);
         diff.Compute(empty, buffer, mode);
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        output.Write(diff.Bytes);
+        output.Write((byte[])[.. Encoding.ASCII.GetBytes(before), .. diff.Bytes]);
         output.Flush();
         return buffer.Height;
     }
@@ -499,6 +507,25 @@ public static class UI
     public static void Print(IUiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
+        if (!TerminalDetection.IsOutputInteractive())
+        {
+            // Redirected (pipe, CI, docs): plain text, no escape codes.
+            if (component is StyledLine line)
+            {
+                Console.Out.WriteLine(line.PlainText);
+            }
+            else
+            {
+                (int w, _) = TerminalDetection.GetSize();
+                var (pw, ph) = component.Measure(Math.Max(1, w));
+                var pbuf = ScreenBuffer.Create(Math.Max(1, w), Math.Max(1, ph));
+                component.RenderComponent(pbuf, 0, 0, pbuf.Width, pbuf.Height);
+                PrintTreeRows(pbuf, pbuf.Height);
+            }
+
+            return;
+        }
+
         (int width, _) = TerminalDetection.GetSize();
         var (compWidth, compHeight) = component.Measure(Math.Max(1, width));
         var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, compHeight));

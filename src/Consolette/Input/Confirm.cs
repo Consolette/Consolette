@@ -1,6 +1,7 @@
 using Consolette.Rendering;
 using Consolette.Layout;
 using Consolette.Style;
+using Consolette.Text;
 using Consolette.Theming;
 
 namespace Consolette.Input;
@@ -73,6 +74,28 @@ public sealed class Confirm : IFormInput
         {
             _result = DefaultToYes;
         }
+    }
+
+    /// <summary>Measures the size the component wants at the given maximum width.</summary>
+    public (int Width, int Height) Measure(int availableWidth)
+    {
+        string options = DefaultToYes ? "[Y/n]" : "[y/N]";
+        int optionWidth = options.Length + 1;
+        var lines = WrapPrompt(Prompt, Math.Max(1, availableWidth - optionWidth));
+        int width = 0;
+        foreach (var line in lines)
+            width = Math.Max(width, CharacterWidth.Width(line));
+        // The last line may have options appended, so add that width.
+        width = Math.Max(width, Math.Min(availableWidth, width + optionWidth));
+        return (Math.Min(availableWidth, width), lines.Count);
+    }
+
+    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
+    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        Render(buffer, x, y, width);
+        // Return the number of rows used (approximation: the height we were given).
+        return height;
     }
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)

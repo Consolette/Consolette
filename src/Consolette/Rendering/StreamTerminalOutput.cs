@@ -32,8 +32,8 @@ public sealed class StreamTerminalOutput : ITerminalOutput
     /// <summary>Writes an ASCII escape sequence directly to the stream.</summary>
     public void WriteAscii(string sequence)
     {
-        for (int i = 0; i < sequence.Length; i++) _stream.WriteByte((byte)sequence[i]);
-        _bytesWritten += sequence.Length;
+        // One write for the whole sequence: byte by byte the terminal can draw a half sequence.
+        Write(System.Text.Encoding.ASCII.GetBytes(sequence));
     }
 
     public void Flush() => _stream.Flush();

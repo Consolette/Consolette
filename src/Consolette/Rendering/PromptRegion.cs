@@ -20,15 +20,14 @@ internal sealed class PromptRegion
     public void Print(ScreenBuffer frame)
     {
         _width = WindowWidth();
+        string eraseOldFrame = string.Empty;
         if (_printed.Count > 0)
         {
             int rows = _printed.Sum(columns => Math.Max(1, (columns + _width - 1) / _width));
-            using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-            output.WriteAscii($"\x1b[{rows}A\r\x1b[J");
-            output.Flush();
+            eraseOldFrame = $"\x1b[{rows}A\r\x1b[J";
         }
 
-        UI.PrintBuffer(frame);
+        UI.PrintBuffer(frame, before: eraseOldFrame);
         _printed.Clear();
         for (int row = 0; row < frame.Height; row++) _printed.Add(UsedColumns(frame, row));
     }
