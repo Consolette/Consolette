@@ -427,6 +427,7 @@ public static class UI
         var empty = ScreenBuffer.Create(buffer.Width, buffer.Height);
         diff.SetEndWithNewline(true);
         diff.Compute(empty, buffer, mode);
+        if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", buffer.Height)); // only blank rows
         using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
         output.Write((byte[])[.. Encoding.ASCII.GetBytes(before), .. diff.Bytes]);
         output.Flush();

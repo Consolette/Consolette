@@ -122,12 +122,10 @@ public sealed class CatalogPage : ShowcasePage
         {
             RenderExamplePreview(buffer, example, previewX, t, height);
             // Description under the preview.
-            int descRow = 2 + CurrentExampleBuffer(t).Height + 1;
+            int descRow = 2 + CurrentExampleBuffer(t, previewWidth).Height + 1;
             if (descRow < height - 1 && previewWidth > 4)
             {
-                string desc = example.Description;
-                if (desc.Length > previewWidth) desc = desc[..previewWidth];
-                buffer.WriteText(previewX, descRow, desc, t.MutedStyle);
+                UI.Line("").Muted(example.Description).RenderComponent(buffer, previewX, descRow, previewWidth, height - 1 - descRow);
             }
         }
 
@@ -167,7 +165,7 @@ public sealed class CatalogPage : ShowcasePage
 
     private void RenderExamplePreview(ScreenBuffer buffer, Example example, int previewX, UiTheme t, int height)
     {
-        ScreenBuffer exampleBuffer = CurrentExampleBuffer(t);
+        ScreenBuffer exampleBuffer = CurrentExampleBuffer(t, buffer.Width - previewX - 1);
 
         // Clear the preview area first so an old, larger example never leaves
         // cells behind (nothing clears the area otherwise).
@@ -204,15 +202,15 @@ public sealed class CatalogPage : ShowcasePage
     /// animation frame when the example has Frames. The frame index advances
     /// on a wall-clock schedule so it plays at a steady rate.
     /// </summary>
-    private ScreenBuffer CurrentExampleBuffer(UiTheme t)
+    private ScreenBuffer CurrentExampleBuffer(UiTheme t, int width)
     {
         Example example = _examples[_exampleIndex];
         if (example.Frames is null)
-            return example.Render(t);
+            return example.Draw(t, width);
 
         IReadOnlyList<ScreenBuffer> frames = example.Frames(t);
         if (frames.Count == 0)
-            return example.Render(t);
+            return example.Draw(t, width);
 
         long now = _clock.ElapsedMilliseconds;
         return frames[(int)((now / FrameMs) % frames.Count)];

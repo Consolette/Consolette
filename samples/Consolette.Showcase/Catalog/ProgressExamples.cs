@@ -18,7 +18,6 @@ public static class ProgressExamples
         }
     }
 
-    // <example:RenderAnimatedProgress>
     /// <summary>Records the bar at 0%, 25%, 50%, 75% and 100% — the frames a
     /// UI.Progress bar shows as work advances.</summary>
     private static Example RecordedRecording() => new()
@@ -28,6 +27,11 @@ public static class ProgressExamples
         Description = "A UI.Progress bar recorded at 0/25/50/75/100% — press Play.",
         Render = theme => CaptureFrames(theme)[^1],
         Frames = theme => CaptureFrames(theme),
+        Code = """
+            var bar = new ProgressBar().Style(ProgressBarStyles.Bold).WithLabel("Building").WithMax(100);
+            bar.Progress = 64;
+            UI.Print(bar);
+            """,
     };
 
     private static IReadOnlyList<ScreenBuffer> CaptureFrames(UiTheme theme)
@@ -43,8 +47,6 @@ public static class ProgressExamples
         }
         return frames;
     }
-    // </example:RenderAnimatedProgress>
-
     private static List<Example> BuildStyleExamples()
     {
         var examples = new List<Example>();
@@ -58,25 +60,28 @@ public static class ProgressExamples
                 Component = "Progress",
                 Name = name,
                 Description = $"ProgressBarStyles.{name}",
-                Render = theme => RenderWithStyle(style, theme),
+                Build = _ =>
+                {
+                    var bar = new ProgressBar()
+                        .Style(style)
+                        .WithLabel("Deploying")
+                        .WithMax(100);
+                    bar.Progress = 64;
+                    return bar;
+                },
+                Code = $$"""
+                    var bar = new ProgressBar()
+                        .Style(ProgressBarStyles.{{name}})
+                        .WithLabel("Deploying")
+                        .WithMax(100);
+                    bar.Progress = 64;
+                    UI.Print(bar);
+                    """,
             });
         }
         return examples;
     }
 
-    // <example:RenderWithStyle0>
-    private static ScreenBuffer RenderWithStyle(ProgressBarStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(56, 2);
-        var bar = new ProgressBar()
-            .Style(style)
-            .WithLabel("Deploying")
-            .WithMax(100);
-        bar.Progress = 64;
-        bar.Render(buffer, 0, 0, 56);
-        return buffer;
-    }
-    // </example:RenderWithStyle0>
 }
 
 /// <summary>Spinners: one example per preset, each showing a different frame.</summary>
@@ -92,7 +97,6 @@ public static class SpinnerExamples
         }
     }
 
-    // <example:RenderAnimatedSpinner>
     /// <summary>Records every frame of the DotCycle spinner — press Play to
     /// watch it spin. Spinner.ShowFrame(i) makes the frames deterministic.</summary>
     private static Example RecordedSpin() => new()
@@ -102,6 +106,10 @@ public static class SpinnerExamples
         Description = "Every frame of the Dots spinner — press Play.",
         Render = theme => CaptureSpinFrames(theme)[0],
         Frames = theme => CaptureSpinFrames(theme),
+        Code = """
+            var spinner = new Spinner().Style(SpinnerStyles.Dots).WithLabel("Deploying");
+            UI.Print(spinner);
+            """,
     };
 
     private static IReadOnlyList<ScreenBuffer> CaptureSpinFrames(UiTheme theme)
@@ -117,8 +125,6 @@ public static class SpinnerExamples
         }
         return frames;
     }
-    // </example:RenderAnimatedSpinner>
-
     private static List<Example> BuildStyleExamples()
     {
         var examples = new List<Example>();
@@ -132,21 +138,16 @@ public static class SpinnerExamples
                 Component = "Spinner",
                 Name = name,
                 Description = $"SpinnerStyles.{name}",
-                Render = theme => RenderWithStyle(style, theme),
+                Build = _ => new Spinner().Style(style).WithLabel("Working"),
+                Code = $$"""
+                    var spinner = new Spinner().Style(SpinnerStyles.{{name}}).WithLabel("Working");
+                    UI.Print(spinner);
+                    """,
             });
         }
         return examples;
     }
 
-    // <example:RenderWithStyle1>
-    private static ScreenBuffer RenderWithStyle(SpinnerStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(40, 2);
-        var spinner = new Spinner().Style(style).WithLabel("Working");
-        spinner.Render(buffer, 0, 0, 40);
-        return buffer;
-    }
-    // </example:RenderWithStyle1>
 }
 
 /// <summary>Status indicators: one example per preset, with the success level.</summary>
@@ -167,22 +168,19 @@ public static class StatusExamples
                 Component = "Status",
                 Name = name,
                 Description = $"StatusStyles.{name}",
-                Render = theme => RenderWithStyle(style, theme),
+                Build = _ => new StatusIndicator()
+                    .WithStyle(style)
+                    .WithMessage("Deployment complete")
+                    .WithLevel(StatusLevel.Success),
+                Code = $$"""
+                    UI.Print(new StatusIndicator()
+                        .WithStyle(StatusStyles.{{name}})
+                        .WithMessage("Deployment complete")
+                        .WithLevel(StatusLevel.Success));
+                    """,
             });
         }
         return examples;
     }
 
-    // <example:RenderWithStyle2>
-    private static ScreenBuffer RenderWithStyle(StatusStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 2);
-        var status = new StatusIndicator()
-            .WithStyle(style)
-            .WithMessage("Deployment complete")
-            .WithLevel(StatusLevel.Success);
-        status.Render(buffer, 0, 0, 48);
-        return buffer;
-    }
-    // </example:RenderWithStyle2>
 }

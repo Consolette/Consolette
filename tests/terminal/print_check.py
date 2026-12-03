@@ -17,6 +17,7 @@ using Consolette; using Consolette.Layout; using Consolette.Rendering; using Con
 var items = Enumerable.Range(1, 20).Select(i => new Item($"bar{i:00}", i)).ToList();
 BarChart Chart(int n) { var c = new BarChart(); foreach (var x in items.Take(n)) c.Add(x.Name, x.V); return c; }
 StyledLine Line() => UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms");
+string address = "https://example.com/a/very/long/address/that/does/not/fit";
 string text = "The deployment of version 2.4.1 needs about five minutes on every server";
 Console.WriteLine("A");
 switch (args[0])
@@ -36,6 +37,31 @@ switch (args[0])
         int wrong = 0;
         for (int row = 0; row < 31; row++) for (int col = 0; col < 103; col++) if (small.ReadCell(col, row).Rune != full.ReadCell(col, row).Rune) wrong++;
         Console.WriteLine($"{small.Width}x{small.Height} wrong {wrong}"); break;
+    case "growrows":
+        long before = GC.GetTotalAllocatedBytes();
+        var list = ScreenBuffer.Create();
+        for (int i = 0; i < 200; i++) list.WriteText(0, i, $"row {i}", UiStyle.Plain);
+        long megabytes = (GC.GetTotalAllocatedBytes() - before) / 1_000_000;
+        int bad = Enumerable.Range(0, 200).Count(i => list.ReadCell(4, i).Rune.ToString() != i.ToString()[..1]);
+        Console.WriteLine($"{list.Width}x{list.Height} wrong {bad} {(megabytes < 10 ? "ok" : megabytes + " MB")}"); break;
+    case "growprint":
+        var steps = ScreenBuffer.Create();
+        for (int i = 0; i < 5; i++) steps.WriteText(i, i, $"row {i}", UiStyle.Plain);
+        steps.Print(); break;
+    case "growfill":
+        void Paint(ScreenBuffer b) { b.WriteText(0, 0, "x", UiStyle.Plain); b.WriteText(20, 5, "y", UiStyle.Plain); b.WriteText(0, 10, "z", UiStyle.Plain); b.Fill(1, 1, 4, 2, new System.Text.Rune('#'), UiStyle.Plain); b.Fill(6, 1, 4, 2, new System.Text.Rune(0), UiStyle.Plain); }
+        var grown = ScreenBuffer.Create(); Paint(grown);
+        var plain = ScreenBuffer.Create(21, 11); Paint(plain);
+        int different = 0;
+        for (int row = 0; row < 11; row++) for (int col = 0; col < 21; col++) if (grown.ReadCell(col, row).Rune != plain.ReadCell(col, row).Rune) different++;
+        Console.WriteLine($"{grown.Width}x{grown.Height} wrong {different}"); break;
+    case "lineindent": UI.Line("  - ").Accent("build").Print(); break;
+    case "linebreak": UI.Line("one\ntwo ").Accent("three").Print(); break;
+    case "lineempty": UI.Line("").Print(); break;
+    case "panelongword": UI.Print(new Pane { Title = "Link" }.WithContent("See " + address + " for details")); break;
+    case "paneindent": UI.Print(new Pane { Title = "Steps" }.WithContent("Steps:\n  - build\n  - test")); break;
+    case "panetitle": UI.Print(new Pane { Title = "A rather long title for a small pane" }.WithContent("x")); break;
+    case "confirmlong": Console.WriteLine("answer " + UI.Confirm("Open " + address + " now?")); break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }
 Console.WriteLine("B");
@@ -43,6 +69,7 @@ record Item(string Name, double V);
 '''
 SENTENCE = "Connected to db-prod in 23 ms"
 WORDS = "The deployment of version 2.4.1 needs about five minutes on every server".split()
+ADDRESS = "https://example.com/a/very/long/address/that/does/not/fit"
 QUESTION = "Deploy version 2.4.1 of the billing service now? [y/N]"
 
 
@@ -51,6 +78,14 @@ def between(lines):
     start = lines.index("A") + 1 if "A" in lines else 0
     end = lines.index("B") if "B" in lines else len(lines)
     return lines[start:end]
+
+
+def framed(lines, width):
+    return len(lines) > 2 and all(len(l) == width and l[0] in "╭│╰" and l[-1] in "╮│╯" for l in lines)
+
+
+def joined(lines):
+    return "".join(l.strip("│ ") for l in lines)
 
 
 def words(lines):
@@ -74,6 +109,16 @@ CASES = [
     ("UI.Confirm at 20 columns", "confirm", (24, 20), lambda l: words(l).startswith(QUESTION), "the whole question and [y/N] must be visible"),
     ("ScreenBuffer.Create() keeps every cell", "grow", (24, 80), lambda l: l == ["103x31 wrong 0"], "after growing, every cell must be where it was written"),
     ("ScreenBuffer.Create() with wide characters", "growwide", (24, 80), lambda l: l == ["6"], "three characters of width 2 are 6 columns"),
+    ("ScreenBuffer.Create() with 200 rows", "growrows", (24, 80), lambda l: l == ["7x200 wrong 0 ok"], "200 short rows are a few KB, and every row must be there"),
+    ("ScreenBuffer.Create().Print()", "growprint", (24, 80), lambda l: l == [" " * i + f"row {i}" for i in range(5)], "all five rows must be printed"),
+    ("ScreenBuffer.Create() and Fill", "growfill", (24, 80), lambda l: l == ["21x11 wrong 0"], "Fill must hit the same cells as in a buffer with a fixed size"),
+    ("UI.Line keeps the indentation", "lineindent", (24, 80), lambda l: l == ["  - build"], "spaces at the start belong to the text"),
+    ("UI.Line with a line break", "linebreak", (24, 80), lambda l: l == ["one", "two three"], "\\n must start a new line"),
+    ("UI.Line without text", "lineempty", (24, 80), lambda l: l == [""], "one empty line, like Console.WriteLine() and like the pipe"),
+    ("Pane with a word that is too long", "panelongword", (24, 40), lambda l: framed(l, 40) and ADDRESS in joined(l), "the word must be broken, the right border must stay and nothing may be lost"),
+    ("Pane keeps the indentation", "paneindent", (24, 40), lambda l: framed(l, 40) and any(x.startswith("│  - build") for x in l), "spaces at the start of a line belong to the text"),
+    ("Pane with a title that is too long", "panetitle", (24, 24), lambda l: framed(l, 24) and "A rather" in l[0] and "  " not in l[0], "the title must be shortened, the border must stay"),
+    ("UI.Confirm with a word that is too long", "confirmlong", (24, 24), lambda l: ADDRESS in joined(l).replace(" ", "") and "[y/N]" in joined(l), "the word must be broken, nothing may be lost"),
 ]
 
 
@@ -85,9 +130,9 @@ def job(item):
             out = subprocess.run([*app, arg], capture_output=True, text=True, timeout=30).stdout
             lines = between(out.split("\n"))
         else:
-            run = rc.Run([*app, arg], *size, need="now?" if arg == "confirm" else "B", limit=8)
+            run = rc.Run([*app, arg], *size, need="now?" if arg.startswith("confirm") else "B", limit=8)
             lines = between(run.lines())
-            if arg == "confirm":
+            if arg.startswith("confirm"):
                 lines = [l for l in lines if l.strip()]
             run.close()
         return name, None if ok(lines) else why, lines
@@ -102,6 +147,8 @@ def main():
     with open(os.path.join(work, "printcheck.csproj"), "w") as f:
         f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
                 '<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'
+                # A buffer that grows without limit must end with an error, not fill the memory of the computer.
+                '<RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="536870912" />'
                 f'<Reference Include="Consolette"><HintPath>{rc.LIBRARY}</HintPath></Reference></ItemGroup></Project>')
     with open(os.path.join(work, "Program.cs"), "w") as f:
         f.write(PROGRAM)

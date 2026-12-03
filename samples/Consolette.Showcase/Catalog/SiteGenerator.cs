@@ -226,7 +226,7 @@ using (ThemeManager.Use(UiThemes.Lagoon))
                 Consolette.Theming.ThemeManager.Current = theme;
                 try
                 {
-                    buffers = animated ? example.Frames!(theme) : [example.Render(theme)];
+                    buffers = animated ? example.Frames!(theme) : [example.Draw(theme)];
                 }
                 finally
                 {

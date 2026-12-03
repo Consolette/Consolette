@@ -11,8 +11,8 @@ namespace Consolette.Layout;
 public sealed class Pane : IUiComponent
 {
     private string _title = string.Empty;
-    private UiStyle _borderStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Muted);
-    private UiStyle _titleStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true);
+    private UiStyle? _borderStyle; // null: the color of the preset and the theme
+    private UiStyle? _titleStyle;
     private PaneStyle _style = PaneStyles.Rounded;
     private bool _showBorder = true;
     private bool _showTitle = true;
@@ -80,29 +80,15 @@ public sealed class Pane : IUiComponent
             return (availableWidth, 10);
         }
 
-        // With content, measure it and add space for borders and padding.
-        int contentWidth = Math.Max(1, availableWidth - 2); // -2 for borders
-        int contentW, contentH;
-        if (_content is not null)
-        {
-            (contentW, contentH) = _content.Measure(contentWidth);
-        }
-        else if (!string.IsNullOrEmpty(_textContent))
-        {
-            // Wrap the text to the content width and count the rows.
-            var lines = WrapText(_textContent, contentWidth);
-            contentW = 0;
-            foreach (var line in lines)
-                contentW = Math.Max(contentW, CharacterWidth.Width(line));
-            contentH = lines.Count;
-        }
-        else
-        {
-            contentW = 0;
-            contentH = 0;
-        }
-        return (Math.Min(availableWidth, contentW + 2), contentH + 2); // +2 for borders
+        // With content, measure it and add space for the border.
+        int border = ShowBorder ? 2 : 0;
+        int contentWidth = Math.Max(1, availableWidth - border);
+        var (width, height) = _content?.Measure(contentWidth) ?? TextLayout.SizeOf(LayoutText(contentWidth));
+        return (Math.Min(availableWidth, width + border), height + border);
     }
+
+    private List<List<TextSegment>> LayoutText(int width)
+        => TextLayout.Wrap([new TextSegment(_textContent ?? string.Empty, ThemeManager.Current.TextStyle)], width);
 
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
     public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
@@ -113,44 +99,27 @@ public sealed class Pane : IUiComponent
 
     public void Render(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        if (!ShowBorder || width < 2 || height < 1)
-        {
-            return;
-        }
+        if (width < 1 || height < 1) return;
+        if (ShowBorder && width >= 2) RenderBorder(buffer, x, y, width, height);
+
+        var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
+        if (cw < 1 || ch < 1) return;
+        if (_content is not null) _content.RenderComponent(buffer, cx, cy, cw, ch);
+        else if (!string.IsNullOrEmpty(_textContent)) TextLayout.Draw(buffer, cx, cy, LayoutText(cw), ch);
+    }
+
+    private void RenderBorder(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
 
         // Colors come from the active theme so presets follow light/dark themes.
         var theme = ThemeManager.Current;
-        UiStyle borderStyle = _borderStyle.WithForeground(ResolveRole(_style.BorderRole, theme));
-        UiStyle titleStyle = _titleStyle.WithForeground(ResolveRole(_style.TitleRole, theme));
-        if (!_style.TitleNotBold)
-        {
-            titleStyle = titleStyle.WithBold(true);
-        }
+        UiStyle borderStyle = _borderStyle ?? UiStyle.Plain.WithForeground(ResolveRole(_style.BorderRole, theme));
+        UiStyle titleStyle = _titleStyle ?? UiStyle.Plain.WithForeground(ResolveRole(_style.TitleRole, theme)).WithBold(!_style.TitleNotBold);
 
-        // Top border
-        if (ShowTitle && !string.IsNullOrEmpty(Title))
-        {
-            string titleText = " " + Title + " ";
-            int titleWidth = CharacterWidth.Width(titleText);
-            
-            buffer.WriteText(x, y, _style.TopLeft.ToString(), borderStyle);
-            if (titleWidth < width - 2)
-            {
-                buffer.WriteCell(x + 1, y, _style.Horizontal, borderStyle);
-                // Write title in the middle-ish
-                buffer.WriteText(x + 2, y, titleText, titleStyle);
-                int remaining = width - titleWidth - 3;
-                if (remaining > 0)
-                {
-                    buffer.WriteText(x + 2 + titleWidth, y, new string(_style.Horizontal, remaining), borderStyle);
-                }
-            }
-            buffer.WriteText(x + width - 1, y, _style.TopRight.ToString(), borderStyle);
-        }
-        else
-        {
-            buffer.WriteText(x, y, _style.TopLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.TopRight.ToString(), borderStyle);
-        }
+        // Top border: the line first, then the title on it. A title that is too long is shortened.
+        buffer.WriteText(x, y, _style.TopLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.TopRight.ToString(), borderStyle);
+        string title = ShowTitle ? Shorten(Title, width - 5) : string.Empty;
+        if (title.Length > 0) buffer.WriteText(x + 2, y, " " + title + " ", titleStyle);
 
         // Side borders
         for (int row = 1; row < height - 1; row++)
@@ -161,22 +130,14 @@ public sealed class Pane : IUiComponent
 
         // Bottom border
         buffer.WriteText(x, y + height - 1, _style.BottomLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.BottomRight.ToString(), borderStyle);
+    }
 
-        // Render content inside the pane if there is any.
-        if (_content is not null && width > 2 && height > 2)
-        {
-            var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
-            _content.RenderComponent(buffer, cx, cy, cw, ch);
-        }
-        else if (!string.IsNullOrEmpty(_textContent) && width > 2 && height > 2)
-        {
-            var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
-            var lines = WrapText(_textContent, cw);
-            for (int i = 0; i < lines.Count && i < ch; i++)
-            {
-                buffer.WriteText(cx, cy + i, lines[i], ThemeManager.Current.TextStyle);
-            }
-        }
+    private static string Shorten(string text, int width)
+    {
+        if (width < 1) return string.Empty;
+        if (CharacterWidth.Width(text) <= width) return text;
+        while (text.Length > 0 && CharacterWidth.Width(text) > width - 1) text = text[..^1];
+        return text.TrimEnd() + "…";
     }
 
     private static UiColor ResolveRole(PaneColorRole role, UiTheme theme) => role switch
@@ -201,40 +162,5 @@ public sealed class Pane : IUiComponent
         int contentHeight = height - 2;
 
         return (contentX, contentY, contentWidth, contentHeight);
-    }
-
-    private static List<string> WrapText(string text, int width)
-    {
-        var lines = new List<string>();
-        if (string.IsNullOrEmpty(text) || width <= 0) return lines;
-
-        // Split on newlines first.
-        var paragraphs = text.Split('\n');
-        foreach (var paragraph in paragraphs)
-        {
-            if (string.IsNullOrEmpty(paragraph))
-            {
-                lines.Add(string.Empty);
-                continue;
-            }
-
-            // Wrap the paragraph to the given width.
-            var words = paragraph.Split(' ');
-            var current = new System.Text.StringBuilder();
-            foreach (var word in words)
-            {
-                if (current.Length > 0 && CharacterWidth.Width(current.ToString()) + 1 + CharacterWidth.Width(word) > width)
-                {
-                    lines.Add(current.ToString());
-                    current.Clear();
-                }
-                if (current.Length > 0) current.Append(' ');
-                current.Append(word);
-            }
-            if (current.Length > 0)
-                lines.Add(current.ToString());
-        }
-
-        return lines;
     }
 }

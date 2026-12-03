@@ -76,82 +76,18 @@ public sealed class Confirm : IFormInput
         }
     }
 
+    /// <summary>The question and [Y/n] as one text, so the options wrap like the last word and are never cut.</summary>
+    private List<List<TextSegment>> Layout(int width)
+        => TextLayout.Wrap([new TextSegment((Prompt + " ").TrimStart() + (DefaultToYes ? "[Y/n]" : "[y/N]"), _promptStyle)], width);
+
     /// <summary>Measures the size the component wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth)
-    {
-        string options = DefaultToYes ? "[Y/n]" : "[y/N]";
-        int optionWidth = options.Length + 1;
-        var lines = WrapPrompt(Prompt, Math.Max(1, availableWidth - optionWidth));
-        int width = 0;
-        foreach (var line in lines)
-            width = Math.Max(width, CharacterWidth.Width(line));
-        // The last line may have options appended, so add that width.
-        width = Math.Max(width, Math.Min(availableWidth, width + optionWidth));
-        return (Math.Min(availableWidth, width), lines.Count);
-    }
+    public (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(Layout(availableWidth));
 
-    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
+    /// <summary>Renders the component into the buffer at (x, y) and returns the rows used.</summary>
     public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
-    {
-        Render(buffer, x, y, width);
-        // Return the number of rows used (approximation: the height we were given).
-        return height;
-    }
+        => TextLayout.Draw(buffer, x, y, Layout(width), height);
 
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        string options = DefaultToYes ? "[Y/n]" : "[y/N]";
-        int optionWidth = options.Length + 1; // +1 for the space before options
-
-        // Wrap the prompt so it never gets cut, then put [Y/n] after the last word.
-        var lines = WrapPrompt(Prompt, Math.Max(1, width - optionWidth));
-        int row = y;
-        for (int i = 0; i < lines.Count; i++)
-        {
-            string line = lines[i];
-            if (i == lines.Count - 1)
-            {
-                // Last line: append options if they fit, otherwise put them on a new line.
-                int room = line.Length + (line.Length > 0 ? 1 : 0) + options.Length;
-                if (room <= width)
-                {
-                    line = line + (line.Length > 0 ? " " : string.Empty) + options;
-                }
-                else
-                {
-                    buffer.WriteText(x, row++, line, _promptStyle);
-                    line = options;
-                }
-            }
-
-            buffer.WriteText(x, row++, line, _promptStyle);
-        }
-    }
-
-    private static List<string> WrapPrompt(string prompt, int maxWidth)
-    {
-        if (string.IsNullOrEmpty(prompt)) return [string.Empty];
-        if (prompt.Length <= maxWidth) return [prompt];
-
-        var words = prompt.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var lines = new List<string>();
-        var current = new System.Text.StringBuilder();
-
-        foreach (var word in words)
-        {
-            if (current.Length > 0 && current.Length + 1 + word.Length > maxWidth)
-            {
-                lines.Add(current.ToString());
-                current.Clear();
-            }
-
-            if (current.Length > 0) current.Append(' ');
-            current.Append(word);
-        }
-
-        if (current.Length > 0) lines.Add(current.ToString());
-        return lines;
-    }
+    public void Render(ScreenBuffer buffer, int x, int y, int width) => RenderComponent(buffer, x, y, width, int.MaxValue);
 
     /// <summary>
     /// Asks the user and returns the result. The field follows the size of the window. Enter accepts the default.

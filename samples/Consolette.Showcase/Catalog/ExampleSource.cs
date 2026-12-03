@@ -17,6 +17,8 @@ public static class ExampleSource
     /// <summary>Source of one example, or null when the file has no markers for it.</summary>
     public static string? Get(Example example)
     {
+        if (example.Code.Length > 0) return example.Code;
+
         string fileName = SourceFileNameFor(example.Component);
         string? source = ReadResource(fileName);
         if (source is null) return null;

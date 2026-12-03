@@ -8,7 +8,8 @@ A snippet passes when
   1. it is code a user would write: no ScreenBuffer rendering, no private method, no marker;
   2. it compiles exactly as shown;
   3. it prints something, and not just a type name such as "Consolette.Table";
-  4. no other example on the same page shows the same code.
+  4. no other example on the same page shows the same code;
+  5. it prints the same words as the picture above it, so the picture is what a reader gets.
 
 README.md and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
@@ -33,24 +34,35 @@ def text(fragment):
 
 
 def collect():
-    """Yields (page, name, code, stands_alone)."""
+    """Yields (page, name, code, stands_alone, pictures)."""
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
     for i, code in enumerate(re.findall(r"```csharp\n(.*?)```", readme, re.S), 1):
-        yield "README.md", f"block {i}", code, True
+        yield "README.md", f"block {i}", code, True, []
     for path in sorted(glob.glob(os.path.join(SITE, "*.html"))):
         page, source = os.path.basename(path), open(path, encoding="utf-8").read()
         if page == "getting-started.html":
             blocks = [text(b) for b in re.findall(r"<pre[^>]*>(.*?)</pre>", source, re.S)]
             for i, code in enumerate((b for b in blocks if not b.lstrip().startswith(("dotnet ", "git ", "cd "))), 1):
-                yield page, f"block {i}", code, True
+                yield page, f"block {i}", code, True, []
             continue
         for part in re.split(r'(?=<div class="example")', source)[1:]:
             name = re.search(r'<span class="name">(.*?)</span>', part, re.S)
             code = re.search(r'<details class="code".*?<pre[^>]*>(.*?)</pre>', part, re.S)
+            pictures = pictures_of(part)
             if code:
-                yield page, text(name.group(1)) if name else "?", text(code.group(1)), False
+                yield page, text(name.group(1)) if name else "?", text(code.group(1)), False, pictures
             elif page != "gallery.html":
-                yield page, text(name.group(1)) if name else "?", "", False
+                yield page, text(name.group(1)) if name else "?", "", False, pictures
+
+
+def pictures_of(part):
+    """The text of every frame of the example, in the first theme that is shown."""
+    found = re.findall(r'<div class="theme-combo" data-theme="([^"]*)"[^>]*>\s*<pre class="term"[^>]*>(.*?)</pre>', part, re.S)
+    return [text(body) for theme, body in found if theme == found[0][0]]
+
+
+def words(shown):
+    return set(re.findall(r"\w[\w.:/@%-]*\w|\w", shown))
 
 
 def split_types(lines):
@@ -95,7 +107,7 @@ def main():
         shutil.copy(SAMPLE, work)
 
     calls, compiled = [], []
-    for k, (page, name, code, alone) in enumerate(snippets):
+    for k, (page, name, code, alone, _) in enumerate(snippets):
         if not code.strip():
             fail(k, "no code")
             continue
@@ -168,6 +180,13 @@ def main():
             fail(k, "prints nothing")
         elif re.search(r"^\s*(Consolette|System)(\.\w+)+\s*$", body, re.M):
             fail(k, f"prints a type name instead of a result: {body.strip()[:60]}")
+        elif snippets[k][4]:
+            pictures = [words(p) for p in snippets[k][4]]
+            printed, least = words(body), set.intersection(*pictures)
+            missing, extra = sorted(least - printed), sorted(printed - set.union(*pictures))
+            if missing or extra:
+                fail(k, "the picture shows something else: " + "; ".join(
+                    f"{what} {', '.join(found[:5])}" for what, found in (("not printed:", missing), ("not in the picture:", extra)) if found))
 
     for _, line in sorted(failures):
         print("[FAIL]", line)

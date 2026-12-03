@@ -18,7 +18,25 @@ public static class TableExamples
     public static IReadOnlyList<Example> All { get; } =
     [
         .. BuildStyleExamples(),
-        new() { Component = "Table", Name = "Titled table", Description = "Table.Title adds a caption above the frame.", Render = RenderTitled },
+        new()
+        {
+            Component = "Table",
+            Name = "Titled table",
+            Description = "Table.Title adds a caption above the frame.",
+            Build = _ => new Table(Headers)
+                .AddRows(Rows)
+                .WithStyle(TableStyles.Rounded)
+                .Title("Fleet status"),
+            Code = """
+                var table = new Table(["Service", "Region", "CPU"])
+                    .AddRows([
+                        ["api-1", "London", "41.5"],
+                        ["worker-1", "Durham", "12.0"],
+                        ["cache-1", "Leeds", "63.2"]
+                    ]);
+                UI.Print(table.WithStyle(TableStyles.Rounded).WithTitle("Fleet status"));
+                """,
+        },
     ];
 
     private static List<Example> BuildStyleExamples()
@@ -36,34 +54,21 @@ public static class TableExamples
                 Component = "Table",
                 Name = name,
                 Description = $"TableStyles.{name}",
-                Render = theme => RenderWithStyle(style, theme),
+                Build = _ => new Table(Headers)
+                    .AddRows(Rows)
+                    .WithStyle(style),
+                Code = $$"""
+                    var table = new Table(["Service", "Region", "CPU"])
+                        .AddRows([
+                            ["api-1", "London", "41.5"],
+                            ["worker-1", "Durham", "12.0"],
+                            ["cache-1", "Leeds", "63.2"]
+                        ]);
+                    UI.Print(table.WithStyle(TableStyles.{{name}}));
+                    """,
             });
         }
         return examples;
     }
 
-    // <example:RenderWithStyle>
-    private static ScreenBuffer RenderWithStyle(TableStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(64, 12);
-        var table = new Table(Headers)
-            .AddRows(Rows)
-            .WithStyle(style);
-        table.Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-
-    // <example:Titled>
-    private static ScreenBuffer RenderTitled(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(64, 12);
-        var table = new Table(Headers)
-            .AddRows(Rows)
-            .WithStyle(TableStyles.Rounded)
-            .Title("Fleet status");
-        table.Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-    // </example:RenderWithStyle>
-    // </example:Titled>
 }

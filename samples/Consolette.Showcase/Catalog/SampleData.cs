@@ -1,0 +1,14 @@
+namespace Consolette.Showcase.Catalog;
+
+public sealed record Server(string Name, string Region, double Cpu, bool Online);
+public sealed record Folder(string Name, Folder[] Children);
+
+public static class SampleData
+{
+    public static readonly Server[] servers =
+    [
+        new("api-1", "London", 41.5, true), new("api-2", "London", 93.1, true), new("worker-1", "Durham", 12.0, true),
+        new("worker-2", "Durham", 0, false), new("cache-1", "Leeds", 63.2, true), new("db-1", "Bolton", 78.4, true),
+    ];
+    public static readonly Folder root = new("app", [new("src", [new("Program.cs", [])]), new("tests", [])]);
+}

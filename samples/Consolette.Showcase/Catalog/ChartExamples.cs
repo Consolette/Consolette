@@ -17,8 +17,42 @@ public static class ChartExamples
     public static IReadOnlyList<Example> All { get; } =
     [
         .. BuildBarStyleExamples(),
-        new() { Component = "Charts", Name = "Share chart", NameMarker = "Share", Description = "ShareChart shows proportions of a whole.", Render = RenderShare },
-        new() { Component = "Charts", Name = "From<T> binding", NameMarker = "From", Description = "BarChart.From builds a chart from objects and a property selector.", Render = RenderFrom },
+        new()
+        {
+            Component = "Charts",
+            Name = "Share chart",
+            NameMarker = "Share",
+            Description = "ShareChart shows proportions of a whole.",
+            Build = _ => new ShareChart()
+                .Add("Static", 42)
+                .Add("Dynamic", 33)
+                .Add("Media", 25),
+            Code = """
+                var chart = new ShareChart()
+                    .Add("Static", 42)
+                    .Add("Dynamic", 33)
+                    .Add("Media", 25);
+                UI.Print(chart);
+                """,
+        },
+        new()
+        {
+            Component = "Charts",
+            Name = "From<T> binding",
+            NameMarker = "From",
+            Description = "BarChart.From builds a chart from objects and a property selector.",
+            Build = _ => BarChart
+                .From(Loads, s => s.Name, s => s.Cpu)
+                .Style(BarChartStyles.ByValue)
+                .Build(),
+            Code = """
+                var chart = BarChart
+                    .From(Loads, s => s.Name, s => s.Cpu)
+                    .Style(BarChartStyles.ByValue)
+                    .Build();
+                UI.Print(chart);
+                """,
+        },
     ];
 
     private static List<Example> BuildBarStyleExamples()
@@ -34,7 +68,20 @@ public static class ChartExamples
                 Component = "Charts",
                 Name = name,
                 Description = $"BarChartStyles.{name}",
-                Render = theme => RenderBarWithStyle(style, theme),
+                Build = _ => new BarChart()
+                    .Add("api", 82)
+                    .Add("worker", 45)
+                    .Add("cache", 67)
+                    .Add("db", 91)
+                    .WithStyle(style),
+                Code = $$"""
+                    var chart = new BarChart()
+                        .Add("api", 82)
+                        .Add("worker", 45)
+                        .Add("cache", 67)
+                        .Add("db", 91);
+                    UI.Print(chart.WithStyle(BarChartStyles.{{name}}));
+                    """,
             });
         }
         return examples;
@@ -51,40 +98,4 @@ public static class ChartExamples
         return chart;
     }
 
-    // <example:RenderBarWithStyle>
-    private static ScreenBuffer RenderBarWithStyle(BarChartStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(60, 24);
-        SampleChart(style).Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-
-    // </example:RenderBarWithStyle>
-    // <example:RenderShareOrFrom>
-    // <example:Share>
-    private static ScreenBuffer RenderShare(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(60, 12);
-        var chart = new ShareChart()
-            .Add("Static", 42)
-            .Add("Dynamic", 33)
-            .Add("Media", 25);
-        chart.Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-    // </example:Share>
-
-    // <example:From>
-    private static ScreenBuffer RenderFrom(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(60, 12);
-        BarChart chart = BarChart
-            .From(Loads, s => s.Name, s => s.Cpu)
-            .Style(BarChartStyles.ByValue)
-            .Build();
-        chart.Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-    // </example:From>
-    // </example:RenderShareOrFrom>
 }

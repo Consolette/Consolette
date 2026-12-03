@@ -97,7 +97,7 @@ public sealed class FrameDiff
     private void ComputeCells(ScreenBuffer previous, ScreenBuffer current, ColorMode mode)
     {
         int width = current.Width;
-        int compared = Math.Min(previous.Cells.Length, current.Cells.Length);
+        int compared = current.Width * current.Height; // a growing buffer has a longer array
         Cell[] oldCells = previous.Cells;
         Cell[] newCells = current.Cells;
 

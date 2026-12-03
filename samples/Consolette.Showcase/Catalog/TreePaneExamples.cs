@@ -25,10 +25,25 @@ public static class TreeExamples
                 Name = name,
                 NameMarker = "RenderWithStyle",
                 Description = $"TreeStyles.{name}",
-                Render = theme => RenderWithStyle(style, theme),
+                Build = _ => Sample().Style(style),
+                Code = $$"""
+                    var tree = new Tree();
+                    tree.Add("src").Add("Button.cs");
+                    tree.Add("docs").Add("README.md");
+
+                    UI.Print(tree.Style(TreeStyles.{{name}}));
+                    """,
             });
         }
         return examples;
+    }
+
+    private static Tree Sample()
+    {
+        var tree = new Tree();
+        tree.Add("src").Add("Button.cs");
+        tree.Add("docs").Add("README.md");
+        return tree;
     }
 
     // <example:RenderWithStyle>
@@ -55,7 +70,18 @@ public static class PaneExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new() { Component = "Pane", Name = "Titled pane", Description = "Pane.WithTitle draws a titled border around content.", Render = RenderTitled },
+        new()
+        {
+            Component = "Pane",
+            Name = "Titled pane",
+            Description = "A title in the border and two lines of text.",
+            Build = _ => new Pane { Title = "Logs" }
+                .WithContent("request completed\n200 GET /health"),
+            Code = """
+                UI.Print(new Pane { Title = "Logs" }
+                    .WithContent("request completed\n200 GET /health"));
+                """,
+        },
         new() { Component = "Pane", Name = "Plain border", Description = "A pane without a title.", Render = RenderPlain },
         new() { Component = "Pane", Name = "Styled title", Description = "Pane.WithTitleStyle colors the title (error tone here).", Render = RenderStyledTitle },
         new() { Component = "Pane", Name = "No border", Description = "Pane.WithBorder(false) keeps the layout without drawing lines.", Render = RenderNoBorder },
@@ -139,11 +165,68 @@ public static class TabBarExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new() { Component = "TabBar", Name = "Tabs", Description = "TabBar shows selectable tabs; arrows move the selection.", Render = RenderTabs },
-        new() { Component = "TabBar", Name = "Selected tab", Description = "A selected tab rendered with the selected style.", Render = RenderSelected },
-        new() { Component = "TabBar", Name = "Borderless tabs", Description = "Many tabs in a compact strip without a border.", Render = RenderMany },
-        new() { Component = "TabBar", Name = "Styled selection", Description = "Custom selected style (accent background).", Render = RenderStyledSelection },
-        new() { Component = "TabBar", Name = "Muted border", Description = "TabBar.WithBorderStyle tones the strip border down.", Render = RenderMutedBorder },
+        new()
+        {
+            Component = "TabBar",
+            Name = "Tabs",
+            Description = "TabBar shows selectable tabs; arrows move the selection.",
+            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]),
+            Code = """
+                UI.Print(new TabBar().WithTabs(["Overview", "Logs", "Settings"]));
+                """,
+        },
+        new()
+        {
+            Component = "TabBar",
+            Name = "Selected tab",
+            Description = "A selected tab rendered with the selected style.",
+            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1),
+            Code = """
+                UI.Print(new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1));
+                """,
+        },
+        new()
+        {
+            Component = "TabBar",
+            Name = "Borderless tabs",
+            Description = "Many tabs in a compact strip without a border.",
+            Build = _ => new TabBar().WithTabs(["File", "Edit", "View", "Run", "Terminal", "Help"]),
+            Code = """
+                UI.Print(new TabBar().WithTabs(["File", "Edit", "View", "Run", "Terminal", "Help"]));
+                """,
+        },
+        new()
+        {
+            Component = "TabBar",
+            Name = "Styled selection",
+            Description = "Custom selected style (accent background).",
+            Build = theme => new TabBar()
+                .WithTabs(["Dev", "Staging", "Prod"])
+                .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.Ansi16(15)).WithBackground(theme.Accent).WithBold())
+                .Select(2),
+            Code = """
+                UI.Print(new TabBar()
+                    .WithTabs(["Dev", "Staging", "Prod"])
+                    .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.BrightWhite).WithBackground(UiColor.Blue).WithBold())
+                    .Select(2));
+                """,
+        },
+        new()
+        {
+            Component = "TabBar",
+            Name = "Muted border",
+            Description = "TabBar.WithBorderStyle tones the strip border down.",
+            Build = theme => new TabBar()
+                .WithTabs(["Info", "Warn"])
+                .WithBorderStyle(UiStyle.Plain.WithForeground(theme.Muted).WithDim())
+                .Select(0),
+            Code = """
+                UI.Print(new TabBar()
+                    .WithTabs(["Info", "Warn"])
+                    .WithBorderStyle(UiStyle.Plain.WithForeground(UiColor.Gray).WithDim())
+                    .Select(0));
+                """,
+        },
     ];
 
     // <example:RenderTabs>
@@ -217,11 +300,14 @@ public static class ThemeExamples
             Name = t.Name,
             Description = $"The {t.Name} theme.",
             Render = theme => RenderSwatch(t.Theme),
+            Code = $$"""
+                ThemeManager.Use(ThemeNames.{{t.Name}});
+                UI.Print(new Pane { Title = "{{t.Name}} theme" }
+                    .WithContent("This is how the {{t.Name}} theme looks."));
+                """,
         }),
     ];
 
-    // <example:RenderSwatch>
-    // <example:Swatch>
     private static ScreenBuffer RenderSwatch(UiTheme theme)
     {
         var buffer = ScreenBuffer.Create(48, 5);
@@ -232,6 +318,4 @@ public static class ThemeExamples
         buffer.WriteText(0, 4, "Text", UiStyle.Plain.WithForeground(theme.Text));
         return buffer;
     }
-    // </example:Swatch>
-    // </example:RenderSwatch>
 }

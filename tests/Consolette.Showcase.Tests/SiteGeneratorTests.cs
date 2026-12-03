@@ -48,7 +48,7 @@ public class SiteGeneratorTests : IDisposable
     {
         foreach (var example in Consolette.Showcase.Catalog.Catalog.All)
         {
-            var buffer = example.Render(Consolette.Theming.UiThemes.Aurora);
+            var buffer = example.Draw(Consolette.Theming.UiThemes.Aurora);
             Assert.True(buffer.Width > 0 && buffer.Height > 0, $"{example.Component}/{example.Name} renders nothing");
             // at least one non-empty cell
             bool any = false;
