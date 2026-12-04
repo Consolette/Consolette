@@ -7,14 +7,73 @@ Consolette is a fast, beautiful console UI library for C# with native bindings f
 ```csharp
 using Consolette;
 
-var table = new Table()
-    .AddColumn("Service")
-    .AddColumn("Status");
+// A table with headers and rows
+var table = new Table("Service", "Status")
+    .AddRow(["api", "✓ running"])
+    .AddRow(["worker", "✗ stopped"]);
+UI.Print(table);
 
-table.AddRow("api", "✓ running");
-table.AddRow("worker", "✗ stopped");
+// A progress bar
+var bar = new ProgressBar().WithLabel("Deploying").WithMax(100);
+bar.Progress = 64;
+UI.Print(bar);
 
-Console.WriteLine(table.ToString());
+// A chart
+var chart = new BarChart()
+    .Add("api", 82)
+    .Add("worker", 45);
+UI.Print(chart);
+```
+
+## Examples
+
+### Titled pane
+
+```csharp
+UI.Print(new Pane { Title = "Logs" }
+    .WithContent("request completed
+200 GET /health"));
+```
+
+### Table with styling
+
+```csharp
+var table = new Table(["Service", "Region", "CPU"])
+    .AddRows([
+        ["api-1", "London", "41.5"],
+        ["worker-1", "Durham", "12.0"]
+    ]);
+UI.Print(table.WithStyle(TableStyles.Rounded));
+```
+
+### Bar chart
+
+```csharp
+var chart = new BarChart()
+    .Add("api", 82)
+    .Add("worker", 45)
+    .Add("cache", 67);
+UI.Print(chart.WithStyle(BarChartStyles.ByValue));
+```
+
+### Progress bar
+
+```csharp
+var bar = new ProgressBar()
+    .Style(ProgressBarStyles.Bold)
+    .WithLabel("Deploying")
+    .WithMax(100);
+bar.Progress = 64;
+UI.Print(bar);
+```
+
+### Tree
+
+```csharp
+var tree = new Tree();
+tree.Add("src").Add("Button.cs");
+tree.Add("docs").Add("README.md");
+UI.Print(tree.Style(TreeStyles.Rounded));
 ```
 
 ## Features

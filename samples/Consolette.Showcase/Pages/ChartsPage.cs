@@ -20,10 +20,10 @@ public sealed class ChartsPage : ShowcasePage
             // Bar chart section
             scratch.WriteText(2, row++, Title, theme.HeadingStyle);
             row++;
-            scratch.WriteText(2, row++, Description, theme.MutedStyle);
+            UI.Line("").Muted(Description).RenderComponent(scratch, 2, row++, scratch.Width - 2, 1);
 
             scratch.WriteText(2, row++, "bar chart", theme.AccentStyle.WithBold());
-            scratch.WriteText(2, row++, "Horizontal bars scaled to the maximum value. Use for comparing quantities.", theme.MutedStyle);
+            UI.Line("").Muted("Horizontal bars scaled to the maximum value. Use for comparing quantities.").RenderComponent(scratch, 2, row++, scratch.Width - 2, 1);
 
             var barChart = new BarChart()
                 .Add("Chrome", 68.5, theme.Accent)
@@ -38,7 +38,7 @@ public sealed class ChartsPage : ShowcasePage
 
             // Share chart section
             scratch.WriteText(2, row++, "share of total", theme.AccentStyle.WithBold());
-            scratch.WriteText(2, row++, "Each bar shows its proportion of the total. Use for breakdowns and distributions.", theme.MutedStyle);
+            UI.Line("").Muted("Each bar shows its proportion of the total. Use for breakdowns and distributions.").RenderComponent(scratch, 2, row++, scratch.Width - 2, 1);
 
             var shareChart = new ShareChart()
                 .Add("Storage", 450, theme.Accent)
@@ -52,7 +52,7 @@ public sealed class ChartsPage : ShowcasePage
 
             // Code section
             scratch.WriteText(2, row++, "code", theme.AccentStyle.WithBold());
-            scratch.WriteText(2, row++, "Create a chart, add data, and render it into a buffer.", theme.MutedStyle);
+            UI.Line("").Muted("Create a chart, add data, and render it into a buffer.").RenderComponent(scratch, 2, row++, scratch.Width - 2, 1);
 
             string code = """
                 var chart = new BarChart()

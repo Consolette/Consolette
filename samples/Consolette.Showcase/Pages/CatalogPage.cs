@@ -22,6 +22,7 @@ public sealed class CatalogPage : ShowcasePage
     private int _themeIndex;
     private bool _showCode;
     private int _listScroll;
+    private int _codeScroll;
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
     public CatalogPage(string component)
@@ -52,6 +53,7 @@ public sealed class CatalogPage : ShowcasePage
     private void SelectExample(int index)
     {
         _exampleIndex = index;
+        _codeScroll = 0;
     }
 
     /// <summary>Cycles to the next theme.</summary>
@@ -75,10 +77,12 @@ public sealed class CatalogPage : ShowcasePage
         {
             case ConsoleKey.LeftArrow:
             case ConsoleKey.UpArrow:
+                if (_showCode) { ScrollCode(-1); break; }
                 PrevExample();
                 break;
             case ConsoleKey.RightArrow:
             case ConsoleKey.DownArrow:
+                if (_showCode) { ScrollCode(1); break; }
                 NextExample();
                 break;
             case ConsoleKey.T:
@@ -88,6 +92,12 @@ public sealed class CatalogPage : ShowcasePage
                 ToggleCode();
                 break;
         }
+    }
+
+    /// <summary>Scrolls the code view by <paramref name="delta"/> lines.</summary>
+    private void ScrollCode(int delta)
+    {
+        _codeScroll = Math.Max(0, _codeScroll + delta);
     }
 
     public override void Render(ScreenBuffer buffer, PageInput input)
@@ -217,37 +227,99 @@ public sealed class CatalogPage : ShowcasePage
     }
 
     /// <summary>
-    /// The source of the example, wrapped to the code area width and clipped to
-    /// its height. Marker lines are already removed by <see cref="ExampleSource"/>.
+    /// The source of the example: the Code string when set, otherwise the old
+    /// source marker. Lines are kept whole (no cut in the middle of a word) and
+    /// the code scrolls with the arrow keys when it is taller than the area.
     /// </summary>
-    private static void RenderCode(ScreenBuffer buffer, Example example, int x, int y, int width, int height, UiTheme t)
+    private void RenderCode(ScreenBuffer buffer, Example example, int x, int y, int width, int height, UiTheme t)
     {
-        string? code = ExampleSource.Get(example);
-        if (code is null)
+        string? code = example.Code.Length > 0 ? example.Code : ExampleSource.Get(example);
+        if (string.IsNullOrEmpty(code))
         {
             buffer.WriteText(x, y, "(no source marker)", t.MutedStyle.WithDim());
             return;
         }
 
-        int row = y;
-        foreach (string raw in code.Split('\n'))
+        string[] lines = code.Replace("\r\n", "\n").Split('\n');
+        int visible = Math.Max(1, height - 1);
+        if (_codeScroll > lines.Length - visible) _codeScroll = Math.Max(0, lines.Length - visible);
+
+        for (int row = 0; row < visible; row++)
         {
-            if (row >= y + height) break;
-            string line = raw.TrimEnd();
-            if (line.Length == 0)
+            int lineIndex = _codeScroll + row;
+            if (lineIndex >= lines.Length) break;
+            DrawCodeLine(buffer, x, y + row, lines[lineIndex], width, t);
+        }
+
+        // Hint that the code scrolls when it is taller than the area.
+        if (lines.Length > visible)
+        {
+            string hint = $"↑/↓ scroll {_codeScroll + 1}-{Math.Min(lines.Length, _codeScroll + visible)}/{lines.Length}";
+            if (hint.Length <= width) buffer.WriteText(x, y + visible, hint, t.MutedStyle.WithDim());
+        }
+    }
+
+    /// <summary>
+    /// Writes one line of code with simple colors: strings in green, comments in
+    /// gray, keywords in the accent color. A line longer than the area is
+    /// shortened, never cut in the middle of a word.
+    /// </summary>
+    private static void DrawCodeLine(ScreenBuffer buffer, int x, int y, string line, int width, UiTheme t)
+    {
+        if (line.Length == 0) return;
+
+        int col = x;
+        int i = 0;
+        while (i < line.Length && col < x + width)
+        {
+            // Comments: the rest of the line in gray.
+            if (i + 1 < line.Length && line[i] == '/' && line[i + 1] == '/')
             {
-                row++;
+                WriteClipped(buffer, ref col, y, line[i..], x + width, t.MutedStyle.WithDim());
+                break;
+            }
+
+            // Strings: from a quote to the next quote, in green.
+            if (line[i] == '"')
+            {
+                int end = line.IndexOf('"', i + 1);
+                int length = end < 0 ? line.Length - i : end + 1 - i;
+                WriteClipped(buffer, ref col, y, line.Substring(i, length), x + width, UiStyle.Plain.WithForeground(t.Success));
+                i += length;
                 continue;
             }
 
-            // Long lines wrap inside the code area instead of being cut off.
-            while (line.Length > 0 && row < y + height)
+            // Keywords: identifiers that match a C# keyword, in the accent color.
+            if (char.IsLetter(line[i]))
             {
-                int take = Math.Min(width, line.Length);
-                buffer.WriteText(x, row, line[..take], t.TextStyle);
-                row++;
-                line = line[take..];
+                int start = i;
+                while (i < line.Length && (char.IsLetterOrDigit(line[i]) || line[i] == '_')) i++;
+                string word = line[start..i];
+                UiStyle style = Keywords.Contains(word) ? t.AccentStyle.WithBold() : t.TextStyle;
+                WriteClipped(buffer, ref col, y, word, x + width, style);
+                continue;
             }
+
+            WriteClipped(buffer, ref col, y, line[i].ToString(), x + width, t.TextStyle);
+            i++;
         }
+    }
+
+    private static readonly HashSet<string> Keywords = new()
+    {
+        "var", "new", "return", "public", "private", "static", "class", "using", "namespace",
+        "if", "else", "for", "foreach", "while", "do", "switch", "case", "break", "continue",
+        "null", "true", "false", "this", "base", "async", "await", "task", "string", "int",
+        "bool", "double", "float", "decimal", "void", "try", "catch", "finally", "throw",
+    };
+
+    /// <summary>Writes text at <paramref name="col"/>, never past <paramref name="limit"/>, and advances <paramref name="col"/>.</summary>
+    private static void WriteClipped(ScreenBuffer buffer, ref int col, int y, string text, int limit, UiStyle style)
+    {
+        int space = limit - col;
+        if (space <= 0) return;
+        if (text.Length > space) text = text[..space];
+        buffer.WriteText(col, y, text, style);
+        col += text.Length;
     }
 }
