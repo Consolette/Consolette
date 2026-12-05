@@ -15,8 +15,8 @@ public sealed record SpinnerStyle
     /// <summary>Bold spinner glyph.</summary>
     public bool Bold { get; init; }
 
-    /// <summary>Accent color for the spinner glyph.</summary>
-    public bool Accent { get; init; }
+    /// <summary>Accent color for the spinner glyph (default), or the color of the text.</summary>
+    public bool Accent { get; init; } = true;
 
     /// <summary>Muted color for the label.</summary>
     public bool MutedLabel { get; init; }
@@ -24,8 +24,6 @@ public sealed record SpinnerStyle
     /// <summary>Explicit glyph color; overrides <see cref="Accent"/>. Null = theme.</summary>
     public UiColor? Color { get; init; }
 
-    /// <summary>The built-in default, for <c>with</c>-based customization.</summary>
-    internal static SpinnerStyle Default { get; } = new();
 }
 
 /// <summary>
@@ -35,13 +33,15 @@ public sealed record SpinnerStyle
 /// </summary>
 public static class SpinnerStyles
 {
-    /// <summary>The default look: braille dots, accent color.</summary>
+    internal static string[] DefaultFrames { get; } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+    /// <summary>A few dots go around. The default.</summary>
     public static SpinnerStyle Default { get; } = new();
 
-    /// <summary>Braille dots (the default frame set), plain.</summary>
+    /// <summary>A gap goes around in a block of dots.</summary>
     public static SpinnerStyle Dots { get; } = new()
     {
-        Frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+        Frames = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"],
     };
 
     /// <summary>Bold braille dots.</summary>
@@ -57,10 +57,10 @@ public static class SpinnerStyles
         Frames = ["|", "/", "-", "\\"],
     };
 
-    /// <summary>ASCII-only line spinner with arrow bounce.</summary>
+    /// <summary>A sign goes from left to right and back. ASCII characters only.</summary>
     public static SpinnerStyle Ascii { get; } = new()
     {
-        Frames = ["/", "-", "\\", "|"],
+        Frames = ["[=   ]", "[ =  ]", "[  = ]", "[   =]", "[  = ]", "[ =  ]"],
     };
 
     /// <summary>Arrow cycle.</summary>
@@ -144,7 +144,7 @@ public static class SpinnerStyles
     /// <summary>Blinking box.</summary>
     public static SpinnerStyle Blink { get; } = new()
     {
-        Frames = ["▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰", "▰"],
+        Frames = ["▰", "▰", "▰", "▱", "▱", "▱"],
     };
 
     /// <summary>Two-frame simple (plain terminals).</summary>

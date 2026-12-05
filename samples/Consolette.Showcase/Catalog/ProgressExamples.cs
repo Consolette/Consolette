@@ -82,7 +82,7 @@ public static class StatusExamples
         .. Presets.Of<StatusStyle>(typeof(StatusStyles)).Select(p => new Example
         {
             Component = "Status", Name = p.Name,
-            Description = $"StatusStyles.{p.Name}, at all four levels.",
+            Description = $"StatusStyles.{p.Name}",
             Build = _ => new Stack(
                 Status(p.Style, "Deployed", StatusLevel.Success),
                 Status(p.Style, "Traffic moves to the new version", StatusLevel.Info),

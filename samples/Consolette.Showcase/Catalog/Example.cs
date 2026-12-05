@@ -66,6 +66,13 @@ public static class Catalog
         .. PaneExamples.All,
         .. TabBarExamples.All,
         .. LayoutExamples.All,
+        .. ColumnsExamples.All,
+        .. RuleExamples.All,
+        .. CalloutExamples.All,
+        .. BadgeExamples.All,
+        .. KeyValueListExamples.All,
+        .. StatCardExamples.All,
+        .. SparklineExamples.All,
         .. ThemeExamples.All,
         .. RecipeExamples.All,
     ];
@@ -80,6 +87,16 @@ public static class Catalog
 /// <summary>One example per preset of a component: the names come from the library, so the list is always complete.</summary>
 public static class Presets
 {
+    /// <summary>One example for every preset. In <paramref name="code"/> the word STYLE stands for the preset.</summary>
+    public static IEnumerable<Example> Examples<TStyle>(string component, Type presets, Func<TStyle, IUiComponent> build, string code) =>
+        Of<TStyle>(presets).Select(p => new Example
+        {
+            Component = component, Name = p.Name,
+            Description = $"{presets.Name}.{p.Name}",
+            Build = _ => build(p.Style),
+            Code = code.Replace("STYLE", $"{presets.Name}.{p.Name}", StringComparison.Ordinal),
+        });
+
     public static IEnumerable<(string Name, TStyle Style)> Of<TStyle>(Type presets) =>
         presets.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(p => p.PropertyType == typeof(TStyle))

@@ -34,8 +34,8 @@ public sealed record ProgressBarStyle
     /// <summary>Explicit empty-track color; null = theme muted.</summary>
     public UiColor? EmptyColor { get; init; }
 
-    /// <summary>The built-in default, for <c>with</c>-based customization.</summary>
-    internal static ProgressBarStyle Default { get; } = new();
+    /// <summary>The end of the bar moves in steps of an eighth of a character.</summary>
+    public bool Smooth { get; init; }
 }
 
 /// <summary>Ready-made <see cref="ProgressBarStyle"/> presets. All work in every theme and have ASCII fallbacks.</summary>
@@ -44,8 +44,17 @@ public static class ProgressBarStyles
     /// <summary>The default look: accent fill, block glyphs, percentage.</summary>
     public static ProgressBarStyle Default { get; } = new();
 
-    /// <summary>Heavy blocks (█) on dim track.</summary>
-    public static ProgressBarStyle Blocks { get; } = new() { FillChar = '█', EmptyChar = '░' };
+    /// <summary>Small squares.</summary>
+    public static ProgressBarStyle Blocks { get; } = new() { FillChar = '■', EmptyChar = '·' };
+
+    /// <summary>A thin line that becomes heavy.</summary>
+    public static ProgressBarStyle Line { get; } = new() { FillChar = '━', EmptyChar = '─' };
+
+    /// <summary>Moves in steps of an eighth of a character, good for slow work.</summary>
+    public static ProgressBarStyle Smooth { get; } = new() { Smooth = true, EmptyChar = ' ' };
+
+    /// <summary>Columns of dots.</summary>
+    public static ProgressBarStyle Dots { get; } = new() { FillChar = '⣿', EmptyChar = '⣀' };
 
     /// <summary>Medium blocks (▓) for a softer fill.</summary>
     public static ProgressBarStyle Medium { get; } = new() { FillChar = '▓', EmptyChar = '░' };
@@ -80,6 +89,6 @@ public static class ProgressBarStyles
     /// <summary>Every preset, in a stable order for cycling and docs.</summary>
     public static IReadOnlyList<ProgressBarStyle> All { get; } =
     [
-        Default, Blocks, Medium, Light, Bare, Bold, Dim, Success, Warning, Error, Ascii, Minimal,
+        Default, Blocks, Line, Smooth, Dots, Medium, Light, Bare, Bold, Dim, Success, Warning, Error, Ascii, Minimal,
     ];
 }

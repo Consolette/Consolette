@@ -53,6 +53,9 @@ public static class UI
     /// <summary>Writes a dimmed, secondary line.</summary>
     public static void Muted(string text) => WriteAnsi(text, ThemeManager.Current.MutedStyle);
 
+    /// <summary>Prints a line over the whole width, with or without a title.</summary>
+    public static void Rule(string title = "") => new Rule(title).Print();
+
     /// <summary>Starts a styled line that you build with .Text(), .Accent(), .Success(), etc.</summary>
     public static StyledLine Line(string text = "") => new(text);
 
@@ -168,8 +171,8 @@ public static class UI
             var sb = new StringBuilder();
             for (int col = 0; col < buffer.Width; col++)
             {
-                Rune r = buffer.ReadCell(col, row).Rune;
-                sb.Append(r == default ? ' ' : r);
+                Cell cell = buffer.ReadCell(col, row);
+                if (!cell.IsContinuation) sb.Append(cell.Rune == default ? ' ' : cell.Rune);
             }
 
             Console.Out.WriteLine(sb.ToString().TrimEnd());
@@ -477,34 +480,6 @@ public static class UI
         PrintTreeRows(buffer, Math.Max(1, used));
     }
 
-    private static void PrintShareRows(ShareChart chart)
-    {
-        int height = Math.Max(chart.Count, 1);
-        (int width, _) = chart.Measure(80);
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), height);
-        int used = chart.Render(buffer, 0, 0);
-        PrintTreeRows(buffer, Math.Max(1, used));
-    }
-
-    /// <summary>Prints a one-shot progress bar at the current cursor position.</summary>
-    public static void Print(ProgressBar bar)
-    {
-        ArgumentNullException.ThrowIfNull(bar);
-        if (!TerminalDetection.IsOutputInteractive())
-        {
-            // Redirected: print a plain line, no bar.
-            double percent = bar.Max > 0 ? bar.Progress / bar.Max * 100 : 0;
-            string label = string.IsNullOrEmpty(bar.Label) ? "Progress" : bar.Label;
-            Console.Out.WriteLine($"{label}: {percent:0}%");
-            return;
-        }
-
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
-        bar.Render(buffer, 0, 0, buffer.Width);
-        PrintBuffer(buffer);
-    }
-
     /// <summary>Prints a bar chart at the current cursor position.</summary>
     public static void Print(BarChart chart)
     {
@@ -535,11 +510,16 @@ public static class UI
             {
                 Console.Out.WriteLine(line.PlainText);
             }
+            else if (component is StatusIndicator status)
+            {
+                Print(status);
+            }
             else
             {
                 (int w, _) = TerminalDetection.GetSize();
-                var (pw, ph) = component.Measure(Math.Max(1, w));
-                var pbuf = ScreenBuffer.Create(Math.Max(1, w), Math.Max(1, ph));
+                int ph = component.Measure(Math.Max(1, w)).Height;
+                if (ph < 1) return;
+                var pbuf = ScreenBuffer.Create(Math.Max(1, w), ph);
                 component.RenderComponent(pbuf, 0, 0, pbuf.Width, pbuf.Height);
                 PrintTreeRows(pbuf, pbuf.Height);
             }
@@ -548,28 +528,11 @@ public static class UI
         }
 
         (int width, _) = TerminalDetection.GetSize();
-        var (compWidth, compHeight) = component.Measure(Math.Max(1, width));
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, compHeight));
+        int compHeight = component.Measure(Math.Max(1, width)).Height;
+        if (compHeight < 1) return;
+        var buffer = ScreenBuffer.Create(Math.Max(1, width), compHeight);
         component.RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
         PrintBuffer(buffer);
-    }
-
-    /// <summary>Prints a share chart at the current cursor position.</summary>
-    public static void Print(ShareChart chart)
-    {
-        ArgumentNullException.ThrowIfNull(chart);
-        if (!TerminalDetection.IsOutputInteractive())
-        {
-            PrintShareRows(chart);
-            return;
-        }
-
-        (int width, int height) = TerminalDetection.GetSize();
-        int rows = Math.Max(chart.Count, 1);
-        // The window height never limits Print(): the terminal scrolls.
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), rows);
-        int used = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, used)));
     }
 
     /// <summary>Prints a status indicator at the current cursor position.</summary>

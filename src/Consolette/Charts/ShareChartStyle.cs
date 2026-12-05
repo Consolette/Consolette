@@ -32,8 +32,6 @@ public sealed record ShareChartStyle
     /// <summary>Explicit value color; null = theme muted.</summary>
     public UiColor? ValueColor { get; init; }
 
-    /// <summary>The built-in default, for <c>with</c>-based customization.</summary>
-    internal static ShareChartStyle Default { get; } = new();
 }
 
 /// <summary>Ready-made <see cref="ShareChartStyle"/> presets. All work in every theme and have ASCII fallbacks.</summary>
@@ -51,6 +49,12 @@ public static class ShareChartStyles
     /// <summary>Medium shade bars (▒).</summary>
     public static ShareChartStyle Medium { get; } = new() { BarGlyph = '▒' };
 
+    /// <summary>A thin line.</summary>
+    public static ShareChartStyle Line { get; } = new() { BarGlyph = '━' };
+
+    /// <summary>Small squares.</summary>
+    public static ShareChartStyle Squares { get; } = new() { BarGlyph = '■' };
+
     /// <summary>No value labels: just labels and bars.</summary>
     public static ShareChartStyle Bare { get; } = new() { ShowValues = false };
 
@@ -60,6 +64,6 @@ public static class ShareChartStyles
     /// <summary>Every preset, in a stable order for cycling and docs.</summary>
     public static IReadOnlyList<ShareChartStyle> All { get; } =
     [
-        Default, Heavy, Light, Medium, Bare, Ascii,
+        Default, Heavy, Light, Medium, Line, Squares, Bare, Ascii,
     ];
 }

@@ -154,6 +154,23 @@ internal static class Rows
     /// <summary>A number the same way on every computer: 12480 is "12,480", 41.5 is "41.5".</summary>
     public static string Number(double value) => value.ToString("#,0.##", CultureInfo.InvariantCulture);
 
+    /// <summary>Any value as text, the same way on every computer.</summary>
+    public static string Text(object? value) => value switch
+    {
+        null => "-",
+        string text => text,
+        bool yes => yes ? "yes" : "no",
+        DateTime { TimeOfDay.Ticks: 0 } day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        DateTimeOffset time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        float or double or decimal => Number(Convert.ToDouble(value, CultureInfo.InvariantCulture)),
+        Enum => value.ToString()!,
+        IFormattable number => number.ToString(null, CultureInfo.InvariantCulture),
+        System.Collections.IEnumerable list => string.Join(", ", list.Cast<object?>().Select(Text)),
+        _ => value.ToString() ?? "-",
+    };
+
     /// <summary>What a component without data shows.</summary>
     public static List<Row> NoData(UiTheme theme) => [Of("(no data)", theme.MutedStyle)];
 
@@ -192,7 +209,7 @@ internal static class AsciiGlyphs
         });
     }
 
-    private static char Map(char c)
+    public static char Map(char c)
     {
         if (c < 0x80) return c;
         int i = From.IndexOf(c);

@@ -243,11 +243,16 @@ public sealed class Table : IUiComponent
     /// <summary>Renders the table into <paramref name="buffer"/> at (column, row). Returns rows used.</summary>
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
+        theme ??= ThemeManager.Current;
         int rows = RenderCore(buffer, column, row, theme);
-        if (_caption is null || rows == 0) return rows;
-        if (row + rows < buffer.Height)
-            buffer.WriteText(column + 1, row + rows, _caption, (theme ?? ThemeManager.Current).MutedStyle);
-        return rows + 1; // counted even when it did not fit, so callers can grow the buffer
+        if (_caption is not null && rows > 0)
+        {
+            if (row + rows < buffer.Height) buffer.WriteText(column + 1, row + rows, _caption, theme.MutedStyle);
+            rows++; // counted even when it did not fit, so callers can grow the buffer
+        }
+
+        if (Style.Ascii || theme.Glyphs == ThemeGlyphs.Ascii) Region.ToAscii(buffer, column, row, rows);
+        return rows;
     }
 
     private int RenderCore(ScreenBuffer buffer, int column, int row, UiTheme? theme)

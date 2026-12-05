@@ -57,6 +57,7 @@ public class ShowcaseCoverageTests
         {
             "text", "table", "charts", "live-demo", "input", "progress", "layout", "tree",
             "spinner", "status", "pane", "tabbar",
+            "columns", "rule", "callout", "badge", "keyvaluelist", "statcard", "sparkline",
             "theme", "colors", "dashboard",
             "howto-table", "howto-prompt", "howto-progress", "howto-live", "howto-chart",
             "howto-theme", "howto-layout"

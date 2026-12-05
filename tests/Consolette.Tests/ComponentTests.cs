@@ -203,3 +203,51 @@ public sealed class ContainerTests
         Shown.Is("a | š", new Columns().Add("a").Add("š").Style(ColumnsStyles.Divided));
     }
 }
+
+/// <summary>The components that show how far or how good something is.</summary>
+public sealed class ProgressLookTests
+{
+    [Theory]
+    [InlineData(0, "Copy ░░░░░░░░░░   0%")]
+    [InlineData(55, "Copy █████░░░░░  55%")]
+    [InlineData(99.9, "Copy █████████░  99%")]
+    [InlineData(100, "Copy ██████████ 100%")]
+    public void Bar_uses_the_whole_width(double progress, string expected) =>
+        Shown.Is(expected, new ProgressBar { Progress = progress }.WithLabel("Copy"), 20);
+
+    [Fact]
+    public void Bar_in_a_narrow_window_keeps_the_bar()
+    {
+        var bar = new ProgressBar { Progress = 50 }.WithLabel("Copying files");
+        Shown.Is("Copyi… ██░░  50%", bar, 16);
+        Shown.Is("███░░░", bar, 6);
+        Shown.Is("Copy ██▌", new ProgressBar { Progress = 25 }.WithLabel("Copy").Style(ProgressBarStyles.Smooth with { ShowPercentage = false }), 15);
+        Shown.Is("Copy =====-----", new ProgressBar { Progress = 50 }.WithLabel("Copy").Style(ProgressBarStyles.Ascii), 15);
+    }
+
+    [Fact]
+    public void Bar_set_by_hand_wins_over_the_preset() =>
+        Shown.Is("####....", new ProgressBar { Progress = 50 }.WithFillChar('#').WithEmptyChar('.').WithShowPercentage(false).Style(ProgressBarStyles.Dots), 8);
+
+    [Fact]
+    public void Spinner_label_does_not_move()
+    {
+        var spinner = new Spinner().WithLabel("Loading").Style(SpinnerStyles.Line);
+        Assert.Equal(4, spinner.CurrentFrameCount);
+        for (int i = 0; i < 9; i++) Shown.Is("|/-\\"[i % 4] + " Loading", spinner.ShowFrame(i));
+        Shown.Is("[=   ] Loading", spinner.Style(SpinnerStyles.Ascii));
+        Shown.Is("[=   ] Lo…", spinner, 10);
+    }
+
+    [Fact]
+    public void Shares_are_parts_of_the_total()
+    {
+        ShareChart chart = new ShareChart().Add("Shop", 75).Add("Blog", 25);
+        Shown.Is("""
+            Shop ███████████ 75.0 (75.0%)
+            Blog ████ 25.0 (25.0%)
+            """, chart, 33);
+        Shown.Is("Shop ██████\nBlog ██", chart, 13);
+        Shown.Is("Shop ######\nBlog ##", chart.Style(ShareChartStyles.Ascii with { ShowValues = false }), 13);
+    }
+}

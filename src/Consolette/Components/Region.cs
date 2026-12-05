@@ -29,4 +29,19 @@ internal static class Region
 
         return rows;
     }
+
+    /// <summary>Replaces lines and signs by ASCII characters, from column to the right side of the buffer.</summary>
+    public static void ToAscii(ScreenBuffer buffer, int column, int row, int rows)
+    {
+        for (int y = row; y < Math.Min(row + rows, buffer.Height); y++)
+        {
+            for (int x = column; x < buffer.Width; x++)
+            {
+                Cell cell = buffer.ReadCell(x, y);
+                if (cell.Rune.Value is < 0x80 or > 0xffff) continue;
+                char mapped = AsciiGlyphs.Map((char)cell.Rune.Value);
+                if (mapped != cell.Rune.Value) buffer.WriteCell(x, y, new System.Text.Rune(mapped), cell.Style, cell.IsContinuation);
+            }
+        }
+    }
 }
