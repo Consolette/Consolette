@@ -1,163 +1,117 @@
-using System.Reflection;
 using Consolette.Layout;
+using Consolette.Progress;
 using Consolette.Style;
-using Consolette.Rendering;
 using Consolette.Theming;
+using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
 
-/// <summary>Outlines: one example per preset.</summary>
+/// <summary>Trees.</summary>
 public static class TreeExamples
 {
-    public static IReadOnlyList<Example> All { get; } = BuildStyleExamples();
-
-    private static List<Example> BuildStyleExamples()
-    {
-        var examples = new List<Example>();
-        foreach (PropertyInfo property in typeof(TreeStyles).GetProperties(BindingFlags.Public | BindingFlags.Static))
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        new()
         {
-            if (property.PropertyType != typeof(TreeStyle) || property.Name == "All") continue;
-            TreeStyle style = (TreeStyle)property.GetValue(null)!;
-            string name = property.Name;
-            examples.Add(new()
-            {
-                Component = "Outline",
-                Name = name,
-                NameMarker = "RenderWithStyle",
-                Description = $"TreeStyles.{name}",
-                Build = _ => Sample().Style(style),
-                Code = $$"""
-                    var tree = new Tree();
-                    tree.Add("src").Add("Button.cs");
-                    tree.Add("docs").Add("README.md");
+            Component = "Tree", Name = "From objects",
+            Description = "Say what the name is and where the children are.",
+            Build = _ => Tree.From(project, f => f.Name, f => f.Children),
+            Code = """
+                Tree.From(project, f => f.Name, f => f.Children).Print();
+                """,
+        },
+        new()
+        {
+            Component = "Tree", Name = "Branch by branch",
+            Description = "Add returns the new branch, so the next Add goes below it.",
+            Build = _ => Hand(),
+            Code = """
+                var tree = new Tree();
+                tree.Add("London").AddRange(["api-1", "api-2"]);
+                tree.Add("Durham").Add("worker-1");
+                tree.Print();
+                """,
+        },
+        .. Presets.Of<TreeStyle>(typeof(TreeStyles)).Select(p => new Example
+        {
+            Component = "Tree", Name = p.Name,
+            Description = $"TreeStyles.{p.Name}",
+            Build = _ => Tree.From(project, f => f.Name, f => f.Children).Style(p.Style),
+            Code = $"Tree.From(project, f => f.Name, f => f.Children).Style(TreeStyles.{p.Name}).Print();",
+        }),
+    ];
 
-                    UI.Print(tree.Style(TreeStyles.{{name}}));
-                    """,
-            });
-        }
-        return examples;
-    }
-
-    private static Tree Sample()
+    private static Tree Hand()
     {
         var tree = new Tree();
-        tree.Add("src").Add("Button.cs");
-        tree.Add("docs").Add("README.md");
+        tree.Add("London").AddRange(["api-1", "api-2"]);
+        tree.Add("Durham").Add("worker-1");
         return tree;
     }
-
-    // <example:RenderWithStyle>
-    private static ScreenBuffer RenderWithStyle(TreeStyle style, UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(40, 8);
-        var tree = new Tree();
-        TreeNode src = tree.Add("src");
-        TreeNode controls = src.Add("Controls");
-        controls.Add("Button.cs");
-        controls.Add("Table.cs");
-        src.Add("Program.cs");
-        tree.Add("docs").Add("README.md");
-        tree.Style(style);
-        tree.Render(buffer, 0, 0, theme);
-        return buffer;
-    }
-
-    // </example:RenderWithStyle>
 }
 
-/// <summary>Panes: bordered regions with a title.</summary>
+/// <summary>Panes: a frame around other content.</summary>
 public static class PaneExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
         new()
         {
-            Component = "Pane",
-            Name = "Titled pane",
+            Component = "Pane", Name = "Titled pane",
             Description = "A title in the border and two lines of text.",
-            Build = _ => new Pane { Title = "Logs" }
-                .WithContent("request completed\n200 GET /health"),
+            Build = _ => new Pane().WithTitle("Logs").WithContent("request completed\n200 GET /health"),
             Code = """
-                UI.Print(new Pane { Title = "Logs" }
-                    .WithContent("request completed\n200 GET /health"));
+                UI.Print(new Pane().WithTitle("Logs").WithContent("request completed\n200 GET /health"));
                 """,
         },
-        new() { Component = "Pane", Name = "Plain border", Description = "A pane without a title.", Render = RenderPlain },
-        new() { Component = "Pane", Name = "Styled title", Description = "Pane.WithTitleStyle colors the title (error tone here).", Render = RenderStyledTitle },
-        new() { Component = "Pane", Name = "No border", Description = "Pane.WithBorder(false) keeps the layout without drawing lines.", Render = RenderNoBorder },
-        new() { Component = "Pane", Name = "Nested panes", Description = "Panes inside a pane's content area.", Render = RenderNested },
+        new()
+        {
+            Component = "Pane", Name = "Table in a pane",
+            Description = "A pane can hold every component.",
+            Build = _ => new Pane().WithTitle("Servers").WithContent(Table.From(servers).Style(TableStyles.Airy).Build()),
+            Code = """
+                var table = Table.From(servers).Style(TableStyles.Airy).Build();
+                UI.Print(new Pane().WithTitle("Servers").WithContent(table));
+                """,
+        },
+        new()
+        {
+            Component = "Pane", Name = "Pane in a pane",
+            Description = "Panes can be put into each other.",
+            Build = _ => new Pane().WithTitle("London").WithContent(new Stack(
+                new Pane().WithTitle("api-1").WithContent("41.5 % CPU"),
+                new Pane().WithTitle("api-2").WithContent("93.1 % CPU").Style(PaneStyles.WarmTitle))),
+            Code = """
+                UI.Print(new Pane().WithTitle("London").WithContent(new Stack(
+                    new Pane().WithTitle("api-1").WithContent("41.5 % CPU"),
+                    new Pane().WithTitle("api-2").WithContent("93.1 % CPU").Style(PaneStyles.WarmTitle))));
+                """,
+        },
+        new()
+        {
+            Component = "Pane", Name = "Own title color",
+            Description = "WithTitleStyle changes only the title.",
+            Build = theme => new Pane().WithTitle("Errors").WithTitleStyle(theme.ErrorStyle.WithBold()).WithContent("db-2 does not answer"),
+            Code = """
+                UI.Print(new Pane()
+                    .WithTitle("Errors")
+                    .WithTitleStyle(ThemeManager.Current.ErrorStyle.WithBold())
+                    .WithContent("db-2 does not answer"));
+                """,
+        },
+        .. Presets.Of<PaneStyle>(typeof(PaneStyles)).Select(p => new Example
+        {
+            Component = "Pane", Name = p.Name,
+            Description = $"PaneStyles.{p.Name}",
+            Build = _ => new Pane().WithTitle("Backup").WithContent("1,204 files copied, 3 will be copied again at 04:00.").Style(p.Style),
+            Code = $$"""
+                UI.Print(new Pane()
+                    .WithTitle("Backup")
+                    .WithContent("1,204 files copied, 3 will be copied again at 04:00.")
+                    .Style(PaneStyles.{{p.Name}}));
+                """,
+        }),
     ];
-
-    // <example:RenderTitled>
-    // <example:Titled>
-    private static ScreenBuffer RenderTitled(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(44, 6);
-        var pane = new Pane().WithTitle("Logs");
-        var (cx, cy, cw, ch) = pane.GetContentArea(0, 0, 44, 6);
-        buffer.WriteText(cx, cy, "request completed", theme.TextStyle);
-        buffer.WriteText(cx, cy + 1, "200 GET /health", theme.MutedStyle);
-        pane.Render(buffer, 0, 0, 44, 6);
-        return buffer;
-    }
-    // </example:Titled>
-    // </example:RenderTitled>
-
-    // <example:RenderPlain>
-    // <example:Plain>
-    private static ScreenBuffer RenderPlain(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(44, 5);
-        var pane = new Pane();
-        var (cx, cy, _, _) = pane.GetContentArea(0, 0, 44, 5);
-        buffer.WriteText(cx, cy, "content area", theme.TextStyle);
-        pane.Render(buffer, 0, 0, 44, 5);
-        return buffer;
-    }
-    // </example:Plain>
-    // </example:RenderPlain>
-
-    // <example:Styled title>
-    private static ScreenBuffer RenderStyledTitle(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(44, 5);
-        var pane = new Pane()
-            .WithTitle("Errors")
-            .WithTitleStyle(UiStyle.Plain.WithForeground(theme.Error).WithBold());
-        var (cx, cy, _, _) = pane.GetContentArea(0, 0, 44, 5);
-        buffer.WriteText(cx, cy, "db-02 unreachable", theme.TextStyle);
-        pane.Render(buffer, 0, 0, 44, 5);
-        return buffer;
-    }
-    // </example:Styled title>
-
-    // <example:No border>
-    private static ScreenBuffer RenderNoBorder(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(40, 4);
-        var pane = new Pane().WithTitle("Section").WithBorder(false);
-        var (cx, cy, _, _) = pane.GetContentArea(0, 0, 40, 4);
-        buffer.WriteText(cx, cy, "title only, no frame", theme.TextStyle);
-        buffer.WriteText(cx, cy + 1, "muted second line", theme.MutedStyle);
-        pane.Render(buffer, 0, 0, 40, 4);
-        return buffer;
-    }
-    // </example:No border>
-
-    // <example:Nested panes>
-    private static ScreenBuffer RenderNested(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 9);
-        var outer = new Pane().WithTitle("Dashboard");
-        var (cx, cy, cw, ch) = outer.GetContentArea(0, 0, 48, 9);
-        var inner = new Pane().WithTitle("CPU");
-        inner.Render(buffer, cx, cy, cw, 4);
-        var inner2 = new Pane().WithTitle("Memory");
-        inner2.Render(buffer, cx, cy + 4, cw, Math.Max(1, ch - 4));
-        outer.Render(buffer, 0, 0, 48, 9);
-        return buffer;
-    }
-    // </example:Nested panes>
 }
 
 /// <summary>Tab bars.</summary>
@@ -167,155 +121,141 @@ public static class TabBarExamples
     [
         new()
         {
-            Component = "TabBar",
-            Name = "Tabs",
-            Description = "TabBar shows selectable tabs; arrows move the selection.",
+            Component = "TabBar", Name = "Tabs",
+            Description = "The first tab is selected.",
             Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]),
             Code = """
-                UI.Print(new TabBar().WithTabs(["Overview", "Logs", "Settings"]));
+                new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Print();
                 """,
         },
         new()
         {
-            Component = "TabBar",
-            Name = "Selected tab",
-            Description = "A selected tab rendered with the selected style.",
-            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1),
+            Component = "TabBar", Name = "Another tab",
+            Description = "Select chooses the tab, counted from 0.",
+            Build = _ => new TabBar().WithTabs(["Dev", "Staging", "Production"]).Select(2),
             Code = """
-                UI.Print(new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1));
+                new TabBar().WithTabs(["Dev", "Staging", "Production"]).Select(2).Print();
                 """,
         },
         new()
         {
-            Component = "TabBar",
-            Name = "Borderless tabs",
-            Description = "Many tabs in a compact strip without a border.",
-            Build = _ => new TabBar().WithTabs(["File", "Edit", "View", "Run", "Terminal", "Help"]),
+            Component = "TabBar", Name = "Own selection color",
+            Description = "WithSelectedStyle takes any style.",
+            Build = theme => new TabBar().WithTabs(["File", "Edit", "View", "Run"]).Select(1).WithSelectedStyle(theme.WarningStyle.WithUnderline()),
             Code = """
-                UI.Print(new TabBar().WithTabs(["File", "Edit", "View", "Run", "Terminal", "Help"]));
+                new TabBar()
+                    .WithTabs(["File", "Edit", "View", "Run"])
+                    .Select(1)
+                    .WithSelectedStyle(ThemeManager.Current.WarningStyle.WithUnderline())
+                    .Print();
                 """,
         },
-        new()
+        .. Presets.Of<TabBarStyle>(typeof(TabBarStyles)).Select(p => new Example
         {
-            Component = "TabBar",
-            Name = "Styled selection",
-            Description = "Custom selected style (accent background).",
-            Build = theme => new TabBar()
-                .WithTabs(["Dev", "Staging", "Prod"])
-                .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.Ansi16(15)).WithBackground(theme.Accent).WithBold())
-                .Select(2),
-            Code = """
-                UI.Print(new TabBar()
-                    .WithTabs(["Dev", "Staging", "Prod"])
-                    .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.BrightWhite).WithBackground(UiColor.Blue).WithBold())
-                    .Select(2));
+            Component = "TabBar", Name = p.Name,
+            Description = $"TabBarStyles.{p.Name}",
+            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1).Style(p.Style),
+            Code = $$"""
+                new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1).Style(TabBarStyles.{{p.Name}}).Print();
                 """,
-        },
-        new()
-        {
-            Component = "TabBar",
-            Name = "Muted border",
-            Description = "TabBar.WithBorderStyle tones the strip border down.",
-            Build = theme => new TabBar()
-                .WithTabs(["Info", "Warn"])
-                .WithBorderStyle(UiStyle.Plain.WithForeground(theme.Muted).WithDim())
-                .Select(0),
-            Code = """
-                UI.Print(new TabBar()
-                    .WithTabs(["Info", "Warn"])
-                    .WithBorderStyle(UiStyle.Plain.WithForeground(UiColor.Gray).WithDim())
-                    .Select(0));
-                """,
-        },
+        }),
     ];
-
-    // <example:RenderTabs>
-    // <example:Tabs>
-    private static ScreenBuffer RenderTabs(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 2);
-        var tabs = new TabBar()
-            .WithTabs(["Overview", "Logs", "Settings"]);
-        tabs.Render(buffer, 0, 0, 48);
-        return buffer;
-    }
-    // </example:Tabs>
-    // </example:RenderTabs>
-
-    // <example:Selected tab>
-    private static ScreenBuffer RenderSelected(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 2);
-        var tabs = new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1);
-        tabs.Render(buffer, 0, 0, 48);
-        return buffer;
-    }
-    // </example:Selected tab>
-
-    // <example:Borderless tabs>
-    private static ScreenBuffer RenderMany(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(60, 2);
-        var tabs = new TabBar().WithTabs(["File", "Edit", "View", "Run", "Terminal", "Help"]);
-        tabs.Render(buffer, 0, 0, 60);
-        return buffer;
-    }
-    // </example:Borderless tabs>
-
-    // <example:Styled selection>
-    private static ScreenBuffer RenderStyledSelection(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 2);
-        var tabs = new TabBar()
-            .WithTabs(["Dev", "Staging", "Prod"])
-            .WithSelectedStyle(UiStyle.Plain.WithForeground(UiColor.Ansi16(15)).WithBackground(theme.Accent).WithBold());
-        tabs.Select(2);
-        tabs.Render(buffer, 0, 0, 48);
-        return buffer;
-    }
-    // </example:Styled selection>
-
-    // <example:Muted border>
-    private static ScreenBuffer RenderMutedBorder(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 3);
-        var tabs = new TabBar()
-            .WithTabs(["Info", "Warn"])
-            .WithBorderStyle(UiStyle.Plain.WithForeground(theme.Muted).WithDim());
-        tabs.Select(0);
-        tabs.Render(buffer, 0, 0, 48);
-        return buffer;
-    }
-    // </example:Muted border>
 }
 
-/// <summary>Built-in themes.</summary>
+/// <summary>Components beside and below each other.</summary>
+public static class LayoutExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        new()
+        {
+            Component = "Layout", Name = "Side by side",
+            Description = "Columns that do not fit move below by themselves. Make the window narrow and see.",
+            Build = _ => new Columns(
+                new Pane().WithTitle("London").WithContent("api-1\napi-2"),
+                new Pane().WithTitle("Durham").WithContent("worker-1\nworker-2")),
+            Code = """
+                new Columns(
+                    new Pane().WithTitle("London").WithContent("api-1\napi-2"),
+                    new Pane().WithTitle("Durham").WithContent("worker-1\nworker-2"))
+                    .Print();
+                """,
+        },
+        new()
+        {
+            Component = "Layout", Name = "Below each other",
+            Description = "Stack makes one component out of several, here with an empty row between them.",
+            Build = _ => new Stack(UI.Line().Accent("Servers"), Table.From(servers).Style(TableStyles.Airy).Build(), UI.Line().Muted("6 servers")).Gap(1),
+            Code = """
+                new Stack(
+                    UI.Line().Accent("Servers"),
+                    Table.From(servers).Style(TableStyles.Airy).Build(),
+                    UI.Line().Muted("6 servers"))
+                    .Gap(1)
+                    .Print();
+                """,
+        },
+        new()
+        {
+            Component = "Layout", Name = "Tree beside a chart",
+            Description = "A column takes what it needs, the last one takes the rest.",
+            Build = _ => new Columns(
+                Tree.From(project, f => f.Name, f => f.Children),
+                BarChart.From(servers, s => s.Name, s => s.Cpu).Build()).Style(ColumnsStyles.Divided),
+            Code = """
+                new Columns(
+                    Tree.From(project, f => f.Name, f => f.Children),
+                    BarChart.From(servers, s => s.Name, s => s.Cpu).Build())
+                    .Style(ColumnsStyles.Divided)
+                    .Print();
+                """,
+        },
+        .. Presets.Of<ColumnsStyle>(typeof(ColumnsStyles)).Select(p => new Example
+        {
+            Component = "Layout", Name = p.Name,
+            Description = $"ColumnsStyles.{p.Name}",
+            Build = _ => new Columns().Add("build\n12 s").Add("tests\n334 passed").Add("deploy\nwaits").Style(p.Style),
+            Code = $$"""
+                new Columns()
+                    .Add("build\n12 s")
+                    .Add("tests\n334 passed")
+                    .Add("deploy\nwaits")
+                    .Style(ColumnsStyles.{{p.Name}})
+                    .Print();
+                """,
+        }),
+    ];
+}
+
+/// <summary>Every theme with the same small screen.</summary>
 public static class ThemeExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
         .. ThemeNames.All.Select(t => new Example
         {
-            Component = "Themes",
-            Name = t.Name,
-            Description = $"The {t.Name} theme.",
-            Render = theme => RenderSwatch(t.Theme),
+            Component = "Themes", Name = t.Name, Theme = t.Theme,
+            Description = t.Theme.IsLight ? "For a light terminal." : "For a dark terminal.",
+            Build = _ => new Stack(
+                Lines.Heading("Acme services"),
+                Lines.Ok("Deploy finished"),
+                Lines.Warn("One server is slow"),
+                Lines.Error("worker-2 does not answer"),
+                Table.From(servers).Style(TableStyles.Rounded).Build(),
+                new ProgressBar { Progress = 78 }.WithLabel("Backup"),
+                BarChart.From(servers, s => s.Name, s => s.Cpu).Build()),
             Code = $$"""
-                ThemeManager.Use(ThemeNames.{{t.Name}});
-                UI.Print(new Pane { Title = "{{t.Name}} theme" }
-                    .WithContent("This is how the {{t.Name}} theme looks."));
+                using (ThemeManager.Use(UiThemes.{{t.Name}}))
+                {
+                    UI.Heading("Acme services");
+                    UI.Ok("Deploy finished");
+                    UI.Warn("One server is slow");
+                    UI.Error("worker-2 does not answer");
+                    Table.From(servers).Style(TableStyles.Rounded).Print();
+                    new ProgressBar { Progress = 78 }.WithLabel("Backup").Print();
+                    BarChart.From(servers, s => s.Name, s => s.Cpu).Print();
+                }
                 """,
         }),
     ];
-
-    private static ScreenBuffer RenderSwatch(UiTheme theme)
-    {
-        var buffer = ScreenBuffer.Create(48, 5);
-        buffer.WriteText(0, 0, "Accent", UiStyle.Plain.WithForeground(theme.Accent).WithBold());
-        buffer.WriteText(0, 1, "Success", UiStyle.Plain.WithForeground(theme.Success));
-        buffer.WriteText(0, 2, "Warning", UiStyle.Plain.WithForeground(theme.Warning));
-        buffer.WriteText(0, 3, "Error", UiStyle.Plain.WithForeground(theme.Error));
-        buffer.WriteText(0, 4, "Text", UiStyle.Plain.WithForeground(theme.Text));
-        return buffer;
-    }
 }

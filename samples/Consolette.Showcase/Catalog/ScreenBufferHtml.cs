@@ -54,7 +54,8 @@ public static class ScreenBufferHtml
             {
                 Cell cell = buffer.ReadCell(col, row);
                 UiStyle style = cell.IsContinuation ? (runStyle ?? UiStyle.Plain) : cell.Style;
-                string text = cell.Rune == default ? " " : cell.Rune.ToString();
+                // The second cell of a wide character has no text of its own.
+                string text = cell.IsContinuation ? string.Empty : cell.Rune == default ? " " : cell.Rune.ToString();
 
                 if (runStyle is null || !style.Equals(runStyle.Value))
                 {

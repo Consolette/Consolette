@@ -1,186 +1,103 @@
-using System.Reflection;
 using Consolette.Progress;
-using Consolette.Rendering;
 using Consolette.Theming;
 
 namespace Consolette.Showcase.Catalog;
 
-/// <summary>Progress bars: one example per preset.</summary>
+/// <summary>Progress bars.</summary>
 public static class ProgressExamples
 {
-    public static IReadOnlyList<Example> All
-    {
-        get
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        new()
         {
-            var all = new List<Example>(BuildStyleExamples());
-            all.Add(RecordedRecording());
-            return all;
-        }
-    }
-
-    /// <summary>Records the bar at 0%, 25%, 50%, 75% and 100% — the frames a
-    /// UI.Progress bar shows as work advances.</summary>
-    private static Example RecordedRecording() => new()
-    {
-        Component = "Progress",
-        Name = "Recording",
-        Description = "A UI.Progress bar recorded at 0/25/50/75/100% — press Play.",
-        Render = theme => CaptureFrames(theme)[^1],
-        Frames = theme => CaptureFrames(theme),
-        Code = """
-            var bar = new ProgressBar().Style(ProgressBarStyles.Bold).WithLabel("Building").WithMax(100);
-            bar.Progress = 64;
-            UI.Print(bar);
-            """,
-    };
-
-    private static IReadOnlyList<ScreenBuffer> CaptureFrames(UiTheme theme)
-    {
-        var frames = new List<ScreenBuffer>();
-        foreach (int percent in new[] { 0, 25, 50, 75, 100 })
-        {
-            var buffer = ScreenBuffer.Create(56, 2);
-            var bar = new ProgressBar().Style(ProgressBarStyles.Bold).WithLabel("Building").WithMax(100);
-            bar.Progress = percent;
-            bar.Render(buffer, 0, 0, 56);
-            frames.Add(buffer);
-        }
-        return frames;
-    }
-    private static List<Example> BuildStyleExamples()
-    {
-        var examples = new List<Example>();
-        foreach (PropertyInfo property in typeof(ProgressBarStyles).GetProperties(BindingFlags.Public | BindingFlags.Static))
-        {
-            if (property.PropertyType != typeof(ProgressBarStyle) || property.Name == "All") continue;
-            ProgressBarStyle style = (ProgressBarStyle)property.GetValue(null)!;
-            string name = property.Name;
-            examples.Add(new()
-            {
-                Component = "Progress",
-                Name = name,
-                Description = $"ProgressBarStyles.{name}",
-                Build = _ =>
+            Component = "Progress", Name = "While work runs",
+            Description = "The bar moves with every Advance and leaves one line when the work is done.",
+            Build = _ => Bar(ProgressBarStyles.Default, "Downloading", 60),
+            Steps = _ => [.. new[] { 0, 10, 25, 45, 60, 80, 100 }.Select(p => Bar(ProgressBarStyles.Default, "Downloading", p))],
+            Code = """
+                UI.Progress("Downloading", 100, task =>
                 {
-                    var bar = new ProgressBar()
-                        .Style(style)
-                        .WithLabel("Deploying")
-                        .WithMax(100);
-                    bar.Progress = 64;
-                    return bar;
-                },
-                Code = $$"""
-                    var bar = new ProgressBar()
-                        .Style(ProgressBarStyles.{{name}})
-                        .WithLabel("Deploying")
-                        .WithMax(100);
-                    bar.Progress = 64;
-                    UI.Print(bar);
-                    """,
-            });
-        }
-        return examples;
-    }
+                    for (int i = 0; i < 100; i++)
+                    {
+                        Thread.Sleep(20); // your work
+                        task.Advance();
+                    }
+                });
+                """,
+        },
+        new()
+        {
+            Component = "Progress", Name = "Several bars",
+            Description = "Bars below each other, each in the color that fits.",
+            Build = _ => new Stack(
+                Bar(ProgressBarStyles.Success, "Tests   ", 100),
+                Bar(ProgressBarStyles.Default, "Package ", 64),
+                Bar(ProgressBarStyles.Error, "Upload  ", 12)),
+            Code = """
+                new ProgressBar { Progress = 100 }.WithLabel("Tests   ").Style(ProgressBarStyles.Success).Print();
+                new ProgressBar { Progress = 64 }.WithLabel("Package ").Print();
+                new ProgressBar { Progress = 12 }.WithLabel("Upload  ").Style(ProgressBarStyles.Error).Print();
+                """,
+        },
+        .. Presets.Of<ProgressBarStyle>(typeof(ProgressBarStyles)).Select(p => new Example
+        {
+            Component = "Progress", Name = p.Name,
+            Description = $"ProgressBarStyles.{p.Name}",
+            Build = _ => Bar(p.Style, "Deploying", 64),
+            Code = $$"""
+                new ProgressBar { Progress = 64 }.WithLabel("Deploying").Style(ProgressBarStyles.{{p.Name}}).Print();
+                """,
+        }),
+    ];
 
+    private static ProgressBar Bar(ProgressBarStyle style, string label, double percent) =>
+        new ProgressBar { Progress = percent }.WithLabel(label).Style(style);
 }
 
-/// <summary>Spinners: one example per preset, each showing a different frame.</summary>
+/// <summary>Spinners: every preset moves on the website and in the showcase.</summary>
 public static class SpinnerExamples
 {
-    public static IReadOnlyList<Example> All
-    {
-        get
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        .. Presets.Of<SpinnerStyle>(typeof(SpinnerStyles)).Select(p => new Example
         {
-            var all = new List<Example>(BuildStyleExamples());
-            all.Add(RecordedSpin());
-            return all;
-        }
-    }
+            Component = "Spinner", Name = p.Name,
+            Description = $"SpinnerStyles.{p.Name}",
+            Build = _ => Spinner(p.Style, 0),
+            Steps = _ => [.. Enumerable.Range(0, Spinner(p.Style, 0).CurrentFrameCount).Select(i => Spinner(p.Style, i))],
+            Code = $$"""
+                new Spinner().WithLabel("Loading").Style(SpinnerStyles.{{p.Name}}).Print();
+                """,
+        }),
+    ];
 
-    /// <summary>Records every frame of the DotCycle spinner — press Play to
-    /// watch it spin. Spinner.ShowFrame(i) makes the frames deterministic.</summary>
-    private static Example RecordedSpin() => new()
-    {
-        Component = "Spinner",
-        Name = "Recording",
-        Description = "Every frame of the Dots spinner — press Play.",
-        Render = theme => CaptureSpinFrames(theme)[0],
-        Frames = theme => CaptureSpinFrames(theme),
-        Code = """
-            var spinner = new Spinner().Style(SpinnerStyles.Dots).WithLabel("Deploying");
-            UI.Print(spinner);
-            """,
-    };
-
-    private static IReadOnlyList<ScreenBuffer> CaptureSpinFrames(UiTheme theme)
-    {
-        var frames = new List<ScreenBuffer>();
-        var spinner = new Spinner().Style(SpinnerStyles.Dots).WithLabel("Deploying");
-        int count = spinner.CurrentFrameCount;
-        for (int i = 0; i < count; i++)
-        {
-            var buffer = ScreenBuffer.Create(40, 2);
-            spinner.ShowFrame(i).Render(buffer, 0, 0, 40);
-            frames.Add(buffer);
-        }
-        return frames;
-    }
-    private static List<Example> BuildStyleExamples()
-    {
-        var examples = new List<Example>();
-        foreach (PropertyInfo property in typeof(SpinnerStyles).GetProperties(BindingFlags.Public | BindingFlags.Static))
-        {
-            if (property.PropertyType != typeof(SpinnerStyle) || property.Name == "All") continue;
-            SpinnerStyle style = (SpinnerStyle)property.GetValue(null)!;
-            string name = property.Name;
-            examples.Add(new()
-            {
-                Component = "Spinner",
-                Name = name,
-                Description = $"SpinnerStyles.{name}",
-                Build = _ => new Spinner().Style(style).WithLabel("Working"),
-                Code = $$"""
-                    var spinner = new Spinner().Style(SpinnerStyles.{{name}}).WithLabel("Working");
-                    UI.Print(spinner);
-                    """,
-            });
-        }
-        return examples;
-    }
-
+    private static Spinner Spinner(SpinnerStyle style, int frame) => new Spinner().WithLabel("Loading").Style(style).ShowFrame(frame);
 }
 
-/// <summary>Status indicators: one example per preset, with the success level.</summary>
+/// <summary>Status lines.</summary>
 public static class StatusExamples
 {
-    public static IReadOnlyList<Example> All { get; } = BuildStyleExamples();
-
-    private static List<Example> BuildStyleExamples()
-    {
-        var examples = new List<Example>();
-        foreach (PropertyInfo property in typeof(StatusStyles).GetProperties(BindingFlags.Public | BindingFlags.Static))
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        .. Presets.Of<StatusStyle>(typeof(StatusStyles)).Select(p => new Example
         {
-            if (property.PropertyType != typeof(StatusStyle) || property.Name == "All") continue;
-            StatusStyle style = (StatusStyle)property.GetValue(null)!;
-            string name = property.Name;
-            examples.Add(new()
-            {
-                Component = "Status",
-                Name = name,
-                Description = $"StatusStyles.{name}",
-                Build = _ => new StatusIndicator()
-                    .WithStyle(style)
-                    .WithMessage("Deployment complete")
-                    .WithLevel(StatusLevel.Success),
-                Code = $$"""
-                    UI.Print(new StatusIndicator()
-                        .WithStyle(StatusStyles.{{name}})
-                        .WithMessage("Deployment complete")
-                        .WithLevel(StatusLevel.Success));
-                    """,
-            });
-        }
-        return examples;
-    }
+            Component = "Status", Name = p.Name,
+            Description = $"StatusStyles.{p.Name}, at all four levels.",
+            Build = _ => new Stack(
+                Status(p.Style, "Deployed", StatusLevel.Success),
+                Status(p.Style, "Traffic moves to the new version", StatusLevel.Info),
+                Status(p.Style, "One server is slow", StatusLevel.Warning),
+                Status(p.Style, "worker-2 does not answer", StatusLevel.Error)),
+            Code = $$"""
+                var status = new StatusIndicator().Style(StatusStyles.{{p.Name}});
+                status.WithLevel(StatusLevel.Success).Print("Deployed");
+                status.WithLevel(StatusLevel.Info).Print("Traffic moves to the new version");
+                status.WithLevel(StatusLevel.Warning).Print("One server is slow");
+                status.WithLevel(StatusLevel.Error).Print("worker-2 does not answer");
+                """,
+        }),
+    ];
 
+    private static StatusIndicator Status(StatusStyle style, string message, StatusLevel level) =>
+        new StatusIndicator().WithStyle(style).WithMessage(message).WithLevel(level);
 }

@@ -115,7 +115,7 @@ public sealed class StyledLine : IUiComponent
     /// <summary>The full text without styling.</summary>
     public string PlainText => string.Concat(_runs.Select(r => r.Text));
 
-    private List<List<TextSegment>> Layout(int width) => TextLayout.Wrap(_runs.Select(r => new TextSegment(r.Text, r.Style)), width);
+    internal List<List<TextSegment>> Layout(int width) => TextLayout.Wrap(_runs.Select(r => new TextSegment(r.Text, r.Style)), width);
 
     /// <summary>Measures the size the line wants: it wraps between words at the available width.</summary>
     public (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(Layout(availableWidth));

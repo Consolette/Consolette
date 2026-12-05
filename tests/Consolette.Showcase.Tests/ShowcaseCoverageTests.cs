@@ -56,6 +56,7 @@ public class ShowcaseCoverageTests
         var expectedPages = new[]
         {
             "text", "table", "charts", "live-demo", "input", "progress", "layout", "tree",
+            "spinner", "status", "pane", "tabbar",
             "theme", "colors", "dashboard",
             "howto-table", "howto-prompt", "howto-progress", "howto-live", "howto-chart",
             "howto-theme", "howto-layout"
@@ -66,7 +67,9 @@ public class ShowcaseCoverageTests
             Assert.Contains(expected, pageNames);
         }
         
-        Assert.Equal(expectedPages.Length, Pages.All.Count);
+        // Every component of the catalog has a page (the recipes have one page each).
+        foreach (string component in Catalog.Catalog.Components.Where(c => c is not ("Themes" or "Recipes")))
+            Assert.Contains(component.ToLowerInvariant(), pageNames);
     }
     
     [Fact]

@@ -148,8 +148,8 @@ public sealed class BarChart : IUiComponent
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
     public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        int rows = Render(buffer, x, y, ThemeManager.Current);
-        return Math.Min(rows, height);
+        ArgumentNullException.ThrowIfNull(buffer);
+        return Region.Draw(buffer, x, y, width, height, part => Render(part, 0, 0, ThemeManager.Current));
     }
 
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)

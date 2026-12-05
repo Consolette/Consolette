@@ -4,8 +4,10 @@ let theme = 'Aurora';
 
 function paint(example) {
   const frame = example.dataset.current || '0';
+  // An example that shows one theme keeps it.
+  const name = example.dataset.fixedTheme || theme;
   example.querySelectorAll('.theme-combo').forEach(el => {
-    el.classList.toggle('active', el.dataset.theme === theme && el.dataset.frame === frame);
+    el.classList.toggle('active', el.dataset.theme === name && el.dataset.frame === frame);
   });
   const bar = example.querySelector('.playbar');
   if (bar) bar.querySelector('.frameno').textContent = (Number(frame) + 1) + '/' + bar.dataset.frames;
@@ -50,13 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pick.addEventListener('change', () => setTheme(pick.value));
     setTheme(pick.value);
   } else {
-    // No picker (for example the themes page, one example per theme):
-    // each example shows the theme named by its own combo.
-    document.querySelectorAll('.example').forEach(example => {
-      const combo = example.querySelector('.theme-combo');
-      if (combo) example.querySelectorAll('.theme-combo').forEach(el =>
-        el.classList.toggle('active', el === combo));
-    });
+    document.querySelectorAll('.example').forEach(paint);
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('.example').forEach(ex => { if (!calm && ex.querySelector('.playbar')) setPlaying(ex, true); });

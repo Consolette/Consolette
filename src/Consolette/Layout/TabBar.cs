@@ -89,8 +89,12 @@ public sealed class TabBar : IUiComponent
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
     public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        Render(buffer, x, y, width);
-        return Math.Min(2, height);
+        ArgumentNullException.ThrowIfNull(buffer);
+        return Region.Draw(buffer, x, y, width, height, part =>
+        {
+            Render(part, 0, 0, part.Width);
+            return 2;
+        });
     }
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)

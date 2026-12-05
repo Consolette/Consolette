@@ -18,7 +18,7 @@ public sealed class MenuPage
 
     public MenuPage()
     {
-        _filteredPages = [.. Pages.ForInteractiveApp()];
+        _filteredPages = [.. Pages.All];
     }
 
     /// <summary>The page under the selection, or null when the list is empty.</summary>
@@ -163,13 +163,13 @@ public sealed class MenuPage
         _filteredPages.Clear();
         if (string.IsNullOrEmpty(_searchText))
         {
-            _filteredPages.AddRange(Pages.ForInteractiveApp());
+            _filteredPages.AddRange(Pages.All);
         }
         else
         {
             // Search order: pages whose name starts with the search come
             // first, then pages whose title or description match.
-            var matches = Pages.ForInteractiveApp()
+            var matches = Pages.All
                 .Where(p => p.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
                             p.Title.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
                             p.Description.Contains(_searchText, StringComparison.OrdinalIgnoreCase))

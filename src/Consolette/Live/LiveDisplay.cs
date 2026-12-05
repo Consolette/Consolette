@@ -108,8 +108,11 @@ public sealed class LiveDisplay : IDisposable
         // No absolute positions and no cursor save/restore are ever emitted.
         try
         {
-        while (!cancellationToken.IsCancellationRequested)
+        while (true)
         {
+            // Read before drawing: after StopAsync one more frame is always drawn, so the last
+            // state is on the screen even when Stop comes right after Start or after a change.
+            bool lastFrame = cancellationToken.IsCancellationRequested;
             lock (_lock)
             {
                 _currentFrame ??= ScreenBuffer.Create(_width, _minHeight);
@@ -153,8 +156,17 @@ public sealed class LiveDisplay : IDisposable
 
             (_previousFrame, _currentFrame) = (_currentFrame, null);
 
-            // Yield to avoid busy-waiting
-            await Task.Delay(16, cancellationToken); // ~60 FPS
+            if (lastFrame) break;
+
+            // Yield to avoid busy-waiting, about 60 frames per second.
+            try
+            {
+                await Task.Delay(16, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped: draw the last frame.
+            }
         }
         }
         finally
@@ -175,7 +187,6 @@ public sealed class LiveDisplay : IDisposable
 
         _disposed = true;
         _cts.Cancel();
-        _cts.Dispose();
         try
         {
             _renderLoop?.GetAwaiter().GetResult();
@@ -183,6 +194,10 @@ public sealed class LiveDisplay : IDisposable
         catch (OperationCanceledException)
         {
             // Expected when disposing while the render loop is running
+        }
+        finally
+        {
+            _cts.Dispose();
         }
     }
 }

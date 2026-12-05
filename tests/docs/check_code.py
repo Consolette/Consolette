@@ -9,7 +9,8 @@ A snippet passes when
   2. it compiles exactly as shown;
   3. it prints something, and not just a type name such as "Consolette.Table";
   4. no other example on the same page shows the same code;
-  5. it prints the same words as the picture above it, so the picture is what a reader gets.
+  5. it prints the same words as the picture above it, so the picture is what a reader gets;
+  6. a ```text block below it in README.md is exactly what it prints.
 
 README.md and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
@@ -34,10 +35,10 @@ def text(fragment):
 
 
 def collect():
-    """Yields (page, name, code, stands_alone, pictures)."""
+    """Yields (page, name, code, stands_alone, pictures). For README.md the picture is the exact output."""
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
-    for i, code in enumerate(re.findall(r"```csharp\n(.*?)```", readme, re.S), 1):
-        yield "README.md", f"block {i}", code, True, []
+    for i, (code, _, shown) in enumerate(re.findall(r"```csharp\n(.*?)```(\s*```text\n(.*?)```)?", readme, re.S), 1):
+        yield "README.md", f"block {i}", code, True, [shown] if shown else []
     for path in sorted(glob.glob(os.path.join(SITE, "*.html"))):
         page, source = os.path.basename(path), open(path, encoding="utf-8").read()
         if page == "getting-started.html":
@@ -180,6 +181,10 @@ def main():
             fail(k, "prints nothing")
         elif re.search(r"^\s*(Consolette|System)(\.\w+)+\s*$", body, re.M):
             fail(k, f"prints a type name instead of a result: {body.strip()[:60]}")
+        elif snippets[k][0] == "README.md":
+            shown, printed = ([line.rstrip() for line in t.strip("\n").split("\n")] for t in ((snippets[k][4] or [""])[0], body))
+            if snippets[k][4] and shown != printed:
+                fail(k, "the output below it is not what it prints:\n" + "\n".join(printed))
         elif snippets[k][4]:
             pictures = [words(p) for p in snippets[k][4]]
             printed, least = words(body), set.intersection(*pictures)

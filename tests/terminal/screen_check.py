@@ -282,8 +282,8 @@ if __name__ == "__main__":
     listing = subprocess.run(["dotnet", DLL, "--list"], capture_output=True, text=True, env=ENV).stdout
     pages = [line.split()[0] for line in listing.splitlines() if line.strip()]
     ok = bool(pages)
-    # A few at a time, each in its own process with its own terminal.
-    with multiprocessing.get_context("fork").Pool(4) as pool:
+    # Several at a time, each in its own process with its own terminal. They mostly wait.
+    with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:
         sizes = pool.map_async(size_job, [(24, 80), (30, 100), (40, 120), (50, 160), (60, 200)], 1)
         for name, problems in pool.imap(check_page, list(enumerate(pages)), 1):
             print(f"{'FAIL' if problems else 'PASS'} page {name}", *problems, sep="  ")

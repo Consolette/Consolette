@@ -80,12 +80,18 @@ public sealed class Pane : IUiComponent
             return (availableWidth, 10);
         }
 
-        // With content, measure it and add space for the border.
+        // With content, measure it and add space for the border and the space beside it.
         int border = ShowBorder ? 2 : 0;
-        int contentWidth = Math.Max(1, availableWidth - border);
+        int sides = border + 2 * SideSpace(availableWidth);
+        int contentWidth = Math.Max(1, availableWidth - sides);
         var (width, height) = _content?.Measure(contentWidth) ?? TextLayout.SizeOf(LayoutText(contentWidth));
-        return (Math.Min(availableWidth, width + border), height + border);
+        // The title needs its place too, so a short text does not shorten it.
+        int title = ShowBorder && ShowTitle && Title.Length > 0 ? CharacterWidth.Width(Title) + 5 : 0;
+        return (Math.Min(availableWidth, Math.Max(width + sides, title)), height + border);
     }
+
+    /// <summary>One empty column between the border and the content, when there is room for it.</summary>
+    private int SideSpace(int width) => ShowBorder && width >= 8 ? 1 : 0;
 
     private List<List<TextSegment>> LayoutText(int width)
         => TextLayout.Wrap([new TextSegment(_textContent ?? string.Empty, ThemeManager.Current.TextStyle)], width);
@@ -104,6 +110,8 @@ public sealed class Pane : IUiComponent
 
         var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
         if (cw < 1 || ch < 1) return;
+        cx += SideSpace(width);
+        cw -= 2 * SideSpace(width);
         if (_content is not null) _content.RenderComponent(buffer, cx, cy, cw, ch);
         else if (!string.IsNullOrEmpty(_textContent)) TextLayout.Draw(buffer, cx, cy, LayoutText(cw), ch);
     }

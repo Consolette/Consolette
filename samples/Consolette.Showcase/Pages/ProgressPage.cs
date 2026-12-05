@@ -42,8 +42,8 @@ public sealed class ProgressPage : ShowcasePage
         ];
     }
 
-    public override string Name => "progress";
-    public override string Title => "Progress & Status";
+    public override string Name => "progress-live";
+    public override string Title => "Progress, moving";
     public override string Description => "Moving progress bars, spinners, and status indicators";
 
     public override bool IsAnimated => !_paused;

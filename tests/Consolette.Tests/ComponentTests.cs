@@ -1,0 +1,205 @@
+using System.Reflection;
+using System.Text;
+using Consolette.Layout;
+using Consolette.Progress;
+using Consolette.Rendering;
+using Consolette.Theming;
+using Xunit;
+
+namespace Consolette.Tests;
+
+/// <summary>Helpers: a component as the text a reader sees.</summary>
+internal static class Shown
+{
+    /// <summary>The rows at this width, without the spaces at the end.</summary>
+    public static string Text(IUiComponent component, int width = 60)
+    {
+        int height = component.Measure(width).Height;
+        if (height == 0) return string.Empty;
+        var buffer = ScreenBuffer.Create(width, height);
+        component.RenderComponent(buffer, 0, 0, width, height);
+        return string.Join("\n", Enumerable.Range(0, height).Select(y => Row(buffer, y)));
+    }
+
+    public static string Row(ScreenBuffer buffer, int y)
+    {
+        var text = new StringBuilder();
+        for (int x = 0; x < buffer.Width; x++)
+        {
+            Cell cell = buffer.ReadCell(x, y);
+            if (!cell.IsContinuation) text.Append(cell.Rune.Value == 0 ? " " : cell.Rune.ToString());
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>Text and colors of every cell: two looks are different only when this is different.</summary>
+    public static string Cells(IUiComponent component, int width = 60)
+    {
+        int height = Math.Max(1, component.Measure(width).Height);
+        var buffer = ScreenBuffer.Create(width, height);
+        component.RenderComponent(buffer, 0, 0, width, height);
+        var text = new StringBuilder();
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                Cell cell = buffer.ReadCell(x, y);
+                text.Append(cell.Rune.Value).Append(':').Append(cell.Style.GetHashCode()).Append(' ');
+            }
+        }
+
+        return text.ToString();
+    }
+
+    public static void Is(string expected, IUiComponent component, int width = 60) =>
+        Assert.Equal(expected.Replace("\r\n", "\n"), Text(component, width));
+
+    /// <summary>Checks that there are enough presets, that no two look the same and that the ASCII one is ASCII.</summary>
+    public static void Presets<TStyle>(Type presets, Func<TStyle, IUiComponent> build, int least = 6)
+    {
+        var all = presets.GetProperties(BindingFlags.Public | BindingFlags.Static)
+            .Where(p => p.PropertyType == typeof(TStyle))
+            .Select(p => (p.Name, Style: (TStyle)p.GetValue(null)!)).ToList();
+        Assert.True(all.Count >= least, $"{presets.Name} has {all.Count} presets");
+        var listed = (IReadOnlyList<TStyle>)presets.GetProperty("All")!.GetValue(null)!;
+        Assert.Equal(all.Count, listed.Count);
+
+        var seen = new Dictionary<string, string>();
+        foreach (var (name, style) in all)
+        {
+            string cells = Cells(build(style));
+            Assert.False(seen.TryGetValue(cells, out string? twin), $"{presets.Name}.{name} looks like {twin}");
+            seen[cells] = name;
+        }
+
+        string ascii = Text(build(all.Single(p => p.Name == "Ascii").Style));
+        Assert.True(Ascii.IsValid(ascii), $"{presets.Name}.Ascii prints {string.Concat(ascii.Where(c => c > 127).Distinct())}");
+    }
+}
+
+public sealed class ContainerTests
+{
+    private static readonly IUiComponent[] Everything =
+    [
+        new Table("Name", "Region").AddRow("worker-1 with a long name", "London and Durham"),
+        new BarChart().Add("api", 82).Add("worker", 45),
+        new BarChart().Add("api", 82).Add("worker", 45).WithStyle(BarChartStyles.Columns),
+        new ShareChart().Add("Static", 42).Add("Dynamic", 33),
+        Tree.From("shop", f => f, f => f == "shop" ? ["a folder with a long name", "README.md"] : Array.Empty<string>()),
+        new ProgressBar { Progress = 40 }.WithLabel("Deploying"),
+        new Spinner().WithLabel("Loading the whole list of servers"),
+        new StatusIndicator().WithMessage("Everything works as it should today").WithLevel(StatusLevel.Success),
+        new TabBar().WithTabs(["Overview", "Logs", "Settings", "Users"]),
+        new Pane().WithTitle("A title that is long").WithContent("some content that has to break"),
+        UI.Line("A line of text that is longer than the rectangle"),
+        new Columns(new Pane().WithContent("a"), new Pane().WithContent("b")),
+        new Stack(UI.Line("one"), UI.Line("two")),
+    ];
+
+    public static TheoryData<int> Components => [.. Enumerable.Range(0, Everything.Length)];
+
+    [Theory]
+    [MemberData(nameof(Components))]
+    public void A_component_never_draws_outside_its_rectangle(int index)
+    {
+        IUiComponent component = Everything[index];
+        foreach ((int width, int height) in new[] { (24, 6), (12, 3), (5, 2), (1, 1) })
+        {
+            var buffer = ScreenBuffer.Create(40, 12);
+            int rows = component.RenderComponent(buffer, 3, 2, width, height);
+            Assert.True(rows <= height, $"{component.GetType().Name} says {rows} rows in {height}");
+            for (int y = 0; y < 12; y++)
+            {
+                for (int x = 0; x < 40; x++)
+                {
+                    bool inside = x >= 3 && x < 3 + width && y >= 2 && y < 2 + height;
+                    Assert.True(inside || buffer.ReadCell(x, y).IsEmpty, $"{component.GetType().Name} at {width}x{height} draws at {x},{y}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Stack_puts_components_below_each_other()
+    {
+        Shown.Is("""
+            Servers
+
+            api-1
+
+            2 online
+            """, new Stack(UI.Line("Servers"), UI.Line("api-1")).Add("2 online").Gap(1));
+        Assert.Equal("", Shown.Text(new Stack()));
+        Shown.Is("Title\none", new Stack(UI.Line("one")).Title("Title"));
+    }
+
+    [Fact]
+    public void A_table_in_a_pane_stays_inside_the_border()
+    {
+        Shown.Is("""
+            ╭─ Servers ──────────────────╮
+            │ Name   CPU                 │
+            │ ───────────                │
+            │ api-1  41.5                │
+            ╰────────────────────────────╯
+            """, new Pane().WithTitle("Servers").WithContent(new Table("Name", "CPU").AddRow("api-1", "41.5")), 30);
+    }
+
+    [Fact]
+    public void Columns_are_side_by_side_and_move_below_when_there_is_no_room()
+    {
+        var columns = new Columns().Add("build\n12 s").Add("tests\n334 passed");
+        Shown.Is("""
+            build  tests
+            12 s   334 passed
+            """, columns);
+
+        var wide = new Columns(new Pane().WithTitle("A").WithContent("one two three four five"), new Pane().WithTitle("B").WithContent("six"));
+        Assert.Equal(3, wide.Measure(60).Height);
+        Assert.Equal(4, wide.Measure(28).Height); // side by side, the text of A breaks
+        Assert.Equal(8, wide.Measure(20).Height); // below each other, with an empty row between them
+    }
+
+    [Fact]
+    public void Columns_share_the_width_when_all_want_more()
+    {
+        const string text = "words that need much more room than one half of the window has";
+        var columns = new Columns(UI.Line(text), UI.Line(text));
+        Assert.All(Shown.Text(columns, 50).Split('\n'), row => Assert.True(row.Length <= 50, row));
+        Assert.StartsWith("words that need much", Shown.Text(columns, 50));
+        Assert.Equal(2, Shown.Text(columns, 50).Split('\n')[0].Split("words").Length - 1);
+    }
+
+    [Fact]
+    public void Columns_presets() => Shown.Presets<ColumnsStyle>(typeof(ColumnsStyles),
+        style => new Columns().Add("build\n12 s").Add("tests\n334 passed").Style(style));
+
+    [Fact]
+    public void Tree_levels_start_below_their_parent()
+    {
+        var tree = new Tree();
+        TreeNode src = tree.Add("shop").Add("src");
+        src.Add("Cart.cs");
+        src.Add("Checkout.cs");
+        tree.Add("docs").Add("a name that is much too long for this window");
+        const string expected = """
+            shop
+            ╰─ src
+               ├─ Cart.cs
+               ╰─ Checkout.cs
+            docs
+            ╰─ a name that is…
+            """;
+        Shown.Is(expected, tree, 19);
+        Assert.Equal((18, 6), tree.Measure(19));
+        Assert.Equal("shop\n`- src\n   +- Cart.cs", string.Join("\n", Shown.Text(tree.Style(TreeStyles.Ascii)).Split('\n')[..3]));
+    }
+
+    [Fact]
+    public void Ascii_theme_reaches_every_block_component()
+    {
+        using var scope = ThemeManager.Use(UiThemes.Aurora.WithAsciiGlyphs());
+        Shown.Is("a | š", new Columns().Add("a").Add("š").Style(ColumnsStyles.Divided));
+    }
+}

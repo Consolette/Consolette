@@ -33,17 +33,18 @@ if ! dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true -v q 
   exit 1
 fi
 
-echo "check: tests, terminal checks, screen checks (in parallel)"
+echo "check: tests, terminal checks, screen checks, code of README and website (in parallel)"
 run() { name=$1; shift; "$@" > "$WORK/$name.log" 2>&1; echo $? > "$WORK/$name.code"; }
 run tests    dotnet test Consolette.slnx -c Release --no-build --nologo &
 run terminal python3 tests/terminal/check_terminal.py &
+run code     sh -c 'dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$1" && python3 tests/docs/check_code.py "$1"' code "$WORK/site" &
 run resize   python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 run print    python3 tests/terminal/print_check.py &
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 wait
 
 red=0
-for name in tests terminal screen resize print; do
+for name in tests terminal screen code resize print; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

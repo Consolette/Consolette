@@ -132,6 +132,30 @@ public sealed class LiveDisplayTests
         Assert.True(frameCount > 0);
     }
 
+    [Fact]
+    public async Task LiveDisplay_StopRightAfterStart_StillDrawsTheLastState()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            var terminal = new TestTerminal(20, 4);
+            string state = "first";
+            using var display = new LiveDisplay(
+                terminal.CreateOutput(),
+                ctx =>
+                {
+                    ctx.Buffer.WriteText(0, 0, state, UiStyle.Plain);
+                    return Task.CompletedTask;
+                },
+                width: 20);
+
+            display.Start();
+            state = "done";
+            await display.StopAsync(); // no waiting: a busy computer may not have started the loop yet
+
+            Assert.Contains("done", string.Join("\n", terminal.GetRows()));
+        }
+    }
+
     // ---------- LiveRegion tests ----------
 
     [Fact]

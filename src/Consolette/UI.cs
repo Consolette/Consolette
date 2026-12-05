@@ -218,6 +218,26 @@ public static class UI
         PrintAnsiRows(buffer, rows, mode);
     }
 
+    // ------------------------------------------------------------------ live
+
+    /// <summary>
+    /// Shows a picture that changes while <paramref name="work"/> runs: call <see cref="LiveArea.Show"/>
+    /// as often as you like. The last picture stays on the screen.
+    /// </summary>
+    public static void Live(Action<LiveArea> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var area = new LiveArea();
+        try
+        {
+            work(area);
+        }
+        finally
+        {
+            area.Finish();
+        }
+    }
+
     // ------------------------------------------------------------------ prompts
 
     /// <summary>

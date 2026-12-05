@@ -406,11 +406,11 @@ def main():
 
     # 1. Showcase: quit with q, Esc, Ctrl+C — all must restore stty, keep pre-existing text.
     check_scenario("showcase quit with q", showcase_cmd, keys=[ord("q")],
-                   expect=["howto-layout"], wait_text="Consolette")
+                   expect=["Enter open"], wait_text="Enter open")
     check_scenario("showcase quit with Esc", showcase_cmd, keys=[0x1b],
-                   expect=["howto-layout"], wait_text="Consolette")
+                   expect=["Enter open"], wait_text="Enter open")
     check_scenario("showcase quit with Ctrl+C", showcase_cmd, keys=[0x03],
-                   expect=["howto-layout"], wait_text="Consolette")
+                   expect=["Enter open"], wait_text="Enter open")
     # Open a page (Enter) then quit (q): page must render, quit must not print it again.
     check_scenario("showcase open page then quit", showcase_cmd, keys=[0x0d, ord("q")],
                    expect=["Enter open"], wait_text="Enter open")

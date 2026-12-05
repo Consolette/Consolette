@@ -94,44 +94,28 @@ public sealed class PageInput
 /// <summary>Registry of all showcase pages.</summary>
 public static class Pages
 {
-    private static readonly List<ShowcasePage> _pages =
+    /// <summary>The components that have an own page here, and the page name when it is not the component name.</summary>
+    private static readonly Dictionary<string, string> Names = new() { ["Themes"] = "theme", ["Recipes"] = string.Empty };
+
+    /// <summary>Every page, in menu order: one per component of the catalog, the screens to play with, the recipes.</summary>
+    public static IReadOnlyList<ShowcasePage> All { get; } =
     [
-        new TextAndLayoutPage(),
-        new TablePage(),
-        new ChartsPage(),
+        .. Catalog.Catalog.Components
+            .Where(component => Names.GetValueOrDefault(component) != string.Empty)
+            .Select(component => new CatalogPage(component, name: Names.GetValueOrDefault(component))),
         new LiveDemoPage(),
         new InputPage(),
-        new ProgressPage(),
-        new LayoutPage(),
-        new TreePage(),
-        new ThemePage(),
         new ColorModePage(),
         new DashboardPage(),
-        new HowToTablePage(),
-        new HowToPromptPage(),
-        new HowToProgressPage(),
-        new HowToLivePage(),
-        new HowToChartPage(),
-        new HowToThemePage(),
-        new HowToLayoutPage(),
+        new RecipePage("howto-table", 0),
+        new RecipePage("howto-prompt", 1),
+        new RecipePage("howto-progress", 2),
+        new RecipePage("howto-live", 3),
+        new RecipePage("howto-chart", 4),
+        new RecipePage("howto-theme", 5),
+        new RecipePage("howto-layout", 6),
     ];
 
-    /// <summary>
-    /// Same pages plus the component catalogs that only the interactive app
-    /// can show (the batch printers already cover Text, Tables and Themes).
-    /// </summary>
-    public static IReadOnlyList<ShowcasePage> ForInteractiveApp()
-    {
-        var all = new List<ShowcasePage>(_pages);
-        foreach (string component in new[] { "Spinner", "Status", "Pane", "TabBar" })
-        {
-            all.Add(new CatalogPage(component));
-        }
-        return all;
-    }
-
-    public static IReadOnlyList<ShowcasePage> All => _pages;
-
     public static ShowcasePage? Find(string name) =>
-        _pages.Find(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
 }

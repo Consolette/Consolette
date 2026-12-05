@@ -79,8 +79,12 @@ public sealed class StatusIndicator : IUiComponent
     /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
     public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        Render(buffer, x, y, width);
-        return Math.Min(1, height);
+        ArgumentNullException.ThrowIfNull(buffer);
+        return Region.Draw(buffer, x, y, width, height, part =>
+        {
+            Render(part, 0, 0, part.Width);
+            return 1;
+        });
     }
 
     public void Render(ScreenBuffer buffer, int x, int y, int width)

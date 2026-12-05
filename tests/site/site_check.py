@@ -24,7 +24,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     const pick = document.getElementById('themepick');
     if (pick) {
       pick.value = pick.options[2].value; pick.dispatchEvent(new Event('change'));
-      ok('theme picker changes every example', !bad().length && ex.every(e => terms(e)[0].dataset.theme === pick.value), pick.value);
+      ok('theme picker changes every example', !bad().length && ex.every(e => terms(e)[0].dataset.theme === (e.dataset.fixedTheme || pick.value)), pick.value);
+      ok('most examples follow the picker', ex.filter(e => e.dataset.fixedTheme).length <= 12, ex.filter(e => e.dataset.fixedTheme).length + ' keep their own theme');
       pick.value = pick.options[0].value; pick.dispatchEvent(new Event('change'));
     }
     const blank = ex.filter(e => /\n[ \n]*\n[ \n]*\n\s*$/.test(terms(e)[0]?.innerText ?? ''));

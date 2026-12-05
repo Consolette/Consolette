@@ -1,74 +1,103 @@
-using System.Reflection;
-using Consolette.Rendering;
 using Consolette.Theming;
+using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
 
-/// <summary>Tables: one example per built-in style preset, plus a titled table.</summary>
+/// <summary>Tables: from simple to advanced, then every preset.</summary>
 public static class TableExamples
 {
-    private static readonly string[] Headers = ["Service", "Region", "CPU"];
-    private static readonly string[][] Rows =
-    [
-        ["api-1", "London", "41.5"],
-        ["worker-1", "Durham", "12.0"],
-        ["cache-1", "Leeds", "63.2"],
-    ];
-
     public static IReadOnlyList<Example> All { get; } =
     [
-        .. BuildStyleExamples(),
         new()
         {
-            Component = "Table",
-            Name = "Titled table",
-            Description = "Table.Title adds a caption above the frame.",
-            Build = _ => new Table(Headers)
-                .AddRows(Rows)
-                .WithStyle(TableStyles.Rounded)
-                .Title("Fleet status"),
+            Component = "Table", Name = "From objects",
+            Description = "One column per property. Numbers go to the right.",
+            Build = _ => Table.From(servers).Build(),
             Code = """
-                var table = new Table(["Service", "Region", "CPU"])
-                    .AddRows([
-                        ["api-1", "London", "41.5"],
-                        ["worker-1", "Durham", "12.0"],
-                        ["cache-1", "Leeds", "63.2"]
-                    ]);
-                UI.Print(table.WithStyle(TableStyles.Rounded).WithTitle("Fleet status"));
+                UI.Table(servers);
                 """,
         },
-    ];
-
-    private static List<Example> BuildStyleExamples()
-    {
-        var examples = new List<Example>();
-        // Names come from the property names of TableStyles, so the list can
-        // never drift from the library again.
-        foreach (PropertyInfo property in typeof(TableStyles).GetProperties(BindingFlags.Public | BindingFlags.Static))
+        new()
         {
-            if (property.PropertyType != typeof(TableStyle) || property.Name == "All") continue;
-            TableStyle style = (TableStyle)property.GetValue(null)!;
-            string name = property.Name;
-            examples.Add(new()
-            {
-                Component = "Table",
-                Name = name,
-                Description = $"TableStyles.{name}",
-                Build = _ => new Table(Headers)
-                    .AddRows(Rows)
-                    .WithStyle(style),
-                Code = $$"""
-                    var table = new Table(["Service", "Region", "CPU"])
-                        .AddRows([
-                            ["api-1", "London", "41.5"],
-                            ["worker-1", "Durham", "12.0"],
-                            ["cache-1", "Leeds", "63.2"]
-                        ]);
-                    UI.Print(table.WithStyle(TableStyles.{{name}}));
-                    """,
-            });
-        }
-        return examples;
-    }
-
+            Component = "Table", Name = "Row by row",
+            Description = "For values that are not in a list yet.",
+            Build = _ => new Table("Name", "Score").AddRow("Ann", "95").AddRow("Marty", "87"),
+            Code = """
+                new Table("Name", "Score")
+                    .AddRow("Ann", "95")
+                    .AddRow("Marty", "87")
+                    .Print();
+                """,
+        },
+        new()
+        {
+            Component = "Table", Name = "Own columns",
+            Description = "Choose the columns, the format and a color that depends on the value.",
+            Build = _ => Table.From(servers)
+                .Title("Servers")
+                .Style(TableStyles.Rounded)
+                .Column("Name", s => s.Name)
+                .Column("CPU", s => s.Cpu, c => c.Right().Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
+                .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))
+                .Build(),
+            Code = """
+                Table.From(servers)
+                    .Title("Servers")
+                    .Style(TableStyles.Rounded)
+                    .Column("Name", s => s.Name)
+                    .Column("CPU", s => s.Cpu, c => c.Right().Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
+                    .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))
+                    .Print();
+                """,
+        },
+        new()
+        {
+            Component = "Table", Name = "Sorted, first three",
+            Description = "Sort and limit without touching your list.",
+            Build = _ => Table.From(servers)
+                .Title("Busiest servers")
+                .Column("Name", s => s.Name)
+                .Column("CPU", s => s.Cpu)
+                .SortByDescending(s => s.Cpu)
+                .MaxRows(3)
+                .Build(),
+            Code = """
+                Table.From(servers)
+                    .Title("Busiest servers")
+                    .Column("Name", s => s.Name)
+                    .Column("CPU", s => s.Cpu)
+                    .SortByDescending(s => s.Cpu)
+                    .MaxRows(3)
+                    .Print();
+                """,
+        },
+        new()
+        {
+            Component = "Table", Name = "Grouped, with totals",
+            Description = "Rows in groups and a last row with the sums.",
+            Build = _ => Table.From(servers)
+                .Column("Region", s => s.Region)
+                .Column("Name", s => s.Name)
+                .Column("CPU", s => s.Cpu)
+                .GroupBy(s => s.Region)
+                .Totals()
+                .Build(),
+            Code = """
+                Table.From(servers)
+                    .Column("Region", s => s.Region)
+                    .Column("Name", s => s.Name)
+                    .Column("CPU", s => s.Cpu)
+                    .GroupBy(s => s.Region)
+                    .Totals()
+                    .Print();
+                """,
+        },
+        .. Presets.Of<TableStyle>(typeof(TableStyles)).Select(p => new Example
+        {
+            Component = "Table", Name = p.Name,
+            Description = $"TableStyles.{p.Name}",
+            Build = _ => Table.From(servers).Style(p.Style).Build(),
+            Code = $"Table.From(servers).Style(TableStyles.{p.Name}).Print();",
+        }),
+    ];
 }
