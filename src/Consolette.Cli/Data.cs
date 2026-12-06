@@ -1,0 +1,298 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Consolette.Cli;
+
+/// <summary>Rows and columns that came from a pipe, a file or the command line.</summary>
+internal sealed class Data
+{
+    public List<string> Headers { get; private init; } = [];
+
+    /// <summary>The cells as text. A missing value is null.</summary>
+    public List<string?[]> Rows { get; private init; } = [];
+
+    public static string[] Formats { get; } = ["auto", "json", "csv", "tsv", "columns", "lines"];
+
+    /// <summary>Reads a text in one of the <see cref="Formats"/>. "auto" looks at the text.</summary>
+    public static Data Parse(string text, string format = "auto")
+    {
+        text = text.TrimStart('\ufeff').ReplaceLineEndings("\n").TrimEnd('\n');
+        if (format == "auto") format = Guess(text);
+        return format switch
+        {
+            "json" => FromJson(text),
+            "csv" => FromRecords(Csv(text, CsvMark(text) ?? ',')),
+            "tsv" => FromRecords(Csv(text, '\t')),
+            "columns" => FromRecords(Aligned(text)),
+            _ => new Data { Headers = ["Value"], Rows = [.. text.Split('\n').Where(line => line.Length > 0).Select(line => new string?[] { line })] },
+        };
+    }
+
+    /// <summary>What kind of text this is.</summary>
+    public static string Guess(string text)
+    {
+        string start = text.TrimStart();
+        if (start.Length > 0 && start[0] is '[' or '{')
+        {
+            try
+            {
+                ReadJson(text);
+                return "json";
+            }
+            catch (JsonException)
+            {
+                // Lines that only look like JSON, for example a log with "[12:30]".
+            }
+        }
+
+        if (CsvMark(text) is { } mark) return mark == '\t' ? "tsv" : "csv";
+
+        // Columns have wide gaps in the first line. A sentence does not.
+        string head = text.Split('\n', 2)[0].Trim();
+        return head.Contains("  ", StringComparison.Ordinal) && Aligned(text) is { Count: > 1 } rows && rows[0].Length > 1 ? "columns" : "lines";
+    }
+
+    /// <summary>Only these columns, in this order. "cpu:Load" gives a column another name.</summary>
+    public Data Pick(string columns)
+    {
+        var picked = columns.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(part =>
+        {
+            string[] names = part.Split(':', 2);
+            return (At: Column(names[0]), Name: names.Length > 1 ? names[1] : null);
+        }).ToList();
+        return new Data
+        {
+            Headers = [.. picked.Select(p => p.Name ?? Headers[p.At])],
+            Rows = [.. Rows.Select(row => picked.Select(p => p.At < row.Length ? row[p.At] : null).ToArray())],
+        };
+    }
+
+    /// <summary>Sorted by a column, numbers as numbers. "-cpu" starts with the largest.</summary>
+    public Data Sort(string column)
+    {
+        bool down = column.StartsWith('-');
+        int at = Column(down ? column[1..] : column);
+        string Cell(string?[] row) => at < row.Length ? row[at] ?? "" : "";
+        IOrderedEnumerable<string?[]> sorted = IsNumeric(at)
+            ? (down ? Rows.OrderByDescending(r => ToNumber(Cell(r))) : Rows.OrderBy(r => ToNumber(Cell(r))))
+            : (down ? Rows.OrderByDescending(Cell, StringComparer.OrdinalIgnoreCase) : Rows.OrderBy(Cell, StringComparer.OrdinalIgnoreCase));
+        return new Data { Headers = Headers, Rows = [.. sorted] };
+    }
+
+    public static Data Of(string[] headers, IEnumerable<string?[]> rows) => new() { Headers = [.. headers], Rows = [.. rows] };
+
+    /// <summary>The first line is data too; the columns get numbers as names.</summary>
+    public Data WithoutHeader() => new()
+    {
+        Headers = [.. Headers.Select((_, i) => $"{i + 1}")],
+        Rows = [[.. Headers], .. Rows],
+    };
+
+    public Data Take(int rows) => new() { Headers = Headers, Rows = [.. Rows.Take(rows)] };
+
+    /// <summary>The place of a column by its name or its number (1 is the first).</summary>
+    public int Column(string name)
+    {
+        int at = Headers.FindIndex(h => h.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (at < 0 && int.TryParse(name, out int number) && number >= 1 && number <= Headers.Count) at = number - 1;
+        return at >= 0 ? at : throw new UsageException($"There is no column \"{name}\".{Near.Hint(name, Headers, "")}\nColumns: {string.Join(", ", Headers)}");
+    }
+
+    /// <summary>True when the column has numbers and nothing else.</summary>
+    public bool IsNumeric(int column)
+    {
+        bool any = false;
+        foreach (string?[] row in Rows)
+        {
+            if (column >= row.Length || string.IsNullOrWhiteSpace(row[column]) || row[column] is "-" or "–") continue;
+            if (!TryNumber(Bare(row[column]!), out _)) return false;
+            any = true;
+        }
+
+        return any;
+    }
+
+    /// <summary>The number in a cell: "41.5", "41.5%" and "12Gi" work, everything else is 0.</summary>
+    public static double ToNumber(string? cell)
+    {
+        if (string.IsNullOrWhiteSpace(cell)) return 0;
+        string text = cell.Trim();
+        double times = 1;
+        int end = text.Length;
+        while (end > 0 && !char.IsAsciiDigit(text[end - 1])) end--;
+        string unit = text[end..].Trim();
+        if (unit.Length > 0 && unit != "%")
+        {
+            int power = "KMGTP".IndexOf(char.ToUpperInvariant(unit[0]));
+            if (power >= 0) times = Math.Pow(1024, power + 1);
+        }
+
+        return TryNumber(text[..end], out double number) ? number * times : 0;
+    }
+
+    public static bool TryNumber(string text, out double number) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
+
+    /// <summary>The sum of a column, with as many decimals as its numbers have.</summary>
+    public string Sum(int column)
+    {
+        string[] cells = [.. Rows.Where(row => column < row.Length && row[column] is not null).Select(row => row[column]!.Trim())];
+        int decimals = cells.Select(c => c.IndexOf('.') is >= 0 and int dot ? c[(dot + 1)..].TakeWhile(char.IsAsciiDigit).Count() : 0).DefaultIfEmpty(0).Max();
+        return cells.Sum(ToNumber).ToString("F" + Math.Min(decimals, 6), CultureInfo.InvariantCulture);
+    }
+
+    // "41%" and "12G" stand right like numbers.
+    private static string Bare(string cell)
+    {
+        cell = cell.Trim();
+        if (cell.EndsWith('%')) return cell[..^1];
+        if (cell.EndsWith("iB", StringComparison.Ordinal)) cell = cell[..^2];
+        else if (cell.EndsWith('i') || cell.EndsWith('B')) cell = cell[..^1];
+        return cell.Length > 1 && "KMGTPkmgtp".Contains(cell[^1]) && char.IsAsciiDigit(cell[^2]) ? cell[..^1] : cell;
+    }
+
+    private static Data FromRecords(List<string[]> records) => records.Count == 0
+        ? new Data()
+        : new Data
+        {
+            Headers = [.. Enumerable.Range(0, records.Max(r => r.Length)).Select(i => i < records[0].Length ? records[0][i] : string.Empty)],
+            Rows = [.. records.Skip(1).Select(r => (string?[])r)],
+        };
+
+    // ------------------------------------------------------------------ CSV
+
+    // The mark that stands equally often in every line, or null.
+    private static char? CsvMark(string text)
+    {
+        string[] lines = [.. text.Split('\n').Where(l => l.Length > 0).Take(20)];
+        if (lines.Length == 0) return null;
+        foreach (char mark in "\t,;|")
+        {
+            int first = Csv(lines[0], mark).FirstOrDefault()?.Length ?? 0;
+            if (first < 2) continue;
+            // A quoted field can go over several lines, so count over the whole text.
+            List<string[]> records = Csv(text.Length > 20_000 ? string.Join('\n', lines) : text, mark);
+            if (lines.Length == 1 ? mark == '\t' || !lines[0].Contains(mark + " ", StringComparison.Ordinal) : records.Take(20).All(r => r.Length == first)) return mark;
+        }
+
+        return null;
+    }
+
+    private static List<string[]> Csv(string text, char mark)
+    {
+        var records = new List<string[]>();
+        var record = new List<string>();
+        var field = new StringBuilder();
+        bool quoted = false;
+        for (int i = 0; i <= text.Length; i++)
+        {
+            char c = i < text.Length ? text[i] : '\n';
+            if (quoted && i == text.Length) break;
+            if (quoted && c == '"' && i + 1 < text.Length && text[i + 1] == '"') field.Append(text[++i]);
+            else if (c == '"' && (quoted || field.Length == 0)) quoted = !quoted;
+            else if (quoted) field.Append(c);
+            else if (c == mark || c == '\n')
+            {
+                record.Add(field.ToString());
+                field.Clear();
+                if (c == mark) continue;
+                if (record.Count > 1 || record[0].Length > 0) records.Add([.. record]);
+                record.Clear();
+            }
+            else field.Append(c);
+        }
+
+        // The last quote is missing: keep what is there.
+        if (quoted) records.Add([.. record, field.ToString()]);
+        return records;
+    }
+
+    // ------------------------------------------------------------------ the output of ps, df, docker ps …
+
+    // Columns begin where the header has a word and every line has a space before it.
+    private static List<string[]> Aligned(string text)
+    {
+        string[] lines = [.. text.Replace("\t", "    ").Split('\n').Where(l => l.Trim().Length > 0)];
+        if (lines.Length < 2) return [];
+        int width = lines.Max(l => l.Length);
+        var free = new bool[width + 1];
+        for (int c = 0; c <= width; c++) free[c] = lines.All(l => c >= l.Length || l[c] == ' ');
+
+        var parts = new List<(int From, int To)>();
+        for (int c = 0; c < width;)
+        {
+            while (c < width && free[c]) c++;
+            int from = c;
+            while (c < width && !free[c]) c++;
+            if (c > from) parts.Add((from, c));
+        }
+
+        // A part without a header belongs to the column before it ("Mounted on", names with spaces).
+        string head = lines[0];
+        for (int i = parts.Count - 1; i > 0; i--)
+        {
+            (int from, int to) = parts[i];
+            bool named = from < head.Length && head[from..Math.Min(to, head.Length)].Trim().Length > 0;
+            // The short word at the end of "Mounted on" is no column of its own.
+            bool goesOn = named && i == parts.Count - 1 && from - parts[i - 1].To == 1 && char.IsLower(head[from]) && head[from..].TrimEnd().Length <= 3;
+            if (named && !goesOn) continue;
+            parts[i - 1] = (parts[i - 1].From, to);
+            parts.RemoveAt(i);
+        }
+
+        // The last column takes the rest of the line.
+        return [.. lines.Select(l => parts.Select((p, i) => p.From >= l.Length ? "" : l[p.From..(i == parts.Count - 1 ? l.Length : Math.Min(p.To, l.Length))].Trim()).ToArray())];
+    }
+
+    // ------------------------------------------------------------------ JSON
+
+    private static List<JsonElement> ReadJson(string text)
+    {
+        var items = new List<JsonElement>();
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), new JsonReaderOptions
+        {
+            AllowMultipleValues = true, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+        });
+        while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
+        return items is [{ ValueKind: JsonValueKind.Array } list] ? [.. list.EnumerateArray()] : items;
+    }
+
+    private static Data FromJson(string text)
+    {
+        List<JsonElement> items;
+        try
+        {
+            items = ReadJson(text);
+        }
+        catch (JsonException e)
+        {
+            throw new UsageException($"This is not correct JSON (line {(e.LineNumber ?? 0) + 1}).");
+        }
+
+        if (items is [{ ValueKind: JsonValueKind.Object } one] && !text.TrimStart().StartsWith('['))
+            return new Data { Headers = ["Name", "Value"], Rows = [.. one.EnumerateObject().Select(p => new[] { p.Name, Cell(p.Value) })] };
+
+        var names = new List<string>();
+        foreach (JsonElement item in items.Where(i => i.ValueKind == JsonValueKind.Object))
+            foreach (JsonProperty property in item.EnumerateObject())
+                if (!names.Contains(property.Name)) names.Add(property.Name);
+        if (names.Count == 0) names.Add("Value");
+        return new Data
+        {
+            Headers = names,
+            Rows = [.. items.Select(item => item.ValueKind == JsonValueKind.Object
+                ? names.Select(n => item.TryGetProperty(n, out JsonElement value) ? Cell(value) : null).ToArray()
+                : [Cell(item)])],
+        };
+    }
+
+    private static string? Cell(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Array when value.EnumerateArray().All(v => v.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object)) =>
+            string.Join(", ", value.EnumerateArray().Select(Cell)),
+        _ => value.GetRawText(),
+    };
+}

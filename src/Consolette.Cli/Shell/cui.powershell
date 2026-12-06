@@ -1,0 +1,162 @@
+# cui: functions for PowerShell (5.1 and later). Real objects go in and come out.
+
+function Invoke-Cui([string[]]$Words, $Text) {
+  # Windows PowerShell would send and read other encodings.
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  if ($null -ne $Text) { $Text | & cui @Words } else { & cui @Words }
+}
+
+function ConvertTo-CuiJson($Items, [string[]]$Property) {
+  if (-not $Property) {
+    $first = $Items | Select-Object -First 1
+    if ($first -is [string] -or $first -is [ValueType]) { $Property = @() }
+    else {
+      $Property = @($first.PSStandardMembers.DefaultDisplayPropertySet.ReferencedPropertyNames)
+      if (-not $Property) { $Property = @($first.PSObject.Properties.Name | Select-Object -First 8) }
+    }
+  }
+  $rows = foreach ($item in $Items) {
+    if (-not $Property) { "$item"; continue }
+    $row = [ordered]@{}
+    foreach ($name in $Property) {
+      $value = $item.$name
+      $row[$name] = if ($null -eq $value -or $value -is [bool] -or $value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal]) { $value } else { "$value" }
+    }
+    [pscustomobject]$row
+  }
+  ConvertTo-Json -InputObject @($rows) -Depth 3 -Compress
+}
+
+function Get-CuiOptions([hashtable]$Options) {
+  foreach ($name in $Options.Keys) {
+    $value = $Options[$name]
+    if ($value -is [switch] -or $value -is [bool]) { if ($value) { "--$name" } }
+    elseif ($null -ne $value -and "$value" -ne '') { "--$name"; "$value" }
+  }
+}
+
+<#
+.SYNOPSIS
+Shows objects as a table: Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Show-UITable Name, Id, CPU
+#>
+function Show-UITable {
+  param([Parameter(Position = 0)][string[]]$Property, [string]$Title, [string]$Style, [switch]$Numbered, [switch]$Total, [Parameter(ValueFromPipeline)]$InputObject)
+  begin { $items = [System.Collections.Generic.List[object]]::new() }
+  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  end { Invoke-Cui (@('table', '--from', 'json') + @(Get-CuiOptions @{ title = $Title; style = $Style; numbered = $Numbered; total = $Total })) (ConvertTo-CuiJson $items $Property) }
+}
+
+<#
+.SYNOPSIS
+Compares numbers with bars: Get-ChildItem -File | Show-UIChart Name Length
+#>
+function Show-UIChart {
+  param([Parameter(Mandatory, Position = 0)][string]$Label, [Parameter(Mandatory, Position = 1)][string]$Value, [string]$Title, [string]$Style, [switch]$Standing, [switch]$Share, [Parameter(ValueFromPipeline)]$InputObject)
+  begin { $items = [System.Collections.Generic.List[object]]::new() }
+  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  end { Invoke-Cui (@('chart', '--from', 'json', '--columns', "$Label,$Value") + @(Get-CuiOptions @{ title = $Title; style = $Style; standing = $Standing; share = $Share })) (ConvertTo-CuiJson $items @($Label, $Value)) }
+}
+
+<#
+.SYNOPSIS
+Puts a frame around text or the output of a command: git log --oneline -5 | Show-UIPane -Title Commits
+#>
+function Show-UIPane {
+  param([Parameter(ValueFromPipeline, Position = 0)]$InputObject, [string]$Title, [string]$Style, [string]$Tone)
+  begin { $lines = [System.Collections.Generic.List[string]]::new() }
+  process { $lines.Add("$InputObject") }
+  end { Invoke-Cui (@('pane') + @(Get-CuiOptions @{ title = $Title; style = $Style; tone = $Tone })) ($lines -join "`n") }
+}
+
+<#
+.SYNOPSIS
+Prints text with colors: Write-UI "Deploy <bold success>finished</>"
+#>
+function Write-UI([Parameter(Mandatory)][string]$Text) { Invoke-Cui @('say', '--', $Text) }
+
+<#
+.SYNOPSIS
+Asks for a text and returns it: $name = Read-UI "Your name" -Default Ann
+#>
+function Read-UI {
+  param([Parameter(Mandatory, Position = 0)][string]$Question, [string]$Default, [string]$Placeholder, [switch]$Password)
+  $before = [Console]::OutputEncoding
+  try {
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    Invoke-Cui (@('ask', $Question) + @(Get-CuiOptions @{ default = $Default; placeholder = $Placeholder; password = $Password }))
+  } finally { [Console]::OutputEncoding = $before }
+}
+
+<#
+.SYNOPSIS
+Asks a yes/no question and returns $true or $false: if (Confirm-UI "Delete all?") { ... }
+#>
+function Confirm-UI([Parameter(Mandatory)][string]$Question, [switch]$Yes) {
+  Invoke-Cui (@('confirm', $Question) + @(if ($Yes) { '--default'; 'yes' })) | Out-Null
+  $LASTEXITCODE -eq 0
+}
+
+<#
+.SYNOPSIS
+Lets the user choose objects and returns the same objects: Get-Process | Select-UI Name, Id | Stop-Process
+#>
+function Select-UI {
+  param([Parameter(Position = 0)][string[]]$Property, [string]$Title, [switch]$Many, [Parameter(ValueFromPipeline)]$InputObject)
+  begin { $items = [System.Collections.Generic.List[object]]::new() }
+  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  end {
+    if ($items.Count -eq 0) { return }
+    $chosen = Invoke-Cui (@('select', '--index', '--from', 'json') + @(Get-CuiOptions @{ title = $Title; many = $Many })) (ConvertTo-CuiJson $items $Property)
+    if ($LASTEXITCODE -eq 0) { foreach ($number in $chosen) { $items[[int]$number - 1] } }
+  }
+}
+
+<#
+.SYNOPSIS
+Runs a script block behind a spinner and returns its output: $data = Invoke-UI "Loading" { Get-Data }
+#>
+function Invoke-UI([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][scriptblock]$Work) {
+  $start = [System.Diagnostics.ProcessStartInfo]::new((Get-Command cui -CommandType Application | Select-Object -First 1).Source)
+  $start.Arguments = 'spin "' + $Text.Replace('"', '\"') + '" --wait'
+  $start.UseShellExecute = $false
+  $start.RedirectStandardInput = $true
+  $spinner = [System.Diagnostics.Process]::Start($start)
+  $code = 1
+  try {
+    & $Work
+    $code = 0
+  } finally {
+    $spinner.StandardInput.WriteLine($code)
+    $spinner.StandardInput.Close()
+    $spinner.WaitForExit()
+  }
+}
+
+<#
+.SYNOPSIS
+Choose a folder and go there: Set-UILocation   ui_cd ~/Projects
+#>
+function Set-UILocation([string]$Path = '.') {
+  $folder = Invoke-Cui @('folder', $Path)
+  if ($LASTEXITCODE -eq 0 -and $folder) { Set-Location -LiteralPath $folder }
+}
+
+Set-Alias ui_cd Set-UILocation
+Set-Alias ui_run Invoke-UI
+# --keys
+# Ctrl+R finds an old command, Alt+C goes to a folder.
+if (Get-Module PSReadLine) {
+  Set-PSReadLineKeyHandler -Key Ctrl+r -BriefDescription 'cui: old commands' -ScriptBlock {
+    $line = $null; $cursor = $null
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    $old = @(Get-Content (Get-PSReadLineOption).HistorySavePath -Encoding UTF8)
+    [array]::Reverse($old)
+    $found = Invoke-Cui @('search', '--title', 'Old commands', '--unique', '--query', "$line") ($old -join "`n")
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+    if ($found) { [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, "$found") }
+  }
+  Set-PSReadLineKeyHandler -Key Alt+c -BriefDescription 'cui: go to a folder' -ScriptBlock {
+    Set-UILocation
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+  }
+}

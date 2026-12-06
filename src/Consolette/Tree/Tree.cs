@@ -2,111 +2,166 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-/// <summary>Shows data with levels, such as folders or menus. A text that is too long ends with ….</summary>
+/// <summary>
+/// Shows data with levels, such as folders or menus:
+/// <c>new Tree("shop").Add("src", src => src.Leaf("Program.cs")).Leaf("README.md")</c>.
+/// A branch is a text or any other component, for example a table.
+/// </summary>
 public sealed class Tree : UiBlock<Tree>
 {
-    private readonly List<TreeNode> _roots = [];
-    private ThemeGlyphs _glyphs = ThemeGlyphs.Unicode;
-    private TreeStyle? _style;
+    private readonly TreeNode _root = new(new StyledLine(string.Empty));
+    private readonly bool _hasRoot;
+    private TreeStyle _style = TreeStyles.Round;
+    private bool _ascii;
 
-    /// <summary>
-    /// Adds a root node to the tree.
-    /// </summary>
-    /// <param name="title">The title text for the node.</param>
-    /// <returns>The added node, which can be used to add children.</returns>
-    public TreeNode Add(string title)
+    /// <summary>A tree without a common root: every branch starts at the left side.</summary>
+    public Tree()
     {
-        var node = new TreeNode(title);
-        _roots.Add(node);
-        return node;
     }
 
-    /// <summary>
-    /// Sets the glyph set for tree connectors.
-    /// </summary>
-    /// <param name="ascii">If true, uses ASCII fallback glyphs; otherwise uses Unicode box-drawing.</param>
-    public void WithAscii(bool ascii = true)
+    /// <summary>A tree that starts with one root.</summary>
+    public Tree(UiComponent root)
     {
-        _glyphs = ascii ? ThemeGlyphs.Ascii : ThemeGlyphs.Unicode;
+        _root = new TreeNode(root);
+        _hasRoot = true;
     }
 
-    /// <summary>Applies a style preset (see <see cref="TreeStyles"/>). Changes connector glyphs and title styling.</summary>
-    public Tree Style(TreeStyle style)
+    /// <summary>Adds a branch and returns it, so the next <c>Add</c> can go below it.</summary>
+    public TreeNode Add(UiComponent title) => _root.Add(title);
+
+    /// <summary>Adds a branch with everything below it and returns the tree.</summary>
+    public Tree Add(UiComponent title, Action<TreeNode> below)
     {
-        _style = style;
+        _root.Add(title, below);
         return this;
     }
 
-    /// <summary>Starts a data-bound tree: <c>Tree.From(root, f => f.Name, f => f.Children)</c>.</summary>
-    public static Tree From<T>(T root, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
+    /// <summary>Adds branches with nothing below them and returns the tree.</summary>
+    public Tree Leaf(params UiComponent[] titles)
+    {
+        _root.Leaf(titles);
+        return this;
+    }
+
+    /// <summary>Only ASCII characters.</summary>
+    public Tree Ascii(bool ascii = true)
+    {
+        _ascii = ascii;
+        return this;
+    }
+
+    /// <summary>Applies a preset from <see cref="TreeStyles"/>.</summary>
+    public Tree Style(TreeStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>A tree from your own objects: <c>Tree.From(root, f => f.Name, f => f.Children)</c>.</summary>
+    public static Tree From<T>(T root, Func<T, string> name, Func<T, IEnumerable<T>?> children) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(root);
-        ArgumentNullException.ThrowIfNull(nameSelector);
-        ArgumentNullException.ThrowIfNull(childrenSelector);
+        return From([root], name, children);
+    }
 
+    /// <summary>A tree with several roots from your own objects.</summary>
+    public static Tree From<T>(IEnumerable<T> roots, Func<T, string> name, Func<T, IEnumerable<T>?> children) where T : notnull =>
+        From(roots, UiComponent (item) => name(item), children);
+
+    /// <summary>A tree from your own objects where every branch is a component, for example a text with colors.</summary>
+    public static Tree From<T>(IEnumerable<T> roots, Func<T, UiComponent> show, Func<T, IEnumerable<T>?> children) where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(show);
+        ArgumentNullException.ThrowIfNull(children);
         var tree = new Tree();
-        BuildNode(tree, root, nameSelector, childrenSelector);
+        foreach (T root in roots) Fill(tree._root, root);
+        return tree;
+
+        void Fill(TreeNode parent, T item)
+        {
+            TreeNode node = parent.Add(show(item));
+            foreach (T child in children(item) ?? []) Fill(node, child);
+        }
+    }
+
+    /// <summary>A tree from paths: <c>Tree.FromPaths(["src/app.cs", "src/util/text.cs", "README.md"])</c>.</summary>
+    public static Tree FromPaths(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var tree = new Tree();
+        var known = new Dictionary<string, TreeNode>(StringComparer.Ordinal);
+        foreach (string path in paths)
+        {
+            TreeNode parent = tree._root;
+            string key = string.Empty;
+            foreach (string part in path.Split(Separators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (part == ".") continue;
+                key += "/" + part;
+                if (!known.TryGetValue(key, out TreeNode? node)) known[key] = node = parent.Add(part);
+                parent = node;
+            }
+        }
+
         return tree;
     }
 
-    private static void BuildNode<T>(Tree tree, T item, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
-    {
-        var node = tree.Add(nameSelector(item));
-        foreach (T child in childrenSelector(item))
-        {
-            AddChild(node, child, nameSelector, childrenSelector);
-        }
-    }
+    private static readonly char[] Separators = ['/', '\\'];
 
-    private static void AddChild<T>(TreeNode parent, T item, Func<T, string> nameSelector, Func<T, IEnumerable<T>> childrenSelector) where T : notnull
-    {
-        var node = parent.Add(nameSelector(item));
-        foreach (T child in childrenSelector(item))
-        {
-            AddChild(node, child, nameSelector, childrenSelector);
-        }
-    }
-
-    private protected override bool IsAscii => _style is { Ascii: true } || _glyphs == ThemeGlyphs.Ascii;
+    private protected override bool IsAscii => _style.Ascii || _ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        TreeStyle look = _style ?? TreeStyles.Round;
-        UiStyle parent = look.AccentRoots ? theme.AccentStyle : theme.TextStyle;
-        if (look.RootColor is { } rootColor) parent = parent.WithForeground(rootColor);
-        if (look.BoldRoots) parent = parent.WithBold();
-        UiStyle leaf = look.MutedLeaves ? theme.MutedStyle : theme.TextStyle;
-        if (look.LeafColor is { } leafColor) leaf = leaf.WithForeground(leafColor);
-
-        // The three parts have the same width, so every level starts exactly below its parent.
-        (string branch, string end, string line) = look switch
-        {
-            { FlatIndent: true } => ("  ", "  ", "  "),
-            { Ascii: true } or { Family: TreeConnector.Ascii } => ("+- ", "`- ", "|  "),
-            { Family: TreeConnector.Heavy } => ("┣━ ", "┗━ ", "┃  "),
-            { Family: TreeConnector.Double } => ("╠═ ", "╚═ ", "║  "),
-            { Family: TreeConnector.Square } => ("├─ ", "└─ ", "│  "),
-            _ => ("├─ ", "╰─ ", "│  "),
-        };
-
         var rows = new List<Row>();
-        foreach (TreeNode root in _roots)
-        {
-            rows.Add(RowKit.Of(root.Title, root.Children.Count > 0 ? parent : leaf));
-            AddChildren(root, string.Empty);
-        }
-
+        if (_hasRoot) Put(_root, string.Empty, [], [], 0);
+        else for (int i = 0; i < _root.Children.Count; i++) Put(_root.Children[i], $"{i + 1}", [], [], 0);
         return rows;
 
-        void AddChildren(TreeNode node, string indent)
+        void Put(TreeNode node, string number, Row first, Row next, int level)
         {
+            bool parent = node.Children.Count > 0;
+            Row mark = Mark(node, parent, level);
+            Row lead = new Row(first).Put(mark);
+            if (_style.Numbers && number.Length > 0) lead.Put(number + " ", theme.MutedStyle);
+            int used = lead.Columns();
+
+            // A component can have many rows: the lines of the levels above go along beside it.
+            Row below = [.. next];
+            List<Row> content = node.Content(theme, TitleStyle(node, parent, level), Math.Max(1, width - used));
+            rows.Add(lead.Put(content[0]));
+            for (int i = 1; i < content.Count; i++) rows.Add(new Row(below).Pad(used).Put(content[i]));
+
+            if (node.IsFolded) return;
             for (int i = 0; i < node.Children.Count; i++)
             {
-                TreeNode child = node.Children[i];
                 bool last = i == node.Children.Count - 1;
-                rows.Add(RowKit.Of(indent + (last ? end : branch), theme.MutedStyle).Put(child.Title, child.Children.Count > 0 ? parent : leaf));
-                AddChildren(child, indent + (last ? RowKit.Space(line.Length) : line));
+                UiStyle color = LineStyle(level + 1);
+                Row branch = new Row(below).Put(last ? _style.End : _style.Branch, color);
+                Row after = new Row(below).Put(last ? RowKit.Space(_style.Line.Length) : _style.Line, color);
+                Put(node.Children[i], number.Length > 0 ? $"{number}.{i + 1}" : $"{i + 1}", branch, after, level + 1);
             }
+        }
+
+        UiStyle LineStyle(int level) => _style.Paint == TreePaint.Levels ? theme.SeriesColor(level - 1) : theme.MutedStyle;
+
+        Row Mark(TreeNode node, bool parent, int level)
+        {
+            string mark = node.IsFolded ? _style.FoldedMark ?? "+ " : parent ? _style.ParentMark : _style.LeafMark;
+            return RowKit.Of(mark, _style.Paint == TreePaint.Levels ? theme.SeriesColor(level) : parent ? theme.AccentStyle : theme.MutedStyle);
+        }
+
+        UiStyle TitleStyle(TreeNode node, bool parent, int level)
+        {
+            if (!parent) return _style.LeafColor is { } own ? own : _style.MutedLeaves ? theme.MutedStyle : theme.TextStyle;
+            UiStyle style = _style.Paint switch
+            {
+                TreePaint.Levels => theme.SeriesColor(level),
+                TreePaint.Parents => theme.AccentStyle,
+                _ => theme.TextStyle,
+            };
+            if (_style.ParentColor is { } color) style = color;
+            return _style.BoldParents ? style.Bold() : style;
         }
     }
 
@@ -119,49 +174,66 @@ public sealed class Tree : UiBlock<Tree>
     }
 }
 
-/// <summary>
-/// A node in a <see cref="Tree"/>.
-/// </summary>
+/// <summary>One branch of a <see cref="Tree"/>.</summary>
 public sealed class TreeNode
 {
     private readonly List<TreeNode> _children = [];
+    private readonly UiComponent _title;
 
-    internal TreeNode(string title)
-    {
-        Title = title;
-    }
+    internal TreeNode(UiComponent title) => _title = title ?? throw new ArgumentNullException(nameof(title));
 
-    /// <summary>
-    /// The title text of this node.
-    /// </summary>
-    public string Title { get; }
+    /// <summary>The text of the branch without colors.</summary>
+    public string Title => _title is StyledLine line ? line.PlainText : _title.ToText();
 
-    /// <summary>
-    /// The child nodes of this node.
-    /// </summary>
+    /// <summary>The branches below this one.</summary>
     public IReadOnlyList<TreeNode> Children => _children;
 
-    /// <summary>
-    /// Adds a child node.
-    /// </summary>
-    /// <param name="title">The title text for the child.</param>
-    /// <returns>The added child node, which can be used to add more children.</returns>
-    public TreeNode Add(string title)
+    /// <summary>True when the branches below are hidden.</summary>
+    public bool IsFolded { get; private set; }
+
+    /// <summary>Adds a branch below this one and returns the new branch.</summary>
+    public TreeNode Add(UiComponent title)
     {
         var child = new TreeNode(title);
         _children.Add(child);
         return child;
     }
 
-    /// <summary>
-    /// Adds multiple child nodes.
-    /// </summary>
-    /// <param name="titles">The title texts for the children.</param>
-    public void AddRange(IEnumerable<string> titles)
+    /// <summary>Adds a branch with everything below it and returns this branch, so you can go on beside it.</summary>
+    public TreeNode Add(UiComponent title, Action<TreeNode> below)
     {
-        foreach (string title in titles)
-        {
-            Add(title);
-        }
+        ArgumentNullException.ThrowIfNull(below);
+        below(Add(title));
+        return this;
+    }
+
+    /// <summary>Adds branches with nothing below them and returns this branch.</summary>
+    public TreeNode Leaf(params UiComponent[] titles)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+        foreach (UiComponent title in titles) Add(title);
+        return this;
+    }
+
+    /// <summary>Adds several branches below this one.</summary>
+    public TreeNode AddRange(IEnumerable<string> titles)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+        foreach (string title in titles) Add(title);
+        return this;
+    }
+
+    /// <summary>Hides the branches below; a sign says that there are more.</summary>
+    public TreeNode Fold(bool folded = true)
+    {
+        IsFolded = folded;
+        return this;
+    }
+
+    // A text stays in one row and ends with … when it is too long.
+    internal List<Row> Content(UiTheme theme, UiStyle style, int width)
+    {
+        if (_title is not StyledLine line) return _title.RowsFor(width) is { Count: > 0 } rows ? rows : [[]];
+        return line.PlainText.Contains('\n', StringComparison.Ordinal) ? line.Layout(width, style) : [line.Row(theme, style).Cut(width)];
     }
 }

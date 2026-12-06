@@ -17,6 +17,20 @@ public static class TreeExamples
                 tree.Add("Durham").Add("worker-1");
                 tree.Print();
                 """),
+        Example.Of("Tree", "In one chain", "Give the branches below as a second argument.",
+            () => new Tree("shop")
+                .Add("src", src => src
+                    .Leaf("Cart.cs")
+                    .Add("Pages", pages => pages.Leaf("Home.cs", "Pay.cs")))
+                .Leaf("README.md")
+                .Style(TreeStyles.Folders)),
+        Example.Of("Tree", "Anything as a branch", "A table, a bar or text with colors.",
+            () => new Tree(UI.Markup("<bold>api-1</> <success>● online</>"))
+                .Leaf(new ProgressBar("Memory", 62))
+                .Add("Services", services => services.Add(new Table("Name", "Load").Row("web", 41.5).Row("jobs", 12.0)))
+                .Style(TreeStyles.Rainbow)),
+        Example.Of("Tree", "From paths", "Paths become folders, for example the files of a project.",
+            () => Tree.FromPaths(["src/app.cs", "src/text/words.cs", "docs/index.md", "README.md"])),
         .. Presets.Examples<TreeStyle>("Tree", typeof(TreeStyles), style => Tree.From(project, f => f.Name, f => f.Children).Style(style)),
     ];
 

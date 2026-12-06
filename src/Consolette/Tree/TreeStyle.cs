@@ -1,89 +1,104 @@
-
 namespace Consolette;
 
+/// <summary>What the colors of a <see cref="Tree"/> show.</summary>
+public enum TreePaint
+{
+    /// <summary>Calm: the lines are muted, the texts have the normal color.</summary>
+    None,
+
+    /// <summary>Branches with something below them have the accent color.</summary>
+    Parents,
+
+    /// <summary>Every level has its own color, the lines too.</summary>
+    Levels,
+}
+
 /// <summary>
-/// Visual style of a <see cref="Tree"/>: connector glyphs, title emphasis and indentation.
-/// Create variants with <c>with</c> expressions, e.g. <c>TreeStyles.Rounded with { Ascii = true }</c>.
+/// The look of a <see cref="Tree"/>. Make your own with a <c>with</c> expression. <see cref="Branch"/>,
+/// <see cref="End"/> and <see cref="Line"/> must have the same width.
 /// </summary>
 public sealed record TreeStyle
 {
-    /// <summary>Connector glyph family.</summary>
-    public TreeConnector Family { get; init; } = TreeConnector.Round;
+    /// <summary>The line to a branch that has another one below it.</summary>
+    public string Branch { get; init; } = "├─ ";
 
-    /// <summary>Bold titles for root nodes.</summary>
-    public bool BoldRoots { get; init; }
+    /// <summary>The line to the last branch.</summary>
+    public string End { get; init; } = "╰─ ";
 
-    /// <summary>Color root titles with the accent color.</summary>
-    public bool AccentRoots { get; init; }
+    /// <summary>The line that goes past the branches of a lower level.</summary>
+    public string Line { get; init; } = "│  ";
 
-    /// <summary>Muted color for leaf nodes.</summary>
+    /// <summary>A sign before a branch with something below it.</summary>
+    public string ParentMark { get; init; } = string.Empty;
+
+    /// <summary>A sign before a branch with nothing below it.</summary>
+    public string LeafMark { get; init; } = string.Empty;
+
+    /// <summary>A sign before a branch that is folded.</summary>
+    public string? FoldedMark { get; init; }
+
+    /// <summary>What the colors show.</summary>
+    public TreePaint Paint { get; init; } = TreePaint.Parents;
+
+    /// <summary>Bold texts for branches with something below them.</summary>
+    public bool BoldParents { get; init; }
+
+    /// <summary>A quiet color for branches with nothing below them.</summary>
     public bool MutedLeaves { get; init; }
 
-    /// <summary>Two-space indent instead of the connector width (flatter look).</summary>
-    public bool FlatIndent { get; init; }
+    /// <summary>Numbers like 1.2.1 before the texts.</summary>
+    public bool Numbers { get; init; }
 
-    /// <summary>Use pure ASCII connectors (+-- and |).</summary>
-    public bool Ascii { get; init; }
+    /// <summary>An own color for branches with something below them.</summary>
+    public UiColor? ParentColor { get; init; }
 
-    /// <summary>Custom root title color override (null = theme default).</summary>
-    public UiColor? RootColor { get; init; }
-
-    /// <summary>Custom leaf title color override (null = theme default).</summary>
+    /// <summary>An own color for branches with nothing below them.</summary>
     public UiColor? LeafColor { get; init; }
+
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
 }
 
-/// <summary>Connector glyph families for trees.</summary>
-public enum TreeConnector
-{
-    /// <summary>Rounded connectors (╰─, ├─).</summary>
-    Round,
-
-    /// <summary>Square connectors (╰─, ├─ with sharp corners).</summary>
-    Square,
-
-    /// <summary>Heavy connectors (━┃ family).</summary>
-    Heavy,
-
-    /// <summary>Double-line connectors.</summary>
-    Double,
-
-    /// <summary>Plain ASCII (+-- and |--).</summary>
-    Ascii,
-}
-
-/// <summary>Ready-made <see cref="TreeStyle"/> presets. All work in every theme and have ASCII fallbacks.</summary>
+/// <summary>Ready-made looks for a <see cref="Tree"/>.</summary>
 public static class TreeStyles
 {
-    /// <summary>Rounded connectors, default look.</summary>
+    /// <summary>Thin lines with round ends. The default.</summary>
     public static TreeStyle Round { get; } = new();
 
-    /// <summary>Rounded connectors, bold roots.</summary>
-    public static TreeStyle BoldRoots { get; } = new() { BoldRoots = true };
+    /// <summary>Every level has its own color.</summary>
+    public static TreeStyle Rainbow { get; } = new() { Paint = TreePaint.Levels };
 
-    /// <summary>Rounded connectors, accent-colored roots.</summary>
-    public static TreeStyle AccentRoots { get; } = new() { AccentRoots = true };
+    /// <summary>Folders with a triangle, files with a dot.</summary>
+    public static TreeStyle Folders { get; } = new() { ParentMark = "▾ ", LeafMark = "· ", FoldedMark = "▸ ", BoldParents = true };
 
-    /// <summary>Rounded connectors, muted leaves.</summary>
-    public static TreeStyle MutedLeaves { get; } = new() { MutedLeaves = true };
+    /// <summary>A point at every branch, like stations on a line.</summary>
+    public static TreeStyle Stations { get; } = new() { Branch = "├─", End = "╰─", Line = "│ ", ParentMark = "◆ ", LeafMark = "○ ", Paint = TreePaint.Levels };
 
-    /// <summary>Heavy connectors.</summary>
-    public static TreeStyle Heavy { get; } = new() { Family = TreeConnector.Heavy };
+    /// <summary>Numbers like in a book: 1.2.1.</summary>
+    public static TreeStyle Numbered { get; } = new() { Branch = "  ", End = "  ", Line = "  ", Numbers = true, BoldParents = true };
 
-    /// <summary>Double-line connectors.</summary>
-    public static TreeStyle Double { get; } = new() { Family = TreeConnector.Double };
+    /// <summary>Thick lines.</summary>
+    public static TreeStyle Heavy { get; } = new() { Branch = "┣━ ", End = "┗━ ", Line = "┃  ", BoldParents = true };
 
-    /// <summary>Flat two-space indent, no connectors.</summary>
-    public static TreeStyle Flat { get; } = new() { FlatIndent = true };
+    /// <summary>Double lines.</summary>
+    public static TreeStyle Double { get; } = new() { Branch = "╠═ ", End = "╚═ ", Line = "║  " };
 
-    /// <summary>Pure ASCII (+-- and |--).</summary>
-    public static TreeStyle Ascii { get; } = new() { Ascii = true, Family = TreeConnector.Ascii };
+    /// <summary>Dotted lines and quiet texts at the ends.</summary>
+    public static TreeStyle Dotted { get; } = new() { Branch = "┊┄ ", End = "┊┄ ", Line = "┊  ", MutedLeaves = true };
 
-    /// <summary>Rounded look with accent roots and muted leaves.</summary>
-    public static TreeStyle Rounded { get; } = new() { AccentRoots = true, MutedLeaves = true };
+    /// <summary>Only guide lines, like in an editor.</summary>
+    public static TreeStyle Guides { get; } = new() { Branch = "│ ", End = "│ ", Line = "│ ", MutedLeaves = true };
 
-    /// <summary>All presets, for galleries and tests.</summary>
+    /// <summary>Arrows to every branch.</summary>
+    public static TreeStyle Arrows { get; } = new() { Branch = "├▸ ", End = "└▸ ", Line = "│  " };
+
+    /// <summary>No lines, only space.</summary>
+    public static TreeStyle Flat { get; } = new() { Branch = "  ", End = "  ", Line = "  ", BoldParents = true };
+
+    /// <summary>ASCII characters only.</summary>
+    public static TreeStyle Ascii { get; } = new() { Branch = "+- ", End = "`- ", Line = "|  ", Ascii = true };
+
+    /// <summary>Every preset.</summary>
     public static IReadOnlyList<TreeStyle> All { get; } =
-    [
-        Round, BoldRoots, AccentRoots, MutedLeaves, Heavy, Double, Flat, Ascii, Rounded,
-    ];
+        [Round, Rainbow, Folders, Stations, Numbered, Heavy, Double, Dotted, Guides, Arrows, Flat, Ascii];
 }

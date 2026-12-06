@@ -147,14 +147,17 @@ public sealed class TableStyleTests
     private static string StyleName(TreeStyle style) => style switch
     {
         _ when ReferenceEquals(style, TreeStyles.Round) => "Round",
-        _ when ReferenceEquals(style, TreeStyles.BoldRoots) => "BoldRoots",
-        _ when ReferenceEquals(style, TreeStyles.AccentRoots) => "AccentRoots",
-        _ when ReferenceEquals(style, TreeStyles.MutedLeaves) => "MutedLeaves",
+        _ when ReferenceEquals(style, TreeStyles.Rainbow) => "Rainbow",
+        _ when ReferenceEquals(style, TreeStyles.Folders) => "Folders",
+        _ when ReferenceEquals(style, TreeStyles.Stations) => "Stations",
+        _ when ReferenceEquals(style, TreeStyles.Numbered) => "Numbered",
         _ when ReferenceEquals(style, TreeStyles.Heavy) => "Heavy",
         _ when ReferenceEquals(style, TreeStyles.Double) => "Double",
+        _ when ReferenceEquals(style, TreeStyles.Dotted) => "Dotted",
+        _ when ReferenceEquals(style, TreeStyles.Guides) => "Guides",
+        _ when ReferenceEquals(style, TreeStyles.Arrows) => "Arrows",
         _ when ReferenceEquals(style, TreeStyles.Flat) => "Flat",
         _ when ReferenceEquals(style, TreeStyles.Ascii) => "Ascii",
-        _ when ReferenceEquals(style, TreeStyles.Rounded) => "Rounded",
         _ => "Unknown",
     };
 

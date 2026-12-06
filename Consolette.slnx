@@ -4,8 +4,10 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Consolette/Consolette.csproj" />
+    <Project Path="src/Consolette.Cli/Consolette.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Consolette.Cli.Tests/Consolette.Cli.Tests.csproj" />
     <Project Path="tests/Consolette.Showcase.Tests/Consolette.Showcase.Tests.csproj" />
     <Project Path="tests/Consolette.Tests/Consolette.Tests.csproj" />
   </Folder>

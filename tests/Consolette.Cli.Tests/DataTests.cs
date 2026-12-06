@@ -1,0 +1,81 @@
+using Consolette.Cli;
+
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+
+namespace Consolette.Cli.Tests;
+
+/// <summary>Reading what comes through a pipe.</summary>
+public class DataTests
+{
+    private static string Show(Data data) => string.Join("\n", [string.Join("|", data.Headers), .. data.Rows.Select(r => string.Join("|", r.Select(c => c ?? "(null)")))]);
+
+    [Theory]
+    [InlineData("[{\"a\":1}]", "json")]
+    [InlineData("{\"a\":1}\n{\"a\":2}", "json")]
+    [InlineData("a,b\n1,2", "csv")]
+    [InlineData("a;b\n1;2", "csv")]
+    [InlineData("a\tb\n1\t2", "tsv")]
+    [InlineData("NAME   SIZE\nx      10", "columns")]
+    [InlineData("one\ntwo\nthree", "lines")]
+    [InlineData("[12:30] started\n[12:31] done, all good", "lines")]
+    [InlineData("Hello, world\nThis is a text without, really, any columns", "lines")]
+    [InlineData("", "lines")]
+    public void The_format_is_found(string text, string format) => Assert.Equal(format, Data.Guess(text));
+
+    [Fact]
+    public void Csv_keeps_what_is_in_quotes() =>
+        Assert.Equal("name|note\na,b|say \"hi\"\nc|two\nlines\nd|", Show(Data.Parse("name,note\r\n\"a,b\",\"say \"\"hi\"\"\"\r\nc,\"two\nlines\"\nd,\"\"\n")));
+
+    [Fact]
+    public void Json_keeps_numbers_as_they_are() =>
+        Assert.Equal("name|cpu|tags|ok\napi|41.50|a, b|true\ndb|(null)|(null)|(null)",
+            Show(Data.Parse("""[{"name":"api","cpu":41.50,"tags":["a","b"],"ok":true},{"name":"db","cpu":null}]""")));
+
+    [Fact]
+    public void One_json_object_becomes_names_and_values() => Assert.Equal("Name|Value\nhost|api-1\nport|80", Show(Data.Parse("""{"host":"api-1","port":80}""")));
+
+    [Fact]
+    public void Broken_json_says_where()
+    {
+        var error = Assert.Throws<UsageException>(() => Data.Parse("[\n{\"a\":1,,}\n]", "json"));
+        Assert.Contains("line 2", error.Message);
+    }
+
+    [Fact]
+    public void Output_of_df() => Assert.Equal(
+        "Filesystem|Size|Used|Avail|Capacity|Mounted on\n/dev/disk3s1|926Gi|13Gi|580Gi|3%|/\nmap auto_home|0Bi|0Bi|0Bi|100%|/System/Volumes/Data home",
+        Show(Data.Parse("""
+            Filesystem      Size   Used  Avail Capacity  Mounted on
+            /dev/disk3s1   926Gi   13Gi  580Gi     3%    /
+            map auto_home    0Bi    0Bi    0Bi   100%    /System/Volumes/Data home
+            """)));
+
+    [Fact]
+    public void Output_of_ps() => Assert.Equal("PID|TTY|TIME|CMD\n1|??|0:01.10|/sbin/launchd\n4330|s001|12:03.00|node server.js --port 80",
+        Show(Data.Parse("  PID TTY           TIME CMD\n    1 ??         0:01.10 /sbin/launchd\n 4330 s001      12:03.00 node server.js --port 80\n")));
+
+    [Fact]
+    public void Columns_are_picked_renamed_and_sorted()
+    {
+        Data data = Data.Parse("name,size\na,9\nb,10\nc,1.5");
+        Assert.Equal("Size|name\n10|b\n9|a\n1.5|c", Show(data.Sort("-size").Pick("size:Size,name")));
+        Assert.Equal("name|size\nc|1.5", Show(data.Sort("2").Take(1)));
+        Assert.Contains("Did you mean size", Assert.Throws<UsageException>(() => data.Pick("sise")).Message);
+    }
+
+    [Theory]
+    [InlineData("41.5%", 41.5)]
+    [InlineData("12Gi", 12 * 1024d * 1024 * 1024)]
+    [InlineData("4.0K", 4096)]
+    [InlineData("-3", -3)]
+    [InlineData("text", 0)]
+    [InlineData(null, 0)]
+    public void Numbers_in_cells(string? cell, double number) => Assert.Equal(number, Data.ToNumber(cell));
+
+    [Fact]
+    public void Sums_have_the_decimals_of_the_numbers()
+    {
+        Assert.Equal("53", Data.Parse("n,v\na,41\nb,12").Sum(1));
+        Assert.Equal("1.75", Data.Parse("n,v\na,1.25\nb,0.5").Sum(1));
+    }
+}

@@ -79,7 +79,7 @@ public class TreeTests
     public void ASCII_fallback_uses_ascii_connectors()
     {
         var tree = new Tree();
-        tree.WithAscii();
+        tree.Ascii();
         TreeNode root = tree.Add("Root");
         root.Add("Child");
 
@@ -179,5 +179,82 @@ public class TreeTests
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    [Fact]
+    public void Branches_are_written_in_one_chain() => Shown.Is("""
+        shop
+        ├─ src
+        │  ├─ Cart.cs
+        │  ╰─ Program.cs
+        ╰─ README.md
+        """, new Tree("shop").Add("src", src => src.Leaf("Cart.cs", "Program.cs")).Leaf("README.md"));
+
+    [Fact]
+    public void A_branch_can_be_any_component() => Shown.Is("""
+        api-1
+        ├─ Name  Load
+        │  ──────────
+        │  cpu     41
+        ╰─ ╭───────╮
+           │ notes │
+           ╰───────╯
+        """, new Tree("api-1").Leaf(new Table("Name", "Load").Row("cpu", 41)).Leaf(new Pane("notes")));
+
+    [Fact]
+    public void A_high_branch_keeps_the_line_to_what_is_below() => Shown.Is("""
+        root
+        ╰─ one
+           two
+           ╰─ child
+        """, new Tree("root").Add(new Stack("one", "two"), b => b.Add("child")));
+
+    [Fact]
+    public void Paths_become_folders()
+    {
+        Tree tree = Tree.FromPaths(["./src/app.cs", "src/util/text.cs", "README.md"]);
+        Shown.Is("""
+            src
+            ├─ app.cs
+            ╰─ util
+               ╰─ text.cs
+            README.md
+            """, tree);
+        Shown.Is("""
+            ▾ src
+            ├─ · app.cs
+            ╰─ ▾ util
+               ╰─ · text.cs
+            · README.md
+            """, tree.Style(TreeStyles.Folders));
+        Shown.Is("""
+            1 src
+              1.1 app.cs
+              1.2 util
+                1.2.1 text.cs
+            2 README.md
+            """, tree.Style(TreeStyles.Numbered));
+    }
+
+    [Fact]
+    public void A_folded_branch_hides_what_is_below()
+    {
+        var tree = new Tree();
+        tree.Add("bin").Fold().Add("Debug");
+        Shown.Is("+ bin", tree);
+        Shown.Is("▸ bin", tree.Style(TreeStyles.Folders));
+    }
+
+    [Fact]
+    public void Narrow_windows_cut_texts_and_wrap_components()
+    {
+        Shown.Is("""
+            shop
+            ╰─ a lon…
+            """, new Tree("shop").Leaf("a long name"), 9);
+        foreach (int width in (int[])[1, 2, 3, 5, 200])
+            foreach (TreeStyle style in TreeStyles.All)
+                Assert.All(Shown.Text(new Tree("語語").Add(new Pane("👩‍💻 text"), b => b.Add("deep")).Style(style), width).Split('\n'),
+                    row => Assert.True(CharacterWidth.Width(row) <= width));
     }
 }

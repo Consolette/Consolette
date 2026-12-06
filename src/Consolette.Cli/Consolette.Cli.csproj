@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Consolette.Cli</RootNamespace>
+    <AssemblyName>cui</AssemblyName>
+    <Version>0.1.0</Version>
+    <Description>Beautiful tables, charts and questions for zsh, bash, fish and PowerShell.</Description>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Consolette/Consolette.csproj" />
+    <InternalsVisibleTo Include="Consolette.Cli.Tests" />
+    <EmbeddedResource Include="Shell/*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -215,4 +215,19 @@ public sealed class FluentTests
             }
         }
     }
+
+    [Fact]
+    public void Output_of_other_programs_keeps_its_colors()
+    {
+        const string output = "\u001b[1;31mred\u001b[0m plain \u001b[38;2;1;2;3mrgb\u001b[39m \u001b]8;;https://example.com\u001b\\link\u001b]8;;\u001b\\\u001b[2K\r\n10%\r100%\n";
+        Shown.Is("red plain rgb link\n100%", UI.Ansi(output));
+        var buffer = ScreenBuffer.Create(30, 2);
+        UI.Ansi(output).RenderComponent(buffer, 0, 0, 30, 2);
+        Assert.Equal(UiColor.Ansi16(1), buffer.ReadCell(0, 0).Style.Foreground);
+        Assert.True(buffer.ReadCell(0, 0).Style.IsBold);
+        Assert.Equal(default, buffer.ReadCell(4, 0).Style);
+        Assert.Equal(UiColor.Rgb(1, 2, 3), buffer.ReadCell(10, 0).Style.Foreground);
+        Assert.Equal("https://example.com", buffer.ReadCell(14, 0).Style.LinkAddress);
+        foreach (string broken in (string[])["", "\u001b", "\u001b[", "\u001b[31", "\u001b]8;;x", "\u001b[999;5;38m", "a\u001b[38;5mb"]) UI.Ansi(broken).ToText(5);
+    }
 }

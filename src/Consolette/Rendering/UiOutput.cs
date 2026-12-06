@@ -34,6 +34,9 @@ public abstract class UiOutput
     /// <summary>The columns of the window.</summary>
     public int Width => Math.Max(1, Size.Width);
 
+    /// <summary>The same output with other colors, for example <see cref="ColorMode.TrueColor"/> for a pipe.</summary>
+    public UiOutput WithColors(ColorMode colors) => new RecoloredOutput(this, colors);
+
     internal abstract void WriteText(string text);
 
     internal abstract void WriteBytes(ReadOnlySpan<byte> bytes);
