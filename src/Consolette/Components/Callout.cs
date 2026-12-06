@@ -1,5 +1,3 @@
-using Consolette.Layout;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -8,7 +6,7 @@ public sealed class Callout : UiBlock<Callout>
 {
     private readonly Tone _tone;
     private readonly string _glyph;
-    private readonly List<IUiComponent> _content = [];
+    private readonly List<UiComponent> _content = [];
     private CalloutStyle _style = CalloutStyles.Bar;
 
     private Callout(Tone tone, string glyph, string title, string text)
@@ -38,7 +36,7 @@ public sealed class Callout : UiBlock<Callout>
     public Callout Add(string text) => Add(UI.Line(text));
 
     /// <summary>Adds any component, for example a table with the details.</summary>
-    public Callout Add(IUiComponent component)
+    public Callout Add(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
         _content.Add(component);
@@ -59,21 +57,21 @@ public sealed class Callout : UiBlock<Callout>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         var color = _tone.Style(theme);
-        var head = Rows.Of(_glyph + " " + TitleText, color.WithBold());
+        var head = RowKit.Of(_glyph + " " + TitleText, color.WithBold());
 
         if (_style.Frame is { } frame)
         {
             List<Row> inside = Content(width - 4);
-            int needed = Math.Max(Rows.Widest(inside) + 4, head.Columns() + 6);
-            return Rows.Frame(inside, Math.Min(width, needed), frame, color, head);
+            int needed = Math.Max(RowKit.Widest(inside) + 4, head.Columns() + 6);
+            return RowKit.Frame(inside, Math.Min(width, needed), frame, color, theme, head);
         }
 
         if (_style.Rules is { } rule)
         {
             List<Row> inside = Content(width);
-            int needed = Math.Min(width, Math.Max(Rows.Widest(inside), head.Columns() + 6));
-            Row top = Rows.Of(Rows.Repeat(rule, 2) + " ", color).Put(head).Put(" ", color);
-            return [top.Put(Rows.Repeat(rule, needed - top.Columns()), color), .. inside, Rows.Of(Rows.Repeat(rule, needed), color)];
+            int needed = Math.Min(width, Math.Max(RowKit.Widest(inside), head.Columns() + 6));
+            Row top = RowKit.Of(RowKit.Repeat(rule, 2) + " ", color).Put(head).Put(" ", color);
+            return [top.Put(RowKit.Repeat(rule, needed - top.Columns()), color), .. inside, RowKit.Of(RowKit.Repeat(rule, needed), color)];
         }
 
         string side = _style.Side is { } bar ? bar + " " : string.Empty;
@@ -81,15 +79,15 @@ public sealed class Callout : UiBlock<Callout>
         {
             // The sign, then the text beside it. No title.
             List<Row> inside = Content(width - 2);
-            return [.. inside.Select((row, i) => Rows.Of(i == 0 ? _glyph + " " : "  ", color.WithBold()).Put(row))];
+            return [.. inside.Select((row, i) => RowKit.Of(i == 0 ? _glyph + " " : "  ", color.WithBold()).Put(row))];
         }
 
-        var rows = new List<Row> { Rows.Of(side, color).Put(head) };
-        rows.AddRange(Content(width - side.Length).Select(row => Rows.Of(side, color).Put(row)));
+        var rows = new List<Row> { RowKit.Of(side, color).Put(head) };
+        rows.AddRange(Content(width - side.Length).Select(row => RowKit.Of(side, color).Put(row)));
         return rows;
     }
 
-    private List<Row> Content(int width) => [.. _content.SelectMany(c => Rows.From(c, Math.Max(1, width)))];
+    private List<Row> Content(int width) => [.. _content.SelectMany(c => c.RowsFor(Math.Max(1, width)))];
 }
 
 /// <summary>The look of a <see cref="Callout"/>. Make your own with a <c>with</c> expression.</summary>

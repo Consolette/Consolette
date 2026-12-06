@@ -1,36 +1,42 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Progress;
+namespace Consolette;
 
-/// <summary>Shows that something happens when nobody knows how long it takes.</summary>
+/// <summary>Shows that something happens when nobody knows how long it takes: <c>new Spinner("Loading")</c>.</summary>
 public sealed class Spinner : UiBlock<Spinner>
 {
     private readonly string[]? _ownFrames;
-    private SpinnerStyle _style = SpinnerStyles.Default;
-    private UiStyle? _spinnerStyle;
-    private UiStyle? _labelStyle;
-    private string _label = string.Empty;
+    private SpinnerStyle _style = SpinnerStyles.Dots;
+    private UiStyle? _glyphStyle, _labelStyle;
+    private StyledLine _label;
     private int _currentFrame;
     private Timer? _timer;
 
-    public Spinner(string[]? frames = null) => _ownFrames = frames is { Length: > 0 } ? frames : null;
+    /// <summary>A spinner with a text behind it.</summary>
+    public Spinner(string label = "") => _label = label;
 
-    private string[] Frames => _ownFrames ?? _style.Frames ?? SpinnerStyles.DefaultFrames;
+    /// <summary>A spinner with pictures of your own.</summary>
+    public Spinner(string[] frames) : this(string.Empty) => _ownFrames = frames is { Length: > 0 } ? frames : null;
 
-    /// <summary>The frame that is shown now.</summary>
+    private string[] Frames => _ownFrames ?? _style.Frames;
+
+    /// <summary>The picture that is shown now.</summary>
     public string CurrentFrame => Frames[_currentFrame % Frames.Length];
 
-    /// <summary>Number of frames this spinner goes through.</summary>
-    public int CurrentFrameCount => Frames.Length;
+    /// <summary>The number of pictures.</summary>
+    public int FrameCount => Frames.Length;
 
-    public string Label { get => _label; set => _label = value ?? string.Empty; }
-
+    /// <summary>True between <see cref="Start"/> and <see cref="Stop"/>.</summary>
     public bool IsRunning => _timer is not null;
 
-    /// <summary>Applies a preset from <see cref="SpinnerStyles"/>. Frames and colors set by hand still win.</summary>
+    /// <summary>Sets the text behind the spinner.</summary>
+    public Spinner Label(StyledLine label)
+    {
+        _label = label;
+        return this;
+    }
+
+    /// <summary>Applies a look from <see cref="SpinnerStyles"/>.</summary>
     public Spinner Style(SpinnerStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
@@ -38,28 +44,21 @@ public sealed class Spinner : UiBlock<Spinner>
         return this;
     }
 
-    /// <summary>Applies a preset from <see cref="SpinnerStyles"/>.</summary>
-    public Spinner WithStyle(SpinnerStyle style) => Style(style);
-
-    public Spinner WithStyle(UiStyle style)
+    /// <summary>Sets color and effects of the moving part.</summary>
+    public Spinner GlyphStyle(UiStyle style)
     {
-        _spinnerStyle = style;
+        _glyphStyle = style;
         return this;
     }
 
-    public Spinner WithLabelStyle(UiStyle style)
+    /// <summary>Sets color and effects of the text.</summary>
+    public Spinner LabelStyle(UiStyle style)
     {
         _labelStyle = style;
         return this;
     }
 
-    public Spinner WithLabel(string label)
-    {
-        Label = label;
-        return this;
-    }
-
-    /// <summary>Goes to a frame without waiting, 0 is the first one.</summary>
+    /// <summary>Goes to a picture, 0 is the first one.</summary>
     public Spinner ShowFrame(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -67,28 +66,33 @@ public sealed class Spinner : UiBlock<Spinner>
         return this;
     }
 
-    /// <summary>Moves to the next frame again and again until <see cref="Stop"/>.</summary>
-    public void Start(int intervalMs = 100) =>
+    /// <summary>Moves to the next picture again and again until <see cref="Stop"/>.</summary>
+    public void Start(int intervalMs = 0)
+    {
+        if (intervalMs <= 0) intervalMs = _style.Interval;
         _timer ??= new Timer(_ => _currentFrame = (_currentFrame + 1) % Frames.Length, null, intervalMs, intervalMs);
+    }
 
+    /// <summary>Stops the movement.</summary>
     public void Stop()
     {
         _timer?.Dispose();
         _timer = null;
     }
 
+    private protected override bool IsAscii => _style.Ascii;
+
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        UiStyle glyph = _spinnerStyle ?? (_style.Color is { } color ? UiStyle.Plain.WithForeground(color)
-            : _style.Accent ? theme.AccentStyle.WithBold(false) : theme.TextStyle);
-        if (_style.Bold) glyph = glyph.WithBold();
+        UiStyle glyph = _glyphStyle ?? (_style.Tone == Tone.Default ? theme.TextStyle : _style.Tone.Style(theme).WithBold(false));
         UiStyle label = _labelStyle ?? (_style.MutedLabel ? theme.MutedStyle : theme.TextStyle);
 
-        // All frames get the same width, so the label never moves.
-        Row row = Rows.Of(CurrentFrame, glyph);
-        return [_label.Length == 0 ? row : row.Pad(Frames.Max(f => CharacterWidth.Width(f)) + 1).Put(_label, label)];
+        // All pictures get the same width, so the text never moves.
+        int room = Frames.Max(CharacterWidth.Width);
+        Row row = _style.Gradient && _glyphStyle is null ? RowKit.Paint(CurrentFrame, theme.Gradient, default, 0, room) : RowKit.Of(CurrentFrame, glyph);
+        return [_label.PlainText.Length == 0 ? row : row.Pad(room + 1).Put(_label.Row(theme, label))];
     }
 
-    /// <summary>Draws the current frame and the label into the buffer.</summary>
+    /// <summary>Draws the current picture and the text into the buffer.</summary>
     public void Render(ScreenBuffer buffer, int x, int y, int width) => RenderComponent(buffer, x, y, width, 1);
 }

@@ -1,5 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -19,7 +18,7 @@ public class TableDataResultTests
 
     private static readonly UiTheme Theme = UiThemes.Aurora;
 
-    private static (ScreenBuffer Buffer, string[] Lines) Render(DataTableBuilder<Server> builder)
+    private static (ScreenBuffer Buffer, string[] Lines) Render(DataTable<Server> builder)
     {
         using var _ = ThemeManager.Use(Theme);
         var buffer = ScreenBuffer.Create(100, 24);

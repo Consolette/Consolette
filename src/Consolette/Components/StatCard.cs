@@ -1,6 +1,3 @@
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -20,7 +17,7 @@ public sealed class StatCard : UiBlock<StatCard>
         _value = value ?? string.Empty;
     }
 
-    public StatCard(string name, double value) : this(name, Rows.Number(value))
+    public StatCard(string name, double value) : this(name, RowKit.Number(value))
     {
     }
 
@@ -61,31 +58,31 @@ public sealed class StatCard : UiBlock<StatCard>
         int around = _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
         int room = Math.Max(1, width - around);
 
-        Row number = Rows.Of(_value, theme.TextStyle.WithBold());
+        Row number = RowKit.Of(_value, theme.TextStyle.WithBold());
         if (_change is { } change)
         {
             Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
             string arrow = change == 0 ? "" : change > 0 ? "▲ " : "▼ ";
-            number.Put("  ", default).Put($"{arrow}{Rows.Number(Math.Abs(change))}%", tone.Style(theme));
+            number.Put("  ", default).Put($"{arrow}{RowKit.Number(Math.Abs(change))}%", tone.Style(theme));
         }
 
-        List<Row> note = _note.Length == 0 ? [] : Rows.Wrap(_note, theme.MutedStyle, room);
-        Row name = Rows.Of(TitleText, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
+        List<Row> note = _note.Length == 0 ? [] : RowKit.Wrap(_note, theme.MutedStyle, room);
+        Row name = RowKit.Of(TitleText, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
         // As wide as its content, but wide enough that a row of cards looks calm.
-        int inner = Math.Min(room, Math.Max(16, Math.Max(Rows.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
+        int inner = Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
 
         List<Row> rows = [number.Cut(inner)];
         if (_trend.Length > 0) rows.AddRange(Sparkline.Draw(_trend, inner, _style.Ascii ? SparklineStyles.Ascii : SparklineStyles.Bars, theme));
         rows.AddRange(note);
         if (_style.Frame is { } frame)
         {
-            UiStyle border = _style.ColoredEdge ? theme.AccentStyle.WithBold(false) : theme.MutedStyle;
-            return Rows.Frame(rows, inner + 4, frame, border, name);
+            UiStyle? border = _style.ColoredEdge ? theme.AccentStyle.WithBold(false) : null;
+            return RowKit.Frame(rows, inner + 4, frame, border, theme, name);
         }
 
         rows.Insert(0, name.Cut(inner));
-        if (_style.Under is { } line) rows.Add(Rows.Of(Rows.Repeat(line, inner), theme.AccentStyle.WithBold(false)));
-        return _style.Side is { } side ? [.. rows.Select(row => Rows.Of(side + " ", theme.AccentStyle).Put(row))] : rows;
+        if (_style.Under is { } line) rows.Add(RowKit.Of(RowKit.Repeat(line, inner), theme.AccentStyle.WithBold(false)));
+        return _style.Side is { } side ? [.. rows.Select(row => RowKit.Of(side + " ", theme.AccentStyle).Put(row))] : rows;
     }
 }
 

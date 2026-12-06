@@ -1,7 +1,5 @@
 using System.Text;
-using Consolette.Progress;
 using Consolette.Rendering;
-using Consolette.Theming;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -71,20 +69,20 @@ public static class SiteGenerator
         body.Append("<p class=\"sub\">Consolette is a library for .NET. You give it your data, it draws tables, charts, progress and whole screens that follow the size of the window.</p>");
         body.Append(ThemePickerHtml());
         body.Append(ShowcaseHtml("A table from your objects",
-            Table.From(servers).Style(TableStyles.Rounded).Title("Servers").Build,
+            () => Table.From(servers).Style(TableStyles.Rounded).Title("Servers"),
             "Table.From(servers).Style(TableStyles.Rounded).Title(\"Servers\").Print();"));
         body.Append(ShowcaseHtml("A chart from the same objects",
-            BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue).Build,
+            () => BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue),
             "BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue).Print();"));
         body.Append(ShowcaseHtml("Progress of three jobs",
             () => new Stack(
-                new ProgressBar { Progress = 100 }.WithLabel("Tests   ").Style(ProgressBarStyles.Success),
-                new ProgressBar { Progress = 64 }.WithLabel("Package "),
-                new ProgressBar { Progress = 12 }.WithLabel("Upload  ").Style(ProgressBarStyles.Error)),
+                new ProgressBar("Tests   ", 100).Style(ProgressBarStyles.Success),
+                new ProgressBar("Package ", 64),
+                new ProgressBar("Upload  ", 12).Style(ProgressBarStyles.Error)),
             """
-            new ProgressBar { Progress = 100 }.WithLabel("Tests   ").Style(ProgressBarStyles.Success).Print();
-            new ProgressBar { Progress = 64 }.WithLabel("Package ").Print();
-            new ProgressBar { Progress = 12 }.WithLabel("Upload  ").Style(ProgressBarStyles.Error).Print();
+            new ProgressBar("Tests   ", 100).Style(ProgressBarStyles.Success).Print();
+            new ProgressBar("Package ", 64).Print();
+            new ProgressBar("Upload  ", 12).Style(ProgressBarStyles.Error).Print();
             """));
         body.Append(SampleDataHtml());
         body.Append("<h2>Components</h2><div class=\"grid\">");
@@ -97,7 +95,7 @@ public static class SiteGenerator
         return body.Append("</div>").ToString();
     }
 
-    private static string ShowcaseHtml(string name, Func<IUiComponent> build, string code) =>
+    private static string ShowcaseHtml(string name, Func<UiComponent> build, string code) =>
         ExampleHtml(new Example { Component = "Home", Name = name, Description = string.Empty, Build = _ => build(), Code = code }, showCode: true);
 
     private static string GettingStartedHtml()
@@ -127,7 +125,6 @@ public static class SiteGenerator
             """));
         body.Append("<h2>Choose a theme</h2><p>For one part of the program, or for all of it with <code>ThemeManager.Current</code>.</p>");
         body.Append(CodeBlock("""
-            using Consolette.Theming;
 
             using (ThemeManager.Use(UiThemes.Lagoon))
             {
@@ -175,7 +172,7 @@ public static class SiteGenerator
         "<input id=\"search\" class=\"search\" type=\"search\" aria-label=\"Search examples\" placeholder=\"Search examples…\">" + ThemePickerHtml();
 
     private static string SampleDataHtml() =>
-        "<details class=\"sample\"><summary>The data of the examples: <code>servers</code> and <code>project</code></summary><pre>"
+        "<details class=\"sample\"><summary>The data of the examples: <code>servers</code>, <code>project</code> and <code>load</code></summary><pre>"
         + Escape(ReadEmbedded("SampleData.cs").Split('\n', 3)[2].TrimEnd()) + "</pre></details>";
 
     private static string ExampleHtml(Example example, bool showCode)
@@ -196,7 +193,7 @@ public static class SiteGenerator
             IReadOnlyList<ScreenBuffer> pictures = example.DrawFrames(theme);
             frames = pictures.Count;
             for (int f = 0; f < frames; f++)
-                html.Append($"<div class=\"theme-combo\" data-theme=\"{name}\" data-frame=\"{f}\">{ScreenBufferHtml.ToHtml(pictures[f], theme)}</div>");
+                html.Append($"<div class=\"theme-combo\" data-theme=\"{name}\" data-frame=\"{f}\">{ScreenText.Html(pictures[f], theme)}</div>");
         }
 
         if (example.Steps is not null)
@@ -209,29 +206,7 @@ public static class SiteGenerator
 
     private static string ComponentFile(string component) => component.ToLowerInvariant() + ".html";
 
-    private static string Blurb(string component) => component switch
-    {
-        "Text" => "Messages, headings and several colors in one line.",
-        "Table" => "Your objects as a table, in many ready-made looks.",
-        "Charts" => "Bars for comparing and shares of a total.",
-        "Progress" => "Bars that move while your program works.",
-        "Spinner" => "For work of which you do not know the end.",
-        "Status" => "One line that says how something is.",
-        "Tree" => "Folders, menus and everything else with levels.",
-        "Pane" => "A frame with a title around any other component.",
-        "TabBar" => "A row of tabs.",
-        "Layout" => "Components beside and below each other.",
-        "Columns" => "Components side by side, below each other when the window is narrow.",
-        "Rule" => "A line that separates two parts of the output.",
-        "Callout" => "Messages that must not be overlooked.",
-        "Badge" => "Short facts as small labels.",
-        "KeyValueList" => "Names and values, for settings and details.",
-        "StatCard" => "One important number and how it changed.",
-        "Sparkline" => "A very small chart in one line.",
-        "Themes" => "Ten sets of colors, for dark and for light terminals.",
-        "Recipes" => "Short answers to the question: how do I do that?",
-        _ => string.Empty,
-    };
+    private static string Blurb(string component) => Catalog.Entries.First(e => e.Name == component).Blurb;
 
     private static string Escape(string text) =>
         text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");

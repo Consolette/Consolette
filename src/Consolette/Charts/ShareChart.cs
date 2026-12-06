@@ -1,7 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 using System.Globalization;
 
 namespace Consolette;
@@ -41,11 +38,8 @@ public sealed class ShareChart : UiBlock<ShareChart>
         return this;
     }
 
-    /// <summary>Applies a preset from <see cref="ShareChartStyles"/>.</summary>
-    public ShareChart WithStyle(ShareChartStyle style) => Style(style);
-
     /// <summary>Sets the character of the bars. It wins over the preset.</summary>
-    public ShareChart WithGlyph(char glyph)
+    public ShareChart Glyph(char glyph)
     {
         _glyph = glyph;
         return this;
@@ -73,8 +67,8 @@ public sealed class ShareChart : UiBlock<ShareChart>
         {
             UiStyle bar = UiStyle.Plain.WithForeground(item.Color ?? _style.BarColor ?? theme.Accent).WithDim(_style.Dim);
             int length = (int)Math.Round(Math.Max(0, item.Value) / total * room);
-            return Rows.Of(Rows.Shorten(item.Label, label), labelStyle).Pad(label + 1)
-                .Put(Rows.Repeat(glyph, length), bar).Put(numbers[i], valueStyle);
+            return RowKit.Of(RowKit.Shorten(item.Label, label), labelStyle).Pad(label + 1)
+                .Put(RowKit.Repeat(glyph, length), bar).Put(numbers[i], valueStyle);
         })];
     }
 

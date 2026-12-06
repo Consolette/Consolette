@@ -1,9 +1,6 @@
 using System.Text;
 using System.Threading;
-using Consolette.Input;
-using Consolette.Layout;
 using Consolette.Rendering;
-using Consolette.Style;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -27,7 +24,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_WithBorder_RendersBorders()
     {
-        var pane = new Pane().WithTitle("Test");
+        var pane = new Pane().Title("Test");
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 40, 6);
 
@@ -43,7 +40,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_WithTitle_ShowsTitleInBorder()
     {
-        var pane = new Pane().WithTitle("My Pane");
+        var pane = new Pane().Title("My Pane");
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 40, 6);
 
@@ -53,7 +50,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_WithoutBorder_RendersNothing()
     {
-        var pane = new Pane().WithBorder(false);
+        var pane = new Pane().Border(false);
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 40, 6);
 
@@ -67,7 +64,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_GetContentArea_InsetsForBorder()
     {
-        var pane = new Pane().WithBorder(true);
+        var pane = new Pane().Border(true);
         var (x, y, w, h) = pane.GetContentArea(0, 0, 40, 10);
 
         Assert.Equal(1, x); // Inset by 1 for left border
@@ -79,7 +76,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_GetContentArea_NoBorder_FullArea()
     {
-        var pane = new Pane().WithBorder(false);
+        var pane = new Pane().Border(false);
         var (x, y, w, h) = pane.GetContentArea(0, 0, 40, 10);
 
         Assert.Equal(0, x);
@@ -91,7 +88,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_SmallWidth_DoesNotThrow()
     {
-        var pane = new Pane().WithTitle("X");
+        var pane = new Pane().Title("X");
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 1, 3); // Width < 2 should be guarded
 
@@ -112,7 +109,7 @@ public sealed class LayoutTests
     public void Pane_CustomBorderStyle_Applied()
     {
         var borderStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#FF0000"));
-        var pane = new Pane().WithBorderStyle(borderStyle).WithTitle("Test");
+        var pane = new Pane().BorderStyle(borderStyle).Title("Test");
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 40, 6);
 
@@ -125,7 +122,7 @@ public sealed class LayoutTests
     [Fact]
     public void TabBar_WithTabs_RendersTabs()
     {
-        var tabBar = new TabBar().WithTabs(new[] { "Tab1", "Tab2", "Tab3" });
+        var tabBar = new TabBar().Tabs(new[] { "Tab1", "Tab2", "Tab3" });
         var buffer = ScreenBuffer.Create(80, 5);
         tabBar.Render(buffer, 0, 0, 60);
 
@@ -138,7 +135,7 @@ public sealed class LayoutTests
     [Fact]
     public void TabBar_InitialSelectedIndex_IsZero()
     {
-        var tabBar = new TabBar().WithTabs(new[] { "A", "B" });
+        var tabBar = new TabBar().Tabs(new[] { "A", "B" });
         Assert.Equal(0, tabBar.SelectedIndex);
     }
 
@@ -146,7 +143,7 @@ public sealed class LayoutTests
     public void TabBar_RightArrow_MovesSelection()
     {
         var reader = new TestInputReader();
-        var tabBar = new TabBar().WithTabs(new[] { "A", "B", "C" });
+        var tabBar = new TabBar().Tabs(new[] { "A", "B", "C" });
 
         reader.SendRight();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -161,7 +158,7 @@ public sealed class LayoutTests
     public void TabBar_LeftArrow_AtStart_StaysAtStart()
     {
         var reader = new TestInputReader();
-        var tabBar = new TabBar().WithTabs(new[] { "A", "B" });
+        var tabBar = new TabBar().Tabs(new[] { "A", "B" });
 
         reader.SendLeft();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -176,7 +173,7 @@ public sealed class LayoutTests
     public void TabBar_RightArrow_AtEnd_StaysAtEnd()
     {
         var reader = new TestInputReader();
-        var tabBar = new TabBar().WithTabs(new[] { "A", "B" });
+        var tabBar = new TabBar().Tabs(new[] { "A", "B" });
 
         reader.SendRight();
         reader.SendRight(); // Past the end
@@ -192,7 +189,7 @@ public sealed class LayoutTests
     public void TabBar_LeftArrow_MovesSelection()
     {
         var reader = new TestInputReader();
-        var tabBar = new TabBar().WithTabs(new[] { "A", "B", "C" });
+        var tabBar = new TabBar().Tabs(new[] { "A", "B", "C" });
 
         reader.SendRight();
         reader.SendRight();
@@ -215,7 +212,7 @@ public sealed class LayoutTests
     [Fact]
     public void TabBar_TruncatesOverflowingTabs()
     {
-        var tabBar = new TabBar().WithTabs(new[] { "VeryLongTabName1", "VeryLongTabName2", "VeryLongTabName3" });
+        var tabBar = new TabBar().Tabs(new[] { "VeryLongTabName1", "VeryLongTabName2", "VeryLongTabName3" });
         var buffer = ScreenBuffer.Create(80, 5);
         tabBar.Render(buffer, 0, 0, 30); // Narrow width
 
@@ -226,7 +223,7 @@ public sealed class LayoutTests
     [Fact]
     public void TabBar_ZeroWidth_DoesNotThrow()
     {
-        var tabBar = new TabBar().WithTabs(new[] { "A" });
+        var tabBar = new TabBar().Tabs(new[] { "A" });
         var buffer = ScreenBuffer.Create(80, 5);
         tabBar.Render(buffer, 0, 0, 0); // Zero width
 
@@ -240,9 +237,9 @@ public sealed class LayoutTests
         var selectedStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#FF0000"));
 
         var tabBar = new TabBar()
-            .WithTabs(new[] { "A", "B" })
-            .WithTabStyle(tabStyle)
-            .WithSelectedStyle(selectedStyle);
+            .Tabs(new[] { "A", "B" })
+            .TabStyle(tabStyle)
+            .SelectedStyle(selectedStyle);
 
         var buffer = ScreenBuffer.Create(80, 5);
         tabBar.Render(buffer, 0, 0, 40);

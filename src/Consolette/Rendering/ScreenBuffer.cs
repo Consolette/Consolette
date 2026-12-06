@@ -1,6 +1,4 @@
 using System.Text;
-using Consolette.Style;
-using Consolette.Text;
 
 namespace Consolette.Rendering;
 
@@ -50,7 +48,8 @@ public sealed class ScreenBuffer
     public int Print()
     {
         if (_width == 0 || _height == 0) return 0;
-        return UI.PrintBuffer(this);
+        UI.Output.WriteFrame(this);
+        return Height;
     }
 
     /// <summary>Clears every cell to blank with the plain style.</summary>
@@ -155,7 +154,7 @@ public sealed class ScreenBuffer
         // Fast path: printable ASCII (the overwhelmingly common case in tables and
         // UI labels) needs no rune enumeration, no scratch buffers and no bounds
         // check per cell: clip once, then write straight into the cell array.
-        if (IsPlainText(text))
+        if (CharacterWidth.IsAscii(text))
         {
             if ((uint)row >= (uint)_height) return; // clipped rows are ignored
             int start = Math.Max(0, -column);
@@ -169,62 +168,67 @@ public sealed class ScreenBuffer
             return;
         }
 
-        List<Rune> runes = [.. text.EnumerateRunes()];
         int col = column;
-        for (int idx = 0; idx < runes.Count; idx++)
+        for (int i = 0; i < text.Length;)
         {
-            var element = runes[idx];
-            if (element == new Rune('\t'))
+            char c = text[i];
+            if (c == '\t')
             {
                 int next = (col / 8 + 1) * 8;
-                while (col < next) { WriteCell(col, row, new Rune(' '), style); col++; }
+                while (col < next) WriteCell(col++, row, new Rune(' '), style);
+                i++;
                 continue;
             }
 
-            if (element.Value == 0x1B)
+            if (c == '\x1b' && i + 1 < text.Length && text[i + 1] == '[')
             {
                 // Skip a CSI sequence (ESC [ parameters final-byte) so that raw escape
                 // codes inside user data never corrupt the grid.
-                if (idx + 1 < runes.Count && runes[idx + 1].Value == '[')
-                {
-                    int j = idx + 2;
-                    while (j < runes.Count && (runes[j].Value is < 0x40 or > 0x7E)) j++;
-                    idx = Math.Min(j, runes.Count - 1);
-                }
-
+                i += 2;
+                while (i < text.Length && text[i] is < '\x40' or > '\x7e') i++;
+                i++;
                 continue;
             }
 
-            if (element.Value is < 32 or 0x7F) continue; // other controls: skipped
-
-            int w = CharacterWidth.Width(element);
-            if (w == 0) continue; // combining marks on their own: attach to previous cell
-
-            if (w == 2 && col + 1 >= _width) break; // no room for a wide char: drop it
-
-            WriteCell(col, row, element, style);
-            col++;
-            if (w == 2)
+            int length = CharacterWidth.NextCluster(text.AsSpan(i), out int width);
+            if (width > 0)
             {
-                WriteCell(col, row, new Rune(' '), style, isContinuation: true);
+                if (width == 2 && col + 1 >= _width) break; // no room for a wide character: drop it
+                Rune.DecodeFromUtf16(text.AsSpan(i), out Rune first, out int used);
+                WriteCell(col, row, first, style);
+                if (length > used && (uint)col < (uint)_width && (uint)row < (uint)_height)
+                    _cells[row * _width + col].Cluster = Clusters.Number(text.Substring(i, length));
                 col++;
+                if (width == 2) WriteCell(col++, row, new Rune(' '), style, isContinuation: true);
             }
+
+            i += length;
         }
     }
 
-    /// <summary>
-    /// True when every character is printable ASCII, so the string can be written
-    /// cell-by-cell without enumerating runes. Everything else — tabs, control
-    /// characters, ESC, and any non-ASCII code point — needs the rune-based writer.
-    /// </summary>
-    private static bool IsPlainText(string text)
+    /// <summary>Copies a cell as it is, with all its code points.</summary>
+    internal void Put(int column, int row, in Cell cell)
     {
-        foreach (char c in text)
-        {
-            if (c < 0x20 || c > 0x7E) return false;
-        }
+        if ((uint)column < (uint)_width && (uint)row < (uint)_height) _cells[row * _width + column] = cell;
+    }
 
-        return true;
+    /// <summary>
+    /// Copies rows of another buffer to this place. Empty cells leave what is below them. With
+    /// <paramref name="firstRow"/> and <paramref name="rows"/> a long content can be scrolled.
+    /// </summary>
+    public void Copy(ScreenBuffer source, int column, int row, int firstRow = 0, int rows = int.MaxValue)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        firstRow = Math.Max(0, firstRow);
+        rows = Math.Min(rows, source.Height - firstRow);
+        for (int y = 0; y < rows; y++)
+        {
+            for (int x = 0; x < source.Width; x++)
+            {
+                Cell cell = source.ReadCell(x, firstRow + y);
+                if (!cell.IsEmpty) Put(column + x, row + y, cell);
+            }
+        }
     }
 
     /// <summary>

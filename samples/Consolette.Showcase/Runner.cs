@@ -1,7 +1,4 @@
-using Consolette.Input;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette.Showcase;
 
@@ -75,41 +72,7 @@ public static class Runner
         (int width, int height) = TerminalDetection.GetSize();
         var buffer = ScreenBuffer.Create(Math.Max(width, 40), Math.Max(height, 10));
         page.Render(buffer, new PageInput { Width = buffer.Width, Height = buffer.Height });
-        PrintBuffer(buffer);
-    }
-
-    /// <summary>
-    /// Prints a rendered buffer with purely relative output: it starts at the
-    /// current cursor position, scrolls like Console.WriteLine when it needs more
-    /// lines than are left on the screen, and ends at column 1 of a new line.
-    /// No absolute positions, no screen clears, no cursor save/restore.
-    /// </summary>
-    private static void PrintBuffer(ScreenBuffer buffer)
-    {
-        if (TerminalDetection.IsOutputInteractive())
-        {
-            var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-            var diff = new FrameDiff();
-            diff.SetEndWithNewline(true);
-            diff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height), buffer, TerminalDetection.DetectColorMode(true));
-            output.Write(diff.Bytes);
-            output.Flush();
-            return;
-        }
-
-        // Redirected: plain text without escape codes.
-        var terminal = new TestTerminal(buffer.Width, buffer.Height);
-        var plainDiff = new FrameDiff();
-        plainDiff.Compute(ScreenBuffer.Create(buffer.Width, buffer.Height), buffer, ColorMode.None);
-        terminal.Write(plainDiff.Bytes);
-        foreach (string line in terminal.GetRows())
-        {
-            string trimmed = line.TrimEnd();
-            if (trimmed.Length > 0)
-            {
-                Console.Out.WriteLine(trimmed);
-            }
-        }
+        buffer.Print();
     }
 
     private static int RunInteractive()

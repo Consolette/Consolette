@@ -23,7 +23,7 @@ internal static class Region
             for (int column = 0; column < width; column++)
             {
                 Cell cell = part.ReadCell(column, row);
-                if (!cell.IsEmpty) buffer.WriteCell(x + column, y + row, cell.Rune, cell.Style, cell.IsContinuation);
+                if (!cell.IsEmpty) buffer.Put(x + column, y + row, cell);
             }
         }
 

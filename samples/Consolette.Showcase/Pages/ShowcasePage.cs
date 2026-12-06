@@ -1,7 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette.Showcase;
 
@@ -60,17 +57,7 @@ public abstract class ShowcasePage
         int height = Math.Max(8, buffer.Height);
         var scratch = ScreenBuffer.Create(width, height);
         render(scratch);
-        int rows = Math.Min(height - 1, scratch.Height);
-        int cols = Math.Min(width, scratch.Width);
-        for (int r = 0; r < rows; r++)
-        {
-            for (int c = 0; c < cols; c++)
-            {
-                Cell cell = scratch.ReadCell(c, r);
-                if (cell.IsEmpty) continue;
-                buffer.WriteCell(c, r, cell.Rune, cell.Style, cell.IsContinuation);
-            }
-        }
+        buffer.Copy(scratch, 0, 0, 0, height - 1);
     }
 
     /// <summary>Key hints for the last line of the page (static pages).</summary>

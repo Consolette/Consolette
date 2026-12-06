@@ -1,4 +1,4 @@
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// Reads keys from the real console. Also supports peeking: PeekKey reports

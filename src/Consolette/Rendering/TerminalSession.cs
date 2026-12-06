@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -113,11 +112,7 @@ public static partial class TerminalSession
         /// <summary>Writes an SGR sequence directly to the terminal.</summary>
         public void WriteStyle(UiStyle style, ColorMode mode)
         {
-            if (!TerminalDetection.IsOutputInteractive()) return;
-            StyleSequence seq = StyleSequence.For(style, mode);
-            using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-            output.Write(seq.Utf8);
-            output.Flush();
+            UI.Output.WriteCodes(StyleSequence.For(style, mode).Sequence);
         }
 
         private void ApplyCursor()
@@ -168,9 +163,7 @@ public static partial class TerminalSession
         {
             try
             {
-                using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-                output.Write(Encoding.UTF8.GetBytes(sequence));
-                output.Flush();
+                UI.Output.WriteCodes(sequence);
             }
             catch (IOException)
             {

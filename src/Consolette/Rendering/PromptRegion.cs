@@ -1,5 +1,4 @@
 using System.Text;
-using Consolette.Input;
 
 namespace Consolette.Rendering;
 
@@ -14,23 +13,28 @@ internal sealed class PromptRegion
     private readonly List<int> _printed = new();
     private int _width = WindowWidth();
 
-    public static int WindowWidth() => Math.Max(1, TerminalDetection.GetSize().Width);
+    public static int WindowWidth() => Math.Max(1, UI.Output.Width);
 
     /// <summary>Draws <paramref name="frame"/> over the previous frame. The cursor ends on a new line below it.</summary>
     public void Print(ScreenBuffer frame)
     {
         _width = WindowWidth();
-        string eraseOldFrame = string.Empty;
-        if (_printed.Count > 0)
-        {
-            int rows = _printed.Sum(columns => Math.Max(1, (columns + _width - 1) / _width));
-            eraseOldFrame = $"\x1b[{rows}A\r\x1b[J";
-        }
-
-        UI.PrintBuffer(frame, before: eraseOldFrame);
+        UI.Output.WriteFrame(frame, before: EraseCodes());
         _printed.Clear();
         for (int row = 0; row < frame.Height; row++) _printed.Add(UsedColumns(frame, row));
     }
+
+    /// <summary>Removes the last frame. The cursor ends where the frame began.</summary>
+    public void Erase()
+    {
+        _width = WindowWidth();
+        UI.Output.WriteCodes(EraseCodes());
+        _printed.Clear();
+    }
+
+    private string EraseCodes() => _printed.Count == 0
+        ? string.Empty
+        : $"\x1b[{_printed.Sum(columns => Math.Max(1, (columns + _width - 1) / _width))}A\r\x1b[J";
 
     /// <summary>
     /// Waits for a key. Returns false at once when the window has another width: draw again and call

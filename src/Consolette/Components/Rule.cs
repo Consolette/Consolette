@@ -1,5 +1,3 @@
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -25,19 +23,19 @@ public sealed class Rule : UiBlock<Rule>
     {
         var line = _style.AccentLine ? theme.AccentStyle.WithBold(false) : theme.MutedStyle;
         // The title keeps at least two characters of line on each side.
-        string title = Rows.Shorten(TitleText, width - 4 - _style.Open.Length - _style.Close.Length);
-        if (title.Length == 0) return [Rows.Of(Line(0, width, width), line)];
+        string title = RowKit.Shorten(TitleText, width - 4 - _style.Open.Length - _style.Close.Length);
+        if (title.Length == 0) return [RowKit.Of(Line(0, width, width), line)];
 
-        Row middle = Rows.Of(_style.Open, line).Put(title, theme.HeadingStyle).Put(_style.Close, line);
+        Row middle = RowKit.Of(_style.Open, line).Put(title, theme.HeadingStyle).Put(_style.Close, line);
         int free = width - middle.Columns();
         int left = _style.Alignment switch { TextAlignment.Center => free / 2, TextAlignment.Right => free - 2, _ => 2 };
-        return [Rows.Of(Line(0, left, free), line).Put(middle).Put(Line(left, free - left, free), line)];
+        return [RowKit.Of(Line(0, left, free), line).Put(middle).Put(Line(left, free - left, free), line)];
     }
 
     /// <summary>A part of the line. A fading line gets thinner from left to right.</summary>
     private string Line(int start, int length, int total)
     {
-        if (!_style.Fade) return Rows.Repeat(_style.Glyph, length);
+        if (!_style.Fade) return RowKit.Repeat(_style.Glyph, length);
         const string thinner = "━━━───╌╌···";
         return string.Create(Math.Max(0, length), (start, total), static (span, at) =>
         {

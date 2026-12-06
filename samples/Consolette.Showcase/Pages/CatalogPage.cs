@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using Consolette.Rendering;
 using Consolette.Showcase.Catalog;
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette.Showcase;
 
@@ -115,14 +113,7 @@ public sealed class CatalogPage : ShowcasePage
         bool more = content.Height > rows;
         if (more) rows = Math.Max(1, rows - 1);
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, content.Height - rows));
-        for (int y = 0; y < rows && _scroll + y < content.Height; y++)
-        {
-            for (int column = 0; column < content.Width; column++)
-            {
-                Cell cell = content.ReadCell(column, _scroll + y);
-                if (!cell.IsEmpty) buffer.WriteCell(x + column, Top + y, cell.Rune, cell.Style, cell.IsContinuation);
-            }
-        }
+        buffer.Copy(content, x, Top, _scroll, rows);
 
         if (more)
         {

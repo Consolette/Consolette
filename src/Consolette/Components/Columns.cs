@@ -1,5 +1,3 @@
-using Consolette.Layout;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -11,22 +9,19 @@ public sealed class Columns : UiBlock<Columns>
 {
     private const int LeastWidth = 18;
 
-    private readonly List<IUiComponent> _items = [];
+    private readonly List<UiComponent> _items = [];
     private ColumnsStyle _style = ColumnsStyles.Plain;
     private int? _gap;
 
-    public Columns(params IUiComponent[] items) => _items.AddRange(items);
+    public Columns(params UiComponent[] items) => _items.AddRange(items);
 
     /// <summary>Adds a component to the right of the others.</summary>
-    public Columns Add(IUiComponent item)
+    public Columns Add(UiComponent item)
     {
         ArgumentNullException.ThrowIfNull(item);
         _items.Add(item);
         return this;
     }
-
-    /// <summary>Adds a column of text.</summary>
-    public Columns Add(string text) => Add(UI.Line(text));
 
     /// <summary>Applies a preset from <see cref="ColumnsStyles"/>.</summary>
     public Columns Style(ColumnsStyle style)
@@ -90,17 +85,17 @@ public sealed class Columns : UiBlock<Columns>
 
     private void AddLine(List<Row> rows, int first, int[] widths, int gap, UiTheme theme)
     {
-        List<Row>[] cells = [.. widths.Select((w, i) => Rows.From(_items[first + i], _style.Frame is null ? w : Math.Max(1, w - 4)))];
+        List<Row>[] cells = [.. widths.Select((w, i) => _items[first + i].RowsFor(_style.Frame is null ? w : Math.Max(1, w - 4)))];
         int height = cells.Max(c => c.Count);
         if (_style.Frame is { } look)
         {
             for (int i = 0; i < cells.Length; i++)
             {
                 while (cells[i].Count < height) cells[i].Add([]);
-                cells[i] = Rows.Frame(cells[i], widths[i], look, theme.MutedStyle);
+                cells[i] = RowKit.Frame(cells[i], widths[i], look, null, theme);
             }
 
-            height += 2;
+            height = cells.Max(c => c.Count); // the frame can add rows
         }
 
         for (int y = 0; y < height; y++)
@@ -112,8 +107,8 @@ public sealed class Columns : UiBlock<Columns>
                 if (i > 0)
                 {
                     row.Pad(end);
-                    if (_style.Divider is { } line) row.Put(Rows.Space(gap), default).Put(line.ToString(), theme.MutedStyle);
-                    row.Put(Rows.Space(gap), default);
+                    if (_style.Divider is { } line) row.Put(RowKit.Space(gap), default).Put(line.ToString(), theme.MutedStyle);
+                    row.Put(RowKit.Space(gap), default);
                 }
 
                 end = row.Columns() + widths[i];

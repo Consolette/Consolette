@@ -1,7 +1,8 @@
-namespace Consolette.Style;
+namespace Consolette;
 
 /// <summary>
-/// An immutable text style: foreground, background, bold, dim, italic, underline and overline.
+/// An immutable text style: colors, effects and a link. Build it by chaining:
+/// <c>UiStyle.Plain.Color("orange").Bold().On("#202020")</c>. A color alone is a style too.
 /// The default value is "terminal default colors, no effects".
 /// </summary>
 public readonly struct UiStyle : IEquatable<UiStyle>
@@ -12,12 +13,14 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     private readonly UiColor _foreground;
     private readonly UiColor _background;
     private readonly StyleFlags _flags;
+    private readonly ushort _link;
 
-    private UiStyle(UiColor foreground, UiColor background, StyleFlags flags)
+    private UiStyle(UiColor foreground, UiColor background, StyleFlags flags, ushort link)
     {
         _foreground = foreground;
         _background = background;
         _flags = flags;
+        _link = link;
     }
 
     [Flags]
@@ -30,7 +33,54 @@ public readonly struct UiStyle : IEquatable<UiStyle>
         Underline = 8,
         Overline = 16,
         Reverse = 32,
+        Strike = 64,
+        Blink = 128,
     }
+
+    /// <summary>A color alone is a style: <c>UiStyle warm = UiColor.Orange;</c></summary>
+    public static implicit operator UiStyle(UiColor color) => default(UiStyle).Color(color);
+
+    /// <summary>Returns a copy with this text color. A color name or "#ff8800" works too.</summary>
+    public UiStyle Color(UiColor color) => new(color, _background, _flags, _link);
+
+    /// <summary>Returns a copy with this background color.</summary>
+    public UiStyle On(UiColor color) => new(_foreground, color, _flags, _link);
+
+    /// <summary>Returns a bold copy.</summary>
+    public UiStyle Bold() => SetFlag(StyleFlags.Bold, true);
+
+    /// <summary>Returns a faint copy.</summary>
+    public UiStyle Dim() => SetFlag(StyleFlags.Dim, true);
+
+    /// <summary>Returns an italic copy.</summary>
+    public UiStyle Italic() => SetFlag(StyleFlags.Italic, true);
+
+    /// <summary>Returns an underlined copy.</summary>
+    public UiStyle Underline() => SetFlag(StyleFlags.Underline, true);
+
+    /// <summary>Returns a struck-out copy.</summary>
+    public UiStyle Strike() => SetFlag(StyleFlags.Strike, true);
+
+    /// <summary>Returns a copy with text and background color swapped.</summary>
+    public UiStyle Reverse() => SetFlag(StyleFlags.Reverse, true);
+
+    /// <summary>Returns a copy that opens this address on a click, in terminals that support links.</summary>
+    public UiStyle Link(string? address) => new(_foreground, _background, _flags, StyleLinks.IdOf(address));
+
+    /// <summary>The address that a click opens, or null.</summary>
+    public string? LinkAddress => StyleLinks.AddressOf(_link);
+
+    internal ushort LinkId => _link;
+
+    /// <summary>The same look without the link.</summary>
+    internal UiStyle WithoutLink => new(_foreground, _background, _flags, 0);
+
+    /// <summary>This style on top of another one: what this style does not set comes from <paramref name="under"/>.</summary>
+    public UiStyle Over(UiStyle under) => new(
+        _foreground.Kind == ColorKind.None ? under._foreground : _foreground,
+        _background.Kind == ColorKind.None ? under._background : _background,
+        _flags | under._flags,
+        _link == 0 ? under._link : _link);
 
     /// <summary>Foreground color, or <see cref="UiColor.None"/> for terminal default.</summary>
     public UiColor Foreground => _foreground;
@@ -56,11 +106,17 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Whether foreground and background are swapped.</summary>
     public bool IsReverse => (_flags & StyleFlags.Reverse) != 0;
 
+    /// <summary>Whether text is struck out.</summary>
+    public bool IsStrike => (_flags & StyleFlags.Strike) != 0;
+
+    /// <summary>Whether text blinks.</summary>
+    public bool IsBlink => (_flags & StyleFlags.Blink) != 0;
+
     /// <summary>Returns a copy with a new foreground color.</summary>
-    public UiStyle WithForeground(UiColor color) => new(color, _background, _flags);
+    public UiStyle WithForeground(UiColor color) => new(color, _background, _flags, _link);
 
     /// <summary>Returns a copy with a new background color.</summary>
-    public UiStyle WithBackground(UiColor color) => new(_foreground, color, _flags);
+    public UiStyle WithBackground(UiColor color) => new(_foreground, color, _flags, _link);
 
     /// <summary>Returns a copy with bold turned on or off.</summary>
     public UiStyle WithBold(bool bold = true) => SetFlag(StyleFlags.Bold, bold);
@@ -80,8 +136,14 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Returns a copy with reverse video turned on or off.</summary>
     public UiStyle WithReverse(bool reverse = true) => SetFlag(StyleFlags.Reverse, reverse);
 
+    /// <summary>Returns a copy with strikethrough turned on or off.</summary>
+    public UiStyle WithStrike(bool strike = true) => SetFlag(StyleFlags.Strike, strike);
+
+    /// <summary>Returns a copy with blinking turned on or off.</summary>
+    public UiStyle WithBlink(bool blink = true) => SetFlag(StyleFlags.Blink, blink);
+
     private UiStyle SetFlag(StyleFlags flag, bool on) =>
-        new(_foreground, _background, on ? _flags | flag : _flags & ~flag);
+        new(_foreground, _background, on ? _flags | flag : _flags & ~flag, _link);
 
     /// <summary>
     /// Maps both colors to <paramref name="mode"/>. Bold is dropped in None mode;
@@ -90,26 +152,54 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     public UiStyle Adapt(ColorMode mode)
     {
         if (mode == ColorMode.None)
-            return new UiStyle(UiColor.None, UiColor.None, _flags & ~StyleFlags.Bold);
+            return new UiStyle(UiColor.None, UiColor.None, _flags & ~StyleFlags.Bold, 0);
 
-        return new UiStyle(_foreground.Adapt(mode), _background.Adapt(mode), _flags);
+        return new UiStyle(_foreground.Adapt(mode), _background.Adapt(mode), _flags, _link);
     }
 
     /// <summary>Whether this style has no color and no effects (plain terminal default).</summary>
     public bool IsEmpty => _foreground.Kind == ColorKind.None
         && _background.Kind == ColorKind.None
-        && _flags == StyleFlags.None;
+        && _flags == StyleFlags.None
+        && _link == 0;
 
     public bool Equals(UiStyle other) =>
         _foreground.Equals(other._foreground)
         && _background.Equals(other._background)
-        && _flags == other._flags;
+        && _flags == other._flags
+        && _link == other._link;
 
     public override bool Equals(object? obj) => obj is UiStyle other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(_foreground, _background, (int)_flags);
+    public override int GetHashCode() => HashCode.Combine(_foreground, _background, (int)_flags, _link);
 
     public static bool operator ==(UiStyle left, UiStyle right) => left.Equals(right);
 
     public static bool operator !=(UiStyle left, UiStyle right) => !left.Equals(right);
+}
+
+/// <summary>The addresses of links. A style keeps only a small number, so cells stay small.</summary>
+internal static class StyleLinks
+{
+    private static readonly Lock Gate = new();
+    private static readonly Dictionary<string, ushort> Ids = [];
+    private static string[] _addresses = [string.Empty];
+
+    public static ushort IdOf(string? address)
+    {
+        if (string.IsNullOrEmpty(address)) return 0;
+        // Control characters would end the escape sequence early.
+        if (address.Any(char.IsControl)) address = string.Concat(address.Where(c => !char.IsControl(c)));
+        lock (Gate)
+        {
+            if (Ids.TryGetValue(address, out ushort id)) return id;
+            if (_addresses.Length > ushort.MaxValue) return 0; // 65,535 different links: the text stays, without a link
+            id = (ushort)_addresses.Length;
+            _addresses = [.. _addresses, address];
+            Ids[address] = id;
+            return id;
+        }
+    }
+
+    public static string? AddressOf(ushort id) => id == 0 ? null : _addresses[id];
 }

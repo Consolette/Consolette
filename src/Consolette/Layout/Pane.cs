@@ -1,174 +1,252 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Layout;
+namespace Consolette;
 
 /// <summary>
-/// A pane is a rectangular region of the screen that can contain other controls.
+/// A frame around anything: a text, a table, a chart, other panes. It is as big as its content; <see cref="Expand"/>
+/// makes it as wide as the window.
 /// </summary>
-public sealed class Pane : IUiComponent
+public sealed class Pane : UiBlock<Pane>
 {
-    private string _title = string.Empty;
-    private UiStyle? _borderStyle; // null: the color of the preset and the theme
-    private UiStyle? _titleStyle;
+    private readonly Stack _content = new();
+    private StyledLine? _footer;
     private PaneStyle _style = PaneStyles.Rounded;
-    private bool _showBorder = true;
-    private bool _showTitle = true;
-    private IUiComponent? _content;
-    private string? _textContent;
+    private UiStyle? _titleStyle, _borderStyle;
+    private TextAlignment? _titleAlignment;
+    private int _sides = 1, _rows, _height, _least;
+    private bool _border = true, _expand;
 
-    public string Title { get => _title; set => _title = value ?? string.Empty; }
-    public bool ShowBorder { get => _showBorder; set => _showBorder = value; }
-    public bool ShowTitle { get => _showTitle; set => _showTitle = value; }
-
-    public Pane WithTitle(string title)
+    public Pane(params UiComponent[] content)
     {
-        Title = title;
+        foreach (UiComponent part in content) _content.Add(part);
+    }
+
+    /// <summary>Adds a component below the ones that are already inside. A text works too.</summary>
+    public Pane Add(UiComponent content)
+    {
+        _content.Add(content);
         return this;
     }
 
-    public Pane WithBorder(bool showBorder = true)
+    /// <summary>Applies a preset from <see cref="PaneStyles"/>.</summary>
+    public Pane Style(PaneStyle style)
     {
-        ShowBorder = showBorder;
+        _style = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
 
-    public Pane WithTitleStyle(UiStyle style)
+    /// <summary>Sets a short text in the line at the bottom, for example a hint or a count.</summary>
+    public Pane Footer(StyledLine text)
     {
-        _titleStyle = style;
+        _footer = text;
         return this;
     }
 
-    public Pane WithBorderStyle(UiStyle style)
+    /// <summary>Colors the frame by its meaning, for example <c>Tone.Error</c>.</summary>
+    public Pane Border(Tone tone)
+    {
+        _style = _style with { BorderTone = tone, Gradient = false };
+        return this;
+    }
+
+    /// <summary>Colors the frame.</summary>
+    public Pane Border(UiColor color) => BorderStyle(color);
+
+    /// <summary>Draws the frame or leaves it out.</summary>
+    public Pane Border(bool show)
+    {
+        _border = show;
+        return this;
+    }
+
+    /// <summary>Sets color and effects of the frame.</summary>
+    public Pane BorderStyle(UiStyle style)
     {
         _borderStyle = style;
         return this;
     }
 
-    /// <summary>Applies a <see cref="PaneStyle"/> preset (border glyphs and theme colors).</summary>
-    public Pane WithStyle(PaneStyle style)
+    /// <summary>Sets color and effects of the title.</summary>
+    public Pane TitleStyle(UiStyle style)
     {
-        ArgumentNullException.ThrowIfNull(style);
-        _style = style;
+        _titleStyle = style;
         return this;
     }
 
-    /// <summary>Sets the content of the pane to another component.</summary>
-    public Pane WithContent(IUiComponent content)
+    /// <summary>Puts the title on the left, in the middle or on the right.</summary>
+    public Pane TitleAt(TextAlignment alignment)
     {
-        _content = content;
-        _textContent = null;
+        _titleAlignment = alignment;
         return this;
     }
 
-    /// <summary>Sets the content of the pane to a string (rendered as plain text).</summary>
-    public Pane WithContent(string text)
+    /// <summary>Sets the empty space between frame and content.</summary>
+    public new Pane Pad(int sides, int rows = 0)
     {
-        _textContent = text;
-        _content = null;
+        (_sides, _rows) = (Math.Max(0, sides), Math.Max(0, rows));
         return this;
     }
 
-    /// <summary>Measures the size the pane wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth)
+    /// <summary>Uses the whole width.</summary>
+    public Pane Expand(bool expand = true)
     {
-        if (_content is null && string.IsNullOrEmpty(_textContent))
+        _expand = expand;
+        return this;
+    }
+
+    /// <summary>Sets the height with the frame. Content that does not fit is cut.</summary>
+    public Pane Height(int rows)
+    {
+        _height = Math.Max(1, rows);
+        return this;
+    }
+
+    /// <summary>Sets the smallest height with the frame.</summary>
+    public Pane MinHeight(int rows)
+    {
+        _least = Math.Max(0, rows);
+        return this;
+    }
+
+    private protected override bool DrawsTitle => true;
+
+    private protected override bool IsAscii => _style.Ascii;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Build(width, _expand, _height, theme);
+
+    private List<Row> Build(int width, bool whole, int height, UiTheme theme)
+    {
+        if (!_border)
         {
-            // A pane without content wants a fixed height (default 10) and the available width.
-            return (availableWidth, 10);
+            List<Row> bare = _content.RowsFor(width);
+            if (height > 0 && bare.Count > height) bare.RemoveRange(height, bare.Count - height);
+            return bare;
         }
 
-        // With content, measure it and add space for the border and the space beside it.
-        int border = ShowBorder ? 2 : 0;
-        int sides = border + 2 * SideSpace(availableWidth);
-        int contentWidth = Math.Max(1, availableWidth - sides);
-        var (width, height) = _content?.Measure(contentWidth) ?? TextLayout.SizeOf(LayoutText(contentWidth));
-        // The title needs its place too, so a short text does not shorten it.
-        int title = ShowBorder && ShowTitle && Title.Length > 0 ? CharacterWidth.Width(Title) + 5 : 0;
-        return (Math.Min(availableWidth, Math.Max(width + sides, title)), height + border);
+        UiStyle titleStyle = _titleStyle ?? _style.TitleTone.Style(theme).WithBold(!_style.TitleNotBold);
+        var frame = new Frame(_style with { TitleAlignment = _titleAlignment ?? _style.TitleAlignment }, theme)
+        {
+            Border = _borderStyle,
+            Sides = width < 8 ? 0 : _sides, // in a tiny pane every column counts
+            Rows = _rows,
+            Title = TitleRow(theme, titleStyle),
+            Footer = _footer?.Row(theme, theme.MutedStyle) ?? [],
+        };
+        List<Row> rows = _content.RowsFor(Math.Max(1, width - frame.Across));
+        if (!whole) width = Math.Clamp(Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth), 1, width);
+        return frame.Around(rows, width, height, _least);
     }
 
-    /// <summary>One empty column between the border and the content, when there is room for it.</summary>
-    private int SideSpace(int width) => ShowBorder && width >= 8 ? 1 : 0;
-
-    private List<List<TextSegment>> LayoutText(int width)
-        => TextLayout.Wrap([new TextSegment(_textContent ?? string.Empty, ThemeManager.Current.TextStyle)], width);
-
-    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
-    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
-    {
-        Render(buffer, x, y, width, height);
-        return height;
-    }
-
+    /// <summary>Draws the pane into a rectangle and fills it completely, for screens with a fixed layout.</summary>
     public void Render(ScreenBuffer buffer, int x, int y, int width, int height)
     {
+        ArgumentNullException.ThrowIfNull(buffer);
         if (width < 1 || height < 1) return;
-        if (ShowBorder && width >= 2) RenderBorder(buffer, x, y, width, height);
-
-        var (cx, cy, cw, ch) = GetContentArea(x, y, width, height);
-        if (cw < 1 || ch < 1) return;
-        cx += SideSpace(width);
-        cw -= 2 * SideSpace(width);
-        if (_content is not null) _content.RenderComponent(buffer, cx, cy, cw, ch);
-        else if (!string.IsNullOrEmpty(_textContent)) TextLayout.Draw(buffer, cx, cy, LayoutText(cw), ch);
+        UiTheme theme = ThemeManager.Current;
+        List<Row> rows = Build(width, whole: true, height, theme);
+        bool ascii = _style.Ascii || theme.Glyphs == ThemeGlyphs.Ascii;
+        TextLayout.Draw(buffer, x, y, [.. rows.Select(r => ascii ? RowKit.ToAscii(r.Cut(width)) : r.Cut(width))], height);
     }
 
-    private void RenderBorder(ScreenBuffer buffer, int x, int y, int width, int height)
+    /// <summary>The rectangle inside the frame, for screens that draw the content themselves.</summary>
+    public (int ContentX, int ContentY, int ContentWidth, int ContentHeight) GetContentArea(int x, int y, int width, int height) =>
+        _border ? (x + 1, y + 1, Math.Max(0, width - 2), Math.Max(0, height - 2)) : (x, y, width, height);
+}
+
+/// <summary>Draws a frame around rows. Panes, columns, cards and callouts use it.</summary>
+internal sealed class Frame(PaneStyle look, UiTheme theme)
+{
+    public UiStyle? Border { get; init; }
+    public int Sides { get; init; } = 1;
+    public int Rows { get; init; }
+    public Row Title { get; init; } = [];
+    public Row Footer { get; init; } = [];
+
+    private bool Has(PaneSides side) => (look.Sides & side) != 0;
+
+    /// <summary>The columns that are not content: lines, space and shadow.</summary>
+    public int Across => (Has(PaneSides.Left) ? 1 : 0) + (Has(PaneSides.Right) ? 1 : 0) + 2 * Sides + (look.Shadow ? 1 : 0);
+
+    /// <summary>The width that title and footer need.</summary>
+    public int LeastWidth => Math.Max(Title.Count > 0 ? Title.Columns() + 6 : 0, Footer.Count > 0 ? Footer.Columns() + 6 : 0) + (look.Shadow ? 1 : 0);
+
+    public List<Row> Around(List<Row> content, int width, int height = 0, int least = 0)
     {
+        int outer = Math.Max(1, width - (look.Shadow && width > 4 ? 1 : 0));
+        bool top = Has(PaneSides.Top) && !look.TitleBand, bottom = Has(PaneSides.Bottom);
+        bool band = look.TitleBand && Title.Count > 0;
+        bool titleRow = !top && !band && Title.Count > 0; // no line that could carry the title
+        int extra = (top ? 1 : 0) + (bottom ? 1 : 0) + (band || titleRow ? 1 : 0) + 2 * Rows + (look.Shadow ? 1 : 0);
+        int inside = height > 0 ? Math.Max(0, height - extra) : Math.Max(content.Count, least - extra);
+        int total = inside + extra - (look.Shadow ? 1 : 0);
 
-        // Colors come from the active theme so presets follow light/dark themes.
-        var theme = ThemeManager.Current;
-        UiStyle borderStyle = _borderStyle ?? UiStyle.Plain.WithForeground(ResolveRole(_style.BorderRole, theme));
-        UiStyle titleStyle = _titleStyle ?? UiStyle.Plain.WithForeground(ResolveRole(_style.TitleRole, theme)).WithBold(!_style.TitleNotBold);
-
-        // Top border: the line first, then the title on it. A title that is too long is shortened.
-        buffer.WriteText(x, y, _style.TopLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.TopRight.ToString(), borderStyle);
-        string title = ShowTitle ? Shorten(Title, width - 5) : string.Empty;
-        if (title.Length > 0) buffer.WriteText(x + 2, y, " " + title + " ", titleStyle);
-
-        // Side borders
-        for (int row = 1; row < height - 1; row++)
+        var rows = new List<Row>(total + 1);
+        if (top) rows.Add(Edge(look.TopLeft, look.Horizontal, look.TopRight, outer, 0, total, Title));
+        if (band)
         {
-            buffer.WriteCell(x, y + row, _style.Vertical, borderStyle);
-            buffer.WriteCell(x + width - 1, y + row, _style.Vertical, borderStyle);
+            UiStyle fill = RowKit.Filled(Paint(0, 0, outer, total).Foreground).Bold();
+            string text = " " + RowKit.Shorten(string.Concat(Title.Select(s => s.Text)), outer - 2) + " ";
+            rows.Add(RowKit.Of(text, fill).Aligned(outer, look.TitleAlignment).OnStyle(fill));
         }
 
-        // Bottom border
-        buffer.WriteText(x, y + height - 1, _style.BottomLeft.ToString() + new string(_style.Horizontal, width - 2) + _style.BottomRight.ToString(), borderStyle);
+        if (titleRow) rows.Add(Side(Title, outer, rows.Count, total));
+        for (int i = 0; i < Rows; i++) rows.Add(Side([], outer, rows.Count, total));
+        for (int i = 0; i < inside; i++) rows.Add(Side(i < content.Count ? content[i] : [], outer, rows.Count, total));
+        for (int i = 0; i < Rows; i++) rows.Add(Side([], outer, rows.Count, total));
+        if (bottom) rows.Add(Edge(look.BottomLeft, look.Bottom ?? look.Horizontal, look.BottomRight, outer, total - 1, total, Footer));
+        if (!look.Shadow || width <= 4) return rows;
+
+        UiStyle shade = theme.IsLight ? UiColor.Rgb(176, 180, 190) : UiColor.Rgb(72, 76, 88);
+        for (int i = 1; i < rows.Count; i++) rows[i] = rows[i].Pad(outer).Put("█", shade);
+        rows.Add(new Row().Put(" ", default).Put(RowKit.Repeat('▀', outer), shade));
+        return rows;
     }
 
-    private static string Shorten(string text, int width)
+    private UiStyle Paint(int column, int row, int width, int height)
     {
-        if (width < 1) return string.Empty;
-        if (CharacterWidth.Width(text) <= width) return text;
-        while (text.Length > 0 && CharacterWidth.Width(text) > width - 1) text = text[..^1];
-        return text.TrimEnd() + "…";
+        if (Border is { } own) return own;
+        if (look.Gradient) return theme.Gradient.At((column + 2.0 * row) / Math.Max(1, width - 1 + 2.0 * (height - 1)));
+        return look.BorderTone is { } tone ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
     }
 
-    private static UiColor ResolveRole(PaneColorRole role, UiTheme theme) => role switch
+    /// <summary>A horizontal line with a text in it.</summary>
+    private Row Edge(char left, char line, char right, int width, int y, int height, Row text)
     {
-        PaneColorRole.Accent => theme.Accent,
-        PaneColorRole.Success => theme.Success,
-        PaneColorRole.Warning => theme.Warning,
-        PaneColorRole.Error => theme.Error,
-        _ => theme.Muted,
-    };
-
-    public (int ContentX, int ContentY, int ContentWidth, int ContentHeight) GetContentArea(int x, int y, int width, int height)
-    {
-        if (!ShowBorder)
+        if (width == 1) return RowKit.Of(line.ToString(), Paint(0, y, 1, height));
+        string glyphs = left + RowKit.Repeat(line, width - 2) + right;
+        int room = width - 6;
+        Row label = text.Count > 0 && room > 0 ? new Row().Put(" ", default).Put(text.Cut(room)).Put(" ", default) : [];
+        int columns = label.Columns();
+        int start = look.TitleAlignment switch
         {
-            return (x, y, width, height);
-        }
+            TextAlignment.Center => (width - columns) / 2,
+            TextAlignment.Right => width - columns - 2,
+            _ => 2,
+        };
+        if (columns == 0) return Line(glyphs, 0, y, width, height);
+        return Line(glyphs[..start], 0, y, width, height).Put(label).Put(Line(glyphs[(start + columns)..], start + columns, y, width, height));
+    }
 
-        int contentX = x + 1;
-        int contentY = y + 1;
-        int contentWidth = width - 2;
-        int contentHeight = height - 2;
+    private Row Line(string glyphs, int start, int y, int width, int height)
+    {
+        if (!look.Gradient || Border is not null) return RowKit.Of(glyphs, Paint(start, y, width, height));
+        var row = new Row(glyphs.Length);
+        for (int i = 0; i < glyphs.Length; i++) row.Put(glyphs[i].ToString(), Paint(start + i, y, width, height));
+        return row;
+    }
 
-        return (contentX, contentY, contentWidth, contentHeight);
+    /// <summary>A row of content between the lines at the sides.</summary>
+    private Row Side(Row content, int width, int y, int height)
+    {
+        int left = Has(PaneSides.Left) && width > 1 ? 1 : 0, right = Has(PaneSides.Right) && width > 1 ? 1 : 0;
+        int space = Math.Min(Sides, Math.Max(0, width - left - right - 1) / 2);
+        int inner = Math.Max(0, width - left - right - 2 * space);
+        Row middle = new Row().Put(RowKit.Space(space), default).Put(content.Cut(inner)).Pad(width - left - right);
+        if (look.Filled) middle = middle.On(theme.Surface);
+        var row = new Row();
+        if (left > 0) row.Put(look.Vertical.ToString(), look.Filled ? Paint(0, y, width, height).On(theme.Surface) : Paint(0, y, width, height));
+        row.Put(middle);
+        if (right > 0) row.Put((look.Right ?? look.Vertical).ToString(), Paint(width - 1, y, width, height));
+        return row;
     }
 }

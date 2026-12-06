@@ -1,9 +1,4 @@
-using Consolette.Input;
-using Consolette.Layout;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -13,7 +8,7 @@ public class TextLayoutTests
 {
     private const string Address = "https://example.com/a/very/long/address";
 
-    private static string[] Rows(IUiComponent component, int width)
+    private static string[] Rows(UiComponent component, int width)
     {
         var (_, height) = component.Measure(width);
         var buffer = ScreenBuffer.Create(width, height);
@@ -59,7 +54,7 @@ public class TextLayoutTests
     [InlineData(12)]
     public void Pane_keeps_its_border_and_every_character(int width)
     {
-        string[] rows = Rows(new Pane { Title = "A rather long title for a small pane" }.WithContent("See " + Address), width);
+        string[] rows = Rows(new Pane().Title("A rather long title for a small pane").Add("See " + Address).Expand(), width);
         Assert.All(rows, row => Assert.Equal(width, row.Length));
         Assert.All(rows[1..^1], row => Assert.True(row[0] == '│' && row[^1] == '│'));
         Assert.Contains(Address, string.Concat(rows[1..^1].Select(row => row.Trim('│', ' '))));
@@ -67,13 +62,13 @@ public class TextLayoutTests
 
     [Fact]
     public void Pane_without_border_shows_its_content()
-        => Assert.Equal(["only the text"], Rows(new Pane().WithBorder(false).WithContent("only the text"), 40));
+        => Assert.Equal(["only the text"], Rows(new Pane().Border(false).Add("only the text"), 40));
 
     [Fact]
     public void Own_colors_of_a_pane_win()
     {
         UiStyle red = UiStyle.Plain.WithForeground(ThemeManager.Current.Error);
-        var pane = new Pane { Title = "T" }.WithTitleStyle(red).WithBorderStyle(red).WithContent("x");
+        var pane = new Pane().Title("T").TitleStyle(red).BorderStyle(red).Add("x");
         var buffer = ScreenBuffer.Create(20, 3);
         pane.RenderComponent(buffer, 0, 0, 20, 3);
         Assert.Equal(red, buffer.ReadCell(0, 0).Style);

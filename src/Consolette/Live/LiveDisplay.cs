@@ -1,7 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Style;
 
-namespace Consolette.Live;
+namespace Consolette;
 
 /// <summary>
 /// Drives a live, auto-refreshing view rendered into a dedicated region of the screen.

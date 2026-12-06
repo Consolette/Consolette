@@ -1,6 +1,3 @@
-using Consolette.Layout;
-using Consolette.Progress;
-using Consolette.Theming;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -10,24 +7,13 @@ public static class RecipeExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Recipes", Name = "Show a list as a table",
-            Description = "Give your list to Table.From and add only the columns you want.",
-            Build = _ => Table.From(servers).Column("Name", s => s.Name).Column("Region", s => s.Region).SortBy(s => s.Region).Build(),
-            Code = """
-                Table.From(servers)
-                    .Column("Name", s => s.Name)
-                    .Column("Region", s => s.Region)
-                    .SortBy(s => s.Region)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Recipes", Name = "Ask the user",
-            Description = "Text, yes or no, and one item of a list. The fields grow with the answer.",
-            Build = theme => new Stack(
+        Example.Of("Recipes", "Show a list as a table", "Give your list to Table.From and add only the columns you want.",
+            () => Table.From(servers)
+                .Column("Name", s => s.Name)
+                .Column("Region", s => s.Region)
+                .SortBy(s => s.Region)),
+        Example.Of("Recipes", "Ask the user", "Text, yes or no, and one item of a list. The fields grow with the answer.",
+            () => new Stack(
                 UI.Line("Project name? shop"),
                 UI.Line("Use Docker? [Y/n] y"),
                 UI.Line("Region?"),
@@ -35,20 +21,19 @@ public static class RecipeExamples
                 UI.Line("  Durham"),
                 UI.Line("  Leeds"),
                 Lines.Ok("shop runs in London")),
-            Code = """
+            code: """
                 string name = UI.Ask("Project name?", validator: text =>
                     string.IsNullOrWhiteSpace(text) ? (false, "Please type a name") : (true, ""));
                 bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
                 string? region = UI.Select("Region?", ["London", "Durham", "Leeds"]);
                 UI.Ok($"{name} runs in {region}");
-                """,
-        },
+                """),
         new()
         {
             Component = "Recipes", Name = "Show how far the work is",
             Description = "One bar for one job. It disappears when the job is done.",
-            Build = _ => new ProgressBar { Progress = 60 }.WithLabel("Copying"),
-            Steps = _ => [.. new[] { 0, 20, 40, 60, 80, 100 }.Select(p => new ProgressBar { Progress = p }.WithLabel("Copying"))],
+            Build = _ => new ProgressBar("Copying", 60),
+            Steps = _ => [.. new[] { 0, 20, 40, 60, 80, 100 }.Select(p => new ProgressBar("Copying", p))],
             Code = """
                 string[] files = ["a.jpg", "b.jpg", "c.jpg"];
                 UI.Progress("Copying", files.Length, task =>
@@ -78,17 +63,9 @@ public static class RecipeExamples
                 });
                 """,
         },
-        new()
-        {
-            Component = "Recipes", Name = "Compare numbers",
-            Description = "A bar chart with the colors by value: high values are red.",
-            Build = _ => BarChart.From(servers.Where(s => s.Online), s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue).Build(),
-            Code = """
-                BarChart.From(servers.Where(s => s.Online), s => s.Name, s => s.Cpu)
-                    .Style(BarChartStyles.ByValue)
-                    .Print();
-                """,
-        },
+        Example.Of("Recipes", "Compare numbers", "A bar chart with the colors by value: high values are red.",
+            () => BarChart.From(servers.Where(s => s.Online), s => s.Name, s => s.Cpu)
+                .Style(BarChartStyles.ByValue)),
         new()
         {
             Component = "Recipes", Name = "Use other colors",
@@ -103,24 +80,12 @@ public static class RecipeExamples
                 }
                 """,
         },
-        new()
-        {
-            Component = "Recipes", Name = "Build a whole screen",
-            Description = "Columns beside each other, a stack below each other, panes around them.",
-            Build = _ => new Stack(
-                new TabBar().WithTabs(["Overview", "Logs"]),
+        Example.Of("Recipes", "Build a whole screen", "Columns beside each other, a stack below each other, panes around them.",
+            () => new Stack(
+                new TabBar("Overview", "Logs"),
                 new Columns(
-                    new Pane().WithTitle("Today").WithContent("12 deploys\n0 errors"),
-                    new Pane().WithTitle("Servers").WithContent(Table.From(servers).Style(TableStyles.Airy).Build()))),
-            Code = """
-                var today = new Pane().WithTitle("Today").WithContent("12 deploys\n0 errors");
-                var table = Table.From(servers).Style(TableStyles.Airy).Build();
-                new Stack(
-                    new TabBar().WithTabs(["Overview", "Logs"]),
-                    new Columns(today, new Pane().WithTitle("Servers").WithContent(table)))
-                    .Print();
-                """,
-        },
+                    new Pane("12 deploys", "0 errors").Title("Today"),
+                    Table.From(servers).Style(TableStyles.Airy).InPane("Servers")))),
     ];
 
     private static BarChart Load(int i) => new BarChart().Add("api", 40 + i * 9).Add("worker", 80 - i * 7).Add("max", 100);

@@ -1,4 +1,4 @@
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// Abstraction over keyboard input for testing.

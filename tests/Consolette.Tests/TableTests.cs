@@ -1,8 +1,5 @@
 using System.Text;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -47,7 +44,7 @@ public sealed class TableTests
     public void Table_with_no_columns_renders_nothing()
     {
         var table = new Table();
-        table.AddRow("a", "b");
+        table.Row("a", "b");
         var buffer = ScreenBuffer.Create(40, 10);
         int rows = table.Render(buffer);
         Assert.Equal(0, rows);
@@ -70,15 +67,15 @@ public sealed class TableTests
     public void Right_aligned_content_is_padded_on_left()
     {
         var table = new Table();
-        table.AddColumn("N", TextAlignment.Right);
-        table.AddRow("x");
+        table.Column("N", c => c.Right());
+        table.Row("x");
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Column width is natural (1); right-align in 1 col = same.
         // Use a wider column to test padding.
         var table2 = new Table();
-        table2.AddColumn("N", TextAlignment.Right, TableColumnWidth.Fixed, 10);
-        table2.AddRow("x");
+        table2.Column("N", c => c.Right().Width(10));
+        table2.Row("x");
         buffer.Clear();
         table2.Render(buffer);
         string row = Row(buffer, 2); // header=0, rule=1, data=2
@@ -90,8 +87,8 @@ public sealed class TableTests
     public void Center_aligned_content_is_padded_on_both_sides()
     {
         var table = new Table();
-        table.AddColumn("N", TextAlignment.Center, TableColumnWidth.Fixed, 10);
-        table.AddRow("x");
+        table.Column("N", c => c.Center().Width(10));
+        table.Row("x");
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         string row = Row(buffer, 2);
@@ -107,8 +104,8 @@ public sealed class TableTests
     public void Fixed_width_column_respects_exact_width()
     {
         var table = new Table();
-        table.AddColumn("Col", TextAlignment.Left, TableColumnWidth.Fixed, 5);
-        table.AddRow("abcdefgh"); // longer than 5
+        table.Column("Col", c => c.Width(5).Crop());
+        table.Row("abcdefgh"); // longer than 5
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Column should be cut to 5 columns
@@ -120,9 +117,9 @@ public sealed class TableTests
     public void Auto_width_column_fits_widest_content()
     {
         var table = new Table();
-        table.AddColumn("Name");
-        table.AddRow("short");
-        table.AddRow("muchlongername");
+        table.Column("Name");
+        table.Row("short");
+        table.Row("muchlongername");
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Column width should be >= 13
@@ -134,8 +131,8 @@ public sealed class TableTests
     public void Wrapped_content_spans_multiple_lines()
     {
         var table = new Table();
-        table.AddColumn("Desc", TextAlignment.Left, TableColumnWidth.Fixed, 10);
-        table.AddWrappedRow("the quick brown fox jumps");
+        table.Column("Desc", c => c.Left().Width(10));
+        table.Row("the quick brown fox jumps");
         var buffer = ScreenBuffer.Create(40, 20);
         int rows = table.Render(buffer);
         Assert.True(rows > 3, $"Expected multi-line rows, got {rows}");
@@ -153,9 +150,9 @@ public sealed class TableTests
     public void Shrink_to_fit_reduces_widest_column_first()
     {
         var table = new Table();
-        table.AddColumn("A", TextAlignment.Left, TableColumnWidth.Fixed, 20);
-        table.AddColumn("B");
-        table.AddRow("x", "y");
+        table.Column("A", c => c.Left().Width(20));
+        table.Column("B");
+        table.Row("x", "y");
         var buffer = ScreenBuffer.Create(20, 10); // narrow buffer
         table.Render(buffer);
         // Should fit in 20 columns; first column shrinks
@@ -169,8 +166,8 @@ public sealed class TableTests
     public void CJK_characters_count_correct_width()
     {
         var table = new Table();
-        table.AddColumn("N", TextAlignment.Left, TableColumnWidth.Fixed, 8);
-        table.AddRow("日本語テス"); // 5 runes × 2 cols = 10 columns, should be cut to 8
+        table.Column("N", c => c.Width(8).Crop());
+        table.Row("日本語テス"); // 5 runes × 2 cols = 10 columns, should be cut to 8
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Check cell-by-cell: first 4 runes (8 columns) should be 日本語テ
@@ -187,8 +184,8 @@ public sealed class TableTests
     public void Emoji_count_two_columns()
     {
         var table = new Table();
-        table.AddColumn("E", TextAlignment.Left, TableColumnWidth.Fixed, 4);
-        table.AddRow("👩‍💻👨‍💻"); // two ZWJ emoji = 4 columns
+        table.Column("E", c => c.Left().Width(4));
+        table.Row("👩‍💻👨‍💻"); // two ZWJ emoji = 4 columns
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Check cells: first emoji (2 cols) + second emoji (2 cols) = 4
@@ -204,8 +201,8 @@ public sealed class TableTests
     public void User_data_with_escapes_does_not_break_layout()
     {
         var table = new Table();
-        table.AddColumn("Data", TextAlignment.Left, TableColumnWidth.Fixed, 10);
-        table.AddRow("a\u001b[31mb\u001b[0mc"); // escape codes in user data
+        table.Column("Data", c => c.Left().Width(10));
+        table.Row("a\u001b[31mb\u001b[0mc"); // escape codes in user data
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         string row = Row(buffer, 2);
@@ -221,7 +218,7 @@ public sealed class TableTests
     public void Footer_renders_after_data()
     {
         var table = new Table("Name");
-        table.AddRow("item");
+        table.Row("item");
         table.Footer("total: 1");
         var buffer = ScreenBuffer.Create(80, 10);
         int rows = table.Render(buffer);
@@ -236,7 +233,7 @@ public sealed class TableTests
     {
         var table = new Table("X");
         table.Title("My Table");
-        table.AddRow("data");
+        table.Row("data");
         var buffer = ScreenBuffer.Create(40, 10);
         int rows = table.Render(buffer);
         Assert.True(rows >= 4);
@@ -249,8 +246,8 @@ public sealed class TableTests
     public void Styled_content_uses_its_style()
     {
         var table = new Table();
-        table.AddColumn("S");
-        table.AddRow(new TableContent.Styled("blue", Blue));
+        table.Column("S");
+        table.Row(UI.Line().Styled("blue", Blue));
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
         // Verify it renders (style checking is implicit — the content appears)
@@ -263,7 +260,7 @@ public sealed class TableTests
     public void AddRows_bulk_path_adds_all_rows()
     {
         var table = new Table("A", "B");
-        table.AddRows([
+        table.Rows([
             ["x", "y"],
             ["p", "q"],
         ]);
@@ -278,9 +275,9 @@ public sealed class TableTests
     public void MaxWidth_limits_total_table_width()
     {
         var table = new Table();
-        table.AddColumn("A", TextAlignment.Left, TableColumnWidth.Fixed, 30);
-        table.MaxWidth(15);
-        table.AddRow("data");
+        table.Column("A", c => c.Left().Width(30));
+        table.Width(15);
+        table.Row("data");
         var buffer = ScreenBuffer.Create(80, 10);
         table.Render(buffer);
         // Table should be <= 15 columns wide (header row trimmed)

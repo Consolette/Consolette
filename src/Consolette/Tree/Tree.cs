@@ -1,6 +1,4 @@
-using Consolette.Theming;
 using Consolette.Rendering;
-using Consolette.Style;
 
 namespace Consolette;
 
@@ -94,7 +92,7 @@ public sealed class Tree : UiBlock<Tree>
         var rows = new List<Row>();
         foreach (TreeNode root in _roots)
         {
-            rows.Add(Rows.Of(root.Title, root.Children.Count > 0 ? parent : leaf));
+            rows.Add(RowKit.Of(root.Title, root.Children.Count > 0 ? parent : leaf));
             AddChildren(root, string.Empty);
         }
 
@@ -106,8 +104,8 @@ public sealed class Tree : UiBlock<Tree>
             {
                 TreeNode child = node.Children[i];
                 bool last = i == node.Children.Count - 1;
-                rows.Add(Rows.Of(indent + (last ? end : branch), theme.MutedStyle).Put(child.Title, child.Children.Count > 0 ? parent : leaf));
-                AddChildren(child, indent + (last ? Rows.Space(line.Length) : line));
+                rows.Add(RowKit.Of(indent + (last ? end : branch), theme.MutedStyle).Put(child.Title, child.Children.Count > 0 ? parent : leaf));
+                AddChildren(child, indent + (last ? RowKit.Space(line.Length) : line));
             }
         }
     }

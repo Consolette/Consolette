@@ -1,9 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Input;
-using Consolette.Theming;
 
-namespace Consolette.Layout;
+namespace Consolette;
 
 /// <summary>
 /// A form groups input controls and provides Tab navigation between them.

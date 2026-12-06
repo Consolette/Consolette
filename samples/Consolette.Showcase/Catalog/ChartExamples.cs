@@ -1,4 +1,3 @@
-using Consolette.Theming;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -8,61 +7,63 @@ public static class ChartExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Charts", Name = "From objects",
-            Description = "Say which property is the label and which one is the value.",
-            Build = _ => BarChart.From(servers, s => s.Name, s => s.Cpu).Build(),
-            Code = """
-                BarChart.From(servers, s => s.Name, s => s.Cpu).Print();
-                """,
-        },
-        new()
-        {
-            Component = "Charts", Name = "Own colors",
-            Description = "A color for one bar, the theme for the others.",
-            Build = theme => new BarChart().Add("Shop", 68.5).Add("Blog", 18.2).Add("Support", 5.4, theme.Warning),
-            Code = """
-                new BarChart()
-                    .Add("Shop", 68.5)
-                    .Add("Blog", 18.2)
-                    .Add("Support", 5.4, ThemeManager.Current.Warning)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Charts", Name = "Share of the total",
-            Description = "Every bar shows its part of the sum.",
-            Build = _ => new ShareChart().Add("Storage", 450).Add("Compute", 320).Add("Network", 180),
-            Code = """
-                new ShareChart()
-                    .Add("Storage", 450)
-                    .Add("Compute", 320)
-                    .Add("Network", 180)
-                    .Print();
-                """,
-        },
-        .. Presets.Of<BarChartStyle>(typeof(BarChartStyles)).Select(p => new Example
-        {
-            Component = "Charts", Name = p.Name,
-            Description = $"BarChartStyles.{p.Name}",
-            Build = _ => BarChart.From(servers, s => s.Name, s => s.Cpu).Style(p.Style).Build(),
-            Code = $"BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.{p.Name}).Print();",
-        }),
-        .. Presets.Of<ShareChartStyle>(typeof(ShareChartStyles)).Select(p => new Example
-        {
-            Component = "Charts", Name = $"Share: {p.Name}",
-            Description = $"ShareChartStyles.{p.Name}",
-            Build = _ => new ShareChart().Add("Storage", 450).Add("Compute", 320).Add("Network", 180).Style(p.Style),
-            Code = $$"""
-                new ShareChart()
-                    .Add("Storage", 450)
-                    .Add("Compute", 320)
-                    .Add("Network", 180)
-                    .Style(ShareChartStyles.{{p.Name}})
-                    .Print();
-                """,
-        }),
+        Example.Of("Charts", "From objects", "Say which property is the label and which one is the value.",
+            () => BarChart.From(servers, s => s.Name, s => s.Cpu)),
+        Example.Of("Charts", "Own colors", "A color for one bar, the theme for the others.",
+            () => new BarChart()
+                .Add("Shop", 68.5)
+                .Add("Blog", 18.2)
+                .Add("Support", 5.4, Tone.Warning)),
+        Example.Of("Charts", "Sorted, with a unit", "The scale can end at a value that you choose.",
+            () => BarChart.From(servers, s => s.Name, s => s.Cpu)
+                .Title("CPU")
+                .Sorted()
+                .Unit(" %")
+                .Max(100)
+                .Style(BarChartStyles.Trough)),
+        Example.Of("Charts", "Below zero", "Negative values go to the left of a line.",
+            () => new BarChart()
+                .Add("January", 12.4)
+                .Add("February", -3.1)
+                .Add("March", 8.9)),
+        Example.Of("Charts", "Share of the total", "Every bar shows its part of the sum.",
+            () => new ShareChart()
+                .Add("Storage", 450)
+                .Add("Compute", 320)
+                .Add("Network", 180)),
+        .. Presets.Examples<BarChartStyle>("Charts", typeof(BarChartStyles), style => BarChart.From(servers, s => s.Name, s => s.Cpu).Style(style)),
+        .. Presets.Examples<ShareChartStyle>("Charts", typeof(ShareChartStyles),
+            style => new ShareChart()
+                .Add("Storage", 450)
+                .Add("Compute", 320)
+                .Add("Network", 180)
+                .Style(style), prefix: "Share: "),
+    ];
+}
+
+/// <summary>Charts with standing bars.</summary>
+public static class ColumnChartExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("ColumnChart", "One week", "The columns share the room that is there.",
+            () => new ColumnChart()
+                .Add("Mon", 820).Add("Tue", 932).Add("Wed", 901).Add("Thu", 934).Add("Fri", 1290).Add("Sat", 1330).Add("Sun", 420)),
+        Example.Of("ColumnChart", "From objects", "The same call as for a bar chart.",
+            () => ColumnChart.From(servers, s => s.Name, s => s.Cpu).Title("CPU").Unit("%")),
+        Example.Of("ColumnChart", "Low", "Height sets the rows of the columns.",
+            () => ColumnChart.From(servers, s => s.Name, s => s.Cpu).Height(3).Style(ColumnChartStyles.Gradient)),
+        Example.Of("ColumnChart", "Good and bad", "A tone for a column that needs attention.",
+            () => new ColumnChart()
+                .Add("api", 41, Tone.Success)
+                .Add("worker", 78, Tone.Warning)
+                .Add("db", 97, Tone.Error)
+                .Height(5)),
+        Example.Of("ColumnChart", "Two charts", "Charts stand beside each other like every component.",
+            () => new Columns(
+                new ColumnChart().Title("Orders").Add("Q1", 12).Add("Q2", 18).Add("Q3", 9).Height(4),
+                new ColumnChart().Title("Returns").Add("Q1", 2).Add("Q2", 1).Add("Q3", 3).Height(4).Style(ColumnChartStyles.Lollipop))),
+        .. Presets.Examples<ColumnChartStyle>("ColumnChart", typeof(ColumnChartStyles),
+            style => ColumnChart.From(servers, s => s.Name, s => s.Cpu).Height(6).Style(style)),
     ];
 }

@@ -1,9 +1,6 @@
 using System.Reflection;
 using System.Text;
-using Consolette.Layout;
-using Consolette.Progress;
 using Consolette.Rendering;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -12,7 +9,7 @@ namespace Consolette.Tests;
 internal static class Shown
 {
     /// <summary>The rows at this width, without the spaces at the end.</summary>
-    public static string Text(IUiComponent component, int width = 60)
+    public static string Text(UiComponent component, int width = 60)
     {
         int height = component.Measure(width).Height;
         if (height == 0) return string.Empty;
@@ -34,7 +31,7 @@ internal static class Shown
     }
 
     /// <summary>Text and colors of every cell: two looks are different only when this is different.</summary>
-    public static string Cells(IUiComponent component, int width = 60)
+    public static string Cells(UiComponent component, int width = 60)
     {
         int height = Math.Max(1, component.Measure(width).Height);
         var buffer = ScreenBuffer.Create(width, height);
@@ -52,11 +49,11 @@ internal static class Shown
         return text.ToString();
     }
 
-    public static void Is(string expected, IUiComponent component, int width = 60) =>
+    public static void Is(string expected, UiComponent component, int width = 60) =>
         Assert.Equal(expected.Replace("\r\n", "\n"), Text(component, width));
 
     /// <summary>Checks that there are enough presets, that no two look the same and that the ASCII one is ASCII.</summary>
-    public static void Presets<TStyle>(Type presets, Func<TStyle, IUiComponent> build, int least = 6)
+    public static void Presets<TStyle>(Type presets, Func<TStyle, UiComponent> build, int least = 6)
     {
         var all = presets.GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Where(p => p.PropertyType == typeof(TStyle))
@@ -80,20 +77,20 @@ internal static class Shown
 
 public sealed class ContainerTests
 {
-    private static readonly IUiComponent[] Everything =
+    private static readonly UiComponent[] Everything =
     [
-        new Table("Name", "Region").AddRow("worker-1 with a long name", "London and Durham"),
+        new Table("Name", "Region").Row("worker-1 with a long name", "London and Durham"),
         new BarChart().Add("api", 82).Add("worker", 45),
-        new BarChart().Add("api", 82).Add("worker", 45).WithStyle(BarChartStyles.Columns),
+        new ColumnChart().Add("api", 82).Add("worker", 45),
         new ShareChart().Add("Static", 42).Add("Dynamic", 33),
         Tree.From("shop", f => f, f => f == "shop" ? ["a folder with a long name", "README.md"] : Array.Empty<string>()),
-        new ProgressBar { Progress = 40 }.WithLabel("Deploying"),
-        new Spinner().WithLabel("Loading the whole list of servers"),
-        new StatusIndicator().WithMessage("Everything works as it should today").WithLevel(StatusLevel.Success),
-        new TabBar().WithTabs(["Overview", "Logs", "Settings", "Users"]),
-        new Pane().WithTitle("A title that is long").WithContent("some content that has to break"),
+        new ProgressBar("Deploying", 40),
+        new Spinner("Loading the whole list of servers"),
+        new StatusIndicator("Everything works as it should today", StatusLevel.Success),
+        new TabBar().Tabs(["Overview", "Logs", "Settings", "Users"]),
+        new Pane().Title("A title that is long").Add("some content that has to break"),
         UI.Line("A line of text that is longer than the rectangle"),
-        new Columns(new Pane().WithContent("a"), new Pane().WithContent("b")),
+        new Columns(new Pane().Add("a"), new Pane().Add("b")),
         new Stack(UI.Line("one"), UI.Line("two")),
     ];
 
@@ -103,7 +100,7 @@ public sealed class ContainerTests
     [MemberData(nameof(Components))]
     public void A_component_never_draws_outside_its_rectangle(int index)
     {
-        IUiComponent component = Everything[index];
+        UiComponent component = Everything[index];
         foreach ((int width, int height) in new[] { (24, 6), (12, 3), (5, 2), (1, 1) })
         {
             var buffer = ScreenBuffer.Create(40, 12);
@@ -143,7 +140,23 @@ public sealed class ContainerTests
             │ ───────────                │
             │ api-1  41.5                │
             ╰────────────────────────────╯
-            """, new Pane().WithTitle("Servers").WithContent(new Table("Name", "CPU").AddRow("api-1", "41.5")), 30);
+            """, new Pane().Title("Servers").Add(new Table("Name", "CPU").Row("api-1", "41.5")).Expand(), 30);
+    }
+
+    [Fact]
+    public void A_pane_is_as_wide_as_its_content_or_its_title()
+    {
+        Shown.Is("""
+            ╭─ Servers ─╮
+            │ api-1     │
+            ╰───────────╯
+            """, new Pane("api-1").Title("Servers"), 60);
+        Shown.Is("""
+            ╭──────────────╮
+            │ a longer row │
+            │ short        │
+            ╰──────────────╯
+            """, new Pane("a longer row", "short"), 60);
     }
 
     [Fact]
@@ -155,7 +168,7 @@ public sealed class ContainerTests
             12 s   334 passed
             """, columns);
 
-        var wide = new Columns(new Pane().WithTitle("A").WithContent("one two three four five"), new Pane().WithTitle("B").WithContent("six"));
+        var wide = new Columns(new Pane().Title("A").Add("one two three four five"), new Pane().Title("B").Add("six"));
         Assert.Equal(3, wide.Measure(60).Height);
         Assert.Equal(4, wide.Measure(28).Height); // side by side, the text of A breaks
         Assert.Equal(8, wide.Measure(20).Height); // below each other, with an empty row between them
@@ -210,33 +223,34 @@ public sealed class ProgressLookTests
     [Theory]
     [InlineData(0, "Copy ░░░░░░░░░░   0%")]
     [InlineData(55, "Copy █████░░░░░  55%")]
+    [InlineData(57, "Copy █████░░░░░  57%")] // 0.57 * 100 is a little less than 57
     [InlineData(99.9, "Copy █████████░  99%")]
     [InlineData(100, "Copy ██████████ 100%")]
     public void Bar_uses_the_whole_width(double progress, string expected) =>
-        Shown.Is(expected, new ProgressBar { Progress = progress }.WithLabel("Copy"), 20);
+        Shown.Is(expected, new ProgressBar("Copy", progress), 20);
 
     [Fact]
     public void Bar_in_a_narrow_window_keeps_the_bar()
     {
-        var bar = new ProgressBar { Progress = 50 }.WithLabel("Copying files");
+        var bar = new ProgressBar("Copying files", 50);
         Shown.Is("Copyi… ██░░  50%", bar, 16);
         Shown.Is("███░░░", bar, 6);
-        Shown.Is("Copy ██▌", new ProgressBar { Progress = 25 }.WithLabel("Copy").Style(ProgressBarStyles.Smooth with { ShowPercentage = false }), 15);
-        Shown.Is("Copy =====-----", new ProgressBar { Progress = 50 }.WithLabel("Copy").Style(ProgressBarStyles.Ascii), 15);
+        Shown.Is("Copy ██▌", new ProgressBar("Copy", 25).Style(ProgressBarStyles.Smooth with { ShowPercentage = false }), 15);
+        Shown.Is("Copy [===>----]  50%", new ProgressBar("Copy", 50).Style(ProgressBarStyles.Ascii), 20);
     }
 
     [Fact]
     public void Bar_set_by_hand_wins_over_the_preset() =>
-        Shown.Is("####....", new ProgressBar { Progress = 50 }.WithFillChar('#').WithEmptyChar('.').WithShowPercentage(false).Style(ProgressBarStyles.Dots), 8);
+        Shown.Is("####....", new ProgressBar(value: 50).Fill('#').Empty('.').ShowPercentage(false).Style(ProgressBarStyles.Dots), 8);
 
     [Fact]
     public void Spinner_label_does_not_move()
     {
-        var spinner = new Spinner().WithLabel("Loading").Style(SpinnerStyles.Line);
-        Assert.Equal(4, spinner.CurrentFrameCount);
+        var spinner = new Spinner("Loading").Style(SpinnerStyles.Line);
+        Assert.Equal(4, spinner.FrameCount);
         for (int i = 0; i < 9; i++) Shown.Is("|/-\\"[i % 4] + " Loading", spinner.ShowFrame(i));
         Shown.Is("[=   ] Loading", spinner.Style(SpinnerStyles.Ascii));
-        Shown.Is("[=   ] Lo…", spinner, 10);
+        Shown.Is("[=   ] Lo.", spinner, 10); // an ASCII look has no "…"
     }
 
     [Fact]

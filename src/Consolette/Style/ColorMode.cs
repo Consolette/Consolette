@@ -1,4 +1,4 @@
-namespace Consolette.Style;
+namespace Consolette;
 
 /// <summary>Color capabilities of the output, from none to 24-bit true color.</summary>
 public enum ColorMode

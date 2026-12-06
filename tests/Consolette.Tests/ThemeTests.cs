@@ -1,5 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -13,7 +12,7 @@ public sealed class ThemeTests
         {
             // Every semantic color must be defined (not the default/none value).
             Assert.NotEqual(default, theme.Accent);
-            Assert.NotEqual(default, theme.AccentDim);
+            Assert.NotEqual(default, theme.Secondary);
             Assert.NotEqual(default, theme.Success);
             Assert.NotEqual(default, theme.Warning);
             Assert.NotEqual(default, theme.Error);
@@ -101,7 +100,7 @@ public sealed class ThemeTests
             var buffer = ScreenBuffer.Create(80, 24);
             buffer.WriteText(0, 0, "ember", UiThemes.Ember.AccentStyle);
             var diff = new FrameDiff();
-            diff.Compute(ScreenBuffer.Create(80, 24), buffer, Consolette.Style.ColorMode.TrueColor);
+            diff.Compute(ScreenBuffer.Create(80, 24), buffer, Consolette.ColorMode.TrueColor);
             terminal.Write(diff.Bytes);
             Assert.Contains("ember", terminal.GetScreenText());
             Assert.Equal(UiThemes.Ember.Accent, terminal.GetStyle(0, 0).Foreground);

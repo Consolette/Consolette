@@ -1,387 +1,324 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Globalization;
+using System.Reflection;
+using System.Text;
 using System.Text.Json;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
+using Consolette.Rendering;
 
 namespace Consolette;
 
 /// <summary>
-/// Semantic tone for a cell (mapped to theme colors at render time).
+/// A table that is made from a list. It reads the list every time it is drawn, so in a live picture it always
+/// shows the current data.
+/// <code>
+/// Table.From(servers)
+///     .Column("Service", s => s.Name)
+///     .Column("CPU", s => s.Cpu, c => c.Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
+///     .SortByDescending(s => s.Cpu)
+///     .Style(TableStyles.Rounded)
+///     .Print();
+/// </code>
 /// </summary>
-public enum Tone
+public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T> : UiComponent
 {
-    Default,
-    Muted,
-    Success,
-    Warning,
-    Error,
-    Accent,
-}
+    private readonly Func<IEnumerable<T>> _items;
+    private readonly List<TableColumn<T>> _columns = [];
+    private readonly List<Action<Table>> _settings = [];
+    private readonly List<(Func<T, bool> When, Tone Tone)> _rowTones = [];
+    private Func<IEnumerable<T>, IEnumerable<T>>? _sort;
+    private Func<T, object?>? _group;
+    private Func<T, bool>? _filter;
+    private int _maxRows = int.MaxValue;
+    private bool _totals;
 
-/// <summary>Maps semantic tones to concrete colors/styles from a theme.</summary>
-internal static class ToneResolver
-{
-    public static UiStyle Resolve(Tone tone, UiTheme theme) => tone switch
+    internal DataTable(Func<IEnumerable<T>> items) => _items = items;
+
+    /// <summary>Adds a column.</summary>
+    public DataTable<T> Column(string header, Func<T, object?> value) => Column(header, value, _ => { });
+
+    /// <summary>Adds a column and sets how it looks: <c>c => c.Right().Format("0.0").ToneWhen(...)</c>.</summary>
+    public DataTable<T> Column(string header, Func<T, object?> value, Action<TableColumn<T>> configure)
     {
-        Tone.Muted => theme.MutedStyle,
-        Tone.Success => theme.SuccessStyle,
-        Tone.Warning => theme.WarningStyle,
-        Tone.Error => theme.ErrorStyle,
-        Tone.Accent => theme.AccentStyle,
-        _ => theme.TextStyle,
-    };
-}
-
-/// <summary>
-/// Fluent column configuration for <see cref="Table.From{T}"/> columns.
-/// </summary>
-public sealed class TableColumnBuilder<T>
-{
-    internal Func<T, object?> ValueSelector { get; }
-    internal string Header { get; private set; }
-    /// <summary>Null until the caller picks one: numbers then go right, everything else left.</summary>
-    internal TextAlignment? Alignment { get; private set; }
-    internal string? FormatString { get; private set; }
-    internal List<(Func<T, bool> When, Tone Tone)> Rules { get; } = [];
-    internal Func<T, string>? DisplaySelector { get; private set; }
-
-    internal TableColumnBuilder(string header, Func<T, object?> valueSelector)
-    {
-        Header = header;
-        ValueSelector = valueSelector;
-    }
-
-    /// <summary>Right-aligns the column (typical for numbers and dates).</summary>
-    public TableColumnBuilder<T> Right()
-    {
-        Alignment = TextAlignment.Right;
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(configure);
+        var column = new TableColumn<T>(header, value);
+        configure(column);
+        _columns.Add(column);
         return this;
     }
 
-    /// <summary>Centers the column.</summary>
-    public TableColumnBuilder<T> Center()
+    /// <summary>Shows only the items for which this is true.</summary>
+    public DataTable<T> Where(Func<T, bool> condition)
     {
-        Alignment = TextAlignment.Center;
+        _filter = condition;
         return this;
     }
 
-    /// <summary>Left-aligns the column.</summary>
-    public TableColumnBuilder<T> Left()
+    /// <summary>Sorts the rows, smallest first.</summary>
+    public DataTable<T> SortBy<TKey>(Func<T, TKey> key)
     {
-        Alignment = TextAlignment.Left;
+        _sort = items => items.OrderBy(key);
         return this;
     }
 
-    /// <summary>Formats numeric values with a .NET format string (e.g. "0.0", "N2", "P1").</summary>
-    public TableColumnBuilder<T> Format(string format)
+    /// <summary>Sorts the rows, largest first.</summary>
+    public DataTable<T> SortByDescending<TKey>(Func<T, TKey> key)
     {
-        FormatString = format;
+        _sort = items => items.OrderByDescending(key);
         return this;
     }
 
-    /// <summary>Colors the cell with the given semantic tone when <paramref name="predicate"/> matches the row. The first matching rule wins.</summary>
-    public TableColumnBuilder<T> ToneWhen(Func<T, bool> predicate, Tone tone)
+    /// <summary>Puts rows with the same value together, under a heading.</summary>
+    public DataTable<T> GroupBy<TKey>(Func<T, TKey> key)
     {
-        Rules.Add((predicate, tone));
+        _group = item => key(item);
         return this;
     }
 
-    /// <summary>Replaces the displayed value with a custom string produced from the row.</summary>
-    public TableColumnBuilder<T> Show(Func<T, string> displaySelector)
+    /// <summary>Colors a whole row when the condition is true. The first rule that fits wins.</summary>
+    public DataTable<T> RowTone(Func<T, bool> condition, Tone tone)
     {
-        DisplaySelector = displaySelector;
-        return this;
-    }
-}
-
-/// <summary>
-/// Builder for data-bound tables: columns, sorting, grouping, totals, row limits.
-/// </summary>
-public sealed class DataTableBuilder<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T> where T : class
-{
-    private readonly List<Func<T, object?>> _selectors = [];
-    private readonly List<string> _headers = [];
-    private readonly List<TextAlignment?> _alignments = [];
-    private readonly List<string?> _formats = [];
-    private readonly List<Func<T, string>?> _displaySelectors = [];
-    private readonly IEnumerable<T> _rows;
-    private readonly IAsyncEnumerable<T>? _asyncRows;
-    private readonly List<List<(Func<T, bool> When, Tone Tone)>> _rules = [];
-    private string? _title;
-    private TableStyle? _style;
-    private int _width = 80;
-    private int _maxRows;
-    private Func<T, object?>? _sortKey;
-    private bool _sortDescending;
-    private Func<T, object?>? _groupBy;
-    private bool _showTotals;
-
-    internal DataTableBuilder(IEnumerable<T> rows)
-    {
-        _rows = rows;
-        _asyncRows = null;
-    }
-
-    /// <summary>
-    /// Default columns: one per public property, in declaration order, for the
-    /// property's type (number right-aligned, DateTime formatted, bool as a mark).
-    /// Used when the caller gives no .Column at all.
-    /// </summary>
-    private void ApplyDefaultColumns()
-    {
-        PropertyInfo[] props = typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        foreach (PropertyInfo p in props)
-        {
-            _headers.Add(p.Name);
-            _selectors.Add(row => p.GetValue(row));
-            _alignments.Add(null);
-            _formats.Add(null);
-            _displaySelectors.Add(null);
-            _rules.Add([]);
-        }
-    }
-
-    internal DataTableBuilder(IAsyncEnumerable<T> rows)
-    {
-        _rows = [];
-        _asyncRows = rows;
-    }
-
-    /// <summary>Adds a column bound to a property or expression.</summary>
-    public DataTableBuilder<T> Column(string header, Func<T, object?> selector) => Column(header, selector, _ => { });
-
-    /// <summary>Adds a column with fluent configuration (alignment, format, tone, custom display).</summary>
-    public DataTableBuilder<T> Column(string header, Func<T, object?> selector, Action<TableColumnBuilder<T>> configure)
-    {
-        var builder = new TableColumnBuilder<T>(header, selector);
-        configure(builder);
-        _headers.Add(builder.Header);
-        _selectors.Add(builder.ValueSelector);
-        _alignments.Add(builder.Alignment);
-        _formats.Add(builder.FormatString);
-        _displaySelectors.Add(builder.DisplaySelector);
-        _rules.Add(builder.Rules);
+        _rowTones.Add((condition, tone));
         return this;
     }
 
-    /// <summary>Sets the table title.</summary>
-    public DataTableBuilder<T> Title(string title)
+    /// <summary>Adds a last row with the sum of every number column.</summary>
+    public DataTable<T> Totals(bool show = true)
     {
-        _title = title;
+        _totals = show;
         return this;
     }
 
-    /// <summary>Sets the table style (one of <see cref="TableStyles"/> or a custom variant).</summary>
-    public DataTableBuilder<T> Style(TableStyle style)
+    /// <summary>Shows only the first rows and a note how many more there are.</summary>
+    public DataTable<T> MaxRows(int rows)
     {
-        _style = style;
+        _maxRows = Math.Max(0, rows);
         return this;
     }
 
-    /// <summary>Limits the rendered width.</summary>
-    public DataTableBuilder<T> Width(int width)
+    /// <summary>Applies a look from <see cref="TableStyles"/>.</summary>
+    public DataTable<T> Style(TableStyle style) => Set(t => t.Style(style));
+
+    /// <summary>Sets the title.</summary>
+    public DataTable<T> Title(StyledLine title) => Set(t => t.Title(title));
+
+    /// <summary>Sets a note under the table.</summary>
+    public DataTable<T> Caption(StyledLine caption) => Set(t => t.Caption(caption));
+
+    /// <summary>Sets the largest width. Without it the table uses what it needs, at most the window.</summary>
+    public DataTable<T> Width(int columns) => Set(t => t.Width(columns));
+
+    /// <summary>Uses the whole width.</summary>
+    public DataTable<T> Expand(bool expand = true) => Set(t => t.Expand(expand));
+
+    /// <summary>Puts a number in front of every row.</summary>
+    public DataTable<T> Numbered(bool numbered = true) => Set(t => t.Numbered(numbered));
+
+    /// <summary>Shows or hides the header.</summary>
+    public DataTable<T> ShowHeader(bool show) => Set(t => t.ShowHeader(show));
+
+    private DataTable<T> Set(Action<Table> setting)
     {
-        _width = width;
+        _settings.Add(setting);
         return this;
     }
 
-    /// <summary>Limits the number of rows rendered; shows "and N more rows" when truncated.</summary>
-    public DataTableBuilder<T> MaxRows(int maxRows)
-    {
-        _maxRows = maxRows;
-        return this;
-    }
-
-    /// <summary>Sorts rows by the given key (ascending).</summary>
-    public DataTableBuilder<T> SortBy<TKey>(Func<T, TKey> keySelector)
-    {
-        _sortKey = keySelector is null ? null : r => keySelector(r);
-        _sortDescending = false;
-        return this;
-    }
-
-    /// <summary>Sorts rows by the given key (descending).</summary>
-    public DataTableBuilder<T> SortByDescending<TKey>(Func<T, TKey> keySelector)
-    {
-        _sortKey = keySelector is null ? null : r => keySelector(r);
-        _sortDescending = true;
-        return this;
-    }
-
-    /// <summary>Groups rows by the given key and renders a group header row per group.</summary>
-    public DataTableBuilder<T> GroupBy<TKey>(Func<T, TKey> keySelector)
-    {
-        _groupBy = keySelector is null ? null : r => keySelector(r);
-        return this;
-    }
-
-    /// <summary>Shows a totals row at the bottom (sums numeric columns).</summary>
-    public DataTableBuilder<T> Totals()
-    {
-        _showTotals = true;
-        return this;
-    }
-
-    /// <summary>Renders the table and returns the number of screen rows used.</summary>
-    public int Print()
-    {
-        var table = Build();
-        return UI.Table(table);
-    }
-
-    /// <summary>Builds the underlying <see cref="Table"/> (for custom rendering).</summary>
+    /// <summary>Makes the table from the data as it is now.</summary>
     public Table Build()
     {
-        if (_selectors.Count == 0)
+        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : DefaultColumns();
+        var table = new Table();
+        foreach (TableColumn<T> column in columns) table.AddColumn(column.Spec);
+
+        List<T> items = [.. _items().Where(item => _filter is null || _filter(item))];
+        if (_sort is not null) items = [.. _sort(items)];
+        List<T> all = items;
+        if (_group is not null) items = [.. items.GroupBy(_group).SelectMany(group => group)]; // the limit counts what stands on the screen
+        if (items.Count > _maxRows)
         {
-            ApplyDefaultColumns();
+            int hidden = items.Count - _maxRows;
+            items = items[.._maxRows];
+            table.Caption($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
         }
 
-        var table = new Table(_headers.ToArray());
-
-        // Materialize rows (async or sync).
-        List<T> rows = _asyncRows is not null ? EnumerateAsync(_asyncRows).GetAwaiter().GetResult() : _rows.ToList();
-        UiTheme theme = ThemeManager.Current;
-
-        // Alignment: what the caller picked, else numbers to the right.
-        for (int c = 0; c < _headers.Count; c++)
+        void Add(T item)
         {
-            bool number = _displaySelectors[c] is null && IsNumber(rows.Select(_selectors[c]).FirstOrDefault(v => v is not null));
-            table.SetColumnAlignment(c, _alignments[c] ?? (number ? TextAlignment.Right : TextAlignment.Left));
-        }
-
-        if (_style is { } style) table = table.WithStyle(style);
-        if (_title is { } title) table = table.Title(title);
-        table.MaxWidth(_width);
-
-        // Sort.
-        if (_sortKey is not null)
-        {
-            rows = _sortDescending
-                ? rows.OrderByDescending(r => _sortKey(r)).ToList()
-                : rows.OrderBy(r => _sortKey(r)).ToList();
-        }
-
-        // Row limit: applies to data rows, also inside groups.
-        int hidden = _maxRows > 0 ? Math.Max(0, rows.Count - _maxRows) : 0;
-        if (hidden > 0) table.Caption($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
-
-        if (_groupBy is not null)
-        {
-            // Limit after grouping, so the visible rows are the first ones on the screen.
-            var visible = rows.GroupBy(_groupBy).SelectMany(g => g).Take(rows.Count - hidden);
-            foreach (var group in visible.GroupBy(_groupBy))
+            var cells = new object?[columns.Count];
+            for (int c = 0; c < cells.Length; c++) cells[c] = Cell(columns[c], item);
+            table.Row(cells);
+            foreach ((Func<T, bool> when, Tone tone) in _rowTones)
             {
-                // Group header row: the name once, in the first column.
-                var header = new TableContent[_headers.Count];
-                Array.Fill(header, new TableContent.PlainText(string.Empty));
-                header[0] = new TableContent.Styled(group.Key?.ToString() ?? "(none)", theme.AccentStyle.WithBold(true));
-                table.AddRow(header);
-                foreach (T row in group) table.AddRow(BuildRowCells(row, theme));
+                if (!when(item)) continue;
+                table.Highlight(tone);
+                break;
             }
         }
+
+        if (_group is null) items.ForEach(Add);
         else
         {
-            foreach (T row in rows.Take(rows.Count - hidden)) table.AddRow(BuildRowCells(row, theme));
+            foreach (IGrouping<object?, T> group in items.GroupBy(_group))
+            {
+                table.Section(group.Key switch { null => "(none)", bool yes => yes.ToString(), object key => RowKit.Text(key) });
+                foreach (T item in group) Add(item);
+            }
         }
 
-        // Totals row.
-        if (_showTotals && _selectors.Count > 0)
+        if (_totals) table.Footer(Sums(columns, all));
+        foreach (Action<Table> setting in _settings) setting(table);
+        return table;
+    }
+
+    private static TableCell Cell(TableColumn<T> column, T item)
+    {
+        TableCell cell = TableCell.From(column.Shown is null ? column.Value(item) : column.Shown(item), column.Spec.Format);
+        foreach ((Func<T, bool> when, Tone tone) in column.Rules)
+            if (when(item)) return cell.Tone(tone);
+        return cell;
+    }
+
+    private static object?[] Sums(List<TableColumn<T>> columns, List<T> items)
+    {
+        var sums = new object?[columns.Count];
+        for (int c = 0; c < sums.Length; c++)
         {
-            var totals = new string?[_headers.Count];
-            for (int c = 0; c < _selectors.Count; c++)
-            {
-                object?[] values = rows.Select(_selectors[c]).Where(v => v is not null).ToArray();
-                if (values.Length > 0 && values.All(IsNumber))
-                {
-                    string format = _formats[c] ?? "0.##";
-                    totals[c] = values.All(v => v is not (double or float))
-                        ? values.Sum(v => Convert.ToDecimal(v, CultureInfo.InvariantCulture)).ToString(format, CultureInfo.InvariantCulture)
-                        : values.Sum(v => Convert.ToDouble(v, CultureInfo.InvariantCulture)).ToString(format, CultureInfo.InvariantCulture);
-                }
-            }
-            totals[0] ??= "Total";
-            table.Footer([.. totals.Select(t => t ?? "")]);
+            object[] values = [.. items.Select(columns[c].Value).OfType<object>()];
+            sums[c] = string.Empty;
+            if (values.Length == 0 || !values.All(value => new TableCell(value).IsNumber)) continue;
+            object sum = values.Any(value => value is double or float)
+                ? values.Sum(value => Convert.ToDouble(value, CultureInfo.InvariantCulture))
+                : values.Sum(value => Convert.ToDecimal(value, CultureInfo.InvariantCulture));
+            sums[c] = new TableCell(sum, columns[c].Spec.Format);
+        }
+
+        if (sums.Length > 0 && sums[0] is string) sums[0] = "Total";
+        return sums;
+    }
+
+    private static List<TableColumn<T>> DefaultColumns()
+    {
+        var columns = new List<TableColumn<T>>();
+        foreach (PropertyInfo property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            if (property.GetIndexParameters().Length == 0) columns.Add(new TableColumn<T>(property.Name, item => property.GetValue(item)));
+        return columns;
+    }
+
+    /// <summary>Measures the size the table wants at the given maximum width.</summary>
+    public override (int Width, int Height) Measure(int availableWidth) => Build().Measure(availableWidth);
+
+    /// <summary>Draws the table into the rectangle and returns the rows used.</summary>
+    public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
+        Build().RenderComponent(buffer, x, y, width, height);
+
+    internal override ScreenBuffer Draw(int width) => Build().Draw(width);
+}
+
+public sealed partial class Table
+{
+    /// <summary>
+    /// A table from CSV text. The first line has the names of the columns. The separator (comma, semicolon,
+    /// tab or "|") is found by itself. Columns with only numbers stand right.
+    /// </summary>
+    public static Table FromCsv(string text, char? separator = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        List<string[]> records = ReadCsv(text.TrimStart('\ufeff'), separator);
+        if (records.Count == 0) return new Table();
+        var table = new Table(records[0]);
+        for (int i = 1; i < records.Count; i++) table.Row(records[i]);
+        for (int c = 0; c < records[0].Length; c++)
+        {
+            string[] cells = [.. records.Skip(1).Where(r => r.Length > c && r[c].Length > 0).Select(r => r[c])];
+            if (cells.Length > 0 && cells.All(cell => double.TryParse(cell, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+                table._columns[c].Alignment = TextAlignment.Right;
         }
 
         return table;
     }
 
-    private TableContent[] BuildRowCells(T row, UiTheme theme)
+    /// <summary>Reads CSV: fields in quotes can hold separators, quotes and new lines.</summary>
+    internal static List<string[]> ReadCsv(string text, char? separator)
     {
-        var cells = new TableContent[_headers.Count];
-        for (int c = 0; c < _headers.Count; c++)
+        string first = text.Split('\n', 2)[0];
+        char split = separator ?? new[] { ',', ';', '\t', '|' }.MaxBy(mark => first.Count(c => c == mark));
+        var records = new List<string[]>();
+        var record = new List<string>();
+        var field = new StringBuilder();
+        bool quoted = false;
+
+        void EndField()
         {
-            object? value = _selectors[c](row);
-            string text;
-            if (_displaySelectors[c] is { } display)
-            {
-                text = display(row);
-            }
-            else if (value is null)
-            {
-                text = "–"; // muted dash for null
-            }
-            else if (value is DateTime dt)
-            {
-                text = dt.ToString(_formats[c] ?? "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            }
-            else if (value is DateTimeOffset dto)
-            {
-                text = dto.ToString(_formats[c] ?? "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            }
-            else if (value is IFormattable formattable && _formats[c] is { } format)
-            {
-                text = formattable.ToString(format, CultureInfo.InvariantCulture);
-            }
-            else if (value is bool b)
-            {
-                // readable defaults — a check mark / word, not "True".
-                text = _formats[c] ?? (b ? "✓" : "✗");
-            }
-            else if (value is double or float)
-            {
-                // Doubles and floats always show at least one decimal place: 41.5, 12.0, 0.0.
-                text = ((IFormattable)value).ToString(_formats[c] ?? "0.0", CultureInfo.InvariantCulture);
-            }
-            else if (value is decimal or int or long)
-            {
-                // Decimals, ints and longs use the user's format or a default that shows the value as-is.
-                text = ((IFormattable)value).ToString(_formats[c] ?? "0.##", CultureInfo.InvariantCulture);
-            }
-            else
-            {
-                text = value.ToString() ?? string.Empty;
-            }
-
-            // Conditional tone: ToneWhen predicate decides the semantic tone for this cell.
-            UiStyle style = theme.TextStyle;
-            if (_rules[c].FirstOrDefault(rule => rule.When(row)) is { When: not null } match)
-            {
-                style = ToneResolver.Resolve(match.Tone, theme);
-            }
-            else if (value is null)
-            {
-                style = theme.MutedStyle; // null = muted dash
-            }
-
-            cells[c] = style == theme.TextStyle
-                ? new TableContent.PlainText(text)
-                : new TableContent.Styled(text, style);
+            record.Add(field.ToString());
+            field.Clear();
         }
-        return cells;
+
+        void EndRecord()
+        {
+            EndField();
+            if (record.Count > 1 || record[0].Length > 0) records.Add([.. record]);
+            record.Clear();
+        }
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (quoted && c == '"' && i + 1 < text.Length && text[i + 1] == '"') field.Append(text[++i]);
+            else if (c == '"' && (quoted || field.Length == 0)) quoted = !quoted;
+            else if (quoted) field.Append(c);
+            else if (c == split) EndField();
+            else if (c == '\n') EndRecord();
+            else if (c != '\r') field.Append(c);
+        }
+
+        if (field.Length > 0 || record.Count > 0) EndRecord();
+        return records;
     }
 
-    private static bool IsNumber(object? value) =>
-        value is double or float or decimal or int or long or short or byte or uint or ulong;
-
-    private static async Task<List<T>> EnumerateAsync(IAsyncEnumerable<T> source)
+    /// <summary>
+    /// A table from JSON: a list of objects (one row for each) or one object (name and value). Lines with one
+    /// object each work too.
+    /// </summary>
+    public static Table FromJson(string json)
     {
-        var list = new List<T>();
-        await foreach (T item in source) list.Add(item);
-        return list;
+        ArgumentNullException.ThrowIfNull(json);
+        var items = new List<JsonElement>();
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions
+        {
+            AllowMultipleValues = true, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+        });
+        while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
+        if (items is [{ ValueKind: JsonValueKind.Array } list]) items = [.. list.EnumerateArray()];
+        else if (items is [{ ValueKind: JsonValueKind.Object } one])
+        {
+            var facts = new Table("Name", "Value");
+            foreach (JsonProperty property in one.EnumerateObject()) facts.Row(property.Name, JsonValue(property.Value));
+            return facts;
+        }
+
+        var names = new List<string>();
+        foreach (JsonElement item in items.Where(item => item.ValueKind == JsonValueKind.Object))
+            foreach (JsonProperty property in item.EnumerateObject())
+                if (!names.Contains(property.Name)) names.Add(property.Name);
+        if (names.Count == 0) names.Add("Value");
+
+        var table = new Table([.. names]);
+        foreach (JsonElement item in items)
+        {
+            table.Row(item.ValueKind == JsonValueKind.Object
+                ? [.. names.Select(name => item.TryGetProperty(name, out JsonElement value) ? JsonValue(value) : null)]
+                : [JsonValue(item)]);
+        }
+
+        return table;
     }
+
+    private static object? JsonValue(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => new TableCell(value.GetDouble(), null).WithText(value.GetRawText()),
+        _ => value.GetRawText(),
+    };
 }

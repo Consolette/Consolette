@@ -1,4 +1,3 @@
-using Consolette.Text;
 
 namespace Consolette.Tests;
 

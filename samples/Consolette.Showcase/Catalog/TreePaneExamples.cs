@@ -1,7 +1,3 @@
-using Consolette.Layout;
-using Consolette.Progress;
-using Consolette.Style;
-using Consolette.Theming;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -11,34 +7,17 @@ public static class TreeExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Tree", Name = "From objects",
-            Description = "Say what the name is and where the children are.",
-            Build = _ => Tree.From(project, f => f.Name, f => f.Children),
-            Code = """
-                Tree.From(project, f => f.Name, f => f.Children).Print();
-                """,
-        },
-        new()
-        {
-            Component = "Tree", Name = "Branch by branch",
-            Description = "Add returns the new branch, so the next Add goes below it.",
-            Build = _ => Hand(),
-            Code = """
+        Example.Of("Tree", "From objects", "Say what the name is and where the children are.",
+            () => Tree.From(project, f => f.Name, f => f.Children)),
+        Example.Of("Tree", "Branch by branch", "Add returns the new branch, so the next Add goes below it.",
+            Hand,
+            code: """
                 var tree = new Tree();
                 tree.Add("London").AddRange(["api-1", "api-2"]);
                 tree.Add("Durham").Add("worker-1");
                 tree.Print();
-                """,
-        },
-        .. Presets.Of<TreeStyle>(typeof(TreeStyles)).Select(p => new Example
-        {
-            Component = "Tree", Name = p.Name,
-            Description = $"TreeStyles.{p.Name}",
-            Build = _ => Tree.From(project, f => f.Name, f => f.Children).Style(p.Style),
-            Code = $"Tree.From(project, f => f.Name, f => f.Children).Style(TreeStyles.{p.Name}).Print();",
-        }),
+                """),
+        .. Presets.Examples<TreeStyle>("Tree", typeof(TreeStyles), style => Tree.From(project, f => f.Name, f => f.Children).Style(style)),
     ];
 
     private static Tree Hand()
@@ -55,62 +34,31 @@ public static class PaneExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Pane", Name = "Titled pane",
-            Description = "A title in the border and two lines of text.",
-            Build = _ => new Pane().WithTitle("Logs").WithContent("request completed\n200 GET /health"),
-            Code = """
-                UI.Print(new Pane().WithTitle("Logs").WithContent("request completed\n200 GET /health"));
-                """,
-        },
-        new()
-        {
-            Component = "Pane", Name = "Table in a pane",
-            Description = "A pane can hold every component.",
-            Build = _ => new Pane().WithTitle("Servers").WithContent(Table.From(servers).Style(TableStyles.Airy).Build()),
-            Code = """
-                var table = Table.From(servers).Style(TableStyles.Airy).Build();
-                UI.Print(new Pane().WithTitle("Servers").WithContent(table));
-                """,
-        },
-        new()
-        {
-            Component = "Pane", Name = "Pane in a pane",
-            Description = "Panes can be put into each other.",
-            Build = _ => new Pane().WithTitle("London").WithContent(new Stack(
-                new Pane().WithTitle("api-1").WithContent("41.5 % CPU"),
-                new Pane().WithTitle("api-2").WithContent("93.1 % CPU").Style(PaneStyles.WarmTitle))),
-            Code = """
-                UI.Print(new Pane().WithTitle("London").WithContent(new Stack(
-                    new Pane().WithTitle("api-1").WithContent("41.5 % CPU"),
-                    new Pane().WithTitle("api-2").WithContent("93.1 % CPU").Style(PaneStyles.WarmTitle))));
-                """,
-        },
-        new()
-        {
-            Component = "Pane", Name = "Own title color",
-            Description = "WithTitleStyle changes only the title.",
-            Build = theme => new Pane().WithTitle("Errors").WithTitleStyle(theme.ErrorStyle.WithBold()).WithContent("db-2 does not answer"),
-            Code = """
-                UI.Print(new Pane()
-                    .WithTitle("Errors")
-                    .WithTitleStyle(ThemeManager.Current.ErrorStyle.WithBold())
-                    .WithContent("db-2 does not answer"));
-                """,
-        },
-        .. Presets.Of<PaneStyle>(typeof(PaneStyles)).Select(p => new Example
-        {
-            Component = "Pane", Name = p.Name,
-            Description = $"PaneStyles.{p.Name}",
-            Build = _ => new Pane().WithTitle("Backup").WithContent("1,204 files copied, 3 will be copied again at 04:00.").Style(p.Style),
-            Code = $$"""
-                UI.Print(new Pane()
-                    .WithTitle("Backup")
-                    .WithContent("1,204 files copied, 3 will be copied again at 04:00.")
-                    .Style(PaneStyles.{{p.Name}}));
-                """,
-        }),
+        Example.Of("Pane", "Titled pane", "A title in the frame and two lines of text.",
+            () => new Pane("request completed", "200 GET /health").Title("Logs")),
+        Example.Of("Pane", "Around anything", "InPane puts a frame around every component.",
+            () => Table.From(servers).Style(TableStyles.Airy).InPane("Servers")),
+        Example.Of("Pane", "Pane in a pane", "Panes can be put into each other, as deep as you want.",
+            () => new Pane(
+                new Pane("41.5 % CPU").Title("api-1").Expand(),
+                new Pane("93.1 % CPU").Title("api-2").Border(Tone.Warning).Expand())
+                .Title("London")
+                .Width(40)),
+        Example.Of("Pane", "Own title color", "TitleStyle changes only the title.",
+            () => new Pane("db-2 does not answer")
+                .Title("Errors")
+                .TitleStyle(ThemeManager.Current.ErrorStyle.Bold())),
+        Example.Of("Pane", "Title and note", "A second text in the lower edge.",
+            () => new Pane("12 deploys, 0 errors")
+                .Title("Today")
+                .TitleAt(TextAlignment.Center)
+                .Footer("updated 10:41")
+                .Width(40)
+                .Expand()),
+        .. Presets.Examples<PaneStyle>("Pane", typeof(PaneStyles),
+            style => new Pane("1,204 files copied, 3 will be copied again at 04:00.")
+                .Title("Backup")
+                .Style(style)),
     ];
 }
 
@@ -119,46 +67,20 @@ public static class TabBarExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "TabBar", Name = "Tabs",
-            Description = "The first tab is selected.",
-            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]),
-            Code = """
-                new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Print();
-                """,
-        },
-        new()
-        {
-            Component = "TabBar", Name = "Another tab",
-            Description = "Select chooses the tab, counted from 0.",
-            Build = _ => new TabBar().WithTabs(["Dev", "Staging", "Production"]).Select(2),
-            Code = """
-                new TabBar().WithTabs(["Dev", "Staging", "Production"]).Select(2).Print();
-                """,
-        },
-        new()
-        {
-            Component = "TabBar", Name = "Own selection color",
-            Description = "WithSelectedStyle takes any style.",
-            Build = theme => new TabBar().WithTabs(["File", "Edit", "View", "Run"]).Select(1).WithSelectedStyle(theme.WarningStyle.WithUnderline()),
-            Code = """
-                new TabBar()
-                    .WithTabs(["File", "Edit", "View", "Run"])
-                    .Select(1)
-                    .WithSelectedStyle(ThemeManager.Current.WarningStyle.WithUnderline())
-                    .Print();
-                """,
-        },
-        .. Presets.Of<TabBarStyle>(typeof(TabBarStyles)).Select(p => new Example
-        {
-            Component = "TabBar", Name = p.Name,
-            Description = $"TabBarStyles.{p.Name}",
-            Build = _ => new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1).Style(p.Style),
-            Code = $$"""
-                new TabBar().WithTabs(["Overview", "Logs", "Settings"]).Select(1).Style(TabBarStyles.{{p.Name}}).Print();
-                """,
-        }),
+        Example.Of("TabBar", "Tabs", "The first tab is selected.",
+            () => new TabBar("Overview", "Logs", "Settings")),
+        Example.Of("TabBar", "Another tab", "Select takes the name or the number, counted from 0.",
+            () => new TabBar("Dev", "Staging", "Production").Select("Production")),
+        Example.Of("TabBar", "With content", "Only the content of the selected tab is shown.",
+            () => new TabBar()
+                .Add("Servers", Table.From(servers.Take(3)))
+                .Add("Load", BarChart.From(servers, s => s.Name, s => s.Cpu))
+                .Select("Load")),
+        Example.Of("TabBar", "Own selection color", "SelectedStyle takes any style.",
+            () => new TabBar("File", "Edit", "View", "Run")
+                .Select(1)
+                .SelectedStyle(ThemeManager.Current.WarningStyle.Underline())),
+        .. Presets.Examples<TabBarStyle>("TabBar", typeof(TabBarStyles), style => new TabBar("Overview", "Logs", "Settings").Select(1).Style(style)),
     ];
 }
 
@@ -167,63 +89,43 @@ public static class LayoutExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Layout", Name = "Side by side",
-            Description = "Columns that do not fit move below by themselves. Make the window narrow and see.",
-            Build = _ => new Columns(
-                new Pane().WithTitle("London").WithContent("api-1\napi-2"),
-                new Pane().WithTitle("Durham").WithContent("worker-1\nworker-2")),
-            Code = """
-                new Columns(
-                    new Pane().WithTitle("London").WithContent("api-1\napi-2"),
-                    new Pane().WithTitle("Durham").WithContent("worker-1\nworker-2"))
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Layout", Name = "Below each other",
-            Description = "Stack makes one component out of several, here with an empty row between them.",
-            Build = _ => new Stack(UI.Line().Accent("Servers"), Table.From(servers).Style(TableStyles.Airy).Build(), UI.Line().Muted("6 servers")).Gap(1),
-            Code = """
-                new Stack(
-                    UI.Line().Accent("Servers"),
-                    Table.From(servers).Style(TableStyles.Airy).Build(),
-                    UI.Line().Muted("6 servers"))
-                    .Gap(1)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Layout", Name = "Tree beside a chart",
-            Description = "A column takes what it needs, the last one takes the rest.",
-            Build = _ => new Columns(
+        Example.Of("Layout", "Side by side", "Columns that do not fit move below by themselves. Make the window narrow and see.",
+            () => new Columns(
+                new Pane("api-1", "api-2").Title("London"),
+                new Pane("worker-1", "worker-2").Title("Durham"))),
+        Example.Of("Layout", "Below each other", "Stack makes one component out of several, here with an empty row between them.",
+            () => new Stack(
+                UI.Line().Accent("Servers"),
+                Table.From(servers).Style(TableStyles.Airy),
+                UI.Line().Muted("6 servers"))
+                .Gap(1)),
+        Example.Of("Layout", "Tree beside a chart", "A column takes what it needs, the last one takes the rest.",
+            () => new Columns(
                 Tree.From(project, f => f.Name, f => f.Children),
-                BarChart.From(servers, s => s.Name, s => s.Cpu).Build()).Style(ColumnsStyles.Divided),
-            Code = """
+                BarChart.From(servers, s => s.Name, s => s.Cpu))
+                .Style(ColumnsStyles.Divided)),
+        Example.Of("Layout", "In the middle", "Centered and ToTheRight move any component.",
+            () => new Stack(
+                new Badge("version", "2.0").Centered(),
+                UI.Line("Everything is ready").Centered(),
+                UI.Line().Muted("10:41").ToTheRight())),
+        Example.Of("Layout", "Everything in everything", "Components in components in components, written in one go.",
+            () => new Pane(
+                new TabBar("Overview", "Logs"),
                 new Columns(
-                    Tree.From(project, f => f.Name, f => f.Children),
-                    BarChart.From(servers, s => s.Name, s => s.Cpu).Build())
-                    .Style(ColumnsStyles.Divided)
-                    .Print();
-                """,
-        },
-        .. Presets.Of<ColumnsStyle>(typeof(ColumnsStyles)).Select(p => new Example
-        {
-            Component = "Layout", Name = p.Name,
-            Description = $"ColumnsStyles.{p.Name}",
-            Build = _ => new Columns().Add("build\n12 s").Add("tests\n334 passed").Add("deploy\nwaits").Style(p.Style),
-            Code = $$"""
-                new Columns()
-                    .Add("build\n12 s")
-                    .Add("tests\n334 passed")
-                    .Add("deploy\nwaits")
-                    .Style(ColumnsStyles.{{p.Name}})
-                    .Print();
-                """,
-        }),
+                    new StatCard("Orders", 1420).Change(6.8),
+                    new Stack(
+                        new ProgressBar("Backup", 78),
+                        new ProgressBar("Upload", 31).Style(ProgressBarStyles.Warning)))
+                    .Gap(3))
+                .Title("Shop")
+                .Style(PaneStyles.Gradient)),
+        .. Presets.Examples<ColumnsStyle>("Layout", typeof(ColumnsStyles),
+            style => new Columns()
+                .Add("build\n12 s")
+                .Add("tests\n334 passed")
+                .Add("deploy\nwaits")
+                .Style(style)),
     ];
 }
 
@@ -241,9 +143,9 @@ public static class ThemeExamples
                 Lines.Ok("Deploy finished"),
                 Lines.Warn("One server is slow"),
                 Lines.Error("worker-2 does not answer"),
-                Table.From(servers).Style(TableStyles.Rounded).Build(),
-                new ProgressBar { Progress = 78 }.WithLabel("Backup"),
-                BarChart.From(servers, s => s.Name, s => s.Cpu).Build()),
+                Table.From(servers).Style(TableStyles.Rounded),
+                new ProgressBar("Backup", 78).Style(ProgressBarStyles.Gradient),
+                BarChart.From(servers, s => s.Name, s => s.Cpu)),
             Code = $$"""
                 using (ThemeManager.Use(UiThemes.{{t.Name}}))
                 {
@@ -252,7 +154,7 @@ public static class ThemeExamples
                     UI.Warn("One server is slow");
                     UI.Error("worker-2 does not answer");
                     Table.From(servers).Style(TableStyles.Rounded).Print();
-                    new ProgressBar { Progress = 78 }.WithLabel("Backup").Print();
+                    new ProgressBar("Backup", 78).Style(ProgressBarStyles.Gradient).Print();
                     BarChart.From(servers, s => s.Name, s => s.Cpu).Print();
                 }
                 """,

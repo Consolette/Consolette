@@ -1,159 +1,279 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 
-namespace Consolette.Layout;
+namespace Consolette;
 
 /// <summary>
-/// A tab bar for navigating between tabs.
+/// A row of tabs, with or without content below it. When the window is too narrow, the tabs around the open
+/// one are shown.
+/// <code>
+/// new TabBar()
+///     .Add("Servers", serverTable)
+///     .Add("Load", loadChart)
+///     .Select(1)
+///     .Print();
+/// </code>
 /// </summary>
-public sealed class TabBar : IUiComponent
+public sealed class TabBar : UiBlock<TabBar>
 {
-    private readonly List<string> _tabs = new();
-    private int _selectedIndex;
-    private UiStyle _tabStyle = UiStyle.Plain;
-    private UiStyle _selectedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true);
-    private UiStyle _borderStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Muted);
-    private TabBarStyle _style = TabBarStyles.Default;
-    private bool _userSetTabStyle;
-    private bool _userSetSelectedStyle;
-    private bool _userSetBorderStyle;
+    private readonly List<(string Name, UiComponent? Content)> _tabs = [];
+    private int _selected;
+    private TabBarStyle _style = TabBarStyles.Line;
+    private UiStyle? _tabStyle, _selectedStyle, _lineStyle;
 
-    public IReadOnlyList<string> Tabs => _tabs;
-    public int SelectedIndex => _selectedIndex;
+    /// <summary>Tabs with these names.</summary>
+    public TabBar(params string[] names) => Tabs(names);
 
-    public TabBar WithTabs(IEnumerable<string> tabs)
+    /// <summary>The position of the open tab, from 0.</summary>
+    public int SelectedIndex => _selected;
+
+    /// <summary>The name of the open tab.</summary>
+    public string SelectedTab => _tabs.Count > 0 ? _tabs[_selected].Name : string.Empty;
+
+    /// <summary>Adds tabs without content.</summary>
+    public TabBar Tabs(params IEnumerable<string> names)
     {
-        _tabs.AddRange(tabs);
-        if (_tabs.Count > 0)
-        {
-            _selectedIndex = 0;
-        }
+        ArgumentNullException.ThrowIfNull(names);
+        foreach (string name in names) _tabs.Add((name ?? string.Empty, null));
         return this;
     }
 
-    /// <summary>Selects the tab at <paramref name="index"/> (clamped).</summary>
+    /// <summary>Adds a tab. Its content is shown below the bar while the tab is open.</summary>
+    public TabBar Add(string name, UiComponent content)
+    {
+        _tabs.Add((name ?? string.Empty, content));
+        return this;
+    }
+
+    /// <summary>Opens the tab at this position, from 0.</summary>
     public TabBar Select(int index)
     {
-        if (_tabs.Count > 0) _selectedIndex = Math.Clamp(index, 0, _tabs.Count - 1);
+        _selected = Math.Clamp(index, 0, Math.Max(0, _tabs.Count - 1));
         return this;
     }
 
-    public TabBar WithTabStyle(UiStyle style)
+    /// <summary>Opens the tab with this name.</summary>
+    public TabBar Select(string name) => Select(Math.Max(0, _tabs.FindIndex(tab => tab.Name == name)));
+
+    /// <summary>Applies a look from <see cref="TabBarStyles"/>.</summary>
+    public TabBar Style(TabBarStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>Sets the style of the tabs that are not open.</summary>
+    public TabBar TabStyle(UiStyle style)
     {
         _tabStyle = style;
-        _userSetTabStyle = true;
         return this;
     }
 
-    public TabBar WithSelectedStyle(UiStyle style)
+    /// <summary>Sets the style of the open tab.</summary>
+    public TabBar SelectedStyle(UiStyle style)
     {
         _selectedStyle = style;
-        _userSetSelectedStyle = true;
         return this;
     }
 
-    public TabBar WithBorderStyle(UiStyle style)
+    /// <summary>Sets the style of the line.</summary>
+    public TabBar LineStyle(UiStyle style)
     {
-        _borderStyle = style;
-        _userSetBorderStyle = true;
+        _lineStyle = style;
         return this;
     }
 
-    /// <summary>Applies a <see cref="TabBarStyle"/> preset (separators, marks, theme colors).</summary>
-    public TabBar WithStyle(TabBarStyle style)
+    /// <summary>Arrow keys, Home, End and the number keys open a tab. Returns false for a key that means nothing here.</summary>
+    public bool HandleKey(ConsoleKeyInfo key)
     {
-        ArgumentNullException.ThrowIfNull(style);
-        _style = style;
-        return this;
+        int? to = key.Key switch
+        {
+            ConsoleKey.LeftArrow => _selected - 1,
+            ConsoleKey.RightArrow => _selected + 1,
+            ConsoleKey.Home => 0,
+            ConsoleKey.End => _tabs.Count - 1,
+            _ when key.KeyChar is >= '1' and <= '9' && key.KeyChar - '1' < _tabs.Count => key.KeyChar - '1',
+            _ => null,
+        };
+        if (to is null) return false;
+        Select(to.Value);
+        return true;
     }
 
-    public void HandleKey(ConsoleKeyInfo key)
+    private protected override bool IsAscii => _style.Ascii;
+
+    private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        if (key.Key == ConsoleKey.LeftArrow && _selectedIndex > 0)
+        if (_tabs.Count == 0) return [];
+        bool folder = _style.Shape == TabShape.Folder;
+        UiColor color = _style.Tone.Color(theme);
+        UiStyle line = _lineStyle ?? (_style.LineTone == Tone.Muted ? theme.BorderStyle : _style.LineTone.Style(theme));
+        UiStyle normal = _tabStyle ?? theme.MutedStyle;
+        UiStyle open = _selectedStyle ?? (_style.Shape == TabShape.Filled ? RowKit.Filled(color).Bold() : UiStyle.Plain.Color(color).Bold());
+
+        // Every tab as text; then as many neighbours of the open tab as fit.
+        string[] names = [.. _tabs.Select((tab, i) => i == _selected ? _style.Before + tab.Name + _style.After : _style.OtherBefore + tab.Name + _style.OtherAfter)];
+        int gap = CharacterWidth.Width(_style.Separator);
+        int Size(int i) => CharacterWidth.Width(names[i]) + 2;
+        int first = _selected, last = _selected, used = Size(_selected);
+        int free = width - (_tabs.Count > 1 ? 4 : 0);
+        while (true)
         {
-            _selectedIndex--;
-        }
-        else if (key.Key == ConsoleKey.RightArrow && _selectedIndex < _tabs.Count - 1)
-        {
-            _selectedIndex++;
-        }
-    }
-
-    /// <summary>Measures the size the tab bar wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth)
-    {
-        return (availableWidth, 2);
-    }
-
-    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
-    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
-    {
-        ArgumentNullException.ThrowIfNull(buffer);
-        return Region.Draw(buffer, x, y, width, height, part =>
-        {
-            Render(part, 0, 0, part.Width);
-            return 2;
-        });
-    }
-
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        // Colors come from the active theme so presets follow light/dark themes.
-        // A user-set style (via WithTabStyle, WithSelectedStyle, WithBorderStyle) wins over the preset.
-        var theme = ThemeManager.Current;
-        UiStyle tabStyle = _userSetTabStyle ? _tabStyle : _tabStyle.WithForeground(ResolveRole(_style.TabRole, theme));
-        UiStyle selectedStyle = _userSetSelectedStyle ? _selectedStyle : _selectedStyle.WithForeground(ResolveRole(_style.SelectedRole, theme));
-        UiStyle borderStyle = _userSetBorderStyle ? _borderStyle : _borderStyle.WithForeground(ResolveRole(_style.BorderRole, theme));
-
-        int currentX = x;
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            string tab = _tabs[i];
-            bool isSelected = i == _selectedIndex;
-
-            string displayTab = " " + tab + " ";
-            if (isSelected)
-            {
-                displayTab = (_style.SelectedPrefix ?? string.Empty) + displayTab + (_style.SelectedSuffix ?? string.Empty);
-            }
-
-            int tabWidth = Text.CharacterWidth.Width(displayTab);
-            if (currentX + tabWidth > x + width)
-            {
-                break; // No more space
-            }
-
-            buffer.WriteText(currentX, y, displayTab, isSelected ? selectedStyle : tabStyle);
-            currentX += tabWidth;
-
-            if (_style.Separator is not null && i < _tabs.Count - 1)
-            {
-                int sepWidth = Text.CharacterWidth.Width(_style.Separator);
-                if (currentX + sepWidth > x + width)
-                {
-                    break;
-                }
-
-                buffer.WriteText(currentX, y, _style.Separator, tabStyle);
-                currentX += sepWidth;
-            }
+            int margin = first == 0 && last == _tabs.Count - 2 || last == _tabs.Count - 1 && first == 1 ? width : free;
+            if (last + 1 < _tabs.Count && used + gap + Size(last + 1) <= margin) used += gap + Size(++last);
+            else if (first > 0 && used + gap + Size(first - 1) <= margin) used += gap + Size(--first);
+            else break;
         }
 
-        // Draw bottom border
-        if (width > 0)
+        var bar = new Row();
+        if (first > 0) bar.Put("‹ ", theme.MutedStyle);
+        int start = 0, end = 0;
+        for (int i = first; i <= last; i++)
         {
-            char line = _style.Ascii ? '-' : '─';
-            buffer.WriteText(x, y + 1, new string(line, width), borderStyle);
+            if (i > first) bar.Put(_style.Separator, line);
+            string name = " " + RowKit.Shorten(names[i], Math.Max(1, width - 2)) + " ";
+            if (i == _selected) start = bar.Columns();
+            if (i == _selected && _style.Gradient && _selectedStyle is null) bar.Put(RowKit.Paint(name, theme.Gradient, open));
+            else bar.Put(name, i == _selected ? open : normal);
+            if (i == _selected) end = bar.Columns();
         }
+
+        if (last < _tabs.Count - 1) bar.Put(" ›", theme.MutedStyle);
+
+        List<Row> rows = [bar];
+        UiComponent? content = _tabs[_selected].Content;
+        int rule = _style.Full || content is not null ? width : Math.Min(width, bar.Columns());
+        if (folder)
+        {
+            // The open tab is a card that stands on the line.
+            Row middle = new Row().Put(bar.Take(0, start)).Put("│", line).Put(bar.Take(start, end)).Put("│", line).Put(bar.Take(end, int.MaxValue));
+            rule = Math.Min(width, Math.Max(rule, middle.Columns()));
+            rows =
+            [
+                new Row().Put(RowKit.Space(start) + "╭" + RowKit.Repeat('─', end - start) + "╮", line), middle,
+                new Row().Put(RowKit.Repeat('─', start) + "╯" + RowKit.Space(end - start) + "╰" + RowKit.Repeat('─', rule - end - 2), line),
+            ];
+        }
+        else if (_style.Under != '\0')
+        {
+            var under = new Row().Put(RowKit.Repeat(_style.Under, start), line);
+            string mark = RowKit.Repeat(_style.UnderSelected == '\0' ? _style.Under : _style.UnderSelected, end - start);
+            if (_style.UnderSelected == '\0') under.Put(mark, line);
+            else if (_style.Gradient) under.Put(RowKit.Paint(mark, theme.Gradient));
+            else under.Put(mark, UiStyle.Plain.Color((_selectedStyle ?? open).Foreground is { Kind: not ColorKind.None } c && _style.Shape != TabShape.Filled ? c : color));
+            rows.Add(under.Put(RowKit.Repeat(_style.Under, rule - end), line));
+        }
+
+        if (content is not null)
+        {
+            if (!folder && _style.Under == '\0') rows.Add([]);
+            rows.AddRange(content.RowsFor(width));
+        }
+
+        return rows;
     }
 
-    private static UiColor ResolveRole(TabColorRole role, UiTheme theme) => role switch
-    {
-        TabColorRole.Accent => theme.Accent,
-        TabColorRole.Success => theme.Success,
-        TabColorRole.Warning => theme.Warning,
-        TabColorRole.Error => theme.Error,
-        _ => theme.Muted,
-    };
+    /// <summary>Draws the tabs into the buffer at (x, y) and returns the rows used.</summary>
+    public int Render(ScreenBuffer buffer, int x, int y, int width) => RenderComponent(buffer, x, y, width, buffer.Height - y);
+}
+
+/// <summary>The form of the open tab.</summary>
+public enum TabShape
+{
+    /// <summary>Colored text.</summary>
+    Text,
+
+    /// <summary>Text on a filled background.</summary>
+    Filled,
+
+    /// <summary>A card that stands on the line, like in a folder.</summary>
+    Folder,
+}
+
+/// <summary>The look of a <see cref="TabBar"/>.</summary>
+public sealed record TabBarStyle
+{
+    /// <summary>The form of the open tab.</summary>
+    public TabShape Shape { get; init; }
+
+    /// <summary>What stands between two tabs.</summary>
+    public string Separator { get; init; } = " ";
+
+    /// <summary>What stands in front of the name of the open tab.</summary>
+    public string Before { get; init; } = string.Empty;
+
+    /// <summary>What stands behind the name of the open tab.</summary>
+    public string After { get; init; } = string.Empty;
+
+    /// <summary>What stands in front of the other names.</summary>
+    public string OtherBefore { get; init; } = string.Empty;
+
+    /// <summary>What stands behind the other names.</summary>
+    public string OtherAfter { get; init; } = string.Empty;
+
+    /// <summary>The line below the tabs, or '\0' for none.</summary>
+    public char Under { get; init; } = '─';
+
+    /// <summary>The line below the open tab, or '\0' for the same as everywhere.</summary>
+    public char UnderSelected { get; init; }
+
+    /// <summary>The line goes over the whole width.</summary>
+    public bool Full { get; init; } = true;
+
+    /// <summary>The color of the open tab.</summary>
+    public Tone Tone { get; init; } = Tone.Accent;
+
+    /// <summary>The color of the line. Muted means the line color of the theme.</summary>
+    public Tone LineTone { get; init; } = Tone.Muted;
+
+    /// <summary>The open tab has the gradient of the theme.</summary>
+    public bool Gradient { get; init; }
+
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
+}
+
+/// <summary>Built-in looks for a <see cref="TabBar"/>.</summary>
+public static class TabBarStyles
+{
+    /// <summary>The default: a thick line below the open tab, a thin one below the others.</summary>
+    public static TabBarStyle Line { get; } = new() { UnderSelected = '━' };
+
+    /// <summary>The open tab and its line have the gradient of the theme.</summary>
+    public static TabBarStyle Gradient { get; } = new() { UnderSelected = '▔', Under = '▔', Gradient = true };
+
+    /// <summary>The open tab is a card that stands on the line.</summary>
+    public static TabBarStyle Folder { get; } = new() { Shape = TabShape.Folder };
+
+    /// <summary>The open tab is filled, without a line.</summary>
+    public static TabBarStyle Pills { get; } = new() { Shape = TabShape.Filled, Under = '\0' };
+
+    /// <summary>A filled open tab that stands on a line of its color.</summary>
+    public static TabBarStyle Block { get; } = new() { Shape = TabShape.Filled, Under = '▀', Separator = "", LineTone = Tone.Accent };
+
+    /// <summary>Tabs with thin lines between them.</summary>
+    public static TabBarStyle Divided { get; } = new() { Separator = "│", Shape = TabShape.Filled };
+
+    /// <summary>A full circle for the open tab, empty ones for the others.</summary>
+    public static TabBarStyle Dots { get; } = new() { Before = "● ", OtherBefore = "○ ", Under = '\0' };
+
+    /// <summary>Angle marks around the open tab.</summary>
+    public static TabBarStyle Marked { get; } = new() { Before = "< ", After = " >" };
+
+    /// <summary>An arrow in front of the open tab.</summary>
+    public static TabBarStyle Arrow { get; } = new() { Before = "► ", Separator = " · " };
+
+    /// <summary>Brackets around the open tab, no line.</summary>
+    public static TabBarStyle Brackets { get; } = new() { Before = "[ ", After = " ]", Under = '\0' };
+
+    /// <summary>A double line, green for the open tab.</summary>
+    public static TabBarStyle Double { get; } = new() { Under = '─', UnderSelected = '═', Tone = Tone.Success };
+
+    /// <summary>ASCII characters only.</summary>
+    public static TabBarStyle Ascii { get; } = new() { Before = "[", After = "]", Separator = "|", Under = '-', UnderSelected = '=', Ascii = true };
+
+    /// <summary>Every preset, in a stable order for galleries and tests.</summary>
+    public static IReadOnlyList<TabBarStyle> All { get; } =
+    [
+        Line, Gradient, Folder, Pills, Block, Divided, Dots, Marked, Arrow, Brackets, Double, Ascii,
+    ];
 }

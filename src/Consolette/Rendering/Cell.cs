@@ -1,5 +1,4 @@
 using System.Text;
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -14,6 +13,21 @@ public struct Cell : IEquatable<Cell>
     public UiStyle Style;
     public bool IsContinuation;
 
+    /// <summary>The number of the text when one character is made of several code points, else 0.</summary>
+    internal ushort Cluster;
+
+    /// <summary>What the cell shows: one character with all its marks. Empty for the second half of a wide one.</summary>
+    public readonly string Text =>
+        IsContinuation ? string.Empty : Cluster != 0 ? Clusters.Text(Cluster) : Rune.Value == 0 ? " " : Rune.ToString();
+
+    /// <summary>Adds what the cell shows to a text.</summary>
+    internal readonly void AppendTo(System.Text.StringBuilder text)
+    {
+        if (IsContinuation) return;
+        if (Cluster == 0 && Rune.IsBmp) text.Append(Rune.Value == 0 ? ' ' : (char)Rune.Value);
+        else text.Append(Text);
+    }
+
     public static Cell Empty => default;
 
     public readonly bool IsEmpty => Rune.Value == 0 && Style.IsEmpty && !IsContinuation;
@@ -23,14 +37,46 @@ public struct Cell : IEquatable<Cell>
         Rune = default;
         Style = UiStyle.Plain;
         IsContinuation = false;
+        Cluster = 0;
     }
 
     public readonly bool Equals(Cell other) =>
         Rune.Value == other.Rune.Value &&
+        Cluster == other.Cluster &&
         Style.Equals(other.Style) &&
         IsContinuation == other.IsContinuation;
 
     public override bool Equals(object? obj) => obj is Cell other && Equals(other);
 
     public override readonly int GetHashCode() => HashCode.Combine(Rune.Value, Style, IsContinuation);
+}
+
+/// <summary>
+/// The characters that are made of several code points: flags, emoji families, letters with separate accents.
+/// A cell keeps only their number, so it stays small and quick to compare.
+/// </summary>
+internal static class Clusters
+{
+    private static readonly Dictionary<string, ushort> Numbers = new();
+    private static readonly List<string> Texts = [string.Empty];
+    private static readonly Lock Gate = new();
+
+    /// <summary>The number of the text, or 0 when there are already too many.</summary>
+    public static ushort Number(string text)
+    {
+        lock (Gate)
+        {
+            if (Numbers.TryGetValue(text, out ushort number)) return number;
+            if (Texts.Count > ushort.MaxValue) return 0;
+            number = (ushort)Texts.Count;
+            Texts.Add(text);
+            Numbers[text] = number;
+            return number;
+        }
+    }
+
+    public static string Text(ushort number)
+    {
+        lock (Gate) return Texts[number];
+    }
 }

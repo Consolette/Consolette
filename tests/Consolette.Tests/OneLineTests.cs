@@ -1,10 +1,6 @@
 using System.Reflection;
 using System.Text;
-using Consolette.Layout;
-using Consolette.Progress;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -206,7 +202,7 @@ public sealed class OneLineTests
     public void Pane_Heavy_uses_heavy_corners()
     {
         var buffer = ScreenBuffer.Create(40, 6);
-        var pane = new Pane().WithTitle("T").Style(PaneStyles.Heavy);
+        var pane = new Pane().Title("T").Style(PaneStyles.Heavy);
         pane.Render(buffer, 0, 0, 40, 6);
 
         Assert.Equal(new Rune('┏'), buffer.ReadCell(0, 0).Rune);
@@ -219,7 +215,7 @@ public sealed class OneLineTests
     public void Pane_Double_uses_double_lines()
     {
         var buffer = ScreenBuffer.Create(40, 6);
-        var pane = new Pane().WithTitle("T").Style(PaneStyles.Double);
+        var pane = new Pane().Title("T").Style(PaneStyles.Double);
         pane.Render(buffer, 0, 0, 40, 6);
 
         Assert.Equal(new Rune('╔'), buffer.ReadCell(0, 0).Rune);
@@ -231,7 +227,7 @@ public sealed class OneLineTests
     public void Pane_Ascii_uses_plus_corners()
     {
         var buffer = ScreenBuffer.Create(40, 6);
-        var pane = new Pane().WithTitle("T").Style(PaneStyles.Ascii);
+        var pane = new Pane().Title("T").Style(PaneStyles.Ascii);
         pane.Render(buffer, 0, 0, 40, 6);
 
         Assert.Equal(new Rune('+'), buffer.ReadCell(0, 0).Rune);
@@ -244,7 +240,7 @@ public sealed class OneLineTests
     {
         string output = CaptureOutput(() =>
         {
-            int rows = new Pane().WithTitle("X").Print(30, 4);
+            int rows = new Pane().Title("X").Width(30).Height(4).Print();
             Assert.Equal(4, rows);
         });
         Assert.Contains("X", output);
@@ -255,7 +251,7 @@ public sealed class OneLineTests
     {
         // Every preset must differ in at least one glyph or role.
         var signatures = PaneStyles.All
-            .Select(s => $"{s.TopLeft}{s.TopRight}{s.BottomLeft}{s.BottomRight}{s.Horizontal}{s.Vertical}{s.Ascii}{s.BorderRole}{s.TitleRole}{s.TitleNotBold}")
+            .Select(s => $"{s.TopLeft}{s.TopRight}{s.BottomLeft}{s.BottomRight}{s.Horizontal}{s.Vertical}{s.Ascii}{s.BorderTone}{s.TitleTone}{s.TitleNotBold}{s.Sides}{s.TitleBand}{s.Filled}{s.Shadow}{s.Gradient}{s.Bottom}{s.Right}")
             .ToList();
         Assert.Equal(signatures.Count, signatures.Distinct().Count());
         Assert.True(PaneStyles.All.Count >= 8, $"expected at least 8 Pane presets, got {PaneStyles.All.Count}");
@@ -267,7 +263,7 @@ public sealed class OneLineTests
     public void TabBar_Marked_shows_angle_marks_around_selected()
     {
         var buffer = ScreenBuffer.Create(40, 2);
-        var tabBar = new TabBar().WithTabs(["Files", "Edit"]).Style(TabBarStyles.Marked);
+        var tabBar = new TabBar().Tabs(["Files", "Edit"]).Style(TabBarStyles.Marked);
         tabBar.Render(buffer, 0, 0, 40);
 
         string row = ReadRow(buffer, 0, 40);
@@ -279,7 +275,7 @@ public sealed class OneLineTests
     public void TabBar_Arrow_shows_triangle_before_selected()
     {
         var buffer = ScreenBuffer.Create(40, 2);
-        var tabBar = new TabBar().WithTabs(["Files", "Edit"]).Style(TabBarStyles.Arrow);
+        var tabBar = new TabBar().Tabs(["Files", "Edit"]).Style(TabBarStyles.Arrow);
         tabBar.Render(buffer, 0, 0, 40);
 
         string row = ReadRow(buffer, 0, 40);
@@ -291,7 +287,7 @@ public sealed class OneLineTests
     {
         string output = CaptureOutput(() =>
         {
-            int rows = new TabBar().WithTabs(["A", "B"]).Print(40);
+            int rows = new TabBar().Tabs(["A", "B"]).Width(40).Print();
             Assert.Equal(2, rows);
         });
         Assert.Contains("A", output);
@@ -302,7 +298,7 @@ public sealed class OneLineTests
     public void TabBar_Style_presets_are_all_distinct()
     {
         var signatures = TabBarStyles.All
-            .Select(s => $"{s.Separator}|{s.SelectedPrefix}|{s.SelectedSuffix}|{s.Ascii}|{s.TabRole}|{s.SelectedRole}|{s.BorderRole}")
+            .Select(s => $"{s.Shape}|{s.Separator}|{s.Before}|{s.After}|{s.Under}|{s.UnderSelected}|{s.Ascii}|{s.Tone}|{s.LineTone}|{s.Gradient}")
             .ToList();
         Assert.Equal(signatures.Count, signatures.Distinct().Count());
         Assert.True(TabBarStyles.All.Count >= 6, $"expected at least 6 TabBar presets, got {TabBarStyles.All.Count}");
@@ -314,7 +310,7 @@ public sealed class OneLineTests
     public void StatusIndicator_Print_draws_symbol_and_message()
     {
         string output = CaptureOutput(() =>
-            new StatusIndicator().WithLevel(StatusLevel.Success).Print("All systems go"));
+            new StatusIndicator().Success("All systems go").Print());
         Assert.Contains("All systems go", output);
         Assert.Contains("●", output); // default success symbol
     }
@@ -323,7 +319,7 @@ public sealed class OneLineTests
     public void StatusIndicator_Style_preset_changes_symbol()
     {
         string output = CaptureOutput(() =>
-            new StatusIndicator().Style(StatusStyles.Marks).WithLevel(StatusLevel.Success).Print("ok"));
+            new StatusIndicator().Style(StatusStyles.Marks).Success("ok").Print());
         Assert.Contains("ok", output);
         Assert.DoesNotContain("●", output); // Marks preset uses different symbols
     }

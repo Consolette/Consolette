@@ -1,0 +1,132 @@
+using System.Text;
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>
+/// The place where the library writes to. Normally that is the console. <c>UI.Output = UiOutput.Error</c> writes to the
+/// error stream instead, and <see cref="Record"/> collects everything as text, for files and tests.
+/// </summary>
+public abstract class UiOutput
+{
+    private protected UiOutput()
+    {
+    }
+
+    /// <summary>The normal output of the program. A pipe or a file gets plain text.</summary>
+    public static UiOutput Console { get; } = new ConsoleOutput(error: false);
+
+    /// <summary>The error stream: for messages and questions of a program whose result goes into a pipe.</summary>
+    public static UiOutput Error { get; } = new ConsoleOutput(error: true);
+
+    /// <summary>Collects the output instead of showing it.</summary>
+    public static UiRecorder Record(int width = 80, ColorMode colors = ColorMode.None) => new(width, colors);
+
+    /// <summary>True for a terminal, where pictures can be drawn again at the same place.</summary>
+    public abstract bool IsInteractive { get; }
+
+    /// <summary>The colors that the output can show.</summary>
+    public abstract ColorMode Colors { get; }
+
+    /// <summary>The size of the window. A pipe has 80 columns, or what the variable COLUMNS says.</summary>
+    public abstract (int Width, int Height) Size { get; }
+
+    /// <summary>The columns of the window.</summary>
+    public int Width => Math.Max(1, Size.Width);
+
+    internal abstract void WriteText(string text);
+
+    internal abstract void WriteBytes(ReadOnlySpan<byte> bytes);
+
+    /// <summary>Writes control codes. Only a terminal gets them.</summary>
+    internal void WriteCodes(string codes)
+    {
+        if (IsInteractive && codes.Length > 0) WriteBytes(Encoding.UTF8.GetBytes(codes));
+    }
+
+    internal void WriteLine(string text = "") => WriteText(text + Environment.NewLine);
+
+    /// <summary>
+    /// Writes a picture at the current position and ends on a new line below it. <paramref name="before"/> are codes
+    /// that erase the picture before it; they are sent in the same write, because two writes flicker.
+    /// </summary>
+    internal void WriteFrame(ScreenBuffer frame, string before = "")
+    {
+        if (!IsInteractive)
+        {
+            foreach (string line in ScreenText.Ansi(frame, Colors).Split('\n')) WriteLine(line);
+            return;
+        }
+
+        var diff = new FrameDiff();
+        diff.SetEndWithNewline(true);
+        diff.Compute(ScreenBuffer.Create(frame.Width, frame.Height), frame, Colors);
+        if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", frame.Height)); // only blank rows
+        byte[] codes = Encoding.UTF8.GetBytes(before);
+        var all = new byte[codes.Length + diff.Bytes.Length];
+        codes.CopyTo(all, 0);
+        diff.Bytes.CopyTo(all.AsSpan(codes.Length));
+        WriteBytes(all);
+    }
+
+    private sealed class ConsoleOutput(bool error) : UiOutput
+    {
+        private Stream? _stream;
+
+        public override bool IsInteractive => error ? !System.Console.IsErrorRedirected : !System.Console.IsOutputRedirected;
+
+        public override ColorMode Colors => TerminalDetection.DetectColorMode(IsInteractive);
+
+        public override (int Width, int Height) Size => TerminalDetection.GetSize();
+
+        // Text goes through the writers of the console, so a program that replaced them with SetOut gets it too.
+        internal override void WriteText(string text)
+        {
+            if (error) System.Console.Error.Write(text);
+            else System.Console.Out.Write(text);
+        }
+
+        internal override void WriteBytes(ReadOnlySpan<byte> bytes)
+        {
+            (error ? System.Console.Error : System.Console.Out).Flush(); // what the program wrote before comes first
+            _stream ??= error ? System.Console.OpenStandardError() : System.Console.OpenStandardOutput();
+            _stream.Write(bytes);
+            _stream.Flush();
+        }
+    }
+}
+
+/// <summary>Output that is kept in memory: <c>var log = UiOutput.Record(); … log.Text</c>.</summary>
+public sealed class UiRecorder : UiOutput
+{
+    private readonly StringBuilder _text = new();
+    private readonly int _width;
+
+    internal UiRecorder(int width, ColorMode colors)
+    {
+        _width = Math.Max(1, width);
+        Colors = colors;
+    }
+
+    /// <summary>Everything that was written so far.</summary>
+    public string Text => _text.ToString().ReplaceLineEndings("\n");
+
+    /// <inheritdoc/>
+    public override bool IsInteractive => false;
+
+    /// <inheritdoc/>
+    public override ColorMode Colors { get; }
+
+    /// <inheritdoc/>
+    public override (int Width, int Height) Size => (_width, 24);
+
+    internal override void WriteText(string text)
+    {
+        lock (_text) _text.Append(text);
+    }
+
+    internal override void WriteBytes(ReadOnlySpan<byte> bytes) => WriteText(Encoding.UTF8.GetString(bytes));
+
+    /// <summary>The recorded text.</summary>
+    public override string ToString() => Text;
+}

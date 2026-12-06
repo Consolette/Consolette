@@ -1,9 +1,6 @@
 using System.Text;
 using System.Threading;
-using Consolette.Progress;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -45,7 +42,7 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_Max_ClampsProgress()
     {
-        var bar = new ProgressBar().WithMax(50);
+        var bar = new ProgressBar().Max(50);
         bar.Advance(100);
         Assert.Equal(50, bar.Progress); // Clamped to max
     }
@@ -61,7 +58,7 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_Render_ShowsPercentage()
     {
-        var bar = new ProgressBar().WithMax(100);
+        var bar = new ProgressBar().Max(100);
         bar.Advance(50);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -74,7 +71,7 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_Render_ShowsLabel()
     {
-        var bar = new ProgressBar().WithLabel("Loading");
+        var bar = new ProgressBar("Loading");
         bar.Advance(25);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -88,10 +85,10 @@ public sealed class ProgressTests
     public void ProgressBar_Render_ShowsFillAndEmpty()
     {
         var bar = new ProgressBar()
-            .WithMax(100)
-            .WithFillChar('#')
-            .WithEmptyChar('.')
-            .WithShowPercentage(false);
+            .Max(100)
+            .Fill('#')
+            .Empty('.')
+            .ShowPercentage(false);
         bar.Advance(30);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -105,7 +102,7 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_ShowPercentage_False_HidesPercent()
     {
-        var bar = new ProgressBar().WithShowPercentage(false);
+        var bar = new ProgressBar().ShowPercentage(false);
         bar.Advance(50);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -122,9 +119,9 @@ public sealed class ProgressTests
         var emptyStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#00FF00"));
 
         var bar = new ProgressBar()
-            .WithMax(100)
-            .WithFillStyle(fillStyle)
-            .WithEmptyStyle(emptyStyle);
+            .Max(100)
+            .FillStyle(fillStyle)
+            .EmptyStyle(emptyStyle);
         bar.Advance(50);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -208,7 +205,7 @@ public sealed class ProgressTests
     [Fact]
     public void Spinner_WithLabel_ShowsLabel()
     {
-        var spinner = new Spinner().WithLabel("Working");
+        var spinner = new Spinner("Working");
         var buffer = ScreenBuffer.Create(80, 5);
         spinner.Render(buffer, 0, 0, 20);
 
@@ -237,16 +234,14 @@ public sealed class ProgressTests
     [Fact]
     public void StatusIndicator_WithLevel_SetsLevel()
     {
-        var status = new StatusIndicator().WithLevel(StatusLevel.Success);
+        var status = new StatusIndicator("", StatusLevel.Success);
         Assert.Equal(StatusLevel.Success, status.Level);
     }
 
     [Fact]
     public void StatusIndicator_Render_ShowsSymbolAndMessage()
     {
-        var status = new StatusIndicator()
-            .WithMessage("Operation complete")
-            .WithLevel(StatusLevel.Success);
+        var status = new StatusIndicator("Operation complete", StatusLevel.Success);
 
         var buffer = ScreenBuffer.Create(80, 5);
         status.Render(buffer, 0, 0, 40);
@@ -259,9 +254,8 @@ public sealed class ProgressTests
     [Fact]
     public void StatusIndicator_CustomSymbol_UsesProvided()
     {
-        var status = new StatusIndicator()
-            .WithMessage("Done")
-            .WithSymbol("✓");
+        var status = new StatusIndicator("Done")
+            .Symbol("✓");
 
         var buffer = ScreenBuffer.Create(80, 5);
         status.Render(buffer, 0, 0, 40);
@@ -272,8 +266,7 @@ public sealed class ProgressTests
     [Fact]
     public void StatusIndicator_TruncatesLongMessage()
     {
-        var status = new StatusIndicator()
-            .WithMessage(new string('x', 100));
+        var status = new StatusIndicator(new string('x', 100));
 
         var buffer = ScreenBuffer.Create(80, 5);
         status.Render(buffer, 0, 0, 20); // Narrow width
@@ -290,9 +283,7 @@ public sealed class ProgressTests
     [InlineData(StatusLevel.Error)]
     public void StatusIndicator_AllLevels_Render(StatusLevel level)
     {
-        var status = new StatusIndicator()
-            .WithMessage("Test")
-            .WithLevel(level);
+        var status = new StatusIndicator("Test", level);
 
         var buffer = ScreenBuffer.Create(80, 5);
         status.Render(buffer, 0, 0, 40);
@@ -306,8 +297,8 @@ public sealed class ProgressTests
     {
         // Verify that different levels use different theme colors
         var theme = ThemeManager.Current;
-        var success = new StatusIndicator().WithLevel(StatusLevel.Success);
-        var error = new StatusIndicator().WithLevel(StatusLevel.Error);
+        var success = new StatusIndicator("", StatusLevel.Success);
+        var error = new StatusIndicator("", StatusLevel.Error);
 
         var buffer = ScreenBuffer.Create(80, 5);
         success.Render(buffer, 0, 0, 40);

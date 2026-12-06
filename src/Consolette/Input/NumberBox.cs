@@ -1,10 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A numeric input field that only accepts digits and handles numeric navigation.
@@ -167,7 +163,7 @@ public sealed class NumberBox : IFormInput
 
         Blur();
         Draw(region);
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return Value;
     }
 

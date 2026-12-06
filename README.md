@@ -48,7 +48,7 @@ UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms").Print()
 
 ```text
 Release 2.0
-☑ Build finished
+✓ Build finished
 ! Two warnings in the log
 Connected to db-prod in 23 ms
 ```
@@ -90,9 +90,9 @@ BarChart.From(months, m => m.Name, m => m.Sales).Print();
 ```
 
 ```text
-October  ██████████████████████████████████████ 61.0
-November ██████████████████████████████████████████████ 74.5
-December ██████████████████████████████████████████████████████████ 92.0
+October  ███████████████████████████████████████████▊ 61.0
+November █████████████████████████████████████████████████████▌ 74.5
+December ██████████████████████████████████████████████████████████████████ 92.0
 ```
 
 ### Progress
@@ -126,11 +126,9 @@ string? region = UI.Select("Region?", ["London", "Durham", "Leeds"]);
 ### A screen of several parts
 
 ```csharp
-using Consolette.Layout;
-
 new Columns(
-    new Pane().WithTitle("Today").WithContent("12 deploys\n0 errors"),
-    new Pane().WithTitle("Queue").WithContent("3 jobs wait"))
+    new Pane("12 deploys", "0 errors").Title("Today"),
+    new Pane("3 jobs wait").Title("Queue"))
     .Print();
 ```
 
@@ -146,8 +144,6 @@ When the window is too narrow, the second pane moves below the first one.
 ### Another theme
 
 ```csharp
-using Consolette.Theming;
-
 using (ThemeManager.Use(UiThemes.Ember))
 {
     UI.Heading("Release notes");
@@ -160,7 +156,7 @@ Release notes
 Version 2.0 is out.
 ```
 
-There are ten themes, three of them for light terminals. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program.
+There are 33 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program.
 
 ## See everything
 
@@ -180,13 +176,16 @@ Then open `site/index.html`.
 
 ## Speed
 
-A table with 1,000 rows and 6 columns, from building it to the finished text with colors:
+The same picture from both libraries, from building it to the finished text with colors:
 
-| | time | memory |
+| | Consolette | memory |
 |---|---|---|
-| Consolette | 1.2 ms | 4.3 MB |
+| Table, 1,000 rows and 6 columns | 1.1 ms | 3.9 MB |
+| Bar chart, 100 bars | 0.33 ms | 0.4 MB |
+| Tree, 930 branches | 0.35 ms | 3.1 MB |
+| Table in panes in columns | 16 µs | 74 KB |
 
-Median of repeated runs in one Release process after warming up, on one Mac on 28 December 2026. Your numbers will differ.
+Medians on one Mac on 28 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
 
 While something moves, only the cells that changed are written.
 

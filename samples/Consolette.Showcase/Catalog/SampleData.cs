@@ -13,4 +13,6 @@ public static class SampleData
 
     public static readonly Folder project =
         new("shop", [new("src", [new("Cart.cs"), new("Checkout.cs")]), new("tests", [new("CartTests.cs")]), new("README.md")]);
+
+    public static readonly double[] load = [12, 18, 25, 41, 38, 52, 70, 93, 88, 61, 45, 47, 40, 28, 19, 22];
 }

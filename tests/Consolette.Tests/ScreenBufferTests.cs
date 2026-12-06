@@ -1,6 +1,5 @@
 using System.Text;
 using Consolette.Rendering;
-using Consolette.Style;
 
 namespace Consolette.Tests;
 
@@ -100,15 +99,15 @@ public class ScreenBufferTests
         Assert.Equal(0, buffer.Width);
         Assert.Equal(0, buffer.Height);
 
-        buffer.WriteText(0, 0, "hello", Consolette.Style.UiStyle.Plain);
+        buffer.WriteText(0, 0, "hello", Consolette.UiStyle.Plain);
         Assert.Equal(5, buffer.Width);
         Assert.Equal(1, buffer.Height);
 
-        buffer.WriteText(0, 5, "world", Consolette.Style.UiStyle.Plain);
+        buffer.WriteText(0, 5, "world", Consolette.UiStyle.Plain);
         Assert.Equal(5, buffer.Width);
         Assert.Equal(6, buffer.Height);
 
-        buffer.WriteText(100, 0, "far", Consolette.Style.UiStyle.Plain);
+        buffer.WriteText(100, 0, "far", Consolette.UiStyle.Plain);
         Assert.Equal(103, buffer.Width);
         Assert.Equal(6, buffer.Height);
     }

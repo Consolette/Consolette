@@ -1,10 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A yes/no confirmation prompt.
@@ -112,7 +108,7 @@ public sealed class Confirm : IFormInput
 
         Blur();
         Draw(region);
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return Result ?? DefaultToYes;
     }
 

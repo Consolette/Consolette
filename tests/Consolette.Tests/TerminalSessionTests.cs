@@ -1,6 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;

@@ -1,6 +1,5 @@
-using Consolette.Style;
 
-namespace Consolette.Text;
+namespace Consolette;
 
 /// <summary>A piece of text in one style, on one row.</summary>
 internal readonly record struct TextSegment(string Text, UiStyle Style);
@@ -75,18 +74,18 @@ internal static class TextLayout
         void PutBroken(TextSegment segment)
         {
             int start = 0, end = 0;
-            foreach (System.Text.Rune rune in segment.Text.EnumerateRunes())
+            while (end < segment.Text.Length)
             {
-                int runeWidth = CharacterWidth.Width(rune);
-                if (column + runeWidth > width && column > 0)
+                int length = CharacterWidth.NextCluster(segment.Text.AsSpan(end), out int columns);
+                if (column + columns > width && column > 0)
                 {
                     if (end > start) row.Add(new TextSegment(segment.Text[start..end], segment.Style));
                     start = end;
                     NewRow();
                 }
 
-                column += runeWidth;
-                end += rune.Utf16SequenceLength;
+                column += columns;
+                end += length;
             }
 
             if (end > start) row.Add(new TextSegment(segment.Text[start..end], segment.Style));
@@ -135,7 +134,7 @@ internal static class TextLayout
     /// <summary>Draws wrapped rows, at most <paramref name="height"/> of them, and returns the rows used.</summary>
     public static int Draw(Rendering.ScreenBuffer buffer, int x, int y, List<List<TextSegment>> rows, int height)
     {
-        int used = Math.Min(rows.Count, height);
+        int used = Math.Max(0, Math.Min(rows.Count, height));
         for (int i = 0; i < used; i++)
         {
             int column = x;

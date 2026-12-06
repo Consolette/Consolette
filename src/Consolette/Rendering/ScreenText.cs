@@ -1,0 +1,175 @@
+using System.Net;
+using System.Text;
+
+namespace Consolette.Rendering;
+
+/// <summary>A drawn buffer as text: plain, with color codes, or as HTML.</summary>
+public static class ScreenText
+{
+    /// <summary>The characters without colors. Spaces at the end of rows are cut; rows are separated by "\n".</summary>
+    public static string Plain(ScreenBuffer buffer)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        return string.Join('\n', Enumerable.Range(0, buffer.Height).Select(row => PlainRow(buffer, row)));
+    }
+
+    internal static string PlainRow(ScreenBuffer buffer, int row)
+    {
+        var text = new StringBuilder(buffer.Width);
+        for (int column = 0; column < buffer.Width; column++)
+        {
+            buffer.ReadCell(column, row).AppendTo(text);
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>The characters with color codes. Every row starts and ends without a color, so rows can be used one by one.</summary>
+    public static string Ansi(ScreenBuffer buffer, ColorMode colors)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (colors == ColorMode.None) return Plain(buffer);
+        var text = new StringBuilder();
+        for (int row = 0; row < buffer.Height; row++)
+        {
+            if (row > 0) text.Append('\n');
+            UiStyle style = default;
+            for (int column = 0, end = End(buffer, row); column < end; column++)
+            {
+                Cell cell = buffer.ReadCell(column, row);
+                if (cell.IsContinuation) continue;
+                if (cell.Style != style)
+                {
+                    Close(style);
+                    style = cell.Style;
+                    if (style.LinkAddress is { } link) text.Append("\x1b]8;;").Append(link).Append("\x1b\\");
+                    if (!style.IsEmpty) text.Append(StyleSequence.For(style, colors).Sequence);
+                }
+
+                cell.AppendTo(text);
+            }
+
+            Close(style);
+        }
+
+        return text.ToString();
+
+        void Close(UiStyle style)
+        {
+            if (!style.IsEmpty) text.Append("\x1b[0m");
+            if (style.LinkAddress is not null) text.Append("\x1b]8;;\x1b\\");
+        }
+    }
+
+    /// <summary>One <c>pre</c> element with a <c>span</c> for every run of cells in one style.</summary>
+    public static string Html(ScreenBuffer buffer, UiTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentNullException.ThrowIfNull(theme);
+        int rows = buffer.Height;
+        while (rows > 0 && PlainRow(buffer, rows - 1).Length == 0) rows--;
+
+        string page = Hex(PageColor(theme), theme);
+        var html = new StringBuilder($"<pre class=\"term\" style=\"--term-bg:{page};background:{page};color:{Hex(theme.Text, theme)};\">");
+        for (int row = 0; row < rows; row++)
+        {
+            if (row > 0) html.Append('\n');
+            foreach (TextSegment run in Runs(buffer, row))
+            {
+                string text = WebUtility.HtmlEncode(run.Text);
+                string css = Css(run.Style, theme, run.Text.Any(char.IsLetterOrDigit));
+                string span = css.Length == 0 ? text : $"<span style=\"{css}\">{text}</span>";
+                html.Append(run.Style.LinkAddress is { } link && IsWebAddress(link)
+                    ? $"<a href=\"{WebUtility.HtmlEncode(link)}\" style=\"color:inherit\">{span}</a>"
+                    : span);
+            }
+        }
+
+        return html.Append("</pre>").ToString();
+    }
+
+    /// <summary>Only addresses that open a page or a mail: a "javascript:" link must never get into a page.</summary>
+    private static bool IsWebAddress(string link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https" or "mailto";
+
+    /// <summary>The column behind the last cell of a row that shows something.</summary>
+    private static int End(ScreenBuffer buffer, int row)
+    {
+        int end = buffer.Width;
+        while (end > 0 && buffer.ReadCell(end - 1, row) is { IsContinuation: false, Rune.Value: 0 or ' ', Style: var last }
+               && last.Background.Kind == ColorKind.None && !last.IsReverse && !last.IsUnderline) end--;
+        return end;
+    }
+
+    /// <summary>The runs of a row: neighbours with the same style together, without the empty cells at the end.</summary>
+    internal static List<TextSegment> Runs(ScreenBuffer buffer, int row)
+    {
+        int end = End(buffer, row);
+        var runs = new List<TextSegment>();
+        var text = new StringBuilder();
+        UiStyle style = default;
+        for (int column = 0; column < end; column++)
+        {
+            Cell cell = buffer.ReadCell(column, row);
+            if (cell.IsContinuation) continue;
+            if (text.Length > 0 && cell.Style != style)
+            {
+                runs.Add(new TextSegment(text.ToString(), style));
+                text.Clear();
+            }
+
+            style = cell.Style;
+            cell.AppendTo(text);
+        }
+
+        if (text.Length > 0) runs.Add(new TextSegment(text.ToString(), style));
+        return runs;
+    }
+
+    /// <summary>The CSS of a style. The color of words moves to the text color until they can be read on their background.</summary>
+    internal static string Css(UiStyle style, UiTheme theme, bool words = true)
+    {
+        UiColor front = style.Foreground.Kind == ColorKind.None ? theme.Text : style.Foreground;
+        UiColor back = style.Background;
+        if (style.IsReverse) (front, back) = (back.Kind == ColorKind.None ? PageColor(theme) : back, front);
+        if (style.WithoutLink.IsEmpty) return string.Empty;
+
+        UiColor behind = back.Kind == ColorKind.None ? PageColor(theme) : back;
+        if (words)
+        {
+            // The page shows the basic colors of a terminal in its own tones, so these are compared.
+            (front, behind) = (UiColor.FromHex(Hex(front, theme)), UiColor.FromHex(Hex(behind, theme)));
+            front = UiTheme.Readable(front, behind, UiTheme.Contrast(theme.Text, behind) >= 3 ? theme.Text : RowKit.Filled(behind).Foreground, 3);
+        }
+
+
+        var css = new StringBuilder($"color:{Hex(front, theme)};");
+        if (back.Kind != ColorKind.None) css.Append($"background:{Hex(back, theme)};");
+        if (style.IsBold) css.Append("font-weight:700;");
+        if (style.IsDim) css.Append("opacity:.65;");
+        if (style.IsItalic) css.Append("font-style:italic;");
+        string lines = (style.IsUnderline ? " underline" : "") + (style.IsOverline ? " overline" : "") + (style.IsStrike ? " line-through" : "");
+        if (lines.Length > 0) css.Append($"text-decoration:{lines[1..]};");
+        return css.ToString();
+    }
+
+    internal static UiColor PageColor(UiTheme theme) =>
+        theme.Background.Kind != ColorKind.None ? theme.Background : theme.IsLight ? UiColor.Rgb(0xfb, 0xfb, 0xfd) : UiColor.Rgb(0x0d, 0x11, 0x17);
+
+    // How terminals usually show the 16 basic colors; on a light page the darker variant.
+    private static readonly string[] Basic =
+        ["#000000", "#cd3131", "#0dbc79", "#c5a21a", "#2f7de0", "#bc3fbc", "#11a8cd", "#cccccc",
+         "#7f8790", "#ff6b63", "#4fe08c", "#f5e663", "#5ca8ff", "#e07ce0", "#4fd8ee", "#ffffff"];
+
+    private static readonly string[] BasicOnLight =
+        ["#000000", "#b3261e", "#0b7a3e", "#8a6500", "#0b57c2", "#8e2a9a", "#0a7285", "#4b5563",
+         "#6b7280", "#c62828", "#1b8a4b", "#8f6b00", "#1a66d9", "#a13bb0", "#0d7f94", "#1f2328"];
+
+    internal static string Hex(UiColor color, UiTheme theme)
+    {
+        if (color.Kind == ColorKind.None) color = theme.Text;
+        if (color.Kind != ColorKind.Rgb && color.Index < 16) return (theme.IsLight ? BasicOnLight : Basic)[color.Index];
+        var (r, g, b) = color.ToRgb();
+        return $"#{r:x2}{g:x2}{b:x2}";
+    }
+}

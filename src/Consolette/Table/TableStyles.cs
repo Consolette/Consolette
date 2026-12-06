@@ -1,91 +1,131 @@
-using Consolette.Style;
-using Consolette.Theming;
-
 namespace Consolette;
 
-/// <summary>
-/// Ready-made table looks. Every preset is a distinct <see cref="TableStyle"/>
-/// and renders differently from all the others in the same table. Colors are
-/// left null so every preset picks up the active theme automatically; ASCII
-/// fallback comes from <see cref="TableStyle.Ascii"/> or <c>Table.WithAscii()</c>.
-/// Make your own variant with <c>with</c>: <c>TableStyles.Rounded with { Zebra = true }</c>.
-/// </summary>
+/// <summary>Built-in table looks. Every one follows the active theme.</summary>
 public static class TableStyles
 {
-    /// <summary>The airy default: bold accent header over a dim rule, no frame, generous spacing.</summary>
+    /// <summary>The default: an accent header over a thin line, no frame.</summary>
     public static TableStyle Airy { get; } = new();
 
-    /// <summary>Bare header and rows with no decoration at all.</summary>
-    public static TableStyle Borderless { get; } = new() { Frame = TableFrame.None, HeaderRule = false };
+    /// <summary>Thin lines, round corners.</summary>
+    public static TableStyle Rounded { get; } = new() { Outer = LineKind.Light, Round = true, ColumnLines = true };
 
-    /// <summary>Markdown pipes: header, separator row, pipe-aligned cells. Pastes into docs.</summary>
-    public static TableStyle Markdown { get; } = new() { Frame = TableFrame.None, Markdown = true, Spacious = false };
+    /// <summary>Round corners, every second row filled.</summary>
+    public static TableStyle RoundedZebra { get; } = Rounded with { Zebra = true };
 
-    /// <summary>Light rounded box around the whole table.</summary>
-    public static TableStyle Rounded { get; } = new() { Frame = TableFrame.Rounded, ColumnLines = true };
+    /// <summary>Round corners, lines between all rows, header on a band.</summary>
+    public static TableStyle RoundedLines { get; } = Rounded with { RowLines = true, HeaderBand = true };
 
-    /// <summary>Rounded box with alternating row backgrounds.</summary>
-    public static TableStyle RoundedZebra { get; } = new() { Frame = TableFrame.Rounded, Zebra = true, ColumnLines = true };
+    /// <summary>Round corners and an accent bar at the left, without column lines.</summary>
+    public static TableStyle RoundedAccent { get; } = new() { Outer = LineKind.Light, Round = true, AccentBar = true };
 
-    /// <summary>Heavy box: thick border for emphasis.</summary>
-    public static TableStyle Heavy { get; } = new() { Frame = TableFrame.Heavy, ColumnLines = true };
+    /// <summary>Round corners without column lines.</summary>
+    public static TableStyle CompactRounded { get; } = new() { Outer = LineKind.Light, Round = true };
 
-    /// <summary>Heavy box with a filled header band and zebra rows.</summary>
-    public static TableStyle HeavyBand { get; } = new() { Frame = TableFrame.Heavy, HeaderBand = true, Zebra = true, ColumnLines = true };
+    /// <summary>The header is filled with the accent color, every second row with the card color.</summary>
+    public static TableStyle Filled { get; } = new() { Head = LineKind.None, HeaderFill = true, Zebra = true };
 
-    /// <summary>Double-line box: formal, report-like.</summary>
-    public static TableStyle Double { get; } = new() { Frame = TableFrame.Double, ColumnLines = true };
+    /// <summary>A round frame with a header that is filled with the accent color.</summary>
+    public static TableStyle Solid { get; } = Rounded with { HeaderFill = true };
 
-    /// <summary>Double-line box with a filled header band.</summary>
-    public static TableStyle DoubleBand { get; } = new() { Frame = TableFrame.Double, HeaderBand = true, ColumnLines = true };
+    /// <summary>Frame and header flow through the gradient of the theme.</summary>
+    public static TableStyle Gradient { get; } = Rounded with { Gradient = true };
 
-    /// <summary>Classic +---+ ASCII frame for terminals without Unicode.</summary>
-    public static TableStyle AsciiBox { get; } = new() { Frame = TableFrame.Ascii, Ascii = true, ColumnLines = true };
+    /// <summary>A thick frame in the gradient of the theme, every second row filled.</summary>
+    public static TableStyle Neon { get; } = new() { Outer = LineKind.Heavy, Head = LineKind.Heavy, Gradient = true, Zebra = true };
 
-    /// <summary>Classic +---+ ASCII frame, compact rows.</summary>
-    public static TableStyle AsciiCompact { get; } = new() { Frame = TableFrame.Ascii, Ascii = true, Compact = true, Spacious = false };
+    /// <summary>Thin lines, square corners.</summary>
+    public static TableStyle Square { get; } = new() { Outer = LineKind.Light, ColumnLines = true };
 
-    /// <summary>Alternating row backgrounds, no frame.</summary>
-    public static TableStyle Zebra { get; } = new() { Frame = TableFrame.None, Zebra = true };
+    /// <summary>Lines around every cell.</summary>
+    public static TableStyle Grid { get; } = Square with { RowLines = true };
 
-    /// <summary>Rounded box, row lines between every row, filled header band.</summary>
-    public static TableStyle RoundedLines { get; } = new() { Frame = TableFrame.Rounded, RowLines = true, HeaderBand = true, ColumnLines = true };
+    /// <summary>Thick lines.</summary>
+    public static TableStyle Heavy { get; } = new() { Outer = LineKind.Heavy, Inner = LineKind.Heavy, Head = LineKind.Heavy, ColumnLines = true };
 
-    /// <summary>Filled header band only: bold header row, airy rows.</summary>
-    public static TableStyle HeaderBand { get; } = new() { Frame = TableFrame.None, HeaderBand = true };
+    /// <summary>Thick lines, header on a band, every second row filled.</summary>
+    public static TableStyle HeavyBand { get; } = Heavy with { HeaderBand = true, Zebra = true };
 
-    /// <summary>Accent bar down the left edge of every row.</summary>
-    public static TableStyle AccentBar { get; } = new() { Frame = TableFrame.None, AccentBar = true };
+    /// <summary>Thin lines with a thick one under the header.</summary>
+    public static TableStyle HeavyHead { get; } = Square with { Head = LineKind.Heavy };
 
-    /// <summary>Rounded box with an accent bar.</summary>
-    public static TableStyle RoundedAccent { get; } = new() { Frame = TableFrame.Rounded, AccentBar = true };
+    /// <summary>A thick frame with thin lines inside.</summary>
+    public static TableStyle HeavyEdge { get; } = Square with { Outer = LineKind.Heavy };
 
-    /// <summary>Single-line rows, no padding, muted header: maximum data density.</summary>
-    public static TableStyle Compact { get; } = new() { Frame = TableFrame.None, Compact = true, Spacious = false, HeaderColor = UiColor.Ansi256(244) };
+    /// <summary>Double lines.</summary>
+    public static TableStyle Double { get; } = new() { Outer = LineKind.Double, Inner = LineKind.Double, Head = LineKind.Double, ColumnLines = true };
 
-    /// <summary>Compact rows inside a rounded box.</summary>
-    public static TableStyle CompactRounded { get; } = new() { Frame = TableFrame.Rounded, Compact = true };
+    /// <summary>Double lines, header on a band.</summary>
+    public static TableStyle DoubleBand { get; } = Double with { HeaderBand = true };
 
-    /// <summary>Every row is its own rounded card.</summary>
-    public static TableStyle Cards { get; } = new() { Frame = TableFrame.None, Cards = true };
+    /// <summary>Thin lines with a double one under the header.</summary>
+    public static TableStyle DoubleHead { get; } = Square with { Head = LineKind.Double };
 
-    /// <summary>Card rows with alternating backgrounds.</summary>
-    public static TableStyle CardsZebra { get; } = new() { Frame = TableFrame.None, Cards = true, Zebra = true };
+    /// <summary>A double frame with thin lines inside.</summary>
+    public static TableStyle DoubleEdge { get; } = Square with { Outer = LineKind.Double };
 
-    /// <summary>Report look: heavy header, strong totals rule, totals footer.</summary>
-    public static TableStyle Report { get; } = new() { Frame = TableFrame.Heavy, HeaderBand = true, ReportTotals = true };
+    /// <summary>Dashed lines, round corners.</summary>
+    public static TableStyle Dashed { get; } = new()
+    {
+        Outer = LineKind.Dashed, Inner = LineKind.Dashed, Head = LineKind.Dashed, Round = true, ColumnLines = true,
+    };
 
-    /// <summary>Report look with rounded corners, heavy header band and zebra rows.</summary>
-    public static TableStyle ReportRounded { get; } = new() { Frame = TableFrame.Rounded, ReportTotals = true, Zebra = true, HeaderBand = true, ColumnLines = true };
+    /// <summary>Dotted lines between all rows, no frame.</summary>
+    public static TableStyle Dotted { get; } = new() { Inner = LineKind.Dotted, RowLines = true };
 
-    /// <summary>The airy default spelled out: generous rows AND row lines, for <c>with</c>-based customization.</summary>
-    public static TableStyle Spacious { get; } = new() { Frame = TableFrame.Airy, Spacious = true };
+    /// <summary>Only the lines inside: between the columns and under the header.</summary>
+    public static TableStyle Minimal { get; } = new() { ColumnLines = true };
 
-    /// <summary>Every preset, in a stable order for cycling and docs.</summary>
+    /// <summary>Horizontal lines only, one for every row.</summary>
+    public static TableStyle Lines { get; } = new() { Outer = LineKind.Light, Sides = false, RowLines = true };
+
+    /// <summary>Like a table in a book: thick lines above and below, a thin one under the header.</summary>
+    public static TableStyle Book { get; } = new() { Outer = LineKind.Heavy, Sides = false, HeaderTone = Tone.Default };
+
+    /// <summary>The header on a band, rows without lines.</summary>
+    public static TableStyle HeaderBand { get; } = new() { HeaderBand = true };
+
+    /// <summary>Every second row filled, no frame.</summary>
+    public static TableStyle Zebra { get; } = new() { Zebra = true };
+
+    /// <summary>An accent bar in front of every row.</summary>
+    public static TableStyle AccentBar { get; } = new() { AccentBar = true };
+
+    /// <summary>Header and rows, no lines at all.</summary>
+    public static TableStyle Borderless { get; } = new() { Head = LineKind.None };
+
+    /// <summary>As narrow as possible, with a quiet header.</summary>
+    public static TableStyle Compact { get; } = new() { Compact = true, HeaderTone = Tone.Muted };
+
+    /// <summary>An empty row between rows.</summary>
+    public static TableStyle Spacious { get; } = new() { Spacious = true };
+
+    /// <summary>Every row is a card of its own.</summary>
+    public static TableStyle Cards { get; } = new() { Cards = true, Round = true };
+
+    /// <summary>Cards, every second one filled.</summary>
+    public static TableStyle CardsZebra { get; } = Cards with { Zebra = true };
+
+    /// <summary>A thick frame, header on a band and a strong line above the totals.</summary>
+    public static TableStyle Report { get; } = new() { Outer = LineKind.Heavy, Head = LineKind.Heavy, HeaderBand = true, ReportTotals = true };
+
+    /// <summary>A round frame with bands and a strong line above the totals.</summary>
+    public static TableStyle ReportRounded { get; } = Rounded with { ReportTotals = true, Zebra = true, HeaderBand = true };
+
+    /// <summary>A Markdown table, ready to paste into a document.</summary>
+    public static TableStyle Markdown { get; } = new() { Markdown = true, ColumnLines = true };
+
+    /// <summary>ASCII characters only, with lines between the columns.</summary>
+    public static TableStyle AsciiBox { get; } = Square with { Ascii = true };
+
+    /// <summary>ASCII characters only, without lines between the columns.</summary>
+    public static TableStyle AsciiCompact { get; } = new() { Outer = LineKind.Light, Ascii = true };
+
+    /// <summary>Every preset, in a stable order for galleries and tests.</summary>
     public static IReadOnlyList<TableStyle> All { get; } =
     [
-        Airy, Borderless, Markdown, Rounded, RoundedZebra, Heavy, HeavyBand, Double,
-        DoubleBand, AsciiBox, AsciiCompact, Zebra, RoundedLines, HeaderBand, AccentBar,
-        RoundedAccent, Compact, CompactRounded, Cards, CardsZebra, Report, ReportRounded, Spacious,
+        Airy, Rounded, RoundedZebra, RoundedLines, RoundedAccent, CompactRounded, Filled, Solid, Gradient, Neon,
+        Square, Grid, Heavy, HeavyBand, HeavyHead, HeavyEdge, Double, DoubleBand, DoubleHead, DoubleEdge,
+        Dashed, Dotted, Minimal, Lines, Book, HeaderBand, Zebra, AccentBar, Borderless, Compact, Spacious,
+        Cards, CardsZebra, Report, ReportRounded, Markdown, AsciiBox, AsciiCompact,
     ];
 }

@@ -1,9 +1,7 @@
 using System.Text;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// Shows one line of editable text in a fixed number of columns. When the text is longer, the

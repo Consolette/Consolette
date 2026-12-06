@@ -1,162 +1,122 @@
-using Consolette.Style;
+namespace Consolette;
 
-namespace Consolette.Progress;
-
-/// <summary>
-/// The visual language of a <see cref="Spinner"/>: frame set and emphasis.
-/// Immutable — make your own variant with a <c>with</c> expression.
-/// Colors left null come from the active theme, so presets work everywhere.
-/// </summary>
+/// <summary>The look of a <see cref="Spinner"/>.</summary>
 public sealed record SpinnerStyle
 {
-    /// <summary>Animation frames; null = the component default (braille dots).</summary>
-    public string[]? Frames { get; init; }
+    /// <summary>The pictures that follow each other.</summary>
+    public string[] Frames { get; init; } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-    /// <summary>Bold spinner glyph.</summary>
-    public bool Bold { get; init; }
+    /// <summary>How long every picture stays, in milliseconds.</summary>
+    public int Interval { get; init; } = 80;
 
-    /// <summary>Accent color for the spinner glyph (default), or the color of the text.</summary>
-    public bool Accent { get; init; } = true;
+    /// <summary>The color of the moving part. Default means the text color.</summary>
+    public Tone Tone { get; init; } = Tone.Accent;
 
-    /// <summary>Muted color for the label.</summary>
+    /// <summary>The moving part has the gradient of the theme.</summary>
+    public bool Gradient { get; init; }
+
+    /// <summary>A quiet text.</summary>
     public bool MutedLabel { get; init; }
 
-    /// <summary>Explicit glyph color; overrides <see cref="Accent"/>. Null = theme.</summary>
-    public UiColor? Color { get; init; }
-
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
 }
 
-/// <summary>
-/// Ready-made <see cref="SpinnerStyle"/> presets, each with its own frame set or
-/// emphasis so they render visibly differently. All work in every theme; the
-/// ASCII presets render identically on terminals without Unicode.
-/// </summary>
+/// <summary>Built-in looks for a <see cref="Spinner"/>.</summary>
 public static class SpinnerStyles
 {
-    internal static string[] DefaultFrames { get; } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-    /// <summary>A few dots go around. The default.</summary>
-    public static SpinnerStyle Default { get; } = new();
+    /// <summary>The default: a few dots go around.</summary>
+    public static SpinnerStyle Dots { get; } = new();
 
     /// <summary>A gap goes around in a block of dots.</summary>
-    public static SpinnerStyle Dots { get; } = new()
+    public static SpinnerStyle Gap { get; } = new() { Frames = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"] };
+
+    /// <summary>A ring of dots, two characters wide.</summary>
+    public static SpinnerStyle Ring { get; } = new() { Frames = ["⢎ ", "⠎⠁", "⠊⠑", "⠈⠱", " ⡱", "⢀⡰", "⢄⡠", "⢆⡀"] };
+
+    /// <summary>A wave runs through a row of bars.</summary>
+    public static SpinnerStyle Wave { get; } = new()
     {
-        Frames = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"],
+        Frames = [.. Enumerable.Range(0, 12).Select(f => string.Concat(Enumerable.Range(0, 6)
+            .Select(i => "▁▂▃▄▅▆▇█"[(int)Math.Round((Math.Sin((f - i) * Math.PI / 6) + 1) * 3.5)])))],
+        Gradient = true,
     };
 
-    /// <summary>Bold braille dots.</summary>
-    public static SpinnerStyle DotsBold { get; } = new()
+    /// <summary>A light goes from left to right and back.</summary>
+    public static SpinnerStyle Scanner { get; } = new()
     {
-        Frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
-        Bold = true,
+        Frames = [.. new[] { 0, 1, 2, 3, 4, 5, 4, 3, 2, 1 }.Select(at => string.Concat(Enumerable.Range(0, 6)
+            .Select(i => Math.Abs(i - at) switch { 0 => '█', 1 => '▓', 2 => '▒', _ => '░' })))],
     };
 
-    /// <summary>Classic line spinner (| / - \).</summary>
-    public static SpinnerStyle Line { get; } = new()
+    /// <summary>A small bar that fills again and again.</summary>
+    public static SpinnerStyle Bar { get; } = new()
     {
-        Frames = ["|", "/", "-", "\\"],
+        Frames = [.. Enumerable.Range(0, 9).Select(n => new string('▰', n % 9 > 4 ? 8 - n : n) + new string('▱', 4 - (n > 4 ? 8 - n : n)))],
+        Interval = 120, Gradient = true,
     };
+
+    /// <summary>Three dots, one after another.</summary>
+    public static SpinnerStyle Typing { get; } = new() { Frames = ["∙∙∙", "●∙∙", "∙●∙", "∙∙●"], Interval = 160 };
+
+    /// <summary>A row of arrows with a light in it.</summary>
+    public static SpinnerStyle Arrows { get; } = new() { Frames = ["▹▹▹▹▹", "▸▹▹▹▹", "▹▸▹▹▹", "▹▹▸▹▹", "▹▹▹▸▹", "▹▹▹▹▸"], Interval = 110 };
+
+    /// <summary>A ball jumps between two walls.</summary>
+    public static SpinnerStyle Ball { get; } = new()
+    {
+        Frames = ["(●     )", "( ●    )", "(  ●   )", "(   ●  )", "(    ● )", "(     ●)", "(    ● )", "(   ●  )", "(  ●   )", "( ●    )"],
+    };
+
+    /// <summary>A point that grows and shrinks.</summary>
+    public static SpinnerStyle Pulse { get; } = new() { Frames = ["·", "•", "●", "•"], Interval = 140 };
+
+    /// <summary>A star that opens and closes.</summary>
+    public static SpinnerStyle Star { get; } = new() { Frames = ["✶", "✸", "✹", "✺", "✹", "✷"], Interval = 100, Tone = Tone.Warning };
+
+    /// <summary>A half circle turns.</summary>
+    public static SpinnerStyle Circle { get; } = new() { Frames = ["◐", "◓", "◑", "◒"], Interval = 120 };
+
+    /// <summary>A quarter of a circle turns.</summary>
+    public static SpinnerStyle Quarter { get; } = new() { Frames = ["◷", "◶", "◵", "◴"], Interval = 120 };
+
+    /// <summary>An arc turns.</summary>
+    public static SpinnerStyle Arc { get; } = new() { Frames = ["◜", "◠", "◝", "◞", "◡", "◟"], Interval = 100 };
+
+    /// <summary>The corner of a triangle turns.</summary>
+    public static SpinnerStyle Triangle { get; } = new() { Frames = ["◢", "◣", "◤", "◥"], Interval = 100 };
+
+    /// <summary>A small square walks in a big one.</summary>
+    public static SpinnerStyle Square { get; } = new() { Frames = ["◰", "◳", "◲", "◱"], Interval = 140 };
+
+    /// <summary>A column that grows and shrinks.</summary>
+    public static SpinnerStyle Column { get; } = new() { Frames = ["▁", "▃", "▄", "▅", "▆", "▇", "▆", "▅", "▄", "▃"], Interval = 100 };
+
+    /// <summary>An arrow turns.</summary>
+    public static SpinnerStyle Compass { get; } = new() { Frames = ["←", "↖", "↑", "↗", "→", "↘", "↓", "↙"], Interval = 100 };
+
+    /// <summary>The moon.</summary>
+    public static SpinnerStyle Moon { get; } = new() { Frames = ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"], Interval = 110 };
+
+    /// <summary>The earth turns.</summary>
+    public static SpinnerStyle Earth { get; } = new() { Frames = ["🌍", "🌎", "🌏"], Interval = 180 };
+
+    /// <summary>A clock.</summary>
+    public static SpinnerStyle Clock { get; } = new()
+    {
+        Frames = ["🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚"], Interval = 100,
+    };
+
+    /// <summary>The old classic: a line turns. ASCII characters only.</summary>
+    public static SpinnerStyle Line { get; } = new() { Frames = ["|", "/", "-", "\\"], Interval = 120, Ascii = true };
 
     /// <summary>A sign goes from left to right and back. ASCII characters only.</summary>
-    public static SpinnerStyle Ascii { get; } = new()
-    {
-        Frames = ["[=   ]", "[ =  ]", "[  = ]", "[   =]", "[  = ]", "[ =  ]"],
-    };
+    public static SpinnerStyle Ascii { get; } = new() { Frames = ["[=   ]", "[ =  ]", "[  = ]", "[   =]", "[  = ]", "[ =  ]"], Interval = 120, Ascii = true };
 
-    /// <summary>Arrow cycle.</summary>
-    public static SpinnerStyle Arrow { get; } = new()
-    {
-        Frames = ["←", "↖", "↑", "↗", "→", "↘", "↓", "↙"],
-    };
-
-    /// <summary>Circle cycle.</summary>
-    public static SpinnerStyle Circle { get; } = new()
-    {
-        Frames = ["◐", "◓", "◑", "◒"],
-    };
-
-    /// <summary>Pinwheel cycle.</summary>
-    public static SpinnerStyle Pinwheel { get; } = new()
-    {
-        Frames = ["▹▹▹▹▹", "▸▹▹▹▹", "▹▸▹▹▹", "▹▹▸▹▹", "▹▹▹▸▹", "▹▹▹▹▸"],
-    };
-
-    /// <summary>Dot cycle (◐◓◑◒ style, filled).</summary>
-    public static SpinnerStyle Dot { get; } = new()
-    {
-        Frames = ["●", "●", "●", "○"],
-    };
-
-    /// <summary>Block cycle.</summary>
-    public static SpinnerStyle Block { get; } = new()
-    {
-        Frames = ["▉", "▊", "▋", "▌", "▍", "▎", "▏", "▎", "▍", "▌", "▋", "▊", "▉"],
-    };
-
-    /// <summary>Moon cycle.</summary>
-    public static SpinnerStyle Moon { get; } = new()
-    {
-        Frames = ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"],
-    };
-
-    /// <summary>Bouncing ball.</summary>
-    public static SpinnerStyle Bounce { get; } = new()
-    {
-        Frames = ["⚪", "⚪", "⚪", "🔴", "⚪", "⚪", "⚪", "🔴"],
-    };
-
-    /// <summary>Triangle cycle.</summary>
-    public static SpinnerStyle Triangle { get; } = new()
-    {
-        Frames = ["◢", "◣", "◤", "◥"],
-    };
-
-    /// <summary>Square cycle.</summary>
-    public static SpinnerStyle Square { get; } = new()
-    {
-        Frames = ["◰", "◳", "◲", "◱"],
-    };
-
-    /// <summary>Quarter circle cycle.</summary>
-    public static SpinnerStyle Quarter { get; } = new()
-    {
-        Frames = ["◷", "◶", "◵", "◴"],
-    };
-
-    /// <summary>Star cycle.</summary>
-    public static SpinnerStyle Star { get; } = new()
-    {
-        Frames = ["✶", "✸", "✹", "✺", "✹", "✷"],
-    };
-
-    /// <summary>Ice cycle.</summary>
-    public static SpinnerStyle Ice { get; } = new()
-    {
-        Frames = ["🌌", "🌃", "🌆", "🌇", "🌆", "🌃", "🌌"],
-    };
-
-    /// <summary>Weather cycle.</summary>
-    public static SpinnerStyle Weather { get; } = new()
-    {
-        Frames = ["☀", "☀", "☁", "☁", "⛅", "☁", "☂", "⛈"],
-    };
-
-    /// <summary>Blinking box.</summary>
-    public static SpinnerStyle Blink { get; } = new()
-    {
-        Frames = ["▰", "▰", "▰", "▱", "▱", "▱"],
-    };
-
-    /// <summary>Two-frame simple (plain terminals).</summary>
-    public static SpinnerStyle Simple { get; } = new()
-    {
-        Frames = ["◡", "◠"],
-    };
-
-    /// <summary>Every preset, in a stable order for cycling and docs.</summary>
+    /// <summary>Every preset, in a stable order for galleries and tests.</summary>
     public static IReadOnlyList<SpinnerStyle> All { get; } =
     [
-        Default, Dots, DotsBold, Line, Ascii, Arrow, Circle, Pinwheel, Dot, Block, Moon,
-        Bounce, Triangle, Square, Quarter, Star, Ice, Weather, Blink, Simple,
+        Dots, Gap, Ring, Wave, Scanner, Bar, Typing, Arrows, Ball, Pulse, Star, Circle, Quarter, Arc, Triangle, Square,
+        Column, Compass, Moon, Earth, Clock, Line, Ascii,
     ];
 }

@@ -1,7 +1,5 @@
 using System.Text;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -28,8 +26,8 @@ public sealed class UiFacadeTests
         // UI.Table prints to the console; we verify the underlying table is built
         // correctly by checking the render path produces the expected row count.
         var table = new Table("Name", "Qty");
-        table.AddRow("apple", "3");
-        table.AddRow("pear", "7");
+        table.Row("apple", "3");
+        table.Row("pear", "7");
 
         var buffer = ScreenBuffer.Create(80, 10);
         int used = table.Render(buffer);

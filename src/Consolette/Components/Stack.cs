@@ -1,17 +1,16 @@
-using Consolette.Theming;
 
 namespace Consolette;
 
 /// <summary>Puts components below each other. With it a whole screen is one component.</summary>
 public sealed class Stack : UiBlock<Stack>
 {
-    private readonly List<IUiComponent> _items = [];
+    private readonly List<UiComponent> _items = [];
     private int _gap;
 
-    public Stack(params IUiComponent[] items) => _items.AddRange(items);
+    public Stack(params UiComponent[] items) => _items.AddRange(items);
 
     /// <summary>Adds a component below the others.</summary>
-    public Stack Add(IUiComponent item)
+    public Stack Add(UiComponent item)
     {
         ArgumentNullException.ThrowIfNull(item);
         _items.Add(item);
@@ -31,9 +30,9 @@ public sealed class Stack : UiBlock<Stack>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         var rows = new List<Row>();
-        foreach (IUiComponent item in _items)
+        foreach (UiComponent item in _items)
         {
-            List<Row> own = Rows.From(item, width);
+            List<Row> own = item.RowsFor(width);
             if (own.Count == 0) continue;
             for (int i = 0; i < _gap && rows.Count > 0; i++) rows.Add([]);
             rows.AddRange(own);

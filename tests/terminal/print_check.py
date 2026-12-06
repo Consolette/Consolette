@@ -13,7 +13,7 @@ sys.argv = [sys.argv[0], "samples/Consolette.Showcase/bin/Release/net10.0/Consol
 import resize_check as rc
 
 PROGRAM = r'''
-using Consolette; using Consolette.Layout; using Consolette.Rendering; using Consolette.Style;
+using Consolette; using Consolette.Rendering;
 var items = Enumerable.Range(1, 20).Select(i => new Item($"bar{i:00}", i)).ToList();
 BarChart Chart(int n) { var c = new BarChart(); foreach (var x in items.Take(n)) c.Add(x.Name, x.V); return c; }
 StyledLine Line() => UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms");
@@ -25,9 +25,9 @@ switch (args[0])
     case "line": Line().Print(); break;
     case "printline": UI.Print(Line()); break;
     case "chart": UI.Print(Chart(20)); break;
-    case "panetext": UI.Print(new Pane { Title = "Info" }.WithContent(text)); break;
-    case "panelines": UI.Print(new Pane { Title = "Info" }.WithContent("one\ntwo")); break;
-    case "panechart": UI.Print(new Pane { Title = "Info" }.WithContent(Chart(3))); break;
+    case "panetext": UI.Print(new Pane().Title("Info").Add(text)); break;
+    case "panelines": UI.Print(new Pane().Title("Info").Add("one\ntwo")); break;
+    case "panechart": UI.Print(new Pane().Title("Info").Add(Chart(3))); break;
     case "confirm": Console.WriteLine("answer " + UI.Confirm("Deploy version 2.4.1 of the billing service now?")); break;
     case "measure": Console.WriteLine(Chart(6).Measure(100).Height); break;
     case "grow":
@@ -58,11 +58,11 @@ switch (args[0])
     case "lineindent": UI.Line("  - ").Accent("build").Print(); break;
     case "linebreak": UI.Line("one\ntwo ").Accent("three").Print(); break;
     case "lineempty": UI.Line("").Print(); break;
-    case "panelongword": UI.Print(new Pane { Title = "Link" }.WithContent("See " + address + " for details")); break;
-    case "paneindent": UI.Print(new Pane { Title = "Steps" }.WithContent("Steps:\n  - build\n  - test")); break;
-    case "panetitle": UI.Print(new Pane { Title = "A rather long title for a small pane" }.WithContent("x")); break;
+    case "panelongword": UI.Print(new Pane().Title("Link").Add("See " + address + " for details")); break;
+    case "paneindent": UI.Print(new Pane().Title("Steps").Add("Steps:\n  - build\n  - test").Expand()); break;
+    case "panetitle": UI.Print(new Pane().Title("A rather long title for a small pane").Add("x")); break;
     case "confirmlong": Console.WriteLine("answer " + UI.Confirm("Open " + address + " now?")); break;
-    case "live": UI.Live(live => { for (int i = 0; i < 4; i++) { live.Show(new Pane { Title = "Job" }.WithContent($"step {i}")); Thread.Sleep(50); } }); break;
+    case "live": UI.Live(live => { for (int i = 0; i < 4; i++) { live.Show(new Pane().Title("Job").Add($"step {i}")); Thread.Sleep(50); } }); break;
     case "livehigh": UI.Live(live => { foreach (string word in new[] { "old", "new" }) live.Show(new Stack(Enumerable.Range(0, 40).Select(i => UI.Line($"{word} {i}")).ToArray())); }); break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }

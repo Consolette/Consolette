@@ -1,107 +1,70 @@
-using Consolette.Style;
-using Consolette.Theming;
+namespace Consolette;
 
-using Consolette.Rendering;
-
-namespace Consolette.Progress;
-
-/// <summary>
-/// The visual language of a <see cref="StatusIndicator"/>: glyph set and emphasis.
-/// Immutable — make your own variant with a <c>with</c> expression, e.g.
-/// <c>StatusStyles.Circle with { Success = "✔" }</c>. All glyphs fall back to ASCII
-/// in the <see cref="StatusStyles.Ascii"/> preset.
-/// </summary>
+/// <summary>The look of a <see cref="StatusIndicator"/>: its signs and what is colored.</summary>
 public sealed record StatusStyle
 {
-    /// <summary>Glyph for <see cref="StatusLevel.Info"/>.</summary>
+    /// <summary>The sign for a hint.</summary>
     public string Info { get; init; } = "●";
 
-    /// <summary>Glyph for <see cref="StatusLevel.Success"/>.</summary>
+    /// <summary>The sign for something that went well.</summary>
     public string Success { get; init; } = "●";
 
-    /// <summary>Glyph for <see cref="StatusLevel.Warning"/>.</summary>
+    /// <summary>The sign for something that needs attention.</summary>
     public string Warning { get; init; } = "●";
 
-    /// <summary>Glyph for <see cref="StatusLevel.Error"/>.</summary>
+    /// <summary>The sign for something that went wrong.</summary>
     public string Error { get; init; } = "●";
 
-    /// <summary>Bold glyph.</summary>
+    /// <summary>The sign stands on a filled background.</summary>
+    public bool Filled { get; init; }
+
+    /// <summary>The message has the color of the sign.</summary>
+    public bool ColorMessage { get; init; }
+
+    /// <summary>Bold sign and message.</summary>
     public bool Bold { get; init; }
 
-    /// <summary>Bold message text too (default: normal).</summary>
-    public bool BoldMessage { get; init; }
+    /// <summary>The sign stands in front of every row of a long message.</summary>
+    public bool Bar { get; init; }
 
-    /// <summary>Force the glyph set to render identically on any terminal (ASCII preset).</summary>
+    /// <summary>Only ASCII characters.</summary>
     public bool Ascii { get; init; }
-
-    /// <summary>The built-in default, for <c>with</c>-based customization.</summary>
-    internal static StatusStyle Default { get; } = new();
 }
 
-/// <summary>Ready-made <see cref="StatusStyle"/> presets. All work in every theme and have ASCII fallbacks.</summary>
+/// <summary>Built-in looks for a <see cref="StatusIndicator"/>.</summary>
 public static class StatusStyles
 {
-    /// <summary>The default look: filled circles for every level.</summary>
-    public static StatusStyle Default { get; } = new();
+    /// <summary>The default: a colored dot.</summary>
+    public static StatusStyle Dots { get; } = new();
 
-    /// <summary>Level letters (i, ✓, !, ✗): compact and unambiguous.</summary>
-    public static StatusStyle Letters { get; } = new() { Info = "i", Success = "✓", Warning = "!", Error = "✗" };
-
-    /// <summary>Check, cross, bang, info: classic status marks.</summary>
+    /// <summary>Check mark, cross, warning sign and "i".</summary>
     public static StatusStyle Marks { get; } = new() { Info = "ℹ", Success = "✔", Warning = "⚠", Error = "✖" };
 
-    /// <summary>Bold filled circles.</summary>
-    public static StatusStyle Bold { get; } = new() { Bold = true };
+    /// <summary>A word on a filled background.</summary>
+    public static StatusStyle Pills { get; } = new() { Info = " INFO ", Success = "  OK  ", Warning = " WARN ", Error = " FAIL ", Filled = true };
 
-    /// <summary>Open circles: a light, airy look.</summary>
-    public static StatusStyle Circle { get; } = new() { Info = "○", Success = "○", Warning = "○", Error = "○" };
+    /// <summary>A check mark or cross on a small filled square.</summary>
+    public static StatusStyle Tiles { get; } = new() { Info = " i ", Success = " ✓ ", Warning = " ! ", Error = " ✗ ", Filled = true };
 
-    /// <summary>ASCII fallback: letters only, renders identically everywhere.</summary>
-    public static StatusStyle Ascii { get; } = new() { Info = "i", Success = "v", Warning = "!", Error = "x", Ascii = true };
+    /// <summary>A colored bar in front of the whole message.</summary>
+    public static StatusStyle Bar { get; } = new() { Info = "▌", Success = "▌", Warning = "▌", Error = "▌", Bar = true };
 
-    /// <summary>Every preset, in a stable order for cycling and docs.</summary>
+    /// <summary>Simple letters.</summary>
+    public static StatusStyle Letters { get; } = new() { Info = "i", Success = "✓", Warning = "!", Error = "✗" };
+
+    /// <summary>Geometric signs: every level has its own form.</summary>
+    public static StatusStyle Shapes { get; } = new() { Info = "◆", Success = "●", Warning = "▲", Error = "■" };
+
+    /// <summary>Hollow signs, light and quiet.</summary>
+    public static StatusStyle Hollow { get; } = new() { Info = "◇", Success = "○", Warning = "△", Error = "□" };
+
+    /// <summary>The whole message is bold and colored.</summary>
+    public static StatusStyle Loud { get; } = new() { Info = "»", Success = "»", Warning = "»", Error = "»", ColorMessage = true, Bold = true };
+
+    /// <summary>ASCII characters only, like the start of a Linux computer.</summary>
+    public static StatusStyle Ascii { get; } = new() { Info = "[info]", Success = "[ ok ]", Warning = "[warn]", Error = "[fail]", Ascii = true };
+
+    /// <summary>Every preset, in a stable order for galleries and tests.</summary>
     public static IReadOnlyList<StatusStyle> All { get; } =
-    [
-        Default, Letters, Marks, Bold, Circle, Ascii,
-    ];
-}
-
-/// <summary>Extension methods for style-aware status indicators.</summary>
-public static class StatusIndicatorStyleExtensions
-{
-    /// <summary>Applies a <see cref="StatusStyle"/> preset (glyph set and emphasis).</summary>
-    public static StatusIndicator Style(this StatusIndicator status, StatusStyle style)
-    {
-        ArgumentNullException.ThrowIfNull(status);
-        ArgumentNullException.ThrowIfNull(style);
-        return status.WithStyle(style);
-    }
-
-    /// <summary>Applies a <see cref="StatusStyle"/> preset (glyph set and emphasis).</summary>
-    public static BarChart WithStyle(this BarChart chart, BarChartStyle style)
-        => chart.WithStyle(style);
-
-    /// <summary>Applies a <see cref="ShareChartStyle"/> preset.</summary>
-    public static ShareChart WithStyle(this ShareChart chart, ShareChartStyle style)
-        => chart.WithStyle(style);
-
-    /// <summary>Fluent builder entry point: returns this so calls can be chained.</summary>
-    public static StatusIndicator Align(this StatusIndicator status, TextAlignment alignment) => status;
-
-    /// <summary>Renders the indicator at the current cursor position (plain-text safe).</summary>
-    public static void Print(this StatusIndicator status) => UI.Print(status);
-}
-/// <summary>Fluent helpers for status indicators: preset styling and one-shot printing.</summary>
-public static class StatusIndicatorExtensions
-{
-    /// <summary>Prints a status line with the given message (plain-text safe).</summary>
-    public static void Print(this StatusIndicator indicator, string message)
-    {
-        ArgumentNullException.ThrowIfNull(indicator);
-        indicator.WithMessage(message);
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
-        indicator.Render(buffer, 0, 0, buffer.Width);
-        UI.PrintTreeRows(buffer, 1);
-    }
+        [Dots, Marks, Pills, Tiles, Bar, Letters, Shapes, Hollow, Loud, Ascii];
 }

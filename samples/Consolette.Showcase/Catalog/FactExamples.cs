@@ -1,5 +1,3 @@
-using Consolette.Layout;
-using Consolette.Progress;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -9,77 +7,29 @@ public static class ColumnsExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Columns", Name = "Table and tree",
-            Description = "Any two components side by side.",
-            Build = _ => new Columns(
-                Table.From(servers.Take(3).Select(s => new { s.Name, s.Region })).Build(),
-                Tree.From(project, f => f.Name, f => f.Children)),
-            Code = """
-                new Columns(
-                    Table.From(servers.Take(3).Select(s => new { s.Name, s.Region })).Build(),
-                    Tree.From(project, f => f.Name, f => f.Children))
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Columns", Name = "Text",
-            Description = "Text breaks inside its column.",
-            Build = _ => new Columns()
+        Example.Of("Columns", "Table and tree", "Any two components side by side.",
+            () => new Columns(
+                Table.From(servers.Take(3).Select(s => new { s.Name, s.Region })),
+                Tree.From(project, f => f.Name, f => f.Children))),
+        Example.Of("Columns", "Text", "Text breaks inside its column.",
+            () => new Columns()
                 .Add("Consolette measures every part and gives each one the width it needs.")
-                .Add("When the window is too narrow, the last parts move below the first ones."),
-            Code = """
-                new Columns()
-                    .Add("Consolette measures every part and gives each one the width it needs.")
-                    .Add("When the window is too narrow, the last parts move below the first ones.")
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Columns", Name = "Below each other",
-            Description = "Stack is the same for rows, with a gap when you want one.",
-            Build = _ => new Columns(
+                .Add("When the window is too narrow, the last parts move below the first ones.")),
+        Example.Of("Columns", "Below each other", "Stack is the same for rows, with a gap when you want one.",
+            () => new Columns(
                 new Stack(UI.Line().Accent("London"), UI.Line("api-1"), UI.Line("api-2")),
-                new Stack(UI.Line().Accent("Durham"), UI.Line("worker-1"), UI.Line("worker-2"))).Gap(6),
-            Code = """
-                new Columns(
-                    new Stack(UI.Line().Accent("London"), UI.Line("api-1"), UI.Line("api-2")),
-                    new Stack(UI.Line().Accent("Durham"), UI.Line("worker-1"), UI.Line("worker-2")))
-                    .Gap(6)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Columns", Name = "Chart beside numbers",
-            Description = "The chart gets the room that is left.",
-            Build = _ => new Columns(
-                new KeyValueList().Add("Servers", servers.Length).Add("Online", servers.Count(s => s.Online)).Add("Average", servers.Average(s => s.Cpu)),
-                BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu).Build()).Style(ColumnsStyles.Divided),
-            Code = """
-                new Columns(
-                    new KeyValueList()
-                        .Add("Servers", servers.Length)
-                        .Add("Online", servers.Count(s => s.Online))
-                        .Add("Average", servers.Average(s => s.Cpu)),
-                    BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu).Build())
-                    .Style(ColumnsStyles.Divided)
-                    .Print();
-                """,
-        },
+                new Stack(UI.Line().Accent("Durham"), UI.Line("worker-1"), UI.Line("worker-2")))
+                .Gap(6)),
+        Example.Of("Columns", "Chart beside numbers", "The chart gets the room that is left.",
+            () => new Columns(
+                new KeyValueList()
+                    .Add("Servers", servers.Length)
+                    .Add("Online", servers.Count(s => s.Online))
+                    .Add("Average", servers.Average(s => s.Cpu)),
+                BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu))
+                .Style(ColumnsStyles.Divided)),
         .. Presets.Examples<ColumnsStyle>("Columns", typeof(ColumnsStyles),
-            style => new Columns().Add("Build\n12 projects").Add("Tests\n334 passed").Add("Package\n1.2 MB").Style(style),
-            """
-            new Columns()
-                .Add("Build\n12 projects")
-                .Add("Tests\n334 passed")
-                .Add("Package\n1.2 MB")
-                .Style(STYLE)
-                .Print();
-            """),
+            style => new Columns().Add("Build\n12 projects").Add("Tests\n334 passed").Add("Package\n1.2 MB").Style(style)),
     ];
 }
 
@@ -88,165 +38,77 @@ public static class KeyValueListExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "KeyValueList", Name = "From an object",
-            Description = "One line for every property.",
-            Build = _ => KeyValueList.From(servers[0]),
-            Code = "KeyValueList.From(servers[0]).Print();",
-        },
-        new()
-        {
-            Component = "KeyValueList", Name = "Line by line",
-            Description = "With a color where it helps.",
-            Build = _ => new KeyValueList().Title("shop.example.com").Add("Certificate", "ends in 5 days", Tone.Warning).Add("Uptime", "99.98%", Tone.Success).Add("Requests", 1204380),
-            Code = """
-                new KeyValueList()
-                    .Title("shop.example.com")
-                    .Add("Certificate", "ends in 5 days", Tone.Warning)
-                    .Add("Uptime", "99.98%", Tone.Success)
-                    .Add("Requests", 1204380)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "KeyValueList", Name = "From a dictionary",
-            Description = "One line for every entry.",
-            Build = _ => KeyValueList.From(new Dictionary<string, int> { ["London"] = 2, ["Durham"] = 2, ["Leeds"] = 1 }).Style(KeyValueListStyles.Colon),
-            Code = """
+        Example.Of("KeyValueList", "From an object", "One line for every property.",
+            () => KeyValueList.From(servers[0])),
+        Example.Of("KeyValueList", "Line by line", "With a color where it helps.",
+            () => new KeyValueList()
+                .Title("shop.example.com")
+                .Add("Certificate", "ends in 5 days", Tone.Warning)
+                .Add("Uptime", "99.98%", Tone.Success)
+                .Add("Requests", 1204380)),
+        Example.Of("KeyValueList", "From a dictionary", "One line for every entry.",
+            () => KeyValueList.From(new Dictionary<string, int> { ["London"] = 2, ["Durham"] = 2, ["Leeds"] = 1 }).Style(KeyValueListStyles.Colon),
+            code: """
                 var regions = new Dictionary<string, int> { ["London"] = 2, ["Durham"] = 2, ["Leeds"] = 1 };
                 KeyValueList.From(regions).Style(KeyValueListStyles.Colon).Print();
-                """,
-        },
-        new()
-        {
-            Component = "KeyValueList", Name = "Long values",
-            Description = "A long value breaks in its own column. In a narrow window it moves below its name.",
-            Build = _ => new KeyValueList()
+                """),
+        Example.Of("KeyValueList", "Long values", "A long value breaks in its own column. In a narrow window it moves below its name.",
+            () => new KeyValueList()
                 .Add("Name", "billing")
                 .Add("Description", "Writes the invoices at the end of the month and sends them to the customers by e-mail.")
-                .Style(KeyValueListStyles.Right),
-            Code = """
-                new KeyValueList()
-                    .Add("Name", "billing")
-                    .Add("Description", "Writes the invoices at the end of the month and sends them to the customers by e-mail.")
-                    .Style(KeyValueListStyles.Right)
-                    .Print();
-                """,
-        },
+                .Style(KeyValueListStyles.Right)),
         .. Presets.Examples<KeyValueListStyle>("KeyValueList", typeof(KeyValueListStyles),
-            style => KeyValueList.From(servers[0]).Title("Server").Style(style),
-            """KeyValueList.From(servers[0]).Title("Server").Style(STYLE).Print();"""),
+            style => KeyValueList.From(servers[0]).Title("Server").Style(style)),
     ];
 }
 
 /// <summary>One important number.</summary>
 public static class StatCardExamples
 {
-    private static readonly double[] Week = [820, 932, 901, 934, 1290, 1330, 1420];
-
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "StatCard", Name = "A number",
-            Description = "Thousands get a separator by themselves.",
-            Build = _ => new StatCard("Requests today", 1204380),
-            Code = """new StatCard("Requests today", 1204380).Print();""",
-        },
-        new()
-        {
-            Component = "StatCard", Name = "Change and trend",
-            Description = "Up is green, the bars show the last values.",
-            Build = _ => new StatCard("Orders", 1420).Change(6.8).Trend(Week).Note("last 7 days"),
-            Code = """
+        Example.Of("StatCard", "A number", "Thousands get a separator by themselves.",
+            () => new StatCard("Requests today", 1204380)),
+        Example.Of("StatCard", "Change and trend", "Up is green, the bars show the last values.",
+            () => new StatCard("Orders", 1420).Change(6.8).Trend(820, 932, 901, 934, 1290, 1330, 1420).Note("last 7 days"),
+            code: """
                 new StatCard("Orders", 1420)
                     .Change(6.8)
                     .Trend(820, 932, 901, 934, 1290, 1330, 1420)
                     .Note("last 7 days")
                     .Print();
-                """,
-        },
-        new()
-        {
-            Component = "StatCard", Name = "Down is good",
-            Description = "Fewer errors are better, so down is green.",
-            Build = _ => new StatCard("Errors", 3).Change(-40, downIsGood: true),
-            Code = """new StatCard("Errors", 3).Change(-40, downIsGood: true).Print();""",
-        },
-        new()
-        {
-            Component = "StatCard", Name = "A row of cards",
-            Description = "Columns puts them side by side, below each other when the window is narrow.",
-            Build = _ => new Columns(
+                """),
+        Example.Of("StatCard", "Down is good", "Fewer errors are better, so down is green.",
+            () => new StatCard("Errors", 3).Change(-40, downIsGood: true)),
+        Example.Of("StatCard", "A row of cards", "Columns puts them side by side, below each other when the window is narrow.",
+            () => new Columns(
                 new StatCard("Orders", 1420).Change(6.8),
                 new StatCard("Revenue", "€ 18,204").Change(-2.1),
-                new StatCard("Errors", 3).Change(-40, downIsGood: true)).Gap(1),
-            Code = """
-                new Columns(
-                    new StatCard("Orders", 1420).Change(6.8),
-                    new StatCard("Revenue", "€ 18,204").Change(-2.1),
-                    new StatCard("Errors", 3).Change(-40, downIsGood: true))
-                    .Gap(1)
-                    .Print();
-                """,
-        },
+                new StatCard("Errors", 3).Change(-40, downIsGood: true))
+                .Gap(1)),
         .. Presets.Examples<StatCardStyle>("StatCard", typeof(StatCardStyles),
-            style => new StatCard("Orders", 1420).Change(6.8).Trend(Week).Style(style),
-            """
-            new StatCard("Orders", 1420)
-                .Change(6.8)
-                .Trend(820, 932, 901, 934, 1290, 1330, 1420)
-                .Style(STYLE)
-                .Print();
-            """),
+            style => new StatCard("Orders", 1420).Change(6.8).Trend(820, 932, 901, 934, 1290, 1330, 1420).Style(style)),
     ];
 }
 
 /// <summary>Very small charts.</summary>
 public static class SparklineExamples
 {
-    private static readonly double[] Load = [12, 18, 25, 41, 38, 52, 70, 93, 88, 61, 45, 47, 40, 28, 19, 22];
-
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Sparkline", Name = "Values",
-            Description = "Only the numbers, the scale comes from them.",
-            Build = _ => new Sparkline(3, 5, 9, 6, 7, 12, 8, 4),
-            Code = "new Sparkline(3, 5, 9, 6, 7, 12, 8, 4).Print();",
-        },
-        new()
-        {
-            Component = "Sparkline", Name = "With numbers",
-            Description = "A name on the left, the last, lowest and highest value on the right.",
-            Build = _ => new Sparkline(Load).Label("CPU").ShowNumbers(),
-            Code = """
+        Example.Of("Sparkline", "Values", "Only the numbers, the scale comes from them.",
+            () => new Sparkline(3, 5, 9, 6, 7, 12, 8, 4)),
+        Example.Of("Sparkline", "With numbers", "A name on the left, the last, lowest and highest value on the right.",
+            () => new Sparkline(load).Label("CPU").ShowNumbers(),
+            code: """
                 double[] load = [12, 18, 25, 41, 38, 52, 70, 93, 88, 61, 45, 47, 40, 28, 19, 22];
                 new Sparkline(load).Label("CPU").ShowNumbers().Print();
-                """,
-        },
-        new()
-        {
-            Component = "Sparkline", Name = "From objects",
-            Description = "Say which property is the value.",
-            Build = _ => Sparkline.From(servers, s => s.Cpu).Label("CPU of all servers"),
-            Code = """Sparkline.From(servers, s => s.Cpu).Label("CPU of all servers").Print();""",
-        },
-        new()
-        {
-            Component = "Sparkline", Name = "Many values",
-            Description = "500 values in one line: every column shows an average.",
-            Build = _ => new Sparkline(Enumerable.Range(0, 500).Select(i => Math.Sin(i / 25.0) * i)),
-            Code = "new Sparkline(Enumerable.Range(0, 500).Select(i => Math.Sin(i / 25.0) * i)).Print();",
-        },
+                """),
+        Example.Of("Sparkline", "From objects", "Say which property is the value.",
+            () => Sparkline.From(servers, s => s.Cpu).Label("CPU of all servers")),
+        Example.Of("Sparkline", "Many values", "500 values in one line: every column shows an average.",
+            () => new Sparkline(Enumerable.Range(0, 500).Select(i => Math.Sin(i / 25.0) * i))),
         .. Presets.Examples<SparklineStyle>("Sparkline", typeof(SparklineStyles),
-            style => new Sparkline(Load).Label("Load").Style(style),
-            """
-            double[] load = [12, 18, 25, 41, 38, 52, 70, 93, 88, 61, 45, 47, 40, 28, 19, 22];
-            new Sparkline(load).Label("Load").Style(STYLE).Print();
-            """),
+            style => new Sparkline(load).Label("Load").Style(style)),
     ];
 }

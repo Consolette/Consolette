@@ -1,10 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A multi-select list with checkbox toggles and keyboard navigation.
@@ -203,7 +199,7 @@ public sealed class MultiSelect<T> : IFormInput where T : notnull
 
         Blur();
         Draw(region);
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return SelectedItems;
     }
 

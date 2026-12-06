@@ -1,8 +1,6 @@
 using System.Text;
 using Consolette;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette.Tests;
 
@@ -65,7 +63,7 @@ public class BarChartTests
     public void Custom_glyph_used_for_bars()
     {
         var chart = new BarChart();
-        chart = chart.WithGlyph('▓');
+        chart = chart.Glyph('▓');
         chart.Add("Test", 10.0);
 
         var buffer = ScreenBuffer.Create(80, 24);

@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Text;
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -58,15 +57,15 @@ public sealed class TestTerminal
     {
         if ((uint)row >= (uint)_height) throw new ArgumentOutOfRangeException(nameof(row));
         var sb = new StringBuilder();
-        int lastNonBlank = -1;
+        int lastNonBlank = 0;
         for (int col = 0; col < _width; col++)
         {
             var cell = _screen.ReadCell(col, row);
-            sb.Append(cell.Rune.Value == 0 ? ' ' : (char)cell.Rune.Value);
-            if (cell.Rune.Value != 0 && cell.Rune.Value != ' ') lastNonBlank = col;
+            sb.Append(cell.Text);
+            if (cell.Rune.Value != 0 && cell.Rune.Value != ' ') lastNonBlank = sb.Length;
         }
 
-        return sb.ToString(0, lastNonBlank + 1);
+        return sb.ToString(0, lastNonBlank);
     }
 
     /// <summary>Returns all rows as text (trailing blanks trimmed per row).</summary>
@@ -146,6 +145,14 @@ public sealed class TestTerminal
                     break; // truncated sequence
                 }
 
+                if (i + 1 < data.Length && data[i + 1] == (byte)']')
+                {
+                    // A command with a text, for example a link: it ends with BEL or ESC \.
+                    while (i < data.Length && data[i] != 7 && !(data[i] == 0x1b && i + 1 < data.Length && data[i + 1] == (byte)'\\')) i++;
+                    i += i < data.Length && data[i] == 7 ? 1 : 2;
+                    continue;
+                }
+
                 i += 2; // other two-character escapes: skip
                 continue;
             }
@@ -184,11 +191,18 @@ public sealed class TestTerminal
                 continue;
             }
 
-            // Decode one UTF-8 rune and place it.
-            OperationStatus status = Rune.DecodeFromUtf8(data[i..], out Rune rune, out int consumed);
-            if (status != OperationStatus.Done || consumed <= 0) { i++; continue; }
-            Place(rune);
-            i += consumed;
+            // Everything up to the next control character is text.
+            int length = data[i..].IndexOfAnyInRange((byte)0, (byte)0x1f);
+            if (length < 0) length = data.Length - i;
+            string text = Encoding.UTF8.GetString(data.Slice(i, length));
+            for (int at = 0; at < text.Length;)
+            {
+                int used = CharacterWidth.NextCluster(text.AsSpan(at), out int columns);
+                Place(text.Substring(at, used), columns);
+                at += used;
+            }
+
+            i += Math.Max(1, length); // other control characters show nothing
         }
     }
 
@@ -279,13 +293,13 @@ public sealed class TestTerminal
         }
     }
 
-    private void Place(Rune rune)
+    private void Place(string character, int columns)
     {
-        if (_cursorRow >= _height) return;
-        _screen.WriteCell(_cursorCol, _cursorRow, rune, _activeStyle);
+        if (_cursorRow >= _height || columns == 0) return;
+        _screen.WriteText(_cursorCol, _cursorRow, character, _activeStyle);
         if (!_activeStyle.IsEmpty)
             _styleEvents.Add(new StyleEvent(_cursorRow, _cursorCol, _activeStyle));
-        _cursorCol++;
+        _cursorCol += columns;
         if (_cursorCol >= _width)
         {
             _cursorCol = 0;

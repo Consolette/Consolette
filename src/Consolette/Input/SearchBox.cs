@@ -1,11 +1,6 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-using Consolette.Layout;
-
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A search box with filtering and result highlighting.
@@ -206,7 +201,7 @@ public sealed class SearchBox<T> : IFormInput where T : notnull
 
         Blur();
         Draw(region);
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return _selectedIndex >= 0 && _selectedIndex < _filteredItems.Count
             ? _filteredItems[_selectedIndex]
             : default;

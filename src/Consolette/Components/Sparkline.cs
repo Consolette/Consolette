@@ -1,5 +1,3 @@
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -51,17 +49,17 @@ public sealed class Sparkline : UiBlock<Sparkline>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         double[] real = [.. _values.Where(double.IsFinite)];
-        string left = _label.Length == 0 ? "" : Rows.Shorten(_label, Math.Max(1, width / 2)) + " ";
-        if (real.Length == 0) return [Rows.Of(left, theme.TextStyle).Put(Rows.NoData(theme)[0])];
+        string left = _label.Length == 0 ? "" : RowKit.Shorten(_label, Math.Max(1, width / 2)) + " ";
+        if (real.Length == 0) return [RowKit.Of(left, theme.TextStyle).Put(RowKit.NoData(theme)[0])];
 
-        string right = _numbers ? $" {Rows.Number(real[^1])} ({Rows.Number(real.Min())} to {Rows.Number(real.Max())})" : "";
-        int label = Rows.Of(left, default).Columns();
+        string right = _numbers ? $" {RowKit.Number(real[^1])} ({RowKit.Number(real.Min())} to {RowKit.Number(real.Max())})" : "";
+        int label = RowKit.Of(left, default).Columns();
         if (width - label - right.Length < Math.Min(8, _values.Length)) right = "";
         List<Row> rows = Draw(_values, width - label - right.Length, _style, theme);
         for (int i = 0; i < rows.Count; i++)
         {
             bool last = i == rows.Count - 1;
-            rows[i] = Rows.Of(last ? left : Rows.Space(label), theme.TextStyle).Put(rows[i]).Put(last ? right : "", theme.MutedStyle);
+            rows[i] = RowKit.Of(last ? left : RowKit.Space(label), theme.TextStyle).Put(rows[i]).Put(last ? right : "", theme.MutedStyle);
         }
 
         return rows;

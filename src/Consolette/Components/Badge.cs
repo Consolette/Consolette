@@ -1,5 +1,3 @@
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -66,9 +64,9 @@ public sealed class Badge : UiBlock<Badge>
         var row = new Row();
         if (_style.Filled)
         {
-            UiStyle name = Rows.Filled(theme.IsLight ? UiColor.Rgb(208, 215, 222) : UiColor.Rgb(60, 66, 76));
+            UiStyle name = RowKit.Filled(theme.IsLight ? UiColor.Rgb(208, 215, 222) : UiColor.Rgb(60, 66, 76));
             if (label.Length > 0) row.Put($" {label} ", name);
-            return row.Put($" {value} ", Rows.Filled(color.Foreground).WithBold());
+            return row.Put($" {value} ", RowKit.Filled(color.Foreground).WithBold());
         }
 
         row.Put(_style.Open, _style.ColoredEdge ? color : quiet);

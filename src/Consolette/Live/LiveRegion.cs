@@ -1,7 +1,7 @@
 using System.Text;
 using Consolette.Rendering;
 
-namespace Consolette.Live;
+namespace Consolette;
 
 /// <summary>
 /// Manages a live region on the terminal and allows printing lines above it.

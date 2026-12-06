@@ -1,0 +1,73 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>
+/// The base of everything that can be shown. Every component can stand inside every other one, and a plain text
+/// can stand wherever a component is expected: <c>new Stack("Servers", table, chart)</c>.
+/// Your own component overrides <see cref="Measure"/> and <see cref="RenderComponent"/>.
+/// </summary>
+public abstract class UiComponent
+{
+    /// <summary>A text is a component too. It is shown exactly as it is written, never as markup.</summary>
+    public static implicit operator UiComponent(string text) => new StyledLine(text);
+
+    /// <summary>
+    /// Measures the size the component wants at the given maximum width.
+    /// Returns (width, height) in characters.
+    /// </summary>
+    public abstract (int Width, int Height) Measure(int availableWidth);
+
+    /// <summary>
+    /// Renders the component into the buffer at (x, y), using at most (width, height).
+    /// Returns the number of rows actually used.
+    /// </summary>
+    public abstract int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height);
+
+    /// <summary>The component as rows of styled text, for components that hold others.</summary>
+    internal virtual List<Row> RowsFor(int width) => RowKit.FromBuffer(Draw(width));
+
+    /// <summary>The component in a buffer of its own that is exactly as big as it needs.</summary>
+    internal virtual ScreenBuffer Draw(int width)
+    {
+        width = Math.Max(1, width);
+        (int columns, int rows) = Measure(width);
+        var buffer = ScreenBuffer.Create(Math.Clamp(columns, 1, width), Math.Max(0, rows));
+        if (buffer.Height > 0) RenderComponent(buffer, 0, 0, width, buffer.Height);
+        return buffer;
+    }
+
+    /// <summary>Prints the component at the current position and returns the number of rows.</summary>
+    public int Print() => UI.Print(this);
+
+    /// <summary>The component as plain text, for logs, files and tests.</summary>
+    public string ToText(int width = 80) => ScreenText.Plain(Draw(width));
+
+    /// <summary>The component as text with color codes for a terminal.</summary>
+    public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(Draw(width), colors);
+
+    /// <summary>The component as HTML: a <c>pre</c> element with the colors of the current theme.</summary>
+    public string ToHtml(int width = 80) => ScreenText.Html(Draw(width), ThemeManager.Current);
+
+    /// <summary>Puts a frame around the component.</summary>
+    public Pane InPane(string title = "", PaneStyle? style = null)
+    {
+        Pane pane = new Pane(this).Title(title);
+        return style is null ? pane : pane.Style(style);
+    }
+
+    /// <summary>Puts other components to the right of this one. They move below it in a narrow window.</summary>
+    public Columns Beside(params UiComponent[] others) => new([this, .. others]);
+
+    /// <summary>Puts other components below this one.</summary>
+    public Stack Above(params UiComponent[] others) => new([this, .. others]);
+
+    /// <summary>Leaves empty space around the component.</summary>
+    public Place Pad(int sides, int rows = 0) => new Place(this).Pad(sides, rows);
+
+    /// <summary>Puts the component into the middle of the width.</summary>
+    public Place Centered() => new Place(this).Center();
+
+    /// <summary>Puts the component to the right side of the width.</summary>
+    public Place ToTheRight() => new Place(this).Right();
+}

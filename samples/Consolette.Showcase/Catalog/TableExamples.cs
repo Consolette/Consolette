@@ -1,4 +1,3 @@
-using Consolette.Theming;
 using static Consolette.Showcase.Catalog.SampleData;
 
 namespace Consolette.Showcase.Catalog;
@@ -8,96 +7,61 @@ public static class TableExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        new()
-        {
-            Component = "Table", Name = "From objects",
-            Description = "One column per property. Numbers go to the right.",
-            Build = _ => Table.From(servers).Build(),
-            Code = """
-                UI.Table(servers);
-                """,
-        },
-        new()
-        {
-            Component = "Table", Name = "Row by row",
-            Description = "For values that are not in a list yet.",
-            Build = _ => new Table("Name", "Score").AddRow("Ann", "95").AddRow("Marty", "87"),
-            Code = """
-                new Table("Name", "Score")
-                    .AddRow("Ann", "95")
-                    .AddRow("Marty", "87")
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Table", Name = "Own columns",
-            Description = "Choose the columns, the format and a color that depends on the value.",
-            Build = _ => Table.From(servers)
+        Example.Of("Table", "From objects", "One column per property. Numbers go to the right.",
+            () => Table.From(servers), code: "UI.Table(servers);"),
+        Example.Of("Table", "Row by row", "For values that are not in a list yet. Any type is fine.",
+            () => new Table("Name", "Score", "Passed")
+                .Row("Ann", 95, true)
+                .Row("Marty", 47.5, false)),
+        Example.Of("Table", "Own columns", "Choose the columns, the format and a color that depends on the value.",
+            () => Table.From(servers)
                 .Title("Servers")
                 .Style(TableStyles.Rounded)
                 .Column("Name", s => s.Name)
                 .Column("CPU", s => s.Cpu, c => c.Right().Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
-                .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))
-                .Build(),
-            Code = """
-                Table.From(servers)
-                    .Title("Servers")
-                    .Style(TableStyles.Rounded)
-                    .Column("Name", s => s.Name)
-                    .Column("CPU", s => s.Cpu, c => c.Right().Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
-                    .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Table", Name = "Sorted, first three",
-            Description = "Sort and limit without touching your list.",
-            Build = _ => Table.From(servers)
+                .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))),
+        Example.Of("Table", "Sorted, first three", "Filter, sort and limit without touching your list.",
+            () => Table.From(servers)
                 .Title("Busiest servers")
                 .Column("Name", s => s.Name)
                 .Column("CPU", s => s.Cpu)
+                .Where(s => s.Online)
                 .SortByDescending(s => s.Cpu)
-                .MaxRows(3)
-                .Build(),
-            Code = """
-                Table.From(servers)
-                    .Title("Busiest servers")
-                    .Column("Name", s => s.Name)
-                    .Column("CPU", s => s.Cpu)
-                    .SortByDescending(s => s.Cpu)
-                    .MaxRows(3)
-                    .Print();
-                """,
-        },
-        new()
-        {
-            Component = "Table", Name = "Grouped, with totals",
-            Description = "Rows in groups and a last row with the sums.",
-            Build = _ => Table.From(servers)
-                .Column("Region", s => s.Region)
+                .MaxRows(3)),
+        Example.Of("Table", "Grouped, with totals", "Rows in groups and a last row with the sums.",
+            () => Table.From(servers)
                 .Column("Name", s => s.Name)
                 .Column("CPU", s => s.Cpu)
                 .GroupBy(s => s.Region)
                 .Totals()
-                .Build(),
-            Code = """
-                Table.From(servers)
-                    .Column("Region", s => s.Region)
-                    .Column("Name", s => s.Name)
-                    .Column("CPU", s => s.Cpu)
-                    .GroupBy(s => s.Region)
-                    .Totals()
-                    .Print();
-                """,
-        },
-        .. Presets.Of<TableStyle>(typeof(TableStyles)).Select(p => new Example
-        {
-            Component = "Table", Name = p.Name,
-            Description = $"TableStyles.{p.Name}",
-            Build = _ => Table.From(servers).Style(p.Style).Build(),
-            Code = $"Table.From(servers).Style(TableStyles.{p.Name}).Print();",
-        }),
+                .Style(TableStyles.ReportRounded)),
+        Example.Of("Table", "Components in cells", "A cell can hold every component: a bar, a badge, a chart, another table.",
+            () => new Table("Service", "Load", "Last hour", "State")
+                .Row("api", new ProgressBar(value: 41).Style(ProgressBarStyles.Gradient), new Sparkline(3, 5, 9, 6, 7, 12, 8), new Badge("ok", Tone.Success))
+                .Row("worker", new ProgressBar(value: 93).Style(ProgressBarStyles.Traffic), new Sparkline(1, 2, 4, 8, 9, 11, 12), new Badge("busy", Tone.Warning))
+                .Style(TableStyles.RoundedLines)),
+        Example.Of("Table", "Cells over several columns", "Span joins cells, Section starts a new part.",
+            () => new Table("Item", "Count", "Price")
+                .Section("Hardware")
+                .Row("Laptop", 2, "2,400.00")
+                .Row("Screen", 4, "960.00")
+                .Section("Services")
+                .Row(new TableCell("The contract is not signed yet").Span(3).Center().Tone(Tone.Warning))
+                .Footer("Total", 6, "3,360.00")
+                .Style(TableStyles.Grid)),
+        Example.Of("Table", "Fixed and flexible columns", "Share gives a column the room that is left, Shorten keeps it in one line.",
+            () => new Table("Time", "Message", "Host")
+                .Column("Message", c => c.Share().Shorten())
+                .Column("Host", c => c.Right().Tone(Tone.Muted))
+                .Row("10:41", "The nightly backup copied 1,204 files to the second location", "db-1")
+                .Row("10:42", "Ready", "api-1")
+                .Width(60)
+                .Expand()),
+        Example.Of("Table", "From CSV", "The first line becomes the header.",
+            () => Table.FromCsv("name,size,changed\nCart.cs,4096,today\nCheckout.cs,812,yesterday")),
+        Example.Of("Table", "From JSON", "A list of objects becomes rows. Missing values show a dash.",
+            () => Table.FromJson("""[{"name":"api-1","cpu":41.5,"ok":true},{"name":"db-1","cpu":78.4}]""")
+                .Style(TableStyles.Rounded)),
+        .. Presets.Examples<TableStyle>("Table", typeof(TableStyles), style => Table.From(servers).Style(style)),
     ];
 }

@@ -28,7 +28,7 @@ Console.WriteLine("line before");
 if (args[0] == "ask") { string? a = UI.Ask("Project name?"); Console.WriteLine("got " + a?.Length); }
 if (args[0] == "select") { string s = UI.Select("Which server?", new[] { "api-1 in London with a rather long description", "worker-1", "cache-1" }, x => x); Console.WriteLine("got " + s); }
 if (args[0] == "progress") { UI.Progress("Downloading", 100, t => { for (int i = 0; i < 100; i++) { t.Advance(); Thread.Sleep(60); } }); Console.WriteLine("end"); }
-if (args[0] == "live") { UI.Live(live => { for (int i = 0; i <= 60; i++) { live.Show(new Consolette.Layout.Pane().WithTitle("Job").WithContent(string.Join(" ", Enumerable.Repeat("word", 25)) + " " + i)); Thread.Sleep(80); } }); Console.WriteLine("end"); }
+if (args[0] == "live") { UI.Live(live => { for (int i = 0; i <= 60; i++) { live.Show(new Pane().Title("Job").Add(string.Join(" ", Enumerable.Repeat("word", 25)) + " " + i)); Thread.Sleep(80); } }); Console.WriteLine("end"); }
 '''
 
 

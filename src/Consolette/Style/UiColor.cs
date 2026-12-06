@@ -1,4 +1,4 @@
-namespace Consolette.Style;
+namespace Consolette;
 
 /// <summary>How colors are encoded in a <see cref="UiColor"/>.</summary>
 public enum ColorKind : byte
@@ -55,23 +55,60 @@ public readonly struct UiColor : IEquatable<UiColor>
     /// <summary>Inequality operator.</summary>
     public static bool operator !=(UiColor left, UiColor right) => !left.Equals(right);
 
-    /// <summary>A 24-bit true color from <paramref name="hex"/> (RRGGBB or #RRGGBB).</summary>
+    /// <summary>A 24-bit true color from <paramref name="hex"/> (RRGGBB, #RRGGBB or the short #RGB).</summary>
     public static UiColor FromHex(string hex)
     {
         ArgumentNullException.ThrowIfNull(hex);
-        if (hex.StartsWith('#')) hex = hex[1..];
-        if (hex.Length != 6) throw new FormatException($"'{hex}' is not a valid color. Expected RRGGBB or #RRGGBB.");
-        try
+        return TryHex(hex.StartsWith('#') ? hex[1..] : hex, out UiColor color)
+            ? color
+            : throw new FormatException($"'{hex}' is not a valid color. Expected RRGGBB or #RRGGBB.");
+    }
+
+    /// <summary>A color from a name ("orange"), a hex value ("#ff8800", "#f80") or a palette number ("208").</summary>
+    public static UiColor Parse(string text) => TryParse(text, out UiColor color)
+        ? color
+        : throw new FormatException($"'{text}' is not a color. Use a name such as \"orange\", a value such as \"#ff8800\" or a number from 0 to 255.");
+
+    /// <summary>Like <see cref="Parse"/>, but returns false instead of throwing.</summary>
+    public static bool TryParse(string? text, out UiColor color)
+    {
+        color = None;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        text = text.Trim();
+        if (text[0] == '#') return TryHex(text[1..], out color);
+        if (byte.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out byte index))
         {
-            byte r = Convert.ToByte(hex[..2], 16);
-            byte g = Convert.ToByte(hex[2..4], 16);
-            byte b = Convert.ToByte(hex[4..6], 16);
-            return Rgb(r, g, b);
+            color = index < 16 ? Ansi16(index) : Ansi256(index);
+            return true;
         }
-        catch (FormatException e)
-        {
-            throw new FormatException($"'{hex}' is not a valid color. Expected RRGGBB or #RRGGBB.", e);
-        }
+
+        return NamedColors.TryGetValue(text, out color);
+    }
+
+    /// <summary>A color name or "#ff8800" can stand wherever a color is expected.</summary>
+    public static implicit operator UiColor(string text) => Parse(text);
+
+    private static bool TryHex(string hex, out UiColor color)
+    {
+        color = None;
+        if (hex.Length == 3) hex = $"{hex[0]}{hex[0]}{hex[1]}{hex[1]}{hex[2]}{hex[2]}";
+        if (hex.Length != 6 || !hex.All(char.IsAsciiHexDigit)) return false;
+        int value = Convert.ToInt32(hex, 16);
+        color = Rgb((byte)(value >> 16), (byte)(value >> 8), (byte)value);
+        return true;
+    }
+
+    /// <summary>The red, green and blue parts, also for palette colors (with their usual values).</summary>
+    internal (byte R, byte G, byte B) ToRgb() => _kind == ColorKind.Rgb ? (_r, _g, _b) : RgbOf(_index);
+
+    /// <summary>
+    /// A color between this one and <paramref name="other"/>: 0 is this color, 1 the other. The way between them
+    /// goes through colors that look evenly spaced to the eye, so the middle never gets gray or muddy.
+    /// </summary>
+    public UiColor Mix(UiColor other, double amount)
+    {
+        if (_kind == ColorKind.None || other._kind == ColorKind.None) return amount < 0.5 ? this : other;
+        return OkLab.Mix(ToRgb(), other.ToRgb(), Math.Clamp(amount, 0, 1));
     }
 
     /// <summary>How this color is encoded.</summary>
@@ -144,6 +181,94 @@ public readonly struct UiColor : IEquatable<UiColor>
         ColorKind.Rgb => $"#{_r:x2}{_g:x2}{_b:x2}",
         _ => "?",
     };
+
+    // The names that Parse knows. The most used ones also exist as properties.
+    private static readonly Dictionary<string, UiColor> NamedColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["black"] = Rgb(0x1b, 0x1f, 0x24), ["white"] = Rgb(0xff, 0xff, 0xff),
+        ["gray"] = Rgb(0x8b, 0x94, 0x9e), ["grey"] = Rgb(0x8b, 0x94, 0x9e), ["silver"] = Rgb(0xc9, 0xd1, 0xd9),
+        ["red"] = Rgb(0xf8, 0x51, 0x49), ["crimson"] = Rgb(0xdc, 0x26, 0x4c), ["coral"] = Rgb(0xff, 0x7f, 0x6b),
+        ["orange"] = Rgb(0xff, 0x9e, 0x3d), ["amber"] = Rgb(0xff, 0xbf, 0x3f), ["gold"] = Rgb(0xff, 0xd3, 0x3d),
+        ["yellow"] = Rgb(0xf5, 0xe0, 0x50), ["lime"] = Rgb(0xa8, 0xe0, 0x3f), ["green"] = Rgb(0x3f, 0xb9, 0x50),
+        ["mint"] = Rgb(0x7e, 0xe7, 0xb5), ["teal"] = Rgb(0x2d, 0xb8, 0xa8), ["cyan"] = Rgb(0x39, 0xc5, 0xe0),
+        ["sky"] = Rgb(0x6c, 0xb6, 0xff), ["blue"] = Rgb(0x4c, 0x8d, 0xff), ["navy"] = Rgb(0x2a, 0x4b, 0x9b),
+        ["indigo"] = Rgb(0x7c, 0x7c, 0xff), ["violet"] = Rgb(0xa3, 0x71, 0xf7), ["purple"] = Rgb(0xb0, 0x5c, 0xe6),
+        ["lavender"] = Rgb(0xc9, 0xb6, 0xff), ["magenta"] = Rgb(0xe8, 0x5c, 0xd8), ["pink"] = Rgb(0xff, 0x7e, 0xb6),
+        ["rose"] = Rgb(0xff, 0x5c, 0x8a), ["peach"] = Rgb(0xff, 0xb8, 0x96), ["brown"] = Rgb(0xa8, 0x76, 0x4e),
+        ["olive"] = Rgb(0x9a, 0x9a, 0x3c),
+    };
+
+    /// <summary>Every color name that <see cref="Parse"/> knows.</summary>
+    public static IReadOnlyCollection<string> Names => NamedColors.Keys;
+
+    /// <summary>The color "black".</summary>
+    public static UiColor Black => NamedColors["black"];
+
+    /// <summary>The color "white".</summary>
+    public static UiColor White => NamedColors["white"];
+
+    /// <summary>The color "gray".</summary>
+    public static UiColor Gray => NamedColors["gray"];
+
+    /// <summary>The color "red".</summary>
+    public static UiColor Red => NamedColors["red"];
+
+    /// <summary>The color "coral".</summary>
+    public static UiColor Coral => NamedColors["coral"];
+
+    /// <summary>The color "orange".</summary>
+    public static UiColor Orange => NamedColors["orange"];
+
+    /// <summary>The color "amber".</summary>
+    public static UiColor Amber => NamedColors["amber"];
+
+    /// <summary>The color "gold".</summary>
+    public static UiColor Gold => NamedColors["gold"];
+
+    /// <summary>The color "yellow".</summary>
+    public static UiColor Yellow => NamedColors["yellow"];
+
+    /// <summary>The color "lime".</summary>
+    public static UiColor Lime => NamedColors["lime"];
+
+    /// <summary>The color "green".</summary>
+    public static UiColor Green => NamedColors["green"];
+
+    /// <summary>The color "mint".</summary>
+    public static UiColor Mint => NamedColors["mint"];
+
+    /// <summary>The color "teal".</summary>
+    public static UiColor Teal => NamedColors["teal"];
+
+    /// <summary>The color "cyan".</summary>
+    public static UiColor Cyan => NamedColors["cyan"];
+
+    /// <summary>The color "sky".</summary>
+    public static UiColor Sky => NamedColors["sky"];
+
+    /// <summary>The color "blue".</summary>
+    public static UiColor Blue => NamedColors["blue"];
+
+    /// <summary>The color "indigo".</summary>
+    public static UiColor Indigo => NamedColors["indigo"];
+
+    /// <summary>The color "violet".</summary>
+    public static UiColor Violet => NamedColors["violet"];
+
+    /// <summary>The color "purple".</summary>
+    public static UiColor Purple => NamedColors["purple"];
+
+    /// <summary>The color "magenta".</summary>
+    public static UiColor Magenta => NamedColors["magenta"];
+
+    /// <summary>The color "pink".</summary>
+    public static UiColor Pink => NamedColors["pink"];
+
+    /// <summary>The color "rose".</summary>
+    public static UiColor Rose => NamedColors["rose"];
+
+    /// <summary>The color "brown".</summary>
+    public static UiColor Brown => NamedColors["brown"];
 
     // 6x6x6 color cube, indices 16-232 of the xterm palette.
     private static int Ansi256Cube(byte r, byte g, byte b)
@@ -223,5 +348,48 @@ public readonly struct UiColor : IEquatable<UiColor>
 
         byte gray = (byte)(8 + (i - 232) * 10);
         return (gray, gray, gray);
+    }
+}
+
+/// <summary>Mixes colors in the OKLab color space, in which equal steps look equal.</summary>
+internal static class OkLab
+{
+    public static UiColor Mix((byte R, byte G, byte B) from, (byte R, byte G, byte B) to, double amount)
+    {
+        var (l1, a1, b1) = Of(from);
+        var (l2, a2, b2) = Of(to);
+        double l = l1 + (l2 - l1) * amount, a = a1 + (a2 - a1) * amount, b = b1 + (b2 - b1) * amount;
+        double x = Cube(l + 0.3963377774 * a + 0.2158037573 * b);
+        double y = Cube(l - 0.1055613458 * a - 0.0638541728 * b);
+        double z = Cube(l - 0.0894841775 * a - 1.2914855480 * b);
+        return UiColor.Rgb(
+            Byte(4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z),
+            Byte(-1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z),
+            Byte(-0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z));
+    }
+
+    private static (double L, double A, double B) Of((byte R, byte G, byte B) color)
+    {
+        double r = Linear(color.R), g = Linear(color.G), b = Linear(color.B);
+        double l = Math.Cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        double m = Math.Cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        double s = Math.Cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+    }
+
+    private static double Cube(double v) => v * v * v;
+
+    private static double Linear(byte value)
+    {
+        double v = value / 255.0;
+        return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+    }
+
+    private static byte Byte(double linear)
+    {
+        double v = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
+        return (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
     }
 }

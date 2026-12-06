@@ -1,8 +1,6 @@
 using System.Text;
 using System.Threading;
-using Consolette.Input;
 using Consolette.Rendering;
-using Consolette.Style;
 using Xunit;
 
 namespace Consolette.Tests;

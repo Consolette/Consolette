@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Consolette.Text;
+namespace Consolette;
 
 /// <summary>
 /// Computes how many terminal columns a character or a grapheme cluster occupies.
@@ -51,18 +51,40 @@ public static class CharacterWidth
         if (string.IsNullOrEmpty(text)) return 0;
 
         // Fast path: printable ASCII is exactly one column per character.
-        if (text.Length < 64 && IsAscii(text)) return text.Length;
+        if (IsAscii(text)) return text.Length;
 
-        Rune[] runes = [.. text.EnumerateRunes()];
         int total = 0;
-        int i = 0;
-        while (i < runes.Length)
+        for (int i = 0; i < text.Length; i += NextCluster(text.AsSpan(i), out int width), total += width)
         {
-            total += ClusterWidth(runes.AsSpan(i), out int count);
-            i += count;
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// The number of <c>char</c>s of the first visible character of the text, with its accents, joiners and
+    /// variation selectors, and its width in columns.
+    /// </summary>
+    internal static int NextCluster(ReadOnlySpan<char> text, out int width)
+    {
+        Rune.DecodeFromUtf16(text, out Rune first, out int used);
+        width = Width(first);
+        if (used >= text.Length || text[used] < 0x300) return used;
+        int length = StringInfo.GetNextTextElementLength(text);
+        if (length <= used) return used;
+
+        // One picture made of several emoji takes two columns. Letters with marks keep the width of the letters.
+        bool picture = false;
+        int sum = 0;
+        foreach (Rune rune in text[..length].EnumerateRunes())
+        {
+            sum += Width(rune);
+            picture |= rune.Value is 0xFE0F or 0x20E3 or (>= 0x1F1E6 and <= 0x1F1FF) or (>= 0x1F3FB and <= 0x1F3FF)
+                || (rune.Value == 0x200D && first.Value >= 0x2000);
+        }
+
+        width = picture ? 2 : sum;
+        return length;
     }
 
     /// <summary>
@@ -77,15 +99,8 @@ public static class CharacterWidth
         }
     }
 
-    private static bool IsAscii(string text)
-    {
-        foreach (char c in text)
-        {
-            if (c < 0x20 || c > 0x7E) return false;
-        }
-
-        return true;
-    }
+    /// <summary>True for printable ASCII: one column for every character.</summary>
+    internal static bool IsAscii(ReadOnlySpan<char> text) => text.IndexOfAnyExceptInRange(' ', '~') < 0;
 
     /// <summary>Width of a single rune in terminal columns: 0, 1 or 2.</summary>
     public static int Width(Rune rune)
@@ -149,7 +164,7 @@ public static class CharacterWidth
             }
 
             // Extenders (combining marks, VS, tags, keycap) join the cluster.
-            if (IsExtender(cp))
+            if (IsExtender(cp) && !IsRegional(cp))
             {
                 runeCount++;
                 i++;
@@ -178,6 +193,7 @@ public static class CharacterWidth
         if (cp is 0x200D or 0x200C) return false;
         if (cp is >= 0xFE00 and <= 0xFE0F) return true;      // variation selectors
         if (cp is >= 0xFE20 and <= 0xFE2F) return true;      // combining half marks
+        if (cp is >= 0x1160 and <= 0x11FF) return true;      // Hangul vowels and final consonants join the first letter
         if (cp is >= 0xE0100 and <= 0xE01EF) return true;    // variation selectors supplement
 
         // Combining marks (Mn/Me) from the built-in Unicode tables — no ICU needed.

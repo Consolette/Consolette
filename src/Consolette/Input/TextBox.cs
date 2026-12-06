@@ -1,11 +1,7 @@
 using System.Text;
-using Consolette.Layout;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A single-line text input field with cursor, placeholder, and validation.
@@ -271,7 +267,7 @@ public sealed class TextBox : IFormInput
 
         Blur();
         Draw(region); // the answer stays on the screen without a cursor
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return Text;
     }
 

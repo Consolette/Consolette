@@ -1,0 +1,120 @@
+namespace Consolette;
+
+/// <summary>
+/// Text in one or more colors, built by chaining: <c>UI.Line("Build ").Success("passed").Muted(" in 3 s")</c>, or
+/// written with tags: <c>UI.Markup("Build &lt;success&gt;passed&lt;/&gt;")</c>. It wraps between words when the window is
+/// narrow; every word keeps its color. The colors come from the theme that is active when it is drawn.
+/// </summary>
+public sealed class StyledLine : UiComponent
+{
+    private readonly List<Markup.Piece> _pieces;
+    private bool _oneRow;
+
+    internal StyledLine(string text)
+    {
+        _pieces = [];
+        Text(text);
+    }
+
+    internal StyledLine(List<Markup.Piece> pieces) => _pieces = pieces;
+
+    /// <summary>A plain text can stand where a styled one is expected.</summary>
+    public static implicit operator StyledLine(string text) => new(text);
+
+    /// <summary>Adds text in the normal color.</summary>
+    public StyledLine Text(string text) => Add(text, Tone.Default);
+
+    /// <summary>Adds text in the theme's accent color.</summary>
+    public StyledLine Accent(string text) => Add(text, Tone.Accent);
+
+    /// <summary>Adds text in the theme's success color.</summary>
+    public StyledLine Success(string text) => Add(text, Tone.Success);
+
+    /// <summary>Adds text in the theme's warning color.</summary>
+    public StyledLine Warning(string text) => Add(text, Tone.Warning);
+
+    /// <summary>Adds text in the theme's error color.</summary>
+    public StyledLine Error(string text) => Add(text, Tone.Error);
+
+    /// <summary>Adds text in the theme's information color.</summary>
+    public StyledLine Info(string text) => Add(text, Tone.Info);
+
+    /// <summary>Adds muted text.</summary>
+    public StyledLine Muted(string text) => Add(text, Tone.Muted);
+
+    /// <summary>Adds bold text.</summary>
+    public StyledLine Bold(string text) => Add(text, Tone.Default, UiStyle.Plain.Bold());
+
+    /// <summary>Adds text with any style. A color is a style too: <c>.Styled("hot", UiColor.Orange)</c>.</summary>
+    public StyledLine Styled(string text, UiStyle style) => Add(text, Tone.Default, style);
+
+    /// <summary>Adds text in the color of a tone.</summary>
+    public StyledLine Styled(string text, Tone tone) => Add(text, tone);
+
+    /// <summary>Adds text that opens an address on a click.</summary>
+    public StyledLine Link(string text, string address) => Add(text, Tone.Accent, UiStyle.Plain.Underline().Link(address));
+
+    /// <summary>Adds text whose color flows through the gradient of the theme.</summary>
+    public StyledLine Gradient(string text)
+    {
+        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(text, new Markup.Paint(Tone.Default, default, string.Empty)));
+        return this;
+    }
+
+    /// <summary>Adds text with tags such as <c>&lt;b&gt;</c> or <c>&lt;orange&gt;</c>.</summary>
+    public StyledLine Markup(string text)
+    {
+        _pieces.AddRange(Consolette.Markup.Parse(text ?? string.Empty));
+        return this;
+    }
+
+    /// <summary>Adds text with tags. The values in it are never read as tags.</summary>
+    public StyledLine Markup(MarkupText text)
+    {
+        _pieces.AddRange(text.Pieces());
+        return this;
+    }
+
+    /// <summary>Stays in one row: what does not fit is cut and ends with "…".</summary>
+    public StyledLine NoWrap()
+    {
+        _oneRow = true;
+        return this;
+    }
+
+    /// <summary>The text without colors.</summary>
+    public string PlainText => string.Concat(_pieces.Select(p => p.Text));
+
+    private StyledLine Add(string text, Tone tone, UiStyle style = default)
+    {
+        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(text, new Markup.Paint(tone, style, null)));
+        return this;
+    }
+
+    /// <summary>The text in one row. What has no color of its own gets <paramref name="under"/>.</summary>
+    internal Row Row(UiTheme theme, UiStyle under)
+    {
+        var row = new Row();
+        foreach (Markup.Piece piece in _pieces) row.Put(piece.Paint.Row(piece.Text, theme, under));
+        return row;
+    }
+
+    internal List<Row> Layout(int width) => Layout(width, ThemeManager.Current.TextStyle);
+
+    internal List<Row> Layout(int width, UiStyle under)
+    {
+        UiTheme theme = ThemeManager.Current;
+        Row row = Row(theme, under);
+        List<Row> rows = _oneRow ? [row.Cut(width)] : TextLayout.Wrap(row, width);
+        return theme.Glyphs == ThemeGlyphs.Ascii ? [.. rows.Select(RowKit.ToAscii)] : rows;
+    }
+
+    internal override List<Row> RowsFor(int width) => Layout(width);
+
+    /// <summary>Measures the size the component wants at the given maximum width.</summary>
+    public override (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(Layout(availableWidth));
+
+    /// <summary>Renders the component into the buffer at (x, y) and returns the rows used.</summary>
+    public override int RenderComponent(Rendering.ScreenBuffer buffer, int x, int y, int width, int height)
+        => width < 1 || height < 1 ? 0 : TextLayout.Draw(buffer, x, y, Layout(width), height);
+}

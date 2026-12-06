@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -14,15 +13,19 @@ public static class TerminalDetection
     /// <summary>Detects the color mode from the environment.</summary>
     public static ColorMode DetectColorMode(bool outputIsInteractive)
     {
-        if (!outputIsInteractive) return ColorMode.None;
         if (Environment.GetEnvironmentVariable("NO_COLOR") is { Length: > 0 }) return ColorMode.None;
 
-        if (Environment.GetEnvironmentVariable("FORCE_COLOR") is { Length: > 0 } fc && fc != "0")
+        // Colors in a pipe or a file, because the user asked for them: "FORCE_COLOR=3 program | less -R".
+        if (Environment.GetEnvironmentVariable("FORCE_COLOR") is { Length: > 0 } fc)
         {
+            if (fc is "0" or "false") return ColorMode.None;
             if (int.TryParse(fc, out int forced) && forced > 0)
                 return forced >= 3 ? ColorMode.TrueColor : forced == 2 ? ColorMode.Ansi256 : ColorMode.Ansi16;
             return ColorMode.TrueColor;
         }
+
+        bool always = Environment.GetEnvironmentVariable("CLICOLOR_FORCE") is { Length: > 0 } force && force != "0";
+        if (!always && (!outputIsInteractive || Environment.GetEnvironmentVariable("CLICOLOR") == "0")) return ColorMode.None;
 
         string? colorterm = Environment.GetEnvironmentVariable("COLORTERM");
         if (colorterm is "truecolor" or "24bit") return ColorMode.TrueColor;
@@ -72,6 +75,8 @@ public static class TerminalDetection
             (width, height) = TryIoctlSize();
         }
 
+        if (width <= 0 && int.TryParse(Environment.GetEnvironmentVariable("COLUMNS"), out int columns)) width = columns;
+
         return (width > 0 ? width : 80, height > 0 ? height : 24);
     }
 
@@ -97,14 +102,20 @@ internal static unsafe partial class NativeTerminal
         rows = 0;
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS() && !OperatingSystem.IsFreeBSD()) return false;
 
-        int fd = OperatingSystem.IsWindows() ? 1 : 1; // stdout
-        return TIOCGWINSZCall(fd, out cols, out rows);
+        // Output, error and input: one of them is usually the terminal, also when another one is a pipe.
+        for (int fd = 1; fd <= 3; fd++)
+        {
+            if (TIOCGWINSZCall(fd % 3, out cols, out rows)) return true;
+        }
+
+        return false;
     }
 
-    private const uint TIOCGWINSZ = 0x5413; // Linux; macOS uses the same number
+    // The number is another one on every system.
+    private static nuint TIOCGWINSZ => OperatingSystem.IsLinux() ? 0x5413u : 0x40087468u;
 
     [LibraryImport("libc", SetLastError = true)]
-    private static partial int ioctl(int fd, uint request, WinSize* winSize);
+    private static partial int ioctl(int fd, nuint request, WinSize* winSize);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WinSize

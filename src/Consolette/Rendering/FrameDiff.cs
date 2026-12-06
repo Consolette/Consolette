@@ -1,5 +1,4 @@
 using System.Text;
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -112,12 +111,13 @@ public sealed class FrameDiff
         _virtualCol = 0;
         _lastWrittenRow = -1;
         UiStyle? emittedStyle = null;
+        ushort openLink = 0;
 
         for (int i = 0; i < compared; i++)
         {
             ref readonly Cell next = ref newCells[i];
             ref readonly Cell old = ref oldCells[i];
-            if (next.Rune == old.Rune && next.Style == old.Style && next.IsContinuation == old.IsContinuation)
+            if (next.Equals(old))
                 continue;
 
             int row = i / width;
@@ -128,6 +128,9 @@ public sealed class FrameDiff
             // previous content is unknown (a style may have been left active).
             if (next.IsEmpty && old.IsEmpty)
                 continue;
+
+            // The second half of a wide character is written with its first half.
+            if (next.IsContinuation) continue;
 
             // Move down to the cell's row — never write spaces to move.
             if (row > _virtualRow)
@@ -147,18 +150,17 @@ public sealed class FrameDiff
                 WriteBackColumns(_virtualCol - col);
             }
 
-            if (next.IsContinuation)
-            {
-                // Wide-character continuation cell: skip writing, just advance position.
-                _virtualCol = col + 1;
-                continue;
-            }
-
             // Emit style change only when the sequence differs from the one last
             // emitted. Empty styles emit the reset so they switch the previous
             // style off. The first visible cell always emits.
             if (next.Style != emittedStyle)
             {
+                if (next.Style.LinkId != openLink && mode != ColorMode.None)
+                {
+                    openLink = next.Style.LinkId;
+                    WriteUtf8($"\x1b]8;;{next.Style.LinkAddress}\x1b\\");
+                }
+
                 StyleSequence seq = StyleSequence.For(next.Style, mode);
                 Ensure(seq.Utf8.Length);
                 seq.Utf8.CopyTo(_buffer.AsSpan(_length));
@@ -168,12 +170,20 @@ public sealed class FrameDiff
 
             _lastWrittenRow = row;
             Ensure(4);
-            Rune rune = next.Rune.Value == 0 ? new Rune(' ') : next.Rune;
-            _length += WriteRune(rune);
-
             _virtualCol = col + 1;
+            // The cursor is behind a wide character after it, also when its second half did not change.
+            if (_virtualCol < width && newCells[i + 1].IsContinuation) _virtualCol++;
+            if (next.Cluster != 0)
+            {
+                // Terminals do not agree how wide such a character is: put the cursor where it belongs.
+                WriteUtf8($"{Clusters.Text(next.Cluster)}\r\x1b[{_virtualCol}C");
+                continue;
+            }
+
+            _length += WriteRune(next.Rune.Value == 0 ? new Rune(' ') : next.Rune);
         }
 
+        if (openLink != 0) WriteUtf8("\x1b]8;;\x1b\\");
         if (_lastWrittenRow >= 0)
         {
             Ensure(StyleSequence.Reset.Utf8.Length);
@@ -278,10 +288,14 @@ public sealed class FrameDiff
 
     private static int WriteNumber(Span<byte> target, int value)
     {
-        if (value >= 100) { target[0] = (byte)('0' + value / 100); target = target[1..]; }
-        if (value >= 10) { target[0] = (byte)('0' + (value / 10) % 10); target = target[1..]; }
-        target[0] = (byte)('0' + value % 10);
-        return value >= 100 ? 3 : value >= 10 ? 2 : 1;
+        System.Buffers.Text.Utf8Formatter.TryFormat(value, target, out int written);
+        return written;
+    }
+
+    private void WriteUtf8(string value)
+    {
+        Ensure(Encoding.UTF8.GetByteCount(value));
+        _length += Encoding.UTF8.GetBytes(value, _buffer.AsSpan(_length));
     }
 
     private void WriteAscii(string value)

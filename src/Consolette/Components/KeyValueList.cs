@@ -1,10 +1,6 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -17,7 +13,7 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
     /// <summary>Adds a line. Numbers and dates look the same on every computer.</summary>
     public KeyValueList Add(string key, object? value, Tone tone = Tone.Default)
     {
-        _items.Add((key ?? string.Empty, Rows.Text(value), tone));
+        _items.Add((key ?? string.Empty, RowKit.Text(value), tone));
         return this;
     }
 
@@ -28,7 +24,7 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         var list = new KeyValueList();
         if (item is IDictionary entries)
         {
-            foreach (DictionaryEntry entry in entries) list.Add(Rows.Text(entry.Key), entry.Value);
+            foreach (DictionaryEntry entry in entries) list.Add(RowKit.Text(entry.Key), entry.Value);
             return list;
         }
 
@@ -54,11 +50,11 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         int inner = _style.Frame is null ? width : Math.Max(1, width - 4);
-        List<Row> rows = _items.Count == 0 ? Rows.NoData(theme) : Lines(inner, theme);
+        List<Row> rows = _items.Count == 0 ? RowKit.NoData(theme) : Lines(inner, theme);
         if (_style.Frame is not { } frame) return rows;
-        Row title = Rows.Of(TitleText, theme.HeadingStyle);
-        int needed = Math.Max(Rows.Widest(rows) + 4, TitleText.Length == 0 ? 0 : title.Columns() + 6);
-        return Rows.Frame(rows, Math.Min(width, needed), frame, theme.MutedStyle, title);
+        Row title = TitleRow(theme, theme.HeadingStyle);
+        int needed = Math.Max(RowKit.Widest(rows) + 4, TitleText.Length == 0 ? 0 : title.Columns() + 6);
+        return RowKit.Frame(rows, Math.Min(width, needed), frame, null, theme, title);
     }
 
     private List<Row> Lines(int width, UiTheme theme)
@@ -70,8 +66,8 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         bool beside = room >= Math.Min(12, _items.Max(i => CharacterWidth.Width(i.Value)));
 
         // In the second line of a long value, a line between the columns goes on.
-        Row below = Rows.Of(Rows.Space(keys), default)
-            .Put(_style.Leader is null && _style.KeysRight ? _style.Separator : Rows.Space(between), theme.MutedStyle);
+        Row below = RowKit.Of(RowKit.Space(keys), default)
+            .Put(_style.Leader is null && _style.KeysRight ? _style.Separator : RowKit.Space(between), theme.MutedStyle);
         var rows = new List<Row>();
         var lines = new List<int>();
         foreach (var (key, value, tone) in _items)
@@ -85,24 +81,24 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
             UiStyle color = tone == Tone.Default ? theme.TextStyle : tone.Style(theme);
             if (!beside)
             {
-                rows.Add(Rows.Of(key, theme.AccentStyle));
-                rows.AddRange(Rows.Wrap(value, color, Math.Max(1, width - 2)).Select(row => Rows.Of("  ", default).Put(row)));
+                rows.Add(RowKit.Of(key, theme.AccentStyle));
+                rows.AddRange(RowKit.Wrap(value, color, Math.Max(1, width - 2)).Select(row => RowKit.Of("  ", default).Put(row)));
                 continue;
             }
 
             int free = keys - CharacterWidth.Width(key);
-            Row name = Rows.Of(_style.KeysRight ? Rows.Space(free) : "", default).Put(key, theme.AccentStyle);
-            if (_style.Leader is { } dot) name.Put(" " + Rows.Repeat(dot, free + between - 2) + " ", theme.MutedStyle);
-            else name.Put(_style.Separator, theme.MutedStyle).Put(_style.KeysRight ? "" : Rows.Space(free), default);
-            foreach (Row line in Rows.Wrap(value, color, room))
+            Row name = RowKit.Of(_style.KeysRight ? RowKit.Space(free) : "", default).Put(key, theme.AccentStyle);
+            if (_style.Leader is { } dot) name.Put(" " + RowKit.Repeat(dot, free + between - 2) + " ", theme.MutedStyle);
+            else name.Put(_style.Separator, theme.MutedStyle).Put(_style.KeysRight ? "" : RowKit.Space(free), default);
+            foreach (Row line in RowKit.Wrap(value, color, room))
             {
                 rows.Add(name.Put(line));
                 name = [.. below];
             }
         }
 
-        int widest = Rows.Widest(rows);
-        foreach (int i in lines) rows[i].Put(Rows.Repeat('─', widest), theme.MutedStyle);
+        int widest = RowKit.Widest(rows);
+        foreach (int i in lines) rows[i].Put(RowKit.Repeat('─', widest), theme.MutedStyle);
         return rows;
     }
 }

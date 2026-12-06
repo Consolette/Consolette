@@ -1,135 +1,162 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Progress;
+namespace Consolette;
 
-/// <summary>Shows how much of a task is done.</summary>
+/// <summary>
+/// Shows how much of a task is done: <c>new ProgressBar("Copying", 60).Style(ProgressBarStyles.Gradient).Print()</c>.
+/// For a bar that moves use <c>UI.Progress</c>.
+/// </summary>
 public sealed class ProgressBar : UiBlock<ProgressBar>
 {
-    private const string Eighths = "▏▎▍▌▋▊▉█";
-
-    private ProgressBarStyle _style = ProgressBarStyles.Default;
-    private string _label = string.Empty;
+    private ProgressBarStyle _style = ProgressBarStyles.Solid;
+    private string _label;
     private double _progress;
-    private double _max = 100;
+    private TextAlignment _alignment = TextAlignment.Left;
 
-    // Null: the preset decides.
-    private char? _fillChar;
-    private char? _emptyChar;
+    // Null: the look decides.
+    private char? _fill, _empty;
     private bool? _showPercentage;
-    private UiStyle? _fillStyle;
-    private UiStyle? _emptyStyle;
-    private UiStyle? _labelStyle;
+    private UiStyle? _fillStyle, _emptyStyle, _labelStyle;
 
-    public double Progress { get => _progress; set => _progress = Math.Clamp(value, 0, Max); }
-    public double Max { get => _max; set => _max = Math.Max(1, value); }
-    public string Label { get => _label; set => _label = value ?? string.Empty; }
-    public char FillChar { get => _fillChar ?? _style.FillChar ?? '█'; set => _fillChar = value; }
-    public char EmptyChar { get => _emptyChar ?? _style.EmptyChar ?? '░'; set => _emptyChar = value; }
-    public bool ShowPercentage { get => _showPercentage ?? _style.ShowPercentage; set => _showPercentage = value; }
+    /// <summary>A bar with a text in front of it.</summary>
+    public ProgressBar(string label = "", double value = 0)
+    {
+        _label = label ?? string.Empty;
+        Progress = value;
+    }
 
-    /// <summary>Where the bar is when it does not use the whole width.</summary>
-    public TextAlignment Alignment { get; private set; } = TextAlignment.Left;
+    /// <summary>What is done, from 0 to <see cref="Total"/>.</summary>
+    public double Progress { get => _progress; set => _progress = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, Total); }
 
-    /// <summary>Applies a preset from <see cref="ProgressBarStyles"/>. What is set by a With method still wins.</summary>
+    /// <summary>The value of a full bar. 100, if you do not change it.</summary>
+    public double Total { get; private set; } = 100;
+
+    /// <summary>Sets what is done.</summary>
+    public ProgressBar Value(double value)
+    {
+        Progress = value;
+        return this;
+    }
+
+    /// <summary>Sets the value of a full bar.</summary>
+    public ProgressBar Max(double total)
+    {
+        Total = total > 0 ? total : 1;
+        Progress = _progress;
+        return this;
+    }
+
+    /// <summary>Adds finished work.</summary>
+    public ProgressBar Advance(double amount = 1)
+    {
+        Progress += amount;
+        return this;
+    }
+
+    /// <summary>Sets the text in front of the bar.</summary>
+    public ProgressBar Label(string label)
+    {
+        _label = label ?? string.Empty;
+        return this;
+    }
+
+    /// <summary>Applies a look from <see cref="ProgressBarStyles"/>. What is set one by one still wins.</summary>
     public ProgressBar Style(ProgressBarStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
 
+    /// <summary>Says where the text and the bar stand when they do not need the whole width.</summary>
     public ProgressBar Align(TextAlignment alignment)
     {
-        Alignment = alignment;
+        _alignment = alignment;
         return this;
     }
 
-    public ProgressBar WithLabel(string label)
+    /// <summary>Sets the character of the finished part.</summary>
+    public ProgressBar Fill(char glyph)
     {
-        Label = label;
+        _fill = glyph;
         return this;
     }
 
-    public ProgressBar WithMax(double max)
+    /// <summary>Sets the character of the open part.</summary>
+    public ProgressBar Empty(char glyph)
     {
-        Max = max;
+        _empty = glyph;
         return this;
     }
 
-    public ProgressBar WithFillChar(char fillChar)
-    {
-        FillChar = fillChar;
-        return this;
-    }
-
-    public ProgressBar WithEmptyChar(char emptyChar)
-    {
-        EmptyChar = emptyChar;
-        return this;
-    }
-
-    public ProgressBar WithFillStyle(UiStyle style)
+    /// <summary>Sets the style of the finished part.</summary>
+    public ProgressBar FillStyle(UiStyle style)
     {
         _fillStyle = style;
         return this;
     }
 
-    public ProgressBar WithEmptyStyle(UiStyle style)
+    /// <summary>Sets the style of the open part.</summary>
+    public ProgressBar EmptyStyle(UiStyle style)
     {
         _emptyStyle = style;
         return this;
     }
 
-    public ProgressBar WithLabelStyle(UiStyle style)
+    /// <summary>Sets the style of the text.</summary>
+    public ProgressBar LabelStyle(UiStyle style)
     {
         _labelStyle = style;
         return this;
     }
 
-    public ProgressBar WithShowPercentage(bool showPercentage)
+    /// <summary>Shows or hides the percent number.</summary>
+    public ProgressBar ShowPercentage(bool show = true)
     {
-        ShowPercentage = showPercentage;
+        _showPercentage = show;
         return this;
     }
 
-    public void Advance(double amount = 1) => Progress += amount;
+    private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        double part = Math.Clamp(Progress / Max, 0, 1);
+        double part = Math.Clamp(Progress / Total, 0, 1);
         UiStyle text = _labelStyle ?? theme.TextStyle;
 
         // The bar needs a few columns. In a very narrow window first the label gets shorter, then the number goes.
-        string percent = ShowPercentage && width >= 9 ? $"{Math.Floor(part * 100):0}%".PadLeft(5) : "";
+        string percent = (_showPercentage ?? _style.ShowPercentage) && width >= 9 ? $"{Math.Floor(part * 100 + 1e-9):0}%".PadLeft(5) : "";
         int room = width - percent.Length - 5;
-        string label = _label.Length == 0 || room < Math.Min(3, _label.Length) ? "" : Rows.Shorten(_label, room);
-        Row row = Rows.Of(label.Length == 0 ? "" : label + " ", text);
-        AddBar(row, width - row.Columns() - percent.Length, part, theme);
-        return [row.Put(percent, text).Aligned(width, Alignment)];
+        string label = _label.Length == 0 || room < Math.Min(3, _label.Length) ? "" : RowKit.Shorten(_label, room);
+        Row row = RowKit.Of(label.Length == 0 ? "" : label + " ", text);
+        int columns = width - row.Columns() - percent.Length;
+        int ends = columns >= 6 ? _style.Open.Length + _style.Close.Length : 0;
+        if (ends > 0) row.Put(_style.Open, theme.MutedStyle);
+        row.Put(Bar(columns - ends, part, theme));
+        if (ends > 0) row.Put(_style.Close, theme.MutedStyle);
+        return [row.Put(percent, _style.Quiet ? theme.MutedStyle : text).Aligned(width, _alignment)];
     }
 
-    private void AddBar(Row row, int columns, double part, UiTheme theme)
+    private Row Bar(int columns, double part, UiTheme theme)
     {
-        UiStyle fill = _fillStyle ?? FillFor(theme);
-        UiStyle empty = _emptyStyle ?? theme.MutedStyle.WithForeground(_style.EmptyColor ?? theme.Muted);
-        if (!_style.Smooth || _fillChar is not null)
+        string full = (_fill ?? _style.Fill).ToString();
+        string ends = _fill is null ? _style.Ends : string.Empty;
+        // Only a finished task shows a full bar, so the length is rounded down.
+        double length = Math.Floor(part * columns * (ends.Length + 1) + 1e-9) / (ends.Length + 1);
+        string done = BarChart.Fill(length, full, ends, part < 1 ? _style.Tip : string.Empty, atLeastOne: false);
+        Row row;
+        if (_style.Paint == ChartPaint.Gradient && _fillStyle is null) row = RowKit.Paint(done, theme.Gradient, default, 0, columns);
+        else
         {
-            int filled = (int)(columns * part);
-            row.Put(Rows.Repeat(FillChar, filled), fill).Put(Rows.Repeat(EmptyChar, columns - filled), empty);
-            return;
+            UiColor color = _style.Paint == ChartPaint.ByValue ? Gradient.Traffic.Reversed().At(part)
+                : _style.Tone == Tone.Default ? theme.Accent : _style.Tone.Color(theme);
+            UiStyle style = _fillStyle ?? UiStyle.Plain.Color(color).WithDim(_style.Quiet);
+            row = RowKit.Of(done, style);
         }
 
-        int eighths = (int)(columns * 8 * part);
-        string bar = Rows.Repeat('█', eighths / 8) + (eighths % 8 > 0 ? Eighths[eighths % 8 - 1] : "");
-        row.Put(bar, fill).Put(Rows.Repeat(EmptyChar, columns - bar.Length), empty);
-    }
-
-    private UiStyle FillFor(UiTheme theme)
-    {
-        UiColor color = _style.FillColor ?? (_style.Tone == Tone.Default ? theme.Accent : _style.Tone.Color(theme));
-        return UiStyle.Plain.WithForeground(color).WithBold(_style.Bold).WithDim(_style.Dim);
+        int free = columns - CharacterWidth.Width(done);
+        UiStyle open = _emptyStyle ?? (_style.Trough ? UiStyle.Plain.On(theme.Surface) : theme.BorderStyle);
+        if (_style.Trough && _emptyStyle is null) row = row.On(theme.Surface);
+        return row.Put(RowKit.Repeat(_empty ?? _style.Empty, free), open);
     }
 
     /// <summary>Draws the bar into one row of the buffer.</summary>

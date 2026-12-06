@@ -1,6 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette;
 
@@ -9,7 +7,7 @@ namespace Consolette;
 /// printing, measuring and drawing. A component only says which rows it has at a width.
 /// It takes the width it gets, so it follows the window by itself.
 /// </summary>
-public abstract class UiBlock<TSelf> : IUiComponent, IRowSource where TSelf : UiBlock<TSelf>
+public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
 {
     private int _maxWidth = int.MaxValue;
 
@@ -17,8 +15,13 @@ public abstract class UiBlock<TSelf> : IUiComponent, IRowSource where TSelf : Ui
     {
     }
 
-    /// <summary>The title, or an empty text.</summary>
-    private protected string TitleText { get; private set; } = string.Empty;
+    private StyledLine? _title;
+
+    /// <summary>The title without colors, or an empty text.</summary>
+    private protected string TitleText => _title?.PlainText ?? string.Empty;
+
+    /// <summary>The title in one row. The parts that have no color of their own get <paramref name="style"/>.</summary>
+    private protected Row TitleRow(UiTheme theme, UiStyle style) => _title?.Row(theme, style) ?? [];
 
     /// <summary>True for components that put the title into their own frame or line.</summary>
     private protected virtual bool DrawsTitle => false;
@@ -29,10 +32,10 @@ public abstract class UiBlock<TSelf> : IUiComponent, IRowSource where TSelf : Ui
     /// <summary>The rows at this width.</summary>
     private protected abstract List<Row> Layout(int width, UiTheme theme);
 
-    /// <summary>Sets the title.</summary>
-    public TSelf Title(string title)
+    /// <summary>Sets the title: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
+    public TSelf Title(StyledLine title)
     {
-        TitleText = title ?? string.Empty;
+        _title = title;
         return (TSelf)this;
     }
 
@@ -43,40 +46,39 @@ public abstract class UiBlock<TSelf> : IUiComponent, IRowSource where TSelf : Ui
         return (TSelf)this;
     }
 
-    /// <summary>Prints the component at the current position and returns the number of rows.</summary>
-    public int Print()
+    internal override ScreenBuffer Draw(int width)
     {
-        UI.Print(this);
-        return Measure(PromptRegion.WindowWidth()).Height;
+        List<Row> rows = RowsFor(width);
+        var buffer = ScreenBuffer.Create(Math.Max(1, RowKit.Widest(rows)), rows.Count);
+        TextLayout.Draw(buffer, 0, 0, rows, rows.Count);
+        return buffer;
     }
 
-    List<Row> IRowSource.RowsFor(int width) => RowsFor(width);
-
-    private List<Row> RowsFor(int width)
+    internal override List<Row> RowsFor(int width)
     {
         width = Math.Clamp(width, 1, _maxWidth);
         UiTheme theme = ThemeManager.Current;
         List<Row> rows = Layout(width, theme);
-        if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, Rows.Wrap(TitleText, theme.HeadingStyle, width));
+        if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width));
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
         for (int i = 0; i < rows.Count; i++)
         {
             Row row = rows[i].Cut(width);
-            rows[i] = ascii ? [.. row.Select(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style))] : row;
+            rows[i] = ascii ? RowKit.ToAscii(row) : row;
         }
 
         return rows;
     }
 
     /// <summary>Measures the size the component wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth)
+    public override (int Width, int Height) Measure(int availableWidth)
     {
         List<Row> rows = RowsFor(availableWidth);
-        return (Rows.Widest(rows), rows.Count);
+        return (RowKit.Widest(rows), rows.Count);
     }
 
     /// <summary>Draws the component into the rectangle and returns the rows used.</summary>
-    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         return width < 1 || height < 1 ? 0 : TextLayout.Draw(buffer, x, y, RowsFor(width), height);

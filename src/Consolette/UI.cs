@@ -1,653 +1,126 @@
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using Consolette.Input;
-using Consolette.Progress;
+using System.Diagnostics.CodeAnalysis;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 
 namespace Consolette;
 
 /// <summary>
-/// The simple API: one-liners for the most common tasks. Everything here is a
-/// thin wrapper over the full control types; when you need more control, use
-/// those directly. The facade handles the boring parts (terminal detection,
-/// plain-text fallback when output is redirected, throwing when prompts are
-/// impossible because input is redirected).
+/// The front door of the library. Everything here writes or asks at once; for more control create the
+/// component yourself and call <c>Print()</c>:
+/// <code>
+/// UI.Say($"Hello &lt;b&gt;{name}&lt;/&gt;!");
+/// UI.Table(servers);
+/// new Table("Name", "CPU").Row("api-1", 41.5).Style(TableStyles.Rounded).Print();
+/// </code>
 /// </summary>
-public static class UI
+public static partial class UI
 {
-    // ------------------------------------------------------------------ output
+    private static readonly StatusStyle Said = new() { Info = "i", Success = "✓", Warning = "!", Error = "✗", ColorMessage = true };
+    private static readonly AsyncLocal<UiOutput?> Redirected = new();
+    private static UiOutput _output = UiOutput.Console;
 
-    /// <summary>Writes a line of plain (unstyled) text.</summary>
-    public static void Write(string text) => WriteAnsi(text, null);
-
-    /// <summary>Writes a line with the given style.</summary>
-    public static void Write(string text, UiStyle style) => WriteAnsi(text, style);
-
-    /// <summary>Writes a success message: green check mark + text.</summary>
-    public static void Ok(string message)
+    /// <summary>The theme for everything: <c>UI.Theme = UiThemes.Nord</c>.</summary>
+    public static UiTheme Theme
     {
-        UiTheme t = ThemeManager.Current;
-        WriteAnsi($"{t.Glyphs.CheckBoxChecked} {message}", t.SuccessStyle);
+        get => ThemeManager.Current;
+        set => ThemeManager.Current = value;
     }
 
-    /// <summary>Writes an error message: red X + text.</summary>
-    public static void Error(string message)
+    /// <summary>The place where everything is written to. The console, if you do not change it.</summary>
+    public static UiOutput Output
     {
-        UiTheme t = ThemeManager.Current;
-        WriteAnsi($"✗ {message}", t.ErrorStyle);
+        get => Redirected.Value ?? _output;
+        set => _output = value ?? throw new ArgumentNullException(nameof(value));
     }
 
-    /// <summary>Writes a warning message: yellow ! + text.</summary>
-    public static void Warn(string message)
+    /// <summary>Runs <paramref name="work"/> and returns what it wrote, instead of showing it.</summary>
+    public static string Capture(Action work, int width = 80, ColorMode colors = ColorMode.None)
     {
-        UiTheme t = ThemeManager.Current;
-        WriteAnsi($"! {message}", t.WarningStyle);
+        ArgumentNullException.ThrowIfNull(work);
+        UiOutput? before = Redirected.Value;
+        UiRecorder recorder = UiOutput.Record(width, colors);
+        Redirected.Value = recorder;
+        try
+        {
+            work();
+        }
+        finally
+        {
+            Redirected.Value = before;
+        }
+
+        return recorder.Text;
     }
 
-    /// <summary>Writes a heading: bold accent text.</summary>
-    public static void Heading(string text) => WriteAnsi(text, ThemeManager.Current.HeadingStyle);
+    // ------------------------------------------------------------------ text
 
-    /// <summary>Writes a dimmed, secondary line.</summary>
-    public static void Muted(string text) => WriteAnsi(text, ThemeManager.Current.MutedStyle);
+    /// <summary>
+    /// Writes a line with tags: <c>UI.Say($"&lt;success&gt;{count}&lt;/&gt; files copied")</c>. Tags are colors, tones
+    /// (accent, success, warning, error, info, muted), b, i, u, s, dim, gradient and link=address; <c>&lt;/&gt;</c> ends the last one.
+    /// The values in it are never read as tags, so a file name with "&lt;" is safe.
+    /// </summary>
+    public static void Say(MarkupText text) => Print(Markup(text));
 
-    /// <summary>Prints a line over the whole width, with or without a title.</summary>
-    public static void Rule(string title = "") => new Rule(title).Print();
+    /// <summary>Writes a line with tags. Use <c>$"..."</c> for texts with values.</summary>
+    public static void Say(string text) => Print(Markup(text));
+
+    /// <summary>A text with tags, for every place that takes a text or a component.</summary>
+    public static StyledLine Markup(MarkupText text) => new StyledLine(string.Empty).Markup(text);
+
+    /// <summary>A text with tags, for every place that takes a text or a component.</summary>
+    public static StyledLine Markup(string text) => new StyledLine(string.Empty).Markup(text);
 
     /// <summary>Starts a styled line that you build with .Text(), .Accent(), .Success(), etc.</summary>
     public static StyledLine Line(string text = "") => new(text);
 
-    private static void WriteAnsi(string text, UiStyle? style)
-    {
-        if (!TerminalDetection.IsOutputInteractive())
-        {
-            Console.Out.WriteLine(text);
-            return;
-        }
+    /// <summary>Writes a text as it is, without tags.</summary>
+    public static void Write(string text) => Output.WriteLine(text);
 
-        ColorMode mode = TerminalDetection.DetectColorMode(true);
-        using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        if (style is { } s && !s.IsEmpty)
-        {
-            StyleSequence seq = StyleSequence.For(s, mode);
-            output.Write(seq.Utf8);
-        }
+    /// <summary>Writes a text in this style. A color is a style too: <c>UI.Write("hot", UiColor.Orange)</c>.</summary>
+    public static void Write(string text, UiStyle style) => Print(new StyledLine(string.Empty).Styled(text, style));
 
-        output.Write(Encoding.UTF8.GetBytes(text));
-        if (style is { } s2 && !s2.IsEmpty)
-        {
-            output.Write(StyleSequence.Reset.Utf8);
-        }
+    /// <summary>Says that something went well.</summary>
+    public static void Ok(string message) => new StatusIndicator().Style(Said).Success(message).Print();
 
-        output.Write("\n"u8);
-        output.Flush();
-    }
+    /// <summary>Says that something went wrong.</summary>
+    public static void Error(string message) => new StatusIndicator().Style(Said).Error(message).Print();
 
-    // ------------------------------------------------------------------ table
+    /// <summary>Says that something needs attention.</summary>
+    public static void Warn(string message) => new StatusIndicator().Style(Said).Warning(message).Print();
 
-    /// <summary>
-    /// Renders a table and prints it. Returns the number of rows used.
-    /// With redirected output this prints plain text; in a terminal it prints
-    /// styled text with the library's default visual language.
-    /// </summary>
-    public static int Table(string[] headers, IEnumerable<string[]> rows)
-    {
-        ArgumentNullException.ThrowIfNull(headers);
-        ArgumentNullException.ThrowIfNull(rows);
+    /// <summary>Writes a heading.</summary>
+    public static void Heading(string text) => Write(text, Theme.HeadingStyle);
 
-        var table = new Table(headers);
-        foreach (string[] row in rows)
-        {
-            table.AddRow(row);
-        }
+    /// <summary>Writes a quiet line, for things of less importance.</summary>
+    public static void Muted(string text) => Write(text, Theme.MutedStyle);
 
-        return RenderTable(table);
-    }
+    /// <summary>Writes a line over the whole width, with or without a title.</summary>
+    public static void Rule(string title = "") => new Rule(title).Print();
 
-    /// <summary>Renders a sequence of objects as a table: one column per public property.</summary>
-    public static int Table<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> rows) where T : class
-    {
-        ArgumentNullException.ThrowIfNull(rows);
-        // Same path as Table.From(rows).Build(): numbers right-aligned with a fixed
-        // number of decimals per column, nulls as a muted dash, bools as marks.
-        Consolette.Table table = Consolette.Table.From(rows).Build();
-        return RenderTable(table);
-    }
+    // ------------------------------------------------------------------ components
 
-    public static int Table(Table table)
-    {
-        ArgumentNullException.ThrowIfNull(table);
-        return RenderTable(table);
-    }
-
-    private static int RenderTable(Table table)
-    {
-        (int width, int height) = TerminalDetection.GetSize();
-        int bufferWidth = Math.Max(1, width);
-        int bufferHeight = Math.Max(height, 10);
-
-        // A table can be taller than the terminal (and a pipe has no terminal at
-        // all): grow the buffer until the whole table fits so no rows are lost.
-        int probe = 10;
-        for (int attempt = 0; attempt < 24; attempt++)
-        {
-            int used = table.Render(ScreenBuffer.Create(bufferWidth, probe));
-            if (used <= probe)
-            {
-                bufferHeight = Math.Max(bufferHeight, probe);
-                break;
-            }
-
-            probe = used;
-        }
-
-        var buffer = ScreenBuffer.Create(bufferWidth, bufferHeight);
-        int usedRows = table.Render(buffer);
-
-        if (usedRows == 0)
-        {
-            return 0;
-        }
-
-        ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
-        if (mode == ColorMode.None)
-        {
-            PrintPlainRows(buffer, usedRows);
-        }
-        else
-        {
-            PrintAnsiRows(buffer, usedRows, mode);
-        }
-
-        return usedRows;
-    }
-
-    private static void PrintPlainRows(ScreenBuffer buffer, int rows)
-    {
-        for (int row = 0; row < rows; row++)
-        {
-            var sb = new StringBuilder();
-            for (int col = 0; col < buffer.Width; col++)
-            {
-                Cell cell = buffer.ReadCell(col, row);
-                if (!cell.IsContinuation) sb.Append(cell.Rune == default ? ' ' : cell.Rune);
-            }
-
-            Console.Out.WriteLine(sb.ToString().TrimEnd());
-        }
-    }
-
-    private static void PrintAnsiRows(ScreenBuffer buffer, int rows, ColorMode mode)
-    {
-        using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        var diff = new FrameDiff();
-        var empty = ScreenBuffer.Create(buffer.Width, rows);
-
-        // Build a buffer that contains exactly the table rows, starting at row 0.
-        var tableOnly = ScreenBuffer.Create(buffer.Width, rows);
-        for (int row = 0; row < rows; row++)
-        {
-            for (int col = 0; col < buffer.Width; col++)
-            {
-                Cell cell = buffer.ReadCell(col, row);
-                tableOnly.WriteCell(col, row, cell.Rune, cell.Style, cell.IsContinuation);
-            }
-        }
-
-        // endWithNewline: after the frame the cursor sits on a fresh line, so
-        // text printed after the table never continues on its last row.
-        diff.SetEndWithNewline(true);
-        diff.Compute(empty, tableOnly, mode);
-        output.Write(diff.Bytes);
-        output.Flush();
-    }
-
-    /// <summary>
-    /// Prints the first <paramref name="rows"/> rows of a rendered buffer as
-    /// plain relative output (used by Tree.Print and other components that must
-    /// print, not just render). Ends on a fresh line.
-    /// </summary>
-    internal static void PrintTreeRows(ScreenBuffer buffer, int rows)
-    {
-        ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
-        if (mode == ColorMode.None)
-        {
-            PrintPlainRows(buffer, rows);
-            return;
-        }
-
-        PrintAnsiRows(buffer, rows, mode);
-    }
-
-    // ------------------------------------------------------------------ live
-
-    /// <summary>
-    /// Shows a picture that changes while <paramref name="work"/> runs: call <see cref="LiveArea.Show"/>
-    /// as often as you like. The last picture stays on the screen.
-    /// </summary>
-    public static void Live(Action<LiveArea> work)
-    {
-        ArgumentNullException.ThrowIfNull(work);
-        var area = new LiveArea();
-        try
-        {
-            work(area);
-        }
-        finally
-        {
-            area.Finish();
-        }
-    }
-
-    // ------------------------------------------------------------------ prompts
-
-    /// <summary>
-    /// Asks the user a question and reads one line of text. Returns the entered
-    /// text (empty string when the user just pressed Enter). Throws
-    /// <see cref="InvalidOperationException"/> when input is redirected.
-    /// </summary>
-    public static string Ask(string prompt, string? placeholder = null,
-        int? maxLength = null, Func<string, (bool IsValid, string Error)>? validator = null)
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var box = new TextBox(reader)
-            .WithPlaceholder(placeholder ?? string.Empty)
-            .WithMaxLength(maxLength ?? int.MaxValue);
-        if (validator is not null)
-        {
-            box.WithValidator(validator);
-        }
-
-        return RunPrompt(reader, prompt, box);
-    }
-
-    /// <summary>Async version of <see cref="Ask"/>.</summary>
-    public static Task<string> AskAsync(string prompt, string? placeholder = null,
-        int? maxLength = null, Func<string, (bool IsValid, string Error)>? validator = null,
-        CancellationToken cancellationToken = default)
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var box = new TextBox(reader)
-            .WithPlaceholder(placeholder ?? string.Empty)
-            .WithMaxLength(maxLength ?? int.MaxValue);
-        if (validator is not null)
-        {
-            box.WithValidator(validator);
-        }
-
-        return RunPromptAsync(reader, prompt, box, cancellationToken);
-    }
-
-    /// <summary>
-    /// Shows a keyboard-driven single-select list and returns the chosen item.
-    /// Enter accepts, arrow keys move, Esc or Ctrl+C cancels (returns null).
-    /// Throws <see cref="InvalidOperationException"/> when input is redirected.
-    /// </summary>
-    public static T? Select<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
-        CancellationToken cancellationToken = default)
-        where T : class
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var select = new Select<T>(reader)
-            .WithLabel(prompt)
-            .AddItems(items);
-        if (labelSelector is not null)
-        {
-            select.WithItemSelector(labelSelector);
-        }
-
-        return RunSelect(reader, prompt, select, cancellationToken);
-    }
-
-    /// <summary>Async version of <see cref="Select{T}"/>.</summary>
-    public static Task<T?> SelectAsync<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
-        CancellationToken cancellationToken = default)
-        where T : class
-        => Task.Run(() => Select(prompt, items, labelSelector, cancellationToken), cancellationToken);
-
-    private static T? RunSelect<T>(IInputReader reader, string prompt, Select<T> select,
-        CancellationToken cancellationToken)
-        where T : class
-    {
-        var region = new PromptRegion();
-        select.Focus();
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            int width = PromptRegion.WindowWidth();
-            var buffer = ScreenBuffer.Create(width, select.Rows(width));
-            select.Render(buffer, 0, 0, width);
-            region.Print(buffer);
-
-            if (!region.WaitForKey(reader, cancellationToken)) continue; // window resized
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key == ConsoleKey.Enter)
-            {
-                break;
-            }
-
-            if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
-            {
-                select.Blur();
-                return null;
-            }
-
-            select.HandleKey(key);
-        }
-
-        select.Blur();
-        int finalWidth = PromptRegion.WindowWidth();
-        var final = ScreenBuffer.Create(finalWidth, select.Rows(finalWidth));
-        select.Render(final, 0, 0, finalWidth);
-        region.Print(final);
-        Console.Out.WriteLine();
-        return select.SelectedItem;
-    }
-
-    /// <summary>
-    /// Asks a yes/no question. Enter accepts the default. Throws
-    /// <see cref="InvalidOperationException"/> when input is redirected.
-    /// </summary>
-    public static bool Confirm(string prompt, bool defaultToYes = false)
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var confirm = new Confirm(reader)
-            .WithPrompt(prompt)
-            .WithDefaultToYes(defaultToYes);
-
-        // Print the first frame; redraws move the cursor back relatively.
-        RenderPromptLine(prompt, confirm);
-        bool first = true;
-        while (confirm.Result is null)
-        {
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
-            {
-                throw new OperationCanceledException();
-            }
-
-            confirm.HandleKey(key);
-
-            if (confirm.Result is null && !first)
-            {
-                using var out1 = new StreamTerminalOutput(Console.OpenStandardOutput());
-                out1.WriteAscii("\x1b[1A\r");
-                out1.Flush();
-            }
-
-            if (confirm.Result is null)
-            {
-                RenderPromptLine(prompt, confirm);
-                first = false;
-            }
-        }
-
-        Console.Out.WriteLine();
-        return confirm.Result.Value;
-    }
-
-    /// <summary>Async version of <see cref="Confirm"/>.</summary>
-    public static Task<bool> ConfirmAsync(string prompt, bool defaultToYes = false,
-        CancellationToken cancellationToken = default)
-    {
-        return Task.Run(() => Confirm(prompt, defaultToYes), cancellationToken);
-    }
-
-    internal static IInputReader CreateInteractiveReader()
-    {
-        if (!TerminalDetection.IsInputInteractive())
-        {
-            throw new InvalidOperationException(
-                "Cannot read a prompt: standard input is redirected. " +
-                "Run the application in an interactive terminal.");
-        }
-
-        return new ConsoleInputReader();
-    }
-
-    private static string RunPrompt(IInputReader reader, string prompt, TextBox box, CancellationToken cancellationToken = default) =>
-        box.WithLabel(prompt).WithLabelStyle(ThemeManager.Current.TextStyle).Ask(cancellationToken);
-
-    private static Task<string> RunPromptAsync(IInputReader reader, string prompt, TextBox box, CancellationToken cancellationToken) =>
-        Task.Run(() => RunPrompt(reader, prompt, box, cancellationToken), cancellationToken);
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void RenderPromptLine(string prompt, Confirm confirm)
-    {
-        // Confirm.Render wraps the prompt and puts [Y/n] after the last word.
-        // In narrow windows the question can take several rows, so use Measure
-        // to get the real height and render into a buffer of that size.
-        (int width, _) = TerminalDetection.GetSize();
-        var (w, h) = confirm.Measure(width);
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, h));
-        confirm.RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
-        PrintBuffer(buffer);
-    }
-
-    /// <summary>
-    /// Prints a rendered buffer at the current cursor position using purely
-    /// relative output, then leaves the cursor on a fresh line below it.
-    /// The first frame starts at the cursor; later frames (same height) must be
-    /// printed after moving the cursor back up <c>lines</c> — callers use the
-    /// return value for that. Absolute positions are never used.
-    /// </summary>
-    internal static int PrintBuffer(ScreenBuffer buffer) => PrintBuffer(buffer, before: string.Empty);
-
-    /// <summary>
-    /// Sends <paramref name="before"/> (for example "erase the previous frame") and the frame in one
-    /// write, so the terminal never shows the moment between them. Two writes flicker.
-    /// </summary>
-    internal static int PrintBuffer(ScreenBuffer buffer, string before)
-    {
-        ColorMode mode = TerminalDetection.DetectColorMode(TerminalDetection.IsOutputInteractive());
-        var diff = new FrameDiff();
-        var empty = ScreenBuffer.Create(buffer.Width, buffer.Height);
-        diff.SetEndWithNewline(true);
-        diff.Compute(empty, buffer, mode);
-        if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", buffer.Height)); // only blank rows
-        using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        output.Write((byte[])[.. Encoding.ASCII.GetBytes(before), .. diff.Bytes]);
-        output.Flush();
-        return buffer.Height;
-    }
-
-    // ------------------------------------------------------------------ progress
-
-    /// <summary>
-    /// Shows a progress bar for a task with a known amount of work. Call
-    /// <see cref="ProgressTask.Advance"/> as work completes. The bar disappears
-    /// (a plain line replaces it) when the task completes.
-    /// </summary>
-    public static ProgressTask Progress(string label, int total = 100)
-    {
-        return new ProgressTask(label, total);
-    }
-
-    // Renders a chart into a buffer sized from its data and prints the rows as
-    // plain text (or ANSI when color is on). Used when output is redirected.
-    private static void PrintChartRows(BarChart chart)
-    {
-        int height = Math.Max(chart.Count, 1);
-        (int width, _) = chart.Measure(80);
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), height);
-        int used = chart.Render(buffer, 0, 0);
-        PrintTreeRows(buffer, Math.Max(1, used));
-    }
-
-    /// <summary>Prints a bar chart at the current cursor position.</summary>
-    public static void Print(BarChart chart)
-    {
-        ArgumentNullException.ThrowIfNull(chart);
-        if (!TerminalDetection.IsOutputInteractive())
-        {
-            // Redirected (pipe, CI, docs): print the chart as plain text, like tables.
-            PrintChartRows(chart);
-            return;
-        }
-
-        (int width, int height) = TerminalDetection.GetSize();
-        int rows = Math.Max(chart.Count, 1);
-        // The window height never limits Print(): the terminal scrolls.
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), rows);
-        int used = chart.Render(buffer, 0, 0);
-        PrintBuffer(CropBuffer(buffer, Math.Max(1, used)));
-    }
-
-    /// <summary>Prints any component that implements IUiComponent.</summary>
-    public static void Print(IUiComponent component)
+    /// <summary>Shows any component, or a text, at the current position. Returns the number of rows.</summary>
+    public static int Print(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
-        if (!TerminalDetection.IsOutputInteractive())
+        UiOutput output = Output;
+        if (component is StyledLine line && !output.IsInteractive && output.Colors == ColorMode.None)
         {
-            // Redirected (pipe, CI, docs): plain text, no escape codes.
-            if (component is StyledLine line)
-            {
-                Console.Out.WriteLine(line.PlainText);
-            }
-            else if (component is StatusIndicator status)
-            {
-                Print(status);
-            }
-            else
-            {
-                (int w, _) = TerminalDetection.GetSize();
-                int ph = component.Measure(Math.Max(1, w)).Height;
-                if (ph < 1) return;
-                var pbuf = ScreenBuffer.Create(Math.Max(1, w), ph);
-                component.RenderComponent(pbuf, 0, 0, pbuf.Width, pbuf.Height);
-                PrintTreeRows(pbuf, pbuf.Height);
-            }
-
-            return;
+            output.WriteLine(line.PlainText); // a log file has no width, so a sentence stays in one row
+            return 1;
         }
 
-        (int width, _) = TerminalDetection.GetSize();
-        int compHeight = component.Measure(Math.Max(1, width)).Height;
-        if (compHeight < 1) return;
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), compHeight);
-        component.RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
-        PrintBuffer(buffer);
+        ScreenBuffer frame = component.Draw(output.Width);
+        if (frame.Height > 0) output.WriteFrame(frame);
+        return frame.Height;
     }
 
-    /// <summary>Prints a status indicator at the current cursor position.</summary>
-    public static void Print(StatusIndicator status)
-    {
-        ArgumentNullException.ThrowIfNull(status);
-        if (!TerminalDetection.IsOutputInteractive())
-        {
-            string symbol = status.Symbol ?? "●";
-            Console.Out.WriteLine($"{symbol} {status.Message}");
-            return;
-        }
+    /// <summary>Shows a list as a table: one row for every item, one column for every property.</summary>
+    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items) =>
+        Print(Consolette.Table.From(items));
 
-        (int width, _) = TerminalDetection.GetSize();
-        var buffer = ScreenBuffer.Create(Math.Max(1, width), 1);
-        status.Render(buffer, 0, 0, buffer.Width);
-        PrintBuffer(buffer);
-    }
+    /// <summary>Shows rows as a table.</summary>
+    public static int Table(string[] headers, IEnumerable<object?[]> rows) => Print(new Table(headers).Rows(rows));
 
-    private static ScreenBuffer CropBuffer(ScreenBuffer buffer, int rows)
-    {
-        int height = Math.Min(rows, buffer.Height);
-        var cropped = ScreenBuffer.Create(buffer.Width, height);
-        for (int row = 0; row < height; row++)
-        {
-            for (int col = 0; col < buffer.Width; col++)
-            {
-                Cell cell = buffer.ReadCell(col, row);
-                cropped.WriteCell(col, row, cell.Rune, cell.Style, cell.IsContinuation);
-            }
-        }
-
-        return cropped;
-    }
-
-    /// <summary>Runs <paramref name="work"/> with a progress bar, advancing 1% per step.</summary>
-    public static void Progress(string label, int total, Action<ProgressTask> work)
-    {
-        ArgumentNullException.ThrowIfNull(work);
-        using ProgressTask task = Progress(label, total);
-        work(task);
-        task.Complete();
-    }
-}
-
-/// <summary>
-/// A live progress bar. Advance it as work completes; it clears itself when
-/// done so the final terminal state stays clean.
-/// </summary>
-public sealed class ProgressTask : IDisposable
-{
-    private readonly ProgressBar _bar;
-    private readonly int _total;
-    private readonly string _label;
-    private readonly bool _interactive;
-    private readonly PromptRegion _region = new();
-    private int _lastPercent = -1;
-
-    internal ProgressTask(string label, int total)
-    {
-        _label = label ?? string.Empty;
-        _total = Math.Max(1, total);
-        _interactive = TerminalDetection.IsOutputInteractive() && TerminalDetection.IsInputInteractive();
-        _bar = new ProgressBar()
-            .WithLabel(_label)
-            .WithMax(_total)
-            .WithShowPercentage(true);
-
-        if (_interactive)
-        {
-            RenderBar();
-        }
-    }
-
-    /// <summary>Current progress value.</summary>
-    public double Progress => _bar.Progress;
-
-    /// <summary>Advances the bar and redraws when the displayed percent changes.</summary>
-    public void Advance(double amount = 1)
-    {
-        _bar.Advance(amount);
-        int percent = (int)(_bar.Progress / _bar.Max * 100);
-        if (_interactive && percent != _lastPercent)
-        {
-            _lastPercent = percent;
-            RenderBar();
-        }
-    }
-
-    /// <summary>Marks the task complete: prints the final state and clears the bar lines.</summary>
-    public void Complete()
-    {
-        if (!_interactive)
-        {
-            return;
-        }
-
-        // Clear the whole region (it may have wrapped into more than one row)
-        // and print the final line.
-        using var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        output.Write("\r\x1b[0J"u8);
-        output.Write(Encoding.UTF8.GetBytes($"{_label}: {_bar.Progress:0}/{_total} done" + Environment.NewLine));
-        output.Flush();
-    }
-
-    private void RenderBar()
-    {
-        // One line at the real width, redrawn in place. PromptRegion counts the
-        // wrapped rows of the previous frame, so a narrower window no longer
-        // leaves a second bar line on the screen.
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(Math.Max(1, width), 1);
-        _bar.Render(frame, 0, 0, frame.Width);
-        _region.Print(frame);
-    }
-
-    public void Dispose() => Complete();
+    /// <summary>Shows a table.</summary>
+    public static int Table(Table table) => Print(table);
 }

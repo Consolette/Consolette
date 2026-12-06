@@ -1,4 +1,3 @@
-using Consolette.Style;
 
 namespace Consolette.Rendering;
 
@@ -29,8 +28,16 @@ public sealed class StyleSequence
     public static StyleSequence For(UiStyle style, ColorMode mode)
     {
         if (style.IsEmpty) return Reset;
-        return new StyleSequence(Build(style.Adapt(mode)));
+        ref Entry? place = ref Recent[(style.GetHashCode() * 31 + (int)mode) & (Recent.Length - 1)];
+        Entry? entry = place;
+        if (entry is null || entry.Mode != mode || entry.Style != style)
+            place = entry = new Entry(style, mode, new StyleSequence(Build(style.Adapt(mode))));
+        return entry.Sequence;
     }
+
+    // A screen uses a few styles again and again. An entry never changes, so threads can share the list without a lock.
+    private sealed record Entry(UiStyle Style, ColorMode Mode, StyleSequence Sequence);
+    private static readonly Entry?[] Recent = new Entry?[512];
 
     private static string Build(UiStyle style)
     {
@@ -48,6 +55,8 @@ public sealed class StyleSequence
         pos = WriteFlag(buffer, pos, style.IsUnderline, "4");
         pos = WriteFlag(buffer, pos, style.IsOverline, "53");
         pos = WriteFlag(buffer, pos, style.IsReverse, "7");
+        pos = WriteFlag(buffer, pos, style.IsStrike, "9");
+        pos = WriteFlag(buffer, pos, style.IsBlink, "5");
 
         if (style.Foreground.Kind != ColorKind.None)
             pos = AppendColor(buffer, pos, style.Foreground, foreground: true);

@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text;
 using Consolette.Rendering;
 using Consolette.Showcase.Catalog;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Showcase.Tests;
@@ -97,7 +96,7 @@ public sealed class CatalogSweepTests
         {
             foreach (int width in new[] { 200, 64, 40, 24, 9, 2, 1 })
             {
-                IUiComponent part = example.Build(UiThemes.Aurora);
+                UiComponent part = example.Build(UiThemes.Aurora);
                 (int wide, int high) = part.Measure(width);
                 Assert.True(wide <= width, $"{component} / {example.Name} wants {wide} columns of {width}");
 

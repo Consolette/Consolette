@@ -1,11 +1,7 @@
 using System.Text;
 using Consolette.Rendering;
-using Consolette.Layout;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// A single-select list with keyboard navigation and scrolling.
@@ -226,7 +222,7 @@ public sealed class Select<T> : IFormInput where T : notnull
 
         Blur();
         Draw(region);
-        Console.Out.WriteLine();
+        UI.Output.WriteLine();
         return SelectedItem;
     }
 

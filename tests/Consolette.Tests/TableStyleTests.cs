@@ -1,6 +1,4 @@
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Theming;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -14,10 +12,10 @@ public sealed class TableStyleTests
     private static Table BuildTable(TableStyle? style = null)
     {
         var table = new Table("Name", "CPU", "Status");
-        if (style is { } s) table = table.WithStyle(s);
-        table.AddRow("web-01", "42.0", "online");
-        table.AddRow("db-01", "91.5", "online");
-        table.AddRow("cache-01", "8.2", "offline");
+        if (style is { } s) table = table.Style(s);
+        table.Row("web-01", "42.0", "online");
+        table.Row("db-01", "91.5", "online");
+        table.Row("cache-01", "8.2", "offline");
         return table;
     }
 
@@ -235,9 +233,9 @@ public sealed class TableStyleTests
     [Fact]
     public void Rounded_frame_is_exact()
     {
-        var table = new Table("Service", "CPU").WithStyle(TableStyles.Rounded);
-        table.AddRow("api-1", "41.5");
-        table.AddRow("worker-1", "12.0");
+        var table = new Table("Service", "CPU").Style(TableStyles.Rounded);
+        table.Row("api-1", "41.5");
+        table.Row("worker-1", "12.0");
         var buffer = ScreenBuffer.Create(40, 8);
         Assert.Equal(6, table.Render(buffer));
         string[] expected =

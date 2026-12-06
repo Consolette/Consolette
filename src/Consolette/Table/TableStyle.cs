@@ -1,86 +1,79 @@
-using Consolette.Style;
-
 namespace Consolette;
 
 /// <summary>
-/// The visual language of a <see cref="Table"/>: which frame to draw, whether
-/// rows alternate, how the header is presented, and which colors to use.
-/// Immutable — make your own variant with a <c>with</c> expression:
-/// <c>TableStyles.Rounded with { RowLines = true, Zebra = true }</c>.
-/// Colors left null come from the active theme, so presets work everywhere.
+/// The look of a <see cref="Table"/>: which lines it has, how they look, and what is filled with color.
+/// Take a preset from <see cref="TableStyles"/> or change one with <c>with</c>:
+/// <c>TableStyles.Rounded with { RowLines = true, Zebra = true }</c>. Lines of any kind can be mixed, the
+/// corners always fit. Colors that are null come from the active theme.
 /// </summary>
 public sealed record TableStyle
 {
-    /// <summary>Frame family: none, plain, rounded, heavy, double, ascii.</summary>
-    public TableFrame Frame { get; init; } = TableFrame.Airy;
+    /// <summary>The frame around the table.</summary>
+    public LineKind Outer { get; init; }
 
-    /// <summary>Draw a line between data rows.</summary>
-    public bool RowLines { get; init; }
+    /// <summary>The lines between columns and rows, when they are switched on.</summary>
+    public LineKind Inner { get; init; } = LineKind.Light;
 
-    /// <summary>Alternate row background for scanability.</summary>
-    public bool Zebra { get; init; }
+    /// <summary>The line under the header and above the footer.</summary>
+    public LineKind Head { get; init; } = LineKind.Light;
 
-    /// <summary>Render the header as a filled band (reverse video).</summary>
-    public bool HeaderBand { get; init; }
-
-    /// <summary>Draw an accent bar on the left edge of every row.</summary>
-    public bool AccentBar { get; init; }
-
-    /// <summary>Single-line rows with no padding: maximum rows per screen.</summary>
-    public bool Compact { get; init; }
-
-    /// <summary>Extra space above and below each row (the airy default).</summary>
-    public bool Spacious { get; init; }
-
-    /// <summary>Render each row as its own card (frame per row).</summary>
-    public bool Cards { get; init; }
-
-    /// <summary>Render a totals footer with a strong rule above it.</summary>
-    public bool ReportTotals { get; init; }
-
-    /// <summary>Markdown-style table: header, | separator, no frame.</summary>
-    public bool Markdown { get; init; }
-
-    /// <summary>Force the ASCII glyph set regardless of the theme.</summary>
-    public bool Ascii { get; init; }
-
-    /// <summary>Draw the line under the header of an open (unframed) table.</summary>
-    public bool HeaderRule { get; init; } = true;
-
-    /// <summary>Draw vertical lines between columns (requires a frame).</summary>
+    /// <summary>Lines between the columns.</summary>
     public bool ColumnLines { get; init; }
 
-    /// <summary>Explicit frame color; null = theme muted color.</summary>
+    /// <summary>Lines between the rows.</summary>
+    public bool RowLines { get; init; }
+
+    /// <summary>Round corners.</summary>
+    public bool Round { get; init; }
+
+    /// <summary>False: the frame has only a line above and below, no sides.</summary>
+    public bool Sides { get; init; } = true;
+
+    /// <summary>Every second row has the card color of the theme.</summary>
+    public bool Zebra { get; init; }
+
+    /// <summary>The header stands on the card color of the theme.</summary>
+    public bool HeaderBand { get; init; }
+
+    /// <summary>The header stands on the accent color.</summary>
+    public bool HeaderFill { get; init; }
+
+    /// <summary>An accent bar in front of every row.</summary>
+    public bool AccentBar { get; init; }
+
+    /// <summary>One space between columns instead of two.</summary>
+    public bool Compact { get; init; }
+
+    /// <summary>An empty row between rows.</summary>
+    public bool Spacious { get; init; }
+
+    /// <summary>Every row is a card of its own.</summary>
+    public bool Cards { get; init; }
+
+    /// <summary>A strong line above the footer, and the footer in the accent color.</summary>
+    public bool ReportTotals { get; init; }
+
+    /// <summary>A Markdown table, ready to paste into a document.</summary>
+    public bool Markdown { get; init; }
+
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
+
+    /// <summary>Frame and header flow through the gradient of the theme.</summary>
+    public bool Gradient { get; init; }
+
+    /// <summary>The color of the header text.</summary>
+    public Tone HeaderTone { get; init; } = Tone.Accent;
+
+    /// <summary>The color of the lines; null = the line color of the theme.</summary>
     public UiColor? FrameColor { get; init; }
 
-    /// <summary>Explicit header color; null = theme accent.</summary>
+    /// <summary>The color of the header; null = <see cref="HeaderTone"/>.</summary>
     public UiColor? HeaderColor { get; init; }
 
-    /// <summary>Explicit accent-bar color; null = theme accent.</summary>
+    /// <summary>The color of the accent bar; null = the accent of the theme.</summary>
     public UiColor? AccentColor { get; init; }
 
-    /// <summary>Explicit zebra background; null = theme-appropriate dim.</summary>
+    /// <summary>The background of every second row; null = the card color of the theme.</summary>
     public UiColor? ZebraColor { get; init; }
-}
-
-/// <summary>Frame families available to <see cref="TableStyle.Frame"/>.</summary>
-public enum TableFrame
-{
-    /// <summary>The airy default: header over a dim rule, no vertical bars.</summary>
-    Airy,
-
-    /// <summary>No frame at all.</summary>
-    None,
-
-    /// <summary>Light box-drawing frame.</summary>
-    Rounded,
-
-    /// <summary>Heavy box-drawing frame.</summary>
-    Heavy,
-
-    /// <summary>Double-line frame.</summary>
-    Double,
-
-    /// <summary>Classic ASCII frame (+---+).</summary>
-    Ascii,
 }

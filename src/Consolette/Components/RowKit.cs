@@ -1,16 +1,12 @@
-global using Row = System.Collections.Generic.List<Consolette.Text.TextSegment>;
+global using Row = System.Collections.Generic.List<Consolette.TextSegment>;
 
 using System.Globalization;
-using Consolette.Layout;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Text;
-using Consolette.Theming;
 
 namespace Consolette;
 
 /// <summary>Helpers for components that are made of rows of styled text.</summary>
-internal static class Rows
+internal static class RowKit
 {
     public static Row Of(string text, UiStyle style) => new Row().Put(text, style);
 
@@ -42,6 +38,34 @@ internal static class Rows
         return new Row().Put(Space(left), default).Put(row).Put(Space(free - left), default);
     }
 
+    /// <summary>A copy of the row on this background. Parts that have their own background keep it.</summary>
+    public static Row On(this Row row, UiColor background) =>
+        [.. row.Select(s => s.Style.Background.Kind == ColorKind.None ? new TextSegment(s.Text, s.Style.On(background)) : s)];
+
+    /// <summary>A copy of the row in one style, whatever its parts looked like.</summary>
+    public static Row OnStyle(this Row row, UiStyle style) => [.. row.Select(s => new TextSegment(s.Text, style))];
+
+    /// <summary>Text whose color flows through a gradient. <paramref name="start"/> and <paramref name="total"/> place
+    /// it inside something wider, so several parts can share one gradient.</summary>
+    public static Row Paint(string text, Gradient gradient, UiStyle style = default, int start = 0, int total = 0)
+    {
+        if (total <= 0) total = CharacterWidth.Width(text);
+        var row = new Row();
+        int column = start;
+        for (int i = 0; i < text.Length;)
+        {
+            int length = CharacterWidth.NextCluster(text.AsSpan(i), out int columns);
+            row.Put(text.Substring(i, length), style.Color(gradient.At(total < 2 ? 0 : (double)column / (total - 1))));
+            column += columns;
+            i += length;
+        }
+
+        return row;
+    }
+
+    /// <summary>The row with ASCII characters instead of lines and signs.</summary>
+    public static Row ToAscii(Row row) => [.. row.Select(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style))];
+
     public static string Space(int count) => count > 0 ? new string(' ', count) : string.Empty;
 
     /// <summary>Repeats a glyph. Never throws for a negative count.</summary>
@@ -70,18 +94,45 @@ internal static class Rows
         return cut;
     }
 
+    /// <summary>The part of the row from one column to another.</summary>
+    public static Row Take(this Row row, int from, int to)
+    {
+        var part = new Row();
+        int column = 0;
+        foreach (TextSegment segment in row)
+        {
+            int start = -1, end = 0;
+            for (int i = 0; i < segment.Text.Length;)
+            {
+                int length = CharacterWidth.NextCluster(segment.Text.AsSpan(i), out int columns);
+                if (column >= from && column + columns <= to)
+                {
+                    if (start < 0) start = i;
+                    end = i + length;
+                }
+
+                column += columns;
+                i += length;
+            }
+
+            if (start >= 0) part.Put(segment.Text[start..end], segment.Style);
+        }
+
+        return part;
+    }
+
     /// <summary>The text, shortened with … when it is wider than width. Never cuts a character in two.</summary>
     public static string Shorten(string text, int width)
     {
         if (width < 1) return string.Empty;
         if (CharacterWidth.Width(text) <= width) return text;
         int used = 0, end = 0;
-        foreach (System.Text.Rune rune in text.EnumerateRunes())
+        while (end < text.Length)
         {
-            int columns = CharacterWidth.Width(rune);
+            int length = CharacterWidth.NextCluster(text.AsSpan(end), out int columns);
             if (used + columns > width - 1) break;
             used += columns;
-            end += rune.Utf16SequenceLength;
+            end += length;
         }
 
         return text[..end].TrimEnd() + "…";
@@ -89,21 +140,8 @@ internal static class Rows
 
     public static List<Row> Wrap(string text, UiStyle style, int width) => TextLayout.Wrap([new TextSegment(text, style)], width);
 
-    /// <summary>The rows of any component at this width.</summary>
-    public static List<Row> From(IUiComponent component, int width)
-    {
-        if (component is IRowSource source) return source.RowsFor(width);
-        if (component is StyledLine line) return line.Layout(width);
-        width = Math.Max(1, width);
-        int height = component.Measure(width).Height;
-        if (height < 1) return [];
-        var buffer = ScreenBuffer.Create(width, height);
-        component.RenderComponent(buffer, 0, 0, width, height);
-        return From(buffer);
-    }
-
     /// <summary>The rows of a drawn buffer, without the empty cells at the end of each row.</summary>
-    public static List<Row> From(ScreenBuffer buffer)
+    public static List<Row> FromBuffer(ScreenBuffer buffer)
     {
         var rows = new List<Row>(buffer.Height);
         var text = new System.Text.StringBuilder();
@@ -125,7 +163,7 @@ internal static class Rows
                 }
 
                 style = cell.Style;
-                text.Append(cell.Rune.Value == 0 ? " " : cell.Rune.ToString());
+                text.Append(cell.Text);
             }
 
             rows.Add(row.Put(text.ToString(), style));
@@ -135,21 +173,8 @@ internal static class Rows
     }
 
     /// <summary>Draws a frame around the rows. Every row gets one space on each side.</summary>
-    public static List<Row> Frame(List<Row> rows, int width, PaneStyle look, UiStyle border, Row? title = null)
-    {
-        int inner = Math.Max(1, width - 4);
-        var framed = new List<Row>(rows.Count + 2);
-        var top = new Row().Put($"{look.TopLeft}{look.Horizontal}", border);
-        if (title is { Count: > 0 }) top.Put(" ", border).Put(title.Cut(Math.Max(1, width - 6))).Put(" ", border);
-        framed.Add(top.Put(Repeat(look.Horizontal, width - 1 - top.Columns()) + look.TopRight, border));
-        foreach (Row row in rows)
-        {
-            framed.Add(new Row().Put($"{look.Vertical} ", border).Put(row.Cut(inner)).Pad(width - 2).Put($" {look.Vertical}", border));
-        }
-
-        framed.Add(Of(look.BottomLeft + Repeat(look.Horizontal, width - 2) + look.BottomRight, border));
-        return framed;
-    }
+    public static List<Row> Frame(List<Row> rows, int width, PaneStyle look, UiStyle? border, UiTheme theme, Row? title = null) =>
+        new Frame(look, theme) { Border = border, Title = title ?? [] }.Around(rows, width);
 
     /// <summary>A number the same way on every computer: 12480 is "12,480", 41.5 is "41.5".</summary>
     public static string Number(double value) => value.ToString("#,0.##", CultureInfo.InvariantCulture);
@@ -171,6 +196,40 @@ internal static class Rows
         _ => value.ToString() ?? "-",
     };
 
+    /// <summary>The value of a table cell: 41.5 and 12.0 stand below each other, yes and no are marks.</summary>
+    public static string CellText(object? value, string? format = null) => value switch
+    {
+        null => "–",
+        IFormattable number when format is not null => number.ToString(format, CultureInfo.InvariantCulture),
+        bool yes => yes ? "✓" : "✗",
+        double or float => ((IFormattable)value).ToString("0.0", CultureInfo.InvariantCulture),
+        decimal exact => exact.ToString("0.##", CultureInfo.InvariantCulture),
+        DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        _ => Text(value),
+    };
+
+    /// <summary>The text without escape codes, so that a value can never change colors or move the cursor.</summary>
+    public static string Clean(string text)
+    {
+        int at = text.IndexOf('\x1b');
+        if (at < 0) return text;
+        var clean = new System.Text.StringBuilder(text.Length).Append(text, 0, at);
+        for (int i = at; i < text.Length; i++)
+        {
+            if (text[i] != '\x1b')
+            {
+                clean.Append(text[i]);
+                continue;
+            }
+
+            if (i + 1 >= text.Length || text[i + 1] != '[') continue;
+            i += 2;
+            while (i < text.Length && text[i] is < '\x40' or > '\x7e') i++;
+        }
+
+        return clean.ToString();
+    }
+
     /// <summary>What a component without data shows.</summary>
     public static List<Row> NoData(UiTheme theme) => [Of("(no data)", theme.MutedStyle)];
 
@@ -178,20 +237,12 @@ internal static class Rows
 
     public static UiStyle Style(this Tone tone, UiTheme theme) => ToneResolver.Resolve(tone, theme);
 
-    /// <summary>Text on a filled background: black or white, whichever is easier to read.</summary>
+    /// <summary>Text on a filled background: white as long as it is easy to read, else black.</summary>
     public static UiStyle Filled(UiColor back)
     {
-        bool dark = back.Kind == ColorKind.Rgb
-            ? back.R * 0.299 + back.G * 0.587 + back.B * 0.114 < 140
-            : back.Index is < 7 or 8;
-        return UiStyle.Plain.WithBackground(back).WithForeground(dark ? UiColor.Rgb(255, 255, 255) : UiColor.Rgb(0, 0, 0));
+        UiColor white = UiColor.Rgb(255, 255, 255);
+        return UiStyle.Plain.On(back).Color(UiTheme.Contrast(white, back) >= 3 ? white : UiColor.Rgb(0, 0, 0));
     }
-}
-
-/// <summary>A component that can give its rows directly, without drawing into a buffer first.</summary>
-internal interface IRowSource
-{
-    List<Row> RowsFor(int width);
 }
 
 /// <summary>Replaces line, block and symbol characters by ASCII ones. Letters of any language stay.</summary>

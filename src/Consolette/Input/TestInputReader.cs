@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Consolette.Input;
+namespace Consolette;
 
 /// <summary>
 /// In-memory input reader for testing. Feed key presses with <see cref="SendKey"/> and <see cref="SendText"/>.

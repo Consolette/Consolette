@@ -1,350 +1,231 @@
-using System.Diagnostics.CodeAnalysis;
-using Consolette.Style;
-using Consolette.Theming;
-
-using Consolette.Rendering;
-
 namespace Consolette;
 
 /// <summary>
-/// A horizontal bar chart for visualizing numeric data.
+/// Horizontal bars, one for every value. Negative values grow to the left of a zero line.
+/// <code>
+/// BarChart.From(servers, s => s.Name, s => s.Cpu).Max(100).Unit("%").Style(BarChartStyles.Gradient).Print();
+/// </code>
 /// </summary>
-public sealed class BarChart : IUiComponent
+public sealed class BarChart : ValueChart<BarChart>
 {
-    private readonly List<BarChartItem> _items = [];
+    private BarChartStyle _style = BarChartStyles.Solid;
+    private char? _glyph;
 
+    /// <summary>One bar for every item of a list.</summary>
+    public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) =>
+        Fill(new BarChart(), items, label, value);
 
-    /// <summary>Number of items in the chart.</summary>
-    public int Count => _items.Count;
-
-    private char _barGlyph = '█';
-    private BarChartStyle _style = BarChartStyles.Default;
-
-    /// <summary>Applies a <see cref="BarChartStyle"/> preset.</summary>
-    public BarChart WithStyle(BarChartStyle style)
+    /// <summary>Applies a look from <see cref="BarChartStyles"/>.</summary>
+    public BarChart Style(BarChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
 
-    /// <summary>The active style.</summary>
-    public BarChartStyle Style => _style;
-
-    /// <summary>Binds data directly: labels and values come from selectors.</summary>
-    public static BarChartBuilder<T> From<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(
-        IEnumerable<T> items, Func<T, string> labelSelector, Func<T, double> valueSelector)
-        where T : class
+    /// <summary>Sets the character of the bars. It wins over the look.</summary>
+    public BarChart Glyph(char glyph)
     {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(labelSelector);
-        ArgumentNullException.ThrowIfNull(valueSelector);
-        return new BarChartBuilder<T>(items, labelSelector, valueSelector);
-    }
-
-    /// <summary>Binds data from an async sequence; rows appear as they arrive.</summary>
-    public static BarChartBuilder<T> From<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(
-        IAsyncEnumerable<T> items, Func<T, string> labelSelector, Func<T, double> valueSelector)
-        where T : class
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(labelSelector);
-        ArgumentNullException.ThrowIfNull(valueSelector);
-        return new BarChartBuilder<T>(ToList(items), labelSelector, valueSelector);
-    }
-
-    private static List<T> ToList<T>(IAsyncEnumerable<T> items)
-    {
-        var list = new List<T>();
-        var e = items.GetAsyncEnumerator();
-        try
-        {
-            while (e.MoveNextAsync().AsTask().GetAwaiter().GetResult())
-            {
-                list.Add(e.Current);
-            }
-        }
-        finally
-        {
-            e.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-
-        return list;
-    }
-
-    /// <summary>
-    /// Adds a bar to the chart.
-    /// </summary>
-    /// <param name="label">The label for the bar.</param>
-    /// <param name="value">The numeric value of the bar.</param>
-    /// <param name="color">The color of the bar. If null, uses the theme's accent color.</param>
-    public BarChart Add(string label, double value, UiColor? color = null)
-    {
-        _items.Add(new BarChartItem(label, value, color));
+        _glyph = glyph;
         return this;
     }
 
-    /// <summary>
-    /// Adds multiple bars to the chart.
-    /// </summary>
-    /// <param name="labels">The labels for the bars.</param>
-    /// <param name="values">The values for the bars.</param>
-    public BarChart AddRange(IEnumerable<string> labels, IEnumerable<double> values, IEnumerable<UiColor?>? colors = null)
-    {
-        var colorList = colors?.ToList() ?? [];
-        int i = 0;
-        foreach (string label in labels)
-        {
-            double value = values.ElementAt(i);
-            UiColor? color = i < colorList.Count ? colorList[i] : null;
-            Add(label, value, color);
-            i++;
-        }
-        return this;
-    }
+    private protected override bool IsAscii => _style.Ascii;
 
-    /// <summary>
-    /// Sets the bar glyph. Default is '█' (full block). Overrides the glyph in the
-    /// active <see cref="Style"/> (unless <c>Style.Ascii</c> is set).
-    /// </summary>
-    /// <param name="glyph">The character to use for bars.</param>
-    public BarChart WithGlyph(char glyph)
+    private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        _barGlyph = glyph;
-        return this;
-    }
+        (double low, double high) = Range();
+        double range = high - low;
+        if (Items.Count == 0 || range <= 0) return [];
 
-    /// <summary>
-    /// Renders the bar chart into the buffer at the specified position.
-    /// </summary>
-    /// <param name="buffer">The buffer to render into.</param>
-    /// <param name="column">The column to start rendering at (0-based).</param>
-    /// <param name="row">The row to start rendering at (0-based).</param>
-    /// <param name="theme">The theme to use for colors. If null, uses the current theme.</param>
-    /// <returns>The number of rows used.</returns>
-    /// <summary>Measures the size the component wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth)
-    {
-        // Each bar takes one row. No header or footer.
-        int rows = Math.Max(Count, 1);
-        
-        // Measure the width by rendering into a properly-sized buffer.
-        var buffer = ScreenBuffer.Create(Math.Max(1, availableWidth), rows);
-        int used = Render(buffer, 0, 0, ThemeManager.Current);
-        
-        int width = 0;
-        for (int row = 0; row < used; row++)
+        string[] numbers = [.. Items.Select(i => _style.ShowValues ? Number(i.Value) : string.Empty)];
+        int number = numbers.Max(CharacterWidth.Width);
+        int label = Math.Min(Items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
+        if (width - label - 2 - number < 6) number = 0; // in a very narrow window the bar says more than the number
+        int room = Math.Max(1, width - label - 1 - (number > 0 ? number + 1 : 0));
+        int left = low < 0 ? Math.Clamp((int)Math.Round(-low / range * room), 1, Math.Max(1, room - 1)) : 0;
+        if (low < 0 && number > 0) // the numbers of negative bars stand left of them
+            (room, left) = (Math.Max(2, room), Math.Min(room - 1, Math.Max(left, number + 2)));
+        int right = Math.Max(1, room - left - (left > 0 ? 1 : 0));
+
+        UiStyle labelStyle = _style.LabelColor is { } l ? l : theme.TextStyle;
+        UiStyle valueStyle = _style.ValueColor is { } v ? v : theme.MutedStyle;
+        var rows = new List<Row>();
+        for (int i = 0; i < Items.Count; i++)
         {
-            for (int col = 0; col < buffer.Width; col++)
+            ChartItem item = Items[i];
+            string value = number > 0 ? numbers[i] : string.Empty;
+            double size = !double.IsFinite(item.Value) ? 0 : item.Value >= 0 ? Math.Min(1, high > 0 ? item.Value / high : 0) : Math.Min(1, item.Value / low);
+            Row row = RowKit.Of(RowKit.Shorten(item.Label, label), labelStyle).Pad(label + 1);
+            if (left > 0)
             {
-                var cell = buffer.ReadCell(col, row);
-                // An empty cell has Rune value 0, not a space.
-                if (cell.Rune.Value != 0)
-                    width = Math.Max(width, col + 1);
-            }
-        }
-        return (Math.Min(width, availableWidth), used);
-    }
-
-    /// <summary>Renders the component into the buffer at (x, y), using at most (width, height).</summary>
-    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
-    {
-        ArgumentNullException.ThrowIfNull(buffer);
-        return Region.Draw(buffer, x, y, width, height, part => Render(part, 0, 0, ThemeManager.Current));
-    }
-
-    public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
-    {
-        theme ??= ThemeManager.Current;
-        if (_items.Count == 0 || row >= buffer.Height)
-            return 0;
-
-        double maxValue = _items.Max(item => item.Value);
-        if (maxValue <= 0)
-            return 0;
-
-        if (_style.Orientation == BarChartOrientation.Vertical)
-        {
-            return RenderVertical(buffer, column, row, theme, maxValue);
-        }
-
-        return RenderHorizontal(buffer, column, row, theme, maxValue);
-    }
-
-    private int RenderHorizontal(ScreenBuffer buffer, int column, int row, UiTheme theme, double maxValue)
-    {
-        int labelWidth = _items.Max(item => Text.CharacterWidth.Width(item.Label));
-        int barWidth = buffer.Width - column - labelWidth - 10; // reserve space for value labels
-        if (barWidth < 5)
-            barWidth = 5;
-
-        char glyph = _style.Ascii ? '#' : (_barGlyph != '█' ? _barGlyph : _style.BarGlyph);
-        int currentRow = row;
-        for (int i = 0; i < _items.Count; i++)
-        {
-            if (currentRow >= buffer.Height)
-                break;
-
-            BarChartItem item = _items[i];
-            int barLength = (int)((item.Value / maxValue) * barWidth);
-            UiColor barColor = ResolveBarColor(item, i, theme, maxValue);
-
-            // Render label
-            int labelX = column;
-            if (_style.LabelInside && barLength > labelWidth + 2)
-            {
-                // Label goes inside the bar; leave the label column empty.
-                labelX = column;
+                int free = left - (value.Length > 0 && item.Value < 0 ? CharacterWidth.Width(value) + 1 : 0);
+                Row bar = item.Value < 0 ? Bar(item, i, size, Math.Max(1, free), theme, true) : [];
+                string text = item.Value < 0 && value.Length > 0 ? value + " " : string.Empty;
+                row.Put(RowKit.Space(left - bar.Columns() - CharacterWidth.Width(text)), default).Put(text, valueStyle).Put(bar);
+                row.Put("│", theme.BorderStyle);
             }
 
-            UiStyle labelStyle = _style.LabelColor is UiColor labelColor
-                ? UiStyle.Plain.WithForeground(labelColor)
-                : theme.TextStyle;
-            string paddedLabel = item.Label.PadRight(labelWidth);
-            buffer.WriteText(labelX, currentRow, paddedLabel, labelStyle);
-
-            // Render bar
-            int barX = column + labelWidth + 1;
-            if (_style.LabelInside && barLength > labelWidth + 2)
+            if (item.Value >= 0 || left == 0)
             {
-                string bar = new(glyph, barLength);
-                buffer.WriteText(barX, currentRow, bar, UiStyle.Plain.WithForeground(barColor));
-                buffer.WriteText(barX + 1, currentRow, item.Label,
-                    UiStyle.Plain.WithForeground(theme.Text).WithBackground(barColor));
-            }
-            else
-            {
-                string bar = new(glyph, barLength);
-                UiStyle barStyle = UiStyle.Plain.WithForeground(barColor);
-                if (_style.Dim)
-                {
-                    barStyle = barStyle.WithDim();
-                }
-
-                buffer.WriteText(barX, currentRow, bar, barStyle);
+                Row bar = Bar(item, i, Math.Max(0, item.Value) == 0 ? 0 : size, right, theme, false);
+                if (_style.Inside && value.Length > 0 && bar.Columns() >= CharacterWidth.Width(value) + 2) row.Put(Inside(bar, value));
+                else row.Put(bar).Put(value.Length > 0 ? " " + value : string.Empty, valueStyle);
             }
 
-            // Render value
-            if (_style.ShowValues)
-            {
-                int valueX = barX + barLength + 1;
-                string valueText = item.Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
-                UiStyle valueStyle = _style.ValueColor is UiColor valueColor
-                    ? UiStyle.Plain.WithForeground(valueColor)
-                    : theme.MutedStyle;
-                buffer.WriteText(valueX, currentRow, valueText, valueStyle);
-            }
-
-            currentRow++;
+            rows.Add(row);
         }
 
-        return currentRow - row;
+        return rows;
     }
 
-    private int RenderVertical(ScreenBuffer buffer, int column, int row, UiTheme theme, double maxValue)
+    private Row Bar(ChartItem item, int index, double size, int room, UiTheme theme, bool toTheLeft)
     {
-        // Columns grow upward from a baseline; each column is 3 cells wide.
-        int colWidth = 3;
-        int availableHeight = buffer.Height - row - 1; // leave a baseline row
-        if (availableHeight < 2)
-            availableHeight = 2;
-
-        char glyph = _style.Ascii ? '#' : (_barGlyph != '█' ? _barGlyph : _style.BarGlyph);
-        int totalWidth = _items.Count * colWidth;
-        int startX = column + Math.Max(0, (buffer.Width - column - totalWidth) / 2);
-
-        // Column bodies, tallest first.
-        for (int i = 0; i < _items.Count; i++)
+        double share = Limit is > 0 || size == 0 ? size : Math.Abs(item.Value) / Math.Max(1e-12, Items.Max(i => Math.Abs(i.Value)));
+        string full = _glyph?.ToString() ?? _style.Bar;
+        string text = Fill(size * room, full, toTheLeft ? string.Empty : _style.Ends, toTheLeft ? string.Empty : _style.Tip, size > 0);
+        Row bar;
+        if (_style.Paint == ChartPaint.Gradient && item.Color is null && item.Tone == Tone.Default)
+            bar = RowKit.Paint(text, theme.Gradient, default, 0, room);
+        else
         {
-            BarChartItem item = _items[i];
-            int height = Math.Max(1, (int)((item.Value / maxValue) * availableHeight));
-            UiColor barColor = ResolveBarColor(item, i, theme, maxValue);
-            int x = startX + i * colWidth;
-            if (x + colWidth > buffer.Width)
-                break;
-
-            for (int h = 0; h < height; h++)
-            {
-                int y = row + availableHeight - h;
-                if (y < row)
-                    break;
-
-                buffer.WriteText(x, y, new string(glyph, colWidth),
-                    UiStyle.Plain.WithForeground(barColor).WithDim(_style.Dim));
-            }
+            UiStyle style = UiStyle.Plain.Color(_style.BarColor is { } own && item.Color is null ? own : item.Paint(_style.Paint, theme, index, share, size));
+            bar = RowKit.Of(text, _style.Dim ? style.Dim() : style);
         }
 
-        // Baseline.
-        string baseline = new('─', Math.Min(totalWidth, buffer.Width - startX));
-        buffer.WriteText(startX, row + availableHeight, baseline, theme.MutedStyle);
-
-        // Labels under the baseline (truncated to the column width).
-        for (int i = 0; i < _items.Count; i++)
-        {
-            string label = _items[i].Label;
-            if (label.Length > colWidth)
-            {
-                label = label.Substring(0, colWidth);
-            }
-
-            int x = startX + i * colWidth;
-            if (x + colWidth > buffer.Width)
-                break;
-
-            buffer.WriteText(x, row + availableHeight + 1, label, theme.MutedStyle);
-        }
-
-        return availableHeight + 2;
+        int free = room - CharacterWidth.Width(text);
+        if (toTheLeft || free <= 0) return bar;
+        if (_style.Track.Length > 0) return bar.Put(RowKit.Repeat(_style.Track[0], free), theme.BorderStyle);
+        return _style.Trough ? bar.On(theme.Surface).Put(RowKit.Space(free), UiStyle.Plain.On(theme.Surface)) : bar;
     }
 
-    private UiColor ResolveBarColor(BarChartItem item, int index, UiTheme theme, double maxValue)
+    /// <summary>A bar of this length. The last cell can be filled in part.</summary>
+    internal static string Fill(double length, string full, string ends, string tip, bool atLeastOne)
     {
-        if (item.Color is UiColor explicitColor)
+        if (tip.Length > 0)
         {
-            return explicitColor;
+            int cells = Math.Max(atLeastOne ? 1 : 0, (int)Math.Round(length));
+            return cells == 0 ? string.Empty : RowKit.Repeat(full[0], cells - 1) + tip;
         }
 
-        if (_style.BarColor is UiColor barColor)
-        {
-            return barColor;
-        }
-
-        if (_style.ColorByValue)
-        {
-            double percent = item.Value / Math.Max(1, _items.Max(x => x.Value));
-            return percent >= 0.9 ? theme.Error : percent >= 0.5 ? theme.Warning : theme.Accent;
-        }
-
-        if (_style.Gradient && _items.Count > 1)
-        {
-            // Step between accent and accent-dim for a gradient effect.
-            double t = index / (double)(_items.Count - 1);
-            return t < 0.5 ? theme.Accent : theme.AccentDim;
-        }
-
-        return theme.Accent;
+        if (ends.Length == 0) return RowKit.Repeat(full[0], Math.Max(atLeastOne ? 1 : 0, (int)Math.Round(length)));
+        int parts = (int)Math.Round(length * (ends.Length + 1));
+        if (atLeastOne) parts = Math.Max(1, parts);
+        int whole = Math.DivRem(parts, ends.Length + 1, out int rest);
+        return RowKit.Repeat(full[0], whole) + (rest > 0 ? ends[rest - 1].ToString() : string.Empty);
     }
 
-    private sealed record BarChartItem(string Label, double Value, UiColor? Color);
+    /// <summary>Writes the value into the end of a filled bar.</summary>
+    private static Row Inside(Row bar, string value)
+    {
+        int keep = bar.Columns() - CharacterWidth.Width(value) - 1;
+        var row = new Row();
+        int used = 0;
+        UiColor last = bar[^1].Style.Foreground;
+        foreach (TextSegment segment in bar)
+        {
+            int columns = Math.Min(CharacterWidth.Width(segment.Text), keep - used);
+            if (columns <= 0) break;
+            row.Put(RowKit.Space(columns), UiStyle.Plain.On(segment.Style.Foreground));
+            used += columns;
+        }
+
+        return row.Put(value + " ", RowKit.Filled(last).Bold());
+    }
 }
-/// <summary>Fluent helpers for bar charts: preset styling and one-shot printing.</summary>
-public static class BarChartStyleExtensions
-{
-    /// <summary>Applies a <see cref="BarChartStyle"/> preset (glyph set and colors).</summary>
-    public static BarChart Style(this BarChart chart, BarChartStyle style)
-    {
-        ArgumentNullException.ThrowIfNull(chart);
-        ArgumentNullException.ThrowIfNull(style);
-        return chart.WithStyle(style);
-    }
 
-    /// <summary>Prints the bar chart at the current position and returns the rows used.</summary>
-    public static int Print(this BarChart chart)
-    {
-        ArgumentNullException.ThrowIfNull(chart);
-        int width = Math.Max(40, 40 + chart.Count * 4);
-        var buffer = ScreenBuffer.Create(width, Math.Max(chart.Count, 1));
-        chart.Render(buffer, 0, 0);
-        UI.PrintTreeRows(buffer, Math.Max(1, chart.Count));
-        return Math.Max(1, chart.Count);
-    }
+/// <summary>The look of a <see cref="BarChart"/>. Take a preset from <see cref="BarChartStyles"/> or change one with <c>with</c>.</summary>
+public sealed record BarChartStyle
+{
+    internal const string Eighths = "▏▎▍▌▋▊▉";
+
+    /// <summary>The character of the bar.</summary>
+    public string Bar { get; init; } = "█";
+
+    /// <summary>Characters for a last cell that is filled in part, from little to much. Empty: only whole cells.</summary>
+    public string Ends { get; init; } = Eighths;
+
+    /// <summary>The character at the end of the bar.</summary>
+    public string Tip { get; init; } = string.Empty;
+
+    /// <summary>The character of the free space behind the bar.</summary>
+    public string Track { get; init; } = string.Empty;
+
+    /// <summary>The free space behind the bar has the card color of the theme.</summary>
+    public bool Trough { get; init; }
+
+    /// <summary>How the bars get their colors.</summary>
+    public ChartPaint Paint { get; init; }
+
+    /// <summary>Shows the numbers.</summary>
+    public bool ShowValues { get; init; } = true;
+
+    /// <summary>The numbers stand inside the bars that are long enough.</summary>
+    public bool Inside { get; init; }
+
+    /// <summary>Faint bars.</summary>
+    public bool Dim { get; init; }
+
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
+
+    /// <summary>The color of the bars; null = <see cref="Paint"/> decides.</summary>
+    public UiColor? BarColor { get; init; }
+
+    /// <summary>The color of the labels; null = the text color of the theme.</summary>
+    public UiColor? LabelColor { get; init; }
+
+    /// <summary>The color of the numbers; null = the muted color of the theme.</summary>
+    public UiColor? ValueColor { get; init; }
+}
+
+/// <summary>Built-in looks for a <see cref="BarChart"/>.</summary>
+public static class BarChartStyles
+{
+    /// <summary>The default: solid bars, exact to an eighth of a cell.</summary>
+    public static BarChartStyle Solid { get; } = new();
+
+    /// <summary>The color flows along the bars.</summary>
+    public static BarChartStyle Gradient { get; } = new() { Paint = ChartPaint.Gradient };
+
+    /// <summary>Every bar has its own color.</summary>
+    public static BarChartStyle Colorful { get; } = new() { Paint = ChartPaint.Colorful };
+
+    /// <summary>Green, yellow or red, depending on the value.</summary>
+    public static BarChartStyle ByValue { get; } = new() { Paint = ChartPaint.ByValue, Trough = true };
+
+    /// <summary>The numbers stand inside the bars.</summary>
+    public static BarChartStyle Inside { get; } = new() { Ends = string.Empty, Inside = true, Paint = ChartPaint.Colorful };
+
+    /// <summary>Bars in a trough that shows the full length.</summary>
+    public static BarChartStyle Trough { get; } = new() { Trough = true };
+
+    /// <summary>Thick lines on a thin one.</summary>
+    public static BarChartStyle Line { get; } = new() { Bar = "━", Ends = string.Empty, Track = "─" };
+
+    /// <summary>A thin line that ends in a dot.</summary>
+    public static BarChartStyle Lollipop { get; } = new() { Bar = "─", Ends = string.Empty, Tip = "●", Paint = ChartPaint.Colorful };
+
+    /// <summary>Rows of small squares.</summary>
+    public static BarChartStyle Squares { get; } = new() { Bar = "■", Ends = string.Empty, Track = "·" };
+
+    /// <summary>Slanted segments.</summary>
+    public static BarChartStyle Segments { get; } = new() { Bar = "▰", Ends = string.Empty, Track = "▱", Paint = ChartPaint.Gradient };
+
+    /// <summary>Fine dots.</summary>
+    public static BarChartStyle Dots { get; } = new() { Bar = "⣿", Ends = "⡀⡄⡆⡇⣇⣧⣷" };
+
+    /// <summary>A dark raster.</summary>
+    public static BarChartStyle Shade { get; } = new() { Bar = "▓", Ends = string.Empty, Track = "░" };
+
+    /// <summary>Only labels and faint bars, no numbers.</summary>
+    public static BarChartStyle Quiet { get; } = new() { Bar = "▒", Ends = string.Empty, ShowValues = false, Dim = true };
+
+    /// <summary>ASCII characters only.</summary>
+    public static BarChartStyle Ascii { get; } = new() { Bar = "#", Ends = string.Empty, Track = ".", Ascii = true };
+
+    /// <summary>Every preset, in a stable order for galleries and tests.</summary>
+    public static IReadOnlyList<BarChartStyle> All { get; } =
+    [
+        Solid, Gradient, Colorful, ByValue, Inside, Trough, Line, Lollipop, Squares, Segments, Dots, Shade, Quiet, Ascii,
+    ];
 }

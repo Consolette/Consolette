@@ -1,4 +1,3 @@
-using Consolette.Style;
 
 namespace Consolette;
 

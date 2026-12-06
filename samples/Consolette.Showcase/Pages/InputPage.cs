@@ -1,9 +1,4 @@
-using Consolette.Layout;
 using Consolette.Rendering;
-using Consolette.Style;
-using Consolette.Input;
-using Consolette.Theming;
-using Consolette.Text;
 
 namespace Consolette.Showcase;
 
