@@ -42,6 +42,7 @@ public static class Catalog
         new(Layout, "Layout", "Components beside and below each other.", LayoutExamples.All),
 
         // More
+        new(More, "App", "Programs with commands, options, help and Tab completion.", AppExamples.All),
         new(More, "Themes", $"{ThemeNames.All.Count} sets of colors, for dark and for light terminals.", ThemeExamples.All),
         new(More, "Recipes", "Short answers to the question: how do I do that?", RecipeExamples.All),
     ];

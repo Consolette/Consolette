@@ -1,0 +1,249 @@
+using System.Text;
+
+namespace Consolette;
+
+/// <summary>Finds out what the words of a command line mean.</summary>
+internal sealed class CommandLine(CommandDefinition root)
+{
+    /// <summary>The words of every option, flag and argument that was given. A null word: the option stood alone.</summary>
+    public Dictionary<Parameter, List<string?>> Given { get; } = [];
+
+    /// <summary>The command that the words name, also when reading stopped with an error behind it.</summary>
+    public CommandDefinition Command { get; private set; } = root;
+
+    /// <summary>The words that are no options and no commands.</summary>
+    public List<string> Words { get; } = [];
+
+    public bool WantsHelp { get; private set; }
+
+    public bool WantsVersion { get; private set; }
+
+    /// <summary>The shell of <c>--completion</c>.</summary>
+    public string? CompletionShell { get; private set; }
+
+    /// <summary>Reads all words. Throws <see cref="UsageError"/> for wrong ones.</summary>
+    public CommandLine Read(IReadOnlyList<string> args)
+    {
+        for (int i = 0; i < args.Count; i++)
+        {
+            string word = args[i];
+            if (word == "--")
+            {
+                string[] left = [.. args.Skip(i + 1)];
+                if (Command.Rest is { } rest) Given[rest] = [.. left];
+                else Words.AddRange(left);
+                break;
+            }
+
+            if (IsOption(word)) i = word.StartsWith("--", StringComparison.Ordinal) ? Long(args, i) : Letters(args, i);
+            else if (Words.Count == 0 && Command.Commands.Count > 0 && Descend(word)) continue;
+            else Words.Add(word);
+        }
+
+        return this;
+    }
+
+    // "-" alone is the standard input, "-5" is a number.
+    private bool IsOption(string word) =>
+        word.Length > 1 && word[0] == '-' && (!(char.IsAsciiDigit(word[1]) || word[1] == '.') || Find(word[1]) is not null);
+
+    private bool Descend(string word)
+    {
+        if (Command.Find(word) is { } command)
+        {
+            Command = command;
+            return true;
+        }
+
+        if (word == "help" && Command.Parent is null)
+        {
+            WantsHelp = true;
+            return true;
+        }
+
+        if (Command.Arguments.Any()) return false;
+        throw new UsageError($"\"{Command.FullName}\" has no command \"{word}\".{Nearest.Hint(word, Command.Commands.Where(c => !c.IsHidden).Select(c => c.Name), Command.FullName + " ")}");
+    }
+
+    /// <summary>The options that work at this place: the own ones first, then those of the commands above.</summary>
+    public IEnumerable<Parameter> Scope => Command.Chain.Reverse().SelectMany(c => c.Options);
+
+    private Parameter? Find(string name) => Scope.FirstOrDefault(p => p.Names.Contains(name));
+
+    private Parameter? Find(char letter) => Scope.FirstOrDefault(p => p.Letters.Contains(letter));
+
+    private int Long(IReadOnlyList<string> args, int i)
+    {
+        string name = args[i][2..];
+        string? value = null;
+        if (name.IndexOf('=') is > 0 and int at) (name, value) = (name[..at], name[(at + 1)..]);
+        if (Find(name) is not { } option)
+        {
+            if (name.StartsWith("no-", StringComparison.Ordinal) && Find(name[3..]) is { Kind: ParameterKind.Flag } flag && value is null)
+            {
+                Give(flag, "no");
+                return i;
+            }
+
+            if (name == "help") WantsHelp = true;
+            else if (name == "version" && Command.Parent is null) WantsVersion = true;
+            else if (name == "completion" && Command.Parent is null)
+            {
+                if (value is null && i + 1 < args.Count) value = args[++i];
+                CompletionShell = CommandCompletion.Shell(value);
+            }
+            else throw Unknown("--" + name, name);
+            return i;
+        }
+
+        return Take(args, i, option, value);
+    }
+
+    private int Letters(IReadOnlyList<string> args, int i)
+    {
+        string letters = args[i][1..];
+        for (int at = 0; at < letters.Length; at++)
+        {
+            char letter = letters[at];
+            if (Find(letter) is not { } option)
+            {
+                if (letter is not ('h' or '?')) throw Unknown("-" + letter, letters);
+                WantsHelp = true;
+                continue;
+            }
+
+            string left = letters[(at + 1)..];
+            if (option.TakesValue || left.StartsWith('=')) return Take(args, i, option, left.Length == 0 ? null : left.TrimStart('='));
+            Give(option, "yes"); // several flags in one word: -xvf
+        }
+
+        return i;
+    }
+
+    private int Take(IReadOnlyList<string> args, int i, Parameter option, string? value)
+    {
+        if (!option.TakesValue)
+        {
+            if (value is not null && option.Kind == ParameterKind.Count) throw new UsageError($"{option.Label} takes no value.");
+            Give(option, value ?? "yes");
+        }
+        else if (value is not null) Give(option, value);
+        else if (option.MayBeAlone) Give(option, null);
+        // The next word is the value, also "-5" or "-name". But "--title --style x" is a forgotten value.
+        else if (i + 1 >= args.Count || (args[i + 1].StartsWith("--", StringComparison.Ordinal) && (args[i + 1].Length == 2 || Find(args[i + 1][2..].Split('=')[0]) is not null)))
+            throw new UsageError($"{option.Label} needs a value: {option.Label} <{option.ValueName}>");
+        else Give(option, args[++i]);
+        return i;
+    }
+
+    private void Give(Parameter parameter, string? word)
+    {
+        if (!Given.TryGetValue(parameter, out List<string?>? words)) Given[parameter] = words = [];
+        words.Add(word);
+    }
+
+    private UsageError Unknown(string shown, string typed)
+    {
+        IEnumerable<string> names = Scope.Where(p => !p.IsHidden).SelectMany(p => p.Names).Append("help");
+        return new UsageError($"\"{Command.FullName}\" has no option {shown}.{Nearest.Hint(typed, names, "--")}");
+    }
+
+    /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
+    public CommandValues Resolve(Func<string, string?> environment)
+    {
+        var missing = new List<string>();
+        int next = 0;
+        foreach (Parameter argument in Command.Arguments)
+        {
+            string[] own = argument.IsMany ? [.. Words.Skip(next)] : [.. Words.Skip(next).Take(1)];
+            next += own.Length;
+            if (own.Length > 0) Given[argument] = [.. own];
+        }
+
+        if (next < Words.Count) throw new UsageError($"\"{Words[next]}\" is one word too many.{(Words[next].Contains(' ') ? "" : " A text with spaces needs quotes.")}");
+
+        var values = new CommandValues();
+        foreach (Parameter parameter in Command.Chain.SelectMany(c => c == Command ? c.Parameters : c.Options))
+        {
+            if (parameter.Kind == ParameterKind.Group) continue;
+            if (!Given.TryGetValue(parameter, out List<string?>? words) && parameter.Environment is { } name && environment(name) is { Length: > 0 } text)
+                words = parameter.IsMany ? [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)] : [text];
+            if (words is null)
+            {
+                if (!parameter.HasFallback) missing.Add(parameter.IsNamed ? $"{parameter.Label} <{parameter.ValueName}>" : parameter.Label);
+                else values.Set(parameter, parameter.Fallback);
+                continue;
+            }
+
+            if (words.Count < parameter.AtLeast) throw new UsageError($"{parameter.Label} needs at least {parameter.AtLeast}.");
+            values.Set(parameter, parameter.Kind == ParameterKind.Count ? words.Count : parameter.Read(words));
+        }
+
+        if (missing.Count > 0) throw new UsageError(missing.Count == 1 ? $"{missing[0]} is missing." : $"These are missing: {string.Join(", ", missing)}");
+        foreach (var (ok, message) in Command.Chain.SelectMany(c => c.Needs))
+            if (!ok(values)) throw new UsageError(message);
+        return values;
+    }
+
+    /// <summary>Options like <c>--set color=red</c>.</summary>
+    public static Parameter<IReadOnlyDictionary<string, string>> Pairs(string name, string help)
+    {
+        var pairs = new Parameter<IReadOnlyDictionary<string, string>>(ParameterKind.Option, name, help, new Dictionary<string, string>(), typeof(string), all =>
+        {
+            var result = new Dictionary<string, string>();
+            foreach (string word in all.Cast<string>())
+            {
+                int at = word.IndexOf('=');
+                if (at <= 0) throw new UsageError($"--{name.Split('|')[0]} needs a name and a value: name=value, not \"{word}\".");
+                result[word[..at]] = word[(at + 1)..]; // the value may have more "="
+            }
+
+            return result;
+        })
+        { IsMany = true, HasFallback = true };
+        pairs.ValueName = "name=value";
+        return pairs;
+    }
+
+    /// <summary>Splits a line into words like a shell: spaces, 'quotes', "quotes" and backslashes.</summary>
+    /// <param name="line">The line.</param>
+    /// <param name="keepLast">Also give an empty word when the line ends with a space, for Tab.</param>
+    public static string[] Split(string line, bool keepLast = false)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var words = new List<string>();
+        var word = new StringBuilder();
+        bool any = false;
+        char quote = '\0';
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                else if (c == '\\' && quote == '"' && i + 1 < line.Length && line[i + 1] is '"' or '\\' && i + 1 < line.Length) word.Append(line[++i]);
+                else word.Append(c);
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+                any = true;
+            }
+            else if (c == '\\' && i + 1 < line.Length)
+            {
+                word.Append(line[++i]);
+                any = true;
+            }
+            else if (char.IsWhiteSpace(c))
+            {
+                if (any || word.Length > 0) words.Add(word.ToString());
+                word.Clear();
+                any = false;
+            }
+            else word.Append(c);
+        }
+
+        if (any || word.Length > 0 || keepLast) words.Add(word.ToString());
+        return [.. words];
+    }
+}

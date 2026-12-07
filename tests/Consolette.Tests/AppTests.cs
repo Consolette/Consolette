@@ -1,0 +1,267 @@
+using Consolette;
+
+namespace Consolette.Tests;
+
+/// <summary>Programs with commands, arguments and options.</summary>
+public class AppTests
+{
+    private enum Color
+    {
+        Red,
+        DarkBlue,
+    }
+
+    private static UiCommand Shop(List<string> log) => UI.App("shop", "Manages a small shop")
+        .Version("1.2.3")
+        .Command("add|new", "Adds an item", c => c
+            .Argument<string>("name", "Name of the item")
+            .Option("count|n", "How many", 1).Between(1, 100)
+            .Option("color", "The color", Color.Red)
+            .Flag("force|f", "Also when it exists")
+            .Do((name, count, color, force) => log.Add($"{name} {count} {color} {force}")))
+        .Command("remote", "Works with other shops", c => c
+            .Command("list", "Shows them", l => l.Do(() => UI.Say("london")))
+            .Command("remove|rm", "Removes some", r => r.Arguments<string>("names", "Their names", 1).Do(names => names.Length)));
+
+    private static string Added(string line)
+    {
+        var log = new List<string>();
+        UiAppResult result = Shop(log).Test(line);
+        return result.ExitCode == 0 ? string.Join(";", log) : $"{result.ExitCode}: {result.Errors.Split('\n')[0]}";
+    }
+
+    [Theory]
+    [InlineData("add apple", "apple 1 Red False")]
+    [InlineData("add apple --count 3", "apple 3 Red False")]
+    [InlineData("add --count=3 apple -f", "apple 3 Red True")]
+    [InlineData("add -n3 apple --color dark-blue", "apple 3 DarkBlue False")]
+    [InlineData("add -fn 3 apple --color DarkBlue", "apple 3 DarkBlue True")]
+    [InlineData("new 'red apple' --no-force", "red apple 1 Red False")]
+    [InlineData("ADD -- --strange-name", "--strange-name 1 Red False")]
+    [InlineData("add -5", "-5 1 Red False")]
+    public void Values_come_typed(string line, string expected) => Assert.Equal(expected, Added(line));
+
+    [Theory]
+    [InlineData("add", "<name> is missing.")]
+    [InlineData("add apple --count x", "--count needs a whole number, not \"x\".")]
+    [InlineData("add apple --count 0", "--count must be from 1 to 100, not \"0\".")]
+    [InlineData("add apple --count", "--count needs a value: --count <number>")]
+    [InlineData("add apple --count --force", "--count needs a value: --count <number>")]
+    [InlineData("add apple --cuont 3", "\"shop add\" has no option --cuont. Did you mean --count?")]
+    [InlineData("add apple --color rde", "--color cannot be \"rde\". Did you mean red?")]
+    [InlineData("add red apple", "\"apple\" is one word too many. A text with spaces needs quotes.")]
+    [InlineData("ad apple", "\"shop\" has no command \"ad\". Did you mean shop add?")]
+    [InlineData("remote", "\"shop remote\" needs a command.")]
+    [InlineData("remote rm", "<names> is missing.")]
+    public void Mistakes_are_explained_and_end_with_2(string line, string message)
+    {
+        UiAppResult result = Shop([]).Test(line);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal("", result.Output);
+        Assert.Equal("✗ " + message, result.Errors.Split('\n')[0]);
+        Assert.Contains("--help", result.Errors);
+    }
+
+    [Fact]
+    public void Commands_in_commands()
+    {
+        Assert.Equal(new UiAppResult(0, "london", ""), Shop([]).Test("remote list"));
+        Assert.Equal(2, Shop([]).Test("remote rm a b").ExitCode);
+        Assert.Equal("1.2.3", Shop([]).Test("--version").Output);
+    }
+
+    [Fact]
+    public void Help_shows_everything()
+    {
+        Assert.Equal("""
+            shop  Manages a small shop
+
+            Usage
+              shop <command>
+
+            Commands
+              add, new  Adds an item
+              remote    Works with other shops
+
+            More about a command: shop add --help
+            """.ReplaceLineEndings("\n"), Shop([]).Test("").Output);
+        string add = """
+            shop add  Adds an item
+
+            Usage
+              shop add <name> [options]
+
+            Arguments
+              <name>  Name of the item
+
+            Options
+              -n, --count <number>         How many  (without it: 1)
+                  --color <red|dark-blue>  The color  (without it: red)
+              -f, --force                  Also when it exists
+            """.ReplaceLineEndings("\n");
+        Assert.Equal(add, Shop([]).Test("add --help").Output);
+        Assert.Equal(add, Shop([]).Test("help add").Output);
+        Assert.Equal(add, Shop([]).Test("add -h").Output);
+    }
+
+    [Fact]
+    public void Shared_options_work_before_and_behind_the_command()
+    {
+        var log = new List<string>();
+        UiCommandBase app = UI.App("t", "Test")
+            .Count("verbose|v", "Says more")
+            .Option<string?>("theme", "Colors", null).FromEnvironment("UI_TEST_THEME_NOT_SET")
+            .Before((level, theme) => log.Add($"{level} {theme ?? "none"}"))
+            .Command("run", "Runs", c => c.Argument("what", "What", "all").Do(what => log.Add(what)));
+        app.Test("-vv run");
+        app.Test("run fast -v --theme Nord");
+        Assert.Equal(["2 none", "all", "1 Nord", "fast"], log);
+        Assert.Contains("Options of every command", app.Test("run --help").Output);
+    }
+
+    [Fact]
+    public void All_kinds_of_values()
+    {
+        string got = "";
+        UiCommandBase app = UI.App("t", "Test")
+            .Options<int>("port|p", "Ports")
+            .Pairs("set|s", "Settings")
+            .Option<TimeSpan?>("wait", "How long", null)
+            .Option("day", "When", new DateOnly(2026, 12, 28))
+            .Option<int?>("web", "Port of the website", null).Alone(8080)
+            .Flag("color", "Colors", true)
+            .Rest("command", "Another program")
+            .Do((ports, set, wait, day, web, color, rest) =>
+                got = $"{string.Join(",", ports)} | {string.Join(",", set)} | {wait} | {day:yyyy-MM-dd} | {web} | {color} | {string.Join(",", rest)}");
+        Assert.Equal("", app.Test("-p 1 -p 2 -s a=1 --set b=x=y --wait 1h30m --day 2027-01-02 --web --no-color -- ls -la --color").Errors);
+        Assert.Equal("1,2 | [a, 1],[b, x=y] | 01:30:00 | 2027-01-02 | 8080 | False | ls,-la,--color", got);
+        app.Test("--web=81");
+        Assert.Equal(" |  |  | 2026-12-28 | 81 | True | ", got);
+        Assert.Equal("✗ --set needs a name and a value: name=value, not \"a\".", app.Test("-s a").Errors.Split('\n')[0]);
+        string help = app.Test("--help").Output;
+        Assert.Contains("--no-color", help);
+        Assert.Contains("--web[=<number>]", help);
+        Assert.Contains("(without it: 2026-12-28)", help);
+        Assert.Contains("t [options] -- <command>...", help);
+    }
+
+    [Fact]
+    public void Several_words_can_have_a_least_number() =>
+        Assert.StartsWith("✗ <files> needs at least 2.", UI.App("t", "Test").Arguments<string>("files", "", 2).Do(_ => { }).Test("a").Errors);
+
+    private sealed record Server(string Host, int Port);
+
+    [Fact]
+    public void Options_that_belong_together_become_one_value()
+    {
+        Server? got = null;
+        static UiOptions<Server> Options(UiCommand c) => c.Option("host", "Where", "localhost").Option("port", "Which port", 80).As((host, port) => new Server(host, port));
+        UiCommandBase app = UI.App("t", "Test").Group("Server", Options).Check(s => s.Port != 13, "Port 13 brings bad luck.").Flag("dry", "Only look").Do((server, dry) => got = server);
+        app.Test("--port 443");
+        Assert.Equal(new Server("localhost", 443), got);
+        Assert.Contains("Server\n      --host <text>", app.Test("--help").Output);
+        Assert.StartsWith("✗ Port 13 brings bad luck.", app.Test("--port 13").Errors);
+    }
+
+    [Fact]
+    public void Names_with_values_of_any_type()
+    {
+        TableStyle? got = null;
+        var looks = new Dictionary<string, TableStyle?> { ["Rounded"] = TableStyles.Rounded, ["Heavy"] = TableStyles.Heavy };
+        UiCommandBase app = UI.App("t", "Test").Option<TableStyle?>("style", "Look", null).OneOf(looks).Do(style => got = style);
+        app.Test("--style rounded");
+        Assert.Same(TableStyles.Rounded, got);
+        Assert.Contains("Did you mean Heavy?", app.Test("--style Haevy").Errors);
+        Assert.Throws<InvalidOperationException>(() => UI.App("t", "Test").Option<TableStyle?>("style", "Look", null).Do(_ => { }).Test(""));
+    }
+
+    [Fact]
+    public async Task Async_commands_can_be_cancelled()
+    {
+        using var stop = new CancellationTokenSource(50);
+        UiCommandBase app = UI.App("t", "Test").Argument("seconds", "How long", 20).Do(async (seconds, token) => await Task.Delay(TimeSpan.FromSeconds(seconds), token));
+        Assert.Equal(130, await app.RunAsync([], stop.Token));
+    }
+
+    private static void Fail(Exception error) => throw error;
+
+    [Fact]
+    public void Errors_have_a_message_and_an_exit_code()
+    {
+        static UiCommand App() => UI.App("t", "Test")
+            .Command("known", "", c => c.Do(() => Fail(new UiAppException("The server does not answer.", 3))))
+            .Command("unknown", "", c => c.Do(() => Fail(new InvalidOperationException("Oh no"))));
+        Assert.Equal(new UiAppResult(3, "", "✗ The server does not answer."), App().Test("known"));
+        UiAppResult result = App().Test("unknown");
+        Assert.Equal(1, result.ExitCode);
+        Assert.StartsWith("✗ InvalidOperationException: Oh no", result.Errors);
+        Assert.Equal(new UiAppResult(9, "", ""), App().OnError(e => e is InvalidOperationException ? 9 : null).Test("unknown"));
+        Assert.Equal(13, App().After(code => code + 10).Test("known").ExitCode);
+    }
+
+    [Fact]
+    public void Wrong_definitions_are_found_early()
+    {
+        Assert.Contains("already has \"a\"", Assert.Throws<ArgumentException>(() => UI.App("t", "").Flag("a1|a", "").Flag("b1|a", "")).Message.Replace("-a", "a"));
+        Assert.Contains("can never get one", Assert.Throws<ArgumentException>(() => UI.App("t", "").Arguments<string>("all", "").Argument<string>("one", "")).Message);
+        Assert.Contains("must have a fallback", Assert.Throws<ArgumentException>(() => UI.App("t", "").Argument("a", "", 1).Argument<int>("b", "")).Message);
+        Assert.Contains("already has a command", Assert.Throws<ArgumentException>(() => UI.App("t", "").Command("a", "", _ => { }).Command("b|a", "", _ => { })).Message);
+    }
+
+    // Asks like fish does: one line for every possible word, with a tab and its help.
+    private static string Tab(params string[] words)
+    {
+        UiAppResult result = Shop([]).Command("open", "Opens", c => c.Argument<string>("file", "Which").File().Do(_ => { })).Test(["[complete]", "fish", .. words]);
+        return string.Join(" ", result.Output.Split('\n').Select(l => l.Split('\t')[0]));
+    }
+
+    [Theory]
+    [InlineData("shop ", "add remote open")]
+    [InlineData("shop re", "remote")]
+    [InlineData("shop remote ", "list remove")]
+    [InlineData("shop add --co", "--count --color")]
+    [InlineData("shop add apple --color ", "red dark-blue")]
+    [InlineData("shop add apple --color=d", "--color=dark-blue")]
+    [InlineData("shop add -f --f", "")]
+    [InlineData("shop add apple ", "--count --color --force --help")]
+    [InlineData("shop open ", ":files")]
+    [InlineData("shop --completion ", "zsh bash fish powershell")]
+    [InlineData("shop wrong --x ", "add remote open")]
+    public void Tab_knows_what_can_come(string line, string expected) => Assert.Equal(expected, Tab(line.Split(' ')));
+
+    [Fact]
+    public void Bash_gets_only_the_part_behind_the_last_break()
+    {
+        string Answer(string breaks)
+        {
+            Environment.SetEnvironmentVariable("UI_COMPLETE", "shop add 'two words' --color=d");
+            Environment.SetEnvironmentVariable("UI_BREAKS", breaks);
+            return Shop([]).Test(["[complete]", "bash"]).Output;
+        }
+
+        Assert.Equal("dark-blue", Answer(" \t\n\"'><=;|&(:"));
+        Assert.Equal("--color=dark-blue", Answer(" \t\n"));
+    }
+
+    [Theory]
+    [InlineData("a 'b c' \"d \\\" e\" f\\ g", "a|b c|d \" e|f g")]
+    [InlineData("  a   '' b ", "a||b")]
+    [InlineData("C:\\\\x \"C:\\x\"", "C:\\x|C:\\x")]
+    public void Lines_are_split_like_in_a_shell(string line, string words)
+    {
+        string got = "";
+        UI.App("t", "Test").Arguments<string>("words", "").Do(all => got = string.Join("|", all)).Test(line);
+        Assert.Equal(words, got);
+    }
+
+    private enum Names
+    {
+        HTMLPage,
+        Utf8,
+        one_two,
+    }
+
+    [Fact]
+    public void Names_of_enums_are_written_with_lines() =>
+        Assert.Contains("(html-page, utf8, one-two)", UI.App("t", "Test").Argument<Names>("kind", "Which").Do(_ => { }).Test("--help").Output);
+}

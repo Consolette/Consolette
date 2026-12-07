@@ -1,0 +1,235 @@
+using System.Text.Json;
+
+namespace Consolette.Cli;
+
+/// <summary>The commands that show rows, numbers and paths.</summary>
+internal static class DataCommands
+{
+    public static void Add(UiCommand cui)
+    {
+        cui.Command("table", "Shows JSON, CSV or the output of a command as a table", c => c
+            .Arguments<string>("rows", "Rows like \"api,41\"; the first one has the names")
+            .Group("Data", Source.Options)
+            .Option<string?>("title|t", "A title", null)
+            .Option<TableStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TableStyle>(typeof(TableStyles))).Called("name")
+            .Flag("numbered", "A number before every row")
+            .Flag("total", "Sums below the columns with numbers")
+            .Flag("header", "The first line is data too, not the names of the columns", true)
+            .Flag("expand", "As wide as the window")
+            .Do(Table)
+            .Example("curl -s https://api.github.com/users/dotnet/repos | cui table -c name,language,stargazers_count:Stars --sort -stargazers_count -n 5", "Any JSON")
+            .Example("df -h | cui table --style Rounded", "The output of another command")
+            .Example("cui table Name,Load api,41 worker,12", "Directly"));
+
+        cui.Command("list", "Shows names and values below each other", c => c
+            .Arguments<string>("pairs", "Pairs like Host=api-1")
+            .Group("Data", Source.Options)
+            .Option<string?>("title|t", "A title", null)
+            .Option<KeyValueListStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<KeyValueListStyle>(typeof(KeyValueListStyles))).Called("name")
+            .Do(List)
+            .Example("cui list Host=api-1 Region=London Load=41%", "Facts about a server"));
+
+        cui.Command("tree", "Shows paths or JSON as a tree", c => c
+            .Arguments<string>("paths", "Paths like src/app/main.cs")
+            .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
+            .Option<string?>("title|t", "A title", null)
+            .Option<TreeStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TreeStyle>(typeof(TreeStyles))).Called("name")
+            .Do(ShowTree)
+            .Example("git ls-files | cui tree --title \"My project\"", "The files of a project")
+            .Example("cui tree --file package.json", "JSON"));
+
+        cui.Command("chart", "Compares numbers with bars", c => c
+            .Arguments<string>("pairs", "Pairs like api=41")
+            .Group("Data", Source.Options)
+            .Option<string?>("title|t", "A title", null)
+            .Option<string?>("style|s", "How it looks", null).OneOf(() => Lying.Keys.Union(Standing.Keys)).Called("name")
+            .Flag("standing", "Standing bars")
+            .Flag("share", "Parts of a whole, in percent")
+            .Do(Chart)
+            .Example("cui chart api=41 worker=12 db=77", "From words")
+            .Example("du -sk * | sort -rn | head -8 | cui chart --title \"Size in KB\"", "The largest folders"));
+
+        cui.Command("spark", "Shows a very small chart in one line", c => c
+            .Arguments<string>("numbers", "The numbers, from left to right")
+            .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
+            .Option<string?>("label|l", "A text before it", null)
+            .Flag("numbers", "Also show the lowest, highest and last number")
+            .Option<SparklineStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<SparklineStyle>(typeof(SparklineStyles))).Called("name")
+            .Do(Spark)
+            .Example("cui spark 3 7 4 9 12 8 --label Requests --numbers", "Numbers"));
+
+        cui.Command("card", "Shows one important number", c => c
+            .Argument<string>("name", "What it is")
+            .Argument<string>("value", "The number or text")
+            .Option<double?>("change", "How it changed, in percent", null)
+            .Option<string?>("trend", "Numbers for a small line", null).Called("1,2,3")
+            .Option<string?>("note", "A small text below", null)
+            .Option<StatCardStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<StatCardStyle>(typeof(StatCardStyles))).Called("name")
+            .Do(Card)
+            .Example("cui card Visitors 12400 --change 8.2 --trend 3,5,4,8,9", "With a change"));
+    }
+
+    private static Dictionary<string, BarChartStyle?> Lying => new(Styles.Of<BarChartStyle>(typeof(BarChartStyles)), StringComparer.OrdinalIgnoreCase);
+
+    private static Dictionary<string, ColumnChartStyle?> Standing => new(Styles.Of<ColumnChartStyle>(typeof(ColumnChartStyles)), StringComparer.OrdinalIgnoreCase);
+
+    private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool header, bool expand)
+    {
+        // "Name,Load" "api,41": every word is a row.
+        Data data = source.DataOf(words, rows => Data.Parse(string.Join('\n', rows), source.From == "auto" ? "csv" : source.From));
+        if (!header) data = data.WithoutHeader();
+        Table table = new Table([.. data.Headers]).ShowHeader(header).Numbered(numbered).Expand(expand);
+        for (int c = 0; c < data.Headers.Count; c++)
+            if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
+        table.Rows(data.Rows.Select(row => row.Select(object? (cell) => cell).ToArray()));
+        if (total)
+        {
+            table.Footer([.. Enumerable.Range(0, data.Headers.Count).Select(object? (c) =>
+                data.IsNumeric(c) ? data.Sum(c) : c == 0 ? "Total" : "")]);
+        }
+
+        if (title is not null) table.Title(UI.Markup(title));
+        if (style is not null) table.Style(style);
+        Program.Print(table);
+    }
+
+    private static void List(string[] words, Source source, string? title, KeyValueListStyle? style)
+    {
+        Data data = source.DataOf(words, Pairs);
+        var list = new KeyValueList();
+        // One row with many columns, or many rows with a name and a value.
+        if (data.Rows.Count == 1 && data.Headers.Count > 2) foreach (var (i, name) in data.Headers.Index()) list.Add(name, data.Rows[0][i]);
+        else foreach (string?[] row in data.Rows) list.Add(row[0] ?? "", string.Join("  ", row.Skip(1)));
+        if (title is not null) list.Title(UI.Markup(title));
+        if (style is not null) list.Style(style);
+        Program.Print(list);
+    }
+
+    // "api=41" "db=77", also "api:41".
+    private static Data Pairs(string[] words) => Data.Of(["Name", "Value"], words.Select(word =>
+    {
+        int at = word.LastIndexOf('=');
+        if (at < 0) at = word.LastIndexOf(':');
+        return at < 0 ? throw new UiAppException($"\"{word}\" needs a name and a value: name=value", 2) : new string?[] { word[..at].Trim(), word[(at + 1)..].Trim() };
+    }));
+
+    private static void Chart(string[] words, Source source, string? title, string? style, bool standing, bool share)
+    {
+        List<(string Name, double Value)> values = Values(words, source);
+        if (share) Show(ShareChart.From(values, v => v.Name, v => v.Value));
+        else if (standing)
+        {
+            ColumnChart chart = ColumnChart.From(values, v => v.Name, v => v.Value);
+            if (style is not null) chart.Style(Standing.GetValueOrDefault(style) ?? throw new UiAppException($"Standing bars have no style \"{style}\".", 2));
+            Show(chart);
+        }
+        else
+        {
+            BarChart chart = BarChart.From(values, v => v.Name, v => v.Value);
+            if (style is not null) chart.Style(Lying.GetValueOrDefault(style) ?? throw new UiAppException($"Only standing bars have the style \"{style}\": add --standing.", 2));
+            Show(chart);
+        }
+
+        void Show<TChart>(TChart chart)
+            where TChart : UiBlock<TChart> => Program.Print(title is null ? chart : chart.Title(UI.Markup(title)));
+    }
+
+    /// <summary>Names and numbers: the first column with numbers and the first one with texts.</summary>
+    private static List<(string Name, double Value)> Values(string[] words, Source source)
+    {
+        Data data = source.DataOf(words, Pairs);
+        if (data.Headers.Count == 1)
+        {
+            // Lines like "api 41", "41 api" (uniq -c, du) or only numbers.
+            return [.. data.Rows.Select((row, i) =>
+            {
+                string line = row[0]!.Trim();
+                string[] parts = line.Split((char[])[' ', '\t', '='], 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (parts.Length == 1) return ($"{i + 1}", Need(line));
+                if (Data.TryNumber(parts[0], out double first)) return (parts[1], first);
+                int at = line.LastIndexOfAny([' ', '\t', '=']);
+                return (line[..at].Trim(), Need(line[(at + 1)..]));
+            })];
+        }
+
+        // Data without names of columns, for example the output of "du": the first line is data too.
+        if (data.Headers.Any(h => Data.TryNumber(h, out _))) data = data.WithoutHeader();
+        int[] numeric = [.. Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric)];
+        if (numeric.Length == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
+        int name = Enumerable.Range(0, data.Headers.Count).Except(numeric).DefaultIfEmpty(-1).First();
+        int value = source.Columns is not null && numeric.Length > 1 && name < 0 ? numeric[1] : numeric[0];
+        if (name < 0 && numeric.Length > 1) name = numeric.First(c => c != value);
+        return [.. data.Rows.Select((row, i) => (name < 0 ? $"{i + 1}" : row.ElementAtOrDefault(name) ?? "", Data.ToNumber(row.ElementAtOrDefault(value))))];
+    }
+
+    private static double Need(string text) =>
+        Data.TryNumber(text.Trim().TrimEnd('%'), out double number) ? number : throw new UiAppException($"\"{text}\" is not a number.", 2);
+
+    private static double[] Numbers(string text) => [.. text.Split([' ', ',', ';', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(Need)];
+
+    private static void Spark(string[] words, string? file, string? label, bool numbers, SparklineStyle? style)
+    {
+        Sparkline line = new Sparkline(Numbers(Source.TextOf(words, file, "numbers"))).ShowNumbers(numbers);
+        if (label is not null) line.Label(label);
+        if (style is not null) line.Style(style);
+        Program.Print(line);
+    }
+
+    private static void Card(string name, string value, double? change, string? trend, string? note, StatCardStyle? style)
+    {
+        StatCard card = Data.TryNumber(value, out double number) ? new StatCard(name, number) : new StatCard(name, value);
+        if (change is not null) card.Change(change.Value);
+        if (trend is not null) card.Trend(Numbers(trend));
+        if (note is not null) card.Note(note);
+        if (style is not null) card.Style(style);
+        Program.Print(card);
+    }
+
+    private static void ShowTree(string[] words, string? file, string? title, TreeStyle? style)
+    {
+        string text = words.Length > 0 ? string.Join('\n', words) : Source.TextOf(words, file, "paths");
+        Tree tree = text.TrimStart() is ['{' or '[', ..]
+            ? JsonTree(text)
+            : Tree.FromPaths(text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (title is not null) tree.Title(UI.Markup(title));
+        if (style is not null) tree.Style(style);
+        Program.Print(tree);
+    }
+
+    private static Tree JsonTree(string text)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(text, new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        }
+        catch (JsonException e)
+        {
+            throw new UiAppException($"This is not correct JSON (line {(e.LineNumber ?? 0) + 1}).", 2);
+        }
+
+        using (document)
+        {
+            var tree = new Tree();
+            Fill(name => tree.Add(name), document.RootElement);
+            return tree;
+        }
+
+        static void Fill(Func<string, TreeNode> add, JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.Object) foreach (JsonProperty property in value.EnumerateObject()) One(property.Name, property.Value);
+            else if (value.ValueKind == JsonValueKind.Array) foreach (var (i, item) in value.EnumerateArray().Index()) One($"[{i}]", item);
+            else add(value.ToString());
+
+            void One(string name, JsonElement item)
+            {
+                if (item.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)) add($"{name}: {(item.ValueKind == JsonValueKind.Null ? "–" : item.ToString())}");
+                else
+                {
+                    TreeNode node = add(name);
+                    Fill(child => node.Add(child), item);
+                }
+            }
+        }
+    }
+}

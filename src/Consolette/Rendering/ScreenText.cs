@@ -40,24 +40,24 @@ public static class ScreenText
                 if (cell.IsContinuation) continue;
                 if (cell.Style != style)
                 {
-                    Close(style);
+                    Change(style, cell.Style);
                     style = cell.Style;
-                    if (style.LinkAddress is { } link) text.Append("\x1b]8;;").Append(link).Append("\x1b\\");
-                    if (!style.IsEmpty) text.Append(StyleSequence.For(style, colors).Sequence);
                 }
 
                 cell.AppendTo(text);
             }
 
-            Close(style);
+            Change(style, default);
         }
 
         return text.ToString();
 
-        void Close(UiStyle style)
+        // Every sequence starts from nothing, so only the end of all colors needs a reset.
+        void Change(UiStyle from, UiStyle to)
         {
-            if (!style.IsEmpty) text.Append("\x1b[0m");
-            if (style.LinkAddress is not null) text.Append("\x1b]8;;\x1b\\");
+            if (from.LinkAddress != to.LinkAddress) text.Append("\x1b]8;;").Append(to.LinkAddress).Append("\x1b\\");
+            if (!to.IsEmpty) text.Append(StyleSequence.For(to, colors).Sequence);
+            else if (!from.IsEmpty) text.Append("\x1b[0m");
         }
     }
 

@@ -36,9 +36,18 @@ public static partial class UI
     public static string Capture(Action work, int width = 80, ColorMode colors = ColorMode.None)
     {
         ArgumentNullException.ThrowIfNull(work);
-        UiOutput? before = Redirected.Value;
         UiRecorder recorder = UiOutput.Record(width, colors);
-        Redirected.Value = recorder;
+        WriteTo(recorder, work);
+        return recorder.Text;
+    }
+
+    /// <summary>Writes everything in <paramref name="work"/> to another place: <c>UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))</c>.</summary>
+    public static void WriteTo(UiOutput output, Action work)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(work);
+        UiOutput? before = Redirected.Value;
+        Redirected.Value = output;
         try
         {
             work();
@@ -47,8 +56,6 @@ public static partial class UI
         {
             Redirected.Value = before;
         }
-
-        return recorder.Text;
     }
 
     // ------------------------------------------------------------------ text

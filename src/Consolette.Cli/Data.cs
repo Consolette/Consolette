@@ -96,7 +96,7 @@ internal sealed class Data
     {
         int at = Headers.FindIndex(h => h.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (at < 0 && int.TryParse(name, out int number) && number >= 1 && number <= Headers.Count) at = number - 1;
-        return at >= 0 ? at : throw new UsageException($"There is no column \"{name}\".{Near.Hint(name, Headers, "")}\nColumns: {string.Join(", ", Headers)}");
+        return at >= 0 ? at : throw UiAppException.Unknown("column", name, Headers);
     }
 
     /// <summary>True when the column has numbers and nothing else.</summary>
@@ -267,7 +267,7 @@ internal sealed class Data
         }
         catch (JsonException e)
         {
-            throw new UsageException($"This is not correct JSON (line {(e.LineNumber ?? 0) + 1}).");
+            throw new UiAppException($"This is not correct JSON (line {(e.LineNumber ?? 0) + 1}).", 2);
         }
 
         if (items is [{ ValueKind: JsonValueKind.Object } one] && !text.TrimStart().StartsWith('['))

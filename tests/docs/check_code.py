@@ -131,8 +131,10 @@ def main():
                 found = re.search(r"^namespace ([\w.]+);", open(SAMPLE, encoding="utf-8").read(), re.M)
                 usings += [f"using {found.group(1)};", f"using static {found.group(1)}.SampleData;"] if found else ["using static SampleData;"]
         body, types = split_types(lines)
+        # A whole program has the words of its command line, and may end with an exit code.
+        result = "Task<int>" if alone and re.search(r"^return\b(?!;)", code, re.M) else "Task"
         with open(os.path.join(work, f"S{k}.cs"), "w", encoding="utf-8") as f:
-            f.write("\n".join(dict.fromkeys(usings)) + f"\nnamespace Snippet{k};\npublic static class Snippet {{ public static async Task Run() {{\n"
+            f.write("\n".join(dict.fromkeys(usings)) + f"\nnamespace Snippet{k};\npublic static class Snippet {{ public static async {result} Run(string[] args) {{\n"
                     f"#line 1 \"snippet-{k}\"\n" + "\n".join(body) + "\n#line default\n} }\n" + "\n".join(types) + "\n")
         compiled.append(k)
         if not NOT_RUN.search(code):
@@ -140,7 +142,7 @@ def main():
 
     def write_program():
         with open(os.path.join(work, "Program.cs"), "w") as f:
-            f.write("".join(f'Console.Out.Write("\\n@@@{k}\\n"); Console.Out.Flush();\ntry {{ await Snippet{k}.Snippet.Run(); }} '
+            f.write("".join(f'Console.Out.Write("\\n@@@{k}\\n"); Console.Out.Flush();\ntry {{ await Snippet{k}.Snippet.Run([]); }} '
                             f'catch (Exception e) {{ Console.Out.Write("\\n@@!" + e.GetType().Name + ": " + e.Message + "\\n"); }}\n' for k in calls) or "return;\n")
 
     # A snippet that does not compile must not hide the others: take it out and build again.

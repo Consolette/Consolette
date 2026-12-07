@@ -1,0 +1,121 @@
+namespace Consolette;
+
+/// <summary>Makes the help page of a command from its definition.</summary>
+internal static class CommandHelp
+{
+    public static UiComponent Of(CommandDefinition command)
+    {
+        var page = new Stack().Gap(1);
+        StyledLine title = UI.Line().Styled(command.FullName, UI.Theme.HeadingStyle).Text("  " + command.Help);
+        page.Add(title);
+        if (command.About is { } about) page.Add(UI.Markup(about));
+        page.Add(Part("Usage", UI.Line(Usage(command))));
+
+        List<CommandDefinition> commands = [.. command.Commands.Where(c => !c.IsHidden)];
+        int width = commands.Count == 0 ? 0 : commands.Max(c => Names(c).Length);
+        foreach (var group in commands.GroupBy(c => c.Section ?? "Commands"))
+            page.Add(Part(group.Key, Two(group.Select(c => (Names(c), Line(c.Help, []))), width)));
+
+        Parameter[] arguments = [.. command.Parameters.Where(p => p.Kind is ParameterKind.Argument or ParameterKind.Rest && !p.IsHidden)];
+        if (arguments.Length > 0) page.Add(Part("Arguments", Two(arguments.Select(p => ($"<{p.Name}>", Line(p.Help, Notes(p)))))));
+
+        // The groups of options use the same width, so their texts stand below each other.
+        Parameter[] own = [.. command.Options.Where(p => !p.IsHidden)], shared = [.. command.SharedOptions.Where(p => !p.IsHidden)];
+        int wide = own.Concat(shared).Select(p => Left(p).Length).DefaultIfEmpty(0).Max();
+        foreach (var group in own.GroupBy(p => p.Section ?? "Options"))
+            page.Add(Part(group.Key, Options(group, wide)));
+        if (shared.Length > 0) page.Add(Part("Options of every command", Options(shared, wide)));
+
+        if (command.Examples.Count > 0)
+        {
+            var examples = new Stack();
+            foreach (var (code, what) in command.Examples) examples.Add(UI.Line().Muted("# " + what)).Add(UI.Line().Accent(code));
+            page.Add(Part("Examples", examples));
+        }
+
+        if (command.ExitCodes.Count > 0) page.Add(Part("Exit codes", Two(command.ExitCodes.Select(e => ($"{e.Code}", UI.Line(e.What))))));
+        if (command.Parent is null)
+        {
+            StyledLine more = UI.Line();
+            if (commands.Count > 0) more.Muted("More about a command: ").Text($"{command.Name} {commands[0].Name} --help");
+            else more.Muted("Tab completion: ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)");
+            page.Add(more);
+        }
+
+        return page;
+    }
+
+    /// <summary>"shop add &lt;name&gt; [&lt;color&gt;] [options]".</summary>
+    public static string Usage(CommandDefinition command)
+    {
+        var parts = new List<string> { command.FullName };
+        if (command.Commands.Count > 0) parts.Add(command.Handler is null ? "<command>" : "[command]");
+        foreach (Parameter p in command.Arguments.Where(p => !p.IsHidden))
+        {
+            string name = $"<{p.Name}>" + (p.IsMany ? "..." : "");
+            parts.Add(p.HasFallback ? $"[{name}]" : name);
+        }
+
+        parts.AddRange(command.Options.Where(p => !p.HasFallback && !p.IsHidden).Select(p => $"{p.Label} <{p.ValueName}>"));
+        if (command.Options.Concat(command.SharedOptions).Any(p => p.HasFallback && !p.IsHidden)) parts.Add("[options]");
+        if (command.Rest is { } rest) parts.Add($"-- <{rest.Name}>...");
+        return string.Join(' ', parts);
+    }
+
+    private static string Names(CommandDefinition command) => string.Join(", ", command.Names);
+
+    private static Stack Part(string title, UiComponent content) => new Stack().Add(UI.Line().Styled(title, UI.Theme.HeadingStyle)).Add(content.Pad(2));
+
+    private static UiComponent Options(IEnumerable<Parameter> options, int wide) => Two(options.Select(p => (Left(p), Line(p.Help, Notes(p)))), wide);
+
+    private static string Left(Parameter option)
+    {
+        // Letters first, so that the long names stand below each other.
+        string names = option.Letters.Count == 0 ? "    " : string.Join(", ", option.Letters.Select(l => $"-{l}")) + (option.Names.Count > 0 ? ", " : "");
+        bool off = option.Kind == ParameterKind.Flag && option.Fallback is true;
+        names += string.Join(", ", option.Names.Select(n => (off ? "--no-" : "--") + n));
+        if (!option.TakesValue) return names;
+        return names + (option.MayBeAlone ? $"[=<{Value(option)}>]" : $" <{Value(option)}>");
+    }
+
+    // Few choices are shown at the option itself, many ones behind the text.
+    private static string Value(Parameter option) => Short(option) ?? option.ValueName;
+
+    private static string? Short(Parameter option)
+    {
+        if (option.Choices is null || !option.OnlyChoices) return null;
+        string all = string.Join('|', option.Choices().Take(6));
+        return all.Length <= 24 ? all : null;
+    }
+
+    private static IEnumerable<string> Notes(Parameter p)
+    {
+        if (p.Choices is not null && p.OnlyChoices && (p.Kind == ParameterKind.Argument || Short(p) is null))
+        {
+            string[] all = [.. p.Choices()];
+            yield return all.Length <= 12 ? string.Join(", ", all) : string.Join(", ", all.Take(6)) + $" and {all.Length - 6} more";
+        }
+
+        if (p.IsMany && p.IsNamed) yield return "can be repeated";
+        if (p.FallbackText.Length > 0 && !p.IsMany) yield return $"without it: {p.FallbackText}";
+        if (p.Environment is { } name) yield return $"or the variable {name}";
+        if (!p.HasFallback && p.IsNamed) yield return "needed";
+    }
+
+    private static StyledLine Line(string help, IEnumerable<string> notes)
+    {
+        StyledLine line = UI.Line(help);
+        foreach (string note in notes) line.Muted($"  ({note})");
+        return line;
+    }
+
+    private static UiComponent Two(IEnumerable<(string Left, StyledLine Right)> all, int least = 0)
+    {
+        List<(string Left, StyledLine Right)> lines = [.. all];
+        least = Math.Max(least, lines.Max(l => l.Left.Length)); // the names are never broken, the texts are
+        var table = new Table("", "").ShowHeader(false).Style(TableStyles.Borderless);
+        table.Column("", c => c.Tone(Tone.Accent).MinWidth(least));
+        foreach (var (left, right) in lines) table.Row(left, right);
+        return table;
+    }
+}

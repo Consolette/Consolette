@@ -141,6 +141,37 @@ new Columns(
 
 When the window is too narrow, the second pane moves below the first one.
 
+### A program with commands
+
+Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab
+completion for zsh, bash, fish and PowerShell come with it.
+
+```csharp
+using Consolette;
+
+return UI.App("shop", "Manages a small shop")
+    .Command("add", "Adds an item", c => c
+        .Argument<string>("name", "Name of the item")
+        .Option("count|n", "How many", 1).Between(1, 100)
+        .Do((name, count) => UI.Ok($"{count} x {name}")))
+    .Command("list", "Shows all items", c => c
+        .Do(() => UI.Table(["Item", "Count"], [["Apple", 3], ["Pear", 12]])))
+    .Run(args);
+```
+
+```text
+shop  Manages a small shop
+
+Usage
+  shop <command>
+
+Commands
+  add   Adds an item
+  list  Shows all items
+
+More about a command: shop add --help
+```
+
 ### Another theme
 
 ```csharp

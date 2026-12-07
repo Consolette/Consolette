@@ -5,27 +5,34 @@ namespace Consolette.Cli.Tests;
 /// <summary>Whole commands, from the words to the text on the screen.</summary>
 public class CommandTests
 {
-    private static string Run(params string[] words)
+    private static UiAppResult Try(params string[] words)
     {
-        var writer = new StringWriter();
-        TextWriter before = Console.Out;
         UiTheme theme = UI.Theme;
-        Console.SetOut(writer);
         try
         {
-            Assert.Equal(Exit.Ok, Program.Run([.. words, "--color", "never"]));
+            return Program.App().Test(words);
         }
         finally
         {
-            Console.SetOut(before);
             UI.Theme = theme;
-            UI.Output = UiOutput.Console;
         }
-
-        return string.Join("\n", writer.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()));
     }
 
-    private static string Wrong(params string[] words) => Assert.Throws<UsageException>(() => Program.Run(words)).Message;
+    private static string Run(params string[] words)
+    {
+        UiAppResult result = Try(words);
+        Assert.Equal("", result.Errors);
+        Assert.Equal(0, result.ExitCode);
+        return result.Output;
+    }
+
+    private static string Wrong(params string[] words)
+    {
+        UiAppResult result = Try(words);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal("", result.Output);
+        return result.Errors;
+    }
 
     [Fact]
     public void Table_from_words() => Assert.Equal("""
@@ -48,26 +55,36 @@ public class CommandTests
         Assert.Equal("src\n├─ a.cs\n╰─ b.cs", Run("tree", "src/a.cs", "src/b.cs"));
     }
 
+    // What Tab offers in fish: one line for each word, with its help behind a tab.
+    private static string[] Tab(params string[] words) => [.. Run(["[complete]", "fish", "cui", .. words]).Split('\n').Select(l => l.Split('\t')[0])];
+
+    public static TheoryData<string> Names => [.. Tab("")];
+
+    public static TheoryData<string> WithLooks => [.. Tab("styles", "")];
+
     [Theory]
     [MemberData(nameof(Names))]
-    public void Every_command_has_help_and_examples_that_can_be_read(string name)
+    public void Every_command_has_help_and_an_example_that_can_be_read(string name)
     {
-        Command command = Program.Commands.Single(c => c.Name == name);
-        string help = Run("help", name);
-        foreach (Option option in command.AllOptions) Assert.Contains("--" + option.Name, help);
-        Assert.NotEmpty(command.Examples);
-        Assert.StartsWith("cui " + name, command.Usage);
-        Assert.Equal(command.AllOptions.Count(), command.AllOptions.DistinctBy(o => o.Name).Count());
-        Assert.Equal(command.AllOptions.Count(o => o.Short != '\0'), command.AllOptions.Where(o => o.Short != '\0').DistinctBy(o => o.Short).Count());
+        string help = Run(name, "--help");
+        Assert.StartsWith("cui " + name + "  ", help);
+        Assert.Contains("\nExamples\n", help);
+        foreach (string option in Tab(name, "--").Except(["--help"])) Assert.Contains(option, help);
     }
 
     [Theory]
     [MemberData(nameof(WithLooks))]
-    public void Every_look_of_every_command_works(string name) => Assert.NotEmpty(Run("styles", name));
+    public void Every_look_of_every_command_works(string name)
+    {
+        string all = Run("styles", name);
+        foreach (string look in Tab(name, "--style", "")) Assert.Contains(look + "\n", all);
+    }
 
-    public static IEnumerable<object[]> Names => Program.Commands.Select(c => new object[] { c.Name });
-
-    public static IEnumerable<object[]> WithLooks => Program.Commands.Where(c => c.Options.Any(o => o.Name == "style")).Select(c => new object[] { c.Name });
+    [Fact]
+    public void Every_command_with_looks_shows_them()
+    {
+        foreach (string name in Tab("")) Assert.Equal(Tab(name, "--").Contains("--style"), Tab("styles", "").Contains(name));
+    }
 
     [Fact]
     public void Mistakes_are_explained()
@@ -77,24 +94,23 @@ public class CommandTests
         Assert.Contains("Did you mean Rounded?", Wrong("table", "--style", "Runded"));
         Assert.Contains("needs a value", Wrong("table", "--title"));
         Assert.Contains("needs a whole number", Wrong("table", "a,b", "--limit", "x"));
+        Assert.Contains("There is no column \"nme\". Did you mean name?", Wrong("table", "name,size", "a,1", "--sort", "nme"));
         Assert.Contains("Did you mean Dracula?", Wrong("table", "a,b", "--theme", "dracla"));
         Assert.Contains("is not a number", Wrong("spark", "1", "x"));
     }
 
     [Theory]
-    [InlineData("zsh", "compdef _cui cui")]
-    [InlineData("bash", "complete -o default -F _cui cui")]
-    [InlineData("fish", "complete -c cui")]
-    [InlineData("powershell", "Register-ArgumentCompleter")]
-    public void Init_offers_every_command_and_option(string shell, string register)
+    [InlineData("zsh", "compdef _cui_complete cui")]
+    [InlineData("bash", "complete -o default -F _cui_complete cui")]
+    [InlineData("fish", "complete -c cui -f")]
+    [InlineData("powershell", "Register-ArgumentCompleter -Native -CommandName 'cui'")]
+    public void Init_has_completion_functions_and_keys(string shell, string register)
     {
-        string script = Completion.For(shell);
+        string script = Run("init", shell), keys = Run("init", shell, "--keys");
         Assert.Contains(register, script);
-        foreach (Command command in Program.Commands)
-        {
-            Assert.Contains(command.Name, script);
-            foreach (Option option in command.Options) Assert.Contains(option.Name, script);
-        }
+        Assert.Contains("ui_run", script);
+        Assert.StartsWith(script, keys);
+        Assert.True(keys.Length > script.Length);
     }
 
     [Fact]

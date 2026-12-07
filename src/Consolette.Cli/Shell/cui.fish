@@ -48,5 +48,5 @@ function _cui_folder_key
     ui_cd
     commandline -f repaint
 end
-bind ctrl-r _cui_history_key 2>/dev/null; or bind \cr _cui_history_key
-bind alt-c _cui_folder_key 2>/dev/null; or bind \ec _cui_folder_key
+bind \cr _cui_history_key
+bind \ec _cui_folder_key

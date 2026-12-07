@@ -2,25 +2,25 @@ using System.Text;
 
 namespace Consolette.Cli;
 
-/// <summary>Where a command gets its text from: the words, a file or the pipe.</summary>
-internal static class Source
+/// <summary>Where the data of a command comes from, and what is taken from it: the options that table, list and chart share.</summary>
+internal sealed record Source(string? File, string From, string? Columns, string? Sort, int? Limit)
 {
-    public static readonly Option File = new("file", "Read this file instead of the pipe", "FILE", 'f');
-    public static readonly Option From = new("from", "What the data is; \"auto\" finds it out", "FORMAT", Choices: () => Data.Formats);
-    public static readonly Option Pick = new("columns", "Only these columns, in this order. \"cpu:Load\" renames one", "A,B", 'c');
-    public static readonly Option Sort = new("sort", "Sort by a column; \"-cpu\" starts with the largest", "COLUMN");
-    public static readonly Option Limit = new("limit", "Only the first rows", "ROWS", 'n');
+    /// <summary>The options, for <c>Group</c>.</summary>
+    public static UiOptions<Source> Options(UiCommand command) => command
+        .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
+        .Option("from", "What the data is; \"auto\" finds it out", "auto").OneOf([.. Data.Formats])
+        .Option<string?>("columns|c", "Only these columns, in this order. \"cpu:Load\" renames one", null).Called("a,b")
+        .Option<string?>("sort", "Sort by a column; \"-cpu\" starts with the largest", null).Called("column")
+        .Option<int?>("limit|n", "Only the first rows", null)
+        .As((file, from, columns, sort, limit) => new Source(file, from, columns, sort, limit));
 
-    /// <summary>The options of every command that reads rows and columns.</summary>
-    public static Option[] DataOptions { get; } = [File, From, Pick, Sort, Limit];
-
-    /// <summary>The text of <c>--file</c>, else what comes through the pipe, else null.</summary>
-    public static string? Piped(Arguments args)
+    /// <summary>The text of the file, else what comes through the pipe, else null.</summary>
+    public static string? Piped(string? file)
     {
-        if (args.Get("file") is { } path && path != "-")
+        if (file is not null && file != "-")
         {
-            if (!System.IO.File.Exists(path)) throw new UsageException($"There is no file \"{path}\".");
-            return System.IO.File.ReadAllText(path);
+            if (!System.IO.File.Exists(file)) throw new UiAppException($"There is no file \"{file}\".", 2);
+            return System.IO.File.ReadAllText(file);
         }
 
         if (!Console.IsInputRedirected) return null;
@@ -28,23 +28,23 @@ internal static class Source
         return reader.ReadToEnd();
     }
 
-    /// <summary>The words, or without words what comes through the pipe.</summary>
-    public static string TextOf(Arguments args, string what)
+    /// <summary>The words, or without words what comes through the pipe. "\\n" in a word is a new line.</summary>
+    public static string TextOf(string[] words, string? file, string what = "a text")
     {
-        if (args.Words.Count > 0 && args.Text != "-") return args.Text.Replace("\\n", "\n", StringComparison.Ordinal);
-        return Piped(args) ?? throw new UsageException($"Nothing to show. Give {what}, or send it through a pipe.");
+        if (words.Length > 0 && words is not ["-"]) return string.Join(' ', words).Replace("\\n", "\n", StringComparison.Ordinal);
+        return (Piped(file) ?? throw new UiAppException($"Nothing to show. Give {what}, or send it through a pipe.", 2)).ReplaceLineEndings("\n").TrimEnd('\n');
     }
 
-    /// <summary>The rows and columns, picked, sorted and limited by the options.</summary>
-    public static Data DataOf(Arguments args, Func<List<string>, Data> fromWords)
+    /// <summary>The rows and columns, sorted, picked and limited.</summary>
+    public Data DataOf(string[] words, Func<string[], Data> fromWords)
     {
-        Data data = args.Words.Count > 0 && args.Text != "-"
-            ? fromWords(args.Words)
-            : Data.Parse(Piped(args) ?? throw new UsageException("There is no data. Send it through a pipe, or give it as words."), args.Get("from") ?? "auto");
+        Data data = words.Length > 0 && words is not ["-"]
+            ? fromWords(words)
+            : Data.Parse(Piped(File) ?? throw new UiAppException("There is no data. Send it through a pipe, or give it as words.", 2), From);
         if (data.Headers.Count == 0) return data;
         // Sort first: the column can be one that is not shown.
-        if (args.Get("sort") is { } sort) data = data.Sort(sort);
-        if (args.Get("columns") is { } columns) data = data.Pick(columns);
-        return args.Int("limit") is { } rows ? data.Take(rows) : data;
+        if (Sort is not null) data = data.Sort(Sort);
+        if (Columns is not null) data = data.Pick(Columns);
+        return Limit is { } rows ? data.Take(rows) : data;
     }
 }

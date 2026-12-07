@@ -1,97 +1,47 @@
-using System.Reflection;
 using System.Text;
-using Consolette.Rendering;
 
 namespace Consolette.Cli;
 
 /// <summary>The command <c>cui</c>: Consolette for zsh, bash, fish and PowerShell.</summary>
 internal static class Program
 {
-    /// <summary>Every command, in the order of the help.</summary>
-    public static IReadOnlyList<Command> Commands { get; } =
-    [
-        .. ShowCommands.All,
-        .. MoreCommands.All,
-    ];
+    private static string _color = "auto";
+    private static int? _width;
 
-    /// <summary>The value of <c>--width</c>.</summary>
-    public static int? Width { get; private set; }
-
-    public static string Version { get; } =
-        typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0";
-
-    public static int Main(string[] words)
+    public static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        try
-        {
-            return Run(words);
-        }
-        catch (UsageException e)
-        {
-            string[] lines = e.Message.Split('\n');
-            UI.Output = UiOutput.Error;
-            UI.Error(lines[0]);
-            foreach (string line in lines.Skip(1)) UI.Muted(line);
-            return Exit.Usage;
-        }
-        catch (OperationCanceledException)
-        {
-            return Exit.Cancelled;
-        }
-        catch (IOException) when (Console.IsOutputRedirected)
-        {
-            return Exit.Ok; // the reader of the pipe went away: "cui table | head -3"
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            UI.Output = UiOutput.Error;
-            UI.Error(e.Message);
-            return Exit.No;
-        }
+        return App().Run(args);
     }
 
-    public static int Run(IReadOnlyList<string> words)
+    /// <summary>The whole program. The tests use it too.</summary>
+    public static UiCommandBase App()
     {
-        Width = null;
-        if (words.Count == 0 || words[0] is "help" or "--help" or "-h")
-        {
-            Prepare(null);
-            return words.Count > 1 ? Help.Of(Find(words[1])) : Help.All();
-        }
-
-        if (words[0] is "--version" or "-v" or "version")
-        {
-            Console.Out.WriteLine(Version);
-            return Exit.Ok;
-        }
-
-        Command command = Find(words[0]);
-        Arguments args = Arguments.Parse(command, [.. words.Skip(1)]);
-        Prepare(args);
-        return args.Has("help") ? Help.Of(command) : command.Run(args);
+        return UI.App("cui", "Beautiful output and questions for your shell")
+            .Option<UiTheme?>("theme", "Colors, see \"cui themes\"", null).OneOf(ThemeNames.All.Select(t => KeyValuePair.Create(t.Name, (UiTheme?)t.Theme))).Called("name").FromEnvironment("CUI_THEME")
+            .Option("color", "When to use colors", "auto").OneOf("auto", "always", "never")
+            .Option<int?>("width", "The largest width", null).Check(w => w > 0, "must be more than 0").Called("columns")
+            .Before(Prepare)
+            .Section("Data").Commands(DataCommands.Add)
+            .Section("Text").Commands(TextCommands.Add)
+            .Section("Tool").Commands(ToolCommands.Add);
     }
 
-    private static Command Find(string name) => Commands.FirstOrDefault(c => c.Name == name)
-        ?? throw new UsageException($"There is no command \"{name}\".{Near.Hint(name, Commands.Select(c => c.Name), "cui ")}\nAll commands: cui help");
-
-    // Theme and colors: the option wins, then the variable.
-    private static void Prepare(Arguments? args)
+    private static void Prepare(UiTheme? theme, string color, int? width)
     {
-        Width = args?.Int("width") is { } width ? Math.Max(1, width) : null;
-        UI.Output = Coloring(UiOutput.Console, args);
-        string? theme = args?.Get("theme") ?? Environment.GetEnvironmentVariable("CUI_THEME");
-        if (string.IsNullOrEmpty(theme)) return;
-        UI.Theme = ThemeNames.All.FirstOrDefault(t => t.Name.Equals(theme, StringComparison.OrdinalIgnoreCase)).Theme
-            ?? throw new UsageException($"CUI_THEME: there is no theme \"{theme}\".{Near.Hint(theme, ThemeNames.All.Select(t => t.Name), "")}");
+        (_color, _width) = (color, width);
+        if (theme is not null) UI.Theme = theme;
+        UI.Output = color switch
+        {
+            "always" => UiOutput.Console.WithColors(ColorMode.TrueColor),
+            "never" => UiOutput.Console.WithColors(ColorMode.None),
+            _ => UiOutput.Console,
+        };
     }
 
-    public static UiOutput ErrorOutput(Arguments args) => Coloring(UiOutput.Error, args);
+    /// <summary>Runs another command inside this one, with the same colors and width.</summary>
+    public static int Run(string line) => App().Run([.. line.Split(' '), "--color", _color, .. _width is { } width ? ["--width", $"{width}"] : Array.Empty<string>()]);
 
-    private static UiOutput Coloring(UiOutput output, Arguments? args) => args?.Get("color") switch
-    {
-        "always" => output.WithColors(ColorMode.TrueColor),
-        "never" => output.WithColors(ColorMode.None),
-        _ => output,
-    };
+    /// <summary>Prints a component, not wider than <c>--width</c>.</summary>
+    public static void Print(UiComponent component) => UI.Print(_width is { } width ? new Place(component).Width(width) : component);
 }

@@ -37,7 +37,7 @@ public class DataTests
     [Fact]
     public void Broken_json_says_where()
     {
-        var error = Assert.Throws<UsageException>(() => Data.Parse("[\n{\"a\":1,,}\n]", "json"));
+        var error = Assert.Throws<UiAppException>(() => Data.Parse("[\n{\"a\":1,,}\n]", "json"));
         Assert.Contains("line 2", error.Message);
     }
 
@@ -60,7 +60,7 @@ public class DataTests
         Data data = Data.Parse("name,size\na,9\nb,10\nc,1.5");
         Assert.Equal("Size|name\n10|b\n9|a\n1.5|c", Show(data.Sort("-size").Pick("size:Size,name")));
         Assert.Equal("name|size\nc|1.5", Show(data.Sort("2").Take(1)));
-        Assert.Contains("Did you mean size", Assert.Throws<UsageException>(() => data.Pick("sise")).Message);
+        Assert.Contains("Did you mean size", Assert.Throws<UiAppException>(() => data.Pick("sise")).Message);
     }
 
     [Theory]

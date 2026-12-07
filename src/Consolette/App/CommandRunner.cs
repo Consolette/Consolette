@@ -1,0 +1,115 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace Consolette;
+
+/// <summary>Runs a command line: reads it, shows help or errors, calls the command.</summary>
+internal sealed class CommandRunner(CommandDefinition root)
+{
+    private const int Cancelled = 130;
+
+    public async Task<int> RunAsync(string[] args, UiOutput errors, CancellationToken outside)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        if (args is [CommandCompletion.Question, ..])
+        {
+            UI.Output.WriteText(CommandCompletion.Answer(root, args, Environment.GetEnvironmentVariable));
+            return 0;
+        }
+
+        foreach (Parameter parameter in Everything(root)) parameter.Validate();
+        var line = new CommandLine(root);
+        int code;
+        try
+        {
+            code = await RunAsync(line, args, errors, outside).ConfigureAwait(false);
+        }
+        catch (UiAppException e)
+        {
+            // What goes wrong belongs on the error stream, so it never gets into a file or a pipe.
+            UI.WriteTo(errors, () =>
+            {
+                UI.Error(e.Message);
+                if (e.More is { } more) UI.Muted(more);
+                if (e is UsageError) UI.Muted($"Help: {line.Command.FullName} --help");
+            });
+            code = e.ExitCode;
+        }
+        catch (OperationCanceledException)
+        {
+            code = Cancelled;
+        }
+        catch (Exception e) when (root.OnError?.Invoke(e) is { } own)
+        {
+            code = own;
+        }
+        catch (Exception e)
+        {
+            UI.WriteTo(errors, () =>
+            {
+                UI.Error($"{e.GetType().Name}: {e.Message}");
+                if (e.StackTrace is { } trace) UI.Muted(trace);
+            });
+            code = 1;
+        }
+
+        return root.After?.Invoke(code) ?? code;
+    }
+
+    private async Task<int> RunAsync(CommandLine line, string[] args, UiOutput errors, CancellationToken outside)
+    {
+        line.Read(args);
+        CommandDefinition command = line.Command;
+        if (line.CompletionShell is { } shell)
+        {
+            UI.Output.WriteText(CommandCompletion.Script(root.Name, shell));
+            return 0;
+        }
+
+        if (line.WantsVersion)
+        {
+            UI.Write(root.Version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0");
+            return 0;
+        }
+
+        if (line.WantsHelp || (args.Length == 0 && command.Handler is null))
+        {
+            UI.Print(CommandHelp.Of(command));
+            return 0;
+        }
+
+        if (command.Handler is null)
+            throw new UsageError($"\"{command.FullName}\" needs a command.", $"Possible: {string.Join(", ", command.Commands.Where(c => !c.IsHidden).Select(c => c.Name))}");
+
+        CommandValues values = line.Resolve(Environment.GetEnvironmentVariable);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(outside);
+        using var signals = command.HandlesCancel && errors is not UiRecorder ? new Signals(cancel) : null;
+        foreach (var before in command.Chain.SelectMany(c => c.Before)) await before(values).ConfigureAwait(false);
+        return await command.Handler(values, cancel.Token).ConfigureAwait(false);
+    }
+
+    private static IEnumerable<Parameter> Everything(CommandDefinition command) => command.Parameters.Concat(command.Commands.SelectMany(Everything));
+
+    /// <summary>The first Ctrl+C (or a stop from the system) asks the command to end. The second one ends the program.</summary>
+    private sealed class Signals : IDisposable
+    {
+        private readonly PosixSignalRegistration[] _all;
+
+        public Signals(CancellationTokenSource cancel)
+        {
+            _all = [PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop), PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop)];
+
+            void Stop(PosixSignalContext signal)
+            {
+                if (cancel.IsCancellationRequested) return;
+                signal.Cancel = true;
+                cancel.Cancel();
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (PosixSignalRegistration signal in _all) signal.Dispose();
+        }
+    }
+}
