@@ -35,18 +35,19 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        (double low, double high) = Range();
+        List<ChartItem> all = Shown();
+        (double low, double high) = Range(all);
         double range = high - low;
-        if (Items.Count == 0 || range <= 0) return [];
+        if (all.Count == 0 || range <= 0) return [];
 
         // The scale at the left, when there is enough space.
         int scale = _style.Scale && width >= 30 ? Math.Max(CharacterWidth.Width(Number(high)), CharacterWidth.Width(Number(low))) + 2 : 0;
         int room = width - scale;
-        int wanted = Math.Clamp(Math.Max(_style.Thin ? 1 : 3, Items.Max(i => Math.Max(CharacterWidth.Width(i.Label), _style.ShowValues ? CharacterWidth.Width(Number(i.Value)) : 0))), 1, 12);
-        int gap = room >= Items.Count * 3 ? 1 : 0;
-        int cell = Math.Clamp((room + gap) / Items.Count - gap, 1, wanted);
-        int shown = Math.Min(Items.Count, Math.Max(1, (room + gap) / (cell + gap))); // more columns than cells: the last ones
-        List<(ChartItem Item, int Index)> items = [.. Items.Select((item, i) => (item, i)).Skip(Items.Count - shown)];
+        int wanted = Math.Clamp(Math.Max(_style.Thin ? 1 : 3, all.Max(i => Math.Max(CharacterWidth.Width(i.Label), _style.ShowValues ? CharacterWidth.Width(Number(i.Value)) : 0))), 1, 12);
+        int gap = room >= all.Count * 3 ? 1 : 0;
+        int cell = Math.Clamp((room + gap) / all.Count - gap, 1, wanted);
+        int shown = Math.Min(all.Count, Math.Max(1, (room + gap) / (cell + gap))); // more columns than cells: the last ones
+        List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i)).Skip(all.Count - shown)];
 
         int below = low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
         int above = high > 0 ? Math.Max(1, _height - below) : 0;
@@ -56,7 +57,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         for (int y = above + (numbers && above > 0 ? 1 : 0); y >= 1; y--) rows.Add(Line(y, true));
         rows.Add(Base());
         for (int y = 1; y <= below + (numbers && below > 0 ? 1 : 0); y++) rows.Add(Line(y, false));
-        if (_style.ShowLabels) rows.Add(Labels());
+        if (_style.ShowLabels) rows.AddRange(Labels());
         return rows;
 
         Row Line(int y, bool up)
@@ -104,12 +105,20 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
             return RowKit.Of(RowKit.Space(scale - 3) + "0 ", theme.MutedStyle).Put((below > 0 ? "┼" : "└") + RowKit.Repeat('─', line), theme.BorderStyle);
         }
 
-        Row Labels()
+        List<Row> Labels()
         {
-            Row row = RowKit.Of(RowKit.Space(scale), default);
-            foreach ((ChartItem item, _) in items)
-                row.Put(Middle(cell < 3 ? First(item.Label, cell) : RowKit.Shorten(item.Label, cell), cell), theme.TextStyle).Put(RowKit.Space(gap), default);
-            return row;
+            // A label that may wrap gets as many rows as the longest one needs.
+            var names = items.Select(i => cell < 3 ? [First(i.Item.Label, cell)] : Wraps
+                ? RowKit.Wrap(i.Item.Label, default, cell).ConvertAll(r => string.Concat(r.Select(s => s.Text)).Trim()) : [RowKit.Shorten(i.Item.Label, cell)]).ToList<List<string>>();
+            var lines = new List<Row>();
+            for (int y = 0; y < names.Max(n => n.Count); y++)
+            {
+                Row row = RowKit.Of(RowKit.Space(scale), default);
+                foreach (List<string> name in names) row.Put(Middle(y < name.Count ? name[y] : string.Empty, cell), theme.TextStyle).Put(RowKit.Space(gap), default);
+                lines.Add(row);
+            }
+
+            return lines;
         }
     }
 

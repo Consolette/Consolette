@@ -17,16 +17,25 @@ public static class Catalog
         new(Texts, "Text", "Messages, headings and several colors in one line.", TextExamples.All),
         new(Texts, "Rule", "A line that separates two parts of the output.", RuleExamples.All),
         new(Texts, "Callout", "Messages that must not be overlooked.", CalloutExamples.All),
+        new(Texts, "Banner", "Big letters for a name or an important word.", BannerExamples.All),
+        new(Texts, "Quote", "Words of somebody else, with the author.", QuoteExamples.All),
+        new(Texts, "KeyHelp", "One line that says which keys work.", KeyHelpExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
 
         // Data
         new(Data, "Table", "Your objects as a table, in many ready-made looks.", TableExamples.All),
         new(Data, "Tree", "Folders, menus and everything else with levels.", TreeExamples.All),
         new(Data, "KeyValueList", "Names and values, for settings and details.", KeyValueListExamples.All),
+        new(Data, "Calendar", "Months with marked days, holidays and events.", CalendarExamples.All),
+        new(Data, "Timeline", "What happened and when.", TimelineExamples.All),
 
         // Charts
         new(Charts, "Charts", "Bars for comparing and shares of a total.", ChartExamples.All),
         new(Charts, "ColumnChart", "Standing bars, good for days, months and other things in a row.", ColumnChartExamples.All),
+        new(Charts, "LineChart", "Lines that show how values change over time.", LineChartExamples.All),
+        new(Charts, "ScatterChart", "Points with two numbers: does one have to do with the other?", ScatterChartExamples.All),
+        new(Charts, "Heatmap", "A grid of colors, for hours, days and everything with two directions.", HeatmapExamples.All),
+        new(Charts, "Gauge", "How full something is, as a bar, a dial or a thermometer.", GaugeExamples.All),
         new(Charts, "Sparkline", "A very small chart in one line.", SparklineExamples.All),
         new(Charts, "StatCard", "One important number and how it changed.", StatCardExamples.All),
 
@@ -34,6 +43,7 @@ public static class Catalog
         new(Work, "Progress", "Bars that move while your program works.", ProgressExamples.All),
         new(Work, "Spinner", "For work of which you do not know the end.", SpinnerExamples.All),
         new(Work, "Status", "One line that says how something is.", StatusExamples.All),
+        new(Work, "Steps", "The steps of a longer way, and where you are.", StepsExamples.All),
 
         // Layout
         new(Layout, "Pane", "A frame with a title around any other component.", PaneExamples.All),

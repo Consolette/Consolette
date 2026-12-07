@@ -19,7 +19,7 @@ public enum ChartPaint
 }
 
 /// <summary>One bar of a chart.</summary>
-internal readonly record struct ChartItem(string Label, double Value, UiColor? Color, Tone Tone)
+internal readonly record struct ChartItem(string Label, double Value, UiColor? Color, Tone Tone, double[]? Parts = null)
 {
     /// <summary>The color of the bar at a place from 0 (start) to 1 (longest bar).</summary>
     public UiColor Paint(ChartPaint paint, UiTheme theme, int index, double share, double place) =>
@@ -39,6 +39,9 @@ public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChar
     private protected double? Limit;
     private string? _format;
     private string _unit = string.Empty;
+    private int _top;
+    private string _others = string.Empty;
+    private protected bool Wraps;
 
     private protected ValueChart()
     {
@@ -64,7 +67,7 @@ public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChar
     {
         int at = Items.FindIndex(item => item.Label == label);
         if (at < 0) return Add(label, value);
-        Items[at] = Items[at] with { Value = value };
+        Items[at] = Items[at] with { Value = value, Parts = null };
         return (TSelf)this;
     }
 
@@ -75,6 +78,37 @@ public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChar
         Items.Clear();
         Items.AddRange(sorted);
         return (TSelf)this;
+    }
+
+    /// <summary>Shows only the largest values, the largest one first. All others are added up in one bar at the end.</summary>
+    public TSelf Top(int count, string others = "Others")
+    {
+        _top = Math.Max(1, count);
+        _others = others ?? string.Empty;
+        return (TSelf)this;
+    }
+
+    /// <summary>Breaks long labels into several rows. Without it they end with "…".</summary>
+    public TSelf WrapLabels(bool wrap = true)
+    {
+        Wraps = wrap;
+        return (TSelf)this;
+    }
+
+    /// <summary>The items that are drawn: all, or the largest ones and the sum of the others.</summary>
+    private protected List<ChartItem> Shown()
+    {
+        if (_top == 0 || Items.Count <= _top + 1) return _top == 0 ? Items : [.. Items.OrderByDescending(i => i.Value)];
+        List<ChartItem> sorted = [.. Items.OrderByDescending(i => i.Value)], rest = sorted[_top..];
+        double[]? parts = null;
+        foreach (ChartItem item in rest)
+        {
+            if (item.Parts is null) continue;
+            parts ??= new double[rest.Max(i => i.Parts?.Length ?? 0)];
+            for (int i = 0; i < item.Parts.Length; i++) parts[i] += item.Parts[i];
+        }
+
+        return [.. sorted.Take(_top), new ChartItem(_others, rest.Where(i => double.IsFinite(i.Value)).Sum(i => i.Value), null, Tone.Muted, parts)];
     }
 
     /// <summary>The value of a full bar, such as 100 for percent. Without it the largest value fills the space.</summary>
@@ -100,13 +134,15 @@ public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChar
 
     /// <summary>All numbers of a chart have the same number of decimals.</summary>
     private protected string Number(double value) =>
-        value.ToString(_format ?? (Items.All(i => Math.Abs(i.Value % 1) < 1e-9) ? "#,0" : "#,0.0"), CultureInfo.InvariantCulture) + _unit;
+        value.ToString(_format ?? (Items.All(i => IsWhole(i.Value) && (i.Parts is null || Array.TrueForAll(i.Parts, IsWhole))) ? "#,0" : "#,0.0"), CultureInfo.InvariantCulture) + _unit;
+
+    private static bool IsWhole(double value) => Math.Abs(value % 1) < 1e-9;
 
     /// <summary>The largest and the smallest value of the axis. Zero always belongs to it.</summary>
-    private protected (double Low, double High) Range()
+    private protected (double Low, double High) Range(List<ChartItem> items)
     {
-        double high = Limit ?? Items.Where(i => double.IsFinite(i.Value)).Select(i => i.Value).DefaultIfEmpty(0).Max();
-        double low = Items.Where(i => double.IsFinite(i.Value)).Select(i => i.Value).DefaultIfEmpty(0).Min();
+        double high = Limit ?? items.Where(i => double.IsFinite(i.Value)).Select(i => i.Value).DefaultIfEmpty(0).Max();
+        double low = items.Where(i => double.IsFinite(i.Value)).Select(i => i.Value).DefaultIfEmpty(0).Min();
         return (Math.Min(0, low), Math.Max(0, high));
     }
 

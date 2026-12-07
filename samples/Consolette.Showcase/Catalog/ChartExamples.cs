@@ -31,6 +31,27 @@ public static class ChartExamples
                 .Add("Storage", 450)
                 .Add("Compute", 320)
                 .Add("Network", 180)),
+        Example.Of("Charts", "Several values", "Every value gets its own bar and its own color.",
+            () => new BarChart()
+                .Series("2025", "2026")
+                .Add("Shop", 40, 52)
+                .Add("Blog", 18, 12)),
+        Example.Of("Charts", "Stacked", "The values of one label in one bar.",
+            () => BarChart.From(suites, s => s.Name, ("Passed", s => s.Passed), ("Failed", s => s.Failed), ("Skipped", s => s.Skipped))
+                .Colors("#4fd18b", "#ff6b7d", "#8f98b8")
+                .Stacked()),
+        Example.Of("Charts", "Stacked to 100 percent", "Every bar is full, so the parts can be compared.",
+            () => BarChart.From(suites, s => s.Name, ("Passed", s => s.Passed), ("Failed", s => s.Failed), ("Skipped", s => s.Skipped))
+                .Stacked(full: true)),
+        Example.Of("Charts", "The largest ones", "The rest is added up in one bar.",
+            () => BarChart.From(servers, s => s.Name, s => s.Cpu).Top(3, "all others")),
+        Example.Of("Charts", "With percent", "The share of the total stands behind the number.",
+            () => new BarChart().Add("Card", 640).Add("Invoice", 210).Add("Cash", 75).Percent()),
+        Example.Of("Charts", "Long labels", "Labels break into rows instead of ending with a sign.",
+            () => new BarChart()
+                .Add("Orders that were paid by card", 640)
+                .Add("Orders with an invoice", 210)
+                .WrapLabels()),
         .. Presets.Examples<BarChartStyle>("Charts", typeof(BarChartStyles), style => BarChart.From(servers, s => s.Name, s => s.Cpu).Style(style)),
         .. Presets.Examples<ShareChartStyle>("Charts", typeof(ShareChartStyles),
             style => new ShareChart()

@@ -21,6 +21,9 @@ public sealed record ShareChartStyle
     /// <summary>Force the ASCII bar glyph (#) regardless of the theme.</summary>
     public bool Ascii { get; init; }
 
+    /// <summary>One bar that is divided into the parts, with the names below it.</summary>
+    public bool OneBar { get; init; }
+
     /// <summary>Explicit bar color; null = theme accent.</summary>
     public UiColor? BarColor { get; init; }
 
@@ -56,12 +59,15 @@ public static class ShareChartStyles
     /// <summary>No value labels: just labels and bars.</summary>
     public static ShareChartStyle Bare { get; } = new() { ShowValues = false };
 
+    /// <summary>One bar that is divided into the parts, with the names below it.</summary>
+    public static ShareChartStyle Strip { get; } = new() { OneBar = true };
+
     /// <summary>ASCII fallback: # bars, pure ASCII.</summary>
     public static ShareChartStyle Ascii { get; } = new() { BarGlyph = '#', Ascii = true };
 
     /// <summary>Every preset, in a stable order for cycling and docs.</summary>
     public static IReadOnlyList<ShareChartStyle> All { get; } =
     [
-        Default, Heavy, Light, Medium, Line, Squares, Bare, Ascii,
+        Default, Heavy, Light, Medium, Line, Squares, Bare, Strip, Ascii,
     ];
 }
