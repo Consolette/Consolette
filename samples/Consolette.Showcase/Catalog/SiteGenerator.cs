@@ -1,213 +1,343 @@
 using System.Text;
-using Consolette.Rendering;
-using static Consolette.Showcase.Catalog.SampleData;
+using System.Text.RegularExpressions;
+using Consolette.Showcase.Catalog.Site;
 
 namespace Consolette.Showcase.Catalog;
 
 /// <summary>
-/// Generates the static website into a directory. Every page works from file:// with no server.
+/// Generates the static website into a directory. Every page works from file:// with no server, and in any folder
+/// of a web server. The pages come from <see cref="Catalog.Entries"/>, from docs/SHELLS.md and from docs/pages/*.md.
 /// </summary>
 public static class SiteGenerator
 {
-    private const string Title = "Consolette";
-
     /// <summary>Writes the whole site into <paramref name="outputDirectory"/>.</summary>
-    public static void Generate(string outputDirectory)
-    {
-        Directory.CreateDirectory(outputDirectory);
-        File.WriteAllText(Path.Combine(outputDirectory, "site.css"), ReadEmbedded("site.css"));
-        File.WriteAllText(Path.Combine(outputDirectory, "site.js"), ReadEmbedded("site.js"));
-        Write(outputDirectory, "index.html", "Home", HomeHtml());
-        Write(outputDirectory, "getting-started.html", "Getting started", GettingStartedHtml());
-        Write(outputDirectory, "gallery.html", "Gallery", GalleryHtml());
-        foreach (string component in Catalog.Components)
-            Write(outputDirectory, ComponentFile(component), component, ComponentHtml(component));
-    }
+    /// <param name="outputDirectory">The folder. It is created when it does not exist.</param>
+    /// <param name="baseUrl">The address of the site on the web, for the site map and for the page "not found". Optional.</param>
+    /// <param name="texts">Markdown files that become pages: name and text. Null takes the files of the repository.</param>
+    public static void Generate(string outputDirectory, string? baseUrl = null, IReadOnlyList<(string Name, string Text)>? texts = null) =>
+        new SiteWriter(outputDirectory, Catalog.Entries, baseUrl, texts ?? Texts()).Write();
 
-    private static string ReadEmbedded(string fileName)
+    /// <summary>The page of a component.</summary>
+    public static string FileOf(string component) => SiteText.Slug(component) + ".html";
+
+    /// <summary>The Markdown files that were there when the showcase was built.</summary>
+    private static List<(string Name, string Text)> Texts() =>
+        [.. typeof(SiteGenerator).Assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith("page:", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .Select(n => (n["page:".Length..], ReadEmbedded(n)))];
+
+    internal static string ReadEmbedded(string fileName)
     {
         var assembly = typeof(SiteGenerator).Assembly;
-        string name = assembly.GetManifestResourceNames().First(n => n.EndsWith("." + fileName, StringComparison.Ordinal));
+        string name = assembly.GetManifestResourceNames().First(n => n == fileName || n.EndsWith("." + fileName, StringComparison.Ordinal));
         using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
         return reader.ReadToEnd();
     }
+}
 
-    private static void Write(string directory, string file, string title, string body)
+/// <summary>One run of the generator.</summary>
+internal sealed partial class SiteWriter
+{
+    private const string Title = "Consolette", Repository = "https://github.com/fihorvat/Consolette";
+
+    private readonly string _directory;
+    private readonly Uri? _baseUrl;
+    private readonly PictureBook _book = new();
+    private readonly List<Topic> _topics = [];
+    private readonly List<TextPage> _texts = [];
+    private readonly List<(string File, string Title)> _pages = [];
+    private readonly List<string> _index = [];
+
+    /// <summary>A component with its page.</summary>
+    private sealed record Topic(string Group, string Name, string Blurb, string File, IReadOnlyList<Example> Examples);
+
+    /// <summary>A page that comes from a Markdown file.</summary>
+    private sealed record TextPage(string File, Markdown.Page Page);
+
+    public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts)
     {
-        string Link(string target, string label) =>
-            $"<a href=\"{target}\"{(target == file ? " class=\"current\" aria-current=\"page\"" : "")}>{label}</a>";
-        string components = string.Concat(Catalog.Components.Select(c => Link(ComponentFile(c), c)));
-        File.WriteAllText(Path.Combine(directory, file), $"""
+        _directory = directory;
+        if (!string.IsNullOrWhiteSpace(baseUrl))
+        {
+            _baseUrl = Uri.TryCreate(baseUrl.TrimEnd('/') + "/", UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https"
+                ? uri
+                : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
+        }
+
+        var taken = new HashSet<string> { "index.html", "getting-started.html", "gallery.html", "404.html" };
+        string Free(string name)
+        {
+            string file = name + ".html";
+            for (int n = 2; !taken.Add(file); n++) file = $"{name}-{n}.html";
+            return file;
+        }
+
+        foreach (Entry entry in entries)
+        {
+            _topics.Add(new Topic(string.IsNullOrWhiteSpace(entry.Group) ? "More" : entry.Group, entry.Name, entry.Blurb ?? "",
+                Free(SiteText.Slug(entry.Name)), [.. (entry.Examples ?? []).Where(e => e is not null)]));
+        }
+
+        foreach (var (name, text) in texts)
+            _texts.Add(new TextPage(Free(SiteText.Slug(Path.GetFileNameWithoutExtension(name))), Markdown.Read(Path.GetFileNameWithoutExtension(name), text)));
+    }
+
+    public void Write()
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "themes"));
+        HomePage();
+        GettingStartedPage();
+        foreach (TextPage text in _texts) MarkdownPage(text);
+        foreach (Topic topic in _topics) TopicPage(topic);
+        GalleryPage();
+        NotFoundPage();
+
+        // The colors are complete only after the last picture.
+        Save("site.css", SiteGenerator.ReadEmbedded("site.css") + "\n/* The styles of the pictures. Their colors are in themes/. */\n" + _book.ClassCss());
+        Save("site.js", SiteGenerator.ReadEmbedded("site.js"));
+        Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n]);\n");
+        for (int t = 0; t < ThemeNames.All.Count; t++)
+            Save("themes/" + SiteText.Slug(ThemeNames.All[t].Name) + ".css", _book.ThemeCss(t));
+        if (_baseUrl is null) return;
+        Save("sitemap.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+            + string.Concat(_pages.Select(p => $"<url><loc>{Address(p.File)}</loc></url>\n")) + "</urlset>\n");
+        Save("robots.txt", $"User-agent: *\nAllow: /\nSitemap: {Address("sitemap.xml")}\n");
+    }
+
+    private void Save(string file, string text) => File.WriteAllText(Path.Combine(_directory, file), text);
+
+    private string Address(string file) => SiteText.Escape(new Uri(_baseUrl!, file == "index.html" ? "" : file).AbsoluteUri);
+
+    // ------------------------------------------------------------------ the frame of every page
+
+    private enum Kind { Home, Page, NotFound }
+
+    private void Page(string file, string title, string description, string body, Kind kind = Kind.Page, string head = "")
+    {
+        if (kind != Kind.NotFound) _pages.Add((file, title));
+        string name = kind == Kind.Home ? $"{Title}: {title}" : $"{title} · {Title}";
+        var html = new StringBuilder($"""
             <!DOCTYPE html>
             <html lang="en">
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{Escape(title)} · {Title}</title>
+            <title>{SiteText.Escape(name)}</title>
+            <meta name="description" content="{SiteText.Escape(description)}">
+            <meta property="og:type" content="website">
+            <meta property="og:site_name" content="{Title}">
+            <meta property="og:title" content="{SiteText.Escape(title)}">
+            <meta property="og:description" content="{SiteText.Escape(description)}">
+
+            """);
+        if (_baseUrl is not null && kind != Kind.NotFound)
+            html.Append($"<link rel=\"canonical\" href=\"{Address(file)}\">\n<meta property=\"og:url\" content=\"{Address(file)}\">\n");
+        // A web server shows this page for any address, also for /a/b/c, so the links start at the root of the site.
+        if (kind == Kind.NotFound) html.Append(_baseUrl is null ? "<meta name=\"robots\" content=\"noindex\">\n" : $"<meta name=\"robots\" content=\"noindex\">\n<base href=\"{_baseUrl.AbsolutePath}\">\n");
+        html.Append($"""
+            <link rel="icon" href="{Icon}">
             <link rel="stylesheet" href="site.css">
-            </head>
-            <body>
-            <div class="layout">
-            <nav class="sidenav"><div class="brand">{Title}</div>{Link("index.html", "Home")}{Link("getting-started.html", "Getting started")}{Link("gallery.html", "Gallery")}<div class="group">Components</div>{components}</nav>
-            <main>
+            <link rel="stylesheet" id="theme" href="themes/{SiteText.Slug(ThemeNames.All[0].Name)}.css">
+            <script>{HeadScript}</script>
+            {head}</head>
+            <body class="{(kind == Kind.Home ? "home" : "inside")}">
+            <a class="skip" href="{(kind == Kind.NotFound ? file : "")}#content">Skip to the content</a>
+            <header class="top">
+            <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><span class="pad" aria-hidden="true"></span>{Title}</a>
+            {(kind == Kind.Home ? Menu(file, kind) : "")}
+            <div class="find"><input id="search" type="search" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" aria-label="Search the website" placeholder="Search" autocomplete="off" spellcheck="false"><kbd>/</kbd><div id="found" role="listbox" aria-label="Search results" hidden></div></div>
+            {ThemePicker}
+            <a class="code-link" href="{Repository}">GitHub</a>
+            </header>
+            <div class="frame">
+            {(kind == Kind.Home ? "" : Menu(file, kind))}
+            <main id="content">
             {body}
-            <footer>Every picture on this site is drawn by the library, and every example is compiled and run before a commit.</footer>
             </main>
             </div>
+            <footer class="bottom"><p>Every picture on this website is drawn by the library, and every example is compiled and run before a commit.</p><p>Keys: <kbd>/</kbd> search, <kbd>t</kbd> next theme, <kbd>Shift</kbd> <kbd>t</kbd> theme before.</p></footer>
             <script src="site.js"></script>
             </body>
             </html>
+
             """);
+        Save(file, html.ToString());
     }
 
-    // ------------------------------------------------------------------ pages
+    /// <summary>The theme of the last visit is there before the first picture is shown.</summary>
+    private static string HeadScript { get; } =
+        "try{var t=localStorage.getItem('consolette-theme'),l=document.getElementById('theme');"
+        + "if(t){l.onerror=function(){l.onerror=null;l.href='themes/" + SiteText.Slug(ThemeNames.All[0].Name) + ".css'};"
+        + "l.href='themes/'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.css'}}catch(e){}";
 
-    private static string HomeHtml()
+    /// <summary>The sign of the site is the small picture of the theme: three bars on its background.</summary>
+    private static string Icon { get; } = "data:image/svg+xml," + Uri.EscapeDataString(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='#0f1220'/>"
+        + "<path fill='#9d8cff' d='M3 3h10v2.4H3z'/><path fill='#5eead4' d='M3 6.8h6v2.4H3z'/><path fill='#fbbf24' d='M3 10.6h8V13H3z'/></svg>");
+
+    private static string ThemePicker { get; } =
+        "<label class=\"pick\"><span>Theme</span><select id=\"themepick\">"
+        + string.Concat(ThemeNames.All.GroupBy(t => t.Theme.IsLight).Select(g => $"<optgroup label=\"{(g.Key ? "Light" : "Dark")}\">"
+            + string.Concat(g.Select(t => $"<option value=\"{SiteText.Escape(t.Name)}\">{SiteText.Escape(t.Name)}</option>")) + "</optgroup>"))
+        + "</select></label>";
+
+    private string Menu(string current, Kind kind)
     {
-        var body = new StringBuilder();
-        body.Append("<h1>Console programs that are nice to look at</h1>");
-        body.Append("<p class=\"sub\">Consolette is a library for .NET. You give it your data, it draws tables, charts, progress and whole screens that follow the size of the window.</p>");
-        body.Append(ThemePickerHtml());
-        body.Append(ShowcaseHtml("A table from your objects",
-            () => Table.From(servers).Style(TableStyles.Rounded).Title("Servers"),
-            "Table.From(servers).Style(TableStyles.Rounded).Title(\"Servers\").Print();"));
-        body.Append(ShowcaseHtml("A chart from the same objects",
-            () => BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue),
-            "BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue).Print();"));
-        body.Append(ShowcaseHtml("Progress of three jobs",
-            () => new Stack(
-                new ProgressBar("Tests   ", 100).Style(ProgressBarStyles.Success),
-                new ProgressBar("Package ", 64),
-                new ProgressBar("Upload  ", 12).Style(ProgressBarStyles.Error)),
-            """
-            new ProgressBar("Tests   ", 100).Style(ProgressBarStyles.Success).Print();
-            new ProgressBar("Package ", 64).Print();
-            new ProgressBar("Upload  ", 12).Style(ProgressBarStyles.Error).Print();
-            """));
-        body.Append(SampleDataHtml());
-        body.Append("<h2>Components</h2><div class=\"grid\">");
-        foreach (string component in Catalog.Components)
-        {
-            int count = Catalog.ForComponent(component).Count;
-            body.Append($"<a class=\"card\" href=\"{ComponentFile(component)}\"><h3>{component}<span class=\"badge\">{count}</span></h3><p>{Escape(Blurb(component))}</p></a>");
-        }
+        string Link(string file, string label) =>
+            $"<a href=\"{file}\"{(file == current ? " aria-current=\"page\"" : "")}>{SiteText.Escape(label)}</a>";
 
-        return body.Append("</div>").ToString();
-    }
-
-    private static string ShowcaseHtml(string name, Func<UiComponent> build, string code) =>
-        ExampleHtml(new Example { Component = "Home", Name = name, Description = string.Empty, Build = _ => build(), Code = code }, showCode: true);
-
-    private static string GettingStartedHtml()
-    {
-        var body = new StringBuilder();
-        body.Append("<h1>Getting started</h1>");
-        body.Append("<p class=\"sub\">Add the project, print a table, choose a theme.</p>");
-        body.Append("<h2>Add the library</h2><p>There is no package yet. Add the project from this repository to yours:</p>");
-        body.Append(CodeBlock("dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj"));
-        body.Append("<h2>Your first table</h2>");
-        body.Append(CodeBlock("""
-            using Consolette;
-
-            UI.Table(
-                ["Service", "Region", "CPU"],
-                [
-                    ["api-1", "London", "41.5"],
-                    ["worker-1", "Durham", "12.0"],
-                ]);
-            """));
-        body.Append("<h2>A table from a list</h2><p>The names of the properties become the headers, numbers go to the right.</p>");
-        body.Append(CodeBlock("""
-            using Consolette;
-
-            var people = new[] { new { Name = "Ann", Score = 95 }, new { Name = "Marty", Score = 87 } };
-            UI.Table(people);
-            """));
-        body.Append("<h2>Choose a theme</h2><p>For one part of the program, or for all of it with <code>ThemeManager.Current</code>.</p>");
-        body.Append(CodeBlock("""
-
-            using (ThemeManager.Use(UiThemes.Lagoon))
-            {
-                UI.Heading("Hello");
-            }
-            """));
-        body.Append("<h2>Next</h2><p>");
-        body.Append(string.Join(", ", Catalog.Components.Select(c => $"<a href=\"{ComponentFile(c)}\">{c}</a>")));
-        return body.Append(". The <a href=\"gallery.html\">gallery</a> shows everything on one page.</p>").ToString();
-    }
-
-    private static string GalleryHtml()
-    {
-        var body = new StringBuilder();
-        body.Append("<h1>Gallery</h1><p class=\"sub\">Every example on one page. The code is on the page of the component.</p>");
-        body.Append(ToolsHtml());
-        foreach (string component in Catalog.Components)
-        {
-            body.Append($"<h2 data-search=\"{Escape(component)}\"><a href=\"{ComponentFile(component)}\">{component}</a></h2>");
-            foreach (Example example in Catalog.ForComponent(component)) body.Append(ExampleHtml(example, showCode: false));
-        }
-
-        return body.ToString();
-    }
-
-    private static string ComponentHtml(string component)
-    {
-        IReadOnlyList<Example> examples = Catalog.ForComponent(component);
-        var body = new StringBuilder();
-        body.Append($"<h1>{component}</h1><p class=\"sub\">{Escape(Blurb(component))}</p>");
-        // Examples that show one theme each need no picker.
-        if (examples.Any(e => e.Theme is null)) body.Append(ToolsHtml());
-        body.Append(SampleDataHtml());
-        foreach (Example example in examples) body.Append(ExampleHtml(example, showCode: true));
-        return body.ToString();
-    }
-
-    // ------------------------------------------------------------------ parts
-
-    private static string ThemePickerHtml() =>
-        "<div class=\"controls\"><label for=\"themepick\">Theme</label><select id=\"themepick\">"
-        + string.Concat(ThemeNames.All.Select(t => $"<option value=\"{t.Name}\">{t.Name}</option>")) + "</select></div>";
-
-    private static string ToolsHtml() =>
-        "<input id=\"search\" class=\"search\" type=\"search\" aria-label=\"Search examples\" placeholder=\"Search examples…\">" + ThemePickerHtml();
-
-    private static string SampleDataHtml() =>
-        "<details class=\"sample\"><summary>The data of the examples: <code>servers</code>, <code>project</code> and <code>load</code></summary><pre>"
-        + Escape(ReadEmbedded("SampleData.cs").Split('\n', 3)[2].TrimEnd()) + "</pre></details>";
-
-    private static string ExampleHtml(Example example, bool showCode)
-    {
-        var html = new StringBuilder();
-        string search = Escape($"{example.Component} {example.Name} {example.Description}".ToLowerInvariant());
-        string own = example.Theme is null ? "" : $" data-fixed-theme=\"{ThemeNames.All.First(t => ReferenceEquals(t.Theme, example.Theme)).Name}\"";
-        html.Append($"<div class=\"example\"{own} data-search=\"{search}\"><div class=\"head\"><div class=\"what\"><span class=\"name\">{Escape(example.Name)}</span>");
-        html.Append($"<span class=\"desc\">{Escape(example.Description)}</span></div>");
-        if (showCode) html.Append("<button class=\"copybtn\">Copy</button>");
+        var html = new StringBuilder("<details class=\"menu\" open><summary>Menu</summary><nav aria-label=\"Pages\">");
+        html.Append("<div>").Append(Link("getting-started.html", "Getting started"));
+        if (kind == Kind.Home) html.Append("<a href=\"#components\">Components</a>");
+        html.Append(Link("gallery.html", "Gallery"));
+        foreach (TextPage text in _texts) html.Append(Link(text.File, text.Page.Title));
+        // The home page has a list of all components in its text, so its menu stays short.
+        if (kind == Kind.Home)
+            foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) html.Append(Link(topic.File, topic.Name));
         html.Append("</div>");
-
-        // Drawn before for every theme, the picker only shows another one.
-        int frames = 1;
-        foreach (var (name, theme) in ThemeNames.All)
-        {
-            if (example.Theme is not null && !ReferenceEquals(example.Theme, theme)) continue;
-            IReadOnlyList<ScreenBuffer> pictures = example.DrawFrames(theme);
-            frames = pictures.Count;
-            for (int f = 0; f < frames; f++)
-                html.Append($"<div class=\"theme-combo\" data-theme=\"{name}\" data-frame=\"{f}\">{ScreenText.Html(pictures[f], theme)}</div>");
-        }
-
-        if (example.Steps is not null)
-            html.Append($"<div class=\"playbar\" data-frames=\"{frames}\"><button class=\"playbtn\">▶ Play</button><span class=\"frameno\">1/{frames}</span></div>");
-        if (showCode) html.Append($"<details class=\"code\"><summary>Show code</summary><pre>{Escape(example.Code)}</pre></details>");
-        return html.Append("</div>").ToString();
+        if (kind != Kind.Home)
+            foreach (var group in _topics.GroupBy(t => t.Group))
+                html.Append($"<div><h2>{SiteText.Escape(group.Key)}</h2>").AppendJoin("", group.Select(t => Link(t.File, t.Name))).Append("</div>");
+        return html.Append("</nav></details>").ToString();
     }
 
-    private static string CodeBlock(string code) => $"<pre class=\"term\" style=\"background:#0d1117;\">{Escape(code)}</pre>";
+    private void Index(string title, string address, string kind, string text = "") =>
+        _index.Add($"[{Quote(title)},{Quote(address)},{Quote(kind)},{Quote(text)}]");
 
-    private static string ComponentFile(string component) => component.ToLowerInvariant() + ".html";
+    private static string Quote(string text) => "\"" + System.Text.Json.JsonEncodedText.Encode(text, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping) + "\"";
 
-    private static string Blurb(string component) => Catalog.Entries.First(e => e.Name == component).Blurb;
+    // ------------------------------------------------------------------ pages of text
 
-    private static string Escape(string text) =>
-        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+    private void MarkdownPage(TextPage text)
+    {
+        Index(text.Page.Title, text.File, "Page", text.Page.Description);
+        foreach (var (id, words) in text.Page.Headings) Index(words, $"{text.File}#{id}", text.Page.Title);
+        // A link to another Markdown file goes to its page, or to the file on GitHub when it has none.
+        string html = RelativeLink().Replace(text.Page.Html, m =>
+        {
+            string path = m.Groups[1].Value, part = m.Groups[2].Value;
+            if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return m.Value;
+            string file = SiteText.Slug(Path.GetFileNameWithoutExtension(path)) + ".html";
+            if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && _texts.Any(t => t.File == file)) return $"href=\"{file}{part}\"";
+            string onGitHub = new Uri(new Uri("https://github.com/docs/"), path).AbsolutePath;
+            return $"href=\"{Repository}/blob/main{onGitHub}{part}\"";
+        });
+        Page(text.File, text.Page.Title, Short(text.Page.Description), $"<h1>{SiteText.Escape(text.Page.Title)}</h1>\n<div class=\"text\">{html}</div>");
+    }
+
+    private static string Short(string text) => text.Length <= 160 ? text : text[..text.LastIndexOf(' ', 157)] + "…";
+
+    [GeneratedRegex("href=\"([^\":#]+)(#[^\"]*)?\"")] private static partial Regex RelativeLink();
+
+    private void GettingStartedPage()
+    {
+        const string Description = "The first steps with Consolette: add the library, print a table, put parts into each other, choose a theme.";
+        Index("Getting started", "getting-started.html", "Page", Description);
+        var body = new StringBuilder("<h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p><div class=\"text\">");
+        void Text(string markdown) => body.Append(Markdown.Html(markdown));
+        void Shown(Func<UiComponent> build, UiTheme? theme = null) => body.Append(Plain(build, theme));
+
+        Text("""
+            ## Add the library
+
+            You need .NET 10. There is no NuGet package yet, so add the project from the repository to yours:
+
+            ```sh
+            git clone https://github.com/fihorvat/Consolette
+            dotnet add reference Consolette/src/Consolette/Consolette.csproj
+            ```
+
+            ## Print your first table
+
+            Give your list to `UI.Table`. The names of the properties become the headers, and numbers go to the right.
+
+            ```csharp
+            using Consolette;
+
+            var people = new[]
+            {
+                new { Name = "Ann", City = "London", Score = 95 },
+                new { Name = "Marty", City = "Durham", Score = 87 },
+            };
+
+            UI.Table(people);
+            ```
+            """);
+        var people = new[] { new { Name = "Ann", City = "London", Score = 95 }, new { Name = "Marty", City = "Durham", Score = 87 } };
+        Shown(() => Table.From(people));
+        Text("""
+            ## Change the look
+
+            Everything after the data is optional. Write one call after the other and end with `Print()`. Values that are not in a list yet go in row by row.
+
+            ```csharp
+            new Table("Name", "City", "Score")
+                .Row("Ann", "London", 95)
+                .Row("Marty", "Durham", 87)
+                .Title("Results")
+                .Style(TableStyles.Rounded)
+                .Print();
+            ```
+            """);
+        Shown(() => new Table("Name", "City", "Score").Row("Ann", "London", 95).Row("Marty", "Durham", 87).Title("Results").Style(TableStyles.Rounded));
+        Text("""
+            ## Put things into each other
+
+            Every component can stand in every other one, and a text is a component too. `Columns` puts parts side by side and moves them below each other when the window is narrow.
+
+            ```csharp
+            new Columns(
+                new Pane("2 people", "91 points on average").Title("Summary"),
+                new BarChart().Add("Ann", 95).Add("Marty", 87))
+                .Print();
+            ```
+            """);
+        Shown(() => new Columns(new Pane("2 people", "91 points on average").Title("Summary"), new BarChart().Add("Ann", 95).Add("Marty", 87)));
+        Text("""
+            ## Say how it went
+
+            One call for each kind of message. The colors come from the theme.
+
+            ```csharp
+            UI.Heading("Import");
+            UI.Ok("2 people imported");
+            UI.Warn("1 row had no city");
+            ```
+            """);
+        Shown(() => new Stack(Lines.Heading("Import"), Lines.Ok("2 people imported"), Lines.Warn("1 row had no city")));
+        Text("""
+            ## Choose a theme
+
+            `ThemeManager.Current = UiThemes.Nord;` sets the theme for the whole program. For one part of it, write:
+
+            ```csharp
+            using (ThemeManager.Use(UiThemes.Ember))
+            {
+                UI.Heading("Release notes");
+                UI.Ok("Everything is warm now");
+            }
+            ```
+            """);
+        Shown(() => new Stack(Lines.Heading("Release notes"), Lines.Ok("Everything is warm now")), UiThemes.Ember);
+        Text("""
+            ## Good to know
+
+            - There is no width to choose. A component takes the width of the window and becomes simpler when the window is narrow.
+            - When the output goes into a file or a pipe, the colors are left out and only the text is written.
+            - `ToText()`, `ToAnsi()` and `ToHtml()` give you the picture as a text, for logs, tests and web pages.
+            """);
+        body.Append("<h2 id=\"next\">Where to go next</h2><ul>");
+        foreach (var (name, why) in new[] { ("Recipes", "short answers to “how do I do that?”"), ("Table", "all looks and options of tables"), ("Themes", "every set of colors with the same picture") })
+            if (_topics.FirstOrDefault(t => t.Name == name) is { } topic) body.Append($"<li><a href=\"{topic.File}\">{name}</a>: {why}</li>");
+        foreach (TextPage text in _texts) body.Append($"<li><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a></li>");
+        body.Append("<li><a href=\"gallery.html\">Gallery</a>: everything at a glance</li></ul></div>");
+        Page("getting-started.html", "Getting started", Description, body.ToString());
+    }
+
+    private void NotFoundPage() =>
+        Page("404.html", "Page not found", "This page does not exist.",
+            "<h1>Page not found</h1><p class=\"lead\">There is no page at this address. It may have a new name.</p>"
+            + Plain(() => Callout.Warning("Nothing to show here.").Title("404").Add("Search with / or go back to the start.").Style(CalloutStyles.Box))
+            + "<p><a class=\"button\" href=\"index.html\">Go to the start page</a> <a href=\"gallery.html\">See the gallery</a></p>", Kind.NotFound);
 }

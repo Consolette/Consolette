@@ -227,7 +227,7 @@ The same examples as a website, without a server:
 dotnet run --project samples/Consolette.Showcase -c Release -- --site site
 ```
 
-Then open `site/index.html`.
+Then open `site/index.html`. On GitHub the workflow `pages.yml` tests and publishes the website after every green build of `main`, as soon as Pages is switched on (Settings, Pages, Source: GitHub Actions). `docs/SHELLS.md` and every file in `docs/pages` become pages of it.
 
 ## Speed
 

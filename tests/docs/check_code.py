@@ -42,11 +42,14 @@ def collect():
     for path in sorted(glob.glob(os.path.join(SITE, "*.html"))):
         page, source = os.path.basename(path), open(path, encoding="utf-8").read()
         if page == "getting-started.html":
-            blocks = [text(b) for b in re.findall(r"<pre[^>]*>(.*?)</pre>", source, re.S)]
-            for i, code in enumerate((b for b in blocks if not b.lstrip().startswith(("dotnet ", "git ", "cd "))), 1):
-                yield page, f"block {i}", code, True, []
+            # A block is every pre that is not a picture. The pictures between it and the next block belong to it.
+            parts = re.split(r'<pre(?! class="term")[^>]*>(.*?)</pre>', source, flags=re.S)
+            blocks = [(text(parts[i]), pictures_of(parts[i + 1])) for i in range(1, len(parts), 2)]
+            for i, (code, pictures) in enumerate((b for b in blocks if not b[0].lstrip().startswith(("dotnet ", "git ", "cd "))), 1):
+                yield page, f"block {i}", code, True, pictures
             continue
-        for part in re.split(r'(?=<div class="example")', source)[1:]:
+        for part in re.split(r'(?=<div class="example[" ])', source)[1:]:
+            part = part.split('<a class="thumb"')[0]  # small pictures after the last example belong to other pages
             name = re.search(r'<span class="name">(.*?)</span>', part, re.S)
             code = re.search(r'<details class="code".*?<pre[^>]*>(.*?)</pre>', part, re.S)
             pictures = pictures_of(part)

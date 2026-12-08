@@ -1,69 +1,249 @@
-// One frame index per example, one theme for the whole page.
-const THEME_KEY = 'consolette-theme';
-let theme = 'Aurora';
+// No library, no request to another server. The page also works without this script, with the first theme.
+(() => {
+  const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-function paint(example) {
-  const frame = example.dataset.current || '0';
-  // An example that shows one theme keeps it.
-  const name = example.dataset.fixedTheme || theme;
-  example.querySelectorAll('.theme-combo').forEach(el => {
-    el.classList.toggle('active', el.dataset.theme === name && el.dataset.frame === frame);
-  });
-  const bar = example.querySelector('.playbar');
-  if (bar) bar.querySelector('.frameno').textContent = (Number(frame) + 1) + '/' + bar.dataset.frames;
-}
-function setTheme(name) {
-  theme = name;
-  document.querySelectorAll('.example').forEach(paint);
-  try { localStorage.setItem(THEME_KEY, name); } catch { }
-}
-function setPlaying(example, on) {
-  clearInterval(example.timer);
-  example.timer = null;
-  const bar = example.querySelector('.playbar');
-  const count = Number(bar.dataset.frames);
-  if (on) {
-    example.timer = setInterval(() => {
-      example.dataset.current = String((Number(example.dataset.current || '0') + 1) % count);
-      paint(example);
-    }, Number(bar.dataset.interval || 120));
-  }
-  bar.querySelector('.playbtn').textContent = on ? '\u23f8 Pause' : '\u25b6 Play';
-}
-async function copyCode(btn) {
-  const code = btn.closest('.example').querySelector('details.code pre');
-  if (!code) return;
-  await navigator.clipboard.writeText(code.textContent);
-  btn.textContent = 'Copied';
-  setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
-}
-document.addEventListener('click', ev => {
-  const play = ev.target.closest('.playbtn');
-  if (play) { const ex = play.closest('.example'); setPlaying(ex, !ex.timer); return; }
-  const copy = ev.target.closest('.copybtn');
-  if (copy) copyCode(copy);
-});
-document.addEventListener('DOMContentLoaded', () => {
+  // ---------------------------------------------------------------- themes
+  // Every theme is a small file with the colors. The old file leaves when the new one is ready, so nothing flickers.
   const pick = document.getElementById('themepick');
+  const names = pick ? [...pick.options].map(o => o.value) : [];
+  let theme = names[0], wanted = 0;
+
+  function link(name) {
+    return `themes/${slug(name)}.css`;
+  }
+
+  function setTheme(name, keep = true) {
+    if (!names.includes(name)) return;
+    theme = name;
+    const number = ++wanted, old = all('link[data-theme-file], link#theme');
+    if (old.length !== 1 || old[0].getAttribute('href') !== link(name)) {
+      const next = document.createElement('link');
+      next.rel = 'stylesheet';
+      next.dataset.themeFile = '';
+      next.href = link(name);
+      next.onload = () => { if (number === wanted) { old.forEach(l => l.remove()); next.id = 'theme'; document.dispatchEvent(new CustomEvent('themechange', { detail: name })); } };
+      next.onerror = () => next.remove();
+      old.at(-1).after(next);
+    } else {
+      document.dispatchEvent(new CustomEvent('themechange', { detail: name }));
+    }
+    document.documentElement.dataset.theme = name;
+    pick.value = name;
+    all('input[name=pad]').forEach(p => { p.checked = p.value === name; });
+    const label = document.getElementById('padname');
+    if (label) label.textContent = name;
+    all('[data-use]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.use === name); b.textContent = b.dataset.use === name ? 'In use' : 'Use ' + b.dataset.use; });
+    all('.example, .thumb, .text, main').forEach(paint);
+    if (keep) try { localStorage.setItem('consolette-theme', name); } catch { }
+  }
+
   if (pick) {
     let saved = null;
-    try { saved = localStorage.getItem(THEME_KEY); } catch { }
-    if (saved && [...pick.options].some(o => o.value === saved)) pick.value = saved;
+    try { saved = localStorage.getItem('consolette-theme'); } catch { }
     pick.addEventListener('change', () => setTheme(pick.value));
-    setTheme(pick.value);
-  } else {
-    document.querySelectorAll('.example').forEach(paint);
-  }
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.querySelectorAll('.example').forEach(ex => { if (!calm && ex.querySelector('.playbar')) setPlaying(ex, true); });
-  const search = document.getElementById('search');
-  if (search) search.addEventListener('input', () => {
-    const q = search.value.trim().toLowerCase();
-    document.querySelectorAll('.example[data-search]').forEach(el => { el.hidden = !el.dataset.search.includes(q); });
-    document.querySelectorAll('h2[data-search]').forEach(h => {
-      let next = h.nextElementSibling, any = false;
-      while (next && next.tagName !== 'H2') { if (next.matches('.example') && !next.hidden) any = true; next = next.nextElementSibling; }
-      h.hidden = !any;
+    document.addEventListener('change', ev => { if (ev.target.name === 'pad') setTheme(ev.target.value); });
+    document.addEventListener('pointerover', ev => {
+      const name = ev.target.closest?.('.pads label')?.querySelector('input').value ?? ev.target.closest?.('[data-use]')?.dataset.use;
+      if (!name || name === theme || document.querySelector(`link[rel=prefetch][href="${link(name)}"]`)) return;
+      const early = document.createElement('link');
+      early.rel = 'prefetch';
+      early.href = link(name);
+      document.head.append(early);
     });
+    setTheme(names.includes(saved) ? saved : names[0], false);
+  }
+
+  // ---------------------------------------------------------------- pictures
+  // Shows one frame, and the drawing for the theme when a theme has other characters than the rest.
+  function paint(box) {
+    const frame = box.dataset.current || '0';
+    for (const el of box.children) (el.matches('.screen') ? [...el.children] : [el]).forEach(combo => {
+      if (!combo.matches('.theme-combo') || box.matches('.thumb') && combo.dataset.theme === '*') return;
+      const fits = combo.dataset.theme === '*' || box.dataset.fixedTheme || combo.dataset.theme.split(' ').includes(theme.replaceAll(' ', '-'));
+      combo.hidden = !fits || !box.matches('.thumb') && combo.dataset.frame !== frame;
+    });
+    const number = box.querySelector(':scope .frameno');
+    if (number) number.textContent = `${Number(frame) + 1}/${box.dataset.frames}`;
+  }
+
+  // One clock for all animations. Pictures outside of the window stand still.
+  const moving = new Map();
+  let clock = 0;
+  function tick() {
+    const now = performance.now();
+    const due = [...moving].filter(([box, m]) => now >= m.next && seen(box));
+    for (const [box, m] of due) {
+      const frame = (Number(box.dataset.current || 0) + 1) % m.count;
+      box.dataset.current = frame;
+      paint(box);
+      // The end of a piece of work stays longer.
+      m.next = now + (m.step > 150 && frame === m.count - 1 ? 1500 : m.step);
+    }
+  }
+  function seen(box) {
+    const r = box.getBoundingClientRect();
+    return r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  }
+  function play(box, on) {
+    if (on) moving.set(box, { count: Number(box.dataset.frames), step: Number(box.dataset.step || 110), next: 0 });
+    else moving.delete(box);
+    const button = box.querySelector('.playbtn');
+    if (button) button.textContent = on ? 'Pause' : 'Play';
+    if (moving.size && !clock) clock = setInterval(tick, 40);
+    if (!moving.size && clock) clock = clearInterval(clock) ?? 0;
+  }
+  for (const box of all('.example')) {
+    const bar = box.querySelector('.playbar');
+    if (bar) { box.dataset.frames = bar.dataset.frames; box.dataset.step = bar.dataset.step; }
+    if (bar && !calm.matches) play(box, true);
+  }
+
+  // ---------------------------------------------------------------- the large picture of the start page
+  const monitor = document.getElementById('monitor');
+  if (monitor) {
+    const shots = all('.shot', monitor), keys = all('input[name=shot]'), turn = document.getElementById('turn');
+    const fader = document.getElementById('width'), columns = document.getElementById('columns');
+    const widths = monitor.dataset.widths.split(' ').map(Number);
+    let timer = 0;
+
+    function show(id) {
+      shots.forEach(s => {
+        const on = s.id === id;
+        s.classList.toggle('on', on);
+        s.dataset.current = '0';
+        paint(s);
+        if (s.dataset.frames) play(s, on && !calm.matches);
+        // A person who asked for less motion sees the end of the work.
+        if (on && s.dataset.frames && calm.matches) { s.dataset.current = String(s.dataset.frames - 1); paint(s); }
+      });
+      keys.forEach(k => { k.checked = k.value === id; });
+    }
+    function change(on) {
+      timer = clearInterval(timer) ?? 0;
+      if (on) timer = setInterval(() => { if (seen(monitor) && !document.hidden) show(shots[(shots.findIndex(s => s.matches('.on')) + 1) % shots.length].id); }, 6500);
+      turn.setAttribute('aria-pressed', on);
+      turn.textContent = on ? 'Stop changing' : 'Change by itself';
+    }
+    function measure() {
+      const one = document.createElement('span');
+      one.textContent = '0'.repeat(50);
+      one.style.position = 'absolute';
+      monitor.append(one);
+      const room = monitor.clientWidth - 2 * parseFloat(getComputedStyle(monitor).paddingLeft), fit = Math.floor((room + 1) / (one.getBoundingClientRect().width / 50));
+      one.remove();
+      columns.textContent = `${widths.find(w => w <= fit) ?? widths.at(-1)} columns`;
+    }
+    const slide = () => {
+      const width = widths[widths.length - 1 - fader.value];
+      // The right end is the whole page, all other places are exactly as wide as their columns.
+      if (width === widths[0]) monitor.style.removeProperty('--w'); else monitor.style.setProperty('--w', width);
+      measure();
+    };
+
+    keys.forEach(k => k.addEventListener('change', () => { change(false); show(k.value); }));
+    turn.addEventListener('click', () => change(!timer));
+    fader.addEventListener('input', () => { change(false); slide(); });
+    monitor.addEventListener('click', () => change(false));
+    addEventListener('resize', measure);
+    slide();
+    show(shots[0].id);
+    change(!calm.matches);
+  }
+
+  // ---------------------------------------------------------------- buttons
+  async function copy(button) {
+    const code = button.parentElement.querySelector('pre').textContent;
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const area = Object.assign(document.createElement('textarea'), { value: code });
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    button.textContent = 'Copied';
+    setTimeout(() => { button.textContent = 'Copy'; }, 1400);
+  }
+  document.addEventListener('click', ev => {
+    const button = ev.target.closest('button');
+    if (!button) return;
+    if (button.matches('.playbtn')) { const box = button.closest('.example'); play(box, !moving.has(box)); }
+    if (button.matches('.copybtn')) copy(button);
+    if (button.dataset.use) setTheme(button.dataset.use);
   });
-});
+
+  // The menu is a list on a wide page and closed on a narrow one.
+  const menu = document.querySelector('.menu'), narrow = matchMedia('(max-width: 860px)');
+  const fold = () => { menu.open = !narrow.matches; };
+  if (menu) { fold(); narrow.addEventListener('change', fold); }
+  // Only the menu may move here: scrollIntoView would also move the page away from the part in its address.
+  const here = menu?.querySelector('[aria-current]');
+  if (here && !narrow.matches) menu.scrollTop = here.offsetTop - menu.clientHeight / 2;
+
+  // ---------------------------------------------------------------- search
+  // The list of all pages comes with the first use, as a script, so it also works from a disk.
+  const field = document.getElementById('search'), found = document.getElementById('found');
+  let pages = null, chosen = -1;
+  window.searchPages = list => { pages = list; search(); };
+
+  function search() {
+    const words = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    chosen = -1;
+    field.removeAttribute('aria-activedescendant');
+    if (!words.length || !pages) { close(); return; }
+    const hits = [];
+    for (const [title, address, kind, text] of pages) {
+      const name = title.toLowerCase(), rest = `${name} ${kind} ${text}`.toLowerCase();
+      if (!words.every(w => rest.includes(w))) continue;
+      // Pages first, then examples, then single looks such as "TableStyles.Rounded".
+      const place = !address.includes('#') ? 0 : title.includes('.') ? 4 : 2;
+      hits.push([place + (name.startsWith(words[0]) ? 0 : words.every(w => name.includes(w)) ? .5 : 2.5), title, address, kind, text]);
+    }
+    hits.sort((a, b) => a[0] - b[0]);
+    found.replaceChildren(...hits.slice(0, 12).map(([, title, address, kind, text], i) => {
+      const a = Object.assign(document.createElement('a'), { href: address, id: 'hit' + i, tabIndex: -1, textContent: title });
+      a.role = 'option';
+      a.append(Object.assign(document.createElement('small'), { textContent: text ? `${kind}: ${text}` : kind }));
+      return a;
+    }));
+    if (!hits.length) found.append(Object.assign(document.createElement('p'), { textContent: `Nothing found for “${field.value.trim()}”. Try the name of a component, for example table.` }));
+    found.hidden = false;
+    field.setAttribute('aria-expanded', 'true');
+  }
+  function close() {
+    found.hidden = true;
+    field.setAttribute('aria-expanded', 'false');
+  }
+  function choose(step) {
+    const hits = all('a', found);
+    if (!hits.length) return;
+    chosen = (chosen + step + hits.length) % hits.length;
+    hits.forEach((h, i) => h.setAttribute('aria-selected', i === chosen));
+    hits[chosen].scrollIntoView({ block: 'nearest' });
+    field.setAttribute('aria-activedescendant', hits[chosen].id);
+  }
+  if (field) {
+    field.addEventListener('focus', () => {
+      if (pages || document.getElementById('pages')) { if (field.value) search(); return; }
+      document.head.append(Object.assign(document.createElement('script'), { src: 'search.js', id: 'pages' }));
+    });
+    field.addEventListener('input', search);
+    field.addEventListener('keydown', ev => {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); choose(ev.key === 'ArrowDown' ? 1 : -1); }
+      else if (ev.key === 'Enter') { const hit = all('a', found)[Math.max(0, chosen)]; if (hit && !found.hidden) { ev.preventDefault(); hit.click(); close(); } }
+      else if (ev.key === 'Escape') { close(); field.blur(); }
+    });
+    document.addEventListener('click', ev => { if (!ev.target.closest('.find')) close(); else if (ev.target.closest('#found a')) close(); });
+    document.addEventListener('focusin', ev => { if (!ev.target.closest('.find')) close(); });
+  }
+
+  // ---------------------------------------------------------------- keys
+  document.addEventListener('keydown', ev => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('input:not([type=radio], [type=range]), select, textarea')) return;
+    if (ev.key === '/' && field) { ev.preventDefault(); field.focus({ preventScroll: true }); field.select(); }
+    if (ev.key.toLowerCase() === 't' && names.length) setTheme(names[(names.indexOf(theme) + (ev.shiftKey ? names.length - 1 : 1)) % names.length]);
+  });
+})();

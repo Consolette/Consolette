@@ -5,6 +5,8 @@ usage: site_check.py <site folder>       (exit code 1 on any FAIL)
 
 Chrome is started ONCE per run: every start shows an icon in the macOS Dock. All pages
 load as frames of one harness page, at desktop and at phone width, a few at a time.
+Every picture is in the page once and takes its colors from CSS variables, so the contrast is
+measured for every kind of text after each of the themes was chosen like a visitor does it.
 """
 import glob, html, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -15,50 +17,139 @@ PROBE = r"""
 <script>
 window.addEventListener('load', () => setTimeout(async () => {
   const R = [], ok = (n, c, d) => R.push([n, !!c, String(d ?? '')]);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
   const shown = e => e.getClientRects().length > 0;
-  const ex = [...document.querySelectorAll('.example')];
+  // Every color as red, green, blue: also oklab() and color-mix().
+  const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), known = new Map();
+  const rgb = c => {
+    if (!known.has(c)) { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); known.set(c, [...ctx.getImageData(0, 0, 1, 1).data]); }
+    return known.get(c);
+  };
+  const lum = c => { const v = rgb(c).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const contrast = (x, y) => { const a = lum(x), b = lum(y); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+  const css = (e, p) => getComputedStyle(e).getPropertyValue(p);
+  const back = e => { for (; e; e = e.parentElement) { const c = css(e, 'background-color'); if (rgb(c)[3] === 255) return c; } return 'white'; };
+
+  const ex = [...document.querySelectorAll('.example')], small = [...document.querySelectorAll('.thumb')].filter(t => t.querySelector('.theme-combo'));
+  const pictures = [...ex, ...small];
   const terms = e => [...e.querySelectorAll('.theme-combo')].filter(shown);
-  const bad = () => ex.filter(e => shown(e) && terms(e).length !== 1);
-  if (ex.length) {
-    ok('one preview visible per example', !bad().length, bad().length + ' of ' + ex.length + ' wrong, first shows ' + terms(ex[0]).length);
-    const pick = document.getElementById('themepick');
-    if (pick) {
-      pick.value = pick.options[2].value; pick.dispatchEvent(new Event('change'));
-      ok('theme picker changes every example', !bad().length && ex.every(e => terms(e)[0].dataset.theme === (e.dataset.fixedTheme || pick.value)), pick.value);
-      ok('most examples follow the picker', ex.filter(e => e.dataset.fixedTheme).length <= pick.options.length + 2, ex.filter(e => e.dataset.fixedTheme).length + ' keep their own theme');
-      pick.value = pick.options[0].value; pick.dispatchEvent(new Event('change'));
-    }
-    const blank = ex.filter(e => /\n[ \n]*\n[ \n]*\n\s*$/.test(terms(e)[0]?.innerText ?? ''));
+  const bad = () => pictures.filter(e => shown(e) && terms(e).length !== 1);
+  const pick = document.getElementById('themepick');
+  const setTheme = name => new Promise(done => {
+    const end = () => { document.removeEventListener('themechange', end); clearTimeout(late); done(); };
+    const late = setTimeout(() => { ok('the colors of every theme load', false, name); end(); }, 5000);
+    document.addEventListener('themechange', end);
+    pick.value = name;
+    pick.dispatchEvent(new Event('change'));
+  });
+  ok('every page has the theme picker', pick && pick.options.length > 10, pick?.options.length);
+
+  if (pictures.length) {
+    ok('one preview visible per example', !bad().length, bad().length + ' of ' + pictures.length + ' wrong, first shows ' + terms(pictures[0]).length);
+    const look = e => { const t = e.querySelector('.theme-combo'); return [css(t.querySelector('pre'), 'background-color'), css(t.querySelector('pre'), 'color'), ...[...t.querySelectorAll('span')].map(s => css(s, 'color'))].join(); };
+    const names = [...pick.options].map(o => o.value);
+    await setTheme(names[0]);
+    const before = pictures.map(look);
+    await setTheme(names[2]);
+    const after = pictures.map(look), page = rgb(css(document.documentElement, '--bg').trim()).join();
+    const own = e => e.dataset.fixedTheme || e.querySelector('.screen[style*="--bg"]');
+    const still = pictures.filter((e, i) => own(e) ? before[i] !== after[i] : before[i] === after[i] || rgb(css(e.querySelector('pre.term'), 'background-color')).join() !== page);
+    ok('theme picker changes every example', !still.length && !bad().length, still.length + ' wrong in ' + names[2] + ', first ' + (still[0]?.id || still[0]?.textContent.trim().slice(0, 20)));
+    ok('most examples follow the picker', pictures.filter(own).length <= pick.options.length + 2, pictures.filter(own).length + ' keep their own theme');
+    const blank = pictures.filter(e => /\n[ \n]*\n[ \n]*\n\s*$/.test(terms(e)[0]?.innerText ?? ''));
     ok('no empty rows at the end of a preview', !blank.length, blank.length + ' previews');
-    const lum = c => { const v = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-    const unreadable = [...document.querySelectorAll('.theme-combo pre span')].filter(e => {
-      if (!/[A-Za-z0-9]/.test(e.textContent)) return false;
-      const s = getComputedStyle(e), own = s.backgroundColor;
-      const back = own === 'rgba(0, 0, 0, 0)' ? getComputedStyle(e.closest('pre')).backgroundColor : own;
-      const a = lum(s.color), b = lum(back);
-      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) < 2.5;
-    });
-    ok('text is readable in every theme', !unreadable.length, unreadable.length + ' runs, for example "' + (unreadable[0]?.textContent.trim().slice(0, 20) ?? '') + '" in ' + (unreadable[0]?.closest('.theme-combo').dataset.theme ?? ''));
+    const empty = pictures.filter(e => shown(e) && ![...e.querySelectorAll('.theme-combo')].some(t => t.textContent.trim()));
+    ok('no empty picture', !empty.length, empty.length + ' pictures, first ' + (empty[0]?.id ?? ''));
+    const cut = pictures.flatMap(terms).map(t => t.querySelector('pre')).filter(p => p.scrollWidth > p.clientWidth + 2);
+    ok('every picture fits into its box', !cut.length, cut.length + ' cut, first in ' + (cut[0]?.closest('[id]')?.id ?? '') + ': ' + cut[0]?.scrollWidth + ' px in ' + cut[0]?.clientWidth);
+
+    // Runs with the same class have the same colors, so one of each is enough.
+    const kinds = new Map();
+    document.querySelectorAll('pre.term span').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style'); if (!kinds.has(key) && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
+    const unreadable = [];
+    for (const name of names) {
+      await setTheme(name);
+      for (const pre of new Set([...kinds.values()].map(e => e.closest('pre')))) if (contrast(css(pre, 'color'), css(pre, 'background-color')) < 2.5) unreadable.push(['the text color', name]);
+      for (const e of kinds.values()) {
+        const own = css(e, 'background-color'), behind = rgb(own)[3] === 0 ? css(e.closest('pre'), 'background-color') : own;
+        if (contrast(css(e, 'color'), behind) < 2.5) unreadable.push([e.textContent.trim().slice(0, 20), name]);
+      }
+    }
+    ok('text is readable in every theme', !unreadable.length, unreadable.length + ' runs, for example "' + unreadable[0]?.[0] + '" in ' + unreadable[0]?.[1]);
+    await setTheme(names[0]);
+
     const play = ex.find(e => e.querySelector('.playbtn'));
     if (play) {
+      play.scrollIntoView();
       const btn = play.querySelector('.playbtn'), no = () => play.querySelector('.frameno').textContent;
       if (!/Pause/.test(btn.textContent)) btn.click();
       const seen = new Set();
-      for (let i = 0; i < 8; i++) { seen.add(no() + terms(play)[0]?.innerText); await new Promise(r => setTimeout(r, 130)); }
+      for (let i = 0; i < 14; i++) { seen.add(no() + terms(play)[0]?.innerText); await wait(130); }
       ok('animation plays', seen.size > 2, seen.size + ' different frames seen');
       ok('other examples stay visible while it plays', !bad().length, bad().length + ' wrong');
+      btn.click();
+      const stopped = no();
+      await wait(500);
+      ok('animation stops', /Play/.test(btn.textContent) && no() === stopped, no() + ' after ' + stopped);
+      scrollTo(0, 0);
     }
   }
+
+  // The page itself takes its accent from the theme, so its own text must be readable in every theme too.
+  if (pick) {
+    const faint = new Set();
+    const texts = [...document.querySelectorAll('h1, h2, .lead, .desc, main a, nav a, .button, .what, .source b, .source code, summary, footer p, td, th, .toc a')].filter(e => shown(e) && !e.closest('.monitor') && e.textContent.trim());
+    const some = [...new Map(texts.map(e => [e.tagName + e.className + e.parentElement.tagName + e.parentElement.className + e.getAttribute('aria-current'), e])).values()];
+    for (const option of pick.options) {
+      await setTheme(option.value);
+      for (const e of some) { const c = contrast(css(e, 'color'), back(e)); if (c < 4.5) faint.add(e.tagName + '.' + e.className + ' ' + c.toFixed(1) + ' in ' + option.value); }
+    }
+    ok('the text of the page is readable in every theme', !faint.size, faint.size + ', for example ' + [...faint][0]);
+    await setTheme(pick.options[0].value);
+  }
+
+  const monitor = document.getElementById('monitor');
+  if (monitor) {
+    const fader = document.getElementById('width'), label = () => document.getElementById('columns').textContent;
+    const visible = () => [...monitor.querySelectorAll('.theme-combo')].filter(shown);
+    const wrong = [], widths = new Set();
+    for (const key of document.querySelectorAll('input[name=shot]')) {
+      key.click();
+      for (let v = Number(fader.max); v >= 0; v--) {
+        fader.value = v;
+        fader.dispatchEvent(new Event('input'));
+        const now = visible(), pre = now[0]?.querySelector('pre');
+        widths.add(label());
+        if (now.length !== 1 || now[0].scrollWidth > now[0].clientWidth + 2) wrong.push(key.value + ' at ' + label() + ': ' + now.length + ' visible, ' + now[0]?.scrollWidth + ' px in ' + now[0]?.clientWidth);
+      }
+    }
+    ok('the large picture fits at every width', !wrong.length, wrong[0]);
+    ok('the control for the width changes the picture', widths.size >= 2, [...widths].join(', '));
+  }
+
+  const field = document.getElementById('search');
+  field.focus();
+  await wait(300);
+  field.value = 'table';
+  field.dispatchEvent(new Event('input'));
+  await wait(50);
+  const hits = [...document.querySelectorAll('#found a')];
+  ok('search finds pages', hits.length > 2 && hits.some(h => /^table\.html/.test(h.getAttribute('href'))), hits.length + ' results');
+  field.value = '';
+  field.dispatchEvent(new Event('input'));
+
   const codes = [...document.querySelectorAll('details.code pre')].map(e => e.textContent);
   if (codes.length) {
-    ok('every example has its own code', new Set(codes).size === codes.length, new Set(codes).size + ' different of ' + codes.length);
+    ok('every example has its own code', new Set(codes).size === codes.length && codes.length === ex.length, new Set(codes).size + ' different of ' + codes.length + ' for ' + ex.length + ' examples');
     const names = codes.filter(c => /<\/?example:|private static|ScreenBuffer\.Create/.test(c));
     ok('code is what a user would write', !names.length, names.length + ' show markers or internal render methods');
   }
   const nav = [...document.querySelectorAll('nav a')].map(a => a.getAttribute('href'));
   ok('no duplicate links in the menu', new Set(nav).size === nav.length, nav.length - new Set(nav).size + ' duplicate');
+  const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+  ok('no address twice on a page', new Set(ids).size === ids.length, ids.filter((d, i) => ids.indexOf(d) !== i).slice(0, 3).join());
   ok('no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + ' px in ' + innerWidth);
-  parent.postMessage({ id: location.hash.slice(1), results: R }, '*');
+  parent.postMessage({ id: location.hash.slice(1), results: R, dark: matchMedia('(prefers-color-scheme: dark)').matches }, '*');
 }, 100));
 </script>
 """
@@ -69,10 +160,10 @@ const jobs = JOBS, done = [];
 function run(job) {
   return new Promise(resolve => {
     const frame = document.createElement('iframe');
-    frame.style.cssText = `position:absolute;left:0;top:0;border:0;width:${job.width}px;height:${job.height}px`;
-    const finish = results => { clearTimeout(timer); removeEventListener('message', onMessage); frame.remove(); done.push({ ...job, results }); resolve(); };
-    const onMessage = ev => { if (ev.source === frame.contentWindow && ev.data.id === job.id) finish(ev.data.results); };
-    const timer = setTimeout(() => finish(null), 30000);
+    frame.style.cssText = `position:absolute;left:0;top:0;border:0;width:${job.width}px;height:${job.height}px;color-scheme:${job.scheme}`;
+    const finish = (results, dark) => { clearTimeout(timer); removeEventListener('message', onMessage); frame.remove(); done.push({ ...job, results, dark }); resolve(); };
+    const onMessage = ev => { if (ev.source === frame.contentWindow && ev.data.id === job.id) finish(ev.data.results, ev.data.dark); };
+    const timer = setTimeout(() => finish(null), 60000);
     addEventListener('message', onMessage);
     frame.src = 'site/' + job.page + '#' + job.id;
     document.body.append(frame);
@@ -86,19 +177,39 @@ function run(job) {
 </script>"""
 
 
+def broken_links(site):
+    """Links to files and parts of pages that do not exist. All links must be relative, so the site works in any folder."""
+    pages = {os.path.relpath(p, site): open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(site, "**", "*.html"), recursive=True)}
+    parts = {name: set(re.findall(r'\bid="([^"]+)"', text)) for name, text in pages.items()}
+    for name, text in pages.items():
+        for link in map(html.unescape, re.findall(r'<(?:a|link|script|img)\b[^>]*?\b(?:href|src)="([^"]*)"', text)):
+            if re.match(r"(https?:|mailto:|data:)", link):
+                continue
+            file, _, part = link.partition("#")
+            target = os.path.normpath(os.path.join(os.path.dirname(name), file)) if file else name
+            if link.startswith("/") or not os.path.exists(os.path.join(site, target)):
+                yield f"{name}: broken link {link}"
+            elif part and part not in parts.get(target, {part}):
+                yield f"{name}: no part {part} in {target}"
+
+
 def main():
     if not CHROME:
         sys.exit("Chrome or Chromium not found")
     source = os.path.abspath(sys.argv[1])
-    failed = 0
+    links = sorted(set(broken_links(source)))
+    for link in links:
+        print("[FAIL]", link)
+    failed = len(links)
     with tempfile.TemporaryDirectory() as tmp:
         site = shutil.copytree(source, os.path.join(tmp, "site"))
         jobs = []
         for page in sorted(glob.glob(os.path.join(site, "*.html"))):
             text = open(page, encoding="utf-8").read()
+            text = re.sub(r"<base [^>]*>", "", text)  # only for a web server, here the pages come from the disk
             open(page, "w", encoding="utf-8").write(text.replace("</body>", PROBE + "</body>"))
-            for width, height in ((1280, 900), (390, 844)):
-                jobs.append({"id": f"job{len(jobs)}", "page": os.path.basename(page), "width": width, "height": height})
+            for width, height, scheme in ((1280, 900, "light"), (390, 844, "dark")):
+                jobs.append({"id": f"job{len(jobs)}-{scheme}", "page": os.path.basename(page), "width": width, "height": height, "scheme": scheme})
         if not jobs:
             sys.exit(f"no pages in {source}")
         harness = os.path.join(tmp, "harness.html")
@@ -110,7 +221,8 @@ def main():
         found = re.search(r'<pre id="site-check">(.*?)</pre>', dom, re.S)
         if not found:
             sys.exit("[FAIL] the test did not finish")
-        done = {job["id"]: job["results"] for job in json.loads(html.unescape(found.group(1)))}
+        answers = json.loads(html.unescape(found.group(1)))
+        done = {job["id"]: job["results"] for job in answers}
         for job in jobs:
             name = f"{job['page']} {job['width']}px"
             results = done.get(job["id"])
@@ -119,6 +231,8 @@ def main():
             for label, passed, detail in results:
                 if not passed:
                     print(f"[FAIL] {name}: {label} ({detail})"); failed += 1
+        dark = sum(1 for job in answers if job.get("dark"))
+        print(f"site check: {len(glob.glob(os.path.join(site, '*.html')))} pages, {len(jobs) - dark} times light and {dark} times dark")
     print("site check:", "PASS" if not failed else f"{failed} FAILED")
     sys.exit(1 if failed else 0)
 
