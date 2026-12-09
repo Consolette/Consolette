@@ -46,16 +46,7 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(work);
-        UiOutput? before = Redirected.Value;
-        Redirected.Value = output;
-        try
-        {
-            work();
-        }
-        finally
-        {
-            Redirected.Value = before;
-        }
+        With(output, work);
     }
 
     // ------------------------------------------------------------------ text
@@ -116,7 +107,7 @@ public static partial class UI
             return 1;
         }
 
-        ScreenBuffer frame = component.Draw(output.Width);
+        ScreenBuffer frame = PlainText.Draw(output.Colors == ColorMode.None, () => component.Draw(output.Width));
         if (frame.Height > 0) output.WriteFrame(frame);
         return frame.Height;
     }

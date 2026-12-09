@@ -10,6 +10,7 @@ public sealed class Pane : UiBlock<Pane>
 {
     private readonly Stack _content = new();
     private StyledLine? _footer;
+    private TextAlignment? _footerAlignment;
     private PaneStyle _style = PaneStyles.Rounded;
     private UiStyle? _titleStyle, _borderStyle;
     private TextAlignment? _titleAlignment;
@@ -39,6 +40,13 @@ public sealed class Pane : UiBlock<Pane>
     public Pane Footer(StyledLine text)
     {
         _footer = text;
+        return this;
+    }
+
+    /// <summary>Puts the text of the lower line on the left, in the middle or on the right.</summary>
+    public Pane FooterAt(TextAlignment alignment)
+    {
+        _footerAlignment = alignment;
         return this;
     }
 
@@ -112,13 +120,19 @@ public sealed class Pane : UiBlock<Pane>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    internal override bool WantsHeight => _height == 0 && _content.WantsHeight;
+
     private protected override List<Row> Layout(int width, UiTheme theme) => Build(width, _expand, _height, theme);
 
-    private List<Row> Build(int width, bool whole, int height, UiTheme theme)
+    // In an area the frame goes around all of it.
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) =>
+        Build(width, whole: true, _height > 0 ? Math.Min(_height, height) : height, theme, note: true);
+
+    private List<Row> Build(int width, bool whole, int height, UiTheme theme, bool note = false)
     {
         if (!_border)
         {
-            List<Row> bare = _content.RowsFor(width);
+            List<Row> bare = height > 0 ? _content.Fill(width, height) : _content.RowsFor(width);
             if (height > 0 && bare.Count > height) bare.RemoveRange(height, bare.Count - height);
             return bare;
         }
@@ -127,12 +141,16 @@ public sealed class Pane : UiBlock<Pane>
         var frame = new Frame(_style with { TitleAlignment = _titleAlignment ?? _style.TitleAlignment }, theme)
         {
             Border = _borderStyle,
-            Sides = width < 8 ? 0 : _sides, // in a tiny pane every column counts
+            // In a tiny pane every column counts, if the content needs it.
+            Sides = width < 8 && _content.Measure(8).Width > width - 2 - 2 * _sides ? 0 : _sides,
             Rows = _rows,
             Title = TitleRow(theme, titleStyle),
             Footer = _footer?.Row(theme, theme.MutedStyle) ?? [],
+            FooterAlignment = _footerAlignment ?? _titleAlignment ?? _style.TitleAlignment,
         };
-        List<Row> rows = _content.RowsFor(Math.Max(1, width - frame.Across));
+        int columns = Math.Max(1, width - frame.Across);
+        List<Row> rows = height > frame.Down ? _content.Fill(columns, height - frame.Down) : _content.RowsFor(columns);
+        if (note) Areas.Limit(rows, columns, height - frame.Down, theme);
         if (!whole) width = Math.Clamp(Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth), 1, width);
         return frame.Around(rows, width, height, _least);
     }
@@ -161,11 +179,15 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
     public int Rows { get; init; }
     public Row Title { get; init; } = [];
     public Row Footer { get; init; } = [];
+    public TextAlignment FooterAlignment { get; init; }
 
     private bool Has(PaneSides side) => (look.Sides & side) != 0;
 
     /// <summary>The columns that are not content: lines, space and shadow.</summary>
     public int Across => (Has(PaneSides.Left) ? 1 : 0) + (Has(PaneSides.Right) ? 1 : 0) + 2 * Sides + (look.Shadow ? 1 : 0);
+
+    /// <summary>The rows that are not content: lines, title, space and shadow.</summary>
+    public int Down => ((Has(PaneSides.Top) && !look.TitleBand) || Title.Count > 0 ? 1 : 0) + (Has(PaneSides.Bottom) ? 1 : 0) + 2 * Rows + (look.Shadow ? 1 : 0);
 
     /// <summary>The width that title and footer need.</summary>
     public int LeastWidth => Math.Max(Title.Count > 0 ? Title.Columns() + 6 : 0, Footer.Count > 0 ? Footer.Columns() + 6 : 0) + (look.Shadow ? 1 : 0);
@@ -176,12 +198,11 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
         bool top = Has(PaneSides.Top) && !look.TitleBand, bottom = Has(PaneSides.Bottom);
         bool band = look.TitleBand && Title.Count > 0;
         bool titleRow = !top && !band && Title.Count > 0; // no line that could carry the title
-        int extra = (top ? 1 : 0) + (bottom ? 1 : 0) + (band || titleRow ? 1 : 0) + 2 * Rows + (look.Shadow ? 1 : 0);
-        int inside = height > 0 ? Math.Max(0, height - extra) : Math.Max(content.Count, least - extra);
-        int total = inside + extra - (look.Shadow ? 1 : 0);
+        int inside = height > 0 ? Math.Max(0, height - Down) : Math.Max(content.Count, least - Down);
+        int total = inside + Down - (look.Shadow ? 1 : 0);
 
         var rows = new List<Row>(total + 1);
-        if (top) rows.Add(Edge(look.TopLeft, look.Horizontal, look.TopRight, outer, 0, total, Title));
+        if (top) rows.Add(Edge(look.TopLeft, look.Horizontal, look.TopRight, outer, 0, total, Title, look.TitleAlignment));
         if (band)
         {
             UiStyle fill = RowKit.Filled(Paint(0, 0, outer, total).Foreground).Bold();
@@ -193,7 +214,7 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
         for (int i = 0; i < Rows; i++) rows.Add(Side([], outer, rows.Count, total));
         for (int i = 0; i < inside; i++) rows.Add(Side(i < content.Count ? content[i] : [], outer, rows.Count, total));
         for (int i = 0; i < Rows; i++) rows.Add(Side([], outer, rows.Count, total));
-        if (bottom) rows.Add(Edge(look.BottomLeft, look.Bottom ?? look.Horizontal, look.BottomRight, outer, total - 1, total, Footer));
+        if (bottom) rows.Add(Edge(look.BottomLeft, look.Bottom ?? look.Horizontal, look.BottomRight, outer, total - 1, total, Footer, FooterAlignment));
         if (!look.Shadow || width <= 4) return rows;
 
         UiStyle shade = theme.IsLight ? UiColor.Rgb(176, 180, 190) : UiColor.Rgb(72, 76, 88);
@@ -210,14 +231,14 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
     }
 
     /// <summary>A horizontal line with a text in it.</summary>
-    private Row Edge(char left, char line, char right, int width, int y, int height, Row text)
+    private Row Edge(char left, char line, char right, int width, int y, int height, Row text, TextAlignment alignment)
     {
         if (width == 1) return RowKit.Of(line.ToString(), Paint(0, y, 1, height));
         string glyphs = left + RowKit.Repeat(line, width - 2) + right;
         int room = width - 6;
         Row label = text.Count > 0 && room > 0 ? new Row().Put(" ", default).Put(text.Cut(room)).Put(" ", default) : [];
         int columns = label.Columns();
-        int start = look.TitleAlignment switch
+        int start = alignment switch
         {
             TextAlignment.Center => (width - columns) / 2,
             TextAlignment.Right => width - columns - 2,

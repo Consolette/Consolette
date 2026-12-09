@@ -44,14 +44,17 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         int scale = _style.Scale && width >= 30 ? Math.Max(CharacterWidth.Width(Number(high)), CharacterWidth.Width(Number(low))) + 2 : 0;
         int room = width - scale;
         int wanted = Math.Clamp(Math.Max(_style.Thin ? 1 : 3, all.Max(i => Math.Max(CharacterWidth.Width(i.Label), _style.ShowValues ? CharacterWidth.Width(Number(i.Value)) : 0))), 1, 12);
-        int gap = room >= all.Count * 3 ? 1 : 0;
+        int gap = room + 1 >= all.Count * 3 ? 1 : 0;
         int cell = Math.Clamp((room + gap) / all.Count - gap, 1, wanted);
         int shown = Math.Min(all.Count, Math.Max(1, (room + gap) / (cell + gap))); // more columns than cells: the last ones
         List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i)).Skip(all.Count - shown)];
 
         int below = low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
         int above = high > 0 ? Math.Max(1, _height - below) : 0;
-        bool numbers = _style.ShowValues && items.All(i => CharacterWidth.Width(Number(i.Item.Value)) <= cell + gap);
+        // Numbers never touch each other: when they are too wide, first the decimals go, then the numbers.
+        bool Fit(Func<double, string> text) => items.All(i => CharacterWidth.Width(text(i.Item.Value)) < cell + gap);
+        Func<double, string> number = Fit(Number) ? Number : Rounded;
+        bool numbers = _style.ShowValues && Fit(number);
 
         var rows = new List<Row>();
         for (int y = above + (numbers && above > 0 ? 1 : 0); y >= 1; y--) rows.Add(Line(y, true));
@@ -67,6 +70,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
             Row row = Margin(y == size ? Number(top) : string.Empty);
             foreach ((ChartItem item, int index) in items)
             {
+                if (index != items[0].Index) row.Put(RowKit.Space(gap), default);
                 bool mine = item.Value >= 0 == up && double.IsFinite(item.Value) && item.Value != 0;
                 double length = mine ? Math.Min(1, item.Value / top) * size : 0;
                 string text = string.Empty;
@@ -85,11 +89,11 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
                 }
                 else if (numbers && mine && y == Math.Max(1, (int)Math.Ceiling(length - 0.0625)) + 1)
                 {
-                    text = Middle(Number(item.Value), cell);
+                    text = Middle(number(item.Value), cell);
                     style = theme.MutedStyle;
                 }
 
-                row.Put(text, style).Put(RowKit.Space(cell + gap - CharacterWidth.Width(text)), default);
+                row.Put(text, style).Put(RowKit.Space(cell - CharacterWidth.Width(text)), default);
             }
 
             return row;

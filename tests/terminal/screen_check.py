@@ -16,7 +16,7 @@ Rules for every page in the menu:
   8. on the page "input" the user can really type;
   9. q in the menu ends the program and gives the old screen back without extra lines.
 """
-import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time
+import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time, unicodedata
 
 DLL = os.path.abspath(sys.argv[1])
 SHOW = "--show" in sys.argv
@@ -39,6 +39,27 @@ class Screen:
             self.g.append([" "] * COLS)
         else:
             self.y += 1
+
+    def put(self, c):
+        """Writes a character. Wide ones, such as emoji, use two cells: the character and an empty text."""
+        before = self.x - 1
+        while before > 0 and self.g[self.y][before] == "": before -= 1
+        if before >= 0 and (unicodedata.combining(c) or c in "\u200d\ufe0e\ufe0f" or self.g[self.y][before].endswith("\u200d")):
+            self.g[self.y][before] += c  # belongs to the character before
+            if c == "\ufe0f" and self.x == before + 1 and self.x < COLS:
+                self.g[self.y][self.x] = ""
+                self.x += 1
+            return
+        size = 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        if self.x + size > COLS:
+            self.x = 0
+            self.lf()
+        row = self.g[self.y]
+        for x in range(self.x, self.x + size):  # half a wide character does not stay
+            if row[x] == "" and x == self.x: row[x - 1] = " "
+            if x + 1 < COLS and row[x + 1] == "" and x == self.x + size - 1: row[x + 1] = " "
+        row[self.x : self.x + size] = [c] + [""] * (size - 1)
+        self.x += size
 
     def feed(self, data):
         data = self.pending + data
@@ -73,11 +94,7 @@ class Screen:
             elif c == "\t":
                 self.x = min(COLS - 1, (self.x // 8 + 1) * 8)
             elif c >= " ":
-                if self.x >= COLS:
-                    self.x = 0
-                    self.lf()
-                self.g[self.y][self.x] = c
-                self.x += 1
+                self.put(c)
             i += 1
 
     def csi(self, private, args, final):
@@ -231,7 +248,8 @@ def check_page(job):
         except subprocess.TimeoutExpired: return False
 
     def selected():
-        return next((r for r in text(screen) if "\u25b6" in r), None)
+        # Only the list: beside it is a picture of the page, and some of them move.
+        return next((r.split("\u2502")[0] for r in text(screen) if "\u25b6" in r), None)
 
     try:
         pump(master, screen, need="Consolette Showcase")

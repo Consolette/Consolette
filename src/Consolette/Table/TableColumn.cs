@@ -93,6 +93,7 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     internal Func<T, object?> Value { get; }
     internal Func<T, object?>? Shown { get; private set; }
     internal List<(Func<T, bool> When, Tone Tone)> Rules { get; } = [];
+    internal bool HasTotal { get; private set; } = true;
 
     internal TableColumn(string header, Func<T, object?> value) : base(new ColumnSpec { Header = header }) => Value = value;
 
@@ -100,6 +101,13 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     public TableColumn<T> ToneWhen(Func<T, bool> condition, Tone tone)
     {
         Rules.Add((condition, tone));
+        return this;
+    }
+
+    /// <summary>Leaves the column out of the totals. The sum of prices or of years says nothing.</summary>
+    public TableColumn<T> NoTotal()
+    {
+        HasTotal = false;
         return this;
     }
 

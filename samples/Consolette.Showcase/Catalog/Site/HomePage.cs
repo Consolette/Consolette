@@ -132,7 +132,7 @@ internal sealed partial class SiteWriter
         const string Description = "A .NET library that draws your data as tables, charts, progress and questions in the terminal. It follows the size of the window and has 33 themes.";
         string description = Description.Replace("33", ThemeNames.All.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Index("Consolette", "index.html", "Page", "Start");
-        List<Picture> shots = [.. Shots.Select(s => _book.Draw(s.DrawFrames, Widths, s.Theme))];
+        List<SitePicture> shots = [.. Shots.Select(s => _book.Draw(s.DrawFrames, Widths, s.Theme))];
 
         var body = new StringBuilder("<section class=\"hero\"><h1>Console output that people like to read</h1>");
         body.Append("<div class=\"pitch\"><p>Consolette is a library for .NET. You give it your data, it draws tables, charts, progress and questions that follow the size of the window.</p>");
@@ -159,7 +159,7 @@ internal sealed partial class SiteWriter
     }
 
     /// <summary>The screen with its controls: which picture, how wide, which theme.</summary>
-    private string Console(List<Picture> shots)
+    private string Console(List<SitePicture> shots)
     {
         var html = new StringBuilder($"<section class=\"console\" aria-label=\"Pictures of the library\"><div class=\"monitor\" id=\"monitor\" data-widths=\"{string.Join(' ', Widths)}\">");
         for (int i = 0; i < shots.Count; i++)
@@ -188,7 +188,7 @@ internal sealed partial class SiteWriter
     }
 
     /// <summary>Which drawing of a large picture is visible at which width of the box, and how high the box is.</summary>
-    private static string ShotCss(List<Picture> shots)
+    private static string ShotCss(List<SitePicture> shots)
     {
         var css = new StringBuilder();
         for (int s = 0; s < shots.Count; s++)

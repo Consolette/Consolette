@@ -116,7 +116,7 @@ public sealed class Quote : UiBlock<Quote>
     {
         PaneStyle look = (_style.Frame ?? PaneStyles.Rounded) with { TitleAlignment = TextAlignment.Right };
         bool line = (look.Sides & PaneSides.Bottom) != 0;
-        var frame = new Frame(look, theme) { Footer = line ? Who(theme) : [], Rows = look.Filled ? 1 : 0 };
+        var frame = new Frame(look, theme) { Footer = line ? Who(theme) : [], Rows = look.Filled ? 1 : 0, FooterAlignment = look.TitleAlignment };
         List<Row> rows = Words(width - frame.Across, theme);
         if (!line) rows.AddRange(By(width - frame.Across, theme, _style.Dash));
         return frame.Around(rows, Math.Min(width, Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth)));

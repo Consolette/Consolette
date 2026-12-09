@@ -9,6 +9,7 @@ public sealed class StatCard : UiBlock<StatCard>
     private bool _downIsGood;
     private double[] _trend = [];
     private string _note = string.Empty;
+    private bool _expand;
     private StatCardStyle _style = StatCardStyles.Boxed;
 
     public StatCard(string name, string value)
@@ -49,6 +50,13 @@ public sealed class StatCard : UiBlock<StatCard>
         return this;
     }
 
+    /// <summary>Uses all the width it gets, for example in the cells of a <see cref="Grid"/>.</summary>
+    public StatCard Expand(bool expand = true)
+    {
+        _expand = expand;
+        return this;
+    }
+
     private protected override bool DrawsTitle => true;
 
     private protected override bool IsAscii => _style.Ascii;
@@ -69,7 +77,7 @@ public sealed class StatCard : UiBlock<StatCard>
         List<Row> note = _note.Length == 0 ? [] : RowKit.Wrap(_note, theme.MutedStyle, room);
         Row name = RowKit.Of(TitleText, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
         // As wide as its content, but wide enough that a row of cards looks calm.
-        int inner = Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
+        int inner = _expand ? room : Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
 
         List<Row> rows = [number.Cut(inner)];
         if (_trend.Length > 0) rows.AddRange(Sparkline.Draw(_trend, inner, _style.Ascii ? SparklineStyles.Ascii : SparklineStyles.Bars, theme));

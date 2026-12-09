@@ -123,6 +123,7 @@ public static partial class UI
 
     internal static IInputReader CreateInteractiveReader()
     {
+        if (Keys.Value is { } keys) return keys; // UI.Test
         if (!TerminalDetection.IsInputInteractive())
         {
             throw new InvalidOperationException(

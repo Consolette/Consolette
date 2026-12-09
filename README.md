@@ -165,6 +165,114 @@ new Columns(
 
 When the window is too narrow, the second pane moves below the first one.
 
+A `Split` divides a screen into areas with names. Fill them now or later:
+
+```csharp
+var screen = new Split("title", "main", "keys")
+    .Area("title", a => a.Size(1))
+    .Area("main", a => a.Columns("menu", "content"))
+    .Area("menu", a => a.Size(12))
+    .Area("keys", a => a.Size(1));
+
+screen["title"].Show(UI.Markup("<b>Shop</> :rocket:"));
+screen["menu"].Show("Orders\nStock\nReturns");
+screen["content"].Show(new BarChart().Add("London", 1280).Add("Durham", 940));
+screen["keys"].Show(UI.Markup("<muted>q quit</>"));
+
+screen.Width(56).Print();
+```
+
+```text
+Shop 🚀
+────────────┬───────────────────────────────────────────
+Orders      │ London █████████████████████████████ 1,280
+Stock       │ Durham █████████████████████▎ 940
+Returns     │
+────────────┴───────────────────────────────────────────
+q quit
+```
+
+`UI.FullScreen(() => screen)` shows it in the whole window until you press `q`. The terminal is restored afterwards, also after an error or Ctrl+C. For rows and columns without lines there is `Grid`.
+
+### Pictures and QR codes
+
+```csharp
+new QrCode("https://example.com").Quiet(1).Print();
+```
+
+```text
+█▀▀▀▀▀▀▀█▀▀▀██▀▀▀██▀▀▀▀▀▀▀█
+█ █▀▀▀█ █  █▄██▄  █ █▀▀▀█ █
+█ █   █ █ ▀▄▄ ▀  ██ █   █ █
+█ ▀▀▀▀▀ █▀▄ █▀▄ ▄▀█ ▀▀▀▀▀ █
+██▀▀█▀█▀▀▄ █  ▄ ▀ █▀█▀▀▀▀▀█
+█  ▀▀█ ▀▄ ███▄▀████▄▀▀█▀▀ █
+██▄█▄▀ ▀▀▄▀▄▀ ██▄  ▀██▀█ ▀█
+█▀█ ▀▄▄▀█▄▀█ ▀▀▀█ ▄ ▀█▄▀▀ █
+█▀▄▀▄ ▀▀█▀  █▀▀█  ▀▀▀ ▀█▄██
+█▀▀▀▀▀▀▀█  ▀█  █  █▀█  █  █
+█ █▀▀▀█ █▀█ ▄▄▀ █ ▀▀▀  ██ █
+█ █   █ █▀▀▄▀██▄▄▀██▄ ▄▄█▀█
+█ ▀▀▀▀▀ █▄▄▄▄█  ▀ ▀ ▀▄▄█ ▀█
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+```
+
+`Picture.Load("logo.png").Print()` shows a PNG or BMP file, and `Canvas` draws lines, circles and curves:
+
+```csharp
+new Canvas(40, 16)
+    .Circle(9, 7, 7, Tone.Success)
+    .Line(20, 14, 38, 2)
+    .Text(24, 14, "40 × 16 pixels")
+    .Print();
+```
+
+```text
+     ▄▄▀▀▀▀▀▄▄
+   ▄▀         ▀▄                    ▄▄▀
+  ▄▀           ▀▄                ▄▄▀
+  █             █             ▄▄▀
+  █             █          ▄▄▀
+   █           █        ▄▄▀
+    ▀▄▄     ▄▄▀      ▄▄▀
+       ▀▀▀▀▀        ▀   40 × 16 pixels
+```
+
+### Save what you see
+
+Everything can be saved. The ending of the file says how: `.svg`, `.html`, `.md`, `.txt` or `.ansi`.
+
+```csharp
+new Pane("12 deploys", "0 errors").Title("Today").Save("today.svg");
+
+UI.Record(() =>
+{
+    UI.Heading("Report");
+    Console.WriteLine("Also normal output is recorded.");
+}).Save("report.html");
+
+UI.Ok("Saved");
+```
+
+### Test your program
+
+`UI.Test` runs a program in a terminal in memory and presses the keys. It works in every test framework:
+
+```csharp
+Recording shown = UI.Test(
+    () => UI.Say($"Hello {UI.Ask("Your name?")}!"),
+    keys => keys.Type("Ann").See("Ann").Enter(),
+    width: 40);
+
+Console.WriteLine(shown.Contains("Hello Ann!"));
+```
+
+```text
+True
+```
+
+When a key is missing or left over, the message shows the screen.
+
 ### A program with commands
 
 Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab
@@ -195,7 +303,6 @@ Commands
 
 More about a command: shop add --help
 ```
-
 ### Another theme
 
 ```csharp

@@ -45,6 +45,14 @@ internal static class BoxLines
         return !round ? joint : joint switch { '┌' => '╭', '┐' => '╮', '└' => '╰', '┘' => '╯', _ => joint };
     }
 
+    /// <summary>The way back: how thick the lines of a character are (0 none, 1 thin, 2 thick, 3 double), for pictures.</summary>
+    public static (int Up, int Right, int Down, int Left)? Arms(char joint)
+    {
+        joint = joint switch { '╭' => '┌', '╮' => '┐', '╰' => '└', '╯' => '┘', _ => joint };
+        int all = joint == '╬' ? 255 : Joints.IndexOf(joint); // the last one also stands for mixes that have no character
+        return joint == ' ' || all < 0 ? null : (all >> 6, all >> 4 & 3, all >> 2 & 3, all & 3);
+    }
+
     public static char Horizontal(LineKind kind) => kind switch
     {
         LineKind.None => ' ', LineKind.Heavy => '━', LineKind.Double => '═', LineKind.Dashed => '╌', LineKind.Dotted => '┈', _ => '─',

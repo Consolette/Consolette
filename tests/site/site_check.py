@@ -63,9 +63,9 @@ window.addEventListener('load', () => setTimeout(async () => {
     const cut = pictures.flatMap(terms).map(t => t.querySelector('pre')).filter(p => p.scrollWidth > p.clientWidth + 2);
     ok('every picture fits into its box', !cut.length, cut.length + ' cut, first in ' + (cut[0]?.closest('[id]')?.id ?? '') + ': ' + cut[0]?.scrollWidth + ' px in ' + cut[0]?.clientWidth);
 
-    // Runs with the same class have the same colors, so one of each is enough.
+    // Runs with the same class have the same colors, so one of each is enough. In a drawing with letters they are pixels.
     const kinds = new Map();
-    document.querySelectorAll('pre.term span').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style'); if (!kinds.has(key) && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
+    document.querySelectorAll('pre.term span').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style'); if (!kinds.has(key) && !e.closest('[data-drawing]') && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
     const unreadable = [];
     for (const name of names) {
       await setTheme(name);

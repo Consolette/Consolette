@@ -136,6 +136,9 @@ public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChar
     private protected string Number(double value) =>
         value.ToString(_format ?? (Items.All(i => IsWhole(i.Value) && (i.Parts is null || Array.TrueForAll(i.Parts, IsWhole))) ? "#,0" : "#,0.0"), CultureInfo.InvariantCulture) + _unit;
 
+    /// <summary>The number without decimals, for places that are too narrow. A format of the user stays.</summary>
+    private protected string Rounded(double value) => _format is null ? value.ToString("#,0", CultureInfo.InvariantCulture) + _unit : Number(value);
+
     private static bool IsWhole(double value) => Math.Abs(value % 1) < 1e-9;
 
     /// <summary>The largest and the smallest value of the axis. Zero always belongs to it.</summary>

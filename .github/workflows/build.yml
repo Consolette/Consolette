@@ -48,3 +48,6 @@ jobs:
       - name: Print checks (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/print_check.py
+      - name: Full screen checks (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/fullscreen_check.py

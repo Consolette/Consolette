@@ -184,7 +184,7 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         {
             object[] values = [.. items.Select(columns[c].Value).OfType<object>()];
             sums[c] = string.Empty;
-            if (values.Length == 0 || !values.All(value => new TableCell(value).IsNumber)) continue;
+            if (!columns[c].HasTotal || values.Length == 0 || !values.All(value => new TableCell(value).IsNumber)) continue;
             object sum = values.Any(value => value is double or float)
                 ? values.Sum(value => Convert.ToDouble(value, CultureInfo.InvariantCulture))
                 : values.Sum(value => Convert.ToDecimal(value, CultureInfo.InvariantCulture));

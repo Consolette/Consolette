@@ -142,7 +142,7 @@ public sealed class Heatmap : UiBlock<Heatmap>
     }
 
     /// <summary>The first day of a week in <see cref="Year"/> and <see cref="Days"/>. The default is Monday.</summary>
-    public Heatmap WeekStart(DayOfWeek day)
+    public Heatmap StartsOn(DayOfWeek day)
     {
         _weekStart = day;
         return this;

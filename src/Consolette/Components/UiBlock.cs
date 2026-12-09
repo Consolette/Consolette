@@ -32,6 +32,9 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// <summary>The rows at this width.</summary>
     private protected abstract List<Row> Layout(int width, UiTheme theme);
 
+    /// <summary>The rows in an area of this size. Only what can fill a height overrides it.</summary>
+    private protected virtual List<Row> Layout(int width, int height, UiTheme theme) => Layout(width, theme);
+
     /// <summary>Sets the title: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
     public TSelf Title(StyledLine title)
     {
@@ -54,12 +57,18 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
         return buffer;
     }
 
-    internal override List<Row> RowsFor(int width)
+    internal override List<Row> RowsFor(int width) => Rows(width, 0);
+
+    internal override List<Row> Fill(int width, int height) => Rows(width, Math.Max(1, height));
+
+    /// <summary>The rows with the title; a height of 0 means as high as the content.</summary>
+    private List<Row> Rows(int width, int height)
     {
         width = Math.Clamp(width, 1, _maxWidth);
         UiTheme theme = ThemeManager.Current;
-        List<Row> rows = Layout(width, theme);
-        if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width));
+        List<Row> title = TitleText.Length > 0 && !DrawsTitle ? TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width) : [];
+        List<Row> rows = height > 0 ? Layout(width, Math.Max(1, height - title.Count), theme) : Layout(width, theme);
+        if (title.Count > 0) rows.InsertRange(0, title);
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -81,6 +90,9 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        return width < 1 || height < 1 ? 0 : TextLayout.Draw(buffer, x, y, RowsFor(width), height);
+        if (width < 1 || height < 1) return 0;
+        List<Row> rows = RowsFor(width);
+        if (WantsHeight && Math.Min(height, buffer.Height - y) is > 0 and var room && room != rows.Count) rows = Fill(width, room);
+        return TextLayout.Draw(buffer, x, y, rows, height);
     }
 }

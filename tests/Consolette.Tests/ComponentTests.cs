@@ -264,10 +264,27 @@ public sealed class ProgressLookTests
     {
         ShareChart chart = new ShareChart().Add("Shop", 75).Add("Blog", 25);
         Shown.Is("""
-            Shop ███████████ 75.0 (75.0%)
-            Blog ████ 25.0 (25.0%)
+            Shop █████████████ 75 (75.0%)
+            Blog ████ 25 (25.0%)
             """, chart, 33);
         Shown.Is("Shop ██████\nBlog ██", chart, 13);
         Shown.Is("Shop ######\nBlog ##", chart.Style(ShareChartStyles.Ascii with { ShowValues = false }), 13);
+    }
+
+    [Fact]
+    public void A_card_can_use_all_the_width()
+    {
+        var card = new StatCard("Orders", 12).Trend(1, 2, 3);
+        Assert.True(card.Measure(60).Width < 30);
+        Assert.Equal((60, 4), card.Expand().Measure(60));
+    }
+
+    [Fact]
+    public void The_space_at_the_right_belongs_to_the_size()
+    {
+        Assert.Equal((8, 1), UI.Line("Aurora").Pad(1).Measure(40));
+        Assert.Equal(6, UI.Line("Aurora").Pad(1).Measure(6).Width);
+        // So a column that is as wide as its content does not break the text.
+        Assert.Contains(" Aurora", new Grid().Columns("*", GridColumn.Auto.Right()).Row("Table", UI.Line("Aurora").Pad(1)).ToText(30));
     }
 }

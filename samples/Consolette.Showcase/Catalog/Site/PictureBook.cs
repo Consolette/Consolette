@@ -49,7 +49,7 @@ internal sealed class PictureBook
     /// <param name="draw">The frames in a theme at a width.</param>
     /// <param name="widths">The widths in columns, the largest first.</param>
     /// <param name="only">The only theme of the picture, or null for all.</param>
-    public Picture Draw(Func<UiTheme, int, IReadOnlyList<ScreenBuffer>> draw, IReadOnlyList<int> widths, UiTheme? only = null)
+    public SitePicture Draw(Func<UiTheme, int, IReadOnlyList<ScreenBuffer>> draw, IReadOnlyList<int> widths, UiTheme? only = null)
     {
         var cuts = new List<Cut>();
         foreach (int width in widths)
@@ -61,7 +61,7 @@ internal sealed class PictureBook
 
         // A picture of one theme keeps its colors, all others take those of the page.
         Drawing? own = only is null ? null : Read(0, ScreenText.Html(draw(only, 1)[0], only));
-        return new Picture(cuts, own is null ? "" : $"--bg:{own.Page};--fg:{own.Front}");
+        return new SitePicture(cuts, own is null ? "" : $"--bg:{own.Page};--fg:{own.Front}");
     }
 
     private Cut DrawCut(Func<UiTheme, IReadOnlyList<ScreenBuffer>> draw, int width, UiTheme? only)
@@ -281,7 +281,11 @@ internal sealed class PictureBook
         ThemePaint paint = ThemePaint.Of(colors);
         var css = new StringBuilder($"/* {_themes[theme].Name} */\n:root{{--bg:{paint.Page};--fg:{paint.Text};--day:{paint.Day};--night:{paint.Night};{paint.Pad}");
         for (int i = 0; i < _values.Count; i++)
-            if (_values[i][theme] is { } value) css.Append($"--c{Short(i)}:{value};");
+        {
+            // This theme draws the picture with other characters, so the one with this color is hidden: no color of its own.
+            css.Append($"--c{Short(i)}:{_values[i][theme] ?? "initial"};");
+        }
+
         return css.Append("}\n").ToString();
     }
 
@@ -316,7 +320,34 @@ internal sealed class PictureBook
             at = next;
         }
 
-        return new Drawing(theme, page, front, runs);
+        return new Drawing(theme, page, front, runs.Select(r => r.Front).Concat(runs.Select(r => r.Back)).Distinct().Count() > ManyColors ? Fewer(runs) : runs);
+    }
+
+    /// <summary>A photo has more colors than this, a component never.</summary>
+    private const int ManyColors = 64;
+
+    /// <summary>
+    /// A photo has hundreds of colors that differ by one step, and each would be a rule that every page loads.
+    /// Steps of eight look the same, and equal neighbors become one run.
+    /// </summary>
+    private static List<Run> Fewer(List<Run> runs)
+    {
+        var fewer = new List<Run>();
+        foreach (Run run in runs)
+        {
+            Run next = run with { Front = Step(run.Front), Back = Step(run.Back) };
+            if (fewer.Count > 0 && fewer[^1] with { Text = next.Text } == next) fewer[^1] = next with { Text = fewer[^1].Text + next.Text };
+            else fewer.Add(next);
+        }
+
+        return fewer;
+
+        static string Step(string color)
+        {
+            if (color.Length != 7 || color[0] != '#') return color;
+            int[] parts = [.. Enumerable.Range(0, 3).Select(i => Math.Min(255, (Convert.ToInt32(color.Substring(1 + 2 * i, 2), 16) + 4) / 8 * 8))];
+            return $"#{parts[0]:x2}{parts[1]:x2}{parts[2]:x2}";
+        }
     }
 
     private static string Attribute(string tag, string name)
@@ -360,7 +391,7 @@ internal sealed record Cut(int Largest, int Smallest, int Columns, int Rows, int
 
 /// <summary>A picture at all its widths.</summary>
 /// <param name="Colors">CSS with the colors of the box when the picture has a theme of its own.</param>
-internal sealed record Picture(IReadOnlyList<Cut> Cuts, string Colors)
+internal sealed record SitePicture(IReadOnlyList<Cut> Cuts, string Colors)
 {
     public int Frames => Cuts[0].Frames;
     public int Step => Cuts[0].Step;

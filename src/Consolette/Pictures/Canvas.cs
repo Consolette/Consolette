@@ -1,0 +1,276 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>
+/// A drawing of pixels, lines and shapes: <c>new Canvas(40, 20).Line(0, 0, 39, 19).Circle(20, 10, 6, "orange")</c>.
+/// A pixel is a square; x goes to the right and y goes down, both from 0. The canvas keeps the shapes and not only their
+/// pixels, so lines stay thin in a narrow window and get finer in a finer look.
+/// </summary>
+public sealed class Canvas : UiBlock<Canvas>
+{
+    private readonly int _width, _height;
+    private readonly List<Action<Raster>> _shapes = [];
+    private readonly List<(int X, int Y, StyledLine Text)> _texts = [];
+    private PixelStyle _style = PixelStyles.HalfBlocks;
+    private bool _expand;
+    private int _rows;
+
+    /// <summary>An empty canvas of this many pixels.</summary>
+    public Canvas(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        (_width, _height) = (width, height);
+    }
+
+    /// <summary>Colors one pixel.</summary>
+    public Canvas Pixel(int x, int y, Ink ink = default) => Draw(r => r.Area(x, y, 1, 1, ink));
+
+    /// <summary>Makes one pixel empty again.</summary>
+    public Canvas Erase(int x, int y) => Erase(x, y, 1, 1);
+
+    /// <summary>Makes a rectangle empty again.</summary>
+    public Canvas Erase(int x, int y, int width, int height) => Draw(r => r.Area(x, y, width, height, null));
+
+    /// <summary>Draws a line from one pixel to another.</summary>
+    public Canvas Line(int x1, int y1, int x2, int y2, Ink ink = default) => Path(ink, (x1, y1), (x2, y2));
+
+    /// <summary>Draws a line through several points.</summary>
+    public Canvas Path(Ink ink, params (int X, int Y)[] points)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        if (points.Length == 0) return this;
+        (int left, int top, int right, int bottom) = (points.Min(p => p.X), points.Min(p => p.Y), points.Max(p => p.X), points.Max(p => p.Y));
+        return Draw(r =>
+        {
+            r.Within(left, top, right, bottom);
+            for (int i = 1; i < points.Length; i++) r.Line(points[i - 1].X, points[i - 1].Y, points[i].X, points[i].Y, ink);
+        });
+    }
+
+    /// <summary>Draws the edge of a rectangle.</summary>
+    public Canvas Rect(int x, int y, int width, int height, Ink ink = default)
+    {
+        if (width < 1 || height < 1) return this;
+        int right = x + width - 1, bottom = y + height - 1;
+        return Draw(r =>
+        {
+            r.Within(x, y, right, bottom);
+            r.Line(x, y, right, y, ink);
+            r.Line(x, bottom, right, bottom, ink);
+            r.Line(x, y, x, bottom, ink);
+            r.Line(right, y, right, bottom, ink);
+        });
+    }
+
+    /// <summary>Draws the edge of a circle around a pixel.</summary>
+    public Canvas Circle(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs(radius), ink, filled: false));
+
+    /// <summary>Draws a filled circle around a pixel.</summary>
+    public Canvas Disc(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs(radius), ink, filled: true));
+
+    /// <summary>Colors the whole canvas.</summary>
+    public Canvas Fill(Ink ink) => Fill(0, 0, _width, _height, ink);
+
+    /// <summary>Colors a rectangle.</summary>
+    public Canvas Fill(int x, int y, int width, int height, Ink ink = default) => Draw(r => r.Area(x, y, width, height, ink));
+
+    /// <summary>Draws a curve: the function gives the y of every x.</summary>
+    public Canvas Curve(Func<double, double> y, Ink ink = default)
+    {
+        ArgumentNullException.ThrowIfNull(y);
+        return Draw(r => r.Curve(y, ink));
+    }
+
+    /// <summary>Asks a function for the color of every pixel. <see cref="UiColor.None"/> leaves a pixel as it is.</summary>
+    public Canvas Paint(Func<int, int, UiColor> color)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+        return Draw(r => r.Paint(color));
+    }
+
+    /// <summary>Writes a text that begins at a pixel. Its letters are always one character big.</summary>
+    public Canvas Text(int x, int y, StyledLine text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _texts.Add((x, y, text));
+        return this;
+    }
+
+    /// <summary>Applies a preset from <see cref="PixelStyles"/>.</summary>
+    public Canvas Style(PixelStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>Uses the whole width, also when the canvas is smaller.</summary>
+    public Canvas Expand(bool expand = true)
+    {
+        _expand = expand;
+        return this;
+    }
+
+    /// <summary>Sets the largest height in rows. The canvas becomes smaller as a whole.</summary>
+    public Canvas MaxHeight(int rows)
+    {
+        _rows = Math.Max(1, rows);
+        return this;
+    }
+
+    private Canvas Draw(Action<Raster> shape)
+    {
+        _shapes.Add(shape);
+        return this;
+    }
+
+    private protected override bool IsAscii => _style.Ascii;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme)
+    {
+        PixelStyle style = theme.Glyphs == ThemeGlyphs.Ascii ? PixelStyles.Ascii : _style;
+        int rows = height > 0 && _rows > 0 ? Math.Min(height, _rows) : Math.Max(height, _rows);
+        (int columns, rows, double across, double down) = PixelMap.Fit(_width, _height, width, rows, _expand, style);
+        var map = new PixelMap((int)Math.Ceiling(Math.Round(_width * across, 6)), (int)Math.Ceiling(Math.Round(_height * down, 6)));
+        var raster = new Raster(map, _width, _height, across, down, theme);
+        foreach (Action<Raster> shape in _shapes) shape(raster);
+        ScreenBuffer buffer = map.Draw(style, theme, columns);
+        foreach ((int x, int y, StyledLine text) in _texts) Write(buffer, (int)(x * across * style.Columns / style.Group.Across), (int)(y * down / style.Group.Down), text, theme);
+        List<Row> all = RowKit.FromBuffer(buffer);
+        // An empty canvas keeps its size, so what stands beside it does not jump.
+        if (all.Count > 0 && all[^1].Columns() < columns) all[^1].Pad(columns);
+        return all;
+    }
+
+    /// <summary>Writes a text over the pixels. Where all pixels behind a letter have one color, it stays behind it.</summary>
+    private static void Write(ScreenBuffer buffer, int column, int row, StyledLine text, UiTheme theme)
+    {
+        foreach (TextSegment part in text.Row(theme, theme.TextStyle))
+        {
+            for (int i = 0; i < part.Text.Length;)
+            {
+                int length = CharacterWidth.NextCluster(part.Text.AsSpan(i), out int wide);
+                Cell behind = buffer.ReadCell(column, row);
+                UiStyle style = behind.Rune.Value == '█' && part.Style.Background.Kind == ColorKind.None ? part.Style.On(behind.Style.Foreground) : part.Style;
+                if (column >= 0 && column + wide <= buffer.Width) buffer.WriteText(column, row, part.Text.Substring(i, length), style);
+                column += wide;
+                i += length;
+            }
+        }
+    }
+
+    /// <summary>Turns shapes into the pixels of a map, which can be smaller or finer than the canvas.</summary>
+    private sealed class Raster(PixelMap map, int width, int height, double across, double down, UiTheme theme)
+    {
+        // The first and the last pixel of the canvas are the first and the last pixel of the map.
+        private readonly double _stretchX = width > 1 ? (map.Width - 1.0) / (width - 1) : 1;
+        private readonly double _stretchY = height > 1 ? (map.Height - 1.0) / (height - 1) : 1;
+
+        private int X(double x) => (int)Math.Round(x * _stretchX, MidpointRounding.AwayFromZero);
+
+        private int Y(double y) => (int)Math.Round(y * _stretchY, MidpointRounding.AwayFromZero);
+
+        // The rectangle around the shape, in pixels of the map: a gradient flows from its upper left to its lower right corner.
+        private double _start, _way = 1;
+
+        /// <summary>Says how large the next shape is, for gradients.</summary>
+        public void Within(double left, double top, double right, double bottom) =>
+            (_start, _way) = (left * _stretchX + top * _stretchY, Math.Max(1, (right - left) * _stretchX + (bottom - top) * _stretchY));
+
+        private void Put(int x, int y, Ink? ink) =>
+            map[x, y] = ink is { } color ? color.At(Math.Clamp((x + y - _start) / _way, 0, 1), theme) : UiColor.None;
+
+        public void Area(int x, int y, int wide, int high, Ink? ink)
+        {
+            if (wide < 1 || high < 1) return;
+            Within(x, y, x + wide - 1.0, y + high - 1.0);
+            int left = (int)Math.Floor(x * across), right = Math.Max(left, (int)Math.Ceiling((x + (double)wide) * across - 1e-6) - 1);
+            int top = (int)Math.Floor(y * down), bottom = Math.Max(top, (int)Math.Ceiling((y + (double)high) * down - 1e-6) - 1);
+            for (int py = Math.Max(0, top); py <= Math.Min(bottom, map.Height - 1); py++)
+            {
+                for (int px = Math.Max(0, left); px <= Math.Min(right, map.Width - 1); px++) Put(px, py, ink);
+            }
+        }
+
+        public void Line(double x1, double y1, double x2, double y2, Ink ink)
+        {
+            int x = X(x1), y = Y(y1), endX = X(x2), endY = Y(y2);
+            int wide = Math.Abs(endX - x), high = Math.Abs(endY - y), steps = Math.Max(wide, high);
+            if (steps > 100_000) return; // far outside of every canvas
+            for (int i = 0; i <= steps; i++)
+            {
+                double way = steps == 0 ? 0 : (double)i / steps;
+                Put((int)Math.Round(x + (endX - x) * way, MidpointRounding.AwayFromZero), (int)Math.Round(y + (endY - y) * way, MidpointRounding.AwayFromZero), ink);
+            }
+        }
+
+        public void Ellipse(double x, double y, double radius, Ink ink, bool filled)
+        {
+            int cx = X(x), cy = Y(y);
+            double rx = radius * _stretchX, ry = radius * _stretchY;
+            if (rx > 10_000 || ry > 10_000) return;
+            Within(x - radius * 0.7, y - radius * 0.7, x + radius * 0.7, y + radius * 0.7); // the corners of a circle are not there
+            if (filled)
+            {
+                for (int dy = (int)-Math.Round(ry); dy <= Math.Round(ry); dy++)
+                {
+                    int half = (int)Math.Round(rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / Math.Max(0.25, (ry + 0.3) * (ry + 0.3)))));
+                    for (int dx = -half; dx <= half; dx++) Put(cx + dx, cy + dy, ink);
+                }
+
+                return;
+            }
+
+            // Column by column where the edge is flat, row by row where it is steep: a thin line without holes.
+            double flat = rx <= 0 && ry <= 0 ? 0 : rx * rx / Math.Sqrt(rx * rx + ry * ry), steep = rx <= 0 && ry <= 0 ? 0 : ry * ry / Math.Sqrt(rx * rx + ry * ry);
+            for (int dx = 0; dx <= Math.Ceiling(flat); dx++) Four(cx, cy, dx, rx <= 0 ? ry : ry * Math.Sqrt(Math.Max(0, 1 - dx * dx / (rx * rx))), ink);
+            for (int dy = 0; dy <= Math.Ceiling(steep) - 1; dy++) Four(cx, cy, ry <= 0 ? rx : rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / (ry * ry))), dy, ink);
+        }
+
+        private void Four(int cx, int cy, double dx, double dy, Ink ink)
+        {
+            int x = (int)Math.Round(dx, MidpointRounding.AwayFromZero), y = (int)Math.Round(dy, MidpointRounding.AwayFromZero);
+            Put(cx + x, cy + y, ink);
+            Put(cx - x, cy + y, ink);
+            Put(cx + x, cy - y, ink);
+            Put(cx - x, cy - y, ink);
+        }
+
+        public void Curve(Func<double, double> curve, Ink ink)
+        {
+            Within(0, 0, width - 1, 0);
+            double before = double.NaN;
+            for (int px = 0; px < map.Width; px++)
+            {
+                double y = curve(px / _stretchX) * _stretchY;
+                if (!double.IsFinite(y) || Math.Abs(y) > 100_000)
+                {
+                    before = double.NaN;
+                    continue;
+                }
+
+                int row = (int)Math.Round(y), last = double.IsNaN(before) ? row : (int)Math.Round(before);
+                Put(px, row, ink);
+                // A steep curve has a gap between two columns. Half of it belongs to each of them.
+                int step = Math.Sign(row - last);
+                for (int py = last + step; step != 0 && py != row; py += step) Put(Math.Abs(py - last) <= Math.Abs(row - py) ? px - 1 : px, py, ink);
+                before = y;
+            }
+        }
+
+        public void Paint(Func<int, int, UiColor> color)
+        {
+            for (int py = 0; py < map.Height; py++)
+            {
+                for (int px = 0; px < map.Width; px++)
+                {
+                    UiColor pixel = color(Math.Min(width - 1, (int)(px / across)), Math.Min(height - 1, (int)(py / down)));
+                    if (pixel.Kind != ColorKind.None) map[px, py] = pixel;
+                }
+            }
+        }
+    }
+}

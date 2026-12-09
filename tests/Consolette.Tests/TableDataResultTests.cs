@@ -115,4 +115,14 @@ public class TableDataResultTests
         }
         throw new Xunit.Sdk.XunitException($"'{text}' is not in the table:\n{string.Join('\n', lines)}");
     }
+
+    [Fact]
+    public void A_column_can_stay_out_of_the_totals()
+    {
+        string text = Table.From(new[] { ("Lamp", 2, 10.0), ("Desk", 3, 20.0) })
+            .Column("Name", p => p.Item1).Column("Sold", p => p.Item2).Column("Price", p => p.Item3, c => c.NoTotal()).Totals().ToText();
+        string last = text.Split('\n').Last(l => l.Contains("Total"));
+        Assert.Contains("5", last);
+        Assert.DoesNotContain("30", last);
+    }
 }

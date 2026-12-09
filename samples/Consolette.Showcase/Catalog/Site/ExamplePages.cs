@@ -13,12 +13,12 @@ internal sealed partial class SiteWriter
     /// <summary>The gallery shows as many pictures as fit into this many characters of HTML.</summary>
     private const int GalleryBudget = 330_000;
 
-    private readonly Dictionary<Example, Picture> _drawn = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Example, SitePicture> _drawn = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Topic, Dictionary<object, string>> _ids = new(ReferenceEqualityComparer.Instance);
 
-    private Picture Drawn(Example example)
+    private SitePicture Drawn(Example example)
     {
-        if (!_drawn.TryGetValue(example, out Picture? picture))
+        if (!_drawn.TryGetValue(example, out SitePicture? picture))
             _drawn[example] = picture = _book.Draw(example.DrawFrames, Usual, example.Theme);
         return picture;
     }
@@ -118,9 +118,9 @@ internal sealed partial class SiteWriter
     /// <param name="tile">In a grid: the code is closed and the text is short.</param>
     private string ExampleHtml(Example example, string id, string heading, bool tile)
     {
-        Picture picture = Drawn(example);
+        SitePicture picture = Drawn(example);
         string? own = OwnTheme(example);
-        var html = new StringBuilder($"<div class=\"example{(tile ? " tile" : "")}\" id=\"{id}\"{Fixed(own)}>");
+        var html = new StringBuilder($"<div class=\"example{(tile ? " tile" : "")}\" id=\"{id}\"{Fixed(own)}{DrawingOf(example)}>");
         html.Append($"<div class=\"head\"><{heading}><span class=\"name\"><a href=\"#{id}\">{SiteText.Escape(example.Name)}</a></span></{heading}>");
         if (!tile && !string.IsNullOrWhiteSpace(example.Description)) html.Append($"<p class=\"desc\">{SiteText.Escape(example.Description)}</p>");
         if (tile && own is not null && own != "Custom") html.Append($"<button type=\"button\" class=\"use\" data-use=\"{SiteText.Escape(own)}\">Use {SiteText.Escape(own)}</button>");
@@ -134,16 +134,19 @@ internal sealed partial class SiteWriter
     private static string? OwnTheme(Example example) =>
         example.Theme is null ? null : ThemeNames.All.FirstOrDefault(t => ReferenceEquals(t.Theme, example.Theme)).Name ?? "Custom";
 
+    /// <summary>Tells tests/site/site_check.py that the letters of this picture are pixels and not a text to read.</summary>
+    private static string DrawingOf(Example example) => example.IsDrawing ? " data-drawing" : "";
+
     private static string Fixed(string? theme) => theme is null ? "" : $" data-fixed-theme=\"{SiteText.Escape(theme)}\"";
 
-    private static string PlayButton(Picture picture) =>
+    private static string PlayButton(SitePicture picture) =>
         $"<div class=\"playbar\" data-frames=\"{picture.Frames}\" data-step=\"{picture.Step}\"><span class=\"frameno\">1/{picture.Frames}</span><button type=\"button\" class=\"playbtn\">Play</button></div>";
 
     private static string CodeHtml(string code, bool open) =>
         $"<details class=\"code\"{(open ? " open" : "")}><summary>Code</summary><div class=\"codebox\">{Markdown.CopyButton}{SiteText.Code(code)}</div></details>";
 
     /// <summary>The picture in its box. The box shows the drawing that fits its width.</summary>
-    private static string Screen(Picture picture)
+    private static string Screen(SitePicture picture)
     {
         var html = new StringBuilder($"<div class=\"screen{(picture.Cuts.Count > 1 ? " two" : "")}\"{ColorsOf(picture)}>");
         for (int i = 0; i < picture.Cuts.Count; i++)
@@ -152,7 +155,7 @@ internal sealed partial class SiteWriter
         return html.Append("</div>").ToString();
     }
 
-    private static string ColorsOf(Picture picture) => picture.Colors.Length == 0 ? "" : $" style=\"{picture.Colors}\"";
+    private static string ColorsOf(SitePicture picture) => picture.Colors.Length == 0 ? "" : $" style=\"{picture.Colors}\"";
 
     /// <summary>A picture without a name and code, for a text.</summary>
     private string Plain(Func<UiComponent> build, UiTheme? theme = null)
@@ -212,11 +215,14 @@ internal sealed partial class SiteWriter
     /// <summary>A small picture that is a link to its example. It does not move.</summary>
     private string Thumb(Example example, Topic topic, string label)
     {
-        Picture picture = Drawn(example);
+        SitePicture picture = Drawn(example);
         Cut cut = picture.Cuts[^1];
         // The first frame of an animation is often empty, the middle one shows more.
-        string box = cut.Html[LookOf(example) is null && cut.Html.Count == cut.Frames ? cut.Frames / 2 : 0].Replace(" hidden ", " ", StringComparison.Ordinal);
+        string frame = $"\" data-frame=\"{(LookOf(example) is null ? cut.Frames / 2 : 0)}\"";
+        // Usually one box, and more when a theme draws the picture with other characters.
+        IEnumerable<string> boxes = cut.Html.Where(box => box[..box.IndexOf('>')].Contains(frame, StringComparison.Ordinal))
+            .Select((box, i) => $"<div class=\"theme-combo\"{Anchor().Replace(i > 0 ? box : box.Replace(" hidden ", " ", StringComparison.Ordinal), "")}");
         string name = label.Length > 0 ? label : example.Name;
-        return $"<a class=\"thumb\" href=\"{topic.File}{(label.Length > 0 ? "" : "#" + Ids(topic)[example])}\"{Fixed(OwnTheme(example))}><div class=\"screen\"{ColorsOf(picture)}><div class=\"theme-combo\"{Anchor().Replace(box, "")}</div><span class=\"what\">{SiteText.Escape(name)}</span></a>";
+        return $"<a class=\"thumb\" href=\"{topic.File}{(label.Length > 0 ? "" : "#" + Ids(topic)[example])}\"{Fixed(OwnTheme(example))}{DrawingOf(example)}><div class=\"screen\"{ColorsOf(picture)}>{string.Concat(boxes)}</div><span class=\"what\">{SiteText.Escape(name)}</span></a>";
     }
 }

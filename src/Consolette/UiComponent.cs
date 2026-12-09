@@ -7,7 +7,7 @@ namespace Consolette;
 /// can stand wherever a component is expected: <c>new Stack("Servers", table, chart)</c>.
 /// Your own component overrides <see cref="Measure"/> and <see cref="RenderComponent"/>.
 /// </summary>
-public abstract class UiComponent
+public abstract partial class UiComponent
 {
     /// <summary>A text is a component too. It is shown exactly as it is written, never as markup.</summary>
     public static implicit operator UiComponent(string text) => new StyledLine(text);
@@ -41,7 +41,7 @@ public abstract class UiComponent
     public int Print() => UI.Print(this);
 
     /// <summary>The component as plain text, for logs, files and tests.</summary>
-    public string ToText(int width = 80) => ScreenText.Plain(Draw(width));
+    public string ToText(int width = 80) => ScreenText.Plain(PlainText.Draw(true, () => Draw(width)));
 
     /// <summary>The component as text with color codes for a terminal.</summary>
     public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(Draw(width), colors);

@@ -46,7 +46,7 @@ public sealed class InputPage : ShowcasePage, IDisposable
         _numberBox = new NumberBox(reader).WithLabel("Amount").WithMin(0).WithMax(100);
         _searchBox = new SearchBox<string>(reader).WithLabel("Find").WithItems(["tables", "charts", "trees", "input", "live"]);
         _select = new Select<string>(reader).WithLabel("Choose a framework").WithMaxVisibleItems(3);
-        _select.AddItems(["Apple", "Pear", "Plum", "Cherry", "Fig"]);
+        _select.AddItems(["ASP.NET Core", "Blazor", "Orleans", "MAUI", "Aspire"]);
         _multiSelect = new MultiSelect<string>(reader).WithLabel("Select features").WithMaxVisibleItems(3);
         _multiSelect.AddItems(["Tables", "Charts", "Trees", "Input", "Live updates"]);
         _confirm = new Confirm(reader).WithPrompt("Deploy to production?").WithDefaultToYes(true);
@@ -119,7 +119,16 @@ public sealed class InputPage : ShowcasePage, IDisposable
         _ => "…",
     };
 
-    public override void Render(ScreenBuffer buffer, PageInput input)
+    public override bool IsTyping => true;
+
+    public override UiComponent Draw(int width, int height)
+    {
+        var buffer = ScreenBuffer.Create(Math.Max(20, width), Math.Max(8, height));
+        Render(buffer);
+        return new BufferView(buffer);
+    }
+
+    private void Render(ScreenBuffer buffer)
     {
         UiTheme t = ThemeManager.Current;
         int col = 2;
@@ -199,7 +208,7 @@ public sealed class InputPage : ShowcasePage, IDisposable
             drawRow += RowsUsed(i, fieldWidth) + 1;
         }
 
-        WriteHints(buffer, "Tab focus  Space/Enter choose  y/n confirm  Esc back");
+        buffer.WriteText(1, buffer.Height - 1, "Tab focus  Space/Enter choose  y/n confirm  Esc back"[..Math.Min("Tab focus  Space/Enter choose  y/n confirm  Esc back".Length, buffer.Width - 2)], t.MutedStyle);
     }
 
     public void Dispose()

@@ -70,8 +70,9 @@ public sealed class ShareChart : UiBlock<ShareChart>
         if (!(total > 0) || !double.IsFinite(total)) return [];
         if (_style.OneBar) return OneBar(items, total, width, theme);
 
+        string format = items.TrueForAll(item => Math.Abs(item.Value % 1) < 1e-9) ? "#,0" : "#,0.0";
         string[] numbers = [.. items.Select(item => _style.ShowValues
-            ? string.Create(CultureInfo.InvariantCulture, $" {item.Value:0.0} ({Math.Max(0, item.Value) / total * 100:0.0}%)") : "")];
+            ? string.Create(CultureInfo.InvariantCulture, $" {item.Value.ToString(format, CultureInfo.InvariantCulture)} ({Math.Max(0, item.Value) / total * 100:0.0}%)") : "")];
         int number = numbers.Max(n => n.Length);
         int label = Math.Min(items.Max(item => CharacterWidth.Width(item.Label)), Math.Max(1, width / 3));
         // In a very narrow window the bar is more useful than the numbers.

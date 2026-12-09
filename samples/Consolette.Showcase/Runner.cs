@@ -77,11 +77,7 @@ public static class Runner
 
     private static int RunInteractive()
     {
-        using var session = TerminalSession.Begin();
-        var output = new StreamTerminalOutput(Console.OpenStandardOutput());
-        var reader = new ConsoleInputReader();
-        var app = new App(session, output, reader);
-        app.Run();
+        App.Run();
         return 0;
     }
 }

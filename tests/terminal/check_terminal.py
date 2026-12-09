@@ -156,6 +156,11 @@ def script_cmd(command, logfile):
     return ["script", "-q", "-e", "-f", "-c", command, logfile]
 
 
+def without_colors(text):
+    """The text as people read it: a key and its label may have two colors."""
+    return re.sub(r"\x1b\[[\d;:]*m", "", text)
+
+
 def strip_script_header(text):
     """util-linux `script` writes "Script started on ... [COMMAND=...]" as the first line
     of the log and "Script done on ..." as the last. They were never on the screen, and
@@ -194,7 +199,7 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
                     with open(log.name, "rb") as f:
                         data = f.read()
                     seen = strip_script_header(data.decode("utf-8", errors="replace"))
-                    if wait_text and wait_text in seen:
+                    if wait_text and wait_text in without_colors(seen):
                         time.sleep(0.3)  # let the program finish its first frame
                         break
                 except OSError:
@@ -381,7 +386,7 @@ def check_scenario(name, cmd, keys=None, expect=None, wait_text=None, screen_exp
               f"screen={model.screen_lines()[:6]!r}")
     if expect:
         for token in expect:
-            check(f"{name}: output contains {token!r}", token in out)
+            check(f"{name}: output contains {token!r}", token in without_colors(out))
 
 
 def main():

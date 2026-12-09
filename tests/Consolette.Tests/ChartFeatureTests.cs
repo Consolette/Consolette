@@ -136,9 +136,9 @@ public sealed class ChartFeatureTests
     [Fact]
     public void Top_of_a_share_chart() =>
         Shown.Is("""
-            b    ███████████ 50.0 (50.0%)
-            d    █████████ 42.0 (42.0%)
-            rest ██ 8.0 (8.0%)
+            b    ████████████ 50 (50.0%)
+            d    ██████████ 42 (42.0%)
+            rest ██ 8 (8.0%)
             """, new ShareChart().Add("a", 5).Add("b", 50).Add("c", 3).Add("d", 42).Top(2, "rest"), 40);
 
     [Fact]
@@ -183,5 +183,23 @@ public sealed class ChartFeatureTests
         string ansi = new BarChart().Series("a", "b").Add("x", 3, 2).Stacked().ToAnsi(40);
         foreach (UiColor color in new[] { UiThemes.Aurora.SeriesColor(0), UiThemes.Aurora.SeriesColor(1) })
             Assert.Contains($"48;2;{color.R};{color.G};{color.B}", ansi);
+    }
+
+    [Theory]
+    [InlineData(47)]
+    [InlineData(48)]
+    [InlineData(35)]
+    [InlineData(23)]
+    public void Numbers_above_the_columns_never_touch_and_no_column_is_cut(int width)
+    {
+        double[] sales = [18.2, 16.9, 21.4, 24.8, 29.1, 27.5, 22.3, 20.7, 28.6, 33.9, 41.2, 46.8];
+        var chart = new ColumnChart().Height(6);
+        foreach ((int i, double value) in sales.Index()) chart.Add("Month" + i, value);
+        string text = Shown.Text(chart, width);
+        Assert.DoesNotContain("…", text.Split('\n')[0]);
+        // Every number that is shown is one of the values, with or without its decimals.
+        string[] known = [.. sales.SelectMany(v => new[] { v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), Math.Round(v, MidpointRounding.AwayFromZero).ToString("0") })];
+        foreach (string word in text.Split('\n').Take(7).SelectMany(l => l.Split([' ', '█', '▁', '▂', '▃', '▄', '▅', '▆', '▇'], StringSplitOptions.RemoveEmptyEntries)))
+            if (char.IsDigit(word[0])) Assert.Contains(word, known);
     }
 }

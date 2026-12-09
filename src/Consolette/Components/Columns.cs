@@ -12,6 +12,8 @@ public sealed class Columns : UiBlock<Columns>
     private readonly List<UiComponent> _items = [];
     private ColumnsStyle _style = ColumnsStyles.Plain;
     private int? _gap;
+    private TextAlignment _down = TextAlignment.Left;
+    private bool _sameHeight;
 
     public Columns(params UiComponent[] items) => _items.AddRange(items);
 
@@ -37,9 +39,34 @@ public sealed class Columns : UiBlock<Columns>
         return this;
     }
 
+    /// <summary>Panes that stand side by side get the height of the highest one.</summary>
+    public Columns SameHeight(bool same = true)
+    {
+        _sameHeight = same;
+        return this;
+    }
+
+    /// <summary>Puts lower components into the middle of the row.</summary>
+    public Columns Middle()
+    {
+        _down = TextAlignment.Center;
+        return this;
+    }
+
+    /// <summary>Puts lower components at the end of the row.</summary>
+    public Columns Bottom()
+    {
+        _down = TextAlignment.Right;
+        return this;
+    }
+
+    internal override bool WantsHeight => _items.Any(item => item.WantsHeight);
+
     private protected override bool IsAscii => _style.Ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
         int gap = _gap ?? _style.Gap;
         int between = _style.Divider is null ? gap : gap * 2 + 1;
@@ -52,7 +79,7 @@ public sealed class Columns : UiBlock<Columns>
             while (count > 1 && !Fits(wanted.AsSpan(first, count), width - between * (count - 1))) count--;
             int[] widths = Share(wanted[first..(first + count)], width - between * (count - 1));
             if (rows.Count > 0) rows.Add([]);
-            AddLine(rows, first, widths, gap, theme);
+            AddLine(rows, first, widths, gap, theme, count == _items.Count ? height : 0); // one row of columns fills an area
             first += count;
         }
 
@@ -83,10 +110,14 @@ public sealed class Columns : UiBlock<Columns>
         return widths;
     }
 
-    private void AddLine(List<Row> rows, int first, int[] widths, int gap, UiTheme theme)
+    private void AddLine(List<Row> rows, int first, int[] widths, int gap, UiTheme theme, int area)
     {
-        List<Row>[] cells = [.. widths.Select((w, i) => _items[first + i].RowsFor(_style.Frame is null ? w : Math.Max(1, w - 4)))];
-        int height = cells.Max(c => c.Count);
+        int Inside(int i) => _style.Frame is null ? widths[i] : Math.Max(1, widths[i] - 4);
+        int least = _style.Frame is null ? area : Math.Max(0, area - 2);
+        List<Row>[] cells = [.. widths.Select((_, i) => least > 0 ? _items[first + i].Fill(Inside(i), least) : _items[first + i].RowsFor(Inside(i)))];
+        int height = Math.Max(least, cells.Max(c => c.Count));
+        if (_sameHeight && least == 0) cells = [.. widths.Select((_, i) => cells[i].Count < height ? _items[first + i].Fill(Inside(i), height) : cells[i])];
+        if (_down != TextAlignment.Left) cells = [.. cells.Select(cell => Areas.Down(cell, height, _down))];
         if (_style.Frame is { } look)
         {
             for (int i = 0; i < cells.Length; i++)

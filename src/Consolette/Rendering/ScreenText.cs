@@ -4,7 +4,7 @@ using System.Text;
 namespace Consolette.Rendering;
 
 /// <summary>A drawn buffer as text: plain, with color codes, or as HTML.</summary>
-public static class ScreenText
+public static partial class ScreenText
 {
     /// <summary>The characters without colors. Spaces at the end of rows are cut; rows are separated by "\n".</summary>
     public static string Plain(ScreenBuffer buffer)
@@ -129,10 +129,27 @@ public static class ScreenText
     /// <summary>The CSS of a style. The color of words moves to the text color until they can be read on their background.</summary>
     internal static string Css(UiStyle style, UiTheme theme, bool words = true)
     {
+        if (style.WithoutLink.IsEmpty) return string.Empty;
+        (UiColor front, UiColor back) = Colors(style, theme, words);
+        var css = new StringBuilder($"color:{Hex(front, theme)};");
+        if (back.Kind != ColorKind.None) css.Append($"background:{Hex(back, theme)};");
+        if (style.IsBold) css.Append("font-weight:700;");
+        if (style.IsDim) css.Append("opacity:.65;");
+        if (style.IsItalic) css.Append("font-style:italic;");
+        string lines = LinesOf(style);
+        if (lines.Length > 0) css.Append($"text-decoration:{lines};");
+        return css.ToString();
+    }
+
+    private static string LinesOf(UiStyle style) =>
+        ((style.IsUnderline ? " underline" : "") + (style.IsOverline ? " overline" : "") + (style.IsStrike ? " line-through" : "")).TrimStart();
+
+    /// <summary>The two colors of a style on a page. The second one is empty when the background of the page can be seen.</summary>
+    private static (UiColor Front, UiColor Back) Colors(UiStyle style, UiTheme theme, bool words)
+    {
         UiColor front = style.Foreground.Kind == ColorKind.None ? theme.Text : style.Foreground;
         UiColor back = style.Background;
         if (style.IsReverse) (front, back) = (back.Kind == ColorKind.None ? PageColor(theme) : back, front);
-        if (style.WithoutLink.IsEmpty) return string.Empty;
 
         UiColor behind = back.Kind == ColorKind.None ? PageColor(theme) : back;
         if (words)
@@ -142,15 +159,7 @@ public static class ScreenText
             front = UiTheme.Readable(front, behind, UiTheme.Contrast(theme.Text, behind) >= 3 ? theme.Text : RowKit.Filled(behind).Foreground, 3);
         }
 
-
-        var css = new StringBuilder($"color:{Hex(front, theme)};");
-        if (back.Kind != ColorKind.None) css.Append($"background:{Hex(back, theme)};");
-        if (style.IsBold) css.Append("font-weight:700;");
-        if (style.IsDim) css.Append("opacity:.65;");
-        if (style.IsItalic) css.Append("font-style:italic;");
-        string lines = (style.IsUnderline ? " underline" : "") + (style.IsOverline ? " overline" : "") + (style.IsStrike ? " line-through" : "");
-        if (lines.Length > 0) css.Append($"text-decoration:{lines[1..]};");
-        return css.ToString();
+        return (front, back);
     }
 
     internal static UiColor PageColor(UiTheme theme) =>

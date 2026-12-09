@@ -1,0 +1,286 @@
+using System.Runtime.InteropServices;
+using Consolette.Rendering;
+
+namespace Consolette;
+
+// Programs that use the whole window, like an editor or a monitor.
+public static partial class UI
+{
+    /// <summary>
+    /// Gives the whole window to <paramref name="work"/> and gives it back afterwards, exactly as it was: also after an exception
+    /// and after Ctrl+C. Returns false when the user pressed Ctrl+C.
+    /// <code>
+    /// UI.FullScreen(screen =>
+    /// {
+    ///     do screen.Show(Picture());
+    ///     while (screen.ReadKey().Key != ConsoleKey.Q);
+    /// });
+    /// </code>
+    /// In a pipe or a file there is no window: the first picture before a key is written once.
+    /// </summary>
+    public static bool FullScreen(Action<UiScreen> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        UiOutput? before = Redirected.Value;
+        using var screen = new UiScreen(Output);
+        Redirected.Value = screen.Writer;
+        try
+        {
+            work(screen);
+        }
+        catch (OperationCanceledException) when (screen.HasEnded || screen.IsCtrlC)
+        {
+        }
+        catch
+        {
+            // Not only "finally": without a catch the runtime would print the exception on the screen that disappears.
+            screen.Dispose();
+            throw;
+        }
+        finally
+        {
+            Redirected.Value = before;
+        }
+
+        bool stopped = screen.IsCtrlC;
+        screen.Dispose();
+        screen.PrintLast();
+        return !stopped;
+    }
+
+    /// <summary>
+    /// Shows a picture in the whole window and draws it again after every key, after a new size of the window and, with
+    /// <paramref name="every"/>, again and again. <paramref name="key"/> gets the keys and returns false to end; without it q, Esc and
+    /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c>
+    /// </summary>
+    public static bool FullScreen(Func<UiComponent> draw, Func<ConsoleKeyInfo, bool>? key = null, TimeSpan? every = null)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        key ??= pressed => pressed.Key is not (ConsoleKey.Q or ConsoleKey.Escape);
+        return FullScreen(screen =>
+        {
+            do screen.Show(draw);
+            while ((every is { } pause ? screen.ReadKey(pause) : screen.ReadKey()) is not { } pressed || key(pressed));
+        });
+    }
+}
+
+/// <summary>The whole window, see <see cref="UI.FullScreen(Action{UiScreen})"/>.</summary>
+public sealed class UiScreen : IDisposable
+{
+    private readonly UiOutput _output;
+    private readonly bool _interactive;
+    private readonly TerminalSession.Scope? _session;
+    private readonly List<PosixSignalRegistration> _signals = [];
+    private readonly FrameDiff _diff = new();
+    private readonly Lock _gate = new();
+    private Func<UiComponent>? _draw;
+    private ScreenBuffer? _shown;
+    private IInputReader? _reader;
+    private bool _open, _dirty = true;
+    private int _interrupts;
+
+    internal UiScreen(UiOutput output)
+    {
+        (_output, Writer) = (output, new Output(output, this));
+        _interactive = output.IsInteractive;
+        if (!_interactive) return;
+
+        if (output is not MemoryOutput)
+        {
+            _session = TerminalSession.Begin();
+            Stopped = _session.CtrlC;
+            Console.CancelKeyPress += Interrupted;
+            AppDomain.CurrentDomain.ProcessExit += Leave; // Environment.Exit
+            AppDomain.CurrentDomain.UnhandledException += Leave; // in another thread
+            Watch(PosixSignal.SIGTERM, Close); // "kill"
+            if (!OperatingSystem.IsWindows())
+            {
+                Watch(PosixSignal.SIGQUIT, Close);
+                Watch(PosixSignal.SIGHUP, Close);
+                Watch(PosixSignal.SIGTSTP, Close); // Ctrl+Z shows the shell again …
+                Watch(PosixSignal.SIGCONT, Open); // … and "fg" comes back
+            }
+        }
+
+        Open();
+    }
+
+    /// <summary>The columns of the window.</summary>
+    public int Width => _output.Width;
+
+    /// <summary>The rows of the window.</summary>
+    public int Height => Math.Max(1, _output.Size.Height);
+
+    /// <summary>Is cancelled when the user presses Ctrl+C. Give it to long work.</summary>
+    public CancellationToken Stopped { get; }
+
+    /// <summary>The output for everything that is written while the window is used.</summary>
+    internal Output Writer { get; }
+
+    internal bool IsCtrlC => _interrupts > 0 || Stopped.IsCancellationRequested;
+
+    /// <summary>True when the work was ended on purpose.</summary>
+    internal bool HasEnded { get; private set; }
+
+    /// <summary>Shows a component. A <see cref="Split"/> and a pane fill the window. Only what is different is drawn again.</summary>
+    public void Show(UiComponent component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        Show(() => component);
+    }
+
+    /// <summary>Shows what the function returns. It is asked again when the window gets another size.</summary>
+    public void Show(Func<UiComponent> draw)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        ThrowIfStopped();
+        _draw = draw;
+        if (_interactive) Draw();
+    }
+
+    /// <summary>
+    /// Waits for a key. Meanwhile the picture follows the size of the window. After Ctrl+C it does not return, <see cref="UI.FullScreen(Action{UiScreen})"/> ends.
+    /// </summary>
+    public ConsoleKeyInfo ReadKey() => Next(null)!.Value;
+
+    /// <summary>Waits for a key, but not longer than this. Returns null when no key was pressed.</summary>
+    public ConsoleKeyInfo? ReadKey(TimeSpan timeout) => Next(timeout);
+
+    private ConsoleKeyInfo? Next(TimeSpan? timeout)
+    {
+        if (!_interactive) End(); // nobody can press a key: the picture is done
+        _reader ??= UI.CreateInteractiveReader();
+        if (_reader is ConsoleInputReader console && !WaitFor(console, timeout)) return null;
+        if (_reader.TryReadKey(out ConsoleKeyInfo key, Stopped)) return key;
+        ThrowIfStopped();
+        throw new OperationCanceledException("There are no more keys.");
+    }
+
+    /// <summary>Waits. The picture follows the size of the window, and Ctrl+C ends the work.</summary>
+    public void Wait(TimeSpan time)
+    {
+        if (!_interactive) End();
+        if (_output is not MemoryOutput) WaitFor(null, time);
+    }
+
+    private bool WaitFor(ConsoleInputReader? keys, TimeSpan? timeout)
+    {
+        long start = Environment.TickCount64;
+        while (true)
+        {
+            ThrowIfStopped();
+            if (keys?.PeekKey() == true) return true;
+            if (_draw is not null && (_dirty || _shown is null || (_shown.Width, _shown.Height) != (Width, Height))) Draw();
+            double left = timeout is { } time ? time.TotalMilliseconds - (Environment.TickCount64 - start) : 16;
+            if (left <= 0) return false;
+            Thread.Sleep((int)Math.Ceiling(Math.Min(16, left)));
+        }
+    }
+
+    private void ThrowIfStopped()
+    {
+        if (IsCtrlC) End();
+    }
+
+    private void End()
+    {
+        HasEnded = true;
+        throw new OperationCanceledException("The screen is closed.");
+    }
+
+    private void Draw()
+    {
+        var frame = ScreenBuffer.Create(Width, Height);
+        List<Row> rows = _draw!().Fill(frame.Width, frame.Height);
+        int used = Math.Min(TextLayout.Draw(frame, 0, 0, rows, frame.Height), frame.Height);
+        lock (_gate)
+        {
+            if (!_open) return;
+            // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
+            bool all = _dirty || _shown is null || _shown.Width != frame.Width || _shown.Height != frame.Height;
+            _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
+            (_shown, _dirty) = (frame, false);
+            if (_diff.Length == 0 && !all) return;
+            byte[] start = System.Text.Encoding.ASCII.GetBytes(all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H");
+            byte[] end = System.Text.Encoding.ASCII.GetBytes($"\x1b[{Math.Min(used + 1, frame.Height)};1H"); // a question comes below the picture
+            _output.WriteBytes([.. start, .. _diff.Bytes, .. end]);
+        }
+    }
+
+    // ------------------------------------------------------------------ the terminal
+
+    private void Open()
+    {
+        lock (_gate)
+        {
+            if (_open) return;
+            (_open, _dirty) = (true, true);
+            _output.WriteCodes("\x1b[?1049h\x1b[?25l");
+        }
+    }
+
+    private void Close()
+    {
+        lock (_gate)
+        {
+            if (!_open) return;
+            _open = false;
+            _output.WriteCodes("\x1b[0m\x1b[?1049l\x1b[?25h");
+        }
+    }
+
+    private void Leave(object? sender, EventArgs e) => Close();
+
+    private void Interrupted(object? sender, ConsoleCancelEventArgs e)
+    {
+        if (++_interrupts < 2) return; // the session has cancelled the token
+        Close();
+        e.Cancel = false; // the work does not listen: the second Ctrl+C ends the program
+    }
+
+    private void Watch(PosixSignal signal, Action action) => _signals.Add(PosixSignalRegistration.Create(signal, _ => action()));
+
+    /// <summary>Gives the window back.</summary>
+    public void Dispose()
+    {
+        Close();
+        if (_session is null) return;
+        AppDomain.CurrentDomain.ProcessExit -= Leave;
+        AppDomain.CurrentDomain.UnhandledException -= Leave;
+        Console.CancelKeyPress -= Interrupted;
+        foreach (PosixSignalRegistration signal in _signals) signal.Dispose();
+        _signals.Clear();
+        _session.Dispose();
+    }
+
+    /// <summary>A pipe or a file gets the last picture as normal output.</summary>
+    internal void PrintLast()
+    {
+        if (!_interactive && _draw is not null) UI.Print(_draw());
+    }
+
+    /// <summary>Notes that something else was written, so the next picture is drawn completely.</summary>
+    internal sealed class Output(UiOutput below, UiScreen screen) : UiOutput
+    {
+        public UiOutput Below => below;
+
+        public override bool IsInteractive => below.IsInteractive;
+
+        public override ColorMode Colors => below.Colors;
+
+        public override (int Width, int Height) Size => below.Size;
+
+        internal override void WriteText(string text)
+        {
+            screen._dirty = true;
+            below.WriteText(text);
+        }
+
+        internal override void WriteBytes(ReadOnlySpan<byte> bytes)
+        {
+            screen._dirty = true;
+            below.WriteBytes(bytes);
+        }
+    }
+}

@@ -23,10 +23,10 @@ public sealed class Place : UiBlock<Place>
     /// <summary>On the left side. The default.</summary>
     public Place Left() => Across(TextAlignment.Left);
 
-    /// <summary>In the middle of the height that <see cref="Height"/> sets.</summary>
+    /// <summary>In the middle of the height that <see cref="Height"/> sets, or of the screen or area it stands in.</summary>
     public Place Middle() => Down(TextAlignment.Center);
 
-    /// <summary>At the end of the height that <see cref="Height"/> sets.</summary>
+    /// <summary>At the end of the height that <see cref="Height"/> sets, or of the screen or area it stands in.</summary>
     public Place Bottom() => Down(TextAlignment.Right);
 
     /// <summary>Sets the smallest number of rows.</summary>
@@ -53,11 +53,38 @@ public sealed class Place : UiBlock<Place>
         return this;
     }
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    /// <summary>The columns of a <see cref="Grid"/> that the component goes over.</summary>
+    internal int Columns { get; private set; } = 1;
+
+    /// <summary>Goes over several columns of a <see cref="Grid"/>.</summary>
+    public new Place Span(int columns)
+    {
+        Columns = Math.Max(1, columns);
+        return this;
+    }
+
+    /// <summary>The space at the right is a part of the size, also when nothing is drawn there.</summary>
+    public override (int Width, int Height) Measure(int availableWidth)
+    {
+        (int width, int height) = base.Measure(availableWidth);
+        return (Math.Min(Math.Max(1, availableWidth), width + (_background.Kind == ColorKind.None && _across == TextAlignment.Left ? _right : 0)), height);
+    }
+
+    internal override bool WantsHeight => _content.WantsHeight;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, _height, fill: false);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => Layout(width, Math.Max(height, _height), fill: true);
+
+    private List<Row> Layout(int width, int height, bool fill)
     {
         // In a very narrow window the space goes first, then the content.
         int left = Math.Min(_left, Math.Max(0, width - 1) / 2), right = Math.Min(_right, Math.Max(0, width - 1 - left));
-        List<Row> rows = _content.RowsFor(width - left - right);
+        // Without a side to stand on, the component fills the area; else it keeps its own size.
+        fill &= _across == TextAlignment.Left && _down == TextAlignment.Left;
+        List<Row> rows = fill || (height > 0 && _content.WantsHeight)
+            ? _content.Fill(width - left - right, Math.Max(1, height - _top - _bottom))
+            : _content.RowsFor(width - left - right);
         bool wide = _across != TextAlignment.Left || _background.Kind != ColorKind.None;
         int inner = wide ? width - left - right : RowKit.Widest(rows);
         int widest = RowKit.Widest(rows), before = _across switch
@@ -68,7 +95,7 @@ public sealed class Place : UiBlock<Place>
         };
 
         var placed = new List<Row>(rows.Count + _top + _bottom);
-        int free = Math.Max(0, _height - rows.Count - _top - _bottom);
+        int free = Math.Max(0, height - rows.Count - _top - _bottom);
         int above = _down switch { TextAlignment.Center => free / 2, TextAlignment.Right => free, _ => 0 };
         placed.AddRange(Enumerable.Range(0, _top + above).Select(_ => new Row()));
         placed.AddRange(rows.Select(row => new Row().Put(RowKit.Space(left + before), default).Put(row)));

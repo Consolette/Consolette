@@ -84,6 +84,15 @@ internal static class TextLayout
                     NewRow();
                 }
 
+                if (columns > width)
+                {
+                    // A wide character in a single column.
+                    row.Add(new TextSegment("…", segment.Style));
+                    column += width;
+                    start = end += length;
+                    continue;
+                }
+
                 column += columns;
                 end += length;
             }

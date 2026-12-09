@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Catalog/SampleData.cs" />
+    <EmbeddedResource Include="Catalog/harbor.png" />
     <EmbeddedResource Include="Catalog/site.css" />
     <EmbeddedResource Include="Catalog/site.js" />
     <EmbeddedResource Include="../../README.md" LogicalName="README.md" />

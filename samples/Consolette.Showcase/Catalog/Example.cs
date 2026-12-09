@@ -28,6 +28,9 @@ public sealed record Example
     /// <summary>The theme of an example that shows one theme. Null: the theme that is chosen.</summary>
     public UiTheme? Theme { get; init; }
 
+    /// <summary>The letters in the picture are pixels, not a text that somebody reads.</summary>
+    public bool IsDrawing { get; init; }
+
     /// <summary>
     /// An example that is one expression. Its code is read from the call itself, so picture and code cannot differ.
     /// Give <paramref name="code"/> only when a user would write it in another way.

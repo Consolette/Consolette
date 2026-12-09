@@ -1,0 +1,186 @@
+using static Consolette.Showcase.Catalog.SampleData;
+
+namespace Consolette.Showcase.Catalog;
+
+/// <summary>Grids: rows and columns of components.</summary>
+public static class GridExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("Grid", "Rows and columns", "Every Row has its cells from the left to the right. A column is as wide as it needs.",
+            () => new Grid()
+                .Row("Project", "shop")
+                .Row("Version", UI.Markup("2.4.1 <muted>from today</>"))
+                .Row("Tests", UI.Markup("<success>334 passed</>, 2 skipped"))),
+        Example.Of("Grid", "Cards of the same size", "Three columns share the width. In a narrow window everything stands in one column.",
+            () => new Grid()
+                .Columns("*", "*", "*")
+                .Row(new Pane("1,420").Title("Orders"), new Pane("38").Title("Returns"), new Pane("4.7 of 5\n212 reviews").Title("Stars"))),
+        Example.Of("Grid", "Widths and sides", "One column takes the rest, the last one goes to the right.",
+            () => new Grid()
+                .Columns(GridColumn.Size(8), GridColumn.Share(1), GridColumn.Auto.Right())
+                .Row("10:39", "Backup of the database", UI.Markup("<success>12 s</>"))
+                .Row("10:41", "Copy to the other server", UI.Markup("<warning>184 s</>"))
+                .Row("10:45", "Delete old files", UI.Markup("<success>3 s</>"))),
+        Example.Of("Grid", "Over several columns", "Span makes a cell wider. A cell that is alone in its row takes all of it.",
+            () => new Grid()
+                .Columns("*", "*", "*")
+                .Row(new Pane("The shop is open.").Title("Today"))
+                .Row(BarChart.From(servers, s => s.Name, s => s.Cpu).InPane("Load").Span(2), new Pane("6 servers\n1 is off").Title("London"))),
+        Example.Of("Grid", "From a list", "Cells fills row after row.",
+            () => new Grid().Cells(3, [.. servers.Select(s => new StatCard(s.Name, s.Cpu))]).Gap(4, 1)),
+        .. Presets.Examples<GridStyle>("Grid", typeof(GridStyles),
+            style => new Grid()
+                .Row("api-1", "London", "41.5 %")
+                .Row("worker-1", "Durham", "12.0 %")
+                .Row("cache-1", "Leeds", "63.2 %")
+                .Style(style)),
+    ];
+}
+
+/// <summary>Splits: a screen with areas.</summary>
+public static class SplitExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("Split", "Areas with names", "Name the areas, then put something into them. Do it again later and only that area changes.",
+            () => new Split("head", "main", "foot")
+                .Show("head", UI.Markup("<accent>Shop</>  10:41"))
+                .Show("main", BarChart.From(servers, s => s.Name, s => s.Cpu))
+                .Show("foot", UI.Markup("<muted>q quit   r refresh</>"))),
+        Example.Of("Split", "Side by side", "An area can be divided again, as often as you want.",
+            () => new Split("head", "main")
+                .Area("main", main => main.Columns("menu", "content"))
+                .Area("menu", menu => menu.Size(14).Title("Servers"))
+                .Area("content", content => content.Title("Load"))
+                .Show("head", UI.Markup("<accent>Shop</>  10:41"))
+                .Show("menu", new Stack("api-1", "api-2", "worker-1"))
+                .Show("content", BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu))),
+        Example.Of("Split", "Sizes", "Size is fixed, Share divides the rest, Min keeps an area readable. An empty area shows its name and size.",
+            () => Split.Columns("left", "middle", "right")
+                .Area("left", left => left.Size(16))
+                .Area("middle", middle => middle.Share(2))
+                .Area("right", right => right.Share(1).Min(12))
+                .Width(60)
+                .Height(7)),
+        Example.Of("Split", "Hide an area", "The others get its room. Show brings it back.",
+            () => new Split("head", "log", "foot")
+                .Area("log", log => log.Hide())
+                .Show("head", "Everything is fine.")
+                .Show("foot", UI.Markup("<muted>l show the log</>"))),
+        .. Presets.Examples<SplitStyle>("Split", typeof(SplitStyles),
+            style => new Split("head", "main")
+                .Area("main", main => main.Columns("menu", "content"))
+                .Area("menu", menu => menu.Size(14).Title("Menu"))
+                .Show("head", UI.Markup("<accent>Shop</>  10:41"))
+                .Show("menu", "Orders\nReturns")
+                .Show("content", UI.Markup("<success>1,420</> orders\n<warning>38</> returns"))
+                .Style(style)),
+    ];
+}
+
+/// <summary>Programs that use the whole window.</summary>
+public static class FullScreenExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("FullScreen", "The whole window in one call", "Q, Esc or Ctrl+C give the terminal back as it was. Also after an exception.",
+            () => new Pane("Press q to close this window.").Title("Hello").Height(8).Expand(),
+            code: """
+                UI.FullScreen(() => new Pane("Press q to close this window.").Title("Hello"));
+                """),
+        new()
+        {
+            Component = "FullScreen", Name = "A clock", Description = "With \"every\" the picture is drawn again and again. Only what changed is written, so nothing flickers.",
+            Build = _ => Clock(41),
+            Steps = _ => [.. Enumerable.Range(41, 5).Select(Clock)],
+            Code = """
+                var start = new DateTime(2026, 5, 1, 10, 41, 40);
+                int seconds = 0;
+                UI.FullScreen(() => new Pane($"{start.AddSeconds(++seconds):HH:mm:ss}").Title("Clock"),
+                    every: TimeSpan.FromSeconds(1));
+                """,
+        },
+        new()
+        {
+            Component = "FullScreen", Name = "Own keys", Description = "Your function gets every key. When it returns false, the window closes.",
+            Build = _ => Menu(1),
+            Steps = _ => [Menu(0), Menu(1), Menu(2), Menu(1)],
+            Code = """
+                int row = 1;
+                UI.FullScreen(
+                    () => new Pane(new Stack([.. servers.Take(3).Select((s, i) =>
+                        UI.Markup(i == row ? $"<accent>▶ {s.Name}</>" : $"  {s.Name}"))])).Title("Servers"),
+                    key =>
+                    {
+                        if (key.Key == ConsoleKey.DownArrow) row = Math.Min(row + 1, 2);
+                        if (key.Key == ConsoleKey.UpArrow) row = Math.Max(row - 1, 0);
+                        return key.Key != ConsoleKey.Q;
+                    });
+                """,
+        },
+        Example.Of("FullScreen", "Your own loop", "Show, ReadKey, change one area, show again. The layout follows the size of the window by itself.",
+            () => new Split("head", "main", "foot")
+                .Area("head", head => head.Size(1))
+                .Area("foot", foot => foot.Size(1))
+                .Show("head", UI.Markup("<accent>Shop</>"))
+                .Show("main", Table.From(servers).Style(TableStyles.Airy))
+                .Show("foot", UI.Markup("<muted>s sort by load   q quit</>"))
+                .Height(13),
+            code: """
+                var layout = new Split("head", "main", "foot")
+                    .Area("head", head => head.Size(1))
+                    .Area("foot", foot => foot.Size(1))
+                    .Show("head", UI.Markup("<accent>Shop</>"))
+                    .Show("main", Table.From(servers).Style(TableStyles.Airy))
+                    .Show("foot", UI.Markup("<muted>s sort by load   q quit</>"));
+                UI.FullScreen(screen =>
+                {
+                    while (true)
+                    {
+                        screen.Show(layout);
+                        ConsoleKeyInfo key = screen.ReadKey();
+                        if (key.Key == ConsoleKey.Q) return;
+                        if (key.Key == ConsoleKey.S) layout.Show("main", Table.From(servers.OrderBy(s => s.Cpu)).Style(TableStyles.Airy));
+                    }
+                });
+                """),
+        Example.Of("FullScreen", "Ask something", "UI.Ask, UI.Select and UI.Confirm work below the picture.",
+            () => new Stack(new Pane("api-1 restarts").Title("Servers").Expand(), UI.Line("Restart api-2 too? [y/N]")),
+            code: """
+                UI.FullScreen(screen =>
+                {
+                    screen.Show(new Stack(new Pane("api-1 restarts").Title("Servers").Width(40)));
+                    bool both = UI.Confirm("Restart api-2 too?");
+                    screen.Show(new Pane(both ? "both restart" : "only api-1 restarts").Title("Servers"));
+                    screen.ReadKey();
+                });
+                """),
+    ];
+
+    private static UiComponent Clock(int second) => new Pane($"10:41:{second}").Title("Clock").Height(6).Expand();
+
+    private static UiComponent Menu(int row) => new Pane(new Stack([.. servers.Take(3).Select((s, i) =>
+        UI.Markup(i == row ? $"<accent>▶ {s.Name}</>" : $"  {s.Name}"))])).Title("Servers").Height(8).Expand();
+}
+
+/// <summary>More ways to put components beside and below each other. They stand on the page "Layout".</summary>
+public static class PlacingExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("Layout", "The same height", "SameHeight makes all panes of a row as high as the highest one.",
+            () => new Columns(
+                new Pane("api-1\napi-2\napi-3").Title("London"),
+                new Pane("worker-1").Title("Durham"))
+                .SameHeight()),
+        Example.Of("Layout", "In the middle of the row", "Middle and Bottom say where a lower column stands.",
+            () => new Columns(
+                new Pane("one\ntwo\nthree"),
+                UI.Line().Accent("→"),
+                new Pane("three\ntwo\none"))
+                .Middle()),
+        Example.Of("Layout", "Two notes", "The text in the lower edge has its own side.",
+            () => new Pane("12 deploys, 0 errors").Title("Today").Footer("10:41").FooterAt(TextAlignment.Right).Width(40).Expand()),
+    ];
+}

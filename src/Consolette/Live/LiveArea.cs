@@ -30,7 +30,8 @@ public sealed class LiveArea
 
             (int width, int height) = UI.Output.Size;
             width = Math.Max(1, width);
-            List<Row> rows = component.RowsFor(width);
+            // A screen layout gets the window, everything else is as high as it needs.
+            List<Row> rows = component.WantsHeight ? component.Fill(width, Math.Max(1, height - 1)) : component.RowsFor(width);
             // What scrolled out of the window cannot be drawn again, so the area is never higher than the window.
             if (rows.Count > height - 1) rows.RemoveRange(Math.Max(1, height - 1), rows.Count - Math.Max(1, height - 1));
             if (width == _shownWidth && _shown is not null && Same(rows, _shown)) return;

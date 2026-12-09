@@ -1,99 +1,89 @@
 using Consolette.Rendering;
+using Consolette.Showcase.Catalog;
 
 namespace Consolette.Showcase;
 
-/// <summary>
-/// One showcase page. Pages render themselves into a ScreenBuffer. In
-/// interactive mode (App) a page may also handle keys; in batch mode
-/// (--page / --all) pages are rendered once and printed.
-/// </summary>
+/// <summary>One page of the showcase: it draws itself as a component and gets the keys while it is open.</summary>
 public abstract class ShowcasePage
 {
-    /// <summary>Unique identifier used by --page &lt;name&gt;.</summary>
+    /// <summary>The word for <c>--page</c>, also found by the search of the menu.</summary>
     public abstract string Name { get; }
 
-    /// <summary>Title shown in the menu and on the page.</summary>
+    /// <summary>The title in the menu.</summary>
     public abstract string Title { get; }
 
-    /// <summary>One-line description shown in the menu.</summary>
-    public virtual string Description => string.Empty;
+    /// <summary>One sentence for the menu.</summary>
+    public abstract string Description { get; }
 
-    /// <summary>
-    /// Renders the page into <paramref name="buffer"/> (full width x full
-    /// height). Static pages ignore <paramref name="input"/>.
-    /// </summary>
-    public abstract void Render(ScreenBuffer buffer, PageInput input);
+    /// <summary>The heading above this page in the menu.</summary>
+    public virtual string Group => "Screens";
 
-    /// <summary>
-    /// True when the page is interactive: the app keeps it open and routes
-    /// keys to <see cref="HandleKey"/> until the user presses Esc.
-    /// </summary>
-    public virtual bool IsInteractive => true;
+    /// <summary>The page in a window of this size.</summary>
+    public abstract UiComponent Draw(int width, int height);
 
-    /// <summary>
-    /// Handles one key press while the page is open. Pages that do not
-    /// override this show their keys as static hints.
-    /// </summary>
+    /// <summary>What the menu shows beside the list: normally the page itself, only smaller.</summary>
+    public virtual UiComponent Preview(int width, int height) => Draw(width, height);
+
+    /// <summary>Handles a key. The app itself knows Esc, q and t.</summary>
     public virtual void HandleKey(ConsoleKeyInfo key)
     {
     }
 
-    /// <summary>
-    /// True while the page animates on its own (progress bars, spinners, live
-    /// data). The app redraws such pages without a key press.
-    /// </summary>
+    /// <summary>True while the page moves, so it is drawn again without a key.</summary>
     public virtual bool IsAnimated => false;
 
-    /// <summary>
-    /// Renders <paramref name="render"/> into a fresh screen-sized buffer and
-    /// then blits it into <paramref name="buffer"/> at (0, 0), clipping to
-    /// (buffer.Width, buffer.Height - 1). Use this instead of rendering
-    /// directly into <paramref name="buffer"/> when the content is taller than
-    /// the page can show, so the last row stays free for the hint line.
-    /// </summary>
-    protected static void RenderClipped(ScreenBuffer buffer, Action<ScreenBuffer> render)
-    {
-        int width = Math.Max(20, buffer.Width);
-        int height = Math.Max(8, buffer.Height);
-        var scratch = ScreenBuffer.Create(width, height);
-        render(scratch);
-        buffer.Copy(scratch, 0, 0, 0, height - 1);
-    }
+    /// <summary>True while letters are text, so q does not quit.</summary>
+    public virtual bool IsTyping => false;
 
-    /// <summary>Key hints for the last line of the page (static pages).</summary>
-    protected static void WriteHints(ScreenBuffer buffer, string hints)
+    /// <summary>The whole window: the page on the background of the theme.</summary>
+    public UiComponent View(int width, int height) =>
+        new Place(Draw(width, height)).Height(height).Fill(UI.Theme.Background);
+
+    /// <summary>Draws the page into a buffer, for <c>--page</c> and the tests.</summary>
+    public void Render(ScreenBuffer buffer, PageInput input) =>
+        View(buffer.Width, buffer.Height).RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
+
+    /// <summary>The last line: as many keys as fit.</summary>
+    protected static UiComponent Keys(int width, params (string Key, string Text)[] keys)
     {
-        UiTheme t = ThemeManager.Current;
-        int width = buffer.Width;
-        if (hints.Length > width - 2) hints = hints[..(width - 2)];
-        buffer.WriteText(1, buffer.Height - 1, hints, t.MutedStyle.WithDim());
+        var line = new KeyHelp();
+        int used = 1;
+        foreach ((string key, string text) in keys)
+        {
+            used += key.Length + 1 + text.Length;
+            if (used > width) break;
+            line.Add(key, text);
+            used += 3;
+        }
+
+        return line.Pad(1);
     }
 }
 
-/// <summary>Keyboard state passed to interactive pages.</summary>
+/// <summary>The size for <see cref="ShowcasePage.Render"/>.</summary>
 public sealed class PageInput
 {
-    public ConsoleKeyInfo LastKey { get; set; }
     public int Width { get; set; } = 80;
     public int Height { get; set; } = 24;
 }
 
-/// <summary>Registry of all showcase pages.</summary>
+/// <summary>All pages.</summary>
 public static class Pages
 {
-    /// <summary>The components that have an own page here, and the page name when it is not the component name.</summary>
-    private static readonly Dictionary<string, string> Names = new() { ["Themes"] = "theme", ["Recipes"] = string.Empty };
+    /// <summary>The components that have another page name here.</summary>
+    private static readonly Dictionary<string, string> Names = new() { ["Themes"] = "theme" };
 
-    /// <summary>Every page, in menu order: one per component of the catalog, the screens to play with, the recipes.</summary>
+    /// <summary>Every page in the order of the menu: whole screens, one page per component, the recipes.</summary>
     public static IReadOnlyList<ShowcasePage> All { get; } =
     [
-        .. Catalog.Catalog.Components
-            .Where(component => Names.GetValueOrDefault(component) != string.Empty)
-            .Select(component => new CatalogPage(component, name: Names.GetValueOrDefault(component))),
-        new LiveDemoPage(),
+        new ReportPage(),
+        new DashboardPage(),
+        new DeployPage(),
         new InputPage(),
         new ColorModePage(),
-        new DashboardPage(),
+        .. Catalog.Catalog.Entries
+            .Where(entry => entry.Name != "Recipes")
+            .Select(entry => new CatalogPage(entry, Names.GetValueOrDefault(entry.Name))),
         new RecipePage("howto-table", 0),
         new RecipePage("howto-prompt", 1),
         new RecipePage("howto-progress", 2),

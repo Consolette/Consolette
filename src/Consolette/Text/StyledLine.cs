@@ -111,6 +111,8 @@ public sealed class StyledLine : UiComponent
 
     internal override List<Row> RowsFor(int width) => Layout(width);
 
+    internal override List<Row> Fill(int width, int height) => Layout(width);
+
     /// <summary>Measures the size the component wants at the given maximum width.</summary>
     public override (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(Layout(availableWidth));
 

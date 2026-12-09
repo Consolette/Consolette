@@ -319,10 +319,12 @@ public sealed class TestTerminal
     private static int ParseSingle(string text, int fallback) =>
         int.TryParse(text, out int v) && v > 0 ? v : fallback;
 
-    private void ApplySgr(string paramText)
+    private void ApplySgr(string paramText) => _activeStyle = Sgr(paramText, _activeStyle);
+
+    /// <summary>The style after a code such as <c>1;38;5;208</c>.</summary>
+    internal static UiStyle Sgr(string paramText, UiStyle style)
     {
         var parts = paramText.Split(';', StringSplitOptions.None);
-        UiStyle style = _activeStyle;
         for (int i = 0; i < parts.Length; i++)
         {
             if (!int.TryParse(parts[i], out int code)) continue;
@@ -333,7 +335,10 @@ public sealed class TestTerminal
                 case 2: style = style.WithDim(); break;
                 case 3: style = style.WithItalic(); break;
                 case 4: style = style.WithUnderline(); break;
+                case 5: style = style.WithBlink(); break;
                 case 7: style = style.WithReverse(); break;
+                case 9: style = style.WithStrike(); break;
+                case 53: style = style.WithOverline(); break;
                 case 22: style = style.WithBold(false).WithDim(false); break;
                 case 23: style = style.WithItalic(false); break;
                 case 24: style = style.WithUnderline(false); break;
@@ -371,7 +376,7 @@ public sealed class TestTerminal
             }
         }
 
-        _activeStyle = style;
+        return style;
     }
 
     private sealed class Output(TestTerminal terminal) : ITerminalOutput

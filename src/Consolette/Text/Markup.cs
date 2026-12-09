@@ -7,6 +7,7 @@ namespace Consolette;
 /// Text with tags: <c>&lt;b&gt;bold&lt;/&gt;</c>, <c>&lt;red&gt;</c>, <c>&lt;bold #ff8800 on black&gt;</c>, <c>&lt;success&gt;</c>,
 /// <c>&lt;link=https://example.com&gt;</c>, <c>&lt;gradient&gt;</c>. <c>&lt;/&gt;</c> ends the last tag.
 /// What is not a known tag stays as it is, so a text like "List&lt;string&gt;" or "a &lt; b" never breaks anything.
+/// <c>:rocket:</c> is a picture, see <see cref="Emoji"/>; <c>\:rocket:</c> is the text.
 /// </summary>
 internal static class Markup
 {
@@ -61,7 +62,15 @@ internal static class Markup
             }
 
             char c = text[i];
-            if (c == '\\' && i + 1 < text.Length && text[i + 1] is ('<' or '\\'))
+            // ":rocket:" is a picture. It never goes over a value that was put into the text.
+            if (c == ':' && UI.Emoji && Emoji.At(text, i, literal is not null && next < literal.Count ? literal[next].Start.Value : text.Length) is { } emoji)
+            {
+                plain.Append(emoji.Picture);
+                i += emoji.Length;
+                continue;
+            }
+
+            if (c == '\\' && i + 1 < text.Length && (text[i + 1] is '<' or '\\' || (UI.Emoji && Emoji.At(text, i + 1, text.Length) is not null)))
             {
                 plain.Append(text[i + 1]);
                 i += 2;

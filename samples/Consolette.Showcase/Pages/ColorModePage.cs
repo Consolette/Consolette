@@ -2,87 +2,84 @@ using Consolette.Rendering;
 
 namespace Consolette.Showcase;
 
-/// <summary>
-/// Demonstrates all color modes: TrueColor, 256-color, 16-color ANSI, and NO_COLOR.
-/// </summary>
+/// <summary>The same picture in every kind of terminal, from 16 million colors to none.</summary>
 public sealed class ColorModePage : ShowcasePage
 {
+    private static readonly (string Name, string About, ColorMode Mode)[] Modes =
+    [
+        ("True color", "24 bit, nearly every terminal of today", ColorMode.TrueColor),
+        ("256 colors", "older terminals and some remote connections", ColorMode.Ansi256),
+        ("16 colors", "the colors that the user has set in the terminal", ColorMode.Ansi16),
+        ("No colors", "NO_COLOR is set, or the output goes to a file", ColorMode.None),
+    ];
+
     public override string Name => "colors";
-    public override string Title => "Color Modes";
-    public override string Description => "TrueColor, 256-color, 16-color ANSI, NO_COLOR fallback";
+    public override string Title => "Colors";
+    public override string Description => "Every color changes to the nearest one that the terminal can show.";
 
-    public override void Render(ScreenBuffer buffer, PageInput input)
+    public override UiComponent Draw(int width, int height) =>
+        new Split("page", "foot").Style(SplitStyles.None)
+            .Area("foot", foot => foot.Size(1))
+            .Show("page", Page(width - 2, height - 1).Pad(1, 0))
+            .Show("foot", Keys(width, ("Esc", "back"), ("t", "theme"), ("q", "quit")))
+            .Height(height);
+
+    public override UiComponent Preview(int width, int height) => Page(width, height);
+
+    private static Stack Page(int width, int height)
     {
-        UiTheme t = ThemeManager.Current;
-        int width = buffer.Width;
-        int col = 2;
-        int row = 1;
-
-        buffer.WriteText(col, row++, "color modes", t.HeadingStyle);
-        row++;
-        buffer.WriteText(col, row, "Consolette adapts to the terminal's color capabilities.", t.MutedStyle);
-        row += 3;
-
-        // TrueColor demo
-        if (row + 5 < buffer.Height)
+        ColorMode yours = UI.Output.Colors;
+        var page = new Stack(UI.Line().Accent("Colors").Muted("  You never have to ask which ones the terminal knows."));
+        bool roomy = height >= 1 + Modes.Length * 6;
+        foreach ((string name, string about, ColorMode mode) in Modes)
         {
-            buffer.WriteText(col, row++, "true color (24-bit)", t.HeadingStyle);
-            row++;
-            string trueColorDemo = "The quick brown fox";
-            buffer.WriteText(col, row, trueColorDemo, UiStyle.Plain.WithForeground(UiColor.FromHex("#FF6B35")));
-            row++;
-            buffer.WriteText(col, row, "  gradient: ", t.MutedStyle);
-            var colors = new[] { "#FF0000", "#FF7700", "#FFFF00", "#00FF00", "#0000FF", "#8B00FF" };
-            int cx = col + 12;
-            foreach (var hex in colors)
+            if (roomy) page.Add("");
+            var title = UI.Line().Bold(name).Muted("  " + about);
+            if (mode == yours) title.Success("  ● yours");
+            page.Add(title.NoWrap()).Add(In(mode, width));
+        }
+
+        return page;
+    }
+
+    /// <summary>The picture, with the colors that this kind of terminal has.</summary>
+    private static BufferView In(ColorMode mode, int width)
+    {
+        ScreenBuffer picture = BufferView.Draw(new Stack(
+            new Rainbow(),
+            UI.Line().Success("✓ saved   ").Warning("! slow   ").Error("✗ failed   ").Info("i new   ").Accent("accent").NoWrap(),
+            new ProgressBar("Load", 72).Style(ProgressBarStyles.Gradient)), width);
+        for (int y = 0; y < picture.Height; y++)
+        {
+            for (int x = 0; x < picture.Width; x++)
             {
-                buffer.WriteText(cx, row, "███", UiStyle.Plain.WithForeground(UiColor.FromHex(hex)));
-                cx += 4;
+                Cell cell = picture.ReadCell(x, y);
+                if (!cell.IsContinuation) picture.WriteCell(x, y, cell.Rune, cell.Style.Adapt(mode));
             }
-            row += 2;
         }
 
-        // 256-color demo
-        if (row + 4 < buffer.Height)
+        return new BufferView(picture);
+    }
+
+    /// <summary>All colors in one row.</summary>
+    private sealed class Rainbow : UiComponent
+    {
+        public override (int Width, int Height) Measure(int availableWidth) => (availableWidth, 1);
+
+        public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
         {
-            buffer.WriteText(col, row++, "256-color palette", t.HeadingStyle);
-            row++;
-            buffer.WriteText(col, row, "Standard bright colors: ", t.MutedStyle);
-            buffer.WriteText(col + 22, row, " ███ ███ ███ ███ ███ ███", 
-                UiStyle.Plain.WithForeground(UiColor.Ansi256(196)));
-            row += 2;
+            for (int i = 0; i < width; i++) buffer.WriteCell(x + i, y, '█', UiStyle.Plain.Color(Hue(i * 360.0 / width)));
+            return 1;
         }
 
-        // 16-color demo
-        if (row + 4 < buffer.Height)
+        private static UiColor Hue(double degrees)
         {
-            buffer.WriteText(col, row++, "16-color ANSI", t.HeadingStyle);
-            row++;
-            buffer.WriteText(col, row, "Basic: ", t.MutedStyle);
-            buffer.WriteText(col + 8, row, "black red green yellow blue magenta cyan white",
-                UiStyle.Plain.WithForeground(UiColor.Ansi16(15)));
-            row += 2;
+            return UiColor.Rgb(Part(0), Part(120), Part(240));
+            byte Part(double middle)
+            {
+                double away = Math.Abs((degrees - middle + 540) % 360 - 180);
+                return (byte)(255 * Math.Clamp(2 - away / 60, 0, 1));
+            }
         }
-
-        // NO_COLOR demo
-        if (row + 4 < buffer.Height)
-        {
-            buffer.WriteText(col, row++, "NO_COLOR (plain text)", t.HeadingStyle);
-            row++;
-            buffer.WriteText(col, row, "When NO_COLOR is set or output is redirected, all styling is stripped.", t.MutedStyle);
-            row += 2;
-        }
-
-        // Current mode
-        if (row + 3 < buffer.Height)
-        {
-            buffer.WriteText(col, row++, "current detection", t.HeadingStyle);
-            row++;
-            var mode = TerminalDetection.DetectColorMode(true);
-            buffer.WriteText(col, row, $"Detected mode: {mode}", t.TextStyle);
-            row++;
-        }
-
-        WriteHints(buffer, "q quit  Esc back");
     }
 }

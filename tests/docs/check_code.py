@@ -24,7 +24,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SITE = os.path.abspath(sys.argv[1])
 SAMPLE = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "SampleData.cs")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
-NOT_RUN = re.compile(r"\bUI\.(Ask|Select|Confirm)|\bLiveDisplay\b|\.Start\(|ReadKey|ConsoleInputReader|\bUI\.Progress\(")
+NOT_RUN = re.compile(r"\bUI\.(Ask|Select|Confirm)|\bLiveDisplay\b|\.Start\(|ReadKey|ConsoleInputReader|\bUI\.Progress\(|\bPicture\.Load\(")
 INTERNAL = re.compile(r"ScreenBuffer|\bprivate\b|</?example:|\.Render\(")
 TYPE_DECL = re.compile(r"^(public |internal )?(sealed |static |readonly )*(record|class|struct|enum|interface)\b")
 USING = re.compile(r"^using (static )?[\w.]+;\s*$")
@@ -171,7 +171,7 @@ def main():
 
     try:
         out = subprocess.run(["dotnet", os.path.join(work, "bin", "Release", "net10.0", "code.dll")], stdin=subprocess.DEVNULL,
-                             capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
+                             cwd=work, capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode("utf-8", "replace")
         last = re.findall(r"@@@(\d+)", out)

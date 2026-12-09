@@ -9,7 +9,7 @@ public sealed record Entry(string Group, string Name, string Blurb, IReadOnlyLis
 /// </summary>
 public static class Catalog
 {
-    private const string Texts = "Text", Data = "Data", Charts = "Charts", Work = "Progress", Layout = "Layout", More = "More";
+    private const string Texts = "Text", Data = "Data", Charts = "Charts", Work = "Progress", Layout = "Layout", Pictures = "Pictures", More = "More";
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
@@ -21,6 +21,7 @@ public static class Catalog
         new(Texts, "Quote", "Words of somebody else, with the author.", QuoteExamples.All),
         new(Texts, "KeyHelp", "One line that says which keys work.", KeyHelpExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
+        new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
 
         // Data
         new(Data, "Table", "Your objects as a table, in many ready-made looks.", TableExamples.All),
@@ -49,11 +50,20 @@ public static class Catalog
         new(Layout, "Pane", "A frame with a title around any other component.", PaneExamples.All),
         new(Layout, "Columns", "Components side by side, below each other when the window is narrow.", ColumnsExamples.All),
         new(Layout, "TabBar", "A row of tabs.", TabBarExamples.All),
-        new(Layout, "Layout", "Components beside and below each other.", LayoutExamples.All),
+        new(Layout, "Layout", "Components beside and below each other.", [.. LayoutExamples.All, .. PlacingExamples.All]),
+        new(Layout, "Grid", "Rows and columns that line up, with or without lines.", GridExamples.All),
+        new(Layout, "Split", "A screen with areas that have names and sizes.", SplitExamples.All),
+        new(Layout, "FullScreen", "The whole window for your program, and the terminal back at the end.", FullScreenExamples.All),
+
+        // Pictures
+        new(Pictures, "Canvas", "Lines, circles and curves, drawn with small pixels.", CanvasExamples.All),
+        new(Pictures, "Picture", "PNG and BMP files as colored characters.", PictureExamples.All),
+        new(Pictures, "QrCode", "Codes that a phone reads from the screen.", QrCodeExamples.All),
 
         // More
         new(More, "App", "Programs with commands, options, help and Tab completion.", AppExamples.All),
         new(More, "Themes", $"{ThemeNames.All.Count} sets of colors, for dark and for light terminals.", ThemeExamples.All),
+        new(More, "Export", "Save the output as a picture or a page, and test your program.", ExportExamples.All),
         new(More, "Recipes", "Short answers to the question: how do I do that?", RecipeExamples.All),
     ];
 
