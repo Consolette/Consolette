@@ -16,7 +16,8 @@ README.md and getting-started.html must stand on their own: a block may use the 
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
-Needs a finished Release build. Snippets that wait for a key or run live are compiled but not run.
+Needs a finished Release build. Snippets that wait for a key, that move or that print the time of now are compiled
+but not run.
 """
 import glob, html, os, re, shutil, subprocess, sys, tempfile
 
@@ -24,7 +25,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SITE = os.path.abspath(sys.argv[1])
 SAMPLE = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "SampleData.cs")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
-NOT_RUN = re.compile(r"\bUI\.(Ask|Select|Confirm)|\bLiveDisplay\b|\.Start\(|ReadKey|ConsoleInputReader|\bUI\.Progress\(|\bPicture\.Load\(")
+NOT_RUN = re.compile(r"\bUI\.(Ask|Select|Confirm)|\bLiveDisplay\b|\.Start\(|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track)\(|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bPicture\.Load\(")
 INTERNAL = re.compile(r"ScreenBuffer|\bprivate\b|</?example:|\.Render\(")
 TYPE_DECL = re.compile(r"^(public |internal )?(sealed |static |readonly )*(record|class|struct|enum|interface)\b")
 USING = re.compile(r"^using (static )?[\w.]+;\s*$")

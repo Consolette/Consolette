@@ -100,16 +100,7 @@ public static partial class UI
     public static int Print(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
-        UiOutput output = Output;
-        if (component is StyledLine line && !output.IsInteractive && output.Colors == ColorMode.None)
-        {
-            output.WriteLine(line.PlainText); // a log file has no width, so a sentence stays in one row
-            return 1;
-        }
-
-        ScreenBuffer frame = PlainText.Draw(output.Colors == ColorMode.None, () => component.Draw(output.Width));
-        if (frame.Height > 0) output.WriteFrame(frame);
-        return frame.Height;
+        return Output.Print(component);
     }
 
     /// <summary>Shows a list as a table: one row for every item, one column for every property.</summary>

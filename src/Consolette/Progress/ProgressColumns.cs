@@ -1,0 +1,169 @@
+namespace Consolette;
+
+/// <summary>
+/// The columns of a <see cref="Progress"/>, from left to right:
+/// <c>progress.Columns(c => c.Name().Bar().Bytes().Speed().TimeLeft())</c>. In a narrow window the less important ones
+/// disappear, so that the bar always has room.
+/// </summary>
+public sealed class ProgressColumns
+{
+    /// <summary>One cell: the task, its values of this moment and the time since the picture began.</summary>
+    internal readonly record struct Cell(ProgressTask Task, ProgressTask.Moment Now, UiTheme Theme, TimeSpan Time, bool IsSum);
+
+    /// <summary>
+    /// How a column is drawn. <paramref name="Rank"/>: the smallest one disappears first, 0 never does.
+    /// <paramref name="Least"/>: columns that are always kept free, so nothing jumps when a number gets longer.
+    /// </summary>
+    internal sealed record Column(Kind Kind, int Rank, bool Right, Func<Cell, Row> Draw, Func<Cell, int>? Least = null);
+
+    internal enum Kind
+    {
+        Sign,
+        Name,
+        Bar,
+        Amount,
+        Other,
+    }
+
+    internal List<Column> All { get; } = [];
+
+    internal ProgressBarStyle? BarLook { get; private set; }
+
+    internal SpinnerStyle? SpinnerLook { get; private set; }
+
+    internal bool HasBytes { get; private set; }
+
+    internal bool HasAmount => All.Exists(c => c.Kind == Kind.Amount);
+
+    internal bool HasNote { get; private set; }
+
+    /// <summary>Shows only warnings.</summary>
+    internal static Column WarningNote { get; } = new(Kind.Other, 1, false, c => c.Now.Warned ? RowKit.Of(c.Now.Note, c.Theme.WarningStyle) : []);
+
+    internal static ProgressColumns Usual() => new ProgressColumns().Spinner().Name().Bar().Percent().TimeLeft().Note();
+
+    private ProgressColumns Add(Kind kind, int rank, bool right, Func<Cell, Row> draw, Func<Cell, int>? least = null)
+    {
+        All.Add(new Column(kind, rank, right, draw, least));
+        return this;
+    }
+
+    /// <summary>A spinner while the task runs, then a sign that says how it went.</summary>
+    public ProgressColumns Spinner(SpinnerStyle? style = null)
+    {
+        SpinnerLook = style;
+        return Add(Kind.Sign, 0, false, _ => []);
+    }
+
+    /// <summary>The name of the task.</summary>
+    public ProgressColumns Name() => Add(Kind.Name, 0, false, c => c.Task.LabelLine.Row(c.Theme,
+        c.IsSum ? c.Theme.TextStyle.Bold() : c.Now.State is WorkState.Waiting or WorkState.Skipped ? c.Theme.MutedStyle : c.Theme.TextStyle));
+
+    /// <summary>The bar. It takes all the room that the others leave.</summary>
+    public ProgressColumns Bar(ProgressBarStyle? style = null)
+    {
+        BarLook = style;
+        return Add(Kind.Bar, 0, false, _ => []);
+    }
+
+    /// <summary>The finished part in percent.</summary>
+    public ProgressColumns Percent(int decimals = 0)
+    {
+        double steps = Math.Pow(10, decimals = Math.Clamp(decimals, 0, 6));
+        string format = "0" + (decimals == 0 ? "" : "." + new string('0', decimals));
+        return Add(Kind.Other, 7, true,
+            // Rounded down: only a finished task says 100%.
+            c => c.Now.Part is not { } part || c.Now.State == WorkState.Waiting ? [] : RowKit.Of(
+                (Math.Floor(part * 100 * steps + 1e-9) / steps).ToString(format, System.Globalization.CultureInfo.InvariantCulture) + "%", Number(c)),
+            _ => 4 + (decimals == 0 ? 0 : decimals + 1));
+    }
+
+    /// <summary>What is done and what there is: "12 of 40". With a unit: "12 of 40 files".</summary>
+    public ProgressColumns Count(string unit = "") => Add(Kind.Amount, 5, true,
+        c => RowKit.Of(CountText(c.Now, unit), Number(c)),
+        c => c.Now.Max is { } max ? CharacterWidth.Width(CountText(c.Now with { Value = max }, unit)) : 0);
+
+    /// <summary>What is done and what there is as sizes: "3.2 of 10 MB".</summary>
+    public ProgressColumns Bytes()
+    {
+        HasBytes = true;
+        return Add(Kind.Amount, 5, true,
+            c => RowKit.Of(AmountText(c.Now) ?? BytesText(c.Now), Number(c)),
+            c => c.Now.Max is { } max ? BytesText(c.Now with { Value = max * 0.999 }).Length : 0);
+    }
+
+    /// <summary>How much gets done in a second: "1.4 MB/s" beside <see cref="Bytes"/>, else "120 /s".</summary>
+    public ProgressColumns Speed(string unit = "") => Add(Kind.Other, 3, true,
+        c => SpeedOf(c) is { } speed ? RowKit.Of(SpeedText(speed, unit), c.Theme.MutedStyle) : [],
+        _ => HasBytes ? 9 : 6 + (unit.Length > 0 ? unit.Length + 1 : 0));
+
+    /// <summary>The time since the task began.</summary>
+    public ProgressColumns Time() => Add(Kind.Other, 4, true,
+        c => c.Now.State == WorkState.Waiting ? [] : RowKit.Of(WorkText.Clock(c.Now.Elapsed), c.Theme.MutedStyle), _ => 4);
+
+    /// <summary>The time that is left. At the end it is the time that the task needed.</summary>
+    public ProgressColumns TimeLeft() => Add(Kind.Other, 6, false, LeftRow, _ => 9);
+
+    /// <summary>The text that the work gives with <see cref="ProgressTask.Note"/>.</summary>
+    public ProgressColumns Note()
+    {
+        HasNote = true;
+        return Add(Kind.Other, 1, false, c => RowKit.Of(c.Now.Note, c.Now.Warned ? c.Theme.WarningStyle : c.Theme.MutedStyle));
+    }
+
+    /// <summary>A text of your own: <c>.Text(task => UI.Line().Muted(task.Name))</c>. It is asked for every picture.</summary>
+    public ProgressColumns Text(Func<ProgressTask, StyledLine> text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Add(Kind.Other, 2, false, c => c.IsSum ? [] : text(c.Task).Row(c.Theme, c.Theme.TextStyle));
+    }
+
+    // ------------------------------------------------------------------ texts
+
+    private static UiStyle Number(Cell cell) => cell.Now.State switch
+    {
+        WorkState.Done => cell.Theme.SuccessStyle,
+        WorkState.Running or WorkState.Warning => cell.Theme.TextStyle,
+        _ => cell.Theme.MutedStyle,
+    };
+
+    private static string CountText(ProgressTask.Moment now, string unit) =>
+        (now.Max is { } max ? $"{WorkText.Count(now.Value)} of {WorkText.Count(max)}" : WorkText.Count(now.Value))
+        + (unit.Length > 0 ? " " + unit : "");
+
+    private static string BytesText(ProgressTask.Moment now) =>
+        now.Max is { } max ? WorkText.Bytes(now.Value, max) : WorkText.Bytes(now.Value);
+
+    /// <summary>The amount for a line without a bar, or null when no column shows one.</summary>
+    internal string? AmountText(ProgressTask.Moment now) =>
+        !HasAmount || now.Value == 0 && now.Max is null ? null
+        : !HasBytes ? CountText(now, string.Empty)
+        : now.Max is { } max && now.Value >= max ? WorkText.Size(max) : BytesText(now);
+
+    private static double? SpeedOf(Cell cell) => cell.Now.State switch
+    {
+        WorkState.Running => cell.Task.Forecast.Speed,
+        WorkState.Done or WorkState.Warning when cell.Now.Elapsed.TotalSeconds >= 0.1 => cell.Now.Value / cell.Now.Elapsed.TotalSeconds,
+        _ => null,
+    };
+
+    private string SpeedText(double speed, string unit) => HasBytes
+        ? WorkText.Bytes(speed) + "/s"
+        : WorkText.Count(speed >= 100 ? Math.Round(speed) : Math.Round(speed, 1)) + (unit.Length > 0 ? " " + unit : " ") + "/s";
+
+    private static Row LeftRow(Cell cell)
+    {
+        UiStyle quiet = cell.Theme.MutedStyle;
+        return cell.Now.State switch
+        {
+            WorkState.Waiting => RowKit.Of("waiting", quiet),
+            WorkState.Paused => RowKit.Of("paused", cell.Theme.WarningStyle),
+            WorkState.Stopped => RowKit.Of("stopped", quiet),
+            WorkState.Running when cell.Now.Max is not null => cell.Task.Forecast.Left is { } left
+                ? RowKit.Of(WorkText.Left(left) + " left", quiet)
+                : [],
+            WorkState.Running => RowKit.Of(WorkText.Clock(cell.Now.Elapsed), quiet),
+            _ => RowKit.Of(WorkText.Took(cell.Now.Elapsed), quiet),
+        };
+    }
+}

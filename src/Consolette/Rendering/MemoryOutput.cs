@@ -9,6 +9,7 @@ namespace Consolette.Rendering;
 internal sealed class MemoryOutput(int width, int height, bool interactive) : UiOutput
 {
     private readonly Lock _gate = new();
+    private readonly LiveStage _stage = new(drawsByItself: false);
     private readonly int _width = Math.Max(1, width), _height = Math.Max(1, height);
     private readonly Decoder _utf8 = Encoding.UTF8.GetDecoder();
     private List<Cell[]> _rows = [];
@@ -22,6 +23,12 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
     public override ColorMode Colors => ColorMode.TrueColor;
 
     public override (int Width, int Height) Size => (_width, _height);
+
+    // Moving pictures are drawn before every key of the test, so the result never depends on the speed of the computer.
+    internal override LiveStage? Stage => interactive ? _stage : null;
+
+    /// <summary>Draws what moves, as it is now.</summary>
+    public void Tick() => _stage.Tick();
 
     /// <summary>The last picture of a program that used the whole screen.</summary>
     public Recording? FullScreen { get; private set; }
@@ -49,6 +56,11 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 
     internal override void WriteBytes(ReadOnlySpan<byte> bytes)
     {
+        if (!_stage.Take(this, bytes)) WriteRaw(bytes);
+    }
+
+    internal override void WriteRaw(ReadOnlySpan<byte> bytes)
+    {
         var text = new char[_utf8.GetCharCount(bytes, flush: false)];
         lock (_gate) Read(new string(text, 0, _utf8.GetChars(bytes, text, flush: false)));
     }
@@ -56,7 +68,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
     internal override void WriteText(string text)
     {
         // A program that ends its lines with \n alone means a new line, as every terminal shows it.
-        lock (_gate) Read(text.ReplaceLineEndings("\r\n"));
+        WriteBytes(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));
     }
 
     private void Read(string text)

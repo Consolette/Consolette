@@ -29,7 +29,15 @@ if (args[0] == "ask") { string? a = UI.Ask("Project name?"); Console.WriteLine("
 if (args[0] == "select") { string s = UI.Select("Which server?", new[] { "api-1 in London with a rather long description", "worker-1", "cache-1" }, x => x); Console.WriteLine("got " + s); }
 if (args[0] == "progress") { UI.Progress("Downloading", 100, t => { for (int i = 0; i < 100; i++) { t.Advance(); Thread.Sleep(60); } }); Console.WriteLine("end"); }
 if (args[0] == "live") { UI.Live(live => { for (int i = 0; i <= 60; i++) { live.Show(new Pane().Title("Job").Add(string.Join(" ", Enumerable.Repeat("word", 25)) + " " + i)); Thread.Sleep(80); } }); Console.WriteLine("end"); }
+if (args[0] == "tasks") { UI.Progress(p => { var one = p.Add("First", 60); var two = p.Add("Second"); var three = p.Add("Third", 200); for (int i = 0; i < 60; i++) { one.Advance(); three.Advance(); if (i == 30) UI.Say("said in between"); Thread.Sleep(80); } }); Console.WriteLine("end"); }
+if (args[0] == "status") { UI.Status("Loading the tables of a very large database that has a long name", () => Thread.Sleep(4800)); Console.WriteLine("end"); }
+if (args[0] == "steps") { new TaskList().Add("First", s => { s.Text("a rather long text that does not fit into a window that is narrow"); Thread.Sleep(2400); }).Add("Second", () => Thread.Sleep(2400)).Run(); Console.WriteLine("end"); }
 '''
+MOVING = {  # name: argument, text that shows that it runs, texts that must be there exactly once at the end
+    "tasks: wider, then narrower": ("tasks", "First", ["line before", "said in between", "First", "Second", "Third"]),
+    "status: wider, then narrower": ("status", "Loading", ["line before", "Loading"]),
+    "steps: wider, then narrower": ("steps", "First", ["line before", "First", "Second"]),
+}
 
 
 class Run:
@@ -141,6 +149,18 @@ def prompts(job):
         result = verdict(r, (lambda: count(r, "Which server?") == 1, "the question is not there exactly once"),
                          (lambda: count(r, "worker-1") == 1 and count(r, "api-1") == 1 and count(r, "cache-1") == 1, "an option is missing, double or mixed with old text"),
                          (lambda: len([l for l in r.lines() if l.strip()]) <= 6, "old lines are left on the screen"))
+    elif name in MOVING:
+        arg, begins, once = MOVING[name]
+        r = Run([*app, arg], 14, 80, limit=0.1)
+        until(r, lambda: count(r, begins) == 1, 15)
+        r.resize(14, 120)
+        until(r, lambda: arg != "tasks" or max(map(len, r.lines())) > 100, 2)
+        wide = max(map(len, r.lines()))
+        r.resize(14, 45)
+        until(r, lambda: count(r, "end") == 1, 9)
+        result = verdict(r, (lambda: arg != "tasks" or wide > 100, "the bars do not grow with the window"),
+                         *[(lambda t=t: count(r, t) == 1, f"'{t}' is not there exactly once") for t in once],
+                         (lambda: r.screen.visible, "the cursor is not visible"))
     elif name.startswith("live"):
         r = Run([*app, "live"], 14, 80, limit=0.1)
         until(r, lambda: count(r, "Job") == 1, 15)
@@ -216,7 +236,7 @@ def job(item):
     try:
         # A frame that is on its way to the terminal in the moment of the resize can leave an old line
         # behind, about 1 in 12 times on a busy computer. A fault in the code fails every time.
-        for attempt in range(3 if kind == "prompt" and value[0].startswith(("progress", "live")) else 1):
+        for attempt in range(3 if kind == "prompt" and (value[0] in MOVING or value[0].startswith(("progress", "live"))) else 1):
             result = (prompts if kind == "prompt" else pages)(value)
             if not result[1]:
                 break
@@ -243,7 +263,7 @@ def main():
         sys.exit("resize_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "resize.dll")]
     names = ["ask: long text in a 40 column window", "ask: window gets wider, no key pressed", "ask: window gets narrower",
-             "select: 30 column window", "progress: wider, then narrower", "live: wider, then narrower"]
+             "select: 30 column window", "progress: wider, then narrower", "live: wider, then narrower", *MOVING]
     jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *STATIC]]
     failed = 0
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:

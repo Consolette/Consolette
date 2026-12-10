@@ -9,6 +9,7 @@ what is on the screen between the lines "A" and "B" with what a user expects.
 import multiprocessing, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SHOW = "--show" in sys.argv
+import re, signal, time
 sys.argv = [sys.argv[0], "samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll"]
 import resize_check as rc
 
@@ -64,6 +65,33 @@ switch (args[0])
     case "confirmlong": Console.WriteLine("answer " + UI.Confirm("Open " + address + " now?")); break;
     case "live": UI.Live(live => { for (int i = 0; i < 4; i++) { live.Show(new Pane().Title("Job").Add($"step {i}")); Thread.Sleep(50); } }); break;
     case "livehigh": UI.Live(live => { foreach (string word in new[] { "old", "new" }) live.Show(new Stack(Enumerable.Range(0, 40).Select(i => UI.Line($"{word} {i}")).ToArray())); }); break;
+    case "tasks": UI.TabProgress = true; UI.Progress(p =>
+        {
+            var one = p.Add("One", 100); var two = p.Add("Two"); var three = p.Add("Three", 5).Later();
+            for (int i = 0; i < 20; i++)
+            {
+                one.Advance(5); Thread.Sleep(30);
+                if (i == 5) UI.Say("said"); if (i == 8) { Console.Write("wri"); Console.WriteLine("tten"); } if (i == 10) Console.Error.WriteLine("to the error stream");
+            }
+            two.Fail("no answer"); three.Skip("not needed");
+        }); break;
+    case "tasksfast": UI.Progress("Fast", 30_000_000, t => { var end = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < end) for (int i = 0; i < 1000; i++) t.Advance(); t.Done(); }); break;
+    case "tasksmany": UI.Progress(p =>
+        {
+            var tasks = Enumerable.Range(1, 30).Select(i => p.Add($"task {i:00}", 4)).ToList();
+            Parallel.ForEach(tasks, t => { for (int i = 0; i < 4; i++) { Thread.Sleep(10); t.Advance(); UI.Write($"line of {t.Name}"); } });
+        }); break;
+    case "status": { using var status = UI.Status("Connecting"); Thread.Sleep(300); status.Ok("Connected"); status.Text("Loading"); Thread.Sleep(300); status.Error("No answer"); } break;
+    case "statusask": UI.Status("Working", s => { Thread.Sleep(200); Console.WriteLine("answer " + UI.Confirm("Go on now?")); Thread.Sleep(600); }); break;
+    case "steps": new TaskList().Add("Build", s => { s.Text("12 projects"); Thread.Sleep(200); }).Group("Test", g => g.Together().Add("a", () => Thread.Sleep(150)).Add("b", () => Thread.Sleep(100))).Add("Upload", () => throw new Exception("no answer")).Add("Restart", () => { }).Run(); break;
+    case "log": UI.Log.From("Web").Info("Server started and it is ready for a lot of people now", ("port", 5000)); break;
+    case "stopped": case "crash": case "exit": UI.TabProgress = true; UI.Progress("Copy", 100, t =>
+        {
+            t.Advance(40); Thread.Sleep(300);
+            if (args[0] == "crash") throw new InvalidOperationException("it broke");
+            if (args[0] == "exit") Environment.Exit(3);
+            Thread.Sleep(20_000);
+        }); break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }
 Console.WriteLine("B");
@@ -127,6 +155,88 @@ CASES = [
 ]
 
 
+# Things that move. name, argument, size (None: a pipe), keys or a signal, test of the whole run, explanation
+def lines_of(run):
+    return between(run.lines())
+
+
+def given_back(run):
+    """The cursor is visible and the tab of the terminal shows no progress any more."""
+    tab = re.findall(rb"\x1b\]9;4;(\d)", run.screen.raw)
+    return run.screen.visible and (not tab or tab[-1] == b"0")
+
+
+def tasks_end(l):
+    return (len(l) == 6 and l[:3] == ["said", "written", "to the error stream"] and re.fullmatch(r"✓ One    ━+  100%  \d\.\d s", l[3])
+            and l[4] == "✗ Two    no answer" and l[5] == "– Three  skipped: not needed")
+
+
+PLAIN_TASKS = r"▸ One\n▸ Two\nsaid\n(▸ One: \d+%.*\n)*written\n(▸ One: \d+%.*\n)*✓ One in \d+(\.\d)? m?s\n✗ Two: no answer in .*s\n– Three: skipped, not needed"
+MOVING = [
+    ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)) and given_back(r) and b"\x1b]9;4;1;" in r.screen.raw,
+     "three lines of text, then one row for every task; the cursor and the tab are given back"),
+    ("Tasks in a small window", "tasks", (6, 60), None, lambda r: lines_of(r)[-3:][0].startswith("✓ One") and given_back(r), "the picture must stay whole while it scrolls"),
+    ("Tasks through a pipe", "tasks", None, None, lambda t: re.fullmatch(PLAIN_TASKS, t) and "\x1b" not in t and "\r" not in t, "short lines without control characters"),
+    ("Tasks through a pipe with FORCE_COLOR", "tasks", None, {"FORCE_COLOR": "1"},
+     lambda t: "\x1b[" in t and re.fullmatch(PLAIN_TASKS, re.sub(r"\x1b\[[\d;]*m", "", t)), "colors, but nothing may move"),
+    ("A very fast task", "tasksfast", (24, 60), None, lambda r: len(lines_of(r)) == 1 and lines_of(r)[0].startswith("✓ Fast") and len(r.screen.raw) < 12_000,
+     "at most 20 pictures in a second, and only what changed"),
+    ("30 tasks on many threads in 12 rows", "tasksmany", (12, 60), None,
+     lambda r: sorted(re.findall(r"line of task \d\d", r.screen.raw.decode("utf-8", "ignore"))) == sorted(f"line of task {i:02}" for i in range(1, 31) for _ in range(4))
+     and [l[:9] for l in lines_of(r)] == [f"✓ task {i:02}" for i in range(21, 31)][-len(lines_of(r)):] and given_back(r), "every line is written once, and at the end every task has its row"),
+    ("UI.Status", "status", (24, 60), None, lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r)] == ["✓ Connected", "✗ No answer"] and given_back(r), "one line for each step"),
+    ("A question inside UI.Status", "statusask", (24, 60), "y", lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r) if l][-2:] == ["answer True", "✓ Working"]
+     and sum("Go on now?" in l for l in lines_of(r)) == 1 and given_back(r), "the question must not be mixed with the spinner"),
+    ("TaskList", "steps", (24, 60), None, lambda r: [l.split("  ")[0] if l[0] != " " else l.split()[0] for l in lines_of(r)] == ["✓ Build", "✓ Test", "✓", "✓", "✗ Upload", "no", "– Restart"]
+     and given_back(r), "one row for every step, the error below its step"),
+    ("TaskList through a pipe", "steps", None, None, lambda t: "✗ Upload: no answer" in t and "– Restart: did not run" in t and "\x1b" not in t and "\r" not in t, "a line for every start and end"),
+    ("UI.Log wraps below the text", "log", (24, 50), None, lambda r: len(lines_of(r)) > 1 and all(l.startswith(" " * 17) for l in lines_of(r)[1:]), "the second row must begin below the text"),
+    ("UI.Log through a pipe", "log", None, None, lambda t: re.fullmatch(r"\d\d:\d\d:\d\d  info   Web       Server started and it is ready for a lot of people now  port=5000", t), "one row for one line"),
+    ("Ctrl+C while something moves", "stopped", (24, 60), signal.SIGINT, lambda r: given_back(r) and b"\x1b]9;4;1;40" in r.screen.raw and "40%" in "".join(r.lines()), "the cursor must come back"),
+    ("The end from outside while something moves", "stopped", (24, 60), signal.SIGTERM, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
+    ("A crash while something moves", "crash", (24, 100), None, lambda r: given_back(r) and any("✗ Copy  it broke" in l for l in r.lines()) and any("InvalidOperationException" in l for l in r.lines()),
+     "the cursor must come back, and the error is readable"),
+    ("Environment.Exit while something moves", "exit", (24, 60), None, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
+]
+
+
+class Tape(rc.Screen):
+    """A screen that also keeps everything that was sent to it."""
+    raw = b""
+
+    def feed(self, data):
+        self.raw += data
+        super().feed(data)
+
+
+def moving(item):
+    index, app = item
+    name, arg, size, extra, ok, why = MOVING[index]
+    try:
+        if size is None:
+            env = {k: v for k, v in os.environ.items() if k not in ("FORCE_COLOR", "CLICOLOR_FORCE", "NO_COLOR")}
+            out = subprocess.run([*app, arg], capture_output=True, text=True, encoding="utf-8", timeout=30, env={**env, **(extra or {})}).stdout
+            shown = out.split("A\n", 1)[-1].rsplit("B\n", 1)[0].rstrip("\n")
+            return name, None if ok(shown) else why, shown.split("\n")
+        rc.Screen = Tape
+        run = rc.Run([*app, arg], *size, limit=0.1)
+        if isinstance(extra, str):
+            rc.until(run, lambda: any("Go on now?" in l for l in run.lines()), 15)
+            run.keys(extra)
+        elif extra is not None:
+            rc.until(run, lambda: any("40%" in l for l in run.lines()), 15)
+            os.killpg(run.process.pid, extra)
+        rc.until(run, lambda: run.process.poll() is not None, 15)
+        ended = run.process.poll() is not None
+        run.wait(quiet=0.2, limit=1)
+        lines = run.lines()
+        good = ended and ok(run)
+        run.close()
+        return name, None if good else why if ended else "it does not end", [l for l in lines if l]
+    except Exception as e:
+        return name, f"{type(e).__name__}: {e}", []
+
+
 def job(item):
     index, app = item
     name, arg, size, ok, why = CASES[index]
@@ -166,7 +276,8 @@ def main():
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "printcheck.dll")]
     failed = 0
     with multiprocessing.get_context("fork").Pool(min(10, 2 * os.cpu_count())) as pool:
-        for name, why, lines in pool.imap(job, [(i, app) for i in range(len(CASES))]):
+        results = [*pool.imap(job, [(i, app) for i in range(len(CASES))]), *pool.imap(moving, [(i, app) for i in range(len(MOVING))])]
+        for name, why, lines in results:
             print(("FAIL " if why else "PASS ") + name)
             if why:
                 failed += 1
@@ -177,7 +288,7 @@ def main():
                 if len(lines) > len(shown):
                     print(f"      ... {len(lines)} lines")
     shutil.rmtree(work)
-    print(f"print_check: {len(CASES)} checks, {failed} FAILED")
+    print(f"print_check: {len(CASES) + len(MOVING)} checks, {failed} FAILED")
     sys.exit(1 if failed else 0)
 
 

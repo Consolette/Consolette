@@ -36,6 +36,14 @@ public abstract class UiOutput
 
     /// <summary>The same output with other colors, for example <see cref="ColorMode.TrueColor"/> for a pipe.</summary>
     public UiOutput WithColors(ColorMode colors) => new RecoloredOutput(this, colors);
+    /// <summary>The clock for moving pictures and for the times in a log.</summary>
+    public virtual TimeProvider Clock => TimeProvider.System;
+
+    /// <summary>The place that draws moving pictures. Null: nothing moves here, for example in a pipe.</summary>
+    internal virtual LiveStage? Stage => null;
+
+    /// <summary>Writes past the moving pictures. Only they do this.</summary>
+    internal virtual void WriteRaw(ReadOnlySpan<byte> bytes) => WriteBytes(bytes);
 
     internal abstract void WriteText(string text);
 
@@ -48,6 +56,23 @@ public abstract class UiOutput
     }
 
     internal void WriteLine(string text = "") => WriteText(text + Environment.NewLine);
+
+    /// <summary>
+    /// Writes a component or a text at the current position. Returns the number of rows. <paramref name="wide"/>: takes
+    /// all columns it needs, for the lines of a log in a file.
+    /// </summary>
+    internal int Print(UiComponent component, bool wide = false)
+    {
+        if (component is StyledLine line && !IsInteractive && Colors == ColorMode.None)
+        {
+            WriteLine(line.PlainText); // a log file has no width, so a sentence stays in one row
+            return 1;
+        }
+
+        ScreenBuffer frame = PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? short.MaxValue : Width));
+        if (frame.Height > 0) WriteFrame(frame);
+        return frame.Height;
+    }
 
     /// <summary>
     /// Writes a picture at the current position and ends on a new line below it. <paramref name="before"/> are codes
@@ -74,7 +99,10 @@ public abstract class UiOutput
 
     private sealed class ConsoleOutput(bool error) : UiOutput
     {
+        private static readonly LiveStage Moving = new(drawsByItself: true); // both streams are the same window
         private Stream? _stream;
+
+        internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving : null;
 
         public override bool IsInteractive => error ? !System.Console.IsErrorRedirected : !System.Console.IsOutputRedirected;
 
@@ -90,6 +118,12 @@ public abstract class UiOutput
         }
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
+        {
+            if (IsInteractive && Moving.Take(this, bytes)) return;
+            WriteRaw(bytes);
+        }
+
+        internal override void WriteRaw(ReadOnlySpan<byte> bytes)
         {
             (error ? System.Console.Error : System.Console.Out).Flush(); // what the program wrote before comes first
             _stream ??= error ? System.Console.OpenStandardError() : System.Console.OpenStandardOutput();

@@ -1,54 +1,84 @@
-using Consolette.Rendering;
-
 namespace Consolette;
 
 /// <summary>
-/// The part of the screen that <see cref="UI.Live"/> draws again and again. It stays at the current
-/// position, follows the size of the window and leaves the last picture on the screen.
+/// A picture that is drawn again and again at the same place: <c>UI.Live(live => live.Show(...))</c>. It follows the
+/// size of the window, and everything else that is written meanwhile goes above it.
 /// </summary>
-public sealed class LiveArea
+public sealed class LiveArea : IDisposable
 {
-    private readonly PromptRegion _region = new();
-    private readonly bool _interactive = UI.Output.IsInteractive;
-    private readonly object _lock = new();
-    private UiComponent? _last;
-    private List<Row>? _shown;
-    private int _shownWidth;
+    private readonly UiOutput _output = UI.Output;
+    private readonly LiveStage? _stage;
+    private readonly Part _part;
+    private volatile UiComponent? _shown;
+    private bool _leavesNothing, _ended;
 
-    internal LiveArea()
+    internal LiveArea(UiComponent? first = null)
     {
+        _shown = first;
+        _part = new Part(this);
+        _stage = _output.Stage;
+        _stage?.Begin(_part, _output);
     }
 
-    /// <summary>Shows this component instead of the one before. Can be called from any thread.</summary>
-    public void Show(UiComponent component)
+    /// <summary>
+    /// Shows this component instead of the one before. Can be called from any thread and as often as you like, it
+    /// never waits for the terminal.
+    /// </summary>
+    public void Show(UiComponent component) => _shown = component ?? throw new ArgumentNullException(nameof(component));
+
+    /// <summary>Writes a line with tags above the picture. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
+    public void Say(MarkupText text) => _output.Print(UI.Markup(text));
+
+    /// <summary>Writes a line with tags above the picture.</summary>
+    public void Say(string text) => _output.Print(UI.Markup(text));
+
+    /// <summary>Writes a component above the picture.</summary>
+    public void Say(UiComponent component) => _output.Print(component);
+
+    /// <summary>Takes the picture away until the result is disposed, for example to start another program.</summary>
+    public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
+
+    /// <summary>Removes the picture at the end. Without this the last one stays.</summary>
+    public LiveArea LeaveNothing()
     {
-        ArgumentNullException.ThrowIfNull(component);
-        lock (_lock)
+        _leavesNothing = true;
+        return this;
+    }
+
+    /// <summary>Ends it. The last picture stays on the screen; a pipe or a file gets only this one.</summary>
+    public void Dispose()
+    {
+        if (_ended) return;
+        _ended = true;
+        UiComponent? last = _leavesNothing ? null : _shown;
+        if (_stage is not null) _stage.End(_part, width => _part.Last(last, width, _output.Size.Height));
+        else if (last is not null) _output.Print(last);
+    }
+
+    private sealed class Part(LiveArea area) : LivePart
+    {
+        internal override List<Row> Rows(int width, int height) => Draw(area._shown, width, height);
+
+        // A screen layout gets the window, everything else is as high as it needs.
+        private static List<Row> Draw(UiComponent? shown, int width, int room) =>
+            shown is null ? [] : shown.WantsHeight ? shown.Fill(width, room) : shown.RowsFor(width);
+
+        public List<Row> Last(UiComponent? last, int width, int height)
         {
-            _last = component;
-            if (!_interactive) return;
-
-            (int width, int height) = UI.Output.Size;
-            width = Math.Max(1, width);
-            // A screen layout gets the window, everything else is as high as it needs.
-            List<Row> rows = component.WantsHeight ? component.Fill(width, Math.Max(1, height - 1)) : component.RowsFor(width);
-            // What scrolled out of the window cannot be drawn again, so the area is never higher than the window.
-            if (rows.Count > height - 1) rows.RemoveRange(Math.Max(1, height - 1), rows.Count - Math.Max(1, height - 1));
-            if (width == _shownWidth && _shown is not null && Same(rows, _shown)) return;
-
-            var frame = ScreenBuffer.Create(width, Math.Max(1, rows.Count));
-            TextLayout.Draw(frame, 0, 0, rows, frame.Height);
-            _region.Print(frame);
-            (_shown, _shownWidth) = (rows, width);
+            int room = Math.Max(1, height - 1);
+            List<Row> rows = Draw(last, width, room);
+            if (rows.Count > room) rows.RemoveRange(room, rows.Count - room);
+            return rows;
         }
     }
+}
 
-    private static bool Same(List<Row> a, List<Row> b) =>
-        a.Count == b.Count && !a.Where((row, i) => !row.SequenceEqual(b[i])).Any();
+/// <summary>What Pause returns when nothing moves anyway.</summary>
+internal sealed class NoPause : IDisposable
+{
+    public static NoPause Instance { get; } = new();
 
-    /// <summary>A pipe or a file gets only the last picture.</summary>
-    internal void Finish()
+    public void Dispose()
     {
-        if (!_interactive && _last is not null) UI.Print(_last);
     }
 }

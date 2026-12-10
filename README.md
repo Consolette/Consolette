@@ -156,6 +156,63 @@ UI.Progress("Copying", files.Length, task =>
 });
 ```
 
+For a list there is a shorter way. Several tasks stand below each other, and any thread can move them. What you print meanwhile goes above the bars. A pipe or a build server gets short lines instead.
+
+```csharp
+string[] photos = ["a.jpg", "b.jpg", "c.jpg"];
+
+foreach (string photo in UI.Track(photos, "Copying"))
+    Thread.Sleep(300); // copy the photo
+
+UI.Progress(p =>
+{
+    var download = p.Add("Download", 100);
+    var unpack = p.Add("Unpack"); // nobody knows the end: the bar moves from side to side
+    for (int i = 0; i < 100; i++, download.Advance()) Thread.Sleep(20);
+    unpack.Done();
+});
+
+int tables = UI.Status("Reading the database", () => 12); // a spinner, then one line with the time
+```
+
+### Steps
+
+`Run` does the work and shows how far it is. After a step that fails, the others do not run.
+
+```csharp
+bool ok = new TaskList()
+    .Add("Restore", step => step.Text("184 packages"))
+    .Group("Test", g => g.Together()
+        .Add("Unit", () => Thread.Sleep(300))
+        .Add("Browser", async () => await Task.Delay(500)))
+    .Add("Publish", () => throw new Exception("the server closed the connection"))
+    .Run();
+```
+
+The same list can show work that ran somewhere else.
+
+```csharp
+new TaskList()
+    .Add("Restore", WorkState.Done, 1.2, "184 packages")
+    .Add("Test", WorkState.Warning, 74, "1 test is slow")
+    .Add("Publish", WorkState.Failed, 3.4, "the server closed the connection")
+    .Print();
+```
+
+```text
+✓ Restore     1.2 s  184 packages
+! Test     1:14 min  1 test is slow
+✗ Publish     3.4 s
+  the server closed the connection
+```
+
+### Log
+
+```csharp
+UI.Log.Info("Server started", ("port", 5000));
+UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
+```
+
 ### Questions
 
 The fields grow with the answer and follow the window.

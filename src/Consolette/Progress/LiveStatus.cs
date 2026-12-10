@@ -1,0 +1,153 @@
+namespace Consolette;
+
+/// <summary>
+/// A spinner with a text, for work of which nobody knows the end. <see cref="Ok"/>, <see cref="Error"/> or
+/// <see cref="Warn"/> write one line that stays, with the time it took. A new <see cref="Text"/> after that begins the
+/// next step. A question that is asked meanwhile takes the place of the spinner until it is answered.
+/// </summary>
+public sealed class LiveStatus : IDisposable
+{
+    private readonly UiOutput _output = UI.Output;
+    private readonly LiveStage? _stage;
+    private readonly Lock _lock = new();
+    private Part? _part;
+    private StyledLine _text;
+    private SpinnerStyle _spinner = SpinnerStyles.Dots;
+    private StatusStyle _signs = StatusStyles.Letters;
+    private bool _showsTime = true, _said, _disposed;
+    private long _began;
+
+    internal LiveStatus(StyledLine text)
+    {
+        _text = text;
+        _stage = _output.Stage;
+        Begin();
+    }
+
+    // ------------------------------------------------------------------ while it runs
+
+    /// <summary>Changes the text. After <see cref="Ok"/> or <see cref="Error"/> it begins the next step.</summary>
+    public LiveStatus Text(StyledLine text)
+    {
+        lock (_lock)
+        {
+            _text = text;
+            if (_disposed) return this;
+            if (_part is null) Begin();
+            else if (_stage is null) WriteBegin(); // a pipe gets every text once
+        }
+
+        return this;
+    }
+
+    /// <summary>Applies a look from <see cref="SpinnerStyles"/> to the spinner.</summary>
+    public LiveStatus Spinner(SpinnerStyle style)
+    {
+        _spinner = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>Applies a look from <see cref="StatusStyles"/> to the line at the end.</summary>
+    public LiveStatus Style(StatusStyle style)
+    {
+        _signs = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>Shows or hides the time. It is shown when nothing is said.</summary>
+    public LiveStatus ShowTime(bool show = true)
+    {
+        _showsTime = show;
+        return this;
+    }
+
+    /// <summary>Writes a line with tags above the spinner. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
+    public void Say(MarkupText text) => _output.Print(UI.Markup(text));
+
+    /// <summary>Writes a line with tags above the spinner.</summary>
+    public void Say(string text) => _output.Print(UI.Markup(text));
+
+    /// <summary>Takes the spinner away until the result is disposed, for example to start another program.</summary>
+    public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
+
+    // ------------------------------------------------------------------ how it went
+
+    /// <summary>Says that it went well. Without a text the last one stays.</summary>
+    public void Ok(StyledLine? text = null) => End(text, StatusLevel.Success);
+
+    /// <summary>Says that it went wrong.</summary>
+    public void Error(StyledLine? text = null) => End(text, StatusLevel.Error);
+
+    /// <summary>Says that something needs attention.</summary>
+    public void Warn(StyledLine? text = null) => End(text, StatusLevel.Warning);
+
+    /// <summary>Ends the spinner. Without a word about how it went nothing stays on the screen.</summary>
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_part is not null) _stage?.End(_part, _ => []);
+            _part = null;
+        }
+    }
+
+    /// <summary>The work is over: says how it went when the work did not do it.</summary>
+    internal void Close(Exception? error)
+    {
+        bool open;
+        lock (_lock) open = _part is not null || !_said;
+        if (open && error is null) Ok();
+        else if (open && error is OperationCanceledException) Warn(UI.Line(_text.PlainText + " was cancelled"));
+        else if (open) Error(UI.Line(_text.PlainText + ": " + error!.Message));
+        Dispose();
+    }
+
+    private void Begin()
+    {
+        _began = _output.Clock.GetTimestamp();
+        _part = new Part(this);
+        if (_stage is null) WriteBegin();
+        else _stage.Begin(_part, _output);
+    }
+
+    private void WriteBegin() => _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + _text.PlainText), wide: true);
+
+    private TimeSpan Elapsed => _output.Clock.GetElapsedTime(_began);
+
+    private void End(StyledLine? text, StatusLevel level)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            StyledLine line = (text ?? _text).Copy();
+            if (_showsTime && _part is not null) line.Muted("  " + WorkText.Took(Elapsed));
+            UiComponent last = new StatusIndicator().Style(_signs).Show(line, level);
+            if (_part is not null && _stage is not null) _stage.End(_part, last.RowsFor);
+            else _output.Print(last, wide: true);
+            _part = null;
+            _said = true;
+        }
+    }
+
+    private sealed class Part(LiveStatus status) : LivePart
+    {
+        internal override TabState Tab => new(3, 0);
+
+        internal override List<Row> Rows(int width, int height)
+        {
+            UiTheme theme = ThemeManager.Current;
+            TimeSpan time = status.Elapsed;
+            Row sign = status._spinner.Row(time, theme);
+            int indent = sign.Columns() + 1;
+            Row text = status._text.Row(theme, theme.TextStyle);
+            // For short work a time is only noise.
+            if (status._showsTime && time.TotalSeconds >= 2) text.Put("  " + WorkText.Clock(time), theme.MutedStyle);
+            List<Row> rows = width < indent + 4 ? [sign.Cut(width)] : TextLayout.Wrap(text, width - indent);
+            if (width >= indent + 4)
+                rows = [.. rows.Select((row, i) => i == 0 ? new Row(sign).Put(" ", default).Put(row) : RowKit.Of(RowKit.Space(indent), default).Put(row))];
+            return status._spinner.Ascii || theme.Glyphs == ThemeGlyphs.Ascii ? rows.ConvertAll(RowKit.ToAscii) : rows;
+        }
+    }
+}

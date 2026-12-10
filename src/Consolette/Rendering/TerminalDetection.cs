@@ -41,6 +41,31 @@ public static class TerminalDetection
     }
 
     /// <summary>
+    /// Whether pictures may move in the terminal. A build server often gives the program a terminal too (the variable
+    /// CI is set), but its log keeps every picture, so it gets short lines like a pipe.
+    /// </summary>
+    internal static bool CanMove { get; } =
+        Environment.GetEnvironmentVariable("TERM") != "dumb" &&
+        Environment.GetEnvironmentVariable("CI") is null or "" or "0" or "false";
+
+    /// <summary>
+    /// Whether this terminal shows a progress in its tab or in the taskbar. Others are not asked, because some of them
+    /// show the same code as a message on the desktop.
+    /// </summary>
+    internal static bool HasTabProgress()
+    {
+        static string? Env(string name) => Environment.GetEnvironmentVariable(name);
+        if (Env("WT_SESSION") is { Length: > 0 } || Env("ConEmuANSI") == "ON") return true;
+        return Env("TERM_PROGRAM") switch
+        {
+            "ghostty" or "WezTerm" or "vscode" => true,
+            "iTerm.app" => System.Version.TryParse(Env("TERM_PROGRAM_VERSION")?.Split('b', 'd', '-')[0], out Version? version)
+                           && version >= new Version(3, 6, 6),
+            _ => false,
+        };
+    }
+
+    /// <summary>
     /// Whether standard output is an interactive terminal (not redirected to a file or pipe).
     /// </summary>
     public static bool IsOutputInteractive() => !Console.IsOutputRedirected;

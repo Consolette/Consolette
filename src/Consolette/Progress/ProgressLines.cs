@@ -1,0 +1,113 @@
+namespace Consolette;
+
+/// <summary>
+/// A progress for a pipe, a file or a build server: one line when a task begins, one when it ends, and between them one
+/// for every tenth, but at most one in a second.
+/// </summary>
+internal sealed class ProgressLines(Progress progress, UiOutput output)
+{
+    /// <summary>What was already said about a task.</summary>
+    internal sealed class Told
+    {
+        public bool Known { get; set; }
+
+        public bool Begin { get; set; }
+
+        public WorkState? End { get; set; }
+
+        public int Tenth { get; set; }
+
+        public long At { get; set; }
+    }
+
+    private readonly Lock _gate = new();
+    private readonly List<ProgressTask> _new = [];
+
+    public void See(ProgressTask task, ProgressColumns columns)
+    {
+        lock (_gate)
+        {
+            // A new task can still say that it begins later or is not necessary, so its line waits for a moment.
+            if (!task.Told.Known)
+            {
+                task.Told.Known = true;
+                _new.Add(task);
+                ITimer? timer = null;
+                timer = progress.Clock.CreateTimer(_ =>
+                {
+                    lock (_gate) SayNew(columns);
+                    timer?.Dispose();
+                }, null, TimeSpan.FromMilliseconds(100), Timeout.InfiniteTimeSpan);
+                return;
+            }
+
+            if (_new.Count > 0 && !(_new.Count == 1 && _new[0] == task)) SayNew(columns, but: task);
+            for (ProgressTask? one = task; one is not null; one = one.Parent) Look(one, columns);
+        }
+    }
+
+    private void SayNew(ProgressColumns columns, ProgressTask? but = null)
+    {
+        ProgressTask[] tasks = [.. _new];
+        _new.Clear();
+        foreach (ProgressTask task in tasks)
+        {
+            if (task != but) Look(task, columns);
+        }
+    }
+
+    private void Look(ProgressTask task, ProgressColumns columns)
+    {
+        ProgressTask.Moment now = task.Now();
+        Told told = task.Told;
+        if (now.State == WorkState.Waiting) return;
+        if (now.State.IsEnd())
+        {
+            if (told.End == now.State) return;
+            (told.Begin, told.End) = (true, now.State);
+            WriteEnd(task, now, columns);
+            return;
+        }
+
+        told.End = null;
+        if (!told.Begin)
+        {
+            told.Begin = true;
+            told.At = progress.Clock.GetTimestamp();
+            Write(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + task.Name));
+            return;
+        }
+
+        if (now.Part is not { } part) return;
+        task.Forecast.See(now.Elapsed.TotalSeconds, now.Value, now.Max);
+        int tenth = (int)(part * 10 + 1e-9);
+        if (tenth <= told.Tenth || progress.Clock.GetElapsedTime(told.At) < TimeSpan.FromSeconds(1)) return;
+        (told.Tenth, told.At) = (tenth, progress.Clock.GetTimestamp());
+        StyledLine line = UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text($" {task.Name}: {Math.Floor(part * 100 + 1e-9):0}%");
+        if (!task.HasParts && columns.AmountText(now) is { } amount) line.Text(", " + amount);
+        if (task.Forecast.Left is { } left) line.Muted($", {WorkText.Left(left)} left");
+        Write(line);
+    }
+
+    private void WriteEnd(ProgressTask task, ProgressTask.Moment now, ProgressColumns columns)
+    {
+        StyledLine line = UI.Line().Styled(now.State.Sign(), now.State.Tone()).Text(" " + task.Name);
+        string? amount = now.State is WorkState.Done or WorkState.Warning && !task.HasParts ? columns.AmountText(now) : null;
+        if (now.State == WorkState.Stopped)
+        {
+            line.Muted(now.Part is { } part ? $": stopped at {Math.Floor(part * 100):0}%" : ": stopped");
+        }
+        else
+        {
+            string note = now.State == WorkState.Skipped ? "skipped" + (now.Note.Length > 0 ? ", " + now.Note : "")
+                : now.State == WorkState.Failed && now.Note.Length == 0 ? "failed" : now.Note;
+            line.Styled(string.Join(", ", new[] { note, amount }.Where(t => !string.IsNullOrEmpty(t))) is { Length: > 0 } text ? ": " + text : "",
+                now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Default);
+        }
+
+        if (now.State is not WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed));
+        Write(line);
+    }
+
+    private void Write(StyledLine line) => output.Print(line, wide: true);
+}

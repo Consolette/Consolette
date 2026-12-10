@@ -12,6 +12,7 @@ public sealed class ProgressBar : UiBlock<ProgressBar>
     private string _label;
     private double _progress;
     private TextAlignment _alignment = TextAlignment.Left;
+    private bool _noEnd;
 
     // Null: the look decides.
     private char? _fill, _empty;
@@ -43,6 +44,13 @@ public sealed class ProgressBar : UiBlock<ProgressBar>
     {
         Total = total > 0 ? total : 1;
         Progress = _progress;
+        return this;
+    }
+
+    /// <summary>For work of which nobody knows the end: a piece of the bar moves from side to side in a live picture.</summary>
+    public ProgressBar NoEnd(bool unknown = true)
+    {
+        _noEnd = unknown;
         return this;
     }
 
@@ -124,16 +132,41 @@ public sealed class ProgressBar : UiBlock<ProgressBar>
         UiStyle text = _labelStyle ?? theme.TextStyle;
 
         // The bar needs a few columns. In a very narrow window first the label gets shorter, then the number goes.
-        string percent = (_showPercentage ?? _style.ShowPercentage) && width >= 9 ? $"{Math.Floor(part * 100 + 1e-9):0}%".PadLeft(5) : "";
+        string percent = (_showPercentage ?? _style.ShowPercentage) && !_noEnd && width >= 9 ? $"{Math.Floor(part * 100 + 1e-9):0}%".PadLeft(5) : "";
         int room = width - percent.Length - 5;
         string label = _label.Length == 0 || room < Math.Min(3, _label.Length) ? "" : RowKit.Shorten(_label, room);
         Row row = RowKit.Of(label.Length == 0 ? "" : label + " ", text);
-        int columns = width - row.Columns() - percent.Length;
-        int ends = columns >= 6 ? _style.Open.Length + _style.Close.Length : 0;
-        if (ends > 0) row.Put(_style.Open, theme.MutedStyle);
-        row.Put(Bar(columns - ends, part, theme));
-        if (ends > 0) row.Put(_style.Close, theme.MutedStyle);
+        row.Put(BarRow(width - row.Columns() - percent.Length, _noEnd ? null : part, LiveStage.Moment ?? default, theme));
         return [row.Put(percent, _style.Quiet ? theme.MutedStyle : text).Aligned(width, _alignment)];
+    }
+
+    /// <summary>Only the bar with its ends. Without a part it is a piece that moves with the time.</summary>
+    internal Row BarRow(int columns, double? part, TimeSpan time, UiTheme theme)
+    {
+        int ends = columns >= 6 ? _style.Open.Length + _style.Close.Length : 0;
+        var row = new Row();
+        if (ends > 0) row.Put(_style.Open, theme.MutedStyle);
+        row.Put(part is { } known ? Bar(columns - ends, known, theme) : Moving(columns - ends, time, theme));
+        if (ends > 0) row.Put(_style.Close, theme.MutedStyle);
+        return row;
+    }
+
+    /// <summary>A piece as long as a quarter of the bar goes from left to right, again and again.</summary>
+    private Row Moving(int columns, TimeSpan time, UiTheme theme)
+    {
+        int length = Math.Max(1, columns / 4), way = columns + length;
+        int end = (int)((time.TotalSeconds / 1.6 * way + length) % way);
+        int from = Math.Max(0, end - length), to = Math.Min(columns, Math.Max(end, from));
+        string full = RowKit.Repeat(_fill ?? _style.Fill, columns);
+        UiColor color = _style.Tone == Tone.Default ? theme.Accent : _style.Tone.Color(theme);
+        Row piece = _style.Paint == ChartPaint.Gradient && _fillStyle is null
+            ? RowKit.Paint(full[from..to], theme.Gradient, default, from, columns)
+            : RowKit.Of(full[from..to], _fillStyle ?? UiStyle.Plain.Color(color).WithDim(_style.Quiet));
+        UiStyle open = _emptyStyle ?? (_style.Trough ? UiStyle.Plain.On(theme.Surface) : theme.BorderStyle);
+        char empty = _empty ?? _style.Empty;
+        return RowKit.Of(RowKit.Repeat(empty, from), open)
+            .Put(_style.Trough && _emptyStyle is null ? piece.On(theme.Surface) : piece)
+            .Put(RowKit.Repeat(empty, columns - to), open);
     }
 
     private Row Bar(int columns, double part, UiTheme theme)

@@ -48,6 +48,12 @@ public sealed class FrameDiff
     /// </summary>
     public void SetEndWithNewline(bool value) => _endWithNewline = value;
 
+    /// <summary>
+    /// Erases the end of a row with one code instead of writing spaces over it. A terminal that wraps long rows in a
+    /// narrower window then knows that nothing stands there.
+    /// </summary>
+    internal bool ErasesLineEnds { get; init; }
+
     /// <summary>The number of bytes produced by the last <see cref="Compute"/> call.</summary>
     public int Length => _length;
 
@@ -150,6 +156,15 @@ public sealed class FrameDiff
                 WriteBackColumns(_virtualCol - col);
             }
 
+            if (ErasesLineEnds && next.IsEmpty && RestIsEmpty(newCells, i, (row + 1) * width))
+            {
+                WriteUtf8(emittedStyle is { IsEmpty: true } ? "\x1b[K" : "\x1b[0m\x1b[K");
+                emittedStyle = UiStyle.Plain;
+                _lastWrittenRow = row;
+                i = (row + 1) * width - 1;
+                continue;
+            }
+
             // Emit style change only when the sequence differs from the one last
             // emitted. Empty styles emit the reset so they switch the previous
             // style off. The first visible cell always emits.
@@ -204,6 +219,16 @@ public sealed class FrameDiff
                 _virtualCol = 0;
             }
         }
+    }
+
+    private static bool RestIsEmpty(Cell[] cells, int from, int end)
+    {
+        for (int i = from; i < end; i++)
+        {
+            if (!cells[i].IsEmpty) return false;
+        }
+
+        return true;
     }
 
     private void WriteRelativeLines(int rows)

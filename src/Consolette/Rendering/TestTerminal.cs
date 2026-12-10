@@ -11,13 +11,14 @@ namespace Consolette.Rendering;
 /// </summary>
 public sealed class TestTerminal
 {
-    private readonly ScreenBuffer _screen;
+    private ScreenBuffer _screen;
     private readonly List<StyleEvent> _styleEvents = [];
     private int _cursorCol;
     private int _cursorRow;
     private UiStyle _activeStyle;
-    private readonly int _width;
-    private readonly int _height;
+    private int _width;
+    private int _height;
+    private bool _wrapNext; // the last column is written: the next character starts a new row
     private bool _onAltScreen;
     private string _savedMainText = string.Empty;
 
@@ -45,6 +46,12 @@ public sealed class TestTerminal
 
     /// <summary>Current cursor row (0-based).</summary>
     public int CursorRow => _cursorRow;
+
+    /// <summary>False while the program hides the cursor.</summary>
+    public bool CursorVisible { get; private set; } = true;
+
+    /// <summary>What the tab or the taskbar shows: "1;40" is 40 percent, null is nothing.</summary>
+    public string? TabProgress { get; private set; }
 
     /// <summary>The style currently active on the terminal.</summary>
     public UiStyle ActiveStyle => _activeStyle;
@@ -79,6 +86,57 @@ public sealed class TestTerminal
     /// <summary>Returns the whole screen as one string with rows separated by newlines.</summary>
     public string GetScreenText() => string.Join('\n', GetRows());
 
+    /// <summary>
+    /// Gives the window another size. Like most terminals it wraps rows that are too long for a narrower window,
+    /// and moves the text up when there is not enough room for all rows.
+    /// </summary>
+    public void Resize(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        var rows = new List<Cell[]>();
+        int cursorRow = 0, cursorCol = Math.Min(_cursorCol, width - 1);
+        for (int y = 0; y < _height; y++)
+        {
+            int used = _width;
+            while (used > 0 && _screen.ReadCell(used - 1, y) is { IsContinuation: false, Rune.Value: 0 or ' ' }) used--;
+            if (y == _cursorRow)
+            {
+                cursorRow = rows.Count + (used > width ? _cursorCol / width : 0);
+                if (used > width) cursorCol = _cursorCol % width;
+            }
+
+            for (int start = 0; start == 0 || start < used; start += width)
+                rows.Add([.. Enumerable.Range(start, width).Select(x => _screen.ReadCell(x, y))]);
+        }
+
+        while (rows.Count > height && rows.Count - 1 > cursorRow && rows[^1].All(c => c.Rune.Value is 0 or ' ')) rows.RemoveAt(rows.Count - 1);
+        int cut = Math.Max(0, rows.Count - height);
+        _screen = ScreenBuffer.Create(width, height);
+        for (int y = 0; y < rows.Count - cut; y++)
+        {
+            for (int x = 0; x < width; x++) _screen.Put(x, y, rows[y + cut][x]);
+        }
+
+        (_width, _height, _wrapNext) = (width, height, false);
+        (_cursorCol, _cursorRow) = (cursorCol, Math.Clamp(cursorRow - cut, 0, height - 1));
+    }
+
+    /// <summary>One line down. In the last row everything moves up instead.</summary>
+    private void LineFeed()
+    {
+        _wrapNext = false;
+        if (_cursorRow < _height - 1)
+        {
+            _cursorRow++;
+            return;
+        }
+
+        Cell[] cells = _screen.Cells;
+        Array.Copy(cells, _width, cells, 0, cells.Length - _width);
+        Array.Clear(cells, cells.Length - _width, _width);
+    }
+
     private void RestoreScreen(string text)
     {
         _screen.Clear();
@@ -95,6 +153,19 @@ public sealed class TestTerminal
 
         _cursorRow = Math.Min(lines.Length, _height) - 1;
         if (_cursorRow < 0) _cursorRow = 0;
+    }
+
+    /// <summary>The rows up to the last one that shows something, with their colors.</summary>
+    internal UiComponent Picture()
+    {
+        List<Row> rows = RowKit.FromBuffer(_screen);
+        while (rows.Count > 0 && rows[^1].All(s => string.IsNullOrWhiteSpace(s.Text))) rows.RemoveAt(rows.Count - 1);
+        return new Still(rows);
+    }
+
+    private sealed class Still(List<Row> rows) : UiBlock<Still>
+    {
+        private protected override List<Row> Layout(int width, UiTheme theme) => [.. rows];
     }
 
     /// <summary>Finds the row whose text contains <paramref name="text"/>, or -1.</summary>
@@ -148,7 +219,11 @@ public sealed class TestTerminal
                 if (i + 1 < data.Length && data[i + 1] == (byte)']')
                 {
                     // A command with a text, for example a link: it ends with BEL or ESC \.
+                    int start = i + 2;
                     while (i < data.Length && data[i] != 7 && !(data[i] == 0x1b && i + 1 < data.Length && data[i + 1] == (byte)'\\')) i++;
+                    string command = Encoding.UTF8.GetString(data[Math.Min(start, i)..i]);
+                    if (command.StartsWith("9;4;", StringComparison.Ordinal))
+                        TabProgress = command[4..].StartsWith('0') ? null : command[4..];
                     i += i < data.Length && data[i] == 7 ? 1 : 2;
                     continue;
                 }
@@ -161,25 +236,14 @@ public sealed class TestTerminal
             if (data[i] == (byte)'\r')
             {
                 _cursorCol = 0;
+                _wrapNext = false;
                 i++;
                 continue;
             }
 
             if (data[i] == (byte)'\n')
             {
-                // A real terminal scrolls the screen when a newline would move the
-                // cursor past the last row; model that, or endWithNewline diffs
-                // against an empty previous frame would never show output.
-                if (_cursorRow >= _height - 1)
-                {
-                    _screen.Clear();
-                    _cursorRow = _height - 1;
-                }
-                else
-                {
-                    _cursorRow++;
-                }
-
+                LineFeed();
                 i++;
                 continue;
             }
@@ -218,7 +282,7 @@ public sealed class TestTerminal
             switch (final)
             {
                 case 'h': // DEC private mode set
-                    if (paramText.Contains("25")) { /* show cursor: cursor already modeled visible */ }
+                    if (paramText.Contains("25")) CursorVisible = true;
                     if (paramText.Contains("1049"))
                     {
                         if (!_onAltScreen)
@@ -234,7 +298,7 @@ public sealed class TestTerminal
 
                     break;
                 case 'l': // DEC private mode reset
-                    if (paramText.Contains("25")) { /* hide cursor */ }
+                    if (paramText.Contains("25")) CursorVisible = false;
                     if (paramText.Contains("1049") && _onAltScreen)
                     {
                         _onAltScreen = false;
@@ -249,6 +313,7 @@ public sealed class TestTerminal
             return;
         }
 
+        if (final is not 'm') _wrapNext = false;
         switch (final)
         {
             case 'H':
@@ -272,7 +337,8 @@ public sealed class TestTerminal
                 _cursorCol = Math.Max(0, _cursorCol - ParseSingle(paramText, 1));
                 break;
             case 'J':
-                if (ParseSingle(paramText, 0) is 0 or 2) _screen.Clear();
+                if (ParseSingle(paramText, 0) is 2) _screen.Clear();
+                else _screen.Cells.AsSpan(Math.Min(_cursorRow * _width + _cursorCol, _screen.Cells.Length)).Clear();
                 break;
             case 'K':
                 EraseLine();
@@ -289,22 +355,26 @@ public sealed class TestTerminal
     {
         for (int col = _cursorCol; col < _width; col++)
         {
-            _screen.WriteCell(col, _cursorRow, new Rune(' '), _activeStyle);
+            _screen.WriteCell(col, _cursorRow, new Rune(' '), UiStyle.Plain.On(_activeStyle.Background));
         }
     }
 
     private void Place(string character, int columns)
     {
         if (_cursorRow >= _height || columns == 0) return;
+        if (_wrapNext || _cursorCol + columns > _width)
+        {
+            LineFeed();
+            _cursorCol = 0;
+        }
+
         _screen.WriteText(_cursorCol, _cursorRow, character, _activeStyle);
         if (!_activeStyle.IsEmpty)
             _styleEvents.Add(new StyleEvent(_cursorRow, _cursorCol, _activeStyle));
         _cursorCol += columns;
-        if (_cursorCol >= _width)
-        {
-            _cursorCol = 0;
-            _cursorRow = Math.Min(_height - 1, _cursorRow + 1);
-        }
+        if (_cursorCol < _width) return;
+        _cursorCol = _width - 1;
+        _wrapNext = true;
     }
 
     private static (int, int) ParseParams(string text)

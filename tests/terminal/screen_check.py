@@ -20,6 +20,7 @@ import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, ter
 
 DLL = os.path.abspath(sys.argv[1])
 SHOW = "--show" in sys.argv
+os.environ.pop("CI", None)  # on a build server nothing moves, but here a user sits in front of a terminal
 ENV = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor", DOTNET_NOLOGO="1")
 COLS, ROWS = 100, 30
 

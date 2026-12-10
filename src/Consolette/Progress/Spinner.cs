@@ -87,6 +87,8 @@ public sealed class Spinner : UiBlock<Spinner>
         UiStyle glyph = _glyphStyle ?? (_style.Tone == Tone.Default ? theme.TextStyle : _style.Tone.Style(theme).WithBold(false));
         UiStyle label = _labelStyle ?? (_style.MutedLabel ? theme.MutedStyle : theme.TextStyle);
 
+        // In a live picture it moves by itself, without Start.
+        if (LiveStage.Moment is { } time && _timer is null) _currentFrame = SpinnerStyle.FrameAt(time, _style.Interval, Frames.Length);
         // All pictures get the same width, so the text never moves.
         int room = Frames.Max(CharacterWidth.Width);
         Row row = _style.Gradient && _glyphStyle is null ? RowKit.Paint(CurrentFrame, theme.Gradient, default, 0, room) : RowKit.Of(CurrentFrame, glyph);

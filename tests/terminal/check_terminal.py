@@ -34,6 +34,7 @@ import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DOTNET = os.environ.get("DOTNET", "dotnet")
+os.environ.pop("CI", None)  # on a build server nothing moves, but here a user sits in front of a terminal
 SHOWCASE = os.path.join(ROOT, "samples", "Consolette.Showcase")
 CHECK_PROJECT = os.path.join(tempfile.gettempdir(), "consolette_terminal_checks")
 

@@ -19,17 +19,24 @@ internal sealed class PromptRegion
     public void Print(ScreenBuffer frame)
     {
         _width = WindowWidth();
-        UI.Output.WriteFrame(frame, before: EraseCodes());
+        Write(() => UI.Output.WriteFrame(frame, before: EraseCodes()));
         _printed.Clear();
-        for (int row = 0; row < frame.Height; row++) _printed.Add(UsedColumns(frame, row));
+        for (int row = 0; row < frame.Height; row++) _printed.Add(FramePainter.UsedColumns(frame, row));
     }
 
     /// <summary>Removes the last frame. The cursor ends where the frame began.</summary>
     public void Erase()
     {
         _width = WindowWidth();
-        UI.Output.WriteCodes(EraseCodes());
+        Write(() => UI.Output.WriteCodes(EraseCodes()));
         _printed.Clear();
+    }
+
+    /// <summary>A question asked while something moves: the moving picture goes away until it is answered.</summary>
+    private static void Write(Action draw)
+    {
+        if (UI.Output.Stage is { } stage) stage.DrawPrompt(draw);
+        else draw();
     }
 
     private string EraseCodes() => _printed.Count == 0
@@ -48,19 +55,10 @@ internal sealed class PromptRegion
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (WindowWidth() != _width) return false;
+            UI.Output.Stage?.PromptWaits();
             Thread.Sleep(16);
         }
 
         return true;
-    }
-
-    private static int UsedColumns(ScreenBuffer frame, int row)
-    {
-        for (int column = frame.Width - 1; column >= 0; column--)
-        {
-            if (!frame.ReadCell(column, row).IsEmpty) return column + 1;
-        }
-
-        return 0;
     }
 }

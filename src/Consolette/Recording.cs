@@ -176,6 +176,7 @@ public sealed class UiKeys : IInputReader
     /// <summary>Does the looks that stand before the next key.</summary>
     internal void LookNow()
     {
+        _screen.Tick();
         while (_steps.TryPeek(out var step) && step.Look is { } look)
         {
             _steps.Dequeue();

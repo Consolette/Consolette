@@ -336,4 +336,41 @@ public sealed class ExportTests
             }
         }).Text);
     }
+
+    [Fact]
+    public void A_test_sees_what_moves_at_every_key_and_the_last_state()
+    {
+        Recording screen = UI.Test(() => UI.Progress(p =>
+        {
+            ProgressTask copy = p.Add("Copy", 4);
+            copy.Advance(2);
+            UI.Say("a line above");
+            if (UI.Confirm("Go on?", defaultToYes: true)) copy.Advance(2);
+        }), keys => keys.See("a line above").See("Go on?").Enter());
+        Assert.Contains("Copy", screen.Text);
+        Assert.Contains("100%", screen.Text);
+        Assert.StartsWith("a line above", screen.Text);
+    }
+
+    [Fact]
+    public void A_live_split_fills_the_window_and_a_recording_keeps_only_the_end()
+    {
+        var split = new Split("top", "main").Area("top", a => a.Size(1)).Style(SplitStyles.Framed);
+        split["top"].Show("head");
+        split["main"].Show("body");
+        Recording screen = UI.Test(() => UI.Live(split, () => split["main"].Show("done")), width: 30, height: 8);
+        Assert.Equal(7, screen.Height);
+        Assert.Contains("done", screen.Text);
+        Assert.DoesNotContain("body", screen.Text);
+        Assert.DoesNotContain("body", UI.Record(() => UI.Live(split, () => split["main"].Show("done"))).Text);
+    }
+
+    [Fact]
+    public void Without_colors_moving_pictures_are_drawn_for_paper_too()
+    {
+        var output = UiOutput.Record(40);
+        UiComponent picture = Picture.From(8, 8, (x, y) => UiColor.Rgb((byte)(x * 30), (byte)(y * 30), 90));
+        UI.WriteTo(output, () => UI.Live(picture, () => { }));
+        Assert.Equal(picture.ToText(40).TrimEnd(), output.Text.TrimEnd());
+    }
 }
