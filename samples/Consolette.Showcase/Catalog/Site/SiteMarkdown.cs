@@ -7,7 +7,7 @@ namespace Consolette.Showcase.Catalog.Site;
 /// A small Markdown reader for the pages of this website: headings, paragraphs, lists, tables, quotes, code and
 /// links. HTML in the text is shown as text and never becomes a part of the page.
 /// </summary>
-internal static partial class Markdown
+internal static partial class SiteMarkdown
 {
     /// <summary>A file as a page. Lines such as "title: Shells" between two "---" at the top are optional.</summary>
     /// <param name="Title">From "title:", or the first heading, or the name of the file.</param>

@@ -6,6 +6,15 @@ public sealed record Load(DateTime Time, double Cpu, double Memory);
 public sealed record Visit(DayOfWeek Day, int Hour, int Count);
 public sealed record Request(double Size, double Time, bool Cached);
 public sealed record Suite(string Name, int Passed, int Failed, int Skipped);
+public sealed record Buyer(string Name, string City, string Password);
+public sealed record Product(string Sku, int Amount, double Price);
+public sealed record Purchase(int Number, DateOnly Day, Buyer Buyer, Product[] Products, string? Note);
+
+/// <summary>An error with a fixed stack trace, so that every picture of it is the same.</summary>
+public sealed class PaymentException(string message, string trace, Exception? cause = null) : Exception(message, cause)
+{
+    public override string StackTrace => trace;
+}
 
 public static class SampleData
 {
@@ -37,4 +46,97 @@ public static class SampleData
     // The commits of a day: busy weeks, quiet weeks and free weekends.
     public static double? Commits(DateOnly date) =>
         date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 0 : Math.Max(0, Math.Round((date.DayNumber * 31 % 11) * (0.6 + 0.6 * Math.Sin(date.DayOfYear / 24.0))));
+    public static readonly Purchase purchase =
+        new(1041, new DateOnly(2026, 3, 14), new Buyer("Ann", "London", "secret"), [new("A-1", 2, 45), new("B-7", 1, 39.9)], null);
+
+    public const string program = """
+        using Consolette;
+
+        // Shows how busy every server is.
+        var chart = new BarChart().Title("CPU");
+        foreach (Server server in await LoadAsync("eu"))
+        {
+            if (server.Cpu > 75) UI.Warn($"{server.Name} is busy");
+            chart.Bar(server.Name, server.Cpu);
+        }
+
+        chart.Print();
+        """;
+
+    public const string json = """
+        {
+          "id": 1041,
+          "customer": { "name": "Ann", "city": "London", "vip": true },
+          "tags": ["new", "paid"],
+          "products": [
+            { "sku": "A-1", "amount": 2, "price": 45.0 },
+            { "sku": "B-7", "amount": 1, "price": 39.9 }
+          ],
+          "note": null
+        }
+        """;
+
+    public const string before = """
+        public double Total()
+        {
+            var sum = items.Sum(item => item.Price);
+            return sum;
+        }
+
+        public void Clear() => items.Clear();
+        """;
+
+    public const string after = """
+        public decimal Total(string? coupon)
+        {
+            // Every product counts as often as it is in the cart.
+            var sum = items.Sum(item => item.Price * item.Amount);
+            return coupon is null ? sum : sum * 0.9m;
+        }
+
+        public void Clear() => items.Clear();
+        """;
+
+    public const string readme = """
+        # Backup tool
+
+        Copies your files to a **second place** every night. It is *small*, `fast`
+        and works on [every system](https://example.com/systems).
+
+        ## Start
+
+        1. Install the tool.
+        2. Choose a folder:
+           - your documents
+           - your pictures
+        3. Run it once.
+
+        ```csharp
+        // Every night at two.
+        await backup.RunAsync(at: "02:00");
+        ```
+
+        > [!TIP]
+        > Try it first with a small folder.
+
+        ### What it copies
+
+        | Folder    | Files |    Size |
+        |:----------|------:|--------:|
+        | Documents | 1,204 |  2.1 GB |
+        | Pictures  | 8,311 | 41.7 GB |
+
+        - [x] Copy new files
+        - [ ] Copy to the cloud
+        """;
+
+    public static readonly PaymentException failure = new("Purchase 1041 could not be paid.", """
+           at Shop.Payments.Checkout.Pay(Purchase purchase, String currency) in /home/ann/shop/src/Payments/Checkout.cs:line 42
+           at System.Threading.Tasks.Task.Execute()
+           at System.Threading.ThreadPoolWorkQueue.Dispatch()
+           at Shop.Program.Main(String[] args) in /home/ann/shop/src/Program.cs:line 12
+        """, new PaymentException("The bank did not answer in 30 seconds.", """
+           at System.Net.Http.HttpClient.SendAsync(HttpRequestMessage request)
+           at Shop.Payments.Bank.Send(Payment payment) in /home/ann/shop/src/Payments/Bank.cs:line 88
+        """));
 }

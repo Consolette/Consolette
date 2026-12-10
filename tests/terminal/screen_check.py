@@ -63,7 +63,7 @@ class Screen:
 
     def feed(self, data):
         data = self.pending + data
-        m = re.search(rb"(\x1b(\[[?>=\d;]*)?|[\xc0-\xff][\x80-\xbf]{0,2})$", data)
+        m = re.search(rb"(\x1b(\[[?>=\d;]*|\][^\x07\x1b]*\x1b?)?|[\xc0-\xff][\x80-\xbf]{0,2})$", data)
         cut = m.start() if m and not (m.group(0)[0] >= 0xC0 and len(m.group(0)) == (2 if m.group(0)[0] < 0xE0 else 3 if m.group(0)[0] < 0xF0 else 4)) else len(data)
         self.pending, text = data[cut:], data[:cut].decode("utf-8", "ignore")
         i = 0

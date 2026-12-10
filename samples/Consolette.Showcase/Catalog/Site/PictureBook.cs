@@ -138,7 +138,7 @@ internal sealed class PictureBook
             {
                 Close(html, open);
                 if (link.Length > 0) html.Append($"<a href=\"{link}\">");
-                if (name.Length > 0) html.Append($"<span class=\"{name}\">");
+                if (name.Length > 0) html.Append($"<b class={name}>"); // short, because half of the site is these tags
                 open = key;
                 openIsFlat = flat;
             }
@@ -152,7 +152,7 @@ internal sealed class PictureBook
 
     private static void Close(StringBuilder html, string open)
     {
-        if (!open.EndsWith('\n')) html.Append("</span>");
+        if (!open.EndsWith('\n')) html.Append("</b>");
         if (!open.StartsWith('\n')) html.Append("</a>");
     }
 

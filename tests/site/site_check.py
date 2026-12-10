@@ -46,7 +46,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
   if (pictures.length) {
     ok('one preview visible per example', !bad().length, bad().length + ' of ' + pictures.length + ' wrong, first shows ' + terms(pictures[0]).length);
-    const look = e => { const t = e.querySelector('.theme-combo'); return [css(t.querySelector('pre'), 'background-color'), css(t.querySelector('pre'), 'color'), ...[...t.querySelectorAll('span')].map(s => css(s, 'color'))].join(); };
+    const look = e => { const t = e.querySelector('.theme-combo'); return [css(t.querySelector('pre'), 'background-color'), css(t.querySelector('pre'), 'color'), ...[...t.querySelectorAll('b')].map(s => css(s, 'color'))].join(); };
     const names = [...pick.options].map(o => o.value);
     await setTheme(names[0]);
     const before = pictures.map(look);
@@ -65,12 +65,14 @@ window.addEventListener('load', () => setTimeout(async () => {
 
     // Runs with the same class have the same colors, so one of each is enough. In a drawing with letters they are pixels.
     const kinds = new Map();
-    document.querySelectorAll('pre.term span').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style'); if (!kinds.has(key) && !e.closest('[data-drawing]') && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
+    document.querySelectorAll('pre.term b').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style') + e.closest('.theme-combo')?.dataset.theme; if (!kinds.has(key) && !e.closest('[data-drawing]') && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
     const unreadable = [];
     for (const name of names) {
       await setTheme(name);
       for (const pre of new Set([...kinds.values()].map(e => e.closest('pre')))) if (contrast(css(pre, 'color'), css(pre, 'background-color')) < 2.5) unreadable.push(['the text color', name]);
       for (const e of kinds.values()) {
+        const drawnFor = e.closest('.theme-combo')?.dataset.theme ?? '*';  // other themes have a picture of their own
+        if (drawnFor !== '*' && !e.closest('[data-fixed-theme]') && !drawnFor.split(' ').includes(name.replaceAll(' ', '-'))) continue;
         const own = css(e, 'background-color'), behind = rgb(own)[3] === 0 ? css(e.closest('pre'), 'background-color') : own;
         if (contrast(css(e, 'color'), behind) < 2.5) unreadable.push([e.textContent.trim().slice(0, 20), name]);
       }

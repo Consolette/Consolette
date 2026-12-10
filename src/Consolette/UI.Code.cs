@@ -1,0 +1,36 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+
+namespace Consolette;
+
+/// <summary>Code, data, changes and errors in one line each.</summary>
+public static partial class UI
+{
+    /// <summary>Writes code in colors: <c>UI.Code("var x = 1;", "csharp")</c>.</summary>
+    public static int Code(string code, string language = "") => Print(new CodeBlock(code, language));
+
+    /// <summary>Writes JSON in colors. Broken JSON is shown with a mark at the mistake.</summary>
+    public static int Json(string json) => Print(JsonView.From(json));
+
+    /// <summary>Writes JSON in colors.</summary>
+    public static int Json(JsonElement json) => Print(JsonView.From(json));
+
+    /// <summary>Writes what changed between two texts.</summary>
+    public static int Diff(string before, string after) => Print(DiffView.Of(before, after));
+
+    /// <summary>Writes a text with headings, lists, tables and code that is written in Markdown.</summary>
+    public static int Markdown(string text) => Print(new Markdown(text));
+
+    /// <summary>Writes an error: the message, your own lines of code, and what caused it.</summary>
+    public static int Error(Exception error) => Print(new ExceptionView(error));
+
+    /// <summary>
+    /// Writes any value with everything in it, and gives it back: <c>var total = UI.Dump(order).Total;</c>.
+    /// </summary>
+    [RequiresUnreferencedCode(ObjectReader.Why)]
+    public static T Dump<T>(T value, string title = "")
+    {
+        Print(title.Length > 0 ? new ObjectView(value).Title(title) : new ObjectView(value));
+        return value;
+    }
+}

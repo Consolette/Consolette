@@ -53,7 +53,7 @@ internal sealed partial class SiteWriter
     private sealed record Topic(string Group, string Name, string Blurb, string File, IReadOnlyList<Example> Examples);
 
     /// <summary>A page that comes from a Markdown file.</summary>
-    private sealed record TextPage(string File, Markdown.Page Page);
+    private sealed record TextPage(string File, SiteMarkdown.Page Page);
 
     public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts)
     {
@@ -80,7 +80,7 @@ internal sealed partial class SiteWriter
         }
 
         foreach (var (name, text) in texts)
-            _texts.Add(new TextPage(Free(SiteText.Slug(Path.GetFileNameWithoutExtension(name))), Markdown.Read(Path.GetFileNameWithoutExtension(name), text)));
+            _texts.Add(new TextPage(Free(SiteText.Slug(Path.GetFileNameWithoutExtension(name))), SiteMarkdown.Read(Path.GetFileNameWithoutExtension(name), text)));
     }
 
     public void Write()
@@ -235,7 +235,7 @@ internal sealed partial class SiteWriter
         const string Description = "The first steps with Consolette: add the library, print a table, put parts into each other, choose a theme.";
         Index("Getting started", "getting-started.html", "Page", Description);
         var body = new StringBuilder("<h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p><div class=\"text\">");
-        void Text(string markdown) => body.Append(Markdown.Html(markdown));
+        void Text(string markdown) => body.Append(SiteMarkdown.Html(markdown));
         void Shown(Func<UiComponent> build, UiTheme? theme = null) => body.Append(Plain(build, theme));
 
         Text("""

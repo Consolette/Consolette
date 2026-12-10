@@ -64,7 +64,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("<title>(.*?)</title>")] private static partial Regex TitleText();
     [GeneratedRegex("<meta name=\"description\" content=\"([^\"]*)\">")] private static partial Regex DescriptionText();
     [GeneratedRegex("\\.(S\\w+)\\{")] private static partial Regex ClassRule();
-    [GeneratedRegex("class=\"(S[0-9a-z]+)\"")] private static partial Regex ClassUse();
+    [GeneratedRegex("<b class=(S[0-9a-z]+)>")] private static partial Regex ClassUse();
     [GeneratedRegex("(--c\\w+):")] private static partial Regex VariableValue();
     [GeneratedRegex("var\\((--c\\w+)\\)")] private static partial Regex VariableUse();
 

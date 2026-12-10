@@ -139,7 +139,7 @@ internal sealed partial class SiteWriter
         body.Append("<p><a class=\"button\" href=\"getting-started.html\">Get started</a> <a href=\"#components\">See all components</a></p></div></section>");
         body.Append(Console(shots));
         body.Append("<section class=\"install\"><h2>Add it to your project</h2><p>.NET 10 is needed. There is no NuGet package yet, so add the project from the repository:</p><div class=\"codebox\">")
-            .Append(Markdown.CopyButton).Append(SiteText.Code("dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></section>");
+            .Append(SiteMarkdown.CopyButton).Append(SiteText.Code("dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></section>");
         body.Append("<section class=\"pairs\">");
         foreach (Example pair in Pairs) body.Append(ExampleHtml(pair, SiteText.Slug(pair.Name), "h2", tile: false));
         body.Append(SampleDataHtml()).Append("</section>");
@@ -238,7 +238,7 @@ internal sealed partial class SiteWriter
         int start = readme.IndexOf("\n## Speed\n", StringComparison.Ordinal);
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
-        string html = Markdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]);
+        string html = SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]);
         // A bar below every time: the longest one of a row is the whole cell.
         html = BodyRow().Replace(html, row =>
         {

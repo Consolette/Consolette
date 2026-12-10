@@ -119,6 +119,26 @@ new LineChart()
   0% └──────────────────────────────────────────────────────────────────────────
 ```
 
+### Code, data and errors
+
+```csharp
+JsonView.From("""{"id":1041,"tags":["new","paid"],"total":129.9}""").Print();
+DiffView.Of("port = 8080", "port = 9090").Title("config").Print();
+```
+
+```text
+{
+  "id": 1041,
+  "tags": ["new", "paid"],
+  "total": 129.9
+}
+config  +1 -1
+1 - port = 8080
+1 + port = 9090
+```
+
+`UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, and `UI.Dump(value)` any object.
+
 ### Progress
 
 The bar moves while your code runs. When it is done, one line stays.

@@ -143,7 +143,7 @@ internal sealed partial class SiteWriter
         $"<div class=\"playbar\" data-frames=\"{picture.Frames}\" data-step=\"{picture.Step}\"><span class=\"frameno\">1/{picture.Frames}</span><button type=\"button\" class=\"playbtn\">Play</button></div>";
 
     private static string CodeHtml(string code, bool open) =>
-        $"<details class=\"code\"{(open ? " open" : "")}><summary>Code</summary><div class=\"codebox\">{Markdown.CopyButton}{SiteText.Code(code)}</div></details>";
+        $"<details class=\"code\"{(open ? " open" : "")}><summary>Code</summary><div class=\"codebox\">{SiteMarkdown.CopyButton}{SiteText.Code(code)}</div></details>";
 
     /// <summary>The picture in its box. The box shows the drawing that fits its width.</summary>
     private static string Screen(SitePicture picture)

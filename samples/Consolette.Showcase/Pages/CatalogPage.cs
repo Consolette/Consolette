@@ -126,5 +126,5 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
         return frames[(int)(_clock.ElapsedMilliseconds / FrameMs % frames.Count)];
     }
 
-    private static ScreenBuffer Code(Example example, int width) => BufferView.Draw(CodeLines.Of(example.Code), width);
+    private static ScreenBuffer Code(Example example, int width) => BufferView.Draw(new CodeBlock(example.Code, "csharp").Style(CodeStyles.Plain), width);
 }

@@ -9,7 +9,7 @@ public sealed record Entry(string Group, string Name, string Blurb, IReadOnlyLis
 /// </summary>
 public static class Catalog
 {
-    private const string Texts = "Text", Data = "Data", Charts = "Charts", Work = "Progress", Layout = "Layout", Pictures = "Pictures", More = "More";
+    private const string Texts = "Text", Data = "Data", Code = "Code", Charts = "Charts", Work = "Progress", Layout = "Layout", Pictures = "Pictures", More = "More";
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
@@ -22,6 +22,8 @@ public static class Catalog
         new(Texts, "KeyHelp", "One line that says which keys work.", KeyHelpExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
         new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
+        new(Texts, "Markdown", "Texts with headings, lists, tables and code, for example a README.", MarkdownExamples.All),
+        new(Texts, "TextPath", "The path of a file, short enough for every window.", TextPathExamples.All),
 
         // Data
         new(Data, "Table", "Your objects as a table, in many ready-made looks.", TableExamples.All),
@@ -29,6 +31,13 @@ public static class Catalog
         new(Data, "KeyValueList", "Names and values, for settings and details.", KeyValueListExamples.All),
         new(Data, "Calendar", "Months with marked days, holidays and events.", CalendarExamples.All),
         new(Data, "Timeline", "What happened and when.", TimelineExamples.All),
+
+        // Code
+        new(Code, "CodeBlock", "Code in colors, with numbers, marks and notes.", CodeBlockExamples.All),
+        new(Code, "JsonView", "JSON that is easy to read, also when it is broken.", JsonViewExamples.All),
+        new(Code, "DiffView", "What changed between two texts, down to the word.", DiffViewExamples.All),
+        new(Code, "ExceptionView", "An error with the message first and your own code in front.", ExceptionViewExamples.All),
+        new(Code, "ObjectView", "Any object with everything in it, for finding mistakes.", ObjectViewExamples.All),
 
         // Charts
         new(Charts, "Charts", "Bars for comparing and shares of a total.", ChartExamples.All),
