@@ -1,0 +1,219 @@
+using System.Text;
+
+namespace Consolette;
+
+/// <summary>
+/// One line of text with a cursor and every key that people know from their shell. All prompts with a text use it.
+/// The cursor never stands inside an emoji and never between a letter and its accent.
+/// </summary>
+internal sealed class LineEditor
+{
+    /// <summary>One visible character: its text, its columns, where it starts in the string and how it looks.</summary>
+    private readonly record struct Item(string Text, int Width, int Start, bool Quiet);
+
+    private string _text = string.Empty;
+    private string _cut = string.Empty;
+    private int _scroll;
+
+    public string Text => _text;
+
+    /// <summary>The place of the cursor, counted in <c>char</c>s like the caret of a string.</summary>
+    public int Cursor { get; private set; }
+
+    public int MaxLength { get; set; } = int.MaxValue;
+
+    /// <summary>For secret texts: a jump over one word would show where the words are, so it goes over all of them.</summary>
+    public bool OneWord { get; set; }
+
+    /// <summary>Says which characters may be typed at which place. Null: all.</summary>
+    public Func<char, string, int, bool>? Allows { get; set; }
+
+    public bool AtEnd => Cursor == _text.Length;
+
+    public void Set(string text)
+    {
+        _text = text ?? string.Empty;
+        Cursor = _text.Length;
+    }
+
+    /// <summary>Handles one key. Returns false when the key means nothing in a text or changed nothing.</summary>
+    public bool Press(ConsoleKeyInfo key)
+    {
+        bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
+        // AltGr is Alt and Control together and types characters such as @ and €.
+        if (key.KeyChar >= ' ' && key.KeyChar != '\x7f' && alt == control) return Insert(key.KeyChar);
+
+        (string text, int cursor) = (_text, Cursor);
+        switch (key.Key)
+        {
+            case ConsoleKey.Backspace when alt || control: Remove(WordLeft(), Cursor, keep: true); break;
+            case ConsoleKey.Backspace: Remove(Step(-1), Cursor); break;
+            case ConsoleKey.Delete when alt || control: Remove(Cursor, WordRight(), keep: true); break;
+            case ConsoleKey.Delete: Remove(Cursor, Step(1)); break;
+            case ConsoleKey.LeftArrow: Cursor = alt || control ? WordLeft() : Step(-1); break;
+            case ConsoleKey.RightArrow: Cursor = alt || control ? WordRight() : Step(1); break;
+            case ConsoleKey.Home: Cursor = 0; break;
+            case ConsoleKey.End: Cursor = _text.Length; break;
+            case ConsoleKey.A when control: Cursor = 0; break;
+            case ConsoleKey.E when control: Cursor = _text.Length; break;
+            case ConsoleKey.B when control: Cursor = Step(-1); break;
+            case ConsoleKey.F when control: Cursor = Step(1); break;
+            case ConsoleKey.D when control: Remove(Cursor, Step(1)); break;
+            case ConsoleKey.U when control: Remove(0, Cursor, keep: true); break;
+            case ConsoleKey.K when control: Remove(Cursor, _text.Length, keep: true); break;
+            case ConsoleKey.W when control: Remove(WordLeft(), Cursor, keep: true); break;
+            case ConsoleKey.Y when control: foreach (char c in _cut) Insert(c); break;
+            // Terminals of macOS send these for Option and an arrow.
+            case ConsoleKey.B when alt: Cursor = WordLeft(); break;
+            case ConsoleKey.F when alt: Cursor = WordRight(); break;
+            case ConsoleKey.D when alt: Remove(Cursor, WordRight(), keep: true); break;
+            default: return false;
+        }
+
+        return Cursor != cursor || !ReferenceEquals(_text, text);
+    }
+
+    private bool Insert(char c)
+    {
+        // An emoji arrives as two halves. A half alone must never stay in the text.
+        bool second = char.IsLowSurrogate(c), first = char.IsHighSurrogate(c);
+        if (second ? Cursor == 0 || !char.IsHighSurrogate(_text[Cursor - 1]) : _text.Length + (first ? 2 : 1) > MaxLength) return false;
+        if (Allows is { } allows && !allows(c, _text, Cursor)) return false;
+        _text = _text.Insert(Cursor, c.ToString());
+        Cursor++;
+        return true;
+    }
+
+    private void Remove(int from, int to, bool keep = false)
+    {
+        if (to <= from) return;
+        if (keep) _cut = _text[from..to];
+        _text = _text.Remove(from, to - from);
+        Cursor = from;
+    }
+
+    /// <summary>The next place for the cursor on the left (-1) or on the right (1).</summary>
+    private int Step(int direction)
+    {
+        int before = 0;
+        for (int i = 0; i < _text.Length;)
+        {
+            int next = i + CharacterWidth.NextCluster(_text.AsSpan(i), out _);
+            if (direction < 0 && next >= Cursor) return Cursor == 0 ? 0 : i;
+            if (direction > 0 && next > Cursor) return next;
+            before = i = next;
+        }
+
+        return before;
+    }
+
+    private int WordLeft()
+    {
+        if (OneWord) return 0;
+        int at = Cursor;
+        while (at > 0 && !IsWord(_text[at - 1])) at--;
+        while (at > 0 && IsWord(_text[at - 1])) at--;
+        return at;
+    }
+
+    private int WordRight()
+    {
+        if (OneWord) return _text.Length;
+        int at = Cursor;
+        while (at < _text.Length && !IsWord(_text[at])) at++;
+        while (at < _text.Length && IsWord(_text[at])) at++;
+        return at;
+    }
+
+    // Everything that is not ASCII belongs to a word, so that no accent and no emoji is cut in two.
+    private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c > 0x7f;
+
+    /// <summary>
+    /// The line in at most <paramref name="room"/> columns. A longer text scrolls so that the cursor is always
+    /// visible, and … marks every side where text is hidden. The text stands still while the cursor moves in the
+    /// visible part.
+    /// </summary>
+    /// <param name="after">Quiet text behind the typed one: a placeholder or a suggestion. The cursor stands on it.</param>
+    /// <param name="mask">Shows this instead of every character. Empty: shows nothing at all.</param>
+    public Row Show(int room, bool active, UiStyle normal, UiStyle quiet, UiStyle cursor, string after = "", string? mask = null)
+    {
+        room = Math.Max(1, room);
+        List<Item> items = mask is { Length: 0 } ? [] : Split(_text, 0, false, mask);
+        int at = !active ? -1 : mask is { Length: 0 } ? 0 : items.FindLastIndex(item => item.Start <= Cursor);
+        int typed = items.Count;
+        if (after.Length > 0) items.AddRange(Split(after, _text.Length, true, null));
+
+        int width = items.Sum(item => item.Width);
+        if (active && Cursor >= _text.Length) at = typed;
+        if (active && (at >= items.Count || width > room))
+        {
+            // Behind the last character the cursor stands on a blank of its own. A text that scrolls
+            // always has this blank, so it does not jump when the cursor leaves the end.
+            items.Add(new Item(" ", 1, _text.Length, false));
+            width++;
+        }
+
+        if (items.Count == 0) return [];
+        int first = 0, last = items.Count - 1;
+        if (width > room)
+        {
+            first = active ? Math.Clamp(_scroll, 0, items.Count - 1) : 0;
+            if (at >= 0 && at < first) first = at;
+            while (first < at && LastVisible(items, first, room) < at) first++;
+            while (first > 0 && LastVisible(items, first - 1, room) == items.Count - 1) first--;
+            last = LastVisible(items, first, room);
+            _scroll = first;
+        }
+
+        var row = new Row();
+        if (last < first) return at >= 0 ? row.Put("…", cursor) : row.Put("…", normal); // no room for even one character
+        if (first > 0) row.Put("…", normal);
+        var text = new StringBuilder();
+        UiStyle style = normal;
+        for (int i = first; i <= last; i++)
+        {
+            UiStyle own = i == at ? cursor : items[i].Quiet ? quiet : normal;
+            if (own != style && text.Length > 0)
+            {
+                row.Put(text.ToString(), style);
+                text.Clear();
+            }
+
+            style = own;
+            text.Append(items[i].Text);
+        }
+
+        row.Put(text.ToString(), style);
+        return last < items.Count - 1 ? row.Put("…", items[last].Quiet ? quiet : normal) : row;
+    }
+
+    private static int LastVisible(List<Item> items, int first, int room)
+    {
+        int used = first > 0 ? 1 : 0;
+        int last = first - 1;
+        for (int i = first; i < items.Count; i++)
+        {
+            int marker = i < items.Count - 1 ? 1 : 0;
+            if (used + items[i].Width + marker > room) break;
+            used += items[i].Width;
+            last = i;
+        }
+
+        return last;
+    }
+
+    private static List<Item> Split(string text, int offset, bool quiet, string? mask)
+    {
+        var items = new List<Item>(text.Length + 1);
+        for (int i = 0; i < text.Length;)
+        {
+            int length = CharacterWidth.NextCluster(text.AsSpan(i), out int width);
+            items.Add(mask is null
+                ? new Item(text.Substring(i, length), Math.Max(1, width), offset + i, quiet)
+                : new Item(mask, CharacterWidth.Width(mask), offset + i, quiet));
+            i += length;
+        }
+
+        return items;
+    }
+}

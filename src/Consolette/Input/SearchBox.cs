@@ -1,217 +1,82 @@
-using Consolette.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Consolette;
 
 /// <summary>
-/// A search box with filtering and result highlighting.
+/// A list with a visible search field, for many items: <c>new SearchBox&lt;City&gt;("City").Items(cities, x => x.Name).Ask()</c>.
+/// Letters may be left out, and the best match is at the top. The short way is <c>UI.Search("City", cities, x => x.Name)</c>.
 /// </summary>
-public sealed class SearchBox<T> : IFormInput where T : notnull
+public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
 {
-    private readonly TextBox _searchBox;
-    private readonly IInputReader? _reader;
-    private readonly List<T> _allItems = new();
-    private readonly List<T> _filteredItems = new();
-    private Func<T, string>? _searchTextSelector;
-    private Action<List<T>>? _onFilterChanged;
-    private int _selectedIndex = -1;
-    private string _label = "Search";
-    private bool _focused;
+    private Func<string, IEnumerable<T>>? _source;
+    private Action<IReadOnlyList<T>>? _onFilter;
+    private string _hint = "type to search";
 
-    public IReadOnlyList<T> FilteredItems => _filteredItems;
-    public int SelectedIndex => _selectedIndex;
-    public bool IsFocused => _focused;
-    public string SearchText => _searchBox.Text;
-
-    /// <summary>Reader-less constructor: the field can be rendered by tests and
-    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
-    public SearchBox()
+    /// <summary>Creates the question.</summary>
+    public SearchBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
-        _searchBox = new TextBox()
-            .WithPlaceholder("Type to search...")
-            .WithLabel("");
     }
 
-    public SearchBox(IInputReader reader)
+    /// <summary>Creates a search that reads from <paramref name="reader"/>.</summary>
+    public SearchBox(IInputReader reader) : base(null, reader)
     {
-        _reader = reader;
-        _searchBox = new TextBox(reader)
-            .WithPlaceholder("Type to search...")
-            .WithLabel("");
     }
 
-    public SearchBox<T> WithLabel(string label)
+    /// <summary>The item the user is on.</summary>
+    public T? SelectedItem => Current is { IsGroup: false } node ? node.Value : default;
+
+    /// <summary>Shows a quiet example as long as nothing is typed.</summary>
+    public SearchBox<T> Placeholder(string text)
     {
-        _label = label;
+        _hint = text ?? string.Empty;
         return this;
     }
 
-    public SearchBox<T> WithSearchTextSelector(Func<T, string> selector)
+    /// <summary>Searches in another text than the one that is shown: <c>.SearchBy(x => x.Name + " " + x.Country)</c>.</summary>
+    public SearchBox<T> SearchBy(Func<T, string> text)
     {
-        _searchTextSelector = selector;
+        SearchText = text ?? throw new ArgumentNullException(nameof(text));
         return this;
     }
 
-    public SearchBox<T> WithItems(IEnumerable<T> items)
+    /// <summary>Gets the items for every search text from the program, for example from a database.</summary>
+    public SearchBox<T> Source(Func<string, IEnumerable<T>> items)
     {
-        _allItems.AddRange(items);
-        _filteredItems.AddRange(_allItems);
-        if (_filteredItems.Count > 0)
-        {
-            _selectedIndex = 0;
-        }
+        _source = items ?? throw new ArgumentNullException(nameof(items));
+        return Items(items(string.Empty));
+    }
+
+    /// <summary>Calls the program with the new list after every change of the search text.</summary>
+    public SearchBox<T> OnFilter(Action<IReadOnlyList<T>> changed)
+    {
+        _onFilter = changed;
         return this;
     }
 
-    public SearchBox<T> OnFilterChanged(Action<List<T>> callback)
+    private protected override bool ShowsField => true;
+
+    private protected override string FieldHint => _hint;
+
+    private protected override (string, string)[] KeyNames => [("Enter", "choose"), ("Esc", "cancel")];
+
+    private protected override IEnumerable<T>? Load(string text) => _source?.Invoke(text);
+
+    private protected override void Filtered() => _onFilter?.Invoke(FilteredItems);
+
+    private protected override void DefaultChanged(T value) =>
+        GoTo(All.FirstOrDefault(node => !node.IsGroup && EqualityComparer<T>.Default.Equals(node.Value, value)));
+
+    private protected override void Take(Node node) => AnswersNow = true;
+
+    private protected override bool TryRead([MaybeNullWhen(false)] out T answer, out string problem) => Select<T>.One(this, out answer, out problem);
+
+    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(RowKit.Clean(NameOf(answer)), theme.AccentStyle.WithBold(false));
+
+    private protected override string? ReadLine(string line)
     {
-        _onFilterChanged = callback;
-        return this;
-    }
-
-    public void Focus()
-    {
-        _focused = true;
-        _searchBox.Focus();
-    }
-
-    public void Blur()
-    {
-        _focused = false;
-        _searchBox.Blur();
-    }
-
-    public void HandleKey(ConsoleKeyInfo key)
-    {
-        if (key.Key == ConsoleKey.DownArrow && _selectedIndex < _filteredItems.Count - 1)
-        {
-            _selectedIndex++;
-        }
-        else if (key.Key == ConsoleKey.UpArrow && _selectedIndex > 0)
-        {
-            _selectedIndex--;
-        }
-        else
-        {
-            _searchBox.HandleKey(key);
-            Filter();
-        }
-    }
-
-    private void Filter()
-    {
-        string query = SearchText.Trim().ToLowerInvariant();
-        
-        if (string.IsNullOrEmpty(query))
-        {
-            _filteredItems.Clear();
-            _filteredItems.AddRange(_allItems);
-        }
-        else
-        {
-            _filteredItems.Clear();
-            foreach (T item in _allItems)
-            {
-                string searchText = _searchTextSelector is not null
-                    ? _searchTextSelector(item)
-                    : item.ToString() ?? string.Empty;
-                if (searchText.Contains(query, StringComparison.OrdinalIgnoreCase))
-                {
-                    _filteredItems.Add(item);
-                }
-            }
-        }
-
-        _selectedIndex = _filteredItems.Count > 0 ? 0 : -1;
-        _onFilterChanged?.Invoke(_filteredItems);
-    }
-
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        int currentY = y;
-        if (!string.IsNullOrEmpty(_label))
-        {
-            buffer.WriteText(x, currentY, _label, ThemeManager.Current.MutedStyle);
-            currentY++;
-        }
-
-        _searchBox.Render(buffer, x, currentY, width);
-        currentY++;
-
-        // Render filtered results
-        int maxResults = Math.Min(5, _filteredItems.Count);
-        for (int i = 0; i < maxResults; i++)
-        {
-            int itemIndex = i;
-            if (itemIndex >= _filteredItems.Count)
-            {
-                break;
-            }
-
-            T item = _filteredItems[itemIndex];
-            string itemText = item?.ToString() ?? "(null)";
-            
-            int availableWidth = Math.Max(0, width - 4);
-            if (itemText.Length > availableWidth)
-            {
-                itemText = itemText.Substring(0, availableWidth);
-            }
-
-            bool isSelected = itemIndex == _selectedIndex;
-            string prefix = isSelected ? "▶ " : "  ";
-            UiStyle style = isSelected 
-                ? UiStyle.Plain.WithForeground(ThemeManager.Current.Accent).WithBold(true)
-                : UiStyle.Plain;
-            
-            buffer.WriteText(x, currentY, prefix + itemText, style);
-            currentY++;
-        }
-    }
-
-    /// <summary>The rows the field needs in this width: label, search box, results.</summary>
-    public int Rows(int width)
-    {
-        int rows = 0;
-        if (!string.IsNullOrEmpty(_label)) rows++;
-        rows += _searchBox.Rows(width);
-        int maxResults = Math.Min(5, _filteredItems.Count);
-        rows += maxResults;
-        return rows;
-    }
-
-    /// <summary>
-    /// Asks the user and returns the selected item. The field follows the size of the window. Enter accepts.
-    /// </summary>
-    public T? Ask(CancellationToken cancellationToken = default)
-    {
-        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
-        var region = new PromptRegion();
-        Focus();
-        while (true)
-        {
-            Draw(region);
-            if (!region.WaitForKey(reader, cancellationToken)) continue;
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key != ConsoleKey.Enter) HandleKey(key);
-            else if (_selectedIndex >= 0 && _selectedIndex < _filteredItems.Count) break;
-        }
-
-        Blur();
-        Draw(region);
-        UI.Output.WriteLine();
-        return _selectedIndex >= 0 && _selectedIndex < _filteredItems.Count
-            ? _filteredItems[_selectedIndex]
-            : default;
-    }
-
-    private void Draw(PromptRegion region)
-    {
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(width, Rows(width));
-        Render(frame, 0, 0, width);
-        region.Print(frame);
+        if (line.Trim().Length == 0 && HasDefault) return null;
+        string? problem = Find(line, out Node? node);
+        GoTo(node);
+        return problem;
     }
 }

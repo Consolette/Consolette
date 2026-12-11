@@ -134,25 +134,10 @@ public sealed class UiFacadeTests
     // ---------- prompts throw when input is redirected ----------
 
     [Fact]
-    public void Ask_throws_when_input_is_redirected()
-    {
-        // In the test host, stdin is typically redirected (xUnit runs without a console).
-        if (!Console.IsInputRedirected)
-        {
-            return; // cannot verify in this environment
-        }
-
-        Assert.Throws<InvalidOperationException>(() => UI.Ask("name?"));
-    }
+    public void Ask_throws_when_input_is_redirected() =>
+        PipeTests.With("", () => Assert.Contains("standard input is redirected", Assert.Throws<InvalidOperationException>(() => UI.Ask("name?")).Message));
 
     [Fact]
-    public void Confirm_throws_when_input_is_redirected()
-    {
-        if (!Console.IsInputRedirected)
-        {
-            return; // cannot verify in this environment
-        }
-
-        Assert.Throws<InvalidOperationException>(() => UI.Confirm("sure?"));
-    }
+    public void Confirm_throws_when_input_is_redirected() =>
+        PipeTests.With("", () => Assert.Contains("sure?", Assert.Throws<InvalidOperationException>(() => UI.Confirm("sure?")).Message));
 }

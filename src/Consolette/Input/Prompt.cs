@@ -1,0 +1,499 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>
+/// The base of every question: label, help, look, default, checks and asking. <c>Ask()</c> waits for the answer and
+/// leaves one line on the screen. A question is a component too: <c>Print()</c> shows its picture, and it can stand
+/// in a pane or beside a table.
+/// </summary>
+public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQuestion where TSelf : Prompt<TSelf, TResult>
+{
+    private readonly IInputReader? _reader;
+    private readonly List<Func<TResult, string?>> _checks = [];
+    private Func<TResult, CancellationToken, Task<string?>>? _slowCheck;
+    private PromptStyle? _look;
+    private StyledLine? _label, _help;
+    private TimeSpan? _patience;
+    private TResult? _default, _answer;
+    private bool? _focused, _showKeys;
+    private bool _refused, _leavesNothing;
+    private string _problem = string.Empty, _busy = string.Empty;
+    private int _limit = int.MaxValue, _seconds = -1;
+    private PromptStage _stage;
+
+    private protected Prompt(StyledLine? label, IInputReader? reader)
+    {
+        _reader = reader;
+        if (label is not null) Label(label);
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    /// <summary>Sets the question: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
+    public TSelf Label(StyledLine text)
+    {
+        _label = text ?? throw new ArgumentNullException(nameof(text));
+        return (TSelf)this;
+    }
+
+    /// <summary>Sets the question. The same as <see cref="Label"/>.</summary>
+    public new TSelf Title(StyledLine title) => Label(title);
+
+    /// <summary>Adds a quiet explanation below the question.</summary>
+    public TSelf Help(StyledLine text)
+    {
+        _help = text;
+        return (TSelf)this;
+    }
+
+    /// <summary>Applies a preset from <see cref="PromptStyles"/>.</summary>
+    public TSelf Style(PromptStyle style)
+    {
+        _look = style ?? throw new ArgumentNullException(nameof(style));
+        return (TSelf)this;
+    }
+
+    /// <summary>Sets the answer for a user who only presses Enter, and for a program that runs without a terminal.</summary>
+    public TSelf Default(TResult value)
+    {
+        (_default, HasDefault) = (value, true);
+        DefaultChanged(value);
+        return (TSelf)this;
+    }
+
+    /// <summary>Checks the answer: return a message when it is not good, or null when it is.</summary>
+    public TSelf Validate(Func<TResult, string?> check)
+    {
+        _checks.Add(check ?? throw new ArgumentNullException(nameof(check)));
+        return (TSelf)this;
+    }
+
+    /// <summary>Checks the answer and shows <paramref name="message"/> when it is not good.</summary>
+    public TSelf Validate(Func<TResult, bool> isGood, string message)
+    {
+        ArgumentNullException.ThrowIfNull(isGood);
+        return Validate(answer => isGood(answer) ? null : message);
+    }
+
+    /// <summary>
+    /// Checks the answer with something slow, for example a server: return a message or null. The question shows that
+    /// it is checking, and Esc still works.
+    /// </summary>
+    public TSelf ValidateAsync(Func<TResult, CancellationToken, Task<string?>> check)
+    {
+        _slowCheck = check ?? throw new ArgumentNullException(nameof(check));
+        return (TSelf)this;
+    }
+
+    /// <summary>Checks the answer with something slow, for example a server: return a message or null.</summary>
+    public TSelf ValidateAsync(Func<TResult, Task<string?>> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return ValidateAsync((answer, _) => check(answer));
+    }
+
+    /// <summary>
+    /// Takes the default when the user does nothing for so long. The seconds are shown, and every key starts them again.
+    /// </summary>
+    public TSelf Timeout(TimeSpan after)
+    {
+        _patience = after;
+        return (TSelf)this;
+    }
+
+    /// <summary>Removes the question from the screen after the answer, instead of leaving one line.</summary>
+    public TSelf LeaveNothing(bool nothing = true)
+    {
+        _leavesNothing = nothing;
+        return (TSelf)this;
+    }
+
+    /// <summary>Shows or hides the line with the keys.</summary>
+    public TSelf ShowKeys(bool show = true)
+    {
+        _showKeys = show;
+        return (TSelf)this;
+    }
+
+    // ------------------------------------------------------------------ asking
+
+    /// <summary>
+    /// Asks and returns the answer. Throws <see cref="OperationCanceledException"/> when the user presses Esc or Ctrl+C;
+    /// a program that does not catch it ends quietly with exit code 130. Throws <see cref="InvalidOperationException"/>
+    /// when nobody can answer: the input is a pipe without more lines and the question has no default.
+    /// </summary>
+    public TResult Ask(CancellationToken cancellationToken = default) =>
+        TryAsk(out TResult? answer, cancellationToken) ? answer : throw PromptLoop.Quietly(LabelText);
+
+    /// <summary>Asks and returns false when the user presses Esc.</summary>
+    public bool TryAsk([MaybeNullWhen(false)] out TResult answer, CancellationToken cancellationToken = default)
+    {
+        bool answered = PromptLoop.Run(this, _reader, cancellationToken);
+        answer = answered ? _answer : default;
+        return answered;
+    }
+
+    /// <summary>Asks without blocking the thread.</summary>
+    public Task<TResult> AskAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(() => Ask(cancellationToken), cancellationToken);
+
+    // ------------------------------------------------------------------ for your own screen, for pictures and tests
+
+    /// <summary>Types a text, as a user would do it: good for tests and for pictures of a question.</summary>
+    public TSelf Type(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        foreach (char c in text) ((IQuestion)this).Step(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false));
+        return (TSelf)this;
+    }
+
+    /// <summary>Presses a key, as a user would do it. Enter answers and Esc cancels.</summary>
+    public TSelf Press(ConsoleKey key, ConsoleModifiers modifiers = ConsoleModifiers.None)
+    {
+        char c = key switch
+        {
+            ConsoleKey.Enter => '\r',
+            ConsoleKey.Tab => '\t',
+            ConsoleKey.Escape => '\x1b',
+            ConsoleKey.Backspace => '\b',
+            ConsoleKey.Spacebar => ' ',
+            >= ConsoleKey.A and <= ConsoleKey.Z => (char)((int)key + ((modifiers & ConsoleModifiers.Control) != 0 ? 1 - (int)ConsoleKey.A : 32)),
+            >= ConsoleKey.D0 and <= ConsoleKey.D9 => (char)key,
+            _ => '\0',
+        };
+        return Press(new ConsoleKeyInfo(c, key, (modifiers & ConsoleModifiers.Shift) != 0,
+            (modifiers & ConsoleModifiers.Alt) != 0, (modifiers & ConsoleModifiers.Control) != 0));
+    }
+
+    /// <summary>Gives a key of the user to a question on your own screen. Enter answers and Esc cancels; look at <see cref="IsAnswered"/> afterwards.</summary>
+    public TSelf Press(ConsoleKeyInfo key)
+    {
+        ((IQuestion)this).Step(key);
+        return (TSelf)this;
+    }
+
+    /// <summary>True when the question was answered.</summary>
+    public bool IsAnswered => _stage == PromptStage.Done;
+
+    /// <summary>The answer, when <see cref="IsAnswered"/> is true.</summary>
+    public TResult? Answer => IsAnswered ? _answer : default;
+
+    /// <summary>Forgets what was typed or chosen. The question can be used again.</summary>
+    public TSelf Reset()
+    {
+        ((IQuestion)this).Reset();
+        return (TSelf)this;
+    }
+
+    /// <summary>True while the keys of the user go to this question.</summary>
+    public bool IsFocused => _focused == true;
+
+    /// <summary>True when the answer that is typed or chosen now is good.</summary>
+    public bool IsValid => Check(out _) is null;
+
+    /// <summary>Shows the cursor: the keys go to this question now.</summary>
+    public void Focus() => _focused = true;
+
+    /// <summary>Takes the cursor away.</summary>
+    public void Blur() => _focused = false;
+
+    /// <summary>Gives one key only to the field: Enter and Esc do not end the question here. See also <see cref="Press(ConsoleKeyInfo)"/>.</summary>
+    public void HandleKey(ConsoleKeyInfo key) => ((IQuestion)this).Handle(key);
+
+    /// <summary>The rows the question needs in this width.</summary>
+    public int Rows(int width) => RowsFor(width).Count;
+
+    /// <summary>Draws the question at (x, y), at most <paramref name="width"/> columns wide. A list or a form scrolls when the buffer is too low for it.</summary>
+    public void Render(ScreenBuffer buffer, int x, int y, int width)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        RenderComponent(buffer, x, y, Math.Min(width, buffer.Width - x), buffer.Height - y);
+    }
+
+    /// <summary>Draws the question into the rectangle and returns the rows used. A list or a form scrolls when it is too low.</summary>
+    public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        return width < 1 || height < 1 ? 0 : TextLayout.Draw(buffer, x, y, Limited(width, height), height);
+    }
+
+    // ------------------------------------------------------------------ what every kind of question says about itself
+
+    /// <summary>True when <see cref="Default"/> was called.</summary>
+    private protected bool HasDefault { get; private set; }
+
+    private protected TResult DefaultValue => _default!;
+
+    /// <summary>Set by a key that answers at once, for example y.</summary>
+    private protected bool AnswersNow { get; set; }
+
+    private protected PromptStyle Look => _look ?? OwnLook;
+
+    /// <summary>The look when the program did not choose one for this question.</summary>
+    private protected virtual PromptStyle OwnLook => UI.Prompts.Style;
+
+    /// <summary>Without a question it is only the field, for somebody's own screen.</summary>
+    private protected bool IsBare => _label is null || _label.PlainText.Length == 0;
+
+    private protected bool InForm { get; private set; }
+
+    private protected string LabelText => _label?.PlainText ?? string.Empty;
+
+    /// <summary>Uses one key. Returns false when it means nothing here.</summary>
+    private protected abstract bool Use(ConsoleKeyInfo key);
+
+    /// <summary>Reads the answer from what is typed or chosen. An empty problem means: not good, but the parts say why.</summary>
+    private protected abstract bool TryRead([MaybeNullWhen(false)] out TResult answer, out string problem);
+
+    /// <summary>The answer as a short text in color.</summary>
+    private protected abstract Row Describe(TResult answer, UiTheme theme);
+
+    /// <summary>The field and what stands below it.</summary>
+    private protected abstract PromptParts Inside(UiTheme theme, bool active);
+
+    /// <summary>The line of a pipe becomes what is typed or chosen. Returns a problem or null.</summary>
+    private protected abstract string? ReadLine(string line);
+
+    /// <summary>Goes back to the start for a question that is asked again.</summary>
+    private protected abstract void Clear();
+
+    private protected virtual void DefaultChanged(TResult value)
+    {
+    }
+
+    /// <summary>What stands in parentheses behind the question, for example the default.</summary>
+    private protected virtual string Hint => HasDefault ? string.Concat(Describe(_default!, ThemeManager.Current).Select(s => s.Text)) : string.Empty;
+
+    /// <summary>Enter answers. A form goes to its next field instead.</summary>
+    private protected virtual void Enter() => ((IQuestion)this).Accept(finish: true);
+
+    /// <summary>After a wrong answer the message goes away as soon as the answer is right.</summary>
+    private protected virtual bool ChecksWhileTyping => true;
+
+    private protected virtual IReadOnlyList<IQuestion> Questions => [];
+
+    private protected virtual Task<string?>? CheckSlowly(TResult answer, CancellationToken cancellationToken) => _slowCheck?.Invoke(answer, cancellationToken);
+
+    /// <summary>A form gives the message of a slow check to the field it is about.</summary>
+    private protected virtual bool TakeSlowProblem(string problem) => false;
+
+    private protected virtual bool HasSlowCheck => _slowCheck is not null;
+
+    /// <summary>Called once for every answered question. The place for a history.</summary>
+    private protected virtual void Finished(TResult answer)
+    {
+    }
+
+    private protected bool KeysShown => (_showKeys ?? UI.Prompts.ShowKeys) && !IsBare;
+
+    /// <summary>The parts with everything that is the same for all questions.</summary>
+    private protected PromptParts With(UiTheme theme, Func<int, Row>? field = null, bool typed = false, int fieldRoom = 14, string? gap = null,
+        Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null)
+    {
+        Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
+        if (question.Count > 0 && Hint is { Length: > 0 } hint) question.Put($" ({hint})", theme.MutedStyle);
+        if (question.Count > 0 && _seconds >= 0) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
+        return new PromptParts
+        {
+            Question = question,
+            Field = field,
+            IsTyped = typed,
+            FieldRoom = fieldRoom,
+            Gap = gap,
+            Body = body,
+            Keys = KeysShown ? keys : null,
+            Help = _help?.Row(theme, theme.MutedStyle) ?? [],
+            Problem = _problem,
+            Refused = _refused,
+            Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ checking" : string.Empty,
+        };
+    }
+
+    private protected override bool DrawsTitle => true;
+
+    private protected override bool IsAscii => Look.Ascii;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => _stage switch
+    {
+        PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
+        PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
+        _ => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
+    };
+
+    private Row PlainLabel(UiTheme theme) => IsBare ? [] : _label!.Row(theme, theme.TextStyle);
+
+    private List<Row> Limited(int width, int rows)
+    {
+        _limit = Math.Max(1, rows);
+        try
+        {
+            return RowsFor(width);
+        }
+        finally
+        {
+            _limit = int.MaxValue;
+        }
+    }
+
+    /// <summary>Reads the answer and runs the checks. Returns null when it is good.</summary>
+    private string? Check([MaybeNull] out TResult answer)
+    {
+        if (!TryRead(out answer, out string problem)) return problem;
+        foreach (Func<TResult, string?> check in _checks)
+        {
+            if (check(answer) is { Length: > 0 } message) return message;
+        }
+
+        return null;
+    }
+
+    private void Refuse(string problem) => (_refused, _problem, _stage) = (true, problem, PromptStage.Open);
+
+    // ------------------------------------------------------------------ for the ask loop and for forms
+
+    IQuestion IFormInput.Inner => this;
+
+    string IQuestion.Name => LabelText;
+
+    PromptStage IQuestion.Stage => _stage;
+
+    TimeSpan? IQuestion.Patience => _patience;
+
+    IReadOnlyList<IQuestion> IQuestion.Parts => Questions;
+
+    object? IQuestion.Answer => _answer;
+
+    bool IQuestion.InForm { get => InForm; set => InForm = value; }
+
+    bool IQuestion.IsGood => IsValid;
+
+    Row IQuestion.Summary(UiTheme theme) => TryRead(out TResult? answer, out _) ? Describe(answer, theme) : [];
+
+    bool IQuestion.IsSlow => HasSlowCheck;
+
+    void IQuestion.Restart()
+    {
+        if (_stage != PromptStage.Open) Clear();
+        (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
+        _focused ??= true;
+    }
+
+    void IQuestion.Reset()
+    {
+        Clear();
+        (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
+    }
+
+    void IQuestion.Step(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
+        {
+            _stage = PromptStage.Cancelled;
+            return;
+        }
+
+        if (_stage != PromptStage.Open) return;
+        if (key.Key == ConsoleKey.Enter)
+        {
+            Enter();
+            return;
+        }
+
+        ((IQuestion)this).Handle(key);
+        if (!AnswersNow) return;
+        AnswersNow = false;
+        ((IQuestion)this).Accept(finish: true);
+    }
+
+    bool IQuestion.Handle(ConsoleKeyInfo key)
+    {
+        _problem = _refused ? _problem : string.Empty;
+        bool used = Use(key);
+        if (_refused && used)
+        {
+            _problem = ChecksWhileTyping ? Check(out _) ?? string.Empty : string.Empty;
+            _refused = _problem.Length > 0;
+        }
+
+        return used;
+    }
+
+    bool IQuestion.Accept(bool finish)
+    {
+        if (Check(out TResult? answer) is { } problem)
+        {
+            Refuse(problem);
+            return false;
+        }
+
+        (_answer, _refused, _problem) = (answer, false, string.Empty);
+        if (!finish) return true;
+        _stage = HasSlowCheck ? PromptStage.Checking : PromptStage.Done;
+        if (_stage == PromptStage.Done) Finished(answer!);
+        return true;
+    }
+
+    Task<string?>? IQuestion.CheckSlowly(CancellationToken cancellationToken) => CheckSlowly(_answer!, cancellationToken);
+
+    void IQuestion.EndCheck(string? problem)
+    {
+        if (_stage == PromptStage.Cancelled) return;
+        if (!string.IsNullOrEmpty(problem))
+        {
+            Refuse(TakeSlowProblem(problem) ? string.Empty : problem);
+            return;
+        }
+
+        _stage = PromptStage.Done;
+        Finished(_answer!);
+    }
+
+    bool IQuestion.TakeDefault(bool orCurrent)
+    {
+        if (HasDefault)
+        {
+            (_answer, _stage) = (_default, PromptStage.Done);
+            return true;
+        }
+
+        return orCurrent && ((IQuestion)this).Accept(finish: true);
+    }
+
+    string? IQuestion.TakeLine(string line)
+    {
+        if (ReadLine(line) is { } problem) return problem;
+        return ((IQuestion)this).Accept(finish: true) ? null : _problem;
+    }
+
+    List<Row> IQuestion.Picture(int width, int rows, string busy, int secondsLeft)
+    {
+        (_busy, _seconds) = (busy, secondsLeft);
+        try
+        {
+            return Limited(width, rows);
+        }
+        finally
+        {
+            (_busy, _seconds) = (string.Empty, -1);
+        }
+    }
+
+    Row? IQuestion.LastRow(string why)
+    {
+        if (_leavesNothing) return null;
+        UiTheme theme = ThemeManager.Current;
+        Row row = _stage == PromptStage.Done
+            ? PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)
+            : PromptLook.Cancelled(PlainLabel(theme), why, Look, theme);
+        return IsAscii || theme.Glyphs == ThemeGlyphs.Ascii ? RowKit.ToAscii(row) : row;
+    }
+
+    Row IQuestion.Label(UiTheme theme) => _label?.Row(theme, theme.TextStyle) ?? [];
+
+    PromptParts IQuestion.Inside(UiTheme theme, bool active) => Inside(theme, active);
+
+    Row IQuestion.ShowAnswer(UiTheme theme) => _answer is null ? [] : Describe(_answer, theme);
+}

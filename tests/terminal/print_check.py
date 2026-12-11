@@ -100,7 +100,7 @@ record Item(string Name, double V);
 SENTENCE = "Connected to db-prod in 23 ms"
 WORDS = "The deployment of version 2.4.1 needs about five minutes on every server".split()
 ADDRESS = "https://example.com/a/very/long/address/that/does/not/fit"
-QUESTION = "Deploy version 2.4.1 of the billing service now? [y/N]"
+QUESTION = "? Deploy version 2.4.1 of the billing service now? [y/N]"
 
 
 def between(lines):
@@ -256,6 +256,9 @@ def job(item):
 
 
 def main():
+    # A shell starts background jobs (`&`, as in tools/check.sh) with SIGINT ignored, and the programs
+    # under test inherit that, so Ctrl+C would do nothing. Set it back to normal.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     if not os.path.exists(rc.LIBRARY):
         sys.exit("print_check: build the solution first (dotnet build Consolette.slnx -c Release)")
     work = os.path.realpath(tempfile.mkdtemp(prefix="consolette-print-"))

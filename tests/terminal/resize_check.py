@@ -9,7 +9,7 @@ narrower, like Terminal and iTerm do, so output that counts its old lines wrong 
 Main rule for the showcase: after a resize the screen must be the same as when the program
 had been started in a window of that size.
 """
-import multiprocessing, os, select, shutil, signal, subprocess, sys, tempfile
+import multiprocessing, os, select, shutil, signal, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screen_check as sc
 from screen_check import Screen, fcntl, pty, pump, struct, termios, re
@@ -43,7 +43,7 @@ MOVING = {  # name: argument, text that shows that it runs, texts that must be t
 class Run:
     def __init__(self, command, rows, cols, need=None, limit=6):
         self.size(rows, cols)
-        self.master, slave = pty.openpty()
+        self.master, slave = sc.open_terminal()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=sc.ENV, start_new_session=True)
         os.close(slave)
@@ -115,10 +115,12 @@ def verdict(run, *checks):
 def until(run, ok, seconds):
     """For output that is drawn all the time and so is never quiet: looks at the screen until it is
     as expected. A fixed time is too short when the computer is busy."""
-    for _ in range(int(seconds / 0.1)):
-        if ok():
-            return
+    end = time.time() + seconds
+    while not ok() and time.time() < end:
+        began = time.time()
         run.wait(quiet=0.1, limit=0.1)
+        # A program that ends closes its terminal first. From then on nothing waits for output any more.
+        time.sleep(max(0.0, 0.02 - (time.time() - began)))
 
 
 def prompts(job):

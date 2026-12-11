@@ -1,0 +1,110 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>A question that can stand in a <see cref="Form"/> or on your own screen. Every prompt of the library is one.</summary>
+public interface IFormInput
+{
+    /// <summary>True while the keys of the user go to this question.</summary>
+    bool IsFocused { get; }
+
+    /// <summary>Shows the cursor: the keys go to this question now.</summary>
+    void Focus();
+
+    /// <summary>Takes the cursor away.</summary>
+    void Blur();
+
+    /// <summary>Gives one key to the question.</summary>
+    void HandleKey(ConsoleKeyInfo key);
+
+    /// <summary>Draws the question at (x, y), at most <paramref name="width"/> columns wide.</summary>
+    void Render(ScreenBuffer buffer, int x, int y, int width);
+
+    /// <summary>The rows the question needs in this width.</summary>
+    int Rows(int width);
+
+    /// <summary>The part that forms and the ask loop work with.</summary>
+    internal IQuestion Inner { get; }
+}
+
+/// <summary>Where a question is on its way to the answer.</summary>
+internal enum PromptStage
+{
+    Open,
+
+    /// <summary>The answer is good so far, a slow check still has to run.</summary>
+    Checking,
+    Done,
+    Cancelled,
+}
+
+/// <summary>What the ask loop and the form need from a question. The loop exists only once, for all questions.</summary>
+internal interface IQuestion
+{
+    /// <summary>The question without colors, for messages.</summary>
+    string Name { get; }
+
+    PromptStage Stage { get; }
+
+    /// <summary>Starts from the beginning when the question was already answered.</summary>
+    void Restart();
+
+    /// <summary>One key of the user while the question is asked: Enter answers, Esc cancels.</summary>
+    void Step(ConsoleKeyInfo key);
+
+    /// <summary>One key for the field. Returns false when the key did nothing, so a form can use it.</summary>
+    bool Handle(ConsoleKeyInfo key);
+
+    /// <summary>Checks the answer and remembers it. When it is not good the question shows why.</summary>
+    bool Accept(bool finish);
+
+    /// <summary>Runs the slow check of the answer. Null when there is none.</summary>
+    Task<string?>? CheckSlowly(CancellationToken cancellationToken);
+
+    /// <summary>Ends the slow check: a message brings the question back, null finishes it.</summary>
+    void EndCheck(string? problem);
+
+    /// <summary>The time without a key after which the question answers itself, or null.</summary>
+    TimeSpan? Patience { get; }
+
+    /// <summary>Takes the default. False when there is none.</summary>
+    bool TakeDefault(bool orCurrent);
+
+    /// <summary>Takes one line of a pipe as the answer. Returns what is wrong with it, or null.</summary>
+    string? TakeLine(string line);
+
+    /// <summary>For forms: asks each question for its own line.</summary>
+    IReadOnlyList<IQuestion> Parts { get; }
+
+    /// <summary>The rows in a window of this size.</summary>
+    List<Row> Picture(int width, int rows, string busy, int secondsLeft);
+
+    /// <summary>The one row that stays on the screen.</summary>
+    Row? LastRow(string why);
+
+    /// <summary>The label for the row of a form.</summary>
+    Row Label(UiTheme theme);
+
+    PromptParts Inside(UiTheme theme, bool active);
+
+    /// <summary>True for a field of a form. The form shows the label itself.</summary>
+    bool InForm { get; set; }
+
+    /// <summary>True when the answer has a slow check.</summary>
+    bool IsSlow { get; }
+
+    /// <summary>Forgets everything that was typed or chosen.</summary>
+    void Reset();
+
+    /// <summary>True when what is typed or chosen now is a good answer.</summary>
+    bool IsGood { get; }
+
+    /// <summary>What is typed or chosen now as a short text in color, or an empty row.</summary>
+    Row Summary(UiTheme theme);
+
+    /// <summary>The answer that was accepted last.</summary>
+    object? Answer { get; }
+
+    /// <summary>The accepted answer as a short text in color.</summary>
+    Row ShowAnswer(UiTheme theme);
+}

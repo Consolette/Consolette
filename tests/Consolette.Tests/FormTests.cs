@@ -1,0 +1,155 @@
+using Xunit;
+
+namespace Consolette.Tests;
+
+public sealed class FormTests
+{
+    private static Form User(IInputReader? reader = null) => new Form("New user", reader).Text("name", "Name", x => x.Required()).Number("age", "Age", x => x.Range(18, 99))
+        .Select("role", "Role", ["Developer", "Designer"]).Confirm("news", "News?").Submit("Create");
+
+    [Fact]
+    public void A_form_shows_all_questions_at_once() => Shown.Is("""
+        ╭─ New user ────────────────────────────────────────╮
+        │   Name    Ann                                     │
+        │                                                   │
+        │ ▸ Age     12                                      │
+        │           ✗ Please type a number from 18 to 99    │
+        │                                                   │
+        │   Role    Developer ▼                             │
+        │                                                   │
+        │   News?   No ●── Yes                              │
+        │                                                   │
+        │         [ Create ]                                │
+        ╰───────────────────────────────────────────────────╯
+          Tab next   Enter next field   Esc cancel   Shift+Tab back
+        """, User().Type("Ann").Press(ConsoleKey.Enter).Type("12").Press(ConsoleKey.Enter), 80);
+
+    [Fact]
+    public void The_answers_have_names_and_types()
+    {
+        TestInputReader keys = PromptTests.Keys("Ann\r34\r", ConsoleKey.DownArrow, ConsoleKey.Enter, ConsoleKey.Y, ConsoleKey.Enter, ConsoleKey.Enter);
+        string log = PromptTests.Recorded(() =>
+        {
+            FormAnswers user = User(keys).Ask();
+            Assert.Equal(["name", "age", "role", "news"], user.Names);
+            Assert.Equal("Ann", user.Text("name"));
+            Assert.Equal(34, user.Get<int>("AGE"));
+            Assert.Equal(34, user.Number("age"));
+            Assert.Equal("34", user.Text("age"));
+            Assert.Equal("Designer", user.Get<string>("role"));
+            Assert.False(user.Yes("news"));
+            Assert.Contains("no field \"x\"", Assert.Throws<KeyNotFoundException>(() => user["x"]).Message);
+            Assert.Throws<InvalidCastException>(() => user.Get<DateOnly>("name"));
+        });
+        Assert.Equal("✓ New user  Ann, 34, Designer, No\n", log);
+    }
+
+    [Fact]
+    public void Letters_answer_yes_and_no_without_leaving_the_form()
+    {
+        Form form = new Form("Data").Confirm("ok", "Good?").Text("name", "Name").Type("y");
+        Assert.Contains("No ━━● Yes", form.ToText());
+        Assert.Equal(0, form.FocusedFieldIndex);
+    }
+
+    [Fact]
+    public void The_button_checks_everything_and_goes_to_the_first_problem()
+    {
+        Form form = User().Press(ConsoleKey.Tab, ConsoleModifiers.Shift);
+        Assert.Null(form.FocusedField);
+        Assert.Contains("▐ Create ▌", form.ToText());
+        form.Press(ConsoleKey.Enter);
+        Assert.Equal(0, form.FocusedFieldIndex);
+        Assert.Contains("✗ Please type something", form.ToText());
+        Assert.Contains("✗ Please type a whole number", form.ToText());
+    }
+
+    [Fact]
+    public void A_changed_field_says_what_is_wrong_when_it_is_left()
+    {
+        Form form = User().Press(ConsoleKey.Tab).Type("5").Press(ConsoleKey.Tab);
+        Assert.Equal(2, form.FocusedFieldIndex); // it does not hold the user back
+        Assert.Contains("from 18 to 99", form.ToText());
+        Assert.DoesNotContain("type something", form.ToText()); // this field was only passed
+    }
+
+    [Fact]
+    public void The_form_can_check_all_answers_together()
+    {
+        Form form = new Form("Password").Password("one", "Password").Password("two", "Again")
+            .Validate(x => x.Text("one") != x.Text("two") ? "The passwords are not the same" : null).Submit("Save");
+        form.Type("abc").Press(ConsoleKey.Tab).Type("abd").Press(ConsoleKey.Enter).Press(ConsoleKey.Enter);
+        Assert.Contains("✗ The passwords are not the same", form.ToText());
+        Assert.DoesNotContain("same", form.Press(ConsoleKey.Tab).ToText());
+    }
+
+    [Fact]
+    public void A_slow_check_of_a_field_brings_the_cursor_back()
+    {
+        TestInputReader keys = PromptTests.Keys("ann\r\r\r2\r\r\r");
+        PromptTests.Recorded(() =>
+        {
+            FormAnswers answers = new Form("Login", keys)
+                .Text("user", "User", x => x.ValidateAsync(name => Task.FromResult(name == "ann" ? "This name is taken" : null)))
+                .Text("city", "City").Submit("Go").Ask();
+            Assert.Equal("ann2", answers.Text("user"));
+        });
+    }
+
+    [Fact]
+    public void The_list_with_the_cursor_is_open()
+    {
+        Form form = User().FocusOn("role");
+        Assert.Contains("❯ Developer", form.ToText());
+        Assert.Contains("❯ Designer", form.Press(ConsoleKey.DownArrow).ToText());
+        Assert.DoesNotContain("❯", form.Press(ConsoleKey.Tab).ToText());
+    }
+
+    [Fact]
+    public void Everything_can_stand_between_the_fields()
+    {
+        Form form = new Form("Order").Show("Your basket").Show(new Table("Item", "Price").Row("Tea", "3")).Text("name", "Name")
+            .Question("tip", new NumberBox<decimal>("Tip").Unit("€")).SelectMany("extra", "Extras", ["Milk", "Sugar"], more: x => x.Preselect("Milk"));
+        string text = form.ToText();
+        Assert.Contains("Your basket", text);
+        Assert.Contains("Tea", text);
+        Assert.Contains("Milk ▼", text);
+        Assert.Contains("€", text);
+        Assert.Throws<ArgumentException>(() => form.Text("name", "Again"));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(50)]
+    [InlineData(20)]
+    [InlineData(12)]
+    [InlineData(1)]
+    public void A_form_fits_into_every_window(int width)
+    {
+        foreach (PromptStyle style in PromptStyles.All)
+        {
+            Form form = User().Style(style);
+            (int columns, int rows) = form.Measure(width);
+            Assert.InRange(columns, 1, width);
+            Assert.Equal(rows, form.Rows(width));
+        }
+    }
+
+    [Fact]
+    public void In_a_low_window_the_field_with_the_cursor_is_visible()
+    {
+        Form form = new Form("Data");
+        for (int i = 0; i < 12; i++) form.Text("f" + i, "Field " + i);
+        for (int height = 6; height < 32; height++)
+        {
+            for (int i = 0; i <= 12; i++)
+            {
+                var buffer = Rendering.ScreenBuffer.Create(50, height);
+                form.Render(buffer, 0, 0, 50);
+                string all = string.Join('\n', Enumerable.Range(0, height).Select(y => string.Concat(Enumerable.Range(0, 50).Select(x => buffer.ReadCell(x, y).Rune.ToString()))));
+                Assert.True(all.Contains(i < 12 ? "▸ Field " + i : "▐ Submit"), $"height {height}, stop {i}:\n{all}");
+                form.Press(ConsoleKey.Tab);
+            }
+        }
+    }
+}

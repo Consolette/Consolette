@@ -1,213 +1,178 @@
-using Consolette.Rendering;
+using System.Globalization;
 
 namespace Consolette;
 
 /// <summary>
-/// A multi-select list with checkbox toggles and keyboard navigation.
+/// Asks for some items of a list: <c>new MultiSelect&lt;string&gt;("Toppings").Items("ham", "corn").Max(3).Ask()</c>.
+/// Space chooses an item, and on the name of a group it chooses all items of the group.
+/// The short way is <c>UI.SelectMany("Toppings", toppings)</c>.
 /// </summary>
-public sealed class MultiSelect<T> : IFormInput where T : notnull
+public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList<T>>
 {
-    private readonly IInputReader? _reader;
-    private readonly List<T> _items = new();
-    private readonly HashSet<T> _selected = new();
-    private int _cursorIndex;
-    private int _scrollOffset;
-    private string _label = string.Empty;
-    private int _maxVisibleItems = 10;
-    private UiStyle _itemStyle = UiStyle.Plain;
-    private UiStyle _cursorStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent);
-    private bool _focused;
+    private int _min, _max = int.MaxValue;
+    private Func<T, bool>? _chosenAtStart;
+    private bool _started;
+    private string _warning = string.Empty;
 
-    public IReadOnlyCollection<T> SelectedItems => _selected;
-    public int CursorIndex => _cursorIndex;
-    public bool IsFocused => _focused;
-    public string Label { get => _label; set => _label = value ?? string.Empty; }
-    public int MaxVisibleItems { get => _maxVisibleItems; set => _maxVisibleItems = Math.Max(1, value); }
-
-    /// <summary>Reader-less constructor: the field can be rendered by tests and
-    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
-    public MultiSelect()
+    /// <summary>Creates the question.</summary>
+    public MultiSelect(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
     }
 
-    public MultiSelect(IInputReader reader)
+    /// <summary>Creates a list that reads from <paramref name="reader"/>.</summary>
+    public MultiSelect(IInputReader reader) : base(null, reader)
     {
-        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
     }
 
-    public MultiSelect<T> AddItems(IEnumerable<T> items)
+    /// <summary>The user has to choose at least so many items.</summary>
+    public MultiSelect<T> Min(int items)
     {
-        _items.AddRange(items);
+        _min = Math.Max(0, items);
         return this;
     }
 
-    public MultiSelect<T> WithLabel(string label)
+    /// <summary>The user can choose at most so many items.</summary>
+    public MultiSelect<T> Max(int items)
     {
-        Label = label;
+        _max = Math.Max(1, items);
         return this;
     }
 
-    public MultiSelect<T> WithMaxVisibleItems(int maxVisibleItems)
+    /// <summary>Starts with these items chosen.</summary>
+    public MultiSelect<T> Preselect(params IEnumerable<T> items)
     {
-        MaxVisibleItems = maxVisibleItems;
+        ArgumentNullException.ThrowIfNull(items);
+        List<T> chosen = [.. items];
+        return Preselect(chosen.Contains);
+    }
+
+    /// <summary>Starts with the items chosen for which the function returns true.</summary>
+    public MultiSelect<T> Preselect(Func<T, bool> isChosen)
+    {
+        _chosenAtStart = isChosen ?? throw new ArgumentNullException(nameof(isChosen));
+        _started = false;
         return this;
     }
 
-    public MultiSelect<T> WithItemStyle(UiStyle style)
+    /// <summary>The chosen items in the order of the list.</summary>
+    public IReadOnlyList<T> SelectedItems => [.. Chosen().Select(node => node.Value)];
+
+    /// <summary>The place of the cursor among all visible items, or -1 when it stands on the name of a group.</summary>
+    public int CursorIndex => SelectedIndex;
+
+    private IEnumerable<Node> Chosen()
     {
-        _itemStyle = style;
-        return this;
+        Prepare();
+        return All.Where(node => !node.IsGroup && node.IsChosen);
     }
 
-    public MultiSelect<T> WithCursorStyle(UiStyle style)
+    /// <summary>Chooses the first items only when all items are known.</summary>
+    private void Prepare()
     {
-        _cursorStyle = style;
-        return this;
+        if (_started) return;
+        _started = true;
+        if (_chosenAtStart is null) return;
+        foreach (Node node in All) node.IsChosen = !node.IsGroup && node.IsOpen && _chosenAtStart(node.Value);
     }
 
-    public void Focus()
-    {
-        _focused = true;
-    }
+    private protected override bool IsMulti => true;
 
-    public void Blur()
-    {
-        _focused = false;
-    }
+    private protected override (string, string)[] KeyNames => [("Space", "choose"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
-    public void HandleKey(ConsoleKeyInfo key)
+    private protected override string Count
     {
-        if (key.Key == ConsoleKey.UpArrow)
+        get
         {
-            MoveUp();
-        }
-        else if (key.Key == ConsoleKey.DownArrow)
-        {
-            MoveDown();
-        }
-        else if (key.Key == ConsoleKey.Spacebar || key.Key == ConsoleKey.Enter)
-        {
-            ToggleCurrent();
+            int items = All.Count(node => !node.IsGroup), chosen = Chosen().Count();
+            string text = string.Create(CultureInfo.InvariantCulture, $"{chosen} of {items} chosen");
+            return _warning.Length > 0 ? $"{text}, {_warning}" : text;
         }
     }
 
-    private void MoveUp()
+    private protected override void DefaultChanged(IReadOnlyList<T> value) => Preselect(value);
+
+    private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        if (_cursorIndex > 0)
-        {
-            _cursorIndex--;
-            EnsureVisible();
-        }
+        Prepare();
+        return base.Inside(theme, active);
     }
 
-    private void MoveDown()
+    private protected override bool Use(ConsoleKeyInfo key)
     {
-        if (_cursorIndex < _items.Count - 1)
+        Prepare();
+        _warning = string.Empty;
+        if (key.Key is ConsoleKey.Enter || key.KeyChar == ' ')
         {
-            _cursorIndex++;
-            EnsureVisible();
+            if (Current is { } node) Take(node);
+            return true;
         }
+
+        if (key.Key == ConsoleKey.A && (key.Modifiers & ConsoleModifiers.Control) != 0)
+        {
+            // Only what is visible: filter first, then take all of it.
+            Set([.. Visible.Where(node => node.IsOpen)]);
+            return true;
+        }
+
+        return base.Use(key);
     }
 
-    private void EnsureVisible()
-    {
-        if (_cursorIndex < _scrollOffset)
-        {
-            _scrollOffset = _cursorIndex;
-        }
-        else if (_cursorIndex >= _scrollOffset + MaxVisibleItems)
-        {
-            _scrollOffset = _cursorIndex - MaxVisibleItems + 1;
-        }
-    }
+    private protected override void Take(Node node) => Set([.. Below(node).Prepend(node).Where(one => one.IsOpen)]);
 
-    private void ToggleCurrent()
+    /// <summary>Chooses all of them, or none when all are chosen already.</summary>
+    private void Set(List<Node> nodes)
     {
-        if (_cursorIndex >= 0 && _cursorIndex < _items.Count)
+        bool on = !nodes.TrueForAll(node => node.IsChosen);
+        int left = _max - Chosen().Count();
+        foreach (Node node in nodes)
         {
-            T item = _items[_cursorIndex];
-            if (!_selected.Add(item))
+            if (on && !node.IsChosen && left-- <= 0)
             {
-                _selected.Remove(item);
-            }
-        }
-    }
-
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        int currentY = y;
-        if (!string.IsNullOrEmpty(Label))
-        {
-            buffer.WriteText(x, currentY, Label, ThemeManager.Current.MutedStyle);
-            currentY++;
-        }
-
-        int visibleCount = Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
-        for (int i = 0; i < visibleCount; i++)
-        {
-            int itemIndex = _scrollOffset + i;
-            if (itemIndex >= _items.Count)
-            {
-                break;
+                _warning = string.Create(CultureInfo.InvariantCulture, $"at most {_max}");
+                return;
             }
 
-            T item = _items[itemIndex];
-            string itemText = item?.ToString() ?? "(null)";
-            
-            int availableWidth = Math.Max(0, width - 6); // Leave space for checkbox and cursor
-            if (itemText.Length > availableWidth)
-            {
-                itemText = itemText.Substring(0, availableWidth);
-            }
-
-            bool isSelected = item is not null && _selected.Contains(item);
-            bool isCursor = itemIndex == _cursorIndex;
-            string checkbox = isSelected ? "[✓]" : "[ ]";
-            string prefix = isCursor ? "▶ " : "  ";
-            UiStyle style = isCursor ? _cursorStyle : _itemStyle;
-            
-            buffer.WriteText(x, currentY, prefix + checkbox + " " + itemText, style);
-            currentY++;
+            node.IsChosen = on;
         }
     }
 
-    /// <summary>The rows the list needs in this width: question and visible items.</summary>
-    public int Rows(int width) =>
-        (string.IsNullOrEmpty(Label) ? 0 : StyledText.Wrap(Label, width).Count) +
-        Math.Min(MaxVisibleItems, _items.Count - _scrollOffset);
-
-    /// <summary>
-    /// Asks the user and returns the selected items. The field follows the size of the window. Enter accepts.
-    /// </summary>
-    public IReadOnlyCollection<T> Ask(CancellationToken cancellationToken = default)
+    private protected override bool TryRead(out IReadOnlyList<T> answer, out string problem)
     {
-        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
-        var region = new PromptRegion();
-        Focus();
-        while (true)
+        answer = SelectedItems;
+        problem = answer.Count >= _min ? string.Empty
+            : _min == 1 ? "Please choose at least one"
+            : string.Create(CultureInfo.InvariantCulture, $"Please choose at least {_min}");
+        return problem.Length == 0;
+    }
+
+    private protected override Row Describe(IReadOnlyList<T> answer, UiTheme theme)
+    {
+        if (answer.Count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
+        int shown = answer.Count > 5 ? 3 : answer.Count;
+        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", answer.Take(shown).Select(NameOf))), theme.AccentStyle.WithBold(false));
+        return shown == answer.Count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {answer.Count - shown} more"), theme.MutedStyle);
+    }
+
+    /// <summary>In a pipe the names stand in one line with commas between them.</summary>
+    private protected override string? ReadLine(string line)
+    {
+        Prepare();
+        if (line.Trim().Length == 0) return null;
+        foreach (Node node in All) node.IsChosen = false;
+        foreach (string name in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            Draw(region);
-            if (!region.WaitForKey(reader, cancellationToken)) continue;
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key != ConsoleKey.Enter) HandleKey(key);
-            else break;
+            if (Find(name, out Node? node) is { } problem) return problem;
+            node!.IsChosen = true;
         }
 
-        Blur();
-        Draw(region);
-        UI.Output.WriteLine();
-        return SelectedItems;
+        int count = Chosen().Count();
+        return count > _max ? string.Create(CultureInfo.InvariantCulture, $"At most {_max} can be chosen, not {count}.") : null;
     }
 
-    private void Draw(PromptRegion region)
+    private protected override void Clear()
     {
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(width, Rows(width));
-        Render(frame, 0, 0, width);
-        region.Print(frame);
+        base.Clear();
+        foreach (Node node in All) node.IsChosen = false;
+        _started = false;
     }
 }

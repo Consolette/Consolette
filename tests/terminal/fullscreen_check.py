@@ -28,6 +28,7 @@ bool normal = args[0] == "every"
         {
             screen.Show(Draw);
             ConsoleKeyInfo key = screen.ReadKey();
+            if (args[0] == "still") { if (key.Key == ConsoleKey.Q) return; continue; }
             count++;
             last = key.Key.ToString();
             switch (key.Key)
@@ -41,15 +42,28 @@ bool normal = args[0] == "every"
             }
         }
     });
-Console.WriteLine("line after " + normal);
+try { Console.WriteLine("line after " + normal); }
+catch (IOException) { return 7; } // the terminal is gone, but the library gave the program its way back
+return 0;
 '''
 
 
 def check(job):
     name, app = job
     # The message of an exception has long lines and must not scroll away.
-    r = rc.Run([*app, "every" if name == "every" else "keys"], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
+    r = rc.Run([*app, next((m for m in ("every", "still") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
     lines, count = r.lines, lambda t: sum(t in l for l in r.lines())
+    if name.startswith("window closed"):
+        if "question" in name:
+            r.keys("a")
+        os.close(r.master)
+        try:
+            code = r.process.wait(6)
+            return name, [] if code in (0, 7, 130) else [f"it ended with the code {code}, not quietly"], ""
+        except subprocess.TimeoutExpired:
+            r.process.kill()
+            r.process.wait()
+            return name, ["the program goes on although its terminal is gone"], ""
     mode = lambda: termios.tcgetattr(r.master)[3] & (termios.ECHO | termios.ICANON)
     filled = lambda: "width" in lines()[0] and lines()[-1] == "bottom line" and lines()[1].startswith("─")
     problems = []
@@ -159,7 +173,8 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back"]
+    names = ["keys and sizes", "every", "question", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back",
+             "window closed", "window closed, still", "window closed, every", "window closed, question"]
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):
             print(("FAIL " if problems else "PASS ") + name)

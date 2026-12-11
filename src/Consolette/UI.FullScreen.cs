@@ -150,12 +150,17 @@ public sealed class UiScreen : IDisposable
     private ConsoleKeyInfo? Next(TimeSpan? timeout)
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
-        _reader ??= UI.CreateInteractiveReader();
+        _reader ??= UI.TestKeys ?? Keyboard();
         if (_reader is ConsoleInputReader console && !WaitFor(console, timeout)) return null;
         if (_reader.TryReadKey(out ConsoleKeyInfo key, Stopped)) return key;
         ThrowIfStopped();
+        if (_reader is ConsoleInputReader) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");
     }
+
+    private static IInputReader Keyboard() => TerminalDetection.IsInputInteractive()
+        ? new ConsoleInputReader()
+        : throw new InvalidOperationException("Cannot read a key: standard input is redirected. Run the application in an interactive terminal.");
 
     /// <summary>Waits. The picture follows the size of the window, and Ctrl+C ends the work.</summary>
     public void Wait(TimeSpan time)
@@ -204,7 +209,14 @@ public sealed class UiScreen : IDisposable
             if (_diff.Length == 0 && !all) return;
             byte[] start = System.Text.Encoding.ASCII.GetBytes(all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H");
             byte[] end = System.Text.Encoding.ASCII.GetBytes($"\x1b[{Math.Min(used + 1, frame.Height)};1H"); // a question comes below the picture
-            _output.WriteBytes([.. start, .. _diff.Bytes, .. end]);
+            try
+            {
+                _output.WriteBytes([.. start, .. _diff.Bytes, .. end]);
+            }
+            catch (IOException) when (_interactive)
+            {
+                End(); // the terminal is gone
+            }
         }
     }
 

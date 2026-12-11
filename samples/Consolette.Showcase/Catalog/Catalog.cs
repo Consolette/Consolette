@@ -9,7 +9,7 @@ public sealed record Entry(string Group, string Name, string Blurb, IReadOnlyLis
 /// </summary>
 public static class Catalog
 {
-    private const string Texts = "Text", Data = "Data", Code = "Code", Charts = "Charts", Work = "Progress", Layout = "Layout", Pictures = "Pictures", More = "More";
+    private const string Texts = "Text", Data = "Data", Code = "Code", Charts = "Charts", Work = "Progress", Input = "Input", Layout = "Layout", Pictures = "Pictures", More = "More";
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
@@ -56,6 +56,16 @@ public static class Catalog
         new(Work, "Steps", "The steps of a longer way, and where you are.", StepsExamples.All),
         new(Work, "TaskList", "Steps that follow each other, like a build or an installation.", TaskListExamples.All),
         new(Work, "Log", "Lines with a time and a level, for programs that run for a long time.", LogExamples.All),
+
+        // Input
+        new(Input, "TextBox", "A question with one line of text as the answer.", TextBoxExamples.All),
+        new(Input, "PasswordBox", "Text that nobody sees on the screen.", PasswordBoxExamples.All),
+        new(Input, "NumberBox", "Whole and decimal numbers, with limits, steps and a unit.", NumberBoxExamples.All),
+        new(Input, "Select", "One item of a list, with groups, a filter and descriptions.", SelectExamples.All),
+        new(Input, "MultiSelect", "Several items of a list.", MultiSelectExamples.All),
+        new(Input, "SearchBox", "One item of a long list, found by typing.", SearchBoxExamples.All),
+        new(Input, "Confirm", "Yes or no.", ConfirmExamples.All),
+        new(Input, "Form", "Several questions on one screen.", FormExamples.All),
 
         // Layout
         new(Layout, "Pane", "A frame with a title around any other component.", PaneExamples.All),

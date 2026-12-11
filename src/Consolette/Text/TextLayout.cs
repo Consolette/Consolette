@@ -102,7 +102,7 @@ internal static class TextLayout
 
         foreach (TextSegment run in runs)
         {
-            string text = run.Text.Replace("\r\n", "\n").Replace("\t", "    ");
+            string text = run.Text.Replace("\r\n", "\n");
             int i = 0;
             while (i < text.Length)
             {
@@ -114,6 +114,13 @@ internal static class TextLayout
                     NewRow();
                     i++;
                 }
+                else if (text[i] == '\t')
+                {
+                    // A tab goes to the next column that can be divided by four.
+                    PutWord();
+                    spaces.Add(new TextSegment(RowKit.Space(4 - (column + spaces.Sum(s => s.Text.Length)) % 4), run.Style));
+                    i++;
+                }
                 else if (text[i] == ' ')
                 {
                     PutWord();
@@ -122,7 +129,7 @@ internal static class TextLayout
                 }
                 else
                 {
-                    while (i < text.Length && text[i] is not (' ' or '\n')) i++;
+                    while (i < text.Length && text[i] is not (' ' or '\t' or '\n')) i++;
                     word.Add(new TextSegment(text[start..i], run.Style));
                 }
             }

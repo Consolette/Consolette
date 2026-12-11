@@ -1,177 +1,167 @@
-using Consolette.Rendering;
+using System.Globalization;
+using System.Numerics;
 
 namespace Consolette;
 
-/// <summary>
-/// A numeric input field that only accepts digits and handles numeric navigation.
-/// </summary>
-public sealed class NumberBox : IFormInput
+/// <summary>Asks for a whole number: <c>new NumberBox("Port").Range(1, 65535).Ask()</c>. Up and down change it by one step.</summary>
+public sealed class NumberBox : NumberPrompt<NumberBox, long>
 {
-    private readonly IInputReader? _reader;
-    private long _value;
-    private long _min = long.MinValue;
-    private long _max = long.MaxValue;
-    private string _label = string.Empty;
-    private UiStyle _style = UiStyle.Plain;
-    private UiStyle _focusedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent);
-    private bool _focused;
-
-    public long Value => _value;
-    public bool IsFocused => _focused;
-    public long Min { get => _min; set => _min = value; }
-    public long Max { get => _max; set => _max = value; }
-    public string Label { get => _label; set => _label = value ?? string.Empty; }
-
-    /// <summary>Reader-less constructor: the field can be rendered by tests and
-    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
-    public NumberBox()
+    /// <summary>Creates the question.</summary>
+    public NumberBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
     }
 
-    public NumberBox(IInputReader reader)
+    /// <summary>Creates a number field that reads from <paramref name="reader"/>.</summary>
+    public NumberBox(IInputReader reader) : base(null, reader)
     {
-        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+    }
+}
+
+/// <summary>Asks for a number of any type: <c>new NumberBox&lt;decimal&gt;("Price").Step(0.5m).Unit("€").Ask()</c>.</summary>
+public sealed class NumberBox<T> : NumberPrompt<NumberBox<T>, T> where T : struct, INumber<T>
+{
+    /// <summary>Creates the question.</summary>
+    public NumberBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
+    {
     }
 
-    public NumberBox WithLabel(string label)
+    /// <summary>Creates a number field that reads from <paramref name="reader"/>.</summary>
+    public NumberBox(IInputReader reader) : base(null, reader)
     {
-        Label = label;
-        return this;
+    }
+}
+
+/// <summary>The base of the questions for a number.</summary>
+public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
+    where TSelf : NumberPrompt<TSelf, T>
+    where T : struct, INumber<T>
+{
+    // Only types with decimal places keep one half.
+    private static readonly bool Decimals = T.CreateSaturating(0.5) != T.Zero;
+
+    private T? _min, _max;
+    private T _step = T.One;
+    private string _unit = string.Empty;
+
+    private protected NumberPrompt(StyledLine? label, IInputReader? reader) : base(label, reader) => Editor.Allows = MayType;
+
+    /// <summary>The number that is typed now, inside the range. 0 when nothing is typed.</summary>
+    public T Value => Inside(Read(Text) ?? (HasDefault ? DefaultValue : T.Zero));
+
+    /// <summary>Sets the smallest number.</summary>
+    public TSelf Min(T smallest)
+    {
+        _min = smallest;
+        return (TSelf)this;
     }
 
-    public NumberBox WithMin(long min)
+    /// <summary>Sets the largest number.</summary>
+    public TSelf Max(T largest)
     {
-        Min = min;
-        return this;
+        _max = largest;
+        return (TSelf)this;
     }
 
-    public NumberBox WithMax(long max)
+    /// <summary>Sets the smallest and the largest number.</summary>
+    public TSelf Range(T smallest, T largest) => Min(smallest).Max(largest);
+
+    /// <summary>Sets how much the up and down arrows change the number. Page Up and Page Down change it by ten steps.</summary>
+    public TSelf Step(T step)
     {
-        Max = max;
-        return this;
+        _step = step;
+        return (TSelf)this;
     }
 
-    public NumberBox WithStyle(UiStyle style)
+    /// <summary>Shows a unit behind the number, for example "GB" or "€".</summary>
+    public TSelf Unit(string unit)
     {
-        _style = style;
-        return this;
+        _unit = unit ?? string.Empty;
+        return (TSelf)this;
     }
 
-    public NumberBox WithFocusedStyle(UiStyle style)
-    {
-        _focusedStyle = style;
-        return this;
-    }
+    /// <summary>Makes the number one step bigger.</summary>
+    public void Increment() => Move(_step, up: true);
 
-    public void Focus()
-    {
-        _focused = true;
-    }
+    /// <summary>Makes the number one step smaller.</summary>
+    public void Decrement() => Move(_step, up: false);
 
-    public void Blur()
-    {
-        _focused = false;
-    }
+    private protected override string Behind => _unit;
 
-    public void HandleKey(ConsoleKeyInfo key)
+    private protected override string Hint => HasDefault ? Written(DefaultValue) : (_min, _max) switch
     {
-        if (key.KeyChar >= '0' && key.KeyChar <= '9')
+        ({ } min, { } max) => $"{Written(min)} to {Written(max)}",
+        ({ } min, null) => $"from {Written(min)}",
+        (null, { } max) => $"up to {Written(max)}",
+        _ => string.Empty,
+    };
+
+    private protected override bool Use(ConsoleKeyInfo key)
+    {
+        T ten = T.CreateSaturating(10);
+        switch (key.Key)
         {
-            // Simplified: just append digits
-            string currentText = _value.ToString();
-            if (currentText.Length < 18) // Prevent overflow
+            case ConsoleKey.UpArrow: return Move(_step, up: true);
+            case ConsoleKey.DownArrow: return Move(_step, up: false);
+            case ConsoleKey.PageUp: return Move(_step * ten, up: true);
+            case ConsoleKey.PageDown: return Move(_step * ten, up: false);
+            default: return base.Use(key);
+        }
+    }
+
+    private protected override bool TryRead(out T answer, out string problem)
+    {
+        bool empty = string.IsNullOrWhiteSpace(Text);
+        T? number = empty && HasDefault ? DefaultValue : Read(Text);
+        answer = number ?? T.Zero;
+        problem = number is null ? !empty && Text.Trim('-').All(char.IsAsciiDigit) && Text.Trim('-').Length > 0 ? "This number is too big" : Decimals ? "Please type a number" : "Please type a whole number"
+            : Inside(answer) == answer ? string.Empty
+            : (_min, _max) switch
             {
-                _value = _value * 10 + (key.KeyChar - '0');
-                _value = Math.Clamp(_value, Min, Max);
-            }
-        }
-        else if (key.Key == ConsoleKey.UpArrow)
-        {
-            Increment();
-        }
-        else if (key.Key == ConsoleKey.DownArrow)
-        {
-            Decrement();
-        }
+                ({ } min, { } max) => $"Please type a number from {Written(min)} to {Written(max)}",
+                ({ } min, _) => $"Please type {Written(min)} or more",
+                (_, { } max) => $"Please type {Written(max)} or less",
+                _ => string.Empty,
+            };
+        return problem.Length == 0;
     }
 
-    public void Increment()
+    private protected override Row Describe(T answer, UiTheme theme) =>
+        RowKit.Of(Written(answer), theme.AccentStyle.WithBold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
+
+    private static string Written(T value) => value.ToString(null, CultureInfo.InvariantCulture);
+
+    /// <summary>Digits, a minus sign at the start, and one point or comma for numbers with decimal places.</summary>
+    private static bool MayType(char c, string text, int at) => c switch
     {
-        if (_value < Max)
-        {
-            _value = Math.Min(_value + 1, Max);
-        }
+        >= '0' and <= '9' => at > 0 || !text.StartsWith('-'),
+        '-' => at == 0 && !text.StartsWith('-') && T.IsNegative(-T.One),
+        '.' or ',' => Decimals && !text.Contains('.') && !text.Contains(',') && (at > 0 || !text.StartsWith('-')),
+        _ => false,
+    };
+
+    private static T? Read(string text) =>
+        T.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out T number) ? number : null;
+
+    private T Inside(T value) => _min is { } min && value < min ? min : _max is { } max && value > max ? max : value;
+
+    private bool Move(T by, bool up)
+    {
+        T before = Value;
+        // From nothing the first step goes to the nearest number of the range.
+        T after = Read(Text) is null && !HasDefault && Inside(T.Zero) != T.Zero ? Inside(T.Zero) : Add(before, by, up);
+        Editor.Set(Written(after));
+        return true;
     }
 
-    public void Decrement()
+    private T Add(T value, T by, bool up)
     {
-        if (_value > Min)
+        try
         {
-            _value = Math.Max(_value - 1, Min);
+            return Inside(checked(up ? value + by : value - by));
         }
-    }
-
-    /// <summary>The rows the field needs in this width: question and value.</summary>
-    public int Rows(int width) => LabelLines(width).Count + 1;
-
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        width = Math.Min(width, buffer.Width - x);
-        if (width <= 0) return;
-
-        int currentY = y;
-        foreach (string line in LabelLines(width))
+        catch (OverflowException)
         {
-            buffer.WriteText(x, currentY++, line, ThemeManager.Current.MutedStyle);
+            return value;
         }
-
-        UiStyle fieldStyle = _focused ? _focusedStyle : _style;
-        string valueText = _value.ToString();
-
-        int availableWidth = Math.Max(1, width - 2);
-        if (valueText.Length > availableWidth)
-        {
-            valueText = valueText[..(availableWidth - 1)] + "…";
-        }
-
-        buffer.WriteText(x, currentY, valueText, fieldStyle);
-    }
-
-    private IReadOnlyList<string> LabelLines(int width) =>
-        Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
-
-    /// <summary>
-    /// Asks the user and returns the value. The field follows the size of the window. Enter accepts.
-    /// </summary>
-    public long Ask(CancellationToken cancellationToken = default)
-    {
-        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
-        var region = new PromptRegion();
-        Focus();
-        while (true)
-        {
-            Draw(region);
-            if (!region.WaitForKey(reader, cancellationToken)) continue;
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key != ConsoleKey.Enter) HandleKey(key);
-            else break;
-        }
-
-        Blur();
-        Draw(region);
-        UI.Output.WriteLine();
-        return Value;
-    }
-
-    private void Draw(PromptRegion region)
-    {
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(width, Rows(width));
-        Render(frame, 0, 0, width);
-        region.Print(frame);
     }
 }

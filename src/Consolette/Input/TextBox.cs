@@ -1,287 +1,184 @@
-using System.Text;
-using Consolette.Rendering;
+using System.Globalization;
 
 namespace Consolette;
 
-/// <summary>
-/// A single-line text input field with cursor, placeholder, and validation.
-/// The field needs no size: it uses the columns it gets and scrolls sideways when the text is
-/// longer, so the cursor is always visible.
-/// </summary>
-public sealed class TextBox : IFormInput
+/// <summary>Asks for a text: <c>new TextBox("Name").Placeholder("Ann").Ask()</c>. The short way is <c>UI.Ask("Name")</c>.</summary>
+public sealed class TextBox : WordPrompt<TextBox, string>
 {
-    private readonly StringBuilder _text = new();
-    private readonly IInputReader? _reader;
-    private int _cursorPosition;
-    private string _placeholder = string.Empty;
-    private string _label = string.Empty;
-    private UiStyle _style = UiStyle.Plain;
-    private UiStyle _focusedStyle = UiStyle.Plain.WithForeground(ThemeManager.Current.Accent);
-    private bool _focused;
-    private Func<string, (bool IsValid, string Error)>? _validator;
-    private string _lastError = string.Empty;
-    private int? _width;
-    private int _scroll;
-    private UiStyle? _labelStyle;
+    private string? _required;
 
-    public string Text => _text.ToString();
-    public int CursorPosition => _cursorPosition;
-    public bool IsFocused => _focused;
-    public string Placeholder { get => _placeholder; set => _placeholder = value ?? string.Empty; }
-    public string Label { get => _label; set => _label = value ?? string.Empty; }
-    public int MaxLength { get; set; } = int.MaxValue;
-
-    /// <summary>
-    /// A fixed field width. When set, the field never auto-sizes. Optional.
-    /// </summary>
-    public int? Width
+    /// <summary>Creates the question.</summary>
+    public TextBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
-        get => _width;
-        set => _width = value;
     }
 
-    public Func<string, (bool IsValid, string Error)>? Validator
+    /// <summary>Creates a text field that reads from <paramref name="reader"/>.</summary>
+    public TextBox(IInputReader reader) : base(null, reader)
     {
-        get => _validator;
-        set
+    }
+
+    /// <summary>The user has to type something.</summary>
+    public TextBox Required(string message = "Please type something")
+    {
+        _required = message;
+        return this;
+    }
+
+    private protected override bool TryParse(string text, out string answer, out string problem)
+    {
+        answer = text;
+        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? _required : string.Empty;
+        return problem.Length == 0;
+    }
+
+    private protected override bool TryEmpty(out string answer, out string problem) => TryParse(string.Empty, out answer, out problem);
+
+    private protected override string TextOf(string answer) => answer ?? string.Empty;
+}
+
+/// <summary>
+/// Asks for a value that can be written as a text: a number, a date, a time, a GUID, an address or your own type with
+/// <see cref="IParsable{TSelf}"/>. The short way is <c>UI.Ask&lt;int&gt;("Port")</c>.
+/// </summary>
+public sealed class TextBox<T> : WordPrompt<TextBox<T>, T> where T : IParsable<T>
+{
+    private string? _message;
+
+    /// <summary>Creates the question.</summary>
+    public TextBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
+    {
+    }
+
+    /// <summary>Creates a field that reads from <paramref name="reader"/>.</summary>
+    public TextBox(IInputReader reader) : base(null, reader)
+    {
+    }
+
+    /// <summary>Sets the message for a text that is not such a value. Without it the library finds simple words for the known types.</summary>
+    public TextBox<T> WrongText(string message)
+    {
+        _message = message;
+        return this;
+    }
+
+    private protected override bool TryParse(string text, out T answer, out string problem)
+    {
+        if (Answers.TryParse(text, out answer, out problem)) return true;
+        problem = _message ?? problem;
+        return false;
+    }
+
+    private protected override bool TryEmpty(out T answer, out string problem)
+    {
+        answer = default!;
+        problem = _message ?? Answers.Wanted(typeof(T));
+        return false;
+    }
+
+    private protected override string TextOf(T answer) => Answers.Text(answer);
+}
+
+/// <summary>Reads typed values and finds simple words for what is wrong.</summary>
+internal static class Answers
+{
+    /// <summary>Reads a value. Decimal numbers may have a point or a comma.</summary>
+    public static bool TryParse<T>(string text, out T answer, out string problem) where T : IParsable<T>
+    {
+        text = text.Trim();
+        problem = string.Empty;
+        CultureInfo own = CultureInfo.CurrentCulture, all = CultureInfo.InvariantCulture;
+        bool good;
+        if (typeof(T) == typeof(TimeSpan) && TryDuration(text, out TimeSpan time)) return Is((T)(object)time, out answer);
+        if (typeof(T) == typeof(bool) && YesOrNo(text) is { } yes) return Is((T)(object)yes, out answer);
+        if (IsDecimal(typeof(T))) good = T.TryParse(text.Replace(',', '.'), all, out answer!);
+        else if (IsWhole(typeof(T))) good = T.TryParse(text, all, out answer!);
+        else good = T.TryParse(text, own, out answer!) || T.TryParse(text, all, out answer!);
+        if (good) return true;
+        problem = Wanted(typeof(T));
+        if (IsWhole(typeof(T)) && text.TrimStart('-', '+') is { Length: > 0 } digits && digits.All(char.IsAsciiDigit))
         {
-            _validator = value;
-            if (value is not null)
-            {
-                Validate();
-            }
+            problem = text[0] == '-' && !text.TrimStart('-').All(c => c == '0') && IsPositive(typeof(T)) ? "Please type a number that is not below 0" : "This number is too big";
         }
-    }
 
-    /// <summary>Reader-less constructor: the field can be rendered by tests and
-    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
-    public TextBox()
-    {
-    }
+        return false;
 
-    public TextBox(IInputReader reader)
-    {
-        _reader = reader;
-    }
-
-    public TextBox WithPlaceholder(string placeholder)
-    {
-        Placeholder = placeholder;
-        return this;
-    }
-
-    public TextBox WithLabel(string label)
-    {
-        Label = label;
-        return this;
-    }
-
-    public TextBox WithStyle(UiStyle style)
-    {
-        _style = style;
-        return this;
-    }
-
-    public TextBox WithFocusedStyle(UiStyle style)
-    {
-        _focusedStyle = style;
-        return this;
-    }
-
-    public TextBox WithMaxLength(int maxLength)
-    {
-        MaxLength = maxLength;
-        return this;
-    }
-
-    /// <summary>Fixes the field width (optional; the default is content-sized).</summary>
-    public TextBox WithWidth(int width)
-    {
-        _width = Math.Max(1, width);
-        return this;
-    }
-
-    public TextBox WithValidator(Func<string, (bool IsValid, string Error)> validator)
-    {
-        Validator = validator;
-        return this;
-    }
-
-    public void Focus()
-    {
-        _focused = true;
-    }
-
-    public void Blur()
-    {
-        _focused = false;
-    }
-
-    public bool Validate()
-    {
-        if (_validator is null)
+        static bool Is(T value, out T result)
         {
-            _lastError = string.Empty;
+            result = value;
             return true;
         }
-
-        (bool isValid, string error) = _validator(Text);
-        _lastError = isValid ? string.Empty : error;
-        return isValid;
     }
 
-    public void HandleKey(ConsoleKeyInfo key)
+    /// <summary>The value as people write it, so that it can be read again.</summary>
+    public static string Text(object? value) => value switch
     {
-        if (key.KeyChar >= ' ' && key.KeyChar != '\x7f')
+        null => string.Empty,
+        string text => text,
+        bool yes => yes ? "yes" : "no",
+        DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        DateTime time => time.ToString(time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        TimeOnly time => time.ToString(time.Second == 0 ? "HH:mm" : "HH:mm:ss", CultureInfo.InvariantCulture),
+        IFormattable other => other.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? string.Empty,
+    };
+
+    /// <summary>What the user should type for this type.</summary>
+    public static string Wanted(Type type) =>
+        IsWhole(type) ? "Please type a whole number"
+        : IsDecimal(type) ? "Please type a number"
+        : type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) ? "Please type a date like 2026-12-28"
+        : type == typeof(TimeOnly) ? "Please type a time like 14:30"
+        : type == typeof(TimeSpan) ? "Please type a duration like 90s, 15m or 1h 30m"
+        : type == typeof(bool) ? "Please type yes or no"
+        : type == typeof(char) ? "Please type one character"
+        : type == typeof(Guid) ? "Please type an ID like 0f8fad5b-d9cb-469f-a165-70867728950e"
+        : type == typeof(string) ? "Please type something"
+        : type.Name == "IPAddress" ? "Please type an IP address like 192.168.1.10"
+        : $"Please type a value of the kind {type.Name}";
+
+    /// <summary>"yes", "y", "true", "on" and "1", or the opposite of them.</summary>
+    public static bool? YesOrNo(string text) => text.Trim().ToLowerInvariant() switch
+    {
+        "y" or "yes" or "true" or "on" or "1" => true,
+        "n" or "no" or "false" or "off" or "0" => false,
+        _ => null,
+    };
+
+    private static bool IsWhole(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(sbyte)
+        || type == typeof(Int128) || type == typeof(System.Numerics.BigInteger) || IsPositive(type);
+
+    private static bool IsPositive(Type type) => type == typeof(byte) || type == typeof(ushort) || type == typeof(uint) || type == typeof(ulong) || type == typeof(UInt128);
+
+    private static bool IsDecimal(Type type) => type == typeof(decimal) || type == typeof(double) || type == typeof(float) || type == typeof(Half);
+
+    /// <summary>"90s", "15m", "1h 30m", "2d": one or more numbers with a unit.</summary>
+    private static bool TryDuration(string text, out TimeSpan time)
+    {
+        time = TimeSpan.Zero;
+        int at = 0, parts = 0;
+        while (at < text.Length)
         {
-            Insert(key.KeyChar);
-        }
-        else
-        {
-            switch (key.Key)
+            while (at < text.Length && text[at] == ' ') at++;
+            int start = at;
+            while (at < text.Length && (char.IsAsciiDigit(text[at]) || text[at] is '.' or ',')) at++;
+            if (!double.TryParse(text[start..at].Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double number)) return false;
+            while (at < text.Length && text[at] == ' ') at++;
+            start = at;
+            while (at < text.Length && char.IsAsciiLetter(text[at])) at++;
+            double seconds = text[start..at].ToLowerInvariant() switch
             {
-                case ConsoleKey.Backspace:
-                    Backspace();
-                    break;
-                case ConsoleKey.Delete:
-                    Delete();
-                    break;
-                case ConsoleKey.LeftArrow:
-                    MoveCursorLeft();
-                    break;
-                case ConsoleKey.RightArrow:
-                    MoveCursorRight();
-                    break;
-                case ConsoleKey.Home:
-                    MoveCursorTo(0);
-                    break;
-                case ConsoleKey.End:
-                    MoveCursorTo(_text.Length);
-                    break;
-            }
+                "ms" => 0.001,
+                "s" or "sec" or "second" or "seconds" => 1,
+                "m" or "min" or "minute" or "minutes" => 60,
+                "h" or "hour" or "hours" => 3600,
+                "d" or "day" or "days" => 86400,
+                _ => 0,
+            };
+            if (seconds == 0 || number * seconds > 1e11) return false;
+            time += TimeSpan.FromSeconds(number * seconds);
+            parts++;
         }
 
-        Validate();
-    }
-
-    private void Insert(char c)
-    {
-        if (_text.Length >= MaxLength)
-        {
-            return;
-        }
-
-        _text.Insert(_cursorPosition, c);
-        _cursorPosition++;
-    }
-
-    private void Backspace()
-    {
-        if (_cursorPosition > 0)
-        {
-            int start = FieldView.Step(Text, _cursorPosition, -1);
-            _text.Remove(start, _cursorPosition - start);
-            _cursorPosition = start;
-        }
-    }
-
-    private void Delete()
-    {
-        if (_cursorPosition < _text.Length)
-        {
-            _text.Remove(_cursorPosition, FieldView.Step(Text, _cursorPosition, 1) - _cursorPosition);
-        }
-    }
-
-    private void MoveCursorLeft()
-    {
-        _cursorPosition = FieldView.Step(Text, _cursorPosition, -1);
-    }
-
-    private void MoveCursorRight()
-    {
-        _cursorPosition = FieldView.Step(Text, _cursorPosition, 1);
-    }
-
-    public void MoveCursorTo(int position)
-    {
-        _cursorPosition = Math.Clamp(position, 0, _text.Length);
-    }
-
-    /// <summary>The rows the field needs in this width: question, text, error message.</summary>
-    public int Rows(int width) => LabelLines(width).Count + 1 + ErrorLines(width).Count;
-
-    /// <summary>
-    /// Draws the field into <paramref name="width"/> columns. Long text scrolls so that the cursor
-    /// is always visible; <c>…</c> marks the side where text is hidden.
-    /// </summary>
-    public void Render(ScreenBuffer buffer, int x, int y, int width)
-    {
-        width = Math.Min(width, buffer.Width - x);
-        if (width <= 0) return;
-
-        foreach (string line in LabelLines(width))
-        {
-            buffer.WriteText(x, y++, line, _labelStyle ?? ThemeManager.Current.MutedStyle);
-        }
-
-        bool empty = _text.Length == 0;
-        UiStyle fieldStyle = _focused ? _focusedStyle : _style;
-        UiStyle textStyle = empty ? ThemeManager.Current.MutedStyle : fieldStyle;
-        string shown = empty ? Placeholder : Text;
-        int cursor = !_focused ? -1 : empty ? 0 : _cursorPosition;
-        FieldView.Write(buffer, x, y++, Math.Min(_width ?? width, width), shown, cursor, ref _scroll,
-            textStyle, fieldStyle.WithReverse(true));
-
-        foreach (string line in ErrorLines(width))
-        {
-            buffer.WriteText(x, y++, line, UiStyle.Plain.WithForeground(ThemeManager.Current.Error));
-        }
-    }
-
-    private IReadOnlyList<string> LabelLines(int width) => Label.Length == 0 ? [] : StyledText.Wrap(Label, width);
-
-    private IReadOnlyList<string> ErrorLines(int width) => _lastError.Length == 0 ? [] : StyledText.Wrap(_lastError, width);
-
-    /// <summary>
-    /// Asks the user and returns the text. The field follows the size of the window. Enter accepts,
-    /// but only a valid text when there is a <see cref="Validator"/>.
-    /// </summary>
-    public string Ask(CancellationToken cancellationToken = default)
-    {
-        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
-        var region = new PromptRegion();
-        Focus();
-        while (true)
-        {
-            Draw(region);
-            if (!region.WaitForKey(reader, cancellationToken)) continue; // the window has a new size
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key != ConsoleKey.Enter) HandleKey(key);
-            else if (Validate()) break;
-        }
-
-        Blur();
-        Draw(region); // the answer stays on the screen without a cursor
-        UI.Output.WriteLine();
-        return Text;
-    }
-
-    private void Draw(PromptRegion region)
-    {
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(width, Rows(width));
-        Render(frame, 0, 0, width);
-        region.Print(frame);
-    }
-
-    internal TextBox WithLabelStyle(UiStyle style)
-    {
-        _labelStyle = style;
-        return this;
+        return parts > 0;
     }
 }

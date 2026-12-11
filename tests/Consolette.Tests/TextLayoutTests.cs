@@ -80,7 +80,7 @@ public class TextLayoutTests
     [InlineData(24)]
     public void Confirm_never_cuts_the_question(int width)
     {
-        var confirm = new Confirm { Prompt = "Open " + Address + " now?" };
+        var confirm = new Confirm("Open " + Address + " now?");
         var (_, height) = confirm.Measure(width);
         var buffer = ScreenBuffer.Create(width, height);
         confirm.RenderComponent(buffer, 0, 0, width, height);

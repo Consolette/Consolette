@@ -12,20 +12,17 @@ public static class RecipeExamples
                 .Column("Name", s => s.Name)
                 .Column("Region", s => s.Region)
                 .SortBy(s => s.Region)),
-        Example.Of("Recipes", "Ask the user", "Text, yes or no, and one item of a list. The fields grow with the answer.",
+        Example.Of("Recipes", "Ask the user", "Every question becomes one line when it is answered.",
             () => new Stack(
-                UI.Line("Project name? shop"),
-                UI.Line("Use Docker? [Y/n] y"),
-                UI.Line("Region?"),
-                UI.Line().Accent("▶ London"),
-                UI.Line("  Durham"),
-                UI.Line("  Leeds"),
-                Lines.Ok("shop runs in London")),
+                new TextBox("Project name").Type("shop").Press(ConsoleKey.Enter),
+                new NumberBox("Port").Type("8080").Press(ConsoleKey.Enter),
+                new Confirm("Use Docker?").Type("y"),
+                new Select<string>("Region").Items("London", "Durham", "Leeds")),
             code: """
-                string name = UI.Ask("Project name?", validator: text =>
-                    string.IsNullOrWhiteSpace(text) ? (false, "Please type a name") : (true, ""));
+                string name = UI.Ask("Project name", validate: x => x.Length < 3 ? "At least 3 letters" : null);
+                int port = UI.Ask("Port", 8080);
                 bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
-                string? region = UI.Select("Region?", ["London", "Durham", "Leeds"]);
+                string region = UI.Select("Region", ["London", "Durham", "Leeds"]);
                 UI.Ok($"{name} runs in {region}");
                 """),
         new()

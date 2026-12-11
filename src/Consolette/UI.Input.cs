@@ -1,136 +1,115 @@
-using Consolette.Rendering;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
-// The questions: UI.Ask, UI.Select, UI.Confirm.
+// The questions. Every method asks at once and returns the answer. "new TextBox(...)", "new Select<T>(...)" and the
+// others have more settings and are asked with Ask().
 public static partial class UI
 {
+    /// <summary>What is the same for all questions: where the answers come from and how the questions look.</summary>
+    public static PromptSettings Prompts { get; } = new();
+
     /// <summary>
-    /// Asks for a text and returns it (empty when the user only pressed Enter). Throws
-    /// <see cref="InvalidOperationException"/> when nobody can answer because the input is a pipe.
+    /// Asks for a text and returns it: <c>string name = UI.Ask("Name");</c>. Without a default the answer can be empty.
+    /// Esc and Ctrl+C throw <see cref="OperationCanceledException"/>. Throws <see cref="InvalidOperationException"/>
+    /// when nobody can answer: the input is a pipe without more lines and there is no default.
     /// </summary>
-    public static string Ask(string prompt, string? placeholder = null,
-        int? maxLength = null, Func<string, (bool IsValid, string Error)>? validator = null) =>
-        Question(prompt, placeholder, maxLength, validator).Ask();
+    [OverloadResolutionPriority(1)] // a text with a default is still a plain text question
+    public static string Ask(string question, string? defaultValue = null, string? placeholder = null, Func<string, string?>? validate = null) =>
+        Question(question, defaultValue, placeholder, validate).Ask();
 
     /// <summary>Asks for a text without blocking the thread.</summary>
-    public static Task<string> AskAsync(string prompt, string? placeholder = null,
-        int? maxLength = null, Func<string, (bool IsValid, string Error)>? validator = null,
-        CancellationToken cancellationToken = default)
-    {
-        TextBox box = Question(prompt, placeholder, maxLength, validator);
-        return Task.Run(() => box.Ask(cancellationToken), cancellationToken);
-    }
+    [OverloadResolutionPriority(1)]
+    public static Task<string> AskAsync(string question, string? defaultValue = null, string? placeholder = null, Func<string, string?>? validate = null,
+        CancellationToken cancellationToken = default) => Question(question, defaultValue, placeholder, validate).AskAsync(cancellationToken);
 
-    private static TextBox Question(string prompt, string? placeholder, int? maxLength, Func<string, (bool IsValid, string Error)>? validator)
-    {
-        TextBox box = new TextBox(CreateInteractiveReader())
-            .WithPlaceholder(placeholder ?? string.Empty)
-            .WithMaxLength(maxLength ?? int.MaxValue)
-            .WithLabel(prompt).WithLabelStyle(Theme.TextStyle);
-        return validator is null ? box : box.WithValidator(validator);
-    }
+    /// <summary>
+    /// Asks for a number, a date, a time, a GUID or any other type that can be read from a text:
+    /// <c>int port = UI.Ask&lt;int&gt;("Port");</c>. A text that does not fit gets a friendly message.
+    /// </summary>
+    public static T Ask<T>(string question) where T : IParsable<T> => new TextBox<T>(question).Ask();
 
-    /// <summary>Lets the user choose one item with the arrow keys. Esc returns null.</summary>
-    public static T? Select<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
-        CancellationToken cancellationToken = default)
-        where T : class
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var select = new Select<T>(reader)
-            .WithLabel(prompt)
-            .AddItems(items);
-        if (labelSelector is not null) select.WithItemSelector(labelSelector);
-        return RunSelect(reader, select, cancellationToken);
-    }
+    /// <summary>Asks for a value: <c>UI.Ask("Port", 8080)</c>. Enter takes the default.</summary>
+    public static T Ask<T>(string question, T defaultValue, Func<T, string?>? validate = null) where T : IParsable<T> =>
+        Checked(new TextBox<T>(question).Default(defaultValue), validate).Ask();
+
+    /// <summary>Asks for a value without blocking the thread.</summary>
+    public static Task<T> AskAsync<T>(string question, CancellationToken cancellationToken = default) where T : IParsable<T> =>
+        new TextBox<T>(question).AskAsync(cancellationToken);
+
+    /// <summary>Asks for a value without blocking the thread. Enter takes the default.</summary>
+    public static Task<T> AskAsync<T>(string question, T defaultValue, Func<T, string?>? validate = null, CancellationToken cancellationToken = default)
+        where T : IParsable<T> => Checked(new TextBox<T>(question).Default(defaultValue), validate).AskAsync(cancellationToken);
+
+    /// <summary>Asks for a password. It is never shown.</summary>
+    public static string AskPassword(string question = "Password", Func<string, string?>? validate = null) =>
+        Checked(new PasswordBox(question), validate).Ask();
+
+    /// <summary>Lets the user choose one item: <c>UI.Select("Server", servers, x => x.Name)</c>. Typing filters the list.</summary>
+    public static T Select<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
+        Filled(new Select<T>(question), items, name).Ask(cancellationToken);
+
+    /// <summary>Lets the user choose one of the values of an enum: <c>var level = UI.Select&lt;LogLevel&gt;("Level");</c>.</summary>
+    public static TEnum Select<TEnum>(string question) where TEnum : struct, Enum =>
+        new Select<TEnum>(question).Items(Enum.GetValues<TEnum>().Distinct(), value => Words(value.ToString())).Ask();
 
     /// <summary>Lets the user choose one item without blocking the thread.</summary>
-    public static Task<T?> SelectAsync<T>(string prompt, IEnumerable<T> items, Func<T, string>? labelSelector = null,
-        CancellationToken cancellationToken = default)
-        where T : class
-        => Task.Run(() => Select(prompt, items, labelSelector, cancellationToken), cancellationToken);
+    public static Task<T> SelectAsync<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
+        Filled(new Select<T>(question), items, name).AskAsync(cancellationToken);
 
-    private static T? RunSelect<T>(IInputReader reader, Select<T> select, CancellationToken cancellationToken)
-        where T : class
-    {
-        var region = new PromptRegion();
-        select.Focus();
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+    /// <summary>Lets the user choose some items with Space: <c>UI.SelectMany("Toppings", ["ham", "corn"])</c>.</summary>
+    public static IReadOnlyList<T> SelectMany<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
+        Filled(new MultiSelect<T>(question), items, name).Ask(cancellationToken);
 
-            int width = PromptRegion.WindowWidth();
-            var buffer = ScreenBuffer.Create(width, select.Rows(width));
-            select.Render(buffer, 0, 0, width);
-            region.Print(buffer);
+    /// <summary>Lets the user choose some items without blocking the thread.</summary>
+    public static Task<IReadOnlyList<T>> SelectManyAsync<T>(string question, IEnumerable<T> items, Func<T, string>? name = null,
+        CancellationToken cancellationToken = default) => Filled(new MultiSelect<T>(question), items, name).AskAsync(cancellationToken);
 
-            if (!region.WaitForKey(reader, cancellationToken)) continue; // window resized
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
+    /// <summary>Lets the user find one of many items: <c>UI.Search("City", cities, x => x.Name)</c>.</summary>
+    public static T Search<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
+        Filled(new SearchBox<T>(question), items, name).Ask(cancellationToken);
 
-            if (key.Key == ConsoleKey.Enter)
-            {
-                break;
-            }
+    /// <summary>Lets the user find one of many items without blocking the thread.</summary>
+    public static Task<T> SearchAsync<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
+        Filled(new SearchBox<T>(question), items, name).AskAsync(cancellationToken);
 
-            if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
-            {
-                select.Blur();
-                return null;
-            }
-
-            select.HandleKey(key);
-        }
-
-        select.Blur();
-        int finalWidth = PromptRegion.WindowWidth();
-        var final = ScreenBuffer.Create(finalWidth, select.Rows(finalWidth));
-        select.Render(final, 0, 0, finalWidth);
-        region.Print(final);
-        Output.WriteLine();
-        return select.SelectedItem;
-    }
-
-    /// <summary>Asks a yes/no question. Enter takes the default.</summary>
-    public static bool Confirm(string prompt, bool defaultToYes = false)
-    {
-        IInputReader reader = CreateInteractiveReader();
-        var confirm = new Confirm(reader).WithPrompt(prompt).WithDefaultToYes(defaultToYes);
-        var region = new PromptRegion();
-        while (true)
-        {
-            (_, int height) = confirm.Measure(PromptRegion.WindowWidth());
-            var frame = ScreenBuffer.Create(PromptRegion.WindowWidth(), Math.Max(1, height));
-            confirm.RenderComponent(frame, 0, 0, frame.Width, frame.Height);
-            region.Print(frame);
-            if (!region.WaitForKey(reader, CancellationToken.None)) continue;
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None)) throw new OperationCanceledException();
-            confirm.HandleKey(key);
-            if (confirm.Result is { } answer)
-            {
-                Output.WriteLine();
-                return answer;
-            }
-        }
-    }
+    /// <summary>
+    /// Asks a yes/no question: <c>if (UI.Confirm("Deploy now?")) ...</c>. Enter takes the default, or no when there is none.
+    /// </summary>
+    public static bool Confirm(string question, bool? defaultToYes = null) => YesNo(question, defaultToYes).Ask();
 
     /// <summary>Asks a yes/no question without blocking the thread.</summary>
-    public static Task<bool> ConfirmAsync(string prompt, bool defaultToYes = false,
-        CancellationToken cancellationToken = default) =>
-        Task.Run(() => Confirm(prompt, defaultToYes), cancellationToken);
+    public static Task<bool> ConfirmAsync(string question, bool? defaultToYes = null, CancellationToken cancellationToken = default) =>
+        YesNo(question, defaultToYes).AskAsync(cancellationToken);
 
-    internal static IInputReader CreateInteractiveReader()
+    private static TextBox Question(string question, string? defaultValue, string? placeholder, Func<string, string?>? validate)
     {
-        if (Keys.Value is { } keys) return keys; // UI.Test
-        if (!TerminalDetection.IsInputInteractive())
+        TextBox box = new TextBox(question).Placeholder(placeholder ?? string.Empty);
+        if (defaultValue is not null) box.Default(defaultValue);
+        return Checked(box, validate);
+    }
+
+    private static Confirm YesNo(string question, bool? defaultToYes) =>
+        defaultToYes is { } yes ? new Confirm(question).Default(yes) : new Confirm(question);
+
+    private static TPrompt Checked<TPrompt, T>(Prompt<TPrompt, T> prompt, Func<T, string?>? validate) where TPrompt : Prompt<TPrompt, T> =>
+        validate is null ? (TPrompt)prompt : prompt.Validate(validate);
+
+    private static TList Filled<TList, T, TResult>(ListPrompt<TList, T, TResult> list, IEnumerable<T> items, Func<T, string>? name)
+        where TList : ListPrompt<TList, T, TResult> => name is null ? list.Items(items) : list.Items(items, name);
+
+    /// <summary>"InProgress" becomes "In progress". Short names such as "USB" stay.</summary>
+    private static string Words(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        for (int i = 0; i < name.Length; i++)
         {
-            throw new InvalidOperationException(
-                "Cannot read a prompt: standard input is redirected. " +
-                "Run the application in an interactive terminal.");
+            bool starts = i > 0 && char.IsUpper(name[i]) && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
+            if (starts) text.Append(' ');
+            bool isWord = i + 1 < name.Length && char.IsLower(name[i + 1]);
+            text.Append(starts && isWord ? char.ToLowerInvariant(name[i]) : name[i] == '_' ? ' ' : name[i]);
         }
 
-        return new ConsoleInputReader();
+        return text.ToString();
     }
 }

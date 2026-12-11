@@ -147,6 +147,16 @@ class Screen:
         print(f"  cursor: row {self.y + 1}, column {self.x + 1}, visible={self.visible}")
 
 
+def open_terminal():
+    """A new terminal. With many at the same moment macOS refuses one now and then although it has enough of them."""
+    for attempt in range(20):
+        try:
+            return os.openpty()
+        except OSError:
+            time.sleep(0.05 * (attempt + 1))
+    return os.openpty()
+
+
 def pump(master, screen, quiet=0.4, limit=8.0, need=None):
     """Reads until the output is quiet; with need, first waits for that text."""
     raw, end, last = b"", time.time() + limit, time.time()
@@ -173,7 +183,7 @@ def text(screen):
 def check(rows, cols):
     global ROWS, COLS
     ROWS, COLS = rows, cols
-    master, slave = pty.openpty()
+    master, slave = open_terminal()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     # Raw mode: no echo, no canonical buffering, so arrow-key bytes reach the
     # program without the kernel echoing "^[[B" back onto the screen.
@@ -221,7 +231,7 @@ def check(rows, cols):
 def start(rows, cols, before=""):
     global ROWS, COLS
     ROWS, COLS = rows, cols
-    master, slave = pty.openpty()
+    master, slave = open_terminal()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     screen = Screen()
     screen.feed(before.encode())
@@ -232,7 +242,7 @@ def start(rows, cols, before=""):
 
 def check_page(job):
     """Opens one page of the menu, uses it, goes back, opens it again and quits."""
-    index, name = job
+    index, (name, title) = job
     p, master, screen = start(30, 100, "shell line 1\r\nshell line 2\r\n")
     shell = text(screen)
     problems = []
@@ -252,10 +262,20 @@ def check_page(job):
         # Only the list: beside it is a picture of the page, and some of them move.
         return next((r.split("\u2502")[0] for r in text(screen) if "\u25b6" in r), None)
 
+    def on_entry():
+        # A long title is cut in the menu and ends with "…".
+        shown = (selected() or "").split("\u25b6")[-1].strip()
+        return shown == title or (len(shown) > 8 and shown.endswith("\u2026") and title.startswith(shown[:-1].rstrip()))
+
     try:
         pump(master, screen, need="Consolette Showcase")
         press([b"\x1b[B"] * index)
+        # On a busy computer the last arrow key may be drawn later than the others.
+        end = time.time() + 5
+        while not on_entry() and time.time() < end:
+            pump(master, screen, quiet=0.1, limit=0.3)
         menu = selected()
+        if not on_entry(): problems.append(f"the entry {title!r} is not selected in the menu, but {menu!r}")
         press([b"\r"])
         if ended():
             problems.append("the program ended after Enter")
@@ -299,12 +319,12 @@ def size_job(size):
 
 if __name__ == "__main__":
     listing = subprocess.run(["dotnet", DLL, "--list"], capture_output=True, text=True, env=ENV).stdout
-    pages = [line.split()[0] for line in listing.splitlines() if line.strip()]
+    pages = [tuple(line.split(None, 1)) for line in listing.splitlines() if line.strip()]  # name and title
     ok = bool(pages)
     # Several at a time, each in its own process with its own terminal. They mostly wait.
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:
         sizes = pool.map_async(size_job, [(24, 80), (30, 100), (40, 120), (50, 160), (60, 200)], 1)
-        for name, problems in pool.imap(check_page, list(enumerate(pages)), 1):
+        for name, problems in pool.imap(check_page, list(enumerate((n, t.strip()) for n, t in pages)), 1):
             print(f"{'FAIL' if problems else 'PASS'} page {name}", *problems, sep="  ")
             ok = ok and not problems
         ok = all(sizes.get()) and ok

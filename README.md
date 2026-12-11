@@ -215,14 +215,47 @@ UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
 
 ### Questions
 
-The fields grow with the answer and follow the window.
+One line of code asks and gives the answer back. After the answer one short line stays on the screen.
 
 ```csharp
-string name = UI.Ask("Project name?", validator: text =>
-    string.IsNullOrWhiteSpace(text) ? (false, "Please type a name") : (true, ""));
+string name = UI.Ask("Project name");
+int port = UI.Ask("Port", 8080);
+string password = UI.AskPassword("Password");
 bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
-string? region = UI.Select("Region?", ["London", "Durham", "Leeds"]);
+string region = UI.Select("Region", ["London", "Durham", "Leeds"]);
+IReadOnlyList<string> extras = UI.SelectMany("Extras", ["Tests", "Docs", "Samples"]);
+string city = UI.Search("City", ["London", "Durham", "Leeds", "Bolton", "Bury"]);
 ```
+
+With `new` you build a question step by step. `Ask()` asks it, `Print()` only draws it, and it fits into every
+other component.
+
+```csharp
+new Select<string>("Region")
+    .Group("England", "London", "Durham", "Leeds")
+    .Group("Italy", "Rome", "Milan")
+    .Describe(x => x == "London" ? "nearest" : null)
+    .Style(SelectStyles.Boxed)
+    .Print();
+```
+
+A form shows several questions at the same time:
+
+```csharp
+FormAnswers user = new Form("New user")
+    .Text("name", "Name", x => x.Required())
+    .Number("age", "Age", x => x.Range(18, 99))
+    .Select("role", "Role", ["Developer", "Designer"])
+    .Confirm("news", "Send news?")
+    .Ask();
+UI.Ok($"{user.Text("name")} is {user.Number("age")}");
+```
+
+- Esc and Ctrl+C cancel: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)` returns false on Esc.
+- `yes | tool` works: every question reads one line of the pipe.
+- `name=$(tool)` works too: the question is drawn on the terminal, only your own output goes into the pipe.
+- Without a terminal the default is taken. A question without a default gives a clear error.
+- `UI.Prompts` sets the style of all questions and where the keys come from.
 
 ### A screen of several parts
 

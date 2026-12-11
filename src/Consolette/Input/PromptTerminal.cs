@@ -1,0 +1,66 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>A reader that can say whether a key is waiting.</summary>
+internal interface IKeySource : IInputReader
+{
+    /// <summary>
+    /// True when <see cref="IInputReader.TryReadKey"/> comes back at once. It returns false then when the terminal was closed,
+    /// so nobody waits for a key that can never come.
+    /// </summary>
+    bool PeekKey();
+}
+
+/// <summary>
+/// The one place that decides where a question is drawn and where its keys come from. See <see cref="PromptInput"/>
+/// for the rules.
+/// </summary>
+internal sealed class PromptTerminal : IDisposable
+{
+    private readonly TerminalDevice? _device;
+
+    private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device)
+    {
+        Output = output;
+        Reader = reader;
+        _device = device;
+    }
+
+    public UiOutput Output { get; }
+
+    public IInputReader Reader { get; }
+
+    /// <summary>The terminal for a question, or null when the answer has to come from a line of the input.</summary>
+    public static PromptTerminal? Open(IInputReader? own)
+    {
+        UiOutput output = UI.Output;
+        own ??= UI.TestKeys;
+        if (own is not null) return new PromptTerminal(output, own, null);
+        PromptInput input = UI.Prompts.Input;
+        bool keyboard = TerminalDetection.IsInputInteractive();
+        if (input == PromptInput.Lines || IsDumb() || (input == PromptInput.Auto && !keyboard)) return null;
+
+        TerminalDevice? device = null;
+        if (!output.IsInteractive)
+        {
+            output = UiOutput.Console.IsInteractive ? UiOutput.Console
+                : UiOutput.Error.IsInteractive ? UiOutput.Error
+                : (device = TerminalDevice.TryOpen())?.Output ?? output;
+        }
+
+        IInputReader? reader = keyboard ? new ConsoleInputReader() : (device ??= TerminalDevice.TryOpen())?.Keys;
+        if (output.IsInteractive && reader is not null) return new PromptTerminal(output, reader, device);
+        device?.Dispose();
+        return null;
+    }
+
+    /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
+    public static UiOutput ForLines() =>
+        UI.Output is { IsInteractive: false } output && ReferenceEquals(output, UiOutput.Console) ? UiOutput.Error : UI.Output;
+
+    /// <summary>A terminal without control codes, for example the shell window of an editor.</summary>
+    public static bool IsDumb() => Environment.GetEnvironmentVariable("TERM") == "dumb" && !OperatingSystem.IsWindows();
+
+    public void Dispose() => _device?.Dispose();
+}

@@ -128,7 +128,7 @@ public sealed class TextBoxViewportTests
     [Fact]
     public void An_empty_field_shows_the_cursor_on_the_placeholder()
     {
-        var box = new TextBox().WithPlaceholder("you@example.com and more");
+        var box = new TextBox().Placeholder("you@example.com and more");
         box.Focus();
         var (row, cursors, _) = Draw(b => box.Render(b, 0, 0, 16), 16);
         Assert.Equal("you@example.com…", row);
@@ -149,7 +149,7 @@ public sealed class TextBoxViewportTests
     [Fact]
     public void A_long_question_is_wrapped_and_not_cut()
     {
-        TextBox box = Typed("yes").WithLabel("Do you want to delete all old backups now?");
+        TextBox box = Typed("yes").Label("Do you want to delete all old backups now?");
         Assert.Equal(4, box.Rows(20));
         var buffer = ScreenBuffer.Create(20, 4);
         box.Render(buffer, 0, 0, 20);

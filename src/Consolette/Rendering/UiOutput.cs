@@ -52,7 +52,15 @@ public abstract class UiOutput
     /// <summary>Writes control codes. Only a terminal gets them.</summary>
     internal void WriteCodes(string codes)
     {
-        if (IsInteractive && codes.Length > 0) WriteBytes(Encoding.UTF8.GetBytes(codes));
+        if (!IsInteractive || codes.Length == 0) return;
+        try
+        {
+            WriteBytes(Encoding.UTF8.GetBytes(codes));
+        }
+        catch (IOException)
+        {
+            // The terminal was closed. It needs no codes any more.
+        }
     }
 
     internal void WriteLine(string text = "") => WriteText(text + Environment.NewLine);

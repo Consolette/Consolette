@@ -142,6 +142,9 @@ internal static unsafe partial class NativeTerminal
     [LibraryImport("libc", SetLastError = true)]
     private static partial int ioctl(int fd, nuint request, WinSize* winSize);
 
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int ioctl(int fd, nuint request, nint a, nint b, nint c, nint d, nint e, nint f, WinSize* winSize);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct WinSize
     {
@@ -154,7 +157,9 @@ internal static unsafe partial class NativeTerminal
     private static unsafe bool TIOCGWINSZCall(int fd, out int cols, out int rows)
     {
         WinSize ws = default;
-        if (ioctl(fd, TIOCGWINSZ, &ws) != 0) { cols = 0; rows = 0; return false; }
+        // ioctl takes "...", and Macs with Apple chips look for such arguments behind the first eight ones.
+        bool behind = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        if ((behind ? ioctl(fd, TIOCGWINSZ, 0, 0, 0, 0, 0, 0, &ws) : ioctl(fd, TIOCGWINSZ, &ws)) != 0) { cols = 0; rows = 0; return false; }
         if (ws.ws_col == 0 || ws.ws_row == 0) { cols = 0; rows = 0; return false; }
         cols = ws.ws_col;
         rows = ws.ws_row;

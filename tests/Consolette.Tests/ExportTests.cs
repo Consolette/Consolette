@@ -242,7 +242,7 @@ public sealed class ExportTests
 
         string message = Error(() => UI.Ask("Name"), keys => keys.Type("Ann"));
         Assert.Contains("no more keys", message);
-        Assert.Contains("Name\nAnn", message);
+        Assert.EndsWith("The screen shows:\n\n? Name  Ann", message.ReplaceLineEndings("\n").TrimEnd());
         Assert.Contains("3 more keys", Error(() => UI.Say("done"), keys => keys.Type("abc")));
         Assert.Contains("1 more key ", Error(() => UI.Say("done"), keys => keys.Enter()));
         Assert.Contains("\"Hi\" is not on the screen", Error(() => UI.Say("Hello"), keys => keys.See("Hi")));
@@ -372,5 +372,33 @@ public sealed class ExportTests
         UiComponent picture = Picture.From(8, 8, (x, y) => UiColor.Rgb((byte)(x * 30), (byte)(y * 30), 90));
         UI.WriteTo(output, () => UI.Live(picture, () => { }));
         Assert.Equal(picture.ToText(40).TrimEnd(), output.Text.TrimEnd());
+    }
+
+    [Fact]
+    public void Every_kind_of_question_gets_its_keys_from_the_test()
+    {
+        string? name = null, city = null;
+        bool sure = false;
+        Recording screen = UI.Test(() =>
+        {
+            name = UI.Ask("Name");
+            city = UI.Select("City", ["London", "Leeds", "Durham"]);
+            sure = UI.Confirm("Sure?");
+        }, keys => keys.Type("Ann").Enter().Down().See("❯ Leeds").Enter().Type("y"));
+        Assert.Equal(("Ann", "Leeds", true), (name, city, sure));
+        Assert.Equal("✓ Name  Ann\n✓ City  Leeds\n✓ Sure?  Yes", screen.Text.ReplaceLineEndings("\n").TrimEnd());
+    }
+
+    [Fact]
+    public void A_list_takes_the_place_of_a_moving_picture_and_gives_it_back()
+    {
+        Recording screen = UI.Test(() => UI.Status("Working", status =>
+        {
+            string city = UI.Select("City", ["London", "Leeds"]);
+            status.Ok("Ready for " + city);
+        }), keys => keys.Look(window => Assert.DoesNotContain("Working", window.Text)).See("❯ London").Down().Enter());
+        Assert.StartsWith("✓ City  Leeds", screen.Text);
+        Assert.Contains("✓ Ready for Leeds", screen.Text);
+        Assert.DoesNotContain("Working", screen.Text);
     }
 }

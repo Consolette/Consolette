@@ -7,6 +7,9 @@ namespace Consolette;
 public static partial class UI
 {
     private static readonly AsyncLocal<UiKeys?> Keys = new();
+
+    /// <summary>The keys of <see cref="Test"/> while a program runs in it.</summary>
+    internal static UiKeys? TestKeys => Keys.Value;
     private static readonly Lock WriterGate = new();
     private static TextWriter? _consoleWriter;
     private static int _recordings;

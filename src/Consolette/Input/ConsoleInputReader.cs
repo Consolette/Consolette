@@ -5,7 +5,7 @@ namespace Consolette;
 /// whether a key is waiting without consuming it, which the showcase uses to
 /// drive animated pages between key presses.
 /// </summary>
-public sealed class ConsoleInputReader : IInputReader
+public sealed class ConsoleInputReader : IInputReader, IKeySource
 {
     private readonly TextReader? _stdin;
 
@@ -20,29 +20,33 @@ public sealed class ConsoleInputReader : IInputReader
         _stdin = stdin;
     }
 
+    /// <summary>Waits for a key. Returns false when the terminal was closed or the wait was cancelled.</summary>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
         if (_stdin is null)
         {
-            if (Console.KeyAvailable)
+            // Look for a key every 16 ms
+            while (!Console.KeyAvailable)
             {
-                key = Console.ReadKey(intercept: true);
-                return true;
-            }
-
-            // Poll every 16ms
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                Thread.Sleep(16);
-                if (Console.KeyAvailable)
+                if (cancellationToken.IsCancellationRequested)
                 {
-                    key = Console.ReadKey(intercept: true);
-                    return true;
+                    key = default;
+                    return false;
                 }
+
+                Thread.Sleep(16);
             }
 
-            key = default;
-            return false;
+            // When the terminal was closed, .NET says that a key waits and then gives back the sign for the end of a file
+            // without the name of a key, again and again. A real Ctrl+D has a name, so it is not mistaken for this.
+            key = Console.ReadKey(intercept: true);
+            for (int i = 0; IsEnd(key) && Console.KeyAvailable; i++)
+            {
+                if (i == 2) return false;
+                key = Console.ReadKey(intercept: true);
+            }
+
+            return true;
         }
 
         // Explicit-reader mode: non-blocking.
@@ -56,6 +60,8 @@ public sealed class ConsoleInputReader : IInputReader
         key = default;
         return false;
     }
+
+    private static bool IsEnd(ConsoleKeyInfo key) => key is { Key: ConsoleKey.None, Modifiers: 0, KeyChar: '\0' or '\x04' };
 
     /// <summary>True when a key is waiting to be read (non-blocking).</summary>
     public bool PeekKey() => _stdin is null ? Console.KeyAvailable : _stdin.Peek() >= 0;

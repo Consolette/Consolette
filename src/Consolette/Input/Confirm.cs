@@ -1,122 +1,226 @@
-using Consolette.Rendering;
-
 namespace Consolette;
 
-/// <summary>
-/// A yes/no confirmation prompt.
-/// </summary>
-public sealed class Confirm : IFormInput
+/// <summary>How the two answers of a yes/no question are shown.</summary>
+public enum ConfirmShape
 {
-    private readonly IInputReader? _reader;
-    private bool? _result;
-    private string _prompt = string.Empty;
-    private bool _defaultToYes;
-    private UiStyle _promptStyle = UiStyle.Plain;
+    /// <summary>The letters behind the question: [Y/n].</summary>
+    Letters,
 
-    public bool? Result => _result;
-    public string Prompt { get => _prompt; set => _prompt = value ?? string.Empty; }
-    public bool DefaultToYes { get => _defaultToYes; set => _defaultToYes = value; }
+    /// <summary>Two buttons.</summary>
+    Buttons,
 
-    /// <summary>Reader-less constructor: the field can be rendered by tests and
-    /// full-screen pages, and <see cref="Ask"/> reads the real console.</summary>
-    public Confirm()
+    /// <summary>A switch between the two answers.</summary>
+    Toggle,
+
+    /// <summary>Two round signs.</summary>
+    Radio,
+
+    /// <summary>Two rows below the question.</summary>
+    Rows,
+}
+
+/// <summary>The look of a yes/no question. Presets are in <see cref="ConfirmStyles"/>.</summary>
+public sealed record ConfirmStyle
+{
+    /// <summary>How the two answers are shown.</summary>
+    public ConfirmShape Shape { get; init; }
+
+    /// <summary>The color of the answer yes.</summary>
+    public Tone YesTone { get; init; } = Tone.Accent;
+
+    /// <summary>The color of the answer no.</summary>
+    public Tone NoTone { get; init; } = Tone.Accent;
+
+    /// <summary>The look of the question. Null: the one of all questions.</summary>
+    public PromptStyle? Question { get; init; }
+
+    /// <summary>Only ASCII characters.</summary>
+    public bool Ascii { get; init; }
+}
+
+/// <summary>Ready-made looks for yes/no questions.</summary>
+public static class ConfirmStyles
+{
+    /// <summary>The letters behind the question. The default.</summary>
+    public static ConfirmStyle Simple { get; } = new();
+
+    /// <summary>Two buttons.</summary>
+    public static ConfirmStyle Buttons { get; } = new() { Shape = ConfirmShape.Buttons };
+
+    /// <summary>A switch.</summary>
+    public static ConfirmStyle Toggle { get; } = new() { Shape = ConfirmShape.Toggle, YesTone = Tone.Success };
+
+    /// <summary>Two round signs.</summary>
+    public static ConfirmStyle Radio { get; } = new() { Shape = ConfirmShape.Radio };
+
+    /// <summary>Two rows, for long answers.</summary>
+    public static ConfirmStyle Rows { get; } = new() { Shape = ConfirmShape.Rows };
+
+    /// <summary>Two buttons in a frame.</summary>
+    public static ConfirmStyle Boxed { get; } = new() { Shape = ConfirmShape.Buttons, Question = PromptStyles.Boxed };
+
+    /// <summary>For something that cannot be undone: a frame and a red yes.</summary>
+    public static ConfirmStyle Danger { get; } = new()
+    {
+        Shape = ConfirmShape.Buttons, YesTone = Tone.Error, NoTone = Tone.Default,
+        Question = PromptStyles.Boxed with { Tone = Tone.Error, Frame = PaneStyles.Heavy },
+    };
+
+    /// <summary>ASCII characters only.</summary>
+    public static ConfirmStyle Ascii { get; } = new() { Question = PromptStyles.Ascii, Ascii = true };
+
+    /// <summary>Every preset.</summary>
+    public static IReadOnlyList<ConfirmStyle> All { get; } = [Simple, Buttons, Toggle, Radio, Rows, Boxed, Danger, Ascii];
+}
+
+/// <summary>
+/// Asks a yes/no question: <c>new Confirm("Deploy now?").Default(true).Ask()</c>. The keys y and n answer at once,
+/// the arrows move and Enter takes the marked answer. The short way is <c>UI.Confirm("Deploy now?")</c>.
+/// </summary>
+public sealed class Confirm : Prompt<Confirm, bool>
+{
+    private ConfirmStyle? _look;
+    private string _yes = "Yes", _no = "No";
+    private bool _value;
+
+    /// <summary>Creates the question.</summary>
+    public Confirm(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
     }
 
-    public Confirm(IInputReader reader)
+    /// <summary>Creates a question that reads from <paramref name="reader"/>.</summary>
+    public Confirm(IInputReader reader) : base(null, reader)
     {
-        _reader = reader ?? throw new ArgumentNullException(nameof(reader));
     }
 
-    public Confirm WithPrompt(string prompt)
+    /// <summary>The answer after y, n or Enter, or null.</summary>
+    public bool? Result { get; private set; }
+
+    /// <summary>Sets the text of the first answer. Its first letter is its key.</summary>
+    public Confirm Yes(string text)
     {
-        Prompt = prompt;
+        _yes = string.IsNullOrWhiteSpace(text) ? "Yes" : text;
         return this;
     }
 
-    public Confirm WithDefaultToYes(bool defaultToYes)
+    /// <summary>Sets the text of the second answer. Its first letter is its key.</summary>
+    public Confirm No(string text)
     {
-        DefaultToYes = defaultToYes;
+        _no = string.IsNullOrWhiteSpace(text) ? "No" : text;
         return this;
     }
 
-    public Confirm WithPromptStyle(UiStyle style)
+    /// <summary>Applies a preset from <see cref="ConfirmStyles"/>.</summary>
+    public Confirm Style(ConfirmStyle style)
     {
-        _promptStyle = style;
+        _look = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
 
-    public void Focus()
+    private ConfirmStyle Shape => _look ?? (InForm && UI.Prompts.ConfirmStyle.Shape == ConfirmShape.Letters && !UI.Prompts.ConfirmStyle.Ascii ? ConfirmStyles.Toggle : UI.Prompts.ConfirmStyle);
+
+    private protected override PromptStyle OwnLook => Shape.Question ?? base.OwnLook;
+
+    private protected override bool IsAscii => Shape.Ascii || base.IsAscii;
+
+    private protected override string Hint => string.Empty;
+
+    private protected override void DefaultChanged(bool value) => _value = value;
+
+    private protected override void Clear() => (_value, Result) = (HasDefault && DefaultValue, null);
+
+    private protected override bool TryRead(out bool answer, out string problem)
     {
-        // Confirm has no visual focus state; kept for IFormInput.
+        (answer, problem) = (_value, string.Empty);
+        return true;
     }
 
-    public void Blur()
+    private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).WithBold(false));
+
+    private protected override bool Use(ConsoleKeyInfo key)
     {
-        // Confirm has no visual focus state; kept for IFormInput.
+        if (key.Key == ConsoleKey.Enter)
+        {
+            Result = _value;
+            return true;
+        }
+
+        if (key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar || (!InForm && key.Key is ConsoleKey.Tab or ConsoleKey.UpArrow or ConsoleKey.DownArrow))
+        {
+            _value = !_value;
+            return true;
+        }
+
+        if (Letter(key.KeyChar) is not { } yes) return false;
+        (_value, Result, AnswersNow) = (yes, yes, true);
+        return true;
     }
 
-    public void HandleKey(ConsoleKeyInfo key)
+    private bool? Letter(char typed)
     {
-        if (key.Key == ConsoleKey.Y || key.KeyChar == 'y' || key.KeyChar == 'Y')
-        {
-            _result = true;
-        }
-        else if (key.Key == ConsoleKey.N || key.KeyChar == 'n' || key.KeyChar == 'N')
-        {
-            _result = false;
-        }
-        else if (key.Key == ConsoleKey.Enter)
-        {
-            _result = DefaultToYes;
-        }
+        typed = char.ToUpperInvariant(typed);
+        if (typed == char.ToUpperInvariant(_yes[0])) return true;
+        if (typed == char.ToUpperInvariant(_no[0])) return false;
+        return typed switch { 'Y' => true, 'N' => false, _ => null };
     }
 
-    /// <summary>The question and [Y/n] as one text, so the options wrap like the last word and are never cut.</summary>
-    private List<List<TextSegment>> Layout(int width)
-        => TextLayout.Wrap([new TextSegment((Prompt + " ").TrimStart() + (DefaultToYes ? "[Y/n]" : "[y/N]"), _promptStyle)], width);
-
-    /// <summary>Measures the size the component wants at the given maximum width.</summary>
-    public (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(Layout(availableWidth));
-
-    /// <summary>Renders the component into the buffer at (x, y) and returns the rows used.</summary>
-    public int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
-        => TextLayout.Draw(buffer, x, y, Layout(width), height);
-
-    public void Render(ScreenBuffer buffer, int x, int y, int width) => RenderComponent(buffer, x, y, width, int.MaxValue);
-
-    /// <summary>
-    /// Asks the user and returns the result. The field follows the size of the window. Enter accepts the default.
-    /// </summary>
-    public bool Ask(CancellationToken cancellationToken = default)
+    private protected override string? ReadLine(string line)
     {
-        IInputReader reader = _reader ?? UI.CreateInteractiveReader();
-        var region = new PromptRegion();
-        Focus();
-        while (true)
-        {
-            Draw(region);
-            if (!region.WaitForKey(reader, cancellationToken)) continue;
-            if (!reader.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-
-            if (key.Key != ConsoleKey.Enter) HandleKey(key);
-            else if (Result is not null) break;
-        }
-
-        Blur();
-        Draw(region);
-        UI.Output.WriteLine();
-        return Result ?? DefaultToYes;
+        line = line.Trim();
+        if (line.Length == 0 && HasDefault) return null;
+        bool? yes = Answers.YesOrNo(line) ?? (string.Equals(line, _yes, StringComparison.OrdinalIgnoreCase) ? true
+            : string.Equals(line, _no, StringComparison.OrdinalIgnoreCase) ? false
+            : line.Length == 1 ? Letter(line[0]) : null);
+        _value = yes ?? _value;
+        return yes is null ? "Please answer yes or no." : null;
     }
 
-    private void Draw(PromptRegion region)
+    private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        int width = PromptRegion.WindowWidth();
-        var frame = ScreenBuffer.Create(width, 1);
-        Render(frame, 0, 0, width);
-        region.Print(frame);
+        ConfirmShape shape = Shape.Shape;
+        if (shape == ConfirmShape.Rows && !InForm) return With(theme, body: (_, _) => [Line(true, theme, active), Line(false, theme, active)], keys: Keys(theme, "↑↓"));
+        Row answers = shape switch
+        {
+            ConfirmShape.Letters => Letters(theme),
+            ConfirmShape.Buttons => PromptLook.Button(_yes, _value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(_no, !_value, theme, Shape.NoTone)),
+            ConfirmShape.Toggle => Toggle(theme),
+            _ => Radio(true, theme).Put("   ", default).Put(Radio(false, theme)),
+        };
+        return With(theme, field: room => answers.Columns() <= room ? [.. answers] : Letters(theme), fieldRoom: answers.Columns(), gap: shape == ConfirmShape.Letters ? " " : null,
+            keys: shape == ConfirmShape.Letters ? null : Keys(theme, "←→"));
+    }
+
+    private Func<int, Row> Keys(UiTheme theme, string arrows) =>
+        room => PromptLook.Keys(room, string.Empty, theme, (arrows, "move"), ("Enter", "take"), ($"{char.ToLowerInvariant(_yes[0])}/{char.ToLowerInvariant(_no[0])}", "answer"));
+
+    private UiStyle Color(bool yes, UiTheme theme) => (yes ? Shape.YesTone : Shape.NoTone).Style(theme).WithBold(false);
+
+    /// <summary>[Y/n]: the big letter is the answer for Enter.</summary>
+    private Row Letters(UiTheme theme)
+    {
+        char yes = char.ToLowerInvariant(_yes[0]), no = char.ToLowerInvariant(_no[0]);
+        return RowKit.Of("[", theme.MutedStyle)
+            .Put(_value ? char.ToUpperInvariant(yes).ToString() : yes.ToString(), _value ? Color(true, theme).Bold() : theme.MutedStyle)
+            .Put("/", theme.MutedStyle)
+            .Put(_value ? no.ToString() : char.ToUpperInvariant(no).ToString(), _value ? theme.MutedStyle : Color(false, theme).Bold())
+            .Put("]", theme.MutedStyle);
+    }
+
+    private Row Toggle(UiTheme theme) => RowKit.Of(_no, _value ? theme.MutedStyle : theme.TextStyle.Bold())
+        .Put(" ", default)
+        .Put(_value ? "━━●" : "●──", _value ? Color(true, theme) : theme.MutedStyle)
+        .Put(" ", default)
+        .Put(_yes, _value ? Color(true, theme).Bold() : theme.MutedStyle);
+
+    private Row Radio(bool yes, UiTheme theme)
+    {
+        bool on = yes == _value;
+        return RowKit.Of(on ? "◉ " : "○ ", on ? Color(yes, theme) : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
+    }
+
+    private Row Line(bool yes, UiTheme theme, bool active)
+    {
+        bool on = yes == _value;
+        return RowKit.Of(on ? "❯ " : "  ", active ? Color(yes, theme).Bold() : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
     }
 }

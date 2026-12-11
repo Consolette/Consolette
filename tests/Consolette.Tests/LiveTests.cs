@@ -332,7 +332,7 @@ public sealed class LiveTests
             var keys = new TestInputReader();
             keys.SendText("yes");
             keys.SendEnter();
-            string answer = new TextBox(keys).WithLabel("Go on?").Ask();
+            string answer = new TextBox(keys).Label("Go on?").Ask();
             Assert.Equal("yes", answer);
             Assert.DoesNotContain("Working", screen.Text);
             screen.Wait(0.5);

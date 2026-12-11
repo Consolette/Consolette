@@ -415,8 +415,8 @@ public sealed class LayoutTests
     {
         var reader = new TestInputReader();
         var form = new Form(reader);
-        var box1 = new TextBox(reader).WithLabel("Field 1");
-        var box2 = new TextBox(reader).WithLabel("Field 2");
+        var box1 = new TextBox(reader).Label("Field 1");
+        var box2 = new TextBox(reader).Label("Field 2");
 
         form.AddField(box1);
         form.AddField(box2);

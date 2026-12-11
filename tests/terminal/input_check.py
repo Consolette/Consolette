@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Checks the questions (UI.Ask, UI.Select, UI.Confirm, Form) in a real pseudo-terminal, also when the input or the
+output of the program is a pipe.
+
+usage: python3 tests/terminal/input_check.py [--show]
+
+  1. name=$(tool): the question is on the terminal, only the answer is in the pipe, also when stderr is a pipe too;
+  2. names | tool with UI.Prompts.Input = Terminal: the pipe is data, the keys come from the terminal;
+  3. answers | tool: one line for every question and no escape codes;
+  4. Esc, Ctrl+C and an answer leave a clean terminal: one line, a visible cursor, the same settings as before;
+  5. pasted text, accents, emoji, arrows, Home, End and Ctrl keys arrive correctly from both ways of reading keys;
+  6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines.
+Needs a finished Release build of src/Consolette. Works on macOS and Linux.
+"""
+import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+
+sys.argv = [sys.argv[0], "-"] + sys.argv[1:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screen_check as sc
+from screen_check import Screen, pump
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
+SHOW = "--show" in sys.argv
+PROGRAM = '''using Consolette;
+if (args.Contains("tty")) UI.Prompts.Input = PromptInput.Terminal;
+switch (args[0])
+{
+    case "ask": Console.WriteLine("got " + UI.Ask("Name")); break;
+    case "all":
+        Console.WriteLine($"got {UI.Ask("Name")} {UI.Ask<int>("Age")} {UI.Confirm("Sure?")} {UI.Select("Color", ["Red", "Green", "Blue"])}");
+        break;
+    case "data":
+        string data = Console.In.ReadToEnd().Trim();
+        Console.WriteLine($"got {data.Split('\\n').Length} lines and {UI.Ask("Name")}");
+        break;
+    case "try": Console.WriteLine(new TextBox("Name").TryAsk(out string? name) ? "got " + name : "nothing"); break;
+    case "list": Console.WriteLine("got " + UI.Select("Number", Enumerable.Range(1, 100))); break;
+    case "form":
+        FormAnswers user = new Form("New user").Text("name", "Name").Number("age", "Age").Select("role", "Role", ["Developer", "Designer"]).Confirm("news", "News?").Ask();
+        Console.WriteLine($"got {user.Text("name")} {user.Number("age")} {user["role"]} {user.Yes("news")}");
+        break;
+    case "time": Console.WriteLine("got " + new TextBox("Name").Default("app").Timeout(TimeSpan.FromSeconds(1.5)).Ask()); break;
+    case "slow":
+        Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(500); return x == "ann" ? "This name is taken" : null; }).Ask());
+        break;
+    case "catch":
+        try { UI.Ask("Name"); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
+        break;
+}
+'''
+
+
+class Tool:
+    """A program with this terminal as its controlling one. Streams that are not the terminal are pipes."""
+
+    def __init__(self, app, *args, stdin=None, stdout=True, stderr=True, rows=20, cols=60, need="Name", env=None):
+        sc.ROWS, sc.COLS = rows, cols
+        self.master, slave = sc.open_terminal()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        self.folder = tempfile.mkdtemp(prefix="consolette-stty-")
+
+        def attach():
+            os.setsid()
+            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+        # A shell starts the program, as for a user, and looks at the settings of the terminal before and after it.
+        script = 'd=$1; shift; trap : INT; stty -g </dev/tty >$d/before; dotnet "$@"; code=$?; stty -g </dev/tty >$d/after; exit $code'
+        self.process = subprocess.Popen(["sh", "-c", script, "sh", self.folder, app, *args], stdin=slave if stdin is None else subprocess.PIPE,
+                                        stdout=slave if stdout else subprocess.PIPE, stderr=slave if stderr else subprocess.PIPE,
+                                        env=dict(sc.ENV, **(env or {})), preexec_fn=attach)
+        self.slave = slave  # stays open: the terminal does not go away while all streams of the program are pipes
+        if stdin is not None:
+            self.process.stdin.write(stdin.encode())
+            self.process.stdin.close()
+            self.process.stdin = None
+        self.screen, self.raw, self.need = Screen(), b"", need
+        self.wait(need=need, limit=10)
+
+    def wait(self, need=None, quiet=0.25, limit=1.5):
+        self.raw += pump(self.master, self.screen, quiet=quiet, limit=limit, need=need)
+
+    def keys(self, *keys):
+        for key in keys:
+            os.write(self.master, key if isinstance(key, bytes) else key.encode())
+            self.wait(quiet=0.15, limit=0.8)
+
+    def lines(self):
+        return [line for line in ("".join(row).rstrip() for row in self.screen.g) if line]
+
+    def end(self, limit=5):
+        """Waits for the end. Returns what went into the pipes."""
+        self.wait(quiet=0.4, limit=limit)
+        try:
+            out, error = self.process.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            os.killpg(self.process.pid, signal.SIGKILL)
+            out, error = self.process.communicate()
+            error = (error or b"") + b"[does not end]"
+        self.wait(quiet=0.1, limit=0.5)
+        os.close(self.slave)
+        os.close(self.master)
+        self.settings = [open(path).read() if os.path.exists(path) else "" for path in (os.path.join(self.folder, name) for name in ("before", "after"))]
+        shutil.rmtree(self.folder, ignore_errors=True)
+        self.out, self.error = (out or b"").decode(), (error or b"").decode()
+        return self
+
+    def problems(self, *checks):
+        bad = [why for ok, why in checks if not ok]
+        # macOS marks waiting input in lflag (PENDIN). That is not a setting.
+        self.settings = [re.sub(r"lflag=(\w+)", lambda m: f"lflag={int(m.group(1), 16) & ~0x20000000:x}", one) for one in self.settings]
+        if self.settings[0] != self.settings[1]:
+            bad.append(f"the settings of the terminal are not the same as before: {self.settings}")
+        if not self.screen.visible:
+            bad.append("the cursor stays hidden")
+        if "[does not end]" in self.error:
+            bad.append("the program does not end")
+        return bad, "\n".join("      |" + line for line in [*self.lines(), f"stdout: {self.out!r}", f"stderr: {self.error!r}", f"code: {self.process.returncode}"])
+
+
+UP, DOWN, LEFT, RIGHT, HOME, END = b"\x1b[A", b"\x1b[B", b"\x1b[D", b"\x1b[C", b"\x1b[H", b"\x1b[F"
+ENTER, ESC, TAB, BACK, CTRL_C = b"\r", b"\x1b", b"\t", b"\x7f", b"\x03"
+
+
+def cases(app):
+    def answer_in_a_pipe():
+        t = Tool(app, "ask", stdout=False)
+        t.keys("An", "n")
+        shown = t.lines()
+        t.keys(ENTER)
+        t.end()
+        return t.problems((shown == ["? Name  Ann"], f"the question is not on the terminal: {shown}"), (t.out == "got Ann\n", "the pipe has more than the answer"),
+                          (t.lines() == ["✓ Name  Ann"], "not exactly one line is left on the terminal"))
+
+    def both_outputs_in_a_pipe():
+        t = Tool(app, "ask", stdout=False, stderr=False)
+        t.keys("Ann", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  Ann"], "the question is not drawn on /dev/tty"), (t.out == "got Ann\n" and t.error == "", "something of the question is in a pipe"))
+
+    def data_from_a_pipe():
+        t = Tool(app, "data", "tty", stdin="one\ntwo\nthree\n", need="Name")
+        t.keys("Éric x", BACK, BACK, LEFT, LEFT, LEFT, LEFT, "2 ", END, "!", HOME, b"\x1b[1;5C", "-", b"\x05", "€🙂", b"\x1b[3~", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  2- Éric!€🙂", "got 3 lines and 2- Éric!€🙂"], "wrong keys from /dev/tty"),)
+
+    def everything_in_pipes():
+        t = Tool(app, "data", "tty", stdin="one\n", stdout=False, stderr=False)
+        t.keys("Ann", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  Ann"], "the question is not on the terminal"), (t.out == "got 1 lines and Ann\n", "wrong answer"))
+
+    def answers_from_a_pipe():
+        t = Tool(app, "all", stdin="Ann\n34\ny\ngreen\n", need="got")
+        t.end()
+        # .NET itself switches the arrow keys when it starts to use a terminal; nothing else is allowed beside colors.
+        plain = re.sub(rb"\x1b\[[\d;]*m|\x1b\[\?1h|\x1b=", b"", t.raw)
+        return t.problems((t.lines() == ["✓ Name  Ann", "✓ Age  34", "✓ Sure?  Yes", "✓ Color  Green", "got Ann 34 True Green"], "wrong lines"),
+                          (b"\x1b" not in plain, "control codes other than colors"))
+
+    def answers_from_a_pipe_into_a_pipe():
+        t = Tool(app, "all", stdin="Ann\n34\ny\ngreen\n", stdout=False, stderr=False, need=None)
+        t.end()
+        return t.problems((t.out == "got Ann 34 True Green\n", "the pipe has more than the answer"), (t.error.splitlines()[:1] == ["✓ Name  Ann"], "the answered questions are not in stderr"),
+                          ("\x1b" not in t.error, "control codes in a pipe"))
+
+    def no_answer_in_the_pipe():
+        t = Tool(app, "ask", stdin="", need="Cannot", rows=40)
+        t.end(limit=10)
+        return t.problems(("Cannot read a prompt" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
+
+    def ctrl_c():
+        t = Tool(app, "ask")
+        t.keys("An", CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "not only one line is left"))
+
+    def ctrl_c_from_the_device():
+        t = Tool(app, "data", "tty", stdin="one\n")
+        t.keys("An", CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "not only one line is left"))
+
+    def interrupt_signal():
+        t = Tool(app, "catch")
+        os.killpg(t.process.pid, signal.SIGINT)
+        t.end()
+        return t.problems((t.lines() == ["✗ Name  cancelled", "cleaned up"], "the program could not clean up"), (t.process.returncode == 0, "wrong exit code"))
+
+    def esc():
+        t = Tool(app, "try")
+        t.keys("An", ESC)
+        t.end()
+        return t.problems((t.lines() == ["✗ Name  cancelled", "nothing"], "Esc does not cancel"), (t.process.returncode == 0, "wrong exit code"))
+
+    def esc_from_the_device():
+        t = Tool(app, "data", "tty", stdin="one\n")
+        t.keys("An", ESC)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "Esc does not cancel"))
+
+    def long_paste():
+        t = Tool(app, "ask")
+        text = "".join(f"word{i} " for i in range(120)).strip()
+        t.keys(text)
+        t.wait(quiet=0.5)
+        shown = t.lines()
+        t.keys(ENTER)
+        t.end()
+        whole = "".join(t.lines())
+        return t.problems((len(shown) == 1 and shown[0].endswith("word119"), f"the end of the text is not visible in one row: {shown}"), (text.replace(" ", "") in whole.replace(" ", ""), "letters are lost"))
+
+    def several_answers_at_once():
+        t = Tool(app, "all")
+        t.keys("Ann\r34\ry\x1b[B\r")
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  Ann", "✓ Age  34", "✓ Sure?  Yes", "✓ Color  Green", "got Ann 34 True Green"], "keys typed ahead are lost or on the screen"),)
+
+    def long_list():
+        t = Tool(app, "list", rows=30, need="Number")
+        high = len(t.lines())
+        t.keys(END, UP, b"\x1b[5~", DOWN)
+        rows = t.lines()
+        t.keys(ENTER)
+        t.end()
+        return t.problems((high >= 14, f"the list uses only {high} rows of a window with 30"), (any(r.startswith("❯ 90") for r in rows), f"the cursor is not visible: {rows}"),
+                          (t.lines() == ["✓ Number  90", "got 90"], "old lines are left"))
+
+    def list_in_a_low_window():
+        t = Tool(app, "list", rows=7, need="Number")
+        first = t.lines()
+        t.keys(*[DOWN] * 12)
+        rows = t.lines()
+        t.keys(ENTER)
+        t.end()
+        return t.problems((first and first[0].startswith("? Number"), f"the question is not visible: {first}"), (len(rows) <= 6 and any(r.startswith("❯ 13") for r in rows), f"wrong rows: {rows}"),
+                          (t.lines() == ["✓ Number  13", "got 13"], "old lines are left"))
+
+    def form():
+        t = Tool(app, "form", need="Name")
+        t.keys("Ann", TAB, "3", "4", ENTER, DOWN, ENTER, "y", TAB, ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ New user  Ann, 34, Designer, Yes", "got Ann 34 Designer True"], "wrong answers or old lines"),)
+
+    def form_in_a_low_window():
+        t = Tool(app, "form", rows=9, need="Name")
+        rows = t.lines()
+        t.keys("Ann", b"\x1b[Z", ENTER)
+        back = t.lines()
+        t.keys("5", ENTER, ENTER, ENTER, ENTER)
+        t.end()
+        return t.problems((any("▸ Name" in r for r in rows) and len(rows) <= 8, f"the first field is not visible: {rows}"), (any("▸ Age" in r for r in back), f"the wrong field is not visible: {back}"),
+                          (t.lines() == ["✓ New user  Ann, 5, Developer, No", "got Ann 5 Developer False"], "wrong answers or old lines"))
+
+    def time_limit():
+        t = Tool(app, "time")
+        shown = t.lines()
+        t.wait(quiet=1.2, limit=4, need="got")
+        t.end()
+        return t.problems((shown and re.search(r"\(app\) [12] s", shown[0]), f"no countdown: {shown}"), (t.lines() == ["✓ Name  app", "got app"], "the default was not taken"))
+
+    def slow_check():
+        t = Tool(app, "slow")
+        t.keys("ann", ENTER)
+        t.wait(quiet=0.1, limit=3, need="taken")
+        shown = t.lines()
+        t.keys("2", ENTER)
+        t.wait(quiet=0.1, limit=3, need="got")
+        t.end()
+        return t.problems((shown == ["? Name  ann", "✗ This name is taken"], f"no message: {shown}"), (b"checking" in t.raw, "the check is not shown"), (t.lines() == ["✓ Name  ann2", "got ann2"], "wrong end"))
+
+    def simple_terminal():
+        t = Tool(app, "ask", env={"TERM": "dumb", "COLORTERM": ""})
+        t.keys("Ann\n")
+        t.end()
+        return t.problems((b"\x1b" not in t.raw, "control codes for a terminal that has none"), (any("Name" in r for r in t.lines()) and "got Ann" in t.lines()[-1], "it does not work"))
+
+    return [value for value in locals().values() if callable(value)]
+
+
+def build(folder):
+    with open(os.path.join(folder, "asks.csproj"), "w") as f:
+        f.write(f"""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><Reference Include="Consolette"><HintPath>{LIBRARY}</HintPath></Reference></ItemGroup></Project>""")
+    if os.path.exists(os.path.join(ROOT, "global.json")):
+        shutil.copy(os.path.join(ROOT, "global.json"), folder)
+    with open(os.path.join(folder, "Program.cs"), "w", encoding="utf-8") as f:
+        f.write(PROGRAM)
+    done = subprocess.run(["dotnet", "build", folder, "-c", "Release", "-v", "q", "--nologo"], capture_output=True, text=True)
+    if done.returncode:
+        sys.exit("input_check: the test program does not build\n" + done.stdout[-3000:])
+    return os.path.join(folder, "bin", "Release", "net10.0", "asks.dll")
+
+
+def main():
+    # A shell starts background jobs (`&`, as in tools/check.sh) with SIGINT ignored, and the programs
+    # under test inherit that, so Ctrl+C would do nothing. Set it back to normal.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    if not os.path.exists(LIBRARY):
+        sys.exit("input_check: build the solution first (dotnet build Consolette.slnx -c Release)")
+    folder = os.path.realpath(tempfile.mkdtemp(prefix="consolette-input-"))
+    failed = 0
+    try:
+        app = build(folder)
+        for case in cases(app):
+            bad, picture = case()
+            if bad:  # a second look, for a slow computer
+                bad, picture = case()
+            failed += bool(bad)
+            print("[FAIL]" if bad else "[PASS]", case.__name__.replace("_", " "), *bad, sep="  ")
+            if bad or SHOW:
+                print(picture)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    print(f"input_check: {failed} FAILED" if failed else "input_check: ALL GREEN")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

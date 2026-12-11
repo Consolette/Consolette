@@ -33,12 +33,7 @@ public sealed class TestInputReader : IInputReader
         {
             foreach (char c in text)
             {
-                _keys.Enqueue(new ConsoleKeyInfo(c, char.ToUpper(c) switch
-                {
-                    ' ' => ConsoleKey.Spacebar,
-                    >= 'A' and <= 'Z' => ConsoleKey.A + (c - 'A'),
-                    _ => ConsoleKey.None
-                }, false, false, false));
+                _keys.Enqueue(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false));
             }
         }
     }

@@ -140,7 +140,7 @@ public sealed class InputTests
     public void TextBox_MaxLength_ClampsInput()
     {
         var reader = new TestInputReader();
-        var box = new TextBox(reader).WithMaxLength(3);
+        var box = new TextBox(reader).MaxLength(3);
         reader.SendText("abcdef");
 
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -225,13 +225,13 @@ public sealed class InputTests
         var reader = new TestInputReader();
         var box = new TextBox(reader);
         bool validatorCalled = false;
-        box.Validator = text =>
+        box.Validate(text =>
         {
             validatorCalled = true;
-            return (text.Length > 0, "Required");
-        };
+            return text.Length > 0 ? null : "Required";
+        });
 
-        // Setting validator triggers Validate()
+        Assert.False(box.IsValid);
         Assert.True(validatorCalled);
 
         reader.SendText("x");
@@ -241,7 +241,7 @@ public sealed class InputTests
         }
 
         Assert.True(validatorCalled);
-        Assert.True(box.Validate());
+        Assert.True(box.IsValid);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class InputTests
     public void TextBox_Render_ShowsPlaceholder_WhenEmpty()
     {
         var reader = new TestInputReader();
-        var box = new TextBox(reader).WithPlaceholder("Enter...");
+        var box = new TextBox(reader).Placeholder("Enter...");
 
         var buffer = ScreenBuffer.Create(80, 5);
         box.Render(buffer, 0, 0, 40);
@@ -319,7 +319,7 @@ public sealed class InputTests
     public void PasswordBox_CustomMask_Works()
     {
         var reader = new TestInputReader();
-        var box = new PasswordBox(reader).WithMaskChar('*');
+        var box = new PasswordBox(reader).Mask('*');
         reader.SendText("ab");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -336,7 +336,7 @@ public sealed class InputTests
     public void PasswordBox_MaxLength_ClampsInput()
     {
         var reader = new TestInputReader();
-        var box = new PasswordBox(reader).WithMaxLength(2);
+        var box = new PasswordBox(reader).MaxLength(2);
         reader.SendText("abcd");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -394,7 +394,7 @@ public sealed class InputTests
     public void NumberBox_MinMax_ClampsValue()
     {
         var reader = new TestInputReader();
-        var box = new NumberBox(reader).WithMin(0).WithMax(10);
+        var box = new NumberBox(reader).Min(0).Max(10);
         reader.SendText("99");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -422,7 +422,7 @@ public sealed class InputTests
     public void Confirm_Y_SetsTrue()
     {
         var reader = new TestInputReader();
-        var confirm = new Confirm(reader).WithPrompt("Proceed?");
+        var confirm = new Confirm(reader).Label("Proceed?");
         reader.SendKey(ConsoleKey.Y, 'y');
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -436,7 +436,7 @@ public sealed class InputTests
     public void Confirm_N_SetsFalse()
     {
         var reader = new TestInputReader();
-        var confirm = new Confirm(reader).WithPrompt("Proceed?");
+        var confirm = new Confirm(reader).Label("Proceed?");
         reader.SendKey(ConsoleKey.N, 'n');
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -450,7 +450,7 @@ public sealed class InputTests
     public void Confirm_Enter_UsesDefault()
     {
         var reader = new TestInputReader();
-        var confirm = new Confirm(reader).WithPrompt("Proceed?").WithDefaultToYes(true);
+        var confirm = new Confirm(reader).Label("Proceed?").Default(true);
         reader.SendEnter();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -464,7 +464,7 @@ public sealed class InputTests
     public void Confirm_Enter_WithDefaultNo_ReturnsFalse()
     {
         var reader = new TestInputReader();
-        var confirm = new Confirm(reader).WithPrompt("Proceed?").WithDefaultToYes(false);
+        var confirm = new Confirm(reader).Label("Proceed?").Default(false);
         reader.SendEnter();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
         {
@@ -478,7 +478,7 @@ public sealed class InputTests
     public void Confirm_Render_ShowsPromptAndOptions()
     {
         var reader = new TestInputReader();
-        var confirm = new Confirm(reader).WithPrompt("Save changes?").WithDefaultToYes(true);
+        var confirm = new Confirm(reader).Label("Save changes?").Default(true);
 
         var buffer = ScreenBuffer.Create(80, 5);
         confirm.Render(buffer, 0, 0, 40);
@@ -494,7 +494,7 @@ public sealed class InputTests
     public void Select_AddItems_SetsFirstSelected()
     {
         var reader = new TestInputReader();
-        var select = new Select<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var select = new Select<string>(reader).Items(new[] { "a", "b", "c" });
 
         Assert.Equal(0, select.SelectedIndex);
         Assert.Equal("a", select.SelectedItem);
@@ -504,7 +504,7 @@ public sealed class InputTests
     public void Select_DownArrow_MovesSelection()
     {
         var reader = new TestInputReader();
-        var select = new Select<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var select = new Select<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendDown();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -520,7 +520,7 @@ public sealed class InputTests
     public void Select_UpArrow_AtTop_StaysAtTop()
     {
         var reader = new TestInputReader();
-        var select = new Select<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var select = new Select<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendUp();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -535,7 +535,7 @@ public sealed class InputTests
     public void Select_DownArrow_AtBottom_StaysAtBottom()
     {
         var reader = new TestInputReader();
-        var select = new Select<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var select = new Select<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendDown();
         reader.SendDown();
@@ -553,8 +553,8 @@ public sealed class InputTests
     {
         var reader = new TestInputReader();
         var select = new Select<string>(reader)
-            .AddItems(new[] { "a", "b", "c", "d", "e" })
-            .WithMaxVisibleItems(3);
+            .Items(new[] { "a", "b", "c", "d", "e" })
+            .PageSize(3);
 
         var buffer = ScreenBuffer.Create(80, 10);
         select.Render(buffer, 0, 0, 40);
@@ -578,7 +578,7 @@ public sealed class InputTests
     public void MultiSelect_Spacebar_TogglesItem()
     {
         var reader = new TestInputReader();
-        var multi = new MultiSelect<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var multi = new MultiSelect<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendKey(ConsoleKey.Spacebar, ' ');
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -593,7 +593,7 @@ public sealed class InputTests
     public void MultiSelect_Enter_TogglesItem()
     {
         var reader = new TestInputReader();
-        var multi = new MultiSelect<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var multi = new MultiSelect<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendEnter();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -608,7 +608,7 @@ public sealed class InputTests
     public void MultiSelect_Twice_Untoggles()
     {
         var reader = new TestInputReader();
-        var multi = new MultiSelect<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var multi = new MultiSelect<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendKey(ConsoleKey.Spacebar, ' ');
         reader.SendKey(ConsoleKey.Spacebar, ' ');
@@ -624,7 +624,7 @@ public sealed class InputTests
     public void MultiSelect_DownArrow_MovesCursor()
     {
         var reader = new TestInputReader();
-        var multi = new MultiSelect<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var multi = new MultiSelect<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendDown();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -639,7 +639,7 @@ public sealed class InputTests
     public void MultiSelect_ToggleAtCursor_ThenMove_SelectsCorrectItem()
     {
         var reader = new TestInputReader();
-        var multi = new MultiSelect<string>(reader).AddItems(new[] { "a", "b", "c" });
+        var multi = new MultiSelect<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendKey(ConsoleKey.Spacebar, ' '); // Toggle 'a'
         reader.SendDown(); // Move to 'b'
@@ -660,7 +660,7 @@ public sealed class InputTests
     public void SearchBox_WithItems_FiltersInitialList()
     {
         var reader = new TestInputReader();
-        var search = new SearchBox<string>(reader).WithItems(new[] { "apple", "banana", "cherry" });
+        var search = new SearchBox<string>(reader).Items(new[] { "apple", "banana", "cherry" });
 
         Assert.Equal(3, search.FilteredItems.Count);
         Assert.Equal(0, search.SelectedIndex);
@@ -670,7 +670,7 @@ public sealed class InputTests
     public void SearchBox_SendText_FiltersResults()
     {
         var reader = new TestInputReader();
-        var search = new SearchBox<string>(reader).WithItems(new[] { "apple", "banana", "cherry" });
+        var search = new SearchBox<string>(reader).Items(new[] { "apple", "banana", "cherry" });
 
         reader.SendText("an");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -687,7 +687,7 @@ public sealed class InputTests
     public void SearchBox_EmptyQuery_RestoresAllItems()
     {
         var reader = new TestInputReader();
-        var search = new SearchBox<string>(reader).WithItems(new[] { "apple", "banana", "cherry" });
+        var search = new SearchBox<string>(reader).Items(new[] { "apple", "banana", "cherry" });
 
         reader.SendText("an");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -713,8 +713,8 @@ public sealed class InputTests
     {
         var reader = new TestInputReader();
         var search = new SearchBox<string>(reader)
-            .WithItems(new[] { "apple", "banana", "cherry" })
-            .WithSearchTextSelector(s => s.Substring(0, 1)); // Search by first letter only
+            .Items(new[] { "apple", "banana", "cherry" })
+            .SearchBy(s => s.Substring(0, 1)); // Search by first letter only
 
         reader.SendText("b");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -730,7 +730,7 @@ public sealed class InputTests
     public void SearchBox_DownArrow_MovesSelection()
     {
         var reader = new TestInputReader();
-        var search = new SearchBox<string>(reader).WithItems(new[] { "a", "b", "c" });
+        var search = new SearchBox<string>(reader).Items(new[] { "a", "b", "c" });
 
         reader.SendDown();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -747,8 +747,8 @@ public sealed class InputTests
         var reader = new TestInputReader();
         int callbackCount = 0;
         var search = new SearchBox<string>(reader)
-            .WithItems(new[] { "a", "b" })
-            .OnFilterChanged(_ => callbackCount++);
+            .Items(new[] { "a", "b" })
+            .OnFilter(_ => callbackCount++);
 
         reader.SendText("a");
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -788,7 +788,7 @@ public sealed class InputTests
     public void Select_RendersAtVariousWidths(int width)
     {
         var reader = new TestInputReader();
-        var select = new Select<string>(reader).AddItems(new[] { "item1", "item2" });
+        var select = new Select<string>(reader).Items(new[] { "item1", "item2" });
 
         var buffer = ScreenBuffer.Create(width, 10);
         select.Render(buffer, 0, 0, width);
