@@ -6,7 +6,7 @@ internal static class Nearest
     /// <summary>The name that is nearest to the typed one, or null when none is near.</summary>
     public static string? To(string typed, IEnumerable<string> names) =>
         names.Select(name => (Name: name, Steps: Distance(typed.ToLowerInvariant(), name.ToLowerInvariant())))
-            .Where(x => x.Steps <= (Math.Min(typed.Length, x.Name.Length) >= 4 ? 2 : 1) || (typed.Length > 1 && x.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
+            .Where(x => x.Steps <= Math.Min(typed.Length, x.Name.Length) switch { >= 4 => 2, >= 2 => 1, _ => 0 } || (typed.Length > 1 && x.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(x => x.Steps).Select(x => x.Name).FirstOrDefault();
 
     /// <summary>" Did you mean --style?", or nothing.</summary>

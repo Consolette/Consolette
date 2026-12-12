@@ -241,6 +241,16 @@ internal sealed class Data
             parts.RemoveAt(i);
         }
 
+        // In "ps" a very long number pushes the rest of its line to the right. Then two names stand in one column, with a
+        // wide gap between them, and the words of a line say more than their places.
+        bool pushed = parts.Any(p => head[Math.Min(p.From, head.Length)..Math.Min(p.To, head.Length)].Trim().Contains("  ", StringComparison.Ordinal));
+        int names = pushed ? head.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length : 0;
+        if (pushed)
+        {
+            List<string[]> words = [.. lines.Select(l => l.Split(' ', names, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))];
+            if (words.All(w => w.Length == names)) return words;
+        }
+
         // The last column takes the rest of the line.
         return [.. lines.Select(l => parts.Select((p, i) => p.From >= l.Length ? "" : l[p.From..(i == parts.Count - 1 ? l.Length : Math.Min(p.To, l.Length))].Trim()).ToArray())];
     }

@@ -246,6 +246,10 @@ public sealed class ExportTests
         Assert.Contains("3 more keys", Error(() => UI.Say("done"), keys => keys.Type("abc")));
         Assert.Contains("1 more key ", Error(() => UI.Say("done"), keys => keys.Enter()));
         Assert.Contains("\"Hi\" is not on the screen", Error(() => UI.Say("Hello"), keys => keys.See("Hi")));
+        // Also when the program catches every error, as an app does.
+        UiCommandBase app = UI.App("tool", "").Do(() => UI.Ask("Name"));
+        Assert.Contains("\"Hi\" is not on the screen", Error(() => app.Run([]), keys => keys.See("Hi").Enter()));
+        Assert.Contains("no more keys", Error(() => app.Run([]), keys => keys.Type("Ann")));
         // What the test itself writes in a look is not a part of the picture.
         TextWriter console = Console.Out;
         var log = new StringWriter();

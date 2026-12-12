@@ -413,6 +413,20 @@ Commands
 
 More about a command: shop add --help
 ```
+### In your shell
+
+`cui` brings the same tables, charts and questions to zsh, bash, fish and PowerShell. It is one small
+program that starts in a few milliseconds:
+
+```sh
+df -h | cui table --style Rounded
+git ls-files | cui tree --title "My project"
+branch=$(git branch --format='%(refname:short)' | cui select --title Branch)
+cui confirm "Deploy to production?" && ui_run "Deploy" ./deploy.sh
+```
+
+All commands, Tab completion and the functions for each shell: [In your shell](docs/SHELLS.md).
+
 ### Another theme
 
 ```csharp

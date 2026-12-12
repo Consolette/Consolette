@@ -78,4 +78,16 @@ public class DataTests
         Assert.Equal("53", Data.Parse("n,v\na,41\nb,12").Sum(1));
         Assert.Equal("1.75", Data.Parse("n,v\na,1.25\nb,0.5").Sum(1));
     }
+
+    [Fact]
+    public void A_long_number_in_ps_does_not_mix_the_columns()
+    {
+        Data data = Data.Parse("""
+            USER    PID  %CPU    RSS   TT  STAT COMMAND
+            ann   15373  91.0  15902496   ??  R    /usr/bin/model --big
+            root    620  11.2 378176   ??  Ss   /sbin/launchd
+            """);
+        Assert.Equal(["USER", "PID", "%CPU", "RSS", "TT", "STAT", "COMMAND"], data.Headers);
+        Assert.Equal("ann|15373|91.0|15902496|??|R|/usr/bin/model --big", string.Join("|", data.Rows[0]));
+    }
 }

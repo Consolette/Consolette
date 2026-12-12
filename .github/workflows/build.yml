@@ -54,3 +54,16 @@ jobs:
       - name: Question checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/input_check.py
+      - name: The command cui in zsh, bash, fish and PowerShell (pty)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh fish
+          python3 tests/shell/shell_check.py src/Consolette.Cli/bin/Release/net10.0 --need zsh,bash,fish,pwsh
+      - name: The command cui in PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tests/shell/windows_check.ps1 src/Consolette.Cli/bin/Release/net10.0
+      - name: The command cui in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: tests/shell/windows_check.ps1 src/Consolette.Cli/bin/Release/net10.0

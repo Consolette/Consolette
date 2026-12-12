@@ -63,6 +63,57 @@ internal static class TextCommands
             .Do((texts, style) => Program.Print(new Columns([.. texts.Select(UiComponent (text) => UI.Ansi(text.Replace("\\n", "\n", StringComparison.Ordinal)))]).Style(style ?? ColumnsStyles.Plain)))
             .Example("cui columns \"$(cui chart a=1 b=2 --color always)\" \"$(cui pane Hello)\"", "Two pictures"));
 
+        cui.Command("banner", "Shows very large letters", c => c
+            .Arguments<string>("text", "The text")
+            .Option<string?>("font", "Big, Small, or a FIGlet font file", null).Called("name")
+            .Options<UiColor>("colors", "Colors from left to right").Called("color")
+            .Option<BannerStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<BannerStyle>(typeof(BannerStyles))).Called("name")
+            .Do(Large)
+            .Example("cui banner Release --style Gradient", "The beginning of a script"));
+
+        cui.Command("steps", "Shows where you are in a row of steps", c => c
+            .Arguments<string>("names", "The steps", 1)
+            .Option<string?>("current|c", "The step that runs now, by name or number", null).Called("step")
+            .Option<string?>("failed", "A step that failed", null).Called("step")
+            .Options<string>("skip", "A step that was skipped").Called("step")
+            .Flag("done", "All steps are done")
+            .Option<StepsStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<StepsStyle>(typeof(StepsStyles))).Called("name")
+            .Do(ShowSteps)
+            .Example("cui steps Build Test Deploy --current Test", "In a script"));
+
+        cui.Command("timeline", "Shows what happened, one below the other", c => c
+            .Arguments<string>("events", "Events like 08:30=Build, or lines of the pipe")
+            .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
+            .Option<string?>("title|t", "A title", null)
+            .Option<TimelineStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TimelineStyle>(typeof(TimelineStyles))).Called("name")
+            .Do(Events)
+            .Example("git log -8 --format='%as=%s' | cui timeline --style Compact", "The last commits"));
+
+        cui.Command("quote", "Shows a quotation", c => c
+            .Arguments<string>("text", "The text")
+            .Option<string?>("by", "Who said it", null).Called("name")
+            .Option<QuoteStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<QuoteStyle>(typeof(QuoteStyles))).Called("name")
+            .Do((words, by, style) =>
+            {
+                var quote = new Quote(Colored(Source.TextOf(words, null), tags: words.Length > 0));
+                if (by is not null) quote.Author(UI.Line(by));
+                Program.Print(quote.Style(style ?? QuoteStyles.Bar));
+            })
+            .Example("cui quote \"Small steps, every day.\" --by Ann", "With a name"));
+
+        cui.Command("qr", "Shows a QR code", c => c
+            .Arguments<string>("text", "The text or address")
+            .Option<string?>("caption", "A text below", null)
+            .Option<QrStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<QrStyle>(typeof(QrStyles))).Called("name")
+            .Do(Qr)
+            .Example("cui qr https://example.com --caption \"Scan me\"", "For a phone"));
+
+        cui.Command("path", "Shows a path with colors, never too wide", c => c
+            .Argument<string>("path", "The path").File()
+            .Option<PathStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<PathStyle>(typeof(PathStyles))).Called("name")
+            .Do((path, style) => Program.Print(new TextPath(path).Style(style ?? PathStyles.Colored)))
+            .Example("cui path \"$PWD\" --style Crumbs", "Where you are"));
+
         void Line(string name, string summary, Action<string> show, string example) => cui.Command(name, summary, c => c
             .Arguments<string>("text", "The text")
             .Do(words => show(Source.TextOf(words, null)))
@@ -86,6 +137,81 @@ internal static class TextCommands
         if (title is not null) note.Title(UI.Markup(title));
         if (style is not null) note.Style(style);
         Program.Print(note);
+    }
+
+    private static void Large(string[] words, string? font, UiColor[] colors, BannerStyle? style)
+    {
+        var banner = new Banner(Source.TextOf(words, null));
+        if (style is not null) banner.Style(style);
+        if (font is not null)
+        {
+            if (BannerFonts.All.FirstOrDefault(f => f.Name.Equals(font, StringComparison.OrdinalIgnoreCase)) is { } known) banner.Font(known);
+            else if (!File.Exists(font)) throw UiAppException.Unknown("font", font, BannerFonts.All.Select(f => f.Name));
+            else
+            {
+                try
+                {
+                    banner.Font(BannerFont.Load(font));
+                }
+                catch (Exception e) when (e is FormatException or InvalidDataException)
+                {
+                    throw new UiAppException(e.Message, 1);
+                }
+            }
+        }
+
+        if (colors.Length == 1) banner.Color(colors[0]);
+        else if (colors.Length > 1) banner.Gradient(colors);
+        Program.Print(banner);
+    }
+
+    private static void ShowSteps(string[] names, string? current, string? failed, string[] skipped, bool done, StepsStyle? style)
+    {
+        var steps = new Steps(names);
+        if (done) steps.Done();
+        if (current is not null) steps.Current(At(current));
+        foreach (string step in skipped) steps.Skipped(At(step));
+        if (failed is not null) steps.Failed(At(failed));
+        if (style is not null) steps.Style(style);
+        Program.Print(steps);
+
+        int At(string step)
+        {
+            int at = Array.FindIndex(names, n => n.Equals(step, StringComparison.OrdinalIgnoreCase));
+            if (at < 0 && int.TryParse(step, out int number) && number >= 1 && number <= names.Length) at = number - 1;
+            return at >= 0 ? at : throw UiAppException.Unknown("step", step, names);
+        }
+    }
+
+    private static void Events(string[] words, string? file, string? title, TimelineStyle? style)
+    {
+        var timeline = new Timeline();
+        string[] lines = words.Length > 0 && words is not ["-"] ? words : Source.TextOf(words, file, "events").Split('\n');
+        foreach (string line in lines.Where(l => l.Trim().Length > 0))
+        {
+            string[] parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length == 2) timeline.Add(parts[0], UI.Line(parts[1]));
+            else timeline.Add(UI.Line(line.Trim()));
+        }
+
+        if (title is not null) timeline.Title(UI.Markup(title));
+        if (style is not null) timeline.Style(style);
+        Program.Print(timeline);
+    }
+
+    private static void Qr(string[] words, string? caption, QrStyle? style)
+    {
+        var code = new QrCode(Source.TextOf(words, null));
+        if (caption is not null) code.Caption(UI.Line(caption));
+        if (style is not null) code.Style(style);
+        try
+        {
+            Program.Print(code);
+        }
+        catch (ArgumentException e)
+        {
+            throw new UiAppException(e.Message, 2); // the text is too long
+        }
     }
 
     private static void Badges(string[] labels, Tone tone, BadgeStyle? style)

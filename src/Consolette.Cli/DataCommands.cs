@@ -106,7 +106,7 @@ internal static class DataCommands
     }
 
     // "api=41" "db=77", also "api:41".
-    private static Data Pairs(string[] words) => Data.Of(["Name", "Value"], words.Select(word =>
+    internal static Data Pairs(string[] words) => Data.Of(["Name", "Value"], words.Select(word =>
     {
         int at = word.LastIndexOf('=');
         if (at < 0) at = word.LastIndexOf(':');
@@ -162,10 +162,10 @@ internal static class DataCommands
         return [.. data.Rows.Select((row, i) => (name < 0 ? $"{i + 1}" : row.ElementAtOrDefault(name) ?? "", Data.ToNumber(row.ElementAtOrDefault(value))))];
     }
 
-    private static double Need(string text) =>
+    internal static double Need(string text) =>
         Data.TryNumber(text.Trim().TrimEnd('%'), out double number) ? number : throw new UiAppException($"\"{text}\" is not a number.", 2);
 
-    private static double[] Numbers(string text) => [.. text.Split([' ', ',', ';', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(Need)];
+    internal static double[] Numbers(string text) => [.. text.Split([' ', ',', ';', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(Need)];
 
     private static void Spark(string[] words, string? file, string? label, bool numbers, SparklineStyle? style)
     {

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using Consolette.Rendering;
 
@@ -78,6 +80,7 @@ public sealed class UiKeys : IInputReader
     private readonly Queue<(ConsoleKeyInfo Key, Action<Recording>? Look)> _steps = new();
     private readonly MemoryOutput _screen;
     private readonly UiOutput? _outside;
+    private ExceptionDispatchInfo? _failed;
 
     internal UiKeys(MemoryOutput screen, UiOutput? outside) => (_screen, _outside) = (screen, outside);
 
@@ -168,7 +171,7 @@ public sealed class UiKeys : IInputReader
     {
         cancellationToken.ThrowIfCancellationRequested();
         LookNow();
-        if (_steps.Count == 0) throw new InvalidOperationException($"The program waits for a key, but the test has no more keys.{Shown(_screen.Window())}");
+        if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but the test has no more keys.{Shown(_screen.Window())}"));
         key = _steps.Dequeue().Key;
         return true;
     }
@@ -176,13 +179,29 @@ public sealed class UiKeys : IInputReader
     /// <summary>Does the looks that stand before the next key.</summary>
     internal void LookNow()
     {
+        _failed?.Throw();
         _screen.Tick();
         while (_steps.TryPeek(out var step) && step.Look is { } look)
         {
             _steps.Dequeue();
             // What a test writes here belongs to the test, not to the program.
-            UI.With(_outside, () => look(_screen.Window()));
+            try
+            {
+                UI.With(_outside, () => look(_screen.Window()));
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
         }
+    }
+
+    // A program may catch every error and go on, as UiApp does. The test fails with this one all the same.
+    [DoesNotReturn]
+    private void Fail(Exception e)
+    {
+        _failed = ExceptionDispatchInfo.Capture(e);
+        _failed.Throw();
     }
 
     /// <summary>Says when the program ended although the test still has keys for it.</summary>

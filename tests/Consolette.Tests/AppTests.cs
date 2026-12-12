@@ -200,8 +200,28 @@ public class AppTests
     }
 
     [Fact]
+    public void Colors_are_values_too()
+    {
+        UiColor[] got = [];
+        UiCommandBase app = UI.App("t", "Test").Options<UiColor>("color|c", "Colors").Do(colors => got = colors);
+        Assert.Equal("", app.Test("-c orange -c #ff8800").Errors);
+        Assert.Equal([UiColor.Orange, UiColor.Rgb(255, 136, 0)], got);
+        Assert.Contains("needs a color like orange or #ff8800", app.Test("-c blurple").Errors);
+        Assert.Contains("--color <color>", app.Test("--help").Output);
+    }
+
+    [Fact]
+    public void One_letter_is_no_mistake_of_another_letter()
+    {
+        UiCommandBase app = UI.App("t", "").Command("a", "", c => c.Do(() => { })).Command("list", "", c => c.Do(() => { }));
+        Assert.DoesNotContain("Did you mean", app.Test("b").Errors);
+        Assert.Contains("Did you mean t list?", app.Test("lst").Errors);
+    }
+
+    [Fact]
     public void Wrong_definitions_are_found_early()
     {
+        Assert.Contains("For several use .Options<String>(…).", Assert.Throws<InvalidOperationException>(() => UI.App("t", "").Option<string[]>("tag", "").Do(_ => { }).Test("")).Message);
         Assert.Contains("already has \"a\"", Assert.Throws<ArgumentException>(() => UI.App("t", "").Flag("a1|a", "").Flag("b1|a", "")).Message.Replace("-a", "a"));
         Assert.Contains("can never get one", Assert.Throws<ArgumentException>(() => UI.App("t", "").Arguments<string>("all", "").Argument<string>("one", "")).Message);
         Assert.Contains("must have a fallback", Assert.Throws<ArgumentException>(() => UI.App("t", "").Argument("a", "", 1).Argument<int>("b", "")).Message);

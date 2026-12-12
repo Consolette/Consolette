@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Consolette.Cli;
 
 namespace Consolette.Cli.Tests;
@@ -84,6 +85,35 @@ public class CommandTests
     public void Every_command_with_looks_shows_them()
     {
         foreach (string name in Tab("")) Assert.Equal(Tab(name, "--").Contains("--style"), Tab("styles", "").Contains(name));
+    }
+
+    [Fact]
+    public void Every_example_and_every_line_of_the_page_uses_what_exists()
+    {
+        string folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "Consolette.slnx"))) folder = Path.GetDirectoryName(folder)!;
+        string page = File.ReadAllText(Path.Combine(folder, "docs", "SHELLS.md"));
+        // Only what stands in the blocks: "```sh … ```".
+        IEnumerable<string> lines = page.Split("```").Where((_, i) => i % 2 == 1).SelectMany(block => block.Split('\n').Skip(1))
+            .Concat(Tab("").SelectMany(name => Run(name, "--help").Split("\nExamples\n")[1].Split('\n')));
+        int calls = 0;
+        foreach (string line in lines)
+        {
+            foreach (Match call in Regex.Matches(line, @"(?<![\w./-])cui (?<words>(""[^""]*""|'[^']*'|[^|;&)""'])*)"))
+            {
+                string[] words = [.. Regex.Matches(call.Groups["words"].Value, @"(""[^""]*""|'[^']*'|\S)+").Select(w => w.Value.Trim('"', '\''))];
+                Assert.True(Tab("").Contains(words[0]), $"{line}: there is no command {words[0]}");
+                foreach (var (i, word) in words.Index().TakeWhile(w => w.Item != "--"))
+                {
+                    if (word.StartsWith("--")) Assert.True(Tab(words[0], "--").Contains(word), $"{line}: there is no {word}");
+                    if (word is "--style" or "--theme") Assert.True(Tab(words[0], word, "").Contains(words[i + 1]), $"{line}: there is no {words[i + 1]}");
+                }
+
+                calls++;
+            }
+        }
+
+        Assert.True(calls > 80, $"only {calls} calls were found");
     }
 
     [Fact]

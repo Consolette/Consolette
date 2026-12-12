@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Checks the command "cui" in real shells: Tab completion, the functions, pipes and exit codes.
+
+    python3 tests/shell/shell_check.py <folder with cui> [--need zsh,bash,fish,pwsh]
+
+Every shell runs with an empty home folder, so nothing of the user is read or changed. A shell that
+is not installed is skipped, unless --need names it: then it is a failure (GitHub installs all four).
+The shells are checked at the same time. Exit code 0 = all checks passed.
+"""
+import argparse, concurrent.futures, os, pty, re, select, shutil, subprocess, sys, tempfile, time
+import fcntl, struct, termios
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "terminal"))
+import screen_check
+
+screen_check.ROWS, screen_check.COLS = 30, 100
+
+parser = argparse.ArgumentParser()
+parser.add_argument("folder")
+parser.add_argument("--need", default="")
+options = parser.parse_args()
+CUI = os.path.realpath(os.path.join(options.folder, "cui"))
+if not os.path.exists(CUI):
+    sys.exit(f"{CUI} does not exist, build src/Consolette.Cli first")
+NEED = [s for s in options.need.split(",") if s]
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+
+
+def plain(text):
+    text = re.sub(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "", text)
+    text = re.sub(r"\x1b[P_^][^\x1b]*\x1b\\", "", text)
+    text = re.sub(r"\x1b\[[0-9;?<>=]*[ -/]*[@-~]", "", text)
+    return re.sub(r"\x1b[()][A-Z0-9]|\x1b[=>78cM]", "", text).replace("\r", "")
+
+
+class Shell:
+    """An interactive shell in a pseudo terminal with 100 columns."""
+
+    def __init__(self, words, home, first=""):
+        env = {"HOME": home, "ZDOTDIR": home, "PATH": home + "/bin:" + os.environ["PATH"], "TERM": "xterm-256color",
+               "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "TMPDIR": home, "BASH_SILENCE_DEPRECATION_WARNING": "1",
+               "INPUTRC": "/dev/null", "HISTFILE": home + "/history"}
+        if "DOTNET_ROOT" in os.environ:
+            env["DOTNET_ROOT"] = os.environ["DOTNET_ROOT"]
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+
+        def own_terminal():
+            os.setsid()
+            fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+        self.process = subprocess.Popen(words, stdin=slave, stdout=slave, stderr=slave, env=env, cwd=home, preexec_fn=own_terminal)
+        os.close(slave)
+        self.master = master
+        self.text = ""
+        self.screen = screen_check.Screen()
+        self.marks = 0
+        if first:
+            self.run(first, limit=20)
+
+    def read(self, until, limit=10.0):
+        """Reads until the pattern is there. Returns what came since the last call."""
+        end = time.time() + limit
+        new = ""
+        while time.time() < end:
+            if re.search(until, plain(new)):
+                break
+            if select.select([self.master], [], [], 0.05)[0]:
+                try:
+                    data = os.read(self.master, 65536)
+                except OSError:
+                    break
+                if not data:
+                    break
+                self.screen.feed(data)
+                new += data.decode("utf-8", "replace")
+        self.text += new
+        return plain(new)
+
+    def shown(self):
+        """The screen as a person sees it. A moving picture writes only what changed, so its output alone says little."""
+        return "\n".join(screen_check.text(self.screen))
+
+    def send(self, text):
+        os.write(self.master, text.encode())
+
+    def run(self, line, limit=10.0, keys=()):
+        """Runs a line and returns its output. keys: (pattern to wait for, keys to press)."""
+        self.marks += 1
+        # The mark is written in two parts, so the line that was typed does not match.
+        self.send(f"{line}; echo \"MARK\"\"{self.marks}:$?.\"\r")
+        got = ""
+        for pattern, press in keys:
+            got += self.read(pattern, limit)
+            time.sleep(0.05)
+            self.send(press)
+        got += self.read(rf"MARK{self.marks}:-?\w+\.", limit)
+        code = re.search(rf"MARK{self.marks}:(-?\w+)\.", got)
+        return got, code.group(1) if code else "none"
+
+    def tab(self, typed, expect, limit=6.0):
+        """Types a text and Tab, gives back what is on the line, and empties the line."""
+        self.send(typed + "\t")
+        got = self.read(expect, limit)
+        self.send("\x15")
+        self.read("$^", 0.1)
+        return got
+
+    def close(self):
+        try:
+            os.close(self.master)
+        except OSError:
+            pass
+        self.process.terminate()
+        try:
+            self.process.wait(3)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+def new_home(name):
+    home = os.path.realpath(tempfile.mkdtemp(prefix=f"cui-{name}-"))
+    os.makedirs(home + "/bin")
+    os.symlink(CUI, home + "/bin/cui")
+    os.makedirs(home + "/projects/alpha")
+    os.makedirs(home + "/projects/beta")
+    return home
+
+
+def posix(name, words, init):
+    home = new_home(name)
+    shell = Shell(words, home, init)
+    try:
+        got = shell.tab("cui tab", r"cui table")
+        check(f"{name}: Tab finishes the command", "cui table" in got, got[-200:])
+        got = shell.tab("cui table --tit", r"--title")
+        check(f"{name}: Tab finishes an option", "--title" in got, got[-200:])
+        got = shell.tab("cui table --style=RoundedZ", r"RoundedZebra")
+        check(f"{name}: Tab finishes a value", "RoundedZebra" in got, got[-200:])
+        common(name, shell)
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def common(name, shell):
+    """What zsh, bash and fish have in common."""
+    got, code = shell.run("printf 'name,load\\napi,41\\n' | cui table --color never")
+    check(f"{name}: a table from a pipe", "api" in got and "────" in got and code == "0", got[-300:])
+    got, code = shell.run("cui tabel")
+    check(f"{name}: a wrong command has code 2 and a hint", code == "2" and "cui table?" in got, got[-300:])
+
+    got, code = shell.run("ui_run 'Good work' true")
+    check(f"{name}: ui_run shows success", code == "0" and "✓ Good work" in shell.shown(), shell.shown()[-600:])
+    got, code = shell.run("ui_run 'Bad work' sh -c 'echo the reason; exit 3'")
+    check(f"{name}: ui_run keeps the code and shows the output of a failure", code == "3" and re.search(r"✗ Bad work .*\nthe reason\n", shell.shown()), shell.shown()[-600:])
+    define = "function hello; echo from a function; return 4; end" if name == "fish" else "hello() { echo from a function; return 4; }"
+    shell.run(define)
+    got, code = shell.run("ui_run 'My function' hello")
+    check(f"{name}: ui_run runs functions of the shell", code == "4" and "from a function" in got, got[-300:])
+
+    down, enter, escape = "\x1b[B", "\r", "\x1b"
+    got, code = shell.run("ui_menu Server Start 'echo it started' Stop 'echo it stopped'", keys=[("Stop", down + enter)])
+    check(f"{name}: ui_menu runs what was chosen", "it stopped" in got and "it started" not in got.split("MARK")[0].split("Stop")[-1], got[-300:])
+    got, code = shell.run("ui_menu Server Start 'echo it started'", keys=[("Start", escape)])
+    check(f"{name}: Esc runs nothing and has code 130", code == "130" and "it started" not in got.split("cancelled", 1)[-1], got[-300:])
+    got, code = shell.run("ui_cd projects; pwd", keys=[("beta", "bet" + enter)])
+    check(f"{name}: ui_cd goes to the folder", re.search(r"/projects/beta\n", got), got[-300:])
+
+    take = "set answer (cui ask Name)" if name == "fish" else "answer=$(cui ask Name)"
+    got, code = shell.run(take + "; echo \"got <$answer>\"", keys=[("Name", "Ann É" + enter)])
+    check(f"{name}: an answer goes into a variable, the question is on the screen", "got <Ann É>" in got, got[-300:])
+    got, code = shell.run("cui confirm 'Go on?'", keys=[(r"Go on\?", "n")])
+    check(f"{name}: no has code 1", code == "1", got[-300:])
+    got, code = shell.run("cui confirm 'Go on?'", keys=[(r"Go on\?", "y")])
+    check(f"{name}: yes has code 0", code == "0", got[-300:])
+    got, code = shell.run("printf 'one\\ntwo\\n' | cui select --title Pick | sed 's/^/chosen: /'", keys=[("two", down + enter)])
+    check(f"{name}: choose from a pipe into a pipe", "chosen: two" in got, got[-300:])
+    got, code = shell.run("stty -a | grep -c ' -echo '")
+    check(f"{name}: the terminal is as before", "\n0\n" in got, got[-300:])
+
+
+def script(words, text, home, limit=60):
+    env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_DATA_HOME=home, PATH=home + "/bin:" + os.environ["PATH"], TERM="xterm-256color")
+    r = subprocess.run(words + [text], capture_output=True, text=True, timeout=limit, env=env, cwd=home, stdin=subprocess.DEVNULL)
+    return r.stdout + r.stderr
+
+
+def zsh():
+    posix("zsh", ["zsh", "-f", "-i"], 'PS1="> "; autoload -Uz compinit; compinit -D -u; eval "$(cui init zsh)"')
+
+
+def bash():
+    posix("bash", ["bash", "--norc", "--noprofile", "-i"], 'PS1="> "; eval "$(cui init bash)"')
+
+
+def fish():
+    home = new_home("fish")
+    try:
+        source = "cui init fish | source; "
+        got = script(["fish", "--no-config", "-c"], source + 'complete -C "cui tab"', home)
+        check("fish: Tab finishes the command", got.startswith("table"), got[-300:])
+        got = script(["fish", "--no-config", "-c"], source + 'complete -C "cui table --tit"', home)
+        check("fish: Tab finishes an option", "--title" in got, got[-300:])
+        got = script(["fish", "--no-config", "-c"], source + 'complete -C "cui table --style RoundedZ"', home)
+        check("fish: Tab finishes a value", "RoundedZebra" in got, got[-300:])
+        shell = Shell(["sh"], home)
+        try:
+            shell.run("PS1='> '")
+            # fish itself asks the terminal many things; one script for each question is simpler.
+            common("fish", FishLines(shell))
+        finally:
+            shell.close()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
+class FishLines:
+    """Runs every line with "fish -c" and keeps functions for the next lines."""
+
+    def __init__(self, shell):
+        self.shell = shell
+        self.before = "cui init fish | source; "
+
+    def run(self, line, keys=()):
+        if line.startswith("function "):
+            self.before += line + "; "
+            return "", "0"
+        quoted = (self.before + line + "; exit $status").replace("'", "'\\''")
+        return self.shell.run(f"fish --no-config -c '{quoted}'", keys=keys)
+
+
+def pwsh():
+    home = new_home("pwsh")
+    words = ["pwsh", "-NoProfile", "-NonInteractive", "-Command"]
+    load = "$ErrorActionPreference = 'Stop'; cui init powershell | Out-String | Invoke-Expression; "
+    try:
+        def matches(line):
+            return script(words, load + f"([System.Management.Automation.CommandCompletion]::CompleteInput('{line}', {len(line)}, $null)).CompletionMatches.CompletionText", home)
+
+        got = matches("cui tab")
+        check("pwsh: Tab finishes the command", "table" in got.split(), got[-300:])
+        got = matches("cui table --tit")
+        check("pwsh: Tab finishes an option", "--title" in got.split(), got[-300:])
+        got = matches("cui table --style RoundedZ")
+        check("pwsh: Tab finishes a value", "RoundedZebra" in got.split(), got[-300:])
+        got = script(words, load + "[pscustomobject]@{Name='api';Load=41.5}, [pscustomobject]@{Name='dbé';Load=77} | Show-UITable -Style Rounded", home)
+        check("pwsh: objects become a table", "│ dbé  │ 77" in got.replace("77.0", "77") and "Load" in got, got[-300:])
+        got = script(words, load + "[pscustomobject]@{Name='api';Load=41.5} | Show-UIChart Name Load", home)
+        check("pwsh: objects become a chart", "api █" in got, got[-300:])
+        got = script(words, load + "'one','two' | Show-UIPane -Title Hi; Write-UI 'Deploy <bold>done</>'", home)
+        check("pwsh: frames and text", "╭─ Hi" in got and "│ two" in got and "Deploy done" in got, got[-300:])
+        got = script(words, load + "$x = Invoke-UI 'Load' { 40 + 2 }; \"value $x\"", home)
+        check("pwsh: a script block behind a spinner gives its output", "value 42" in got and "✓ Load" in got, got[-300:])
+
+        shell = Shell(["sh"], home)
+        try:
+            shell.run("PS1='> '")
+            line = load.replace("$", "\\$") + "\\$i = [pscustomobject]@{Name='one';N=1}, [pscustomobject]@{Name='two';N=2} | Select-UI Name; \\\"n=\\$(\\$i.N * 10)\\\""
+            got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("two", "\x1b[B\r")])
+            check("pwsh: Select-UI gives the same object back", "n=20" in got, got[-300:])
+            line = load.replace("$", "\\$") + "\\$n = Read-UI Name; \\\"got <\\$n>\\\"; Confirm-UI Sure"
+            got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("Name", "Ann É\r"), ("Sure", "y")])
+            check("pwsh: Read-UI and Confirm-UI", "got <Ann É>" in got and "True" in got, got[-300:])
+        finally:
+            shell.close()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def guarded(name, work):
+    try:
+        work()
+    except Exception as error:  # a crash of the check is a failure, never a silent end
+        check(f"{name}: the check itself", False, repr(error))
+
+
+todo = []
+for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]:
+    if shutil.which(name):
+        todo.append((name, work))
+    elif name in NEED:
+        check(f"{name} is installed", False)
+    else:
+        print(f"  [skip] {name} is not installed")
+with concurrent.futures.ThreadPoolExecutor() as pool:
+    list(pool.map(lambda job: guarded(*job), todo))
+
+for name, ok, detail in results:
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + ("" if ok else f"\n        {detail!r}"))
+failed = sum(not ok for _, ok, _ in results)
+print(f"== shells: {len(results) - failed} passed, {failed} failed ==")
+sys.exit(1 if failed or not results else 0)

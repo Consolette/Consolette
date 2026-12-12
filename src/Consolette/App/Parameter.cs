@@ -152,7 +152,9 @@ internal sealed class Parameter<T> : Parameter
     public override void Validate()
     {
         if (Compute is null && _parse is null && !ValueText.Knows(_word))
-            throw new InvalidOperationException($"{Label}: a {_word.Name} cannot be read from a word. Add .ParseWith(text => …) or .OneOf(names with values).");
+            throw new InvalidOperationException(_word.IsArray
+                ? $"{Label} takes one value. For several use .{(IsNamed ? "Options" : "Arguments")}<{_word.GetElementType()!.Name}>(…)."
+                : $"{Label}: a {_word.Name} cannot be read from a word. Add .ParseWith(text => …) or .OneOf(names with values).");
     }
 
     public override object? Read(IReadOnlyList<string?> words)

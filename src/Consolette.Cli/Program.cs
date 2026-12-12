@@ -23,7 +23,11 @@ internal static class Program
             .Option<int?>("width", "The largest width", null).Check(w => w > 0, "must be more than 0").Called("columns")
             .Before(Prepare)
             .Section("Data").Commands(DataCommands.Add)
+            .Section("Charts").Commands(ChartCommands.Add)
             .Section("Text").Commands(TextCommands.Add)
+            .Section("Code").Commands(CodeCommands.Add)
+            .Section("Ask").Commands(AskCommands.Add)
+            .Section("Wait").Commands(LiveCommands.Add)
             .Section("Tool").Commands(ToolCommands.Add);
     }
 
@@ -31,6 +35,7 @@ internal static class Program
     {
         (_color, _width) = (color, width);
         if (theme is not null) UI.Theme = theme;
+        UI.Prompts.Input = PromptInput.Terminal; // the pipe is data: "ls | cui select"
         UI.Output = color switch
         {
             "always" => UiOutput.Console.WithColors(ColorMode.TrueColor),

@@ -1,0 +1,87 @@
+# Builds the command "cui" for every system. A tag like v0.1.0 also makes a release with the files.
+# Started by hand it is a rehearsal: everything is built and tried, nothing is published.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/build.yml
+
+  build:
+    needs: checks
+    strategy:
+      matrix:
+        include:
+          - { rid: osx-arm64, os: macos-latest, run: true }
+          - { rid: osx-x64, os: macos-latest, run: false }
+          - { rid: linux-x64, os: ubuntu-22.04, run: true } # an old system, so the program runs on new ones too
+          - { rid: linux-arm64, os: ubuntu-22.04-arm, run: true }
+          - { rid: win-x64, os: windows-latest, run: true }
+          - { rid: win-arm64, os: windows-latest, run: false }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the native program
+        shell: bash
+        run: |
+          version=0.0.0-rehearsal
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          dotnet publish src/Consolette.Cli -c Release -r ${{ matrix.rid }} -p:Version="$version" -o out
+      - name: Try it
+        if: matrix.run
+        shell: bash
+        run: |
+          ./out/cui --version
+          printf 'name,load\napi,41\ndb,77\n' | ./out/cui table --style Rounded
+          ./out/cui chart api=41 db=77 --style Gradient --color always
+      - name: Pack
+        shell: bash
+        run: |
+          mkdir pack
+          cp README.md THIRD-PARTY.md out/
+          rm -rf out/*.pdb out/*.dbg out/*.dSYM
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd out && 7z a -tzip ../pack/cui-${{ matrix.rid }}.zip cui.exe README.md THIRD-PARTY.md)
+          else
+            tar -czf pack/cui-${{ matrix.rid }}.tar.gz -C out cui README.md THIRD-PARTY.md
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cui-${{ matrix.rid }}
+          path: pack/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp tools/install.sh tools/install.ps1 files/
+          cd files
+          sha256sum cui-* > checksums.txt
+          cat checksums.txt
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes ./*

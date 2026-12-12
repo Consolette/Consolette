@@ -20,6 +20,7 @@ internal static class ValueText
         if (type == typeof(Uri)) return "address";
         if (type == typeof(char)) return "letter";
         if (type == typeof(Guid)) return "id";
+        if (type == typeof(UiColor)) return "color";
         return "text";
     }
 
@@ -38,6 +39,7 @@ internal static class ValueText
             "duration" => "a duration like 90s, 5m or 1h30m",
             "address" => "an address like https://example.com",
             "letter" => "one letter",
+            "color" => "a color like orange or #ff8800",
             "id" => "an id like 3f2504e0-4f89-41d3-9a0c-0305e82c3301",
             _ => "another text",
         };
@@ -79,6 +81,7 @@ internal static class ValueText
         else if (type == typeof(DateOnly)) value = DateOnly.TryParse(trimmed, plain, out DateOnly day) ? day : null;
         else if (type == typeof(TimeOnly)) value = TimeOnly.TryParse(trimmed, plain, out TimeOnly time) ? time : null;
         else if (type == typeof(TimeSpan)) value = Duration(trimmed);
+        else if (type == typeof(UiColor)) value = UiColor.TryParse(trimmed, out UiColor color) ? (object)color : null;
         else if (type == typeof(Guid)) value = Guid.TryParse(trimmed, out Guid id) ? id : null;
         else if (type == typeof(Uri)) value = Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? address) ? address : null;
         else if (type == typeof(FileInfo)) value = trimmed.Length > 0 ? new FileInfo(Home(text)) : null;
