@@ -73,7 +73,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
         lock (_traces)
         {
             if (!_traces.TryGetValue(error, out List<StackLine>? lines)) _traces[error] = lines = StackLine.Read(error.StackTrace);
-            return lines;
+            // How UI.App came to the command says nothing about the error.
+            return _full ? lines : [.. lines.Where(line => !line.IsRunner)];
         }
     }
 

@@ -155,6 +155,26 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
         return Self;
     }
 
+    /// <summary>
+    /// Asks a person for the option or argument before when it is not on the command line, with the same rules: a list for
+    /// <see cref="OneOf(string[])"/>, yes or no for a flag, else a line of text. Without a question it is the text of the help.
+    /// In a pipe or on a build server nothing is asked.
+    /// </summary>
+    public TSelf Ask(StyledLine? question = null)
+    {
+        Parameter last = Last(nameof(Ask));
+        last.Question = question ?? last.Help;
+        return Self;
+    }
+
+    /// <summary>Like <see cref="Ask"/>, but nobody sees what is typed: for tokens and passwords.</summary>
+    public TSelf AskSecret(StyledLine? question = null)
+    {
+        Ask(question);
+        Last(nameof(AskSecret)).IsSecret = true;
+        return Self;
+    }
+
     /// <summary>The words that are allowed for the option or argument before. Tab offers them.</summary>
     public TSelf OneOf(params string[] words) => OneOf(() => words);
 

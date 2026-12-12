@@ -227,6 +227,9 @@ class FishLines:
         self.shell = shell
         self.before = "cui init fish | source; "
 
+    def shown(self):
+        return self.shell.shown()
+
     def run(self, line, keys=()):
         if line.startswith("function "):
             self.before += line + "; "
@@ -250,7 +253,7 @@ def pwsh():
         got = matches("cui table --style RoundedZ")
         check("pwsh: Tab finishes a value", "RoundedZebra" in got.split(), got[-300:])
         got = script(words, load + "[pscustomobject]@{Name='api';Load=41.5}, [pscustomobject]@{Name='dbé';Load=77} | Show-UITable -Style Rounded", home)
-        check("pwsh: objects become a table", "│ dbé  │ 77" in got.replace("77.0", "77") and "Load" in got, got[-300:])
+        check("pwsh: objects become a table", re.search(r"│ dbé  │ +77(\.0)? │", got) and "Load" in got, got[-300:])
         got = script(words, load + "[pscustomobject]@{Name='api';Load=41.5} | Show-UIChart Name Load", home)
         check("pwsh: objects become a chart", "api █" in got, got[-300:])
         got = script(words, load + "'one','two' | Show-UIPane -Title Hi; Write-UI 'Deploy <bold>done</>'", home)

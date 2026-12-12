@@ -413,6 +413,10 @@ Commands
 
 More about a command: shop add --help
 ```
+
+With `.Ask()` behind an argument or option, a person who forgets it is asked: a list for fixed words, yes or no
+for a flag, else a line of text with the same rules. In a pipe and on a build server it stays an error.
+
 ### In your shell
 
 `cui` brings the same tables, charts and questions to zsh, bash, fish and PowerShell. It is one small

@@ -194,7 +194,10 @@ public class AppTests
         Assert.Equal(new UiAppResult(3, "", "✗ The server does not answer."), App().Test("known"));
         UiAppResult result = App().Test("unknown");
         Assert.Equal(1, result.ExitCode);
-        Assert.StartsWith("✗ InvalidOperationException: Oh no", result.Errors);
+        Assert.StartsWith("✗ Oh no\n  InvalidOperationException\n", result.Errors);
+        Assert.Contains("AppTests.Fail", result.Errors); // where it happened, but not how UI.App came there
+        Assert.DoesNotContain("CommandRunner", result.Errors);
+        Assert.DoesNotContain("UiCommand", result.Errors);
         Assert.Equal(new UiAppResult(9, "", ""), App().OnError(e => e is InvalidOperationException ? 9 : null).Test("unknown"));
         Assert.Equal(13, App().After(code => code + 10).Test("known").ExitCode);
     }

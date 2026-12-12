@@ -45,11 +45,7 @@ internal sealed class CommandRunner(CommandDefinition root)
         }
         catch (Exception e)
         {
-            UI.WriteTo(errors, () =>
-            {
-                UI.Error($"{e.GetType().Name}: {e.Message}");
-                if (e.StackTrace is { } trace) UI.Muted(trace);
-            });
+            UI.WriteTo(errors, () => UI.Error(e));
             code = 1;
         }
 

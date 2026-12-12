@@ -83,6 +83,12 @@ internal abstract class Parameter
     /// <summary>The option may stand alone: <c>--port</c> and <c>--port=80</c>.</summary>
     public bool MayBeAlone { get; set; }
 
+    /// <summary>What a person is asked when the value is not on the command line. Null: nothing is asked.</summary>
+    public StyledLine? Question { get; set; }
+
+    /// <summary>Nobody sees what is typed as the answer to <see cref="Question"/>.</summary>
+    public bool IsSecret { get; set; }
+
     public abstract Type ValueType { get; }
 
     /// <summary>The value for "not given" as a word, empty when it is not worth a word.</summary>

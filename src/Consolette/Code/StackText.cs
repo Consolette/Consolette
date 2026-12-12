@@ -8,6 +8,9 @@ namespace Consolette;
 /// </summary>
 internal readonly record struct StackLine(string Raw, string Space, string Type, string Method, string Parameters, string File, int Line)
 {
+    /// <summary>True for a line of <see cref="UI.App"/>, between the program and its command.</summary>
+    public bool IsRunner { get; init; }
+
     /// <summary>True for a line of .NET itself.</summary>
     public bool IsFramework { get; private init; }
 
@@ -35,6 +38,7 @@ internal readonly record struct StackLine(string Raw, string Space, string Type,
         (string space, string type, string method) = Names(text[..open]);
         return new StackLine(raw, space, type, method, text[(open + 1)..close], file, number)
         {
+            IsRunner = space == nameof(Consolette) && (type.StartsWith(nameof(CommandRunner), StringComparison.Ordinal) || type.StartsWith(nameof(UiCommand), StringComparison.Ordinal)),
             IsFramework = Is(space, "System") || Is(space, "Microsoft") || Is(space, "Internal") || (space.Length == 0 && type.StartsWith("Interop", StringComparison.Ordinal)),
         };
 

@@ -61,9 +61,10 @@ public class DiffTests
     public void Two_long_and_different_texts_are_fast()
     {
         string old = string.Join('\n', Enumerable.Range(0, 20_000).Select(i => "a" + i % 700)), now = string.Join('\n', Enumerable.Range(0, 20_000).Select(i => "b" + i % 900));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        DiffView view = DiffView.Of(old, now);
-        Assert.Equal((20_000, 20_000), (view.Added, view.Removed));
-        Assert.True(watch.ElapsedMilliseconds < 5000, $"{watch.ElapsedMilliseconds} ms");
+        Speed.AssertFast(2500, () =>
+        {
+            DiffView view = DiffView.Of(old, now);
+            Assert.Equal((20_000, 20_000), (view.Added, view.Removed));
+        });
     }
 }

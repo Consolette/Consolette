@@ -99,7 +99,8 @@ internal static class CommandHelp
         if (p.IsMany && p.IsNamed) yield return "can be repeated";
         if (p.FallbackText.Length > 0 && !p.IsMany) yield return $"without it: {p.FallbackText}";
         if (p.Environment is { } name) yield return $"or the variable {name}";
-        if (!p.HasFallback && p.IsNamed) yield return "needed";
+        if (p.Question is not null) yield return "asked for if it is missing";
+        else if (!p.HasFallback && p.IsNamed) yield return "needed";
     }
 
     private static StyledLine Line(string help, IEnumerable<string> notes)

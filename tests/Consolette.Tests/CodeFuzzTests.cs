@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace Consolette.Tests;
@@ -102,9 +101,7 @@ public class CodeFuzzTests
     public void Nasty_markdown_is_not_slow(string start, string end)
     {
         string text = string.Concat(Enumerable.Repeat(start, 10_000)) + string.Concat(Enumerable.Repeat(end, 10_000));
-        var watch = Stopwatch.StartNew();
-        new Markdown(text).Measure(80);
-        Assert.True(watch.ElapsedMilliseconds < 4000, $"{watch.ElapsedMilliseconds} ms");
+        Speed.AssertFast(2000, () => new Markdown(text).Measure(80));
     }
 
     private sealed class Traced(string message, string trace, Exception? cause = null) : Exception(message, cause)

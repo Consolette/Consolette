@@ -247,15 +247,25 @@ def check_page(job):
     shell = text(screen)
     problems = []
 
-    def press(keys, quiet=0.3):
+    def press(keys, quiet=0.3, until=None):
+        """Presses keys and reads the answer. until: what must come of it; a busy computer gets time for it."""
         for key in keys:
             try: os.write(master, key)
             except OSError: return
             time.sleep(0.03)
         pump(master, screen, quiet=quiet, limit=2.5)
+        end = time.time() + 15
+        while until and p.poll() is None and not until() and time.time() < end:
+            pump(master, screen, quiet=0.1, limit=0.3)
 
-    def ended():
-        try: p.wait(0.3); return True
+    def in_menu(): return "Consolette Showcase" in "\n".join(text(screen)[:4])
+
+    def last_line(): return next((r for r in reversed(text(screen)) if r.strip()), "")
+
+    def on_page(): return not in_menu() and "Esc" in last_line()
+
+    def ended(limit=0.3):
+        try: p.wait(limit); return True
         except subprocess.TimeoutExpired: return False
 
     def selected():
@@ -271,37 +281,37 @@ def check_page(job):
         pump(master, screen, need="Consolette Showcase")
         press([b"\x1b[B"] * index)
         # On a busy computer the last arrow key may be drawn later than the others.
-        end = time.time() + 5
+        end = time.time() + 15
         while not on_entry() and time.time() < end:
             pump(master, screen, quiet=0.1, limit=0.3)
         menu = selected()
         if not on_entry(): problems.append(f"the entry {title!r} is not selected in the menu, but {menu!r}")
-        press([b"\r"])
+        press([b"\r"], until=on_page)
         if ended():
             problems.append("the program ended after Enter")
             return name, problems
         page = text(screen)
-        if "Consolette Showcase" in "\n".join(page[:4]): problems.append("Enter did not open the page")
-        hint = next((r for r in reversed(page) if r.strip()), "")
+        if in_menu(): problems.append("Enter did not open the page")
+        hint = last_line()
         if "Esc" not in hint: problems.append(f"no key hints in the last line: {hint.strip()[:50]!r}")
         if "\u2190" in hint or "\u2192" in hint:
-            press([b"\x1b[C"])
+            press([b"\x1b[C"], until=lambda: text(screen) != page)
             if text(screen) == page: problems.append("Right changed nothing")
         if name == "input":
-            press([b"h", b"e", b"l", b"l", b"o"])
+            press([b"h", b"e", b"l", b"l", b"o"], until=lambda: "hello" in "\n".join(text(screen)))
             if "hello" not in "\n".join(text(screen)): problems.append("typed text is not visible")
         for attempt in ("first", "second"):
-            press([b"\x1b"], quiet=0.5)
+            press([b"\x1b"], quiet=0.5, until=lambda: in_menu() and selected() == menu)
             if ended():
                 problems.append(f"the program ended after Esc ({attempt} time)")
                 return name, problems
-            if "Consolette Showcase" not in "\n".join(text(screen)[:4]):
+            if not in_menu():
                 problems.append(f"Esc did not go back to the menu ({attempt} time)")
                 return name, problems
             if selected() != menu: problems.append(f"another entry is selected after going back: {selected()!r}")
-            if attempt == "first": press([b"\r"])
+            if attempt == "first": press([b"\r"], until=on_page)
         press([b"q"])
-        if not ended(): problems.append("q did not quit")
+        if not ended(15): problems.append("q did not quit")
         after = text(screen)
         if after[:2] != shell[:2]: problems.append("the text above the program was changed")
         if screen.y > 3: problems.append(f"{screen.y - 2} empty lines were added to the shell")

@@ -151,7 +151,7 @@ internal sealed class CommandLine(CommandDefinition root)
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
     public CommandValues Resolve(Func<string, string?> environment)
     {
-        var missing = new List<string>();
+        List<Parameter> missing = [], asked = [];
         int next = 0;
         foreach (Parameter argument in Command.Arguments)
         {
@@ -170,7 +170,8 @@ internal sealed class CommandLine(CommandDefinition root)
                 words = parameter.IsMany ? [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)] : [text];
             if (words is null)
             {
-                if (!parameter.HasFallback) missing.Add(parameter.IsNamed ? $"{parameter.Label} <{parameter.ValueName}>" : parameter.Label);
+                if (parameter.Question is not null) asked.Add(parameter);
+                else if (!parameter.HasFallback) missing.Add(parameter);
                 else values.Set(parameter, parameter.Fallback);
                 continue;
             }
@@ -179,7 +180,12 @@ internal sealed class CommandLine(CommandDefinition root)
             values.Set(parameter, parameter.Kind == ParameterKind.Count ? words.Count : parameter.Read(words));
         }
 
-        if (missing.Count > 0) throw new UsageError(missing.Count == 1 ? $"{missing[0]} is missing." : $"These are missing: {string.Join(", ", missing)}");
+        // Ask only when the rest is right, so nobody answers for nothing.
+        bool ask = missing.Count == 0 && asked.Count > 0 && MissingValues.CanAsk();
+        if (!ask) missing.AddRange(asked.Where(p => !p.HasFallback));
+        string[] names = [.. missing.Select(p => p.IsNamed ? $"{p.Label} <{p.ValueName}>" : p.Label)];
+        if (names.Length > 0) throw new UsageError(names.Length == 1 ? $"{names[0]} is missing." : $"These are missing: {string.Join(", ", names)}");
+        foreach (Parameter parameter in asked) values.Set(parameter, ask ? MissingValues.Ask(parameter) : parameter.Fallback);
         foreach (var (ok, message) in Command.Chain.SelectMany(c => c.Needs))
             if (!ok(values)) throw new UsageError(message);
         return values;
