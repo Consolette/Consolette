@@ -251,11 +251,37 @@ FormAnswers user = new Form("New user")
 UI.Ok($"{user.Text("name")} is {user.Number("age")}");
 ```
 
+- Typing filters every list, in the names and in the descriptions; letters may be left out. `.SearchBy(…)` and
+  `.Filter((item, typed) => …)` change what is searched.
 - Esc and Ctrl+C cancel: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)` returns false on Esc.
 - `yes | tool` works: every question reads one line of the pipe.
 - `name=$(tool)` works too: the question is drawn on the terminal, only your own output goes into the pipe.
 - Without a terminal the default is taken. A question without a default gives a clear error.
 - `UI.Prompts` sets the style of all questions and where the keys come from.
+
+### Your own types
+
+Say once how your type is shown and read. Tables, lists, texts, questions and the options of a program then know it.
+
+```csharp
+UI.Values.For<Money>()
+    .Show(m => $"{m.Amount:0.00} {m.Currency}")
+    .Read(Money.Parse)
+    .Wanted("an amount like 12.50 EUR")
+    .Right();
+
+Money price = UI.Ask<Money>("Price");                       // "Please type an amount like 12.50 EUR"
+DayOfWeek day = UI.Ask("Day", DayOfWeek.Friday);            // an enum is a list
+new Table("Item", "Price").Row("Tea", price).Print();       // 12.50 EUR, on the right side
+
+record struct Money(decimal Amount, string Currency)
+{
+    public static Money Parse(string text) =>
+        text.Split(' ') is [var amount, var currency] ? new(decimal.Parse(amount), currency) : throw new FormatException("The currency is missing");
+}
+```
+
+It also changes known types: `UI.Values.For<DateOnly>().Show(d => d.ToString("dd.MM.yyyy"))`.
 
 ### A screen of several parts
 

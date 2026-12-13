@@ -282,7 +282,7 @@ public sealed class Markdown : UiBlock<Markdown>
 
         private List<Row> Table(TextBlock block, int width)
         {
-            var table = new Table().Style(_style.Ascii ? TableStyles.AsciiBox : _style.Table);
+            var table = new Table().Style(_style.Ascii ? TableStyles.Ascii : _style.Table);
             for (int c = 0; c < block.Sides.Length; c++)
             {
                 TextAlignment? side = block.Sides[c];

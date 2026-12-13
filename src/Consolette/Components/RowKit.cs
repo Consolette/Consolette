@@ -184,6 +184,7 @@ internal static class RowKit
     {
         null => "-",
         string text => text,
+        _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => yes ? "yes" : "no",
         DateTime { TimeOfDay.Ticks: 0 } day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
@@ -201,6 +202,7 @@ internal static class RowKit
     {
         null => "–",
         IFormattable number when format is not null => number.ToString(format, CultureInfo.InvariantCulture),
+        _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => yes ? "✓" : "✗",
         double or float => ((IFormattable)value).ToString("0.0", CultureInfo.InvariantCulture),
         decimal exact => exact.ToString("0.##", CultureInfo.InvariantCulture),

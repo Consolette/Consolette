@@ -115,7 +115,7 @@ public static class TableStyles
     public static TableStyle Markdown { get; } = new() { Markdown = true, ColumnLines = true };
 
     /// <summary>ASCII characters only, with lines between the columns.</summary>
-    public static TableStyle AsciiBox { get; } = Square with { Ascii = true };
+    public static TableStyle Ascii { get; } = Square with { Ascii = true };
 
     /// <summary>ASCII characters only, without lines between the columns.</summary>
     public static TableStyle AsciiCompact { get; } = new() { Outer = LineKind.Light, Ascii = true };
@@ -126,6 +126,6 @@ public static class TableStyles
         Airy, Rounded, RoundedZebra, RoundedLines, RoundedAccent, CompactRounded, Filled, Solid, Gradient, Neon,
         Square, Grid, Heavy, HeavyBand, HeavyHead, HeavyEdge, Double, DoubleBand, DoubleHead, DoubleEdge,
         Dashed, Dotted, Minimal, Lines, Book, HeaderBand, Zebra, AccentBar, Borderless, Compact, Spacious,
-        Cards, CardsZebra, Report, ReportRounded, Markdown, AsciiBox, AsciiCompact,
+        Cards, CardsZebra, Report, ReportRounded, Markdown, Ascii, AsciiCompact,
     ];
 }

@@ -27,6 +27,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         // Filled when the list is shown.
         public Row Name = [];
         public string Folded = string.Empty, Plain = string.Empty;
+        public string FoldedDescription = string.Empty;
         public string Description = string.Empty;
         public string? Reason;
         public char Key;
@@ -41,6 +42,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     private Func<T, StyledLine>? _name;
     private Func<T, string?>? _describe, _reason;
     private Func<T, string>? _searchBy;
+    private Func<T, string, bool>? _fits;
     private Func<T, char>? _key;
     private Func<T, IEnumerable<T>>? _children;
     private Func<T, string>[] _groupBy = [];
@@ -173,6 +175,30 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     public TSelf Filter(bool on = true)
     {
         _canFilter = on;
+        return (TSelf)this;
+    }
+
+    /// <summary>Starts with this text in the filter.</summary>
+    public TSelf Filter(string text)
+    {
+        _filter.Set(text ?? string.Empty);
+        return Changed();
+    }
+
+    /// <summary>
+    /// Decides on its own what fits the typed text: <c>.Filter((server, typed) => server.Tags.Contains(typed))</c>. Without it the
+    /// words of the text are searched in the name and in the description, in any order and also with letters left out.
+    /// </summary>
+    public TSelf Filter(Func<T, string, bool> fits)
+    {
+        _fits = fits ?? throw new ArgumentNullException(nameof(fits));
+        return Changed();
+    }
+
+    /// <summary>Searches in another text than the one that is shown: <c>.SearchBy(x => x.Name + " " + x.Country)</c>.</summary>
+    public TSelf SearchBy(Func<T, string> text)
+    {
+        SearchText = text ?? throw new ArgumentNullException(nameof(text));
         return (TSelf)this;
     }
 
@@ -331,12 +357,13 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             }
             else
             {
-                StyledLine line = _name is null ? Answers.Text(node.Value) : _name(node.Value);
+                StyledLine line = _name is not null ? _name(node.Value) : UI.Values.Of(node.Value)?.Look(node.Value!) as StyledLine ?? Answers.Text(node.Value);
                 node.Name = [.. line.Row(theme, theme.TextStyle).Select(s => new TextSegment(RowKit.Clean(s.Text.ReplaceLineEndings(" ")), s.Style))];
                 node.Plain = string.Concat(node.Name.Select(s => s.Text));
                 node.Description = _describe?.Invoke(node.Value)?.ReplaceLineEndings(" ") ?? string.Empty;
                 node.Reason = _reason?.Invoke(node.Value) is { Length: > 0 } reason ? reason : null;
                 node.Folded = Fuzzy.Fold(_searchBy is null ? node.Plain : _searchBy(node.Value));
+                node.FoldedDescription = _searchBy is null && node.Description.Length > 0 ? Fuzzy.Fold(node.Description) : string.Empty;
                 if (_children is not null && !node.IsFilled && above.Add(node.Value))
                 {
                     node.IsFilled = true;
@@ -377,6 +404,16 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         return root;
     }
 
+    /// <summary>How well an item fits the typed words, smaller is better, or -1.</summary>
+    private int Points(Node node, string[] words)
+    {
+        if (_fits is not null) return _fits(node.Value, _filter.Text.Trim()) ? 0 : -1;
+        int points = Fuzzy.Match(node.Folded, words, null);
+        if (points >= 0 || node.FoldedDescription.Length == 0) return points;
+        // The description counts less, and only whole pieces of it: with letters left out nearly every sentence would fit.
+        return words.All(word => node.FoldedDescription.Contains(word, StringComparison.Ordinal) || node.Folded.Contains(word, StringComparison.Ordinal)) ? 1000 : -1;
+    }
+
     /// <summary>Finds the rows that match the filter. The cursor goes to the best one.</summary>
     private void Refresh()
     {
@@ -392,7 +429,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             foreach (Node node in _all)
             {
                 if (node.IsGroup) continue;
-                int points = Fuzzy.Match(node.Folded, words, null);
+                int points = Points(node, words);
                 if (points >= 0) found.Add((node, points));
             }
 
@@ -791,7 +828,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         Row name = closed ? node.Name.OnStyle(theme.MutedStyle)
             : current ? [.. node.Name.Select(s => new TextSegment(s.Text, s.Style == theme.TextStyle ? color.Bold() : s.Style.Bold()))]
             : node.Name;
-        if (_filter.Text.Length == 0 || node.IsGroup || _searchBy is not null) return name;
+        if (_filter.Text.Length == 0 || node.IsGroup || _searchBy is not null || _fits is not null) return name;
         if (node.Hits is null)
         {
             node.Hits = [];

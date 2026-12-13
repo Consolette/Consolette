@@ -217,7 +217,7 @@ public sealed class TableStyleTests
     public void Ascii_preset_uses_ascii_glyphs()
     {
         var buffer = ScreenBuffer.Create(80, 24);
-        BuildTable(TableStyles.AsciiBox).Render(buffer, 0, 0, UiThemes.Aurora);
+        BuildTable(TableStyles.Ascii).Render(buffer, 0, 0, UiThemes.Aurora);
         string text = string.Join('\n', Enumerable.Range(0, 24).Select(r =>
         {
             var line = new char[80];

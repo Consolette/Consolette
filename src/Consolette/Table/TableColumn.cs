@@ -150,6 +150,13 @@ public sealed class TableCell
             return;
         }
 
+        if (content is not null && format is null && UI.Values.Of(content) is { } kind)
+        {
+            if (kind.IsRight) Alignment = TextAlignment.Right;
+            Block = kind.Look(content);
+            if (Block is not null) return;
+        }
+
         IsNumber = content is double or float or decimal or int or long or short or byte or uint or ulong or ushort or sbyte;
         if (content is null) Meaning = Consolette.Tone.Muted;
         Text = RowKit.Clean(RowKit.CellText(content, format));

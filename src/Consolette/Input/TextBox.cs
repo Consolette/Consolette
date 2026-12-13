@@ -84,6 +84,7 @@ internal static class Answers
     /// <summary>Reads a value. Decimal numbers may have a point or a comma.</summary>
     public static bool TryParse<T>(string text, out T answer, out string problem) where T : IParsable<T>
     {
+        if (UI.Values.Find(typeof(T)) is { CanRead: true }) return TryReadKnown(text, out answer, out problem);
         text = text.Trim();
         problem = string.Empty;
         CultureInfo own = CultureInfo.CurrentCulture, all = CultureInfo.InvariantCulture;
@@ -109,11 +110,73 @@ internal static class Answers
         }
     }
 
+    /// <summary>Reads a type that <c>UI.Values</c> or the command line knows. An empty problem means: no words for it.</summary>
+    public static bool TryReadKnown<T>(string text, out T answer, out string problem)
+    {
+        answer = default!;
+        problem = string.Empty;
+        if (UI.Values.Find(typeof(T)) is { CanRead: true } kind)
+        {
+            if (!kind.TryRead(text, out object? own, out problem)) return Wrong(kind, ref problem);
+            answer = (T)own!;
+            return true;
+        }
+
+        if (!ValueText.Knows(typeof(T)))
+            throw new InvalidOperationException($"Nobody said how a text becomes a {typeof(T).Name}. Use UI.Values.For<{typeof(T).Name}>().Read(text => …), or .Read(…) on the question.");
+        if (!ValueText.TryRead(typeof(T), text, out object? value))
+        {
+            problem = $"Please type {ValueText.Expected(typeof(T))}";
+            return false;
+        }
+
+        answer = (T)value!;
+        return true;
+
+        // The words of the program are better than those of an exception.
+        static bool Wrong(ValueKind kind, ref string problem)
+        {
+            if (kind.Expected is { } expected) problem = $"Please type {expected}";
+            return false;
+        }
+    }
+
+    /// <summary>All values of a type when they are known: of an enum, or of a type with <c>UI.Values.For&lt;T&gt;().OneOf(…)</c>.</summary>
+    public static T[]? AllOf<T>()
+    {
+        if (UI.Values.Find(typeof(T)) is { HasChoices: true } kind) return [.. kind.Choices().Cast<T>()];
+        Type type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+        return type.IsEnum ? [.. Enum.GetNames(type).Select(name => (T)Enum.Parse(type, name)).Distinct()] : null;
+    }
+
+    /// <summary><c>ExtraLarge</c> → <c>Extra large</c>.</summary>
+    public static string Words(string name)
+    {
+        string text = ValueText.Kebab(name).Replace('-', ' ');
+        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    /// <summary>Reads with a function of the program.</summary>
+    public static bool TryReadWith<T>(Func<string, T> read, string text, out T answer, out string problem)
+    {
+        try
+        {
+            (answer, problem) = (read(text), string.Empty);
+            return true;
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException or OverflowException or KeyNotFoundException)
+        {
+            (answer, problem) = (default!, e.Message);
+            return false;
+        }
+    }
+
     /// <summary>The value as people write it, so that it can be read again.</summary>
     public static string Text(object? value) => value switch
     {
         null => string.Empty,
         string text => text,
+        _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => yes ? "yes" : "no",
         DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTime time => time.ToString(time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
@@ -124,7 +187,8 @@ internal static class Answers
 
     /// <summary>What the user should type for this type.</summary>
     public static string Wanted(Type type) =>
-        IsWhole(type) ? "Please type a whole number"
+        UI.Values.Find(type)?.Expected is { } own ? $"Please type {own}"
+        : IsWhole(type) ? "Please type a whole number"
         : IsDecimal(type) ? "Please type a number"
         : type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) ? "Please type a date like 2026-12-28"
         : type == typeof(TimeOnly) ? "Please type a time like 14:30"

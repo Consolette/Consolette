@@ -32,13 +32,6 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
         return this;
     }
 
-    /// <summary>Searches in another text than the one that is shown: <c>.SearchBy(x => x.Name + " " + x.Country)</c>.</summary>
-    public SearchBox<T> SearchBy(Func<T, string> text)
-    {
-        SearchText = text ?? throw new ArgumentNullException(nameof(text));
-        return this;
-    }
-
     /// <summary>Gets the items for every search text from the program, for example from a database.</summary>
     public SearchBox<T> Source(Func<string, IEnumerable<T>> items)
     {

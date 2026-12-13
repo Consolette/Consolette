@@ -27,6 +27,7 @@ internal static class ValueText
     /// <summary>What a wrong value should have been.</summary>
     public static string Expected(Type type)
     {
+        if (UI.Values.Find(type)?.Expected is { } own) return own;
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(int) || type == typeof(long) || type == typeof(short)) return "a whole number";
         if (type == typeof(byte)) return "a whole number from 0 to 255";
@@ -48,6 +49,7 @@ internal static class ValueText
     /// <summary>The names of an enum as they are written on a command line: <c>DarkBlue</c> is <c>dark-blue</c>.</summary>
     public static string[]? Choices(Type type)
     {
+        if (UI.Values.Find(type) is { HasChoices: true } own) return [.. own.Choices().Select(Answers.Text)];
         type = Nullable.GetUnderlyingType(type) ?? type;
         return type.IsEnum ? [.. Enum.GetNames(type).Select(Kebab)] : null;
     }
@@ -55,6 +57,7 @@ internal static class ValueText
     /// <summary>True for the types that <see cref="TryRead"/> knows.</summary>
     public static bool Knows(Type type)
     {
+        if (UI.Values.Find(type) is { CanRead: true }) return true;
         type = Nullable.GetUnderlyingType(type) ?? type;
         return type == typeof(string) || type.IsEnum || NameOf(type) != "text";
     }
@@ -62,6 +65,7 @@ internal static class ValueText
     /// <summary>Reads one word.</summary>
     public static bool TryRead(Type type, string text, out object? value)
     {
+        if (UI.Values.Find(type) is { CanRead: true } own) return own.TryRead(text, out value, out _);
         type = Nullable.GetUnderlyingType(type) ?? type;
         CultureInfo plain = CultureInfo.InvariantCulture;
         string trimmed = text.Trim();
@@ -100,6 +104,7 @@ internal static class ValueText
     {
         null => string.Empty,
         string text => text,
+        _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => yes ? "yes" : "no",
         DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTime date => date.ToString(date.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),

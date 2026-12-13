@@ -10,6 +10,12 @@ public static partial class UI
     public static PromptSettings Prompts { get; } = new();
 
     /// <summary>
+    /// How values of your own types are shown and read, everywhere: <c>UI.Values.For&lt;Money&gt;().Show(m => …).Read(text => …)</c>.
+    /// It also changes known types: <c>UI.Values.For&lt;DateOnly&gt;().Show(d => d.ToString("dd.MM.yyyy"))</c>.
+    /// </summary>
+    public static ValueKinds Values { get; } = new();
+
+    /// <summary>
     /// Asks for a text and returns it: <c>string name = UI.Ask("Name");</c>. Without a default the answer can be empty.
     /// Esc and Ctrl+C throw <see cref="OperationCanceledException"/>. Throws <see cref="InvalidOperationException"/>
     /// when nobody can answer: the input is a pipe without more lines and there is no default.
@@ -40,6 +46,50 @@ public static partial class UI
     /// <summary>Asks for a value without blocking the thread. Enter takes the default.</summary>
     public static Task<T> AskAsync<T>(string question, T defaultValue, Func<T, string?>? validate = null, CancellationToken cancellationToken = default)
         where T : IParsable<T> => Checked(new TextBox<T>(question).Default(defaultValue), validate).AskAsync(cancellationToken);
+
+    /// <summary>
+    /// Asks for a value of your own type. An enum, or a type with <c>UI.Values.For&lt;T&gt;().OneOf(…)</c>, becomes a list; any
+    /// other type is read with <paramref name="read"/> or with <c>UI.Values.For&lt;T&gt;().Read(…)</c>.
+    /// </summary>
+    [OverloadResolutionPriority(-1)] // types that can read themselves use the methods above
+    public static T Ask<T>(string question, Func<string, T>? read = null, Func<T, string>? show = null) =>
+        read is null && List<T>(question, show) is { } list ? list.Ask() : Own(question, read, show).Ask();
+
+    /// <summary>Asks for a value of your own type. Enter takes the default.</summary>
+    [OverloadResolutionPriority(-1)]
+    public static T Ask<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null) =>
+        read is null && List(question, show, defaultValue) is { } list ? list.Ask() : Own(question, read, show).Default(defaultValue).Ask();
+
+    /// <summary>Asks for a value of your own type without blocking the thread.</summary>
+    [OverloadResolutionPriority(-1)]
+    public static Task<T> AskAsync<T>(string question, Func<string, T>? read = null, Func<T, string>? show = null, CancellationToken cancellationToken = default) =>
+        read is null && List<T>(question, show) is { } list ? list.AskAsync(cancellationToken) : Own(question, read, show).AskAsync(cancellationToken);
+
+    /// <summary>Asks for a value of your own type without blocking the thread. Enter takes the default.</summary>
+    [OverloadResolutionPriority(-1)]
+    public static Task<T> AskAsync<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null,
+        CancellationToken cancellationToken = default) =>
+        read is null && List(question, show, defaultValue) is { } list
+            ? list.AskAsync(cancellationToken)
+            : Own(question, read, show).Default(defaultValue).AskAsync(cancellationToken);
+
+    /// <summary>A list, when all values of the type are known.</summary>
+    private static Select<T>? List<T>(string question, Func<T, string>? show, T? start = default)
+    {
+        if (Answers.AllOf<T>() is not { Length: > 0 } all) return null;
+        Select<T> list = new Select<T>(question).Items(all);
+        if (show is not null) list.Show(show);
+        else if (typeof(T).IsEnum && Values.Find(typeof(T)) is null) list.Show(value => Answers.Words(value!.ToString()!));
+        return list.Selected(Math.Max(0, Array.IndexOf(all, start)));
+    }
+
+    private static ValueBox<T> Own<T>(string question, Func<string, T>? read, Func<T, string>? show)
+    {
+        var box = new ValueBox<T>(question);
+        if (read is not null) box.Read(read);
+        if (show is not null) box.Show(show);
+        return box;
+    }
 
     /// <summary>Asks for a password. It is never shown.</summary>
     public static string AskPassword(string question = "Password", Func<string, string?>? validate = null) =>
