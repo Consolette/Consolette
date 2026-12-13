@@ -54,11 +54,15 @@ public static partial class UI
     /// <summary>
     /// Writes a line with tags: <c>UI.Say($"&lt;success&gt;{count}&lt;/&gt; files copied")</c>. Tags are colors, tones
     /// (accent, success, warning, error, info, muted), b, i, u, s, dim, gradient and link=address; <c>&lt;/&gt;</c> ends the last one.
-    /// The values in it are never read as tags, so a file name with "&lt;" is safe.
+    /// The values in it are never read as tags, so a file name with "&lt;" is safe. Only a text with nothing but <c>const</c>
+    /// values is read as a whole. Numbers get at most two decimals, <c>{x:0.000}</c> shows more.
     /// </summary>
     public static void Say(MarkupText text) => Print(Markup(text));
 
-    /// <summary>Writes a line with tags. Use <c>$"..."</c> for texts with values.</summary>
+    /// <summary>
+    /// Writes a line with tags. Use <c>$"..."</c> for texts with values. A backslash before "&lt;" keeps a tag as text,
+    /// and before ":" the name of an emoji: <c>UI.Say(@"\&lt;b&gt; makes a text bold")</c>.
+    /// </summary>
     public static void Say(string text) => Print(Markup(text));
 
     /// <summary>A text with tags, for every place that takes a text or a component.</summary>

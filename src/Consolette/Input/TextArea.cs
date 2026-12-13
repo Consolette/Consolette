@@ -1,0 +1,261 @@
+using System.Globalization;
+
+namespace Consolette;
+
+/// <summary>
+/// Asks for a text with several lines: <c>new TextArea("Release notes").MaxLength(500).Ask()</c>. Enter starts a new line and
+/// Ctrl+D ends the text. The keys of a shell work, long lines wrap between words, and a long text scrolls. With Ctrl+O
+/// or F4 the user can write in the own editor. The short way is <c>UI.AskText("Release notes")</c>.
+/// </summary>
+public sealed class TextArea : TextPrompt<TextArea, string>
+{
+    /// <summary>Lines longer than this are hard to read, also in a wide window.</summary>
+    private const int WidestLine = 80, WidthOfAPicture = 40;
+
+    private string _note = string.Empty;
+    private string? _required, _editor;
+    private bool _numbers, _wantsEditor, _asksBack;
+    private int _top, _page = 5, _goal = -1;
+    private WrappedText _wrapped = new(string.Empty, WidthOfAPicture);
+
+    /// <summary>Creates the question.</summary>
+    public TextArea(StyledLine? label = null, IInputReader? reader = null) : base(label, reader) => Editor.Lines = true;
+
+    /// <summary>Creates a text field that reads from <paramref name="reader"/>.</summary>
+    public TextArea(IInputReader reader) : this(null, reader)
+    {
+    }
+
+    /// <summary>The user has to type something.</summary>
+    public TextArea Required(string message = "Please type something")
+    {
+        _required = message;
+        return this;
+    }
+
+    /// <summary>Shows the number of every line at the left side.</summary>
+    public TextArea LineNumbers(bool show = true)
+    {
+        _numbers = show;
+        return this;
+    }
+
+    /// <summary>
+    /// The program for Ctrl+O and F4, for example <c>"code --wait"</c>. Without this the variables VISUAL and EDITOR say which one it is.
+    /// An empty text turns it off.
+    /// </summary>
+    public TextArea EditIn(string command)
+    {
+        _editor = command?.Trim() ?? string.Empty;
+        return this;
+    }
+
+    // ------------------------------------------------------------------ keys
+
+    private string EditorCommand => _editor ?? ExternalEditor.Command;
+
+    // Ctrl+J and a new line that is pasted without marks arrive as Ctrl+Enter on Linux and macOS. They must not end the text.
+    private protected override bool Ends(ConsoleKeyInfo key) =>
+        (key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control)
+        || (key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Alt | ConsoleModifiers.Control)) != 0 && (key.KeyChar != '\n' || OperatingSystem.IsWindows()));
+
+    private protected override string? EnterDoes => "new line";
+
+    private protected override bool TakesLines => true;
+
+    private protected override bool Use(ConsoleKeyInfo key)
+    {
+        (_note, _asksBack) = (string.Empty, false);
+        bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
+        int step = key.Key switch
+        {
+            ConsoleKey.UpArrow => -1,
+            ConsoleKey.DownArrow => 1,
+            ConsoleKey.P when control => -1,
+            ConsoleKey.N when control => 1,
+            ConsoleKey.PageUp => 1 - _page,
+            ConsoleKey.PageDown => _page - 1,
+            _ => 0,
+        };
+        if (step != 0) return MoveRows(step);
+        _goal = -1;
+        switch (key.Key)
+        {
+            case ConsoleKey.F4:
+            case ConsoleKey.O when control:
+                return _wantsEditor = EditorCommand.Length > 0;
+            case ConsoleKey.Home when control: return MoveTo(0);
+            case ConsoleKey.End when control: return MoveTo(Text.Length);
+            case ConsoleKey.Enter: return Editor.Insert('\n');
+            // In a form Tab goes to the next field.
+            case ConsoleKey.Tab: return !InForm && key.Modifiers == 0 && Editor.Insert('\t');
+            case ConsoleKey.None when key.KeyChar is '\n' or '\t': return Editor.Insert(key.KeyChar);
+            default: return Editor.Press(key);
+        }
+    }
+
+    private bool MoveTo(int place)
+    {
+        bool moves = CursorPosition != place;
+        Editor.MoveTo(place);
+        return moves;
+    }
+
+    /// <summary>Up and down go through the visible rows and come back to the same column after a short one.</summary>
+    private bool MoveRows(int by)
+    {
+        WrappedText rows = Wrapped(_wrapped.Width);
+        (int row, int column) = rows.Find(CursorPosition);
+        if (_goal < 0) _goal = column;
+        int to = Math.Clamp(row + by, 0, rows.Rows.Count - 1);
+        // In a form the arrows leave the text at its first and last row. Alone they go to the start or the end of it.
+        if (to == row) return !InForm && MoveTo(by < 0 ? 0 : Text.Length);
+        return MoveTo(rows.Place(to, _goal));
+    }
+
+    private WrappedText Wrapped(int width)
+    {
+        if (!_wrapped.IsOf(Text, width)) _wrapped = new WrappedText(Text, width);
+        return _wrapped;
+    }
+
+    /// <summary>Esc after a long text is often a mistake, so it is asked once.</summary>
+    private protected override bool HoldsOn()
+    {
+        if (_asksBack || InForm || Text.Length == 0 || Text == Given.Start) return false;
+        (_asksBack, _note) = (true, "Esc again throws the text away");
+        return true;
+    }
+
+    private protected override Action? TakeOutside()
+    {
+        if (!_wantsEditor) return null;
+        _wantsEditor = false;
+        return () =>
+        {
+            string text = Text;
+            if (ExternalEditor.Edit(EditorCommand, ref text) is { } problem) _note = problem;
+            else if (text != Text) Editor.Set(text);
+        };
+    }
+
+    // ------------------------------------------------------------------ the answer
+
+    private protected override bool TryRead(out string answer, out string problem)
+    {
+        answer = Text.Length == 0 && HasDefault ? DefaultValue : Text;
+        int over = answer.Length - Editor.MaxLength;
+        problem = _required is not null && string.IsNullOrWhiteSpace(answer) ? _required
+            : over > 0 ? string.Create(CultureInfo.InvariantCulture, $"The text is {over} {(over == 1 ? "character" : "characters")} too long") : string.Empty;
+        return problem.Length == 0;
+    }
+
+    private protected override string Clean(string text) => ExternalEditor.Clean(text);
+
+    private protected override string Hint => string.Empty;
+
+    private protected override Row Describe(string answer, UiTheme theme)
+    {
+        if (string.IsNullOrWhiteSpace(answer)) return RowKit.Of("(empty)", theme.MutedStyle);
+        string[] lines = answer.ReplaceLineEndings("\n").Split('\n');
+        string first = RowKit.Clean(Array.Find(lines, line => !string.IsNullOrWhiteSpace(line))!.Replace('\t', ' ').Trim());
+        if (lines.Length == 1) return RowKit.Of(first, theme.AccentStyle.WithBold(false));
+        // The number of lines stays visible: the first line is made shorter for it.
+        string more = string.Create(CultureInfo.InvariantCulture, $" … {lines.Length} lines");
+        int room = (Room > 0 ? Room : UI.Output.Width) - CharacterWidth.Width(LabelText) - 4 - more.Length;
+        return RowKit.Of(RowKit.Shorten(first, Math.Max(12, room)).TrimEnd('…'), theme.AccentStyle.WithBold(false)).Put(more, theme.MutedStyle);
+    }
+
+    private protected override void Clear()
+    {
+        base.Clear();
+        (_top, _goal, _note, _asksBack, _wantsEditor) = (0, -1, string.Empty, false, false);
+    }
+
+    // ------------------------------------------------------------------ the picture
+
+    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, typed: true, body: (room, rows) => Area(theme, active, room, rows), keys: room =>
+    {
+        // The key that ends the text is the one that nobody can guess, so it stays also in a very narrow window.
+        if (room < 11) return RowKit.Of("Ctrl+D", theme.TextStyle);
+        (string, string)[] keys = [("Ctrl+D", "done"), ("Enter", "new line"), ("Esc", "cancel")];
+        // The editor of this computer is not in a picture: that looks the same everywhere.
+        if (_editor is { Length: > 0 } || (IsAsked && EditorCommand.Length > 0)) keys = [.. keys, ("Ctrl+O", "editor")];
+        return PromptLook.Keys(room, string.Empty, theme, keys);
+    });
+
+    /// <summary>The sign before the first row and the one before all others.</summary>
+    private (string First, string Other) Edge(PromptStyle look, int room) =>
+        IsBare || InForm || room < 8 || look.Frame is not null || look.Side is not null ? (string.Empty, string.Empty)
+        : look.Pointer is { } pointer ? (pointer, RowKit.Space(CharacterWidth.Width(pointer)))
+        : look.Filled || look.Line is not null ? (" ", " ")
+        : ("│ ", "│ ");
+
+    private List<Row> Area(UiTheme theme, bool active, int room, int left)
+    {
+        PromptStyle look = Look;
+        UiStyle color = look.Tone.Style(theme).WithBold(false);
+        (string first, string other) = Edge(look, room);
+        bool line = look.Line is not null && first.Length > 0 && left > 2, counts = Editor.MaxLength < int.MaxValue && (left > 3 || InForm), says = _note.Length > 0;
+        int numbers = _numbers && room >= 16 ? Math.Max(2, Wrapped(_wrapped.Width).Lines.ToString(CultureInfo.InvariantCulture).Length) + 2 : 0;
+
+        // One column more than the text is for the cursor, two are for the bar at the side.
+        int most = Math.Max(1, Math.Min(room - first.Length - numbers, WidestLine)), width = Math.Max(1, most - 1);
+        int others = (line ? 1 : 0) + (counts ? 1 : 0) + (says ? 1 : 0);
+        int high = Math.Max(1, left == int.MaxValue ? int.MaxValue : left - others);
+        int page = InForm ? high : left == int.MaxValue ? 10 : Math.Min(high, Math.Max(10, left / 2));
+        WrappedText text = Wrapped(width);
+        bool scrolls = text.Rows.Count > page;
+        if (scrolls) text = Wrapped(width = Math.Max(1, width - 2));
+        _page = Math.Max(2, page);
+
+        int count = Math.Min(page, text.Rows.Count), at = text.Find(CursorPosition).Row;
+        _top = active ? Math.Clamp(_top, Math.Max(0, at - count + 1), at) : 0;
+        _top = Math.Clamp(_top, 0, text.Rows.Count - count);
+        var rows = new List<Row>();
+        if (Text.Length == 0)
+        {
+            rows.AddRange(Example(theme, active, width).Take(page));
+        }
+        else
+        {
+            for (int i = _top; i < _top + count; i++)
+            {
+                Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, theme.TextStyle.WithReverse(true));
+                if (numbers > 0)
+                {
+                    string number = text.Rows[i].Line is > 0 and var n ? n.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                    row = RowKit.Of(number.PadLeft(numbers - 2) + "  ", active && i == at ? color : theme.MutedStyle).Put(row);
+                }
+
+                rows.Add(row);
+            }
+        }
+
+        // An empty text already looks like a place for more than one line. A picture is as wide as its text needs.
+        while (rows.Count < Math.Min(3, page)) rows.Add([]);
+        int wide = IsAsked ? most + numbers : Math.Min(most + numbers, Math.Max(WidthOfAPicture, RowKit.Widest(rows) + (scrolls ? 2 : 0)));
+        if (scrolls) ScrollBar.Add(rows, theme, wide - 1, _top, count, text.Rows.Count);
+        rows[0].Pad(wide);
+        if (counts) rows.Add(Counter(theme, wide));
+        rows = [.. rows.Select((row, i) => RowKit.Of(i == 0 ? first : other, look.Pointer is null && !line ? theme.BorderStyle : color).Put(row))];
+        if (line) rows.Add(RowKit.Of(RowKit.Repeat(look.Line!.Value, Math.Min(room, wide + 1)), color));
+        if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + _note, Math.Max(1, room - first.Length)), theme.WarningStyle.WithBold(false)));
+        return rows;
+    }
+
+    /// <summary>The placeholder, or the text that is taken when nothing is typed.</summary>
+    private List<Row> Example(UiTheme theme, bool active, int width)
+    {
+        string text = Given.Example.Length > 0 ? Given.Example : HasDefault ? DefaultValue.ReplaceLineEndings("\n") : string.Empty;
+        var rows = new WrappedText(text, width);
+        return [.. rows.Rows.Select((_, i) => rows.Show(i, active ? 0 : -1, theme.MutedStyle, theme.TextStyle.WithReverse(true)))];
+    }
+
+    private Row Counter(UiTheme theme, int width)
+    {
+        int now = Text.Length, most = Editor.MaxLength;
+        UiStyle color = now >= most ? theme.ErrorStyle : now >= most * 0.9 ? theme.WarningStyle : theme.MutedStyle;
+        return RowKit.Of(string.Create(CultureInfo.InvariantCulture, $"{now} / {most}"), color.WithBold(false)).Aligned(width, TextAlignment.Right);
+    }
+}

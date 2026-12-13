@@ -131,6 +131,12 @@ public sealed class Form : Prompt<Form, FormAnswers>
 
     // ------------------------------------------------------------------ keys
 
+    private protected override bool Ends(ConsoleKeyInfo key) => FocusedField is { } field ? field.Inner.Ends(key) : base.Ends(key);
+
+    private protected override bool TakesLines => Fields.Any(one => one.Inner.TakesLines);
+
+    private protected override Action? TakeOutside() => FocusedField?.Inner.TakeOutside();
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (Stops == 0) return false;
@@ -255,7 +261,7 @@ public sealed class Form : Prompt<Form, FormAnswers>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        string enter = OnButton ? "send" : "next field";
+        string enter = OnButton ? "send" : FocusedField?.Inner.EnterDoes ?? "next field";
         return With(theme, body: (room, rows) => Body(theme, active, room, rows),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", enter), ("Esc", "cancel"), ("Shift+Tab", "back")));
     }
@@ -316,6 +322,17 @@ public sealed class Form : Prompt<Form, FormAnswers>
         else rows.AddRange(TextLayout.Wrap(label.Skip(1), Math.Max(1, room - 2)).Select((row, i) => RowKit.Of(i == 0 && here ? "▸ " : "  ", color.Bold()).Put(row)));
 
         Row value;
+        if (parts.IsTyped && parts.Body is { } text)
+        {
+            // A text with several lines: all of it while the user types, else its first line.
+            int wide = inner + 1;
+            List<Row> area = here ? text(Math.Max(1, wide - 2), most) : [question.Summary(theme).Cut(Math.Max(1, wide - 2))];
+            area = [.. area.Select(row => wide > 6 ? RowKit.Of(" ", default).Put(row).Pad(here ? RowKit.Widest(area) + 2 : Math.Min(wide, 40)).On(theme.Surface) : RowKit.Of(" ", default).Put(row))];
+            if (!beside) rows.AddRange(area.Select(row => RowKit.Of("  ", default).Put(row)));
+            else rows.AddRange(area.Select((row, i) => (i == 0 ? label : RowKit.Of(RowKit.Space(column), default)).Put(row)));
+            return [.. rows, .. Notes()];
+        }
+
         if (parts.Field is { } field && parts.Body is null)
         {
             // Everything in this column starts below the first letter of the typed text.
@@ -335,16 +352,19 @@ public sealed class Form : Prompt<Form, FormAnswers>
             rows.AddRange(body(inner, most).Select(row => new Row(indent).Put(row)));
         }
 
-        if (parts.Problem.Length > 0)
-        {
-            rows.AddRange(RowKit.Wrap(parts.Problem, theme.ErrorStyle.WithBold(false), Math.Max(1, inner - 2)).Select((row, i) => new Row(indent).Put(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row)));
-        }
-        else if (here && parts.Help.Count > 0)
-        {
-            rows.AddRange(TextLayout.Wrap(parts.Help, inner).Select(row => new Row(indent).Put(row)));
-        }
+        return [.. rows, .. Notes()];
 
-        return rows;
+        // What is wrong, or the help of the field with the cursor.
+        IEnumerable<Row> Notes()
+        {
+            Row left = RowKit.Of(RowKit.Space(column + 1), default);
+            if (parts.Problem.Length > 0)
+            {
+                return RowKit.Wrap(parts.Problem, theme.ErrorStyle.WithBold(false), Math.Max(1, inner - 2)).Select((row, i) => new Row(left).Put(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row));
+            }
+
+            return here && parts.Help.Count > 0 ? TextLayout.Wrap(parts.Help, inner).Select(row => new Row(left).Put(row)) : [];
+        }
     }
 
     /// <summary>

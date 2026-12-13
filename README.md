@@ -225,6 +225,8 @@ bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
 string region = UI.Select("Region", ["London", "Durham", "Leeds"]);
 IReadOnlyList<string> extras = UI.SelectMany("Extras", ["Tests", "Docs", "Samples"]);
 string city = UI.Search("City", ["London", "Durham", "Leeds", "Bolton", "Bury"]);
+string notes = UI.AskText("Release notes");             // several lines, Ctrl+D is the end
+string picture = UI.PickFile("Which picture?", "*.png"); // also UI.PickFiles and UI.PickFolder
 ```
 
 With `new` you build a question step by step. `Ask()` asks it, `Print()` only draws it, and it fits into every

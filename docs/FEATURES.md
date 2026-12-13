@@ -1,0 +1,272 @@
+# What Consolette can do
+
+Every line of code in this list was compiled and run. **State** says how complete it is: *yes*, *partly* or *no*, with the reason.
+
+The lines use these names. Everything else in them is the library.
+
+```csharp
+using Consolette;
+
+var servers = new[]
+{
+    new { Name = "api-1", Zone = "London", Cpu = 41.5, Since = new DateOnly(2026, 12, 3) },
+    new { Name = "db-1", Zone = "Leeds", Cpu = 93.2, Since = new DateOnly(2026, 12, 14) },
+};
+string[] names = ["London", "Leeds", "Durham"];
+var error = new InvalidOperationException("The disk is full", new IOException("0 bytes left"));
+string json = """{"id":7,"tags":["new","paid"]}""";
+```
+
+## Text and colors
+
+| What | How | State |
+|---|---|---|
+| Tags for colors and effects | `UI.Say("<b>Ready</> in <success>23 ms</>")` | yes |
+| Values inside a text are never read as tags | `UI.Say($"Copied <b>{names[0]}</>")` | partly: a `const` text is still read as tags |
+| Numbers inside a text | `UI.Say($"{servers[0].Cpu} percent")` | partly: at most two decimals, so `0.001` becomes `0`; `{x:0.000}` shows more |
+| Numbers and dates the way the user writes them | `UI.Say($"Since {servers[0].Since:dd.MM.yyyy}")` | no: always 1,234.5 and 2026-12-31, and the money format `C2` shows ¤ |
+| A text exactly as it is | `UI.Write("<b> stays as it is")` | yes |
+| A sign that would be a tag | `UI.Say(@"\<b> makes a text bold")` | yes |
+| Emoji by name | `UI.Say(":rocket: Started")` | yes, 511 names; `UI.Emoji = false` switches it off |
+| Links to click | `UI.Say("<link=https://example.com>Manual</>")` | partly: a pipe or a file gets only the word, not the address |
+| Bold, dim, italic, underline, strike, reverse | `UI.Write("old", UiStyle.Plain.Strike().Dim())` | yes |
+| Double or wavy underline | – | no |
+| Any color, also as background | `UI.Say("<#ff8800>hot</> <white on red> stop </>")` | yes, it takes the nearest color that the terminal has; with only 16 colors that is often gray |
+| Color that flows from one to another | `UI.Say("<gradient=ocean>From sky to sea</>")` | yes |
+| A line built step by step | `UI.Line("Took ").Success("23 ms").Muted(" cached").Print()` | yes |
+| Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
+| One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").NoWrap().Print()` | yes |
+| Text in the middle or on the right | `UI.Line("Welcome").Centered().Print()` | partly: a text of several rows moves as one block |
+| 33 color themes | `UI.Theme = UiThemes.Nord` | yes |
+| Your own theme from one color | `UI.Theme = UiTheme.From(UiColor.Teal)` | yes |
+| A theme with other colors | `UI.Theme = UiThemes.Nord with { Accent = UiColor.Orange }` | yes |
+| A theme for one part | `using (ThemeManager.Use(UiThemes.Paper)) UI.Heading("Report")` | yes |
+| Your own tag names | – | no |
+
+## Messages and small parts
+
+| What | How | State |
+|---|---|---|
+| Good, bad and careful | `UI.Ok("Build finished"); UI.Warn("Two warnings"); UI.Error("No connection")` | partly: these texts take no tags, and there is no `UI.Info` |
+| Heading and line | `UI.Heading("Release 2.0"); UI.Rule("Changes")` | yes |
+| A box with a hint | `Callout.Tip("Press Tab to complete a word").Print()` | yes |
+| Labels | `new Badge("build", "passed", Tone.Success).Add("beta").Print()` | yes |
+| Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | partly: a value is a text or a number, another component shows only its type name |
+| All values of one object | `KeyValueList.From(servers[0]).Print()` | yes |
+| One important number | `new StatCard("Users", 1234).Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
+| Quote | `new Quote("Simple is hard.", "Ann").Print()` | yes |
+| What happened when | `new Timeline().Add("08:00", "Start").Add("09:30", "Deploy", Tone.Success).Print()` | yes |
+| Where you are in a process | `new Steps("Cart", "Address", "Payment").Current("Address").Print()` | yes |
+| Tabs | `new TabBar().Add("Sales", "12 orders").Add("Stock", "3 items").Print()` | yes |
+| The keys of a program | `new KeyHelp(("↑↓", "move"), ("Enter", "open"), ("q", "quit")).Print()` | partly: you write the list, it is not made from the keys that your code reads |
+| Calendar with marked days | `new Calendar(2026, 12).Mark(24, Tone.Success, "Holiday").Print()` | yes, also several months, week numbers, ranges, other languages |
+| Days from a list | `Calendar.From(servers, s => s.Since, s => s.Name).Style(CalendarStyles.Planner).Print()` | yes |
+| List with points or numbers | `UI.Markdown("- London\n- Leeds\n  - Old town")` | partly: only as Markdown, there is no component for a list |
+
+## Tables
+
+| What | How | State |
+|---|---|---|
+| A list as a table | `UI.Table(servers)` | partly: works for objects; a list of texts shows their length, a list of numbers or tuples shows nothing |
+| Rows by hand | `new Table("Name", "CPU").Row("api-1", 41.5).Row("db-1", null).Print()` | partly: more values than headers are left out without a message |
+| Own columns | `Table.From(servers).Column("Server", s => s.Name).Column("CPU", s => s.Cpu, c => c.Format("0.0")).Print()` | yes; `Format` works only with `Table.From` |
+| 38 looks | `Table.From(servers).Style(TableStyles.Rounded).Print()` | yes, also your own with `TableStyles.Rounded with { Zebra = true }` |
+| Colors for a cell or a row | `Table.From(servers).RowTone(s => s.Cpu > 90, Tone.Error).Print()` | yes |
+| Sort and filter | `Table.From(servers).Where(s => s.Cpu > 10).SortByDescending(s => s.Cpu).Print()` | yes |
+| Groups | `Table.From(servers).GroupBy(s => s.Zone).Print()` | yes |
+| Sums | `Table.From(servers).Totals().Print()` | partly: every number column is added, also an ID; take one out with `c => c.NoTotal()` |
+| Row numbers, only the first rows | `Table.From(servers).Numbered().MaxRows(1).Print()` | yes |
+| Everything in a cell | `new Table("Zone", "Load").Row("Leeds", new ProgressBar("", 40)).Print()` | yes, also tables, charts and pictures |
+| One cell over several columns | `new Table("A", "B", "C").Row(new TableCell("Total").Span(2).Right(), 12).Print()` | yes |
+| One cell over several rows | – | no |
+| Headings between rows, lines, a last row | `new Table("Item", "Price").Section("Fruit").Row("Apple", 3).Line().Footer("Sum", 3).Print()` | yes |
+| Width, share of the width, alignment | `new Table().Column("A", c => c.Width(8)).Column("B", c => c.Share(2).Center()).Row(1, 2).Expand().Print()` | yes |
+| Title and note | `new Table("Name", "CPU").Row("api-1", 41.5).Title("Servers").Caption("today").Print()` | partly: a title that is wider than the table is cut or left out |
+| Narrow windows | `Console.WriteLine(Table.From(servers).ToText(20))` | yes, long texts wrap, then every row becomes a small list |
+| CSV and JSON | `Table.FromCsv("name;cpu\napi-1;41.5").Print()` | yes, `Table.FromJson` too |
+| Change it while it is shown | `UI.Live(new Table("Job", "State").Row("Build", "wait"), () => { })` | yes, with `Set`, `Row`, `Remove` and `Clear` |
+| Markdown | `Table.From(servers).Style(TableStyles.Markdown).Print()` | partly: the sign for a column inside a cell is not escaped |
+
+## Charts
+
+| What | How | State |
+|---|---|---|
+| Bars | `BarChart.From(servers, s => s.Name, s => s.Cpu).Unit("%").Print()` | partly: when all values are 0 the bars and their names are missing |
+| Several values for each bar | `new BarChart().Series("2025", "2026").Add("Leeds", 3, 5).Stacked().Print()` | yes, without `Stacked` they stand below each other |
+| Negative values, sorted, only the largest | `new BarChart().Add("May", -4).Add("June", 9).Sorted().Top(5).Print()` | yes |
+| Upright bars | `ColumnChart.From(servers, s => s.Name, s => s.Cpu).Print()` | yes |
+| Parts of a whole | `new ShareChart().Add("Used", 72).Add("Free", 28).Print()` | partly: a value cannot be changed later |
+| Lines with axes | `new LineChart().Add("CPU", 12, 35, 71, 60).Limit(80, "limit").Print()` | yes, also over time and as an area |
+| Points | `new ScatterChart().Add("Tests", (1, 2), (3, 5), (6, 4)).Trend().Print()` | yes |
+| Colored grid | `Heatmap.From(new double[,] { { 1, 5 }, { 7, 2 } }).Rows("Mon", "Tue").Print()` | yes |
+| A whole year | `Heatmap.Year(2026, day => day.Day).Print()` | yes |
+| One value with a limit | `new Gauge("Disk", 72).Style(GaugeStyles.Arc).Print()` | yes |
+| A chart in one row | `new Sparkline(3, 5, 4, 8, 6).Label("Load").Print()` | yes |
+| Pie, histogram, log axis, second axis | – | no |
+
+## Layout
+
+| What | How | State |
+|---|---|---|
+| Frame | `new Pane("12 deploys", "0 errors").Title("Today").Footer("live").Print()` | yes, 20 looks |
+| Side by side | `new Columns(new Pane("left"), new Pane("right")).Print()` | yes, below each other in a narrow window |
+| Many short texts in even columns | `new Grid().Cells(3, "a", "b", "c", "d").Print()` | partly: you say how many stand in a row |
+| Below each other | `new Stack("one", new Pane("two")).Gap(1).Print()` | yes |
+| Rows and columns | `new Grid().Columns(12, "*").Row("Name", "api-1").Row("Zone", "Leeds").Print()` | yes |
+| Parts of a window with names | `new Split("title", "main").Area("title", a => a.Size(1)).Show("title", "Shop").Height(6).Print()` | yes, parts can hide and show again |
+| Middle, right, space around | `new Place("Ready").Center().Middle().Height(5).Print()` | partly: in a frame the frame needs `Expand()` |
+| Tree | `new Tree("shop").Add("src", n => n.Leaf("a.cs", "b.cs")).Leaf("readme").Print()` | yes |
+| Tree from data | `Tree.FromPaths(["src/a.cs", "src/b.cs"]).Print()` | partly: data that contains itself ends the program |
+| Everything in everything | `new Pane(new Columns(new Tree("a").Leaf("b"), new Badge("ok"))).Print()` | yes, questions and progress too |
+| Your own component | `new Pane(new Lamp()).Print()` | partly: you draw the characters yourself, there is no short way to build one from other components |
+
+`Lamp` is a component of your own. It says how big it is and draws itself:
+
+```csharp
+public sealed class Lamp : UiComponent
+{
+    public override (int Width, int Height) Measure(int availableWidth) => (4, 1);
+
+    public override int RenderComponent(Consolette.Rendering.ScreenBuffer buffer, int x, int y, int width, int height) =>
+        UI.Line().Success("● on").RenderComponent(buffer, x, y, width, height);
+}
+```
+
+## Code, data and errors
+
+| What | How | State |
+|---|---|---|
+| Code in colors | `UI.Code("var x = 1; // one", "csharp")` | partly: 14 languages; Java, C, C++, CSS and TOML are missing |
+| Line numbers, marked lines, notes | `new CodeBlock("int a;\nint b;", "csharp").LineNumbers().Highlight(2).Note(2, 5, "not used").Print()` | yes |
+| JSON | `UI.Json(json)` | yes, a mistake gets a mark |
+| JSON of an object | `UI.Json(System.Text.Json.JsonSerializer.Serialize(servers[0]))` | partly: you make the text yourself |
+| Any object with everything in it | `UI.Dump(servers)` | yes, with depth, hidden names and circles |
+| What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
+| Markdown | `UI.Markdown("# Title\n\n- **one**\n- two")` | yes |
+| Markdown that arrives in parts | `new Markdown("# Answer").Append("\n\nMore text").Print()` | yes |
+| Errors | `UI.Error(error)` | yes, your own lines first and all inner errors |
+| Errors with the code around the line | `new ExceptionView(error).Code().Print()` | yes, when the source is there |
+| Paths that become shorter | `new TextPath("/Users/ann/projects/shop/src/Order.cs").Width(24).Print()` | yes |
+| Colored output of another program | `UI.Ansi("\e[31mred\e[0m").InPane("git").Print()` | yes |
+
+## Big letters and pictures
+
+| What | How | State |
+|---|---|---|
+| Big letters | `UI.Banner("Hello")` | yes, smaller letters in a narrow window |
+| Colors and looks | `new Banner("12:45").Style(BannerStyles.Shadow).Gradient(Gradient.Sunset).Print()` | yes |
+| Other letters | `new Banner("Hi").Font(BannerFonts.Small).Print()` | yes, `BannerFont.Load("name.flf")` reads a font file |
+| Lines, circles, curves | `new Canvas(30, 12).Circle(8, 6, 5).Line(16, 10, 28, 2, Tone.Success).Print()` | yes |
+| A picture from code | `Picture.From(24, 12, (x, y) => UiColor.Rgb((byte)(x * 10), (byte)(y * 20), 120)).Print()` | yes |
+| A picture from a file | `Picture.Load("logo.png").Print()` | partly: PNG and BMP, no JPEG, GIF or WebP |
+| QR code | `new QrCode("https://example.com").Print()` | yes |
+
+## While your program works
+
+| What | How | State |
+|---|---|---|
+| Spinner with a result | `UI.Status("Connecting", () => Thread.Sleep(50))` | yes, `await` works too |
+| Spinner that you end yourself | `using (var status = UI.Status("Connecting")) status.Ok("Connected")` | yes |
+| Progress bar | `UI.Progress("Copying", 3, task => { for (int i = 0; i < 3; i++) task.Advance(); })` | yes |
+| Several tasks, also below another task | `UI.Progress(p => { p.Add("Copy", 10).Value(10); p.Add("Pack", 5).Fail("no space"); })` | yes, with failed, skipped and a warning |
+| Other columns | `UI.Progress(p => p.Columns(c => c.Name().Bar().Bytes().Speed()).Add("Load", 100).Value(100))` | yes |
+| Go through a list | `foreach (string name in UI.Track(names, "Copying")) Thread.Sleep(5)` | yes |
+| Read a file or a download | `new MemoryStream(new byte[9000]).TrackRead("Download").CopyTo(Stream.Null)` | yes |
+| Give the progress to other code | `IProgress<double> report = new Progress<double>(v => { })` | partly: a task is not an `IProgress<double>`, you write the bridge |
+| Steps of a job | `new TaskList().Add("Restore", () => { }).Add("Test", () => { }).Retry(2).Run()` | yes, groups, at the same time, skip, stop |
+| Any picture that changes | `UI.Live(live => { live.Show("one"); live.Show(new Pane("two")); })` | partly: at the end a picture that is higher than the window loses its last rows |
+| Write while something moves | `UI.Live("working", () => Console.WriteLine("a line above"))` | yes |
+| Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
+| Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
+| 23 spinners, your own too | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |
+| Stopwatch and timer | – | no |
+
+## Log
+
+| What | How | State |
+|---|---|---|
+| Lines with time, level and values | `UI.Log.Info("Server started", ("port", 5000))` | yes |
+| Errors, categories, fixed values | `UI.Log.From("Orders").With("id", 7).Error("Not paid", error)` | yes |
+| Lowest level, other looks | `UI.Log.Copy().Level(LogKind.Warning).Style(LogStyles.Pills).Warn("Slow")` | yes |
+| Lines for programs | `UI.Log.Copy().Style(LogStyles.Fields).Info("Paid", ("id", 7))` | partly: `name=value`, no JSON |
+| Inside another component | `new LogView(5).Add(LogKind.Info, "Started").InPane("Log").Print()` | yes |
+| Logging of .NET (`ILogger`) | – | no |
+| Into a file | – | no |
+
+## Questions
+
+| What | How | State |
+|---|---|---|
+| A text | `string name = UI.Ask("Name")` | yes, with all usual keys for editing |
+| Default, hint, check | `UI.Ask("Name", "Ann", validate: x => x.Length < 2 ? "Too short" : null)` | yes |
+| Numbers, dates and other types | `int port = UI.Ask("Port", 8080)` | yes |
+| Limits, steps and a unit | `new NumberBox<decimal>("Price").Range(0, 100).Step(0.5m).Unit("€").Ask()` | yes |
+| Suggestions and older answers | `new TextBox("City").Suggest(names).History(new List<string>()).Ask()` | yes |
+| Only certain answers | `new TextBox("City").OneOf(names).Ask()` | yes |
+| A pattern such as 9999-99 | – | no |
+| A check that takes time | `new TextBox("User").ValidateAsync(async x => { await Task.Delay(1); return null; }).Ask()` | yes |
+| Password | `UI.AskPassword()` | yes |
+| Yes or no | `UI.Confirm("Deploy now?", defaultToYes: true)` | yes, one key is enough |
+| One of a list, typing filters | `UI.Select("City", names)` | partly: an empty list waits for Esc, and the start item needs `new Select<string>` |
+| The values of an enum | `UI.Select<DayOfWeek>("Day")` | yes |
+| Groups, texts, closed items | `new Select<string>("City").Items(names).Describe(x => "UK").Disable(x => x == "Leeds" ? "full" : null).Ask()` | yes |
+| Keys and a preview | `new Select<string>("City").Items(names).Shortcuts().Preview(x => new Pane(x)).Ask()` | yes |
+| Several of a list | `new MultiSelect<string>("Cities").Items(names).Min(1).Max(2).Ask()` | yes, groups too |
+| Search in many items | `UI.Search("City", names)` | partly: items from a server block the window while they load |
+| Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | partly: every field is always shown, no pages |
+| Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
+| Cancel without an exception | `if (new TextBox("Name").TryAsk(out string? answer)) UI.Ok(answer)` | yes |
+| Without blocking, with a stop signal | `await UI.AskAsync("Name", cancellationToken: CancellationToken.None)` | yes, except for `UI.AskPassword` |
+| Answers from a pipe | `echo Ann \| shop` | yes, one line for each question |
+
+## The whole window
+
+| What | How | State |
+|---|---|---|
+| A picture until q is pressed | `UI.FullScreen(() => new Pane("Hello").Expand())` | yes, follows the size of the window |
+| Draw again every second | `UI.FullScreen(() => new Pane("Hello"), every: TimeSpan.FromSeconds(1))` | yes |
+| Your own keys | `UI.FullScreen(s => { do s.Show("Press x"); while (s.ReadKey().Key != ConsoleKey.X); })` | yes |
+| With `await` | – | no: `UI.FullScreen(async s => …)` compiles, but the window closes at the first `await` |
+| Mouse | – | no |
+
+## Save and test
+
+| What | How | State |
+|---|---|---|
+| Save a component | `new Pane("12 deploys").Save("today.svg")` | yes: svg, html, md, txt, ansi. No png |
+| Save everything that is printed | `UI.Record(() => { UI.Heading("Report"); UI.Table(servers); }).Save("report.html")` | yes, not with `await` |
+| Text or HTML for your own code | `string html = new Pane("Hello").ToHtml()` | yes, also `ToText`, `ToAnsi`, `ToSvg` |
+| Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | partly: not for programs with `await`, and time does not pass |
+| Test what moves | `new MemoryScreen(60, 10).Run(() => UI.Progress("Copy", 4, t => t.Advance(4)))` | yes |
+
+## Programs with commands
+
+| What | How | State |
+|---|---|---|
+| Commands, arguments, options | `UI.App("shop", "A shop").Command("add", "Adds", c => c.Argument<string>("name", "Name").Option("count\|n", "How many", 1).Do((name, count) => UI.Ok(name))).Run(["add", "pear", "-n", "3"])` | yes, up to 8 values with their types |
+| Yes/no, counted, repeated, pairs | `UI.App("a", "A").Flag("force\|f", "No question").Count("verbose\|v", "More").Do((f, v) => UI.Ok($"{f} {v}")).Run(["-fvv"])` | yes, `--no-force` too |
+| Checks | `UI.App("a", "A").Option("port", "Port", 80).Between(1, 65535).Do(p => UI.Ok($"{p}")).Run(["--port", "443"])` | yes, also files, folders and a fixed list |
+| Value from the environment | `UI.App("a", "A").Option("token", "Token", "none").FromEnvironment("SHOP_TOKEN").Do(t => UI.Ok(t)).Run([])` | yes |
+| Commands in commands | `UI.App("a", "A").Command("user", "Users", u => u.Command("list", "All", c => c.Do(() => UI.Ok("Ann")))).Run(["user", "list"])` | yes |
+| Help, version, "Did you mean" | `UI.App("a", "A").Version("1.2").Do(() => { }).Run(["--help"])` | yes |
+| Tab completion | `Console.WriteLine(UI.App("a", "A").Do(() => { }).CompletionScript("zsh"))` | yes: zsh, bash, fish, PowerShell |
+| Exit codes, errors, Ctrl+C | `UI.App("a", "A").OnError(e => 3).Do(() => 0).Run([])` | yes |
+| Test a command line | `UI.App("a", "A").Do(() => UI.Ok("done")).Test("").Output.Contains("done")` | yes |
+| A description for other programs | – | no |
+
+## Terminals, pipes and build servers
+
+| What | How | State |
+|---|---|---|
+| Plain text in a pipe or a file | `shop list \| less` | partly: tables keep 80 columns and long texts break into rows, set `COLUMNS=200` for more |
+| Moving parts become short lines | `CI=true shop deploy` | yes |
+| Colors on or off | `NO_COLOR=1 shop list` | partly: a build server gets no colors without `FORCE_COLOR=1` |
+| Colors of the terminal | `UI.Output = UiOutput.Console.WithColors(ColorMode.TrueColor)` | partly: Windows and some terminals over ssh get only 16 colors by themselves, and then most themes show errors in gray; `UiThemes.Classic` keeps them red |
+| Only ASCII characters | `UI.Theme = UiThemes.Classic.WithAsciiGlyphs()` | yes, every component; you switch it on yourself |
+| Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
+| Write into a stream or a writer of your own | – | no |
+| macOS and Linux | – | yes, tested in real terminals |
+| Windows | – | partly: the tests run there, but no one has looked at it in a real window |
+| One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, about 4 MB for a small program |
+| .NET versions | – | .NET 10 only |
+| NuGet package | – | no, add the project from the repository |

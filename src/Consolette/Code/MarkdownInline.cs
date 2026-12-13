@@ -31,6 +31,7 @@ internal sealed class MarkdownInline
     private struct Node
     {
         public string Text;
+        public string? Alt; // the words of a picture
         public TextMark Mark;
         public string? Address;
         public Sign? Sign;
@@ -345,11 +346,11 @@ internal sealed class MarkdownInline
         if (open.Image)
         {
             var alt = new StringBuilder();
-            for (int i = open.Node + 1; i < _nodes.Count; i++) alt.Append(TextOf(_nodes[i]));
+            for (int i = open.Node + 1; i < _nodes.Count; i++) alt.Append(_nodes[i].Alt ?? TextOf(_nodes[i])); // a picture in a picture is only its words
             _nodes.RemoveRange(open.Node, _nodes.Count - open.Node);
             while (_marked.Count > 0 && _marked[^1].From > open.Node) _marked.RemoveAt(_marked.Count - 1);
             string text = alt.ToString().Trim();
-            Add(text.Length > 0 ? $"[image: {text}]" : "[image]", TextMark.Image, address);
+            _nodes.Add(new Node { Text = text.Length > 0 ? $"[image: {text}]" : "[image]", Mark = TextMark.Image, Address = address, Alt = text });
         }
         else
         {

@@ -15,6 +15,8 @@ public sealed class InputPage : ShowcasePage
         .Question("page", new SearchBox<string>("Find").Items("tables", "charts", "trees", "questions", "live output").Placeholder("type a part of a name"))
         .Select("size", "Size", ["Small", "Medium", "Large", "Extra large"])
         .SelectMany("extras", "Extras", ["Gift box", "Fast delivery", "Insurance", "Letter"], more: x => x.Max(2))
+        .Question("note", new TextArea("Note").Placeholder("a text with several lines").MaxLength(200))
+        .Question("file", new FilePicker("File").Help("Type a name or a path, for example ~/"))
         .Confirm("terms", "Order now?")
         .Submit("Send")
         .ShowKeys(false);

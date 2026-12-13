@@ -3,22 +3,42 @@ using System.Text;
 namespace Consolette;
 
 /// <summary>
-/// One line of text with a cursor and every key that people know from their shell. All prompts with a text use it.
-/// The cursor never stands inside an emoji and never between a letter and its accent.
+/// A text with a cursor and every key that people know from their shell. All prompts with a text use it: one line, or
+/// several with <see cref="Lines"/>. The cursor never stands inside an emoji and never between a letter and its accent.
 /// </summary>
 internal sealed class LineEditor
 {
     /// <summary>One visible character: its text, its columns, where it starts in the string and how it looks.</summary>
     private readonly record struct Item(string Text, int Width, int Start, bool Quiet);
 
+    // Letters that were typed one after the other. They go into the text together, so a long text can be pasted fast.
+    private readonly StringBuilder _typed = new();
     private string _text = string.Empty;
     private string _cut = string.Empty;
-    private int _scroll;
+    private int _cursor, _scroll;
 
-    public string Text => _text;
+    public string Text
+    {
+        get
+        {
+            Flush();
+            return _text;
+        }
+    }
 
     /// <summary>The place of the cursor, counted in <c>char</c>s like the caret of a string.</summary>
-    public int Cursor { get; private set; }
+    public int Cursor
+    {
+        get => _cursor;
+        private set
+        {
+            Flush();
+            _cursor = value;
+        }
+    }
+
+    /// <summary>The text has several lines. The keys for the start and the end of a line stay in their line.</summary>
+    public bool Lines { get; set; }
 
     public int MaxLength { get; set; } = int.MaxValue;
 
@@ -28,13 +48,31 @@ internal sealed class LineEditor
     /// <summary>Says which characters may be typed at which place. Null: all.</summary>
     public Func<char, string, int, bool>? Allows { get; set; }
 
-    public bool AtEnd => Cursor == _text.Length;
+    public bool AtEnd => Cursor == Text.Length;
+
+    /// <summary>The number of <c>char</c>s in the text.</summary>
+    public int Length => _text.Length + _typed.Length;
 
     public void Set(string text)
     {
+        _typed.Clear();
         _text = text ?? string.Empty;
-        Cursor = _text.Length;
+        _cursor = _text.Length;
     }
+
+    /// <summary>Moves the cursor. The place has to be one between two visible characters.</summary>
+    public void MoveTo(int place) => Cursor = Math.Clamp(place, 0, Text.Length);
+
+    private void Flush()
+    {
+        if (_typed.Length == 0) return;
+        _text = _text.Insert(_cursor - _typed.Length, _typed.ToString());
+        _typed.Clear();
+    }
+
+    private int LineStart => Lines ? Text.AsSpan(0, Cursor).LastIndexOf('\n') + 1 : 0;
+
+    private int LineEnd => Lines && Text.AsSpan(Cursor).IndexOf('\n') is >= 0 and var end ? Cursor + end : Text.Length;
 
     /// <summary>Handles one key. Returns false when the key means nothing in a text or changed nothing.</summary>
     public bool Press(ConsoleKeyInfo key)
@@ -43,7 +81,7 @@ internal sealed class LineEditor
         // AltGr is Alt and Control together and types characters such as @ and €.
         if (key.KeyChar >= ' ' && key.KeyChar != '\x7f' && alt == control) return Insert(key.KeyChar);
 
-        (string text, int cursor) = (_text, Cursor);
+        (string text, int cursor) = (Text, Cursor);
         switch (key.Key)
         {
             case ConsoleKey.Backspace when alt || control: Remove(WordLeft(), Cursor, keep: true); break;
@@ -52,15 +90,16 @@ internal sealed class LineEditor
             case ConsoleKey.Delete: Remove(Cursor, Step(1)); break;
             case ConsoleKey.LeftArrow: Cursor = alt || control ? WordLeft() : Step(-1); break;
             case ConsoleKey.RightArrow: Cursor = alt || control ? WordRight() : Step(1); break;
-            case ConsoleKey.Home: Cursor = 0; break;
-            case ConsoleKey.End: Cursor = _text.Length; break;
-            case ConsoleKey.A when control: Cursor = 0; break;
-            case ConsoleKey.E when control: Cursor = _text.Length; break;
+            case ConsoleKey.Home: Cursor = LineStart; break;
+            case ConsoleKey.End: Cursor = LineEnd; break;
+            case ConsoleKey.A when control: Cursor = LineStart; break;
+            case ConsoleKey.E when control: Cursor = LineEnd; break;
             case ConsoleKey.B when control: Cursor = Step(-1); break;
             case ConsoleKey.F when control: Cursor = Step(1); break;
             case ConsoleKey.D when control: Remove(Cursor, Step(1)); break;
-            case ConsoleKey.U when control: Remove(0, Cursor, keep: true); break;
-            case ConsoleKey.K when control: Remove(Cursor, _text.Length, keep: true); break;
+            // At the start or the end of a line these two take the break of the line.
+            case ConsoleKey.U when control: Remove(Math.Min(LineStart, Lines && Cursor > 0 ? Cursor - 1 : Cursor), Cursor, keep: true); break;
+            case ConsoleKey.K when control: Remove(Cursor, Math.Min(Text.Length, Math.Max(LineEnd, Cursor + 1)), keep: true); break;
             case ConsoleKey.W when control: Remove(WordLeft(), Cursor, keep: true); break;
             case ConsoleKey.Y when control: foreach (char c in _cut) Insert(c); break;
             // Terminals of macOS send these for Option and an arrow.
@@ -70,35 +109,41 @@ internal sealed class LineEditor
             default: return false;
         }
 
-        return Cursor != cursor || !ReferenceEquals(_text, text);
+        return Cursor != cursor || !ReferenceEquals(Text, text);
     }
 
-    private bool Insert(char c)
+    /// <summary>Puts one character at the cursor. Returns false when there is no room for it.</summary>
+    public bool Insert(char c)
     {
         // An emoji arrives as two halves. A half alone must never stay in the text.
         bool second = char.IsLowSurrogate(c), first = char.IsHighSurrogate(c);
-        if (second ? Cursor == 0 || !char.IsHighSurrogate(_text[Cursor - 1]) : _text.Length + (first ? 2 : 1) > MaxLength) return false;
-        if (Allows is { } allows && !allows(c, _text, Cursor)) return false;
-        _text = _text.Insert(Cursor, c.ToString());
-        Cursor++;
+        if (second ? !char.IsHighSurrogate(Before) : Length + (first ? 2 : 1) > MaxLength) return false;
+        if (Allows is { } allows && !allows(c, Text, Cursor)) return false;
+        _typed.Append(c);
+        _cursor++;
         return true;
     }
+
+    /// <summary>The character before the cursor.</summary>
+    private char Before => _typed.Length > 0 ? _typed[^1] : _cursor > 0 ? _text[_cursor - 1] : '\0';
 
     private void Remove(int from, int to, bool keep = false)
     {
         if (to <= from) return;
-        if (keep) _cut = _text[from..to];
-        _text = _text.Remove(from, to - from);
-        Cursor = from;
+        if (keep) _cut = Text[from..to];
+        _text = Text.Remove(from, to - from);
+        _cursor = from;
     }
 
     /// <summary>The next place for the cursor on the left (-1) or on the right (1).</summary>
     private int Step(int direction)
     {
-        int before = 0;
-        for (int i = 0; i < _text.Length;)
+        string text = Text;
+        int before = LineStart;
+        if (Lines && (direction < 0 ? Cursor == before && Cursor > 0 : Cursor < text.Length && text[Cursor] == '\n')) return Cursor + direction;
+        for (int i = before; i < text.Length;)
         {
-            int next = i + CharacterWidth.NextCluster(_text.AsSpan(i), out _);
+            int next = i + CharacterWidth.NextCluster(text.AsSpan(i), out _);
             if (direction < 0 && next >= Cursor) return Cursor == 0 ? 0 : i;
             if (direction > 0 && next > Cursor) return next;
             before = i = next;
@@ -110,18 +155,20 @@ internal sealed class LineEditor
     private int WordLeft()
     {
         if (OneWord) return 0;
+        string text = Text;
         int at = Cursor;
-        while (at > 0 && !IsWord(_text[at - 1])) at--;
-        while (at > 0 && IsWord(_text[at - 1])) at--;
+        while (at > 0 && !IsWord(text[at - 1])) at--;
+        while (at > 0 && IsWord(text[at - 1])) at--;
         return at;
     }
 
     private int WordRight()
     {
-        if (OneWord) return _text.Length;
+        string text = Text;
+        if (OneWord) return text.Length;
         int at = Cursor;
-        while (at < _text.Length && !IsWord(_text[at])) at++;
-        while (at < _text.Length && IsWord(_text[at])) at++;
+        while (at < text.Length && !IsWord(text[at])) at++;
+        while (at < text.Length && IsWord(text[at])) at++;
         return at;
     }
 
@@ -138,6 +185,7 @@ internal sealed class LineEditor
     public Row Show(int room, bool active, UiStyle normal, UiStyle quiet, UiStyle cursor, string after = "", string? mask = null)
     {
         room = Math.Max(1, room);
+        Flush();
         List<Item> items = mask is { Length: 0 } ? [] : Split(_text, 0, false, mask);
         int at = !active ? -1 : mask is { Length: 0 } ? 0 : items.FindLastIndex(item => item.Start <= Cursor);
         int typed = items.Count;

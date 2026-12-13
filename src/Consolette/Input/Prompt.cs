@@ -9,9 +9,9 @@ namespace Consolette;
 /// leaves one line on the screen. A question is a component too: <c>Print()</c> shows its picture, and it can stand
 /// in a pane or beside a table.
 /// </summary>
-public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQuestion where TSelf : Prompt<TSelf, TResult>
+public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQuestion where TSelf : Prompt<TSelf, TResult>
 {
-    private readonly IInputReader? _reader;
+    private IInputReader? _reader;
     private readonly List<Func<TResult, string?>> _checks = [];
     private Func<TResult, CancellationToken, Task<string?>>? _slowCheck;
     private PromptStyle? _look;
@@ -251,6 +251,9 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
     /// <summary>The answer as a short text in color.</summary>
     private protected abstract Row Describe(TResult answer, UiTheme theme);
 
+    /// <summary>What a form shows for a field without an answer.</summary>
+    private protected virtual Row Unanswered(UiTheme theme) => [];
+
     /// <summary>The field and what stands below it.</summary>
     private protected abstract PromptParts Inside(UiTheme theme, bool active);
 
@@ -266,6 +269,21 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
 
     /// <summary>What stands in parentheses behind the question, for example the default.</summary>
     private protected virtual string Hint => HasDefault ? string.Concat(Describe(_default!, ThemeManager.Current).Select(s => s.Text)) : string.Empty;
+
+    /// <summary>True for the key that answers.</summary>
+    private protected virtual bool Ends(ConsoleKeyInfo key) => key.Key == ConsoleKey.Enter;
+
+    /// <summary>What Enter does here when it does not answer, or null.</summary>
+    private protected virtual string? EnterDoes => null;
+
+    /// <summary>True for a text with several lines.</summary>
+    private protected virtual bool TakesLines => false;
+
+    /// <summary>Work that needs the terminal for itself, or null.</summary>
+    private protected virtual Action? TakeOutside() => null;
+
+    /// <summary>True when Esc must not throw away yet what was typed.</summary>
+    private protected virtual bool HoldsOn() => false;
 
     /// <summary>Enter answers. A form goes to its next field instead.</summary>
     private protected virtual void Enter() => ((IQuestion)this).Accept(finish: true);
@@ -316,12 +334,22 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
 
     private protected override bool IsAscii => Look.Ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => _stage switch
+    private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
-        PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
-        _ => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
-    };
+        Room = width;
+        return _stage switch
+        {
+            PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
+            PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
+            _ => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
+        };
+    }
+
+    /// <summary>The columns of the last picture, or 0. For answers that are shortened in the middle.</summary>
+    private protected int Room { get; private set; }
+
+    /// <summary>True while the question is asked in a window. False for a picture of it.</summary>
+    private protected bool IsAsked { get; private set; }
 
     private Row PlainLabel(UiTheme theme) => IsBare ? [] : _label!.Row(theme, theme.TextStyle);
 
@@ -370,7 +398,7 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
 
     bool IQuestion.IsGood => IsValid;
 
-    Row IQuestion.Summary(UiTheme theme) => TryRead(out TResult? answer, out _) ? Describe(answer, theme) : [];
+    Row IQuestion.Summary(UiTheme theme) => TryRead(out TResult? answer, out _) ? Describe(answer, theme) : Unanswered(theme);
 
     bool IQuestion.IsSlow => HasSlowCheck;
 
@@ -387,8 +415,17 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
     }
 
+    bool IQuestion.Ends(ConsoleKeyInfo key) => Ends(key);
+
+    string? IQuestion.EnterDoes => EnterDoes;
+
+    bool IQuestion.TakesLines => TakesLines;
+
+    Action? IQuestion.TakeOutside() => TakeOutside();
+
     void IQuestion.Step(ConsoleKeyInfo key)
     {
+        if (key.Key == ConsoleKey.Escape && _stage == PromptStage.Open && HoldsOn()) return;
         if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
         {
             _stage = PromptStage.Cancelled;
@@ -396,7 +433,7 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
         }
 
         if (_stage != PromptStage.Open) return;
-        if (key.Key == ConsoleKey.Enter)
+        if (Ends(key))
         {
             Enter();
             return;
@@ -470,14 +507,14 @@ public abstract class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInput, IQues
 
     List<Row> IQuestion.Picture(int width, int rows, string busy, int secondsLeft)
     {
-        (_busy, _seconds) = (busy, secondsLeft);
+        (_busy, _seconds, IsAsked) = (busy, secondsLeft, rows < int.MaxValue);
         try
         {
             return Limited(width, rows);
         }
         finally
         {
-            (_busy, _seconds) = (string.Empty, -1);
+            (_busy, _seconds, IsAsked) = (string.Empty, -1, false);
         }
     }
 

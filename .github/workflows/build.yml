@@ -54,6 +54,12 @@ jobs:
       - name: Question checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/input_check.py
+      - name: Checks of long texts and files (pty and pipes)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/files_check.py
+      - name: The feature list (every line of code)
+        if: runner.os == 'Linux'
+        run: python3 tests/docs/check_features.py
       - name: The command cui in zsh, bash, fish and PowerShell (pty)
         if: runner.os == 'Linux'
         run: |

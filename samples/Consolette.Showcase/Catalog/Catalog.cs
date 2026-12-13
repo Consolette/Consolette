@@ -65,6 +65,8 @@ public static class Catalog
         new(Input, "MultiSelect", "Several items of a list.", MultiSelectExamples.All),
         new(Input, "SearchBox", "One item of a long list, found by typing.", SearchBoxExamples.All),
         new(Input, "Confirm", "Yes or no.", ConfirmExamples.All),
+        new(Input, "TextArea", "A question with several lines of text as the answer.", TextAreaExamples.All),
+        new(Input, "FilePicker", "A file, some files or a folder.", FilePickerExamples.All),
         new(Input, "Form", "Several questions on one screen.", FormExamples.All),
 
         // Layout

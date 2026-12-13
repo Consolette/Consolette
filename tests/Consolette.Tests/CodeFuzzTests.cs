@@ -101,7 +101,7 @@ public class CodeFuzzTests
     public void Nasty_markdown_is_not_slow(string start, string end)
     {
         string text = string.Concat(Enumerable.Repeat(start, 10_000)) + string.Concat(Enumerable.Repeat(end, 10_000));
-        Speed.AssertFast(2000, () => new Markdown(text).Measure(80));
+        Speed.AssertFast(1000, () => new Markdown(text).Measure(80));
     }
 
     private sealed class Traced(string message, string trace, Exception? cause = null) : Exception(message, cause)

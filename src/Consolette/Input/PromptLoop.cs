@@ -33,6 +33,7 @@ internal static class PromptLoop
         UiOutput output = terminal.Output;
         IInputReader reader = terminal.Reader;
         var keys = reader as IKeySource;
+        if (question.TakesLines && keys is not null) keys = new PasteReader(keys);
         bool live = output.IsInteractive;
         var region = new PromptRegion(output);
         List<Row>? shown = null;
@@ -48,14 +49,16 @@ internal static class PromptLoop
             Volatile.Write(ref stopped, true);
         }
 
-        void Restore(object? sender, EventArgs e) => region.WriteCodes(ShowCursor);
-
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
-        bool cursor = live && !TerminalSession.IsActive;
+        bool cursor = live && !TerminalSession.IsActive, paste = live && keys is PasteReader;
+        string on = (cursor ? HideCursor : string.Empty) + (paste ? PasteReader.On : string.Empty);
+        string off = (paste ? PasteReader.Off : string.Empty) + (cursor ? ShowCursor : string.Empty);
+        void Restore(object? sender, EventArgs e) => region.WriteCodes(off);
+
         if (keys is not null) Console.CancelKeyPress += Stop;
-        if (cursor)
+        if (on.Length > 0)
         {
-            region.WriteCodes(HideCursor);
+            region.WriteCodes(on);
             AppDomain.CurrentDomain.ProcessExit += Restore;
         }
 
@@ -130,6 +133,19 @@ internal static class PromptLoop
             lastKey = Stopwatch.GetTimestamp();
             if (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0) throw Quietly(question.Name);
             question.Step(key);
+            if (question.TakeOutside() is { } work) Lend(work);
+        }
+
+        // Another program gets the terminal the way it was before the question, and the question is drawn again below it.
+        void Lend(Action work)
+        {
+            if (live) region.Erase();
+            if (on.Length > 0) region.WriteCodes(off);
+            terminal.Lend(work);
+            if (on.Length > 0) region.WriteCodes(on);
+            shown = null;
+            lastKey = Stopwatch.GetTimestamp();
+            Volatile.Write(ref stopped, false); // Ctrl+C was for the other program
         }
 
         void WaitForChange(TimeSpan? left)
@@ -179,8 +195,8 @@ internal static class PromptLoop
             if (gone) shown = null;
             else if (question.LastRow(end) is { } last) region.Print(Frame([last.Cut(output.Width)]));
             else if (live) region.Erase();
-            if (!cursor) return;
-            region.WriteCodes(ShowCursor);
+            if (on.Length == 0) return;
+            region.WriteCodes(off);
             AppDomain.CurrentDomain.ProcessExit -= Restore;
         }
 
@@ -213,12 +229,12 @@ internal static class PromptLoop
         bool person = TerminalDetection.IsInputInteractive();
         if (question.Parts.Count > 0)
         {
-            foreach (IQuestion part in question.Parts) ReadLine(part, output, person, cancellationToken);
+            for (int i = 0; i < question.Parts.Count; i++) ReadLine(question.Parts[i], output, person, i == question.Parts.Count - 1, cancellationToken);
             if (!question.Accept(finish: true)) throw new InvalidOperationException($"The answers to \"{question.Name}\" are not complete.");
         }
         else
         {
-            ReadLine(question, output, person, cancellationToken);
+            ReadLine(question, output, person, last: true, cancellationToken);
         }
 
         if (question.Stage == PromptStage.Checking) CheckNow(question, cancellationToken);
@@ -235,18 +251,26 @@ internal static class PromptLoop
         output.WriteFrame(frame);
     }
 
-    private static void ReadLine(IQuestion question, UiOutput output, bool person, CancellationToken cancellationToken)
+    private static void ReadLine(IQuestion question, UiOutput output, bool person, bool last, CancellationToken cancellationToken)
     {
+        // A text with several lines takes everything that is left, except when other fields of the form still need a line.
+        bool all = question.TakesLines && (last || person);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (person)
             {
-                foreach (Row row in question.Picture(output.Width, int.MaxValue, string.Empty, -1)) output.WriteLine(string.Concat(row.Select(s => s.Text)).TrimEnd());
+                foreach (Row row in question.Picture(output.Width, int.MaxValue, string.Empty, -1))
+                {
+                    string shown = string.Concat(row.Select(s => s.Text)).TrimEnd();
+                    // The text is typed below, so the empty place for it is not needed.
+                    if (!all || shown.AsSpan().Trim(" │").Length > 0) output.WriteLine(shown);
+                }
+
                 output.WriteText("> ");
             }
 
-            if (Console.In.ReadLine() is not { } line)
+            if ((all ? ReadAll(person) : Console.In.ReadLine()) is not { } line)
             {
                 if (question.TakeDefault(orCurrent: false)) return;
                 throw new InvalidOperationException(
@@ -255,8 +279,17 @@ internal static class PromptLoop
             }
 
             if (question.TakeLine(line) is not { } problem) return;
-            if (!person) throw new InvalidOperationException($"The answer \"{line}\" to \"{question.Name}\" is not possible. {problem}".TrimEnd());
+            if (!person) throw new InvalidOperationException($"The answer \"{RowKit.Shorten(line.ReplaceLineEndings(" "), 200)}\" to \"{question.Name}\" is not possible. {problem}".TrimEnd());
         }
+    }
+
+    private static string? ReadAll(bool person)
+    {
+        if (!person) return Console.In.ReadToEnd() is { Length: > 0 } text ? text : null;
+        // Ctrl+D ends the text of a person. There it is the end of one read only, so reading goes on line by line.
+        var lines = new List<string>();
+        while (Console.In.ReadLine() is { } line) lines.Add(line);
+        return string.Join('\n', lines);
     }
 
     /// <summary>Runs the slow check without drawing.</summary>

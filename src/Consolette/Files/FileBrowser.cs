@@ -1,0 +1,431 @@
+using System.Globalization;
+using System.IO.Enumeration;
+
+namespace Consolette;
+
+/// <summary>What a <see cref="FilePicker"/> is looking for.</summary>
+internal enum FileKind
+{
+    Files,
+    Folders,
+    Both,
+}
+
+/// <summary>
+/// The list inside of the file questions: one folder, the way to other folders, and the chosen paths. The filter, the
+/// looks and the scrolling are the ones of all lists.
+/// </summary>
+internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnlyList<string>>(null, null)
+{
+    private const int SizeWidth = 7, DateWidth = 10, DetailWidth = SizeWidth + 2 + DateWidth;
+
+    /// <summary>The row for the folder itself, when folders can be chosen.</summary>
+    private static readonly FileItem Here = new("this folder") { IsFolder = true };
+
+    private readonly List<string> _chosen = [];
+    private readonly HashSet<string> _isChosen = [];
+
+    /// <summary>The place of the cursor in the folders that were open before.</summary>
+    private readonly Dictionary<string, string> _places = [];
+    private readonly Dictionary<string, FileFacts> _facts = [];
+
+    private FileSource _files = DiskFiles.Shared;
+    private string? _folder, _startIn, _startAt, _given;
+    private string _note = string.Empty;
+    private string[] _patterns = [];
+    private List<FileItem> _items = [];
+    private bool _showsPoints, _many;
+    private int _detailRoom;
+
+    // ------------------------------------------------------------------ settings
+
+    public FileSource Files { get => _files; set => (_files, _folder) = (value, null); }
+
+    public FileKind Kind { get; set { field = value; _folder = null; } }
+
+    public bool Hidden { get; set { field = value; _folder = null; } }
+
+    public bool NewestFirst { get; set { field = value; _folder = null; } }
+
+    public bool Many { get => _many; set => (_many, _folder) = (value, null); }
+
+    public string StartIn { set => (_startIn, _startAt, _folder) = (value, null, null); }
+
+    public string StartAt { set => (_startAt, _folder) = (value, null); }
+
+    /// <summary>"*.png", ".png" or the whole name of a file.</summary>
+    public string[] Patterns
+    {
+        set => (_patterns, _folder) = ([.. value.Where(pattern => !string.IsNullOrWhiteSpace(pattern)).Select(pattern => pattern.Trim())], null);
+    }
+
+    // ------------------------------------------------------------------ the folder
+
+    public string Folder
+    {
+        get
+        {
+            Open();
+            return _folder!;
+        }
+    }
+
+    private PathRules Rules => _files.Rules;
+
+    /// <summary>Reads the first folder when it is needed, so the settings can come in any order.</summary>
+    private void Open()
+    {
+        if (_folder is not null) return;
+        Show(NameInColor);
+        Disable(item => item.Closed);
+        string start = Rules.Full(_files.Start, _startIn ?? string.Empty, _files.Home), name = string.Empty;
+        if (_startAt is not null) start = Rules.Full(start, _startAt, _files.Home);
+        FileItem? found = _files.Find(start);
+        // A folder that does not exist any more: the nearest one that does, and a word about it.
+        string note = found is null ? $"{Rules.NameOf(start)}: there is no such folder" : string.Empty;
+        if (found is not { IsFolder: true } || _startAt is { Length: > 0 }) (start, name) = (Rules.Parent(start) ?? start, Rules.NameOf(start));
+        while (!GoTo(start, name))
+        {
+            if (note.Length == 0) note = _note;
+            if (Rules.Parent(start) is not { } above)
+            {
+                (_folder, _items) = (start, []);
+                break;
+            }
+
+            (start, name) = (above, string.Empty);
+        }
+
+        _note = note;
+    }
+
+    private bool GoTo(string folder, string name = "")
+    {
+        if (_files.Read(folder, out string problem) is not { } items)
+        {
+            _note = $"{(folder.Length == 0 ? "The drives" : Rules.NameOf(folder))}: {problem}";
+            return false;
+        }
+
+        if (_folder is not null && Current is { } from) _places[_folder] = from.Value.Name;
+        if (name.Length == 0) name = _places.GetValueOrDefault(folder, string.Empty);
+        (_folder, _items, _showsPoints, _note) = (folder, Sorted(folder, items), name.StartsWith('.'), string.Empty);
+        _facts.Clear();
+        Fill(string.Empty);
+        if (name.Length > 0) GoTo(All.FirstOrDefault(node => node.Value.Name == name && node.IsOpen && !ReferenceEquals(node.Value, Here)));
+        return true;
+    }
+
+    private List<FileItem> Sorted(string folder, List<FileItem> items)
+    {
+        List<FileItem> sorted = items.FindAll(item => item.IsFolder || (Kind != FileKind.Folders && Fits(item.Name)));
+        if (NewestFirst)
+        {
+            Dictionary<FileItem, DateTime> times = new(ReferenceEqualityComparer.Instance);
+            foreach (FileItem item in sorted) times[item] = _files.Facts(Rules.Join(folder, item.Name), item).Changed ?? DateTime.MinValue;
+            sorted.Sort((a, b) => a.IsFolder != b.IsFolder ? (a.IsFolder ? -1 : 1) : times[b].CompareTo(times[a]) is not 0 and var order ? order : NaturalOrder.Names.Compare(a.Name, b.Name));
+        }
+        else
+        {
+            sorted.Sort((a, b) => a.IsFolder != b.IsFolder ? (a.IsFolder ? -1 : 1) : NaturalOrder.Names.Compare(a.Name, b.Name));
+        }
+
+        return sorted;
+    }
+
+    private bool Fits(string name) => _patterns.Length == 0 || Array.Exists(_patterns, pattern =>
+        FileSystemName.MatchesSimpleExpression(pattern, name) || (pattern[0] == '.' && name.EndsWith(pattern, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Puts the visible items into the list and marks the chosen ones.</summary>
+    private void Fill(string filter)
+    {
+        IEnumerable<FileItem> items = Hidden || _showsPoints ? _items : _items.Where(item => !item.IsHidden);
+        if (Kind != FileKind.Files && _folder!.Length > 0 && filter.Length == 0) items = items.Prepend(Here);
+        Replace(items, keepFilter: filter.Length > 0);
+        if (_many) Mark();
+    }
+
+    private protected override void Filtered()
+    {
+        string text = FilterText;
+        int cut = Rules.AfterLastSign(text);
+        if (cut > 0 && !TypedPath(text[..cut], text[cut..])) return;
+        // A name that starts with a point is hidden on most systems, so typing the point shows these files.
+        bool points = FilterText.StartsWith('.'), first = Kind != FileKind.Files && FilterText.Length <= 1;
+        if (points == _showsPoints && !first) return;
+        _showsPoints = points;
+        Fill(FilterText);
+    }
+
+    /// <summary>"src/", "../", "~/" or "/etc/": the picker goes there while the user types.</summary>
+    private bool TypedPath(string typed, string rest)
+    {
+        if (!GoTo(Rules.Full(_folder!, typed, _files.Home))) return false;
+        foreach (char c in rest) base.Use(new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false));
+        return true;
+    }
+
+    public string PathOf(FileItem item) => ReferenceEquals(item, Here) ? _folder! : Rules.Join(_folder!, item.Name);
+
+    private bool Up()
+    {
+        if (Rules.Parent(_folder!) is not { } above) return false;
+        GoTo(above, Rules.NameOf(_folder!));
+        return true;
+    }
+
+    private bool Enter(FileItem item)
+    {
+        if (!item.IsFolder || ReferenceEquals(item, Here)) return false;
+        string path = PathOf(item);
+        if (_files.LinkOf(path) is not null)
+        {
+            // A link to a folder above would lead round and round, with a longer path every time. Then it is the way up.
+            string real = _files.Real(path);
+            for (string? above = _folder; above is not null; above = Rules.Parent(above))
+            {
+                if (_files.Real(above) == real) path = above;
+            }
+        }
+
+        GoTo(path);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ keys
+
+    /// <summary>"~" and ".." are complete paths, Enter goes there.</summary>
+    private bool IsPlace => FilterText is "~" or "..";
+
+    /// <summary>True when Enter opens a folder now.</summary>
+    public bool EnterOpens
+    {
+        get
+        {
+            Open();
+            return IsPlace || (Kind == FileKind.Files && Current?.Value.IsFolder == true);
+        }
+    }
+
+    public bool IsEnd(ConsoleKeyInfo key) =>
+        (key.Key == ConsoleKey.Enter && !EnterOpens) || (_many && _chosen.Count > 0 && key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control);
+
+    /// <summary>One key for the list. <paramref name="answers"/> is true when the key has chosen the answer, for example a number.</summary>
+    public bool Key(ConsoleKeyInfo key, out bool answers)
+    {
+        Open();
+        bool used = Use(key);
+        (answers, AnswersNow) = (AnswersNow, false);
+        return used;
+    }
+
+    private protected override bool Use(ConsoleKeyInfo key)
+    {
+        (_note, _given) = (string.Empty, null);
+        switch (key.Key)
+        {
+            case ConsoleKey.Enter when IsPlace: return TypedPath(FilterText, string.Empty);
+            case ConsoleKey.Enter when !EnterOpens: return false;
+            case ConsoleKey.Enter or ConsoleKey.RightArrow: return Current is { } item && Enter(item.Value);
+            case ConsoleKey.LeftArrow: return Up();
+            case ConsoleKey.Backspace when FilterText.Length == 0: return Up();
+        }
+
+        if (!_many) return base.Use(key);
+        if (key.KeyChar == ' ')
+        {
+            if (Current is not { } node || !CanCheck(node)) return false;
+            Toggle([node]);
+            return true;
+        }
+
+        if (key.Key == ConsoleKey.A && (key.Modifiers & ConsoleModifiers.Control) != 0)
+        {
+            Toggle([.. Visible.Where(node => node.IsOpen && CanCheck(node) && !ReferenceEquals(node.Value, Here))]);
+            return true;
+        }
+
+        return base.Use(key);
+    }
+
+    private protected override void Take(Node node)
+    {
+        if (!CanCheck(node)) Enter(node.Value);
+        else if (_many) Toggle([node]);
+        else AnswersNow = true;
+    }
+
+    /// <summary>Chooses all of them, or none when all are chosen already. The paths of other folders stay chosen.</summary>
+    private void Toggle(List<Node> nodes)
+    {
+        bool on = !nodes.TrueForAll(node => _isChosen.Contains(PathOf(node.Value)));
+        foreach (Node node in nodes) Choose(PathOf(node.Value), on);
+        Mark();
+    }
+
+    private void Choose(string path, bool on)
+    {
+        if (on ? !_isChosen.Add(path) : !_isChosen.Remove(path)) return;
+        if (on) _chosen.Add(path);
+        else _chosen.Remove(path);
+    }
+
+    private void Mark()
+    {
+        foreach (Node node in All) node.IsChosen = CanCheck(node) && _isChosen.Contains(PathOf(node.Value));
+    }
+
+    // ------------------------------------------------------------------ the answer
+
+    /// <summary>The chosen path, or the one under the cursor.</summary>
+    public bool TryOne(out string path, out string problem)
+    {
+        Open();
+        path = _given ?? (Current is { IsOpen: true } node && CanCheck(node) ? PathOf(node.Value) : string.Empty);
+        problem = path.Length > 0 ? string.Empty : IsFiltered ? "Press Backspace to see more" : Kind == FileKind.Files ? "Please choose a file" : "Please choose a folder";
+        if (_files.IsDisk && problem.Length == 0 && _files.Find(path) is null)
+            problem = $"\"{Rules.NameOf(path)}\" {(_files.LinkOf(path) is null ? "does not exist any more" : "is a link that leads nowhere")}";
+        path = _files.Answer(path);
+        return problem.Length == 0;
+    }
+
+    /// <summary>All chosen paths in the order in which they were chosen. Without any it is the one under the cursor.</summary>
+    public bool TryMany(out IReadOnlyList<string> paths, out string problem)
+    {
+        problem = string.Empty;
+        if (_chosen.Count > 0)
+        {
+            paths = [.. _chosen.Select(_files.Answer)];
+            return true;
+        }
+
+        bool found = TryOne(out string path, out problem);
+        paths = found ? [path] : [];
+        return found;
+    }
+
+    /// <summary>Takes a path as text. Returns what is wrong with it, or null.</summary>
+    public string? Give(string text)
+    {
+        Open();
+        text = text.Trim();
+        string path = Rules.Full(_folder!, text, _files.Home);
+        if (text.Length == 0 || _files.Find(path) is not { } item) return $"There is no {(Kind == FileKind.Folders ? "folder" : "file")} \"{text}\".";
+        if (item.IsFolder && Kind == FileKind.Files) return $"\"{text}\" is a folder, not a file.";
+        if (!item.IsFolder && Kind == FileKind.Folders) return $"\"{text}\" is a file, not a folder.";
+        if (!item.IsFolder && !Fits(item.Name)) return $"Only {Wanted} can be chosen.";
+        _given = path;
+        if (_many) Choose(path, true);
+        return null;
+    }
+
+    public bool Exists(string text) => _files.Find(Rules.Full(Folder, text.Trim(), _files.Home)) is not null;
+
+    public void Restart()
+    {
+        _chosen.Clear();
+        _isChosen.Clear();
+        _places.Clear();
+        (_folder, _given, _note) = (null, null, string.Empty);
+    }
+
+    private string Wanted => string.Join(" or ", _patterns);
+
+    private protected override bool TryRead(out IReadOnlyList<string> answer, out string problem) => TryMany(out answer, out problem);
+
+    private protected override Row Describe(IReadOnlyList<string> answer, UiTheme theme) => [];
+
+    private protected override string? ReadLine(string line) => Give(line);
+
+    // ------------------------------------------------------------------ the picture
+
+    private protected override bool IsMulti => _many;
+
+    private protected override bool CanCheck(Node node) => Kind != FileKind.Files || !node.Value.IsFolder;
+
+    private protected override (string Key, string What)[] KeyNames => [];
+
+    private protected override string Nothing => _patterns.Length > 0 && Kind != FileKind.Folders ? $"No {Wanted} in this folder"
+        : Kind == FileKind.Folders ? "No folders in this folder" : "This folder is empty";
+
+    private StyledLine NameInColor(FileItem item)
+    {
+        if (ReferenceEquals(item, Here)) return UI.Line().Success(item.Name);
+        // Folders end with the sign of a path, so they can be seen without colors too.
+        return item.IsFolder ? UI.Line().Info(item.Name).Muted(Rules.Sign.ToString()) : item.IsHidden ? UI.Line().Muted(item.Name) : UI.Line(item.Name);
+    }
+
+    private protected override (int Names, int Beside) Share(int columns, int names, int beside)
+    {
+        // One very long name does not take the place of the sizes and dates of all others.
+        int most = columns >= 48 ? columns - DetailWidth - 2 : columns;
+        names = Math.Min(names, most);
+        int free = columns - names - 2;
+        _detailRoom = free >= DetailWidth ? DetailWidth : free >= SizeWidth ? SizeWidth : 0;
+        return (names, _detailRoom);
+    }
+
+    private protected override string Beside(Node node)
+    {
+        if (node.Reason is not null) return base.Beside(node) is { Length: <= DetailWidth } reason && (reason.Length <= _detailRoom || _detailRoom == DetailWidth) ? reason : string.Empty;
+        // Without room beside the names there is nothing, not even below the current one: the list would jump.
+        if (_detailRoom == 0 || ReferenceEquals(node.Value, Here)) return string.Empty;
+        if (!_facts.TryGetValue(node.Value.Name, out FileFacts known)) _facts[node.Value.Name] = known = _files.Facts(PathOf(node.Value), node.Value);
+        if (known.LinkTo is { } target) return "→ " + target;
+        string size = (known.Size is { } bytes ? WorkText.Size(bytes) : string.Empty).PadLeft(SizeWidth);
+        return _detailRoom == SizeWidth || known.Changed is not { } time ? size : size + "  " + time.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    public PromptParts View(UiTheme theme, bool active)
+    {
+        Open();
+        PromptParts list = Inside(theme, active);
+        return With(theme, field: list.Field, body: (room, left) =>
+        {
+            // In a very low window the files are more important than the path.
+            var rows = new List<Row>();
+            int least = ListLook.Inline ? 1 : Math.Clamp(Visible.Count, 1, 2);
+            if (left > least) rows.Add(PathRow(theme, room));
+            if (left > least + 1 && _note.Length > 0) rows.Add(Indented("! " + _note, theme.WarningStyle.WithBold(false), room));
+            rows.AddRange(list.Body!(room, left == int.MaxValue ? left : left - rows.Count));
+            return rows;
+        });
+    }
+
+    private Row PathRow(UiTheme theme, int room)
+    {
+        if (_folder!.Length == 0) return Indented("Drives", theme.MutedStyle, room);
+        int indent = room < 12 ? 0 : 2;
+        string path = _folder.EndsWith(Rules.Sign) ? _folder : _folder + Rules.Sign;
+        return RowKit.Of(RowKit.Space(indent), default).Put(InColor(path, room - indent));
+    }
+
+    /// <summary>A path in one row, with "~" for the folder of the user.</summary>
+    public Row InColor(string path, int room) => new TextPath(path).Home(_files.IsDisk).RowsFor(Math.Max(1, room))[0];
+
+    private static Row Indented(string text, UiStyle style, int room)
+    {
+        int indent = room < 12 ? 0 : 2;
+        return RowKit.Of(RowKit.Space(indent), default).Put(RowKit.Shorten(text, Math.Max(1, room - indent)), style);
+    }
+
+    public Row KeyRow(UiTheme theme, int room)
+    {
+        bool opens = EnterOpens;
+        // What does not fit is left out, so the keys that nobody can guess come first.
+        var keys = new List<(string, string)>();
+        if (_many) keys.Add(("Space", "choose"));
+        keys.Add(("Enter", opens ? "open" : _many ? "done" : "choose"));
+        if (opens && _chosen.Count > 0) keys.Add(("Ctrl+D", "done"));
+        if (Rules.Parent(_folder!) is not null) keys.Add(("←", "up"));
+        if (!opens && Current?.Value is { IsFolder: true } at && !ReferenceEquals(at, Here)) keys.Add(("→", "open"));
+        keys.AddRange([("Esc", "cancel"), ("type", "to filter")]);
+        string count = _chosen.Count == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{_chosen.Count} chosen");
+        return PromptLook.Keys(room, count, theme, [.. keys]);
+    }
+
+    /// <summary>The name of a path without its folders.</summary>
+    public string NameOf(string path) => Rules.NameOf(Rules.Full(Rules.Top, path, _files.Home));
+
+    public string? FolderOf(string path) => Rules.Parent(path);
+}

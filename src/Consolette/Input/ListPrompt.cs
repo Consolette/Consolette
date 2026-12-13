@@ -292,6 +292,30 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     {
     }
 
+    /// <summary>False for the items of a list with check marks that have none, for example the folders among files.</summary>
+    private protected virtual bool CanCheck(Node node) => true;
+
+    /// <summary>The quiet text beside or below an item.</summary>
+    private protected virtual string Beside(Node node) => Second(node);
+
+    /// <summary>How many of the columns the names get, and how many the texts beside them would like to have.</summary>
+    private protected virtual (int Names, int Beside) Share(int columns, int names, int beside) => (Math.Min(names, columns), beside);
+
+    /// <summary>What stands in a list without items.</summary>
+    private protected virtual string Nothing => "(nothing to choose)";
+
+    private protected bool IsFiltered => _filter.Text.Length > 0;
+
+    /// <summary>Shows other items, with or without the text that was typed.</summary>
+    private protected void Replace(IEnumerable<T> items, bool keepFilter = false)
+    {
+        if (!keepFilter) _filter.Set(string.Empty);
+        _root.Children.Clear();
+        _root.Children.AddRange(items.Select(item => new Node { Value = item, Parent = _root }));
+        (_isBuilt, _at) = (false, null);
+        Build();
+    }
+
     /// <summary>A shortcut or a number was typed for the current item.</summary>
     private protected abstract void Take(Node node);
 
@@ -479,9 +503,11 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         foreach (Node node in _view)
         {
             _nameWidth = Math.Max(_nameWidth, node.Depth * 2 + SignWidth(node) + node.Name.Columns());
-            _describedWidth = Math.Max(_describedWidth, CharacterWidth.Width(Beside(node)));
+            _describedWidth = Math.Max(_describedWidth, CharacterWidth.Width(Second(node)));
         }
     }
+
+    private static string Second(Node node) => node.Reason is { } reason ? $"({reason})" : node.Description;
 
     private bool HasKeys => _key is not null || _keysFromStart;
 
@@ -529,17 +555,8 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
     private void FilterChanged()
     {
-        if (Load(_filter.Text) is { } items)
-        {
-            _root.Children.Clear();
-            _root.Children.AddRange(items.Select(item => new Node { Value = item, Parent = _root }));
-            (_isBuilt, _at) = (false, null);
-            Build();
-        }
-        else
-        {
-            Refresh();
-        }
+        if (Load(_filter.Text) is { } items) Replace(items, keepFilter: true);
+        else Refresh();
 
         Filtered();
     }
@@ -646,8 +663,6 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
     private int Digits() => _all.Count(node => !node.IsGroup).ToString(CultureInfo.InvariantCulture).Length;
 
-    private static string Beside(Node node) => node.Reason is { } reason ? $"({reason})" : node.Description;
-
     private List<Row> Body(UiTheme theme, bool active, int room, int left)
     {
         if (_preview is null || _at is null || _at.IsGroup) return List(theme, active, room, left);
@@ -680,7 +695,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     {
         if (_view.Count == 0)
         {
-            string text = _filter.Text.Length > 0 ? $"Nothing matches \"{_filter.Text}\"" : "(nothing to choose)";
+            string text = _filter.Text.Length > 0 ? $"Nothing matches \"{_filter.Text}\"" : Nothing;
             return [RowKit.Of("  " + text, theme.MutedStyle)];
         }
 
@@ -694,16 +709,16 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         // The second text stands beside the names when there is room for it, else below the current item. There it takes
         // rows from the list, and then a list that seemed to fit may need the bar at the side after all.
         int bar = _view.Count > page ? 2 : 0;
-        int inner, names, count;
+        int inner, names, second, count;
         bool beside;
         List<Row> below;
         while (true)
         {
             inner = Math.Max(1, room - pointer - (look.Filled ? 1 : 0) - bar);
-            names = Math.Min(_nameWidth, inner);
-            beside = _describedWidth > 0 && inner - names - 2 >= Math.Min(_describedWidth, 16);
+            (names, second) = Share(inner, _nameWidth, _describedWidth);
+            beside = second > 0 && inner - names - 2 >= Math.Min(second, 16);
             below = [];
-            if (!beside && _describedWidth > 0 && _at is not null && Beside(_at) is { Length: > 0 } about && inner > 4)
+            if (!beside && second > 0 && _at is not null && Beside(_at) is { Length: > 0 } about && inner > 4)
             {
                 int indent = Math.Min(inner / 2, _at.Depth * 2 + SignWidth(_at));
                 below = [.. RowKit.Wrap(about, theme.MutedStyle, inner - indent).Take(2).Select(row => RowKit.Of(RowKit.Space(pointer + indent), default).Put(row))];
@@ -719,7 +734,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         int at = _at is null ? 0 : _view.IndexOf(_at);
         Scroll(at, count);
 
-        int width = pointer + names + (beside ? 2 + Math.Min(_describedWidth, inner - names - 2) : 0) + (look.Filled ? 1 : 0);
+        int width = pointer + names + (beside ? 2 + Math.Min(second, inner - names - 2) : 0) + (look.Filled ? 1 : 0);
         var rows = new List<Row>();
         for (int i = _top; i < Math.Min(_view.Count, _top + count); i++)
         {
@@ -728,7 +743,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             if (node == _at) rows.AddRange(below);
         }
 
-        if (bar > 0) AddBar(rows, theme, room, width, count);
+        if (bar > 0) ScrollBar.Add(rows, theme, Math.Min(width + 1, room - 1), _top, count, _view.Count);
         return rows;
     }
 
@@ -758,19 +773,6 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         if (at >= _top + count) _top = at - count + 1;
         while (_top > 0 && _top == at && count > 1 && _view[_top - 1].IsGroup && at - _top < count - 1) _top--;
         _top = Math.Clamp(_top, 0, Math.Max(0, _view.Count - count));
-    }
-
-    /// <summary>A thin bar at the right side shows which part of the list is visible.</summary>
-    private void AddBar(List<Row> rows, UiTheme theme, int room, int width, int count)
-    {
-        int size = Math.Max(1, (int)Math.Round(rows.Count * (double)count / _view.Count));
-        int hidden = Math.Max(1, _view.Count - count);
-        int start = (int)Math.Round((rows.Count - size) * (double)_top / hidden);
-        for (int i = 0; i < rows.Count; i++)
-        {
-            bool thumb = i >= start && i < start + size;
-            rows[i].Pad(Math.Min(width + 1, room - 1)).Put(thumb ? "┃" : "│", thumb ? theme.MutedStyle : theme.BorderStyle);
-        }
     }
 
     private Row ItemRow(UiTheme theme, SelectStyle look, Node node, bool current, bool active, int pointer, int names, bool beside, int width, int room)
@@ -810,7 +812,8 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         {
             var (on, off, some) = look.Checks;
             int state = State(node);
-            row.Put((state == 2 ? on : state == 1 ? some : off) + " ", state > 0 ? theme.SuccessStyle.WithBold(false) : theme.MutedStyle);
+            if (!CanCheck(node)) row.Put(RowKit.Space(CharacterWidth.Width(on) + 1), default);
+            else row.Put((state == 2 ? on : state == 1 ? some : off) + " ", state > 0 ? theme.SuccessStyle.WithBold(false) : theme.MutedStyle);
         }
         else if (look.Radio is { } radio && !node.IsGroup)
         {
@@ -845,7 +848,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             int start = 0;
             for (int i = 1; i <= part.Text.Length; i++)
             {
-                if (i < part.Text.Length && hits.Contains(place + i) == hits.Contains(place + start)) continue;
+                if (i < part.Text.Length && (hits.Contains(place + i) == hits.Contains(place + start) || IsPartOfTheLast(part.Text[i]))) continue;
                 row.Put(part.Text[start..i], hits.Contains(place + start) ? hit : part.Style);
                 start = i;
             }
@@ -855,6 +858,10 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
         return row;
     }
+
+    /// <summary>An accent that is a character of its own, as in many file names of macOS, keeps the color of its letter.</summary>
+    private static bool IsPartOfTheLast(char c) =>
+        c >= '\u0300' && (char.IsLowSurrogate(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format);
 
     /// <summary>2: chosen, 1: a group with some chosen items, 0: not chosen.</summary>
     private protected static int State(Node node)

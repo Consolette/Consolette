@@ -101,6 +101,13 @@ internal sealed class KeyDecoder
         int held = numbers.Length > 1 ? Math.Max(0, numbers[1] - 1) : 0;
         ConsoleModifiers modifiers = ((held & 1) != 0 ? ConsoleModifiers.Shift : 0) | ((held & 2) != 0 ? ConsoleModifiers.Alt : 0)
             | ((held & 4) != 0 ? ConsoleModifiers.Control : 0);
+        if (_bytes[end] == '~' && numbers[0] is 200 or 201)
+        {
+            // The marks around a pasted text, letter by letter as .NET gives them. PasteReader reads them.
+            foreach (char c in $"\x1b[{numbers[0]}~") Put(KeyOf(c), c);
+            return end + 1;
+        }
+
         ConsoleKey key = (char)_bytes[end] switch
         {
             'A' => ConsoleKey.UpArrow,
@@ -111,6 +118,7 @@ internal sealed class KeyDecoder
             'F' => ConsoleKey.End,
             'Z' => ConsoleKey.Tab,
             'M' => ConsoleKey.Enter,
+            'S' => ConsoleKey.F4,
             '~' => numbers[0] switch
             {
                 1 or 7 => ConsoleKey.Home,
@@ -119,6 +127,7 @@ internal sealed class KeyDecoder
                 4 or 8 => ConsoleKey.End,
                 5 => ConsoleKey.PageUp,
                 6 => ConsoleKey.PageDown,
+                14 => ConsoleKey.F4,
                 _ => ConsoleKey.None,
             },
             _ => ConsoleKey.None,

@@ -82,7 +82,7 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         return this;
     }
 
-    /// <summary>Adds a last row with the sum of every number column.</summary>
+    /// <summary>Adds a last row with the sum of every number column. Take out a column like an ID with <c>c => c.NoTotal()</c>.</summary>
     public DataTable<T> Totals(bool show = true)
     {
         _totals = show;

@@ -17,6 +17,8 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
 
     private StyledLine? _title;
 
+    internal int LargestWidth => _maxWidth;
+
     /// <summary>The title without colors, or an empty text.</summary>
     private protected string TitleText => _title?.PlainText ?? string.Empty;
 

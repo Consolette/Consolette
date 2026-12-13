@@ -12,7 +12,7 @@ usage: python3 tests/terminal/input_check.py [--show]
   6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
-import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
 
 sys.argv = [sys.argv[0], "-"] + sys.argv[1:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +22,7 @@ from screen_check import Screen, pump
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
 SHOW = "--show" in sys.argv
+NAME = os.path.basename(sys.argv[0]).removesuffix(".py")  # files_check.py uses this file too
 PROGRAM = '''using Consolette;
 if (args.Contains("tty")) UI.Prompts.Input = PromptInput.Terminal;
 switch (args[0])
@@ -82,8 +83,25 @@ class Tool:
 
     def keys(self, *keys):
         for key in keys:
-            os.write(self.master, key if isinstance(key, bytes) else key.encode())
+            self.send(key if isinstance(key, bytes) else key.encode())
             self.wait(quiet=0.15, limit=0.8)
+
+    def send(self, data):
+        """Writes and reads at the same time, like a terminal. Else a long paste and a long answer wait for each other."""
+        def write():
+            left = data
+            while left:
+                left = left[os.write(self.master, left):]
+
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        writer.join(0.02)
+        until = time.time() + 20
+        while writer.is_alive() and time.time() < until:
+            self.wait(quiet=0.02, limit=0.1)
+            writer.join(0.01)
+        if writer.is_alive():
+            raise TimeoutError(f"the program does not read its keys, {len(data)} bytes were sent")
 
     def lines(self):
         return [line for line in ("".join(row).rstrip() for row in self.screen.g) if line]
@@ -289,8 +307,19 @@ def build(folder):
         f.write(PROGRAM)
     done = subprocess.run(["dotnet", "build", folder, "-c", "Release", "-v", "q", "--nologo"], capture_output=True, text=True)
     if done.returncode:
-        sys.exit("input_check: the test program does not build\n" + done.stdout[-3000:])
+        sys.exit(f"{NAME}: the test program does not build\n" + done.stdout[-3000:])
     return os.path.join(folder, "bin", "Release", "net10.0", "asks.dll")
+
+
+ALL = []
+
+
+def run_case(number):
+    case = ALL[number]
+    bad, picture = case()
+    if bad:  # a second look, for a slow computer
+        bad, picture = case()
+    return case.__name__.replace("_", " "), bad, picture
 
 
 def main():
@@ -298,22 +327,22 @@ def main():
     # under test inherit that, so Ctrl+C would do nothing. Set it back to normal.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     if not os.path.exists(LIBRARY):
-        sys.exit("input_check: build the solution first (dotnet build Consolette.slnx -c Release)")
+        sys.exit(f"{NAME}: build the solution first (dotnet build Consolette.slnx -c Release)")
     folder = os.path.realpath(tempfile.mkdtemp(prefix="consolette-input-"))
     failed = 0
     try:
         app = build(folder)
-        for case in cases(app):
-            bad, picture = case()
-            if bad:  # a second look, for a slow computer
-                bad, picture = case()
-            failed += bool(bad)
-            print("[FAIL]" if bad else "[PASS]", case.__name__.replace("_", " "), *bad, sep="  ")
-            if bad or SHOW:
-                print(picture)
+        ALL.extend(cases(app))
+        # The programs mostly wait for the terminal, so four of them run at the same time.
+        with multiprocessing.get_context("fork").Pool(4) as pool:
+            for name, bad, picture in pool.imap(run_case, range(len(ALL))):
+                failed += bool(bad)
+                print("[FAIL]" if bad else "[PASS]", name, *bad, sep="  ", flush=True)
+                if bad or SHOW:
+                    print(picture)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    print(f"input_check: {failed} FAILED" if failed else "input_check: ALL GREEN")
+    print(f"{NAME}: {failed} FAILED" if failed else f"{NAME}: ALL GREEN")
     sys.exit(1 if failed else 0)
 
 

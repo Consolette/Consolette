@@ -41,6 +41,13 @@ public static class SampleData
     public static readonly Request[] requests =
         [.. Enumerable.Range(1, 60).Select(i => new Request(i * 37 % 100, 20 + i * 37 % 100 * (i % 3 == 0 ? 0.4 : 1.5) + i * 53 % 29, i % 3 == 0))];
 
+    public static readonly FileItem[] files =
+    [
+        new("photos/2025/snow.jpg", 2_400_000, new(2025, 1, 12)), new("photos/2026/beach.jpg", 3_100_000, new(2026, 8, 2)),
+        new("photos/cat.png", 840_000, new(2026, 3, 9)), new("photos/img2.png", 48_200, new(2026, 5, 20)), new("photos/img10.png", 51_700, new(2026, 5, 21)),
+        new("photos/.thumbs/cat.png", 4_100, new(2026, 3, 9)), new("photos/notes.txt", 820, new(2026, 9, 14)),
+    ];
+
     public static readonly Suite[] suites = [new("Unit", 120, 4, 2), new("Web", 61, 18, 0), new("Database", 33, 0, 9)];
 
     // The commits of a day: busy weeks, quiet weeks and free weekends.

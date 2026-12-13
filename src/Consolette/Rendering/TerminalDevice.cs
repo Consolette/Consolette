@@ -30,6 +30,9 @@ internal abstract class TerminalDevice : IDisposable
         }
     }
 
+    /// <summary>Runs something that needs the terminal with the settings it had before.</summary>
+    public abstract void Lend(Action work);
+
     public abstract void Dispose();
 }
 
@@ -161,6 +164,20 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
 
     private (int Width, int Height) Size() =>
         NativeTerminal.TryGetWindowSize(_out, out int columns, out int rows) ? (columns, rows) : TerminalDetection.GetSize();
+
+    public override void Lend(Action work)
+    {
+        bool raw = _raw;
+        Restore();
+        try
+        {
+            work();
+        }
+        finally
+        {
+            if (raw) MakeRaw();
+        }
+    }
 
     private void Restore(object? sender, EventArgs e) => Restore();
 
@@ -297,6 +314,20 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
         ScreenInfo info;
         if (GetConsoleScreenBufferInfo(_out, &info) == 0) return (80, 24);
         return (Math.Max(1, info.Right - info.Left + 1), Math.Max(1, info.Bottom - info.Top + 1));
+    }
+
+    public override void Lend(Action work)
+    {
+        _ = SetConsoleMode(_in, _inMode);
+        try
+        {
+            work();
+        }
+        finally
+        {
+            _ = SetConsoleMode(_out, _outMode | ControlCodes);
+            _ = SetConsoleMode(_in, WindowInput);
+        }
     }
 
     private void Restore(object? sender, EventArgs e) => Dispose();

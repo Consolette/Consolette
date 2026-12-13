@@ -52,6 +52,18 @@ internal interface IQuestion
     /// <summary>One key of the user while the question is asked: Enter answers, Esc cancels.</summary>
     void Step(ConsoleKeyInfo key);
 
+    /// <summary>True for the key that answers. It is Enter for most questions; a text with several lines needs Enter itself.</summary>
+    bool Ends(ConsoleKeyInfo key);
+
+    /// <summary>What Enter does here when it does not answer, for example "new line", or null.</summary>
+    string? EnterDoes { get; }
+
+    /// <summary>True for a text with several lines: a paste is one text, and a pipe gives all of its lines.</summary>
+    bool TakesLines { get; }
+
+    /// <summary>Work that needs the terminal for itself, for example the editor of the user. It is given out once.</summary>
+    Action? TakeOutside();
+
     /// <summary>One key for the field. Returns false when the key did nothing, so a form can use it.</summary>
     bool Handle(ConsoleKeyInfo key);
 

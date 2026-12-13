@@ -62,5 +62,12 @@ internal sealed class PromptTerminal : IDisposable
     /// <summary>A terminal without control codes, for example the shell window of an editor.</summary>
     public static bool IsDumb() => Environment.GetEnvironmentVariable("TERM") == "dumb" && !OperatingSystem.IsWindows();
 
+    /// <summary>Gives the terminal to another program, for example an editor, and takes it back afterwards.</summary>
+    public void Lend(Action work)
+    {
+        if (_device is null) work();
+        else _device.Lend(work);
+    }
+
     public void Dispose() => _device?.Dispose();
 }

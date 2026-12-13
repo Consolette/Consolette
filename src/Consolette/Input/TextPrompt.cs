@@ -14,6 +14,12 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected LineEditor Editor { get; } = new();
 
+    /// <summary>The texts of <see cref="StartWith"/> and <see cref="Placeholder"/>.</summary>
+    private protected (string Start, string Example) Given => (_start, _placeholder);
+
+    /// <summary>Makes a text of the program or of a pipe fit into the field.</summary>
+    private protected virtual string Clean(string text) => text;
+
     /// <summary>What is typed now.</summary>
     public string Text => Editor.Text;
 
@@ -23,14 +29,14 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     /// <summary>Shows a quiet example as long as nothing is typed.</summary>
     public TSelf Placeholder(string text)
     {
-        _placeholder = text ?? string.Empty;
+        _placeholder = Clean(text ?? string.Empty);
         return (TSelf)this;
     }
 
     /// <summary>Starts with a text that the user can change.</summary>
     public TSelf StartWith(string text)
     {
-        _start = text ?? string.Empty;
+        _start = Clean(text ?? string.Empty);
         Editor.Set(_start);
         return (TSelf)this;
     }
@@ -55,7 +61,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override string? ReadLine(string line)
     {
-        Editor.Set(line);
+        Editor.Set(Clean(line));
         return null;
     }
 
