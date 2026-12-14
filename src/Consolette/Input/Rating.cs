@@ -1,0 +1,219 @@
+using System.Globalization;
+
+namespace Consolette;
+
+/// <summary>
+/// Asks for some stars: <c>int stars = new Rating("How was it?").Words("bad", "poor", "okay", "good", "great").Ask();</c>.
+/// The arrows or a digit choose. The short way is <c>UI.Rate("How was it?")</c>.
+/// </summary>
+public sealed class Rating : Prompt<Rating, int>
+{
+    private int _low = 1, _high = 5, _value, _typed;
+    private string[] _words = [];
+    private RatingStyle? _look;
+
+    /// <summary>Creates the question: 1 to 5 stars.</summary>
+    public Rating(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
+    {
+    }
+
+    /// <summary>Creates a question that reads from <paramref name="reader"/>.</summary>
+    public Rating(IInputReader reader) : base(null, reader)
+    {
+    }
+
+    /// <summary>Sets the most points, up to 20. The default is 5.</summary>
+    public Rating Max(int points)
+    {
+        _high = Math.Clamp(points, 1, 20);
+        _value = Math.Min(_value, _high);
+        return this;
+    }
+
+    /// <summary>The answer can be 0 too: a user who does not want to say anything only presses Enter.</summary>
+    public Rating Optional(bool optional = true)
+    {
+        _low = optional ? 0 : 1;
+        return this;
+    }
+
+    /// <summary>Sets a word for every number of points, beginning with 1.</summary>
+    public Rating Words(params string[] words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        _words = [.. words.Select(word => RowKit.Clean((word ?? string.Empty).ReplaceLineEndings(" ")))];
+        return this;
+    }
+
+    /// <summary>Applies a preset from <see cref="RatingStyles"/>.</summary>
+    public Rating Style(RatingStyle style)
+    {
+        _look = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>The points that are chosen now. 0: nothing yet.</summary>
+    public int Value => _value;
+
+    private RatingStyle StarLook => _look ?? RatingStyles.Stars;
+
+    private protected override PromptStyle OwnLook => StarLook.Question ?? base.OwnLook;
+
+    private protected override bool IsAscii => StarLook.Ascii || base.IsAscii;
+
+    private protected override string Hint => string.Empty;
+
+    private protected override void DefaultChanged(int value) => _value = Math.Clamp(value, 0, _high);
+
+    private protected override void Clear() => (_value, _typed) = (HasDefault ? Math.Clamp(DefaultValue, 0, _high) : 0, 0);
+
+    // ------------------------------------------------------------------ keys
+
+    private bool IsList => StarLook.Shape == RatingShape.Rows;
+
+    private protected override bool Use(ConsoleKeyInfo key)
+    {
+        int typed = _typed;
+        _typed = 0;
+        switch (key.Key)
+        {
+            case ConsoleKey.LeftArrow: return Set(_value - 1);
+            case ConsoleKey.RightArrow: return Set(_value + 1);
+            // In the list the most points stand at the top.
+            case ConsoleKey.UpArrow when IsList || !InForm: return Set(_value + 1);
+            case ConsoleKey.DownArrow when IsList || !InForm: return Set(_value == 0 && IsList ? _high : _value - 1);
+            case ConsoleKey.Home: return Set(1);
+            case ConsoleKey.End: return Set(_high);
+            case ConsoleKey.Backspace or ConsoleKey.Delete when _low == 0:
+                _value = 0;
+                return true;
+        }
+
+        char c = key.KeyChar;
+        if ((key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0) return false;
+        if (c == '+') return Set(_value + 1);
+        if (c == '-') return Set(_value - 1);
+        if (!char.IsAsciiDigit(c)) return false;
+        int digit = c - '0', both = typed * 10 + digit;
+        // With 10 points "10" is typed with two keys.
+        int points = both <= _high ? both : digit;
+        if (points > _high || (points == 0 && _low > 0)) return true;
+        (_value, _typed) = (points, points);
+        return true;
+    }
+
+    private bool Set(int points)
+    {
+        _value = Math.Clamp(points, _low, _high);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the answer
+
+    private protected override bool TryRead(out int answer, out string problem)
+    {
+        answer = _value;
+        problem = answer >= _low ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"Please choose 1 to {_high}");
+        return problem.Length == 0;
+    }
+
+    private string WordOf(int points) => points >= 1 && points <= _words.Length ? _words[points - 1] : string.Empty;
+
+    private protected override Row Describe(int answer, UiTheme theme)
+    {
+        if (answer <= 0) return RowKit.Of("no answer", theme.MutedStyle);
+        string word = WordOf(answer);
+        Row row = StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.WithBold(false)) : Signs(answer, theme, true, 1);
+        return word.Length > 0 ? row.Put("  " + word, theme.TextStyle) : row;
+    }
+
+    private string Of(int points) => string.Create(CultureInfo.InvariantCulture, $"{points} of {_high}");
+
+    private protected override string? ReadLine(string line)
+    {
+        line = line.Trim();
+        if (line.Length == 0 && (HasDefault || _low == 0)) return null;
+        int word = Array.FindIndex(_words, one => string.Equals(one, line, StringComparison.OrdinalIgnoreCase)) + 1;
+        if (word > 0 && word <= _high) _value = word;
+        else if (int.TryParse(line, NumberStyles.None, CultureInfo.InvariantCulture, out int points) && points >= _low && points <= _high) _value = points;
+        else return string.Create(CultureInfo.InvariantCulture, $"Please write a number from {_low} to {_high}.");
+        return null;
+    }
+
+    // ------------------------------------------------------------------ the picture
+
+    private UiStyle ColorOf(int points, UiTheme theme) => StarLook.ByValue
+        ? UiStyle.Plain.Color(Gradient.Traffic.Reversed().At(_high < 2 ? 1 : (points - 1) / (double)(_high - 1)))
+        : StarLook.Tone.Style(theme).WithBold(false);
+
+    private int SignWidth => StarLook.Shape == RatingShape.Bars ? 1 : Math.Max(CharacterWidth.Width(StarLook.Full), CharacterWidth.Width(StarLook.Empty));
+
+    private Row Signs(int points, UiTheme theme, bool active, int gap)
+    {
+        RatingStyle look = StarLook;
+        var row = new Row();
+        UiStyle color = ColorOf(Math.Max(1, points), theme);
+        for (int i = 1; i <= _high; i++)
+        {
+            bool on = i <= points;
+            string sign = look.Shape == RatingShape.Bars ? on ? "▂▃▄▅▆▇█"[_high < 2 ? 6 : (i - 1) * 6 / (_high - 1)].ToString() : "▁" : on ? look.Full : look.Empty;
+            row.Put(i > 1 ? RowKit.Space(gap) : string.Empty, default).Put(new Row().Put(sign, on ? color.WithBold(active) : theme.BorderStyle).Pad(SignWidth));
+        }
+
+        return row;
+    }
+
+    private Row Field(UiTheme theme, bool active, int room)
+    {
+        // The words have the room of the longest one, so nothing moves.
+        int word = _words.Take(_high).Select(CharacterWidth.Width).DefaultIfEmpty(0).Max();
+        if (StarLook.Shape == RatingShape.Numbers)
+        {
+            var numbers = new Row();
+            for (int i = 1; i <= _high; i++) numbers.Put(PromptLook.Button(i.ToString(CultureInfo.InvariantCulture), i == _value, theme, StarLook.Tone));
+            if (numbers.Columns() <= room) return WithWord(numbers);
+        }
+        else
+        {
+            int wide = _high * SignWidth;
+            if (wide + (_high - 1) <= room) return WithWord(Signs(_value, theme, active, 1));
+            if (wide <= room) return Signs(_value, theme, active, 0);
+        }
+
+        // Too narrow for the signs: the number says it too.
+        string text = _value == 0 ? string.Create(CultureInfo.InvariantCulture, $"– of {_high}") : Of(_value);
+        return RowKit.Of(RowKit.Shorten(text, room), _value == 0 ? theme.MutedStyle : ColorOf(_value, theme));
+
+        Row WithWord(Row row)
+        {
+            string text = WordOf(_value);
+            return word == 0 || row.Columns() + 2 + word > room ? row : row.Put("  ", default).Put(new Row().Put(text, theme.TextStyle).Pad(word));
+        }
+    }
+
+    /// <summary>One row for every number of points, the most at the top.</summary>
+    private List<Row> List(UiTheme theme, bool active, int room, int rows)
+    {
+        var list = new List<Row>();
+        int gap = 2 + _high * SignWidth + (_high - 1) <= room ? 1 : 0;
+        for (int i = _high; i >= Math.Max(1, _low); i--)
+        {
+            bool here = i == _value;
+            Row row = RowKit.Of(here ? "❯ " : "  ", active ? theme.AccentStyle : theme.MutedStyle);
+            Row signs = 2 + _high * SignWidth <= room ? Signs(i, theme, here, gap) : RowKit.Of(Of(i), here ? ColorOf(i, theme) : theme.MutedStyle);
+            if (WordOf(i) is { Length: > 0 } word) signs.Put("  " + word, here ? theme.TextStyle.Bold() : theme.MutedStyle);
+            list.Add(row.Put(signs).Cut(room));
+        }
+
+        if (list.Count <= rows) return list;
+        int first = Math.Clamp(_high - Math.Max(1, _value) - rows / 2, 0, list.Count - rows);
+        return list.GetRange(first, rows);
+    }
+
+    private protected override PromptParts Inside(UiTheme theme, bool active)
+    {
+        Func<int, Row> keys = room => PromptLook.Keys(room, string.Empty, theme, (IsList ? "↑↓" : "←→", "choose"), ("Enter", "take"), (_high < 10 ? $"1-{_high}" : "0-9", "type"));
+        return IsList ? With(theme, body: (room, rows) => List(theme, active, room, rows), keys: keys, openRows: 10)
+            : With(theme, field: room => Field(theme, active, room), fieldRoom: Math.Min(24, _high * (SignWidth + 1) - 1), keys: keys);
+    }
+}

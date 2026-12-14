@@ -240,6 +240,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     private protected bool InForm { get; private set; }
 
+    /// <summary>True after a wrong answer: the message below says why.</summary>
+    private protected bool IsRefused => _refused;
+
     private protected string LabelText => _label?.PlainText ?? string.Empty;
 
     /// <summary>Uses one key. Returns false when it means nothing here.</summary>
@@ -288,6 +291,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Enter answers. A form goes to its next field instead.</summary>
     private protected virtual void Enter() => ((IQuestion)this).Accept(finish: true);
 
+    /// <summary>For questions with several parts: goes to the next one. False when this was the last one.</summary>
+    private protected virtual bool NextPart() => false;
+
     /// <summary>After a wrong answer the message goes away as soon as the answer is right.</summary>
     private protected virtual bool ChecksWhileTyping => true;
 
@@ -309,7 +315,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     /// <summary>The parts with everything that is the same for all questions.</summary>
     private protected PromptParts With(UiTheme theme, Func<int, Row>? field = null, bool typed = false, int fieldRoom = 14, string? gap = null,
-        Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null)
+        Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null, int openRows = 6)
     {
         Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
         if (question.Count > 0 && Hint is { Length: > 0 } hint) question.Put($" ({hint})", theme.MutedStyle);
@@ -322,6 +328,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
             FieldRoom = fieldRoom,
             Gap = gap,
             Body = body,
+            OpenRows = openRows,
             Keys = KeysShown ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
             Problem = _problem,
@@ -435,7 +442,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         if (_stage != PromptStage.Open) return;
         if (Ends(key))
         {
-            Enter();
+            if (!NextPart()) Enter();
             return;
         }
 
@@ -457,6 +464,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
         return used;
     }
+
+    bool IQuestion.NextPart() => NextPart();
 
     bool IQuestion.Accept(bool finish)
     {

@@ -368,6 +368,14 @@ internal static class OkLab
             Byte(-0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z));
     }
 
+    /// <summary>How different two colors look. The hue counts more than the light, so a dark teal is near teal and not near navy.</summary>
+    public static double Distance((byte R, byte G, byte B) one, (byte R, byte G, byte B) other)
+    {
+        var (l1, a1, b1) = Of(one);
+        var (l2, a2, b2) = Of(other);
+        return 0.3 * (l1 - l2) * (l1 - l2) + (a1 - a2) * (a1 - a2) + (b1 - b2) * (b1 - b2);
+    }
+
     private static (double L, double A, double B) Of((byte R, byte G, byte B) color)
     {
         double r = Linear(color.R), g = Linear(color.G), b = Linear(color.B);

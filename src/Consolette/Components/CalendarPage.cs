@@ -59,7 +59,7 @@ public sealed partial class Calendar
         public bool Fits(int width) => Width <= width && (!Look.Planner || Cell >= 8);
     }
 
-    private const int BetweenMonths = 3;
+    private int BetweenMonths => _picking is null ? 3 : 2;
 
     private protected override bool IsAscii => _style.Ascii;
 
@@ -128,7 +128,7 @@ public sealed partial class Calendar
     private List<Row> MonthsBeside(int from, int count, Sizes sizes, Marks marks, UiTheme theme)
     {
         // Months in one row have the same number of weeks, so their frames end together.
-        int weeks = Enumerable.Range(from, count).Max(i => WeeksOf(_first.AddMonths(i)));
+        int weeks = Math.Max(WeeksIn(sizes.Look), Enumerable.Range(from, count).Max(i => WeeksOf(_first.AddMonths(i))));
         List<Row>[] months = [.. Enumerable.Range(from, count).Select(i => Month(_first.AddMonths(i), weeks, sizes, marks, theme))];
         if (count == 1) return months[0];
         var rows = new List<Row>(months[0].Count);
@@ -180,7 +180,7 @@ public sealed partial class Calendar
     private List<Row> Month(DateOnly month, int weeks, Sizes sizes, Marks marks, UiTheme theme)
     {
         CalendarStyle look = sizes.Look;
-        string title = MonthTitle(month, sizes.Width - 4);
+        string title = Turned(MonthTitle(month, sizes.Width - 4), month);
         if (look.Lines) return Grid(month, weeks, sizes, marks, title, theme);
 
         int inner = sizes.Width - (look.Frame is null ? 0 : 2);
@@ -267,7 +267,7 @@ public sealed partial class Calendar
 
         // Texts stand below the number in a planner, so there the numbers begin in the same column as the texts.
         string number = day.Day.ToString(CultureInfo.InvariantCulture).PadLeft(look.Planner ? 1 : 2);
-        UiStyle style = IsWeekend(day.DayOfWeek) ? theme.MutedStyle : theme.TextStyle;
+        UiStyle style = StyleOf(day, theme);
         (char Glyph, UiStyle Style) left = (' ', default), right = (' ', default);
         // A planner draws a range as a bar below the numbers.
         if (!look.Planner && marks.Range(day, out bool before, out bool after) is { } range)
@@ -290,11 +290,13 @@ public sealed partial class Calendar
 
         if (today)
         {
-            UiStyle color = marks.Single(day) is { } own ? own.Tone.Style(theme).WithBold() : theme.AccentStyle;
+            UiStyle color = _picking is not null ? ChosenStyle(day, theme) : marks.Single(day) is { } own ? own.Tone.Style(theme).WithBold() : theme.AccentStyle;
             style = look.TodayFilled ? RowKit.Filled(color.Foreground).Bold() : color;
             left = (look.Today[0], color.WithBold(false));
             right = (look.Today[1], color.WithBold(false));
         }
+
+        if (_picking is not null && right.Glyph == ' ' && PlainText.IsActive && _picking.IsClosed(day)) right = ('×', theme.BorderStyle);
 
         // In a tight calendar the left side takes the empty column behind the day before.
         if (!look.Tight) row.Put(left.Glyph.ToString(), left.Style);

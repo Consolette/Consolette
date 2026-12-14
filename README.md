@@ -241,6 +241,38 @@ new Select<string>("Region")
     .Print();
 ```
 
+Days, times, numbers, switches, stars and colors have questions of their own. The user changes them with the arrows
+or types the value:
+
+```csharp
+DateOnly day = UI.PickDate("Delivery");
+TimeOnly at = UI.PickTime("Start", stepMinutes: 15);
+int volume = UI.Slide("Volume", 0, 100);
+bool dark = UI.Toggle("Dark mode");
+int stars = UI.Rate("How was it?");
+UiColor color = UI.PickColor("Label");
+```
+
+```csharp
+new DatePicker("Delivery")
+    .Today(new DateOnly(2027, 1, 11))
+    .Disable(DayOfWeek.Sunday)
+    .Start(new DateOnly(2027, 1, 15))
+    .Print();
+```
+
+```text
+? Delivery  Fri, 15 Jan 2027
+       ‹ January 2027 ›
+  Mo  Tu  We  Th  Fr  Sa  Su
+                   1   2   3×
+   4   5   6   7   8   9  10×
+  11  12  13  14 ▐15▌ 16  17×
+  18  19  20  21  22  23  24×
+  25  26  27  28  29  30  31×
+  ←→ day   ↑↓ week   Enter choose   PgUp/PgDn month   t today
+```
+
 A form shows several questions at the same time:
 
 ```csharp

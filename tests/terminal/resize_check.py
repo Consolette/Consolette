@@ -27,6 +27,8 @@ PROGRAM = '''using Consolette;
 Console.WriteLine("line before");
 if (args[0] == "ask") { string? a = UI.Ask("Project name?"); Console.WriteLine("got " + a?.Length); }
 if (args[0] == "select") { string s = UI.Select("Which server?", new[] { "api-1 in London with a rather long description", "worker-1", "cache-1" }, x => x); Console.WriteLine("got " + s); }
+if (args[0] == "day") { DateOnly d = new DatePicker("Which day?").Today(new(2027, 1, 11)).Start(new(2027, 1, 15)).Ask(); Console.WriteLine("got " + d.Day); }
+if (args[0] == "slide") { int v = new Slider("How loud?").Default(60).Style(SliderStyles.Scale).Ask(); Console.WriteLine("got " + v); }
 if (args[0] == "progress") { UI.Progress("Downloading", 100, t => { for (int i = 0; i < 100; i++) { t.Advance(); Thread.Sleep(60); } }); Console.WriteLine("end"); }
 if (args[0] == "live") { UI.Live(live => { for (int i = 0; i <= 60; i++) { live.Show(new Pane().Title("Job").Add(string.Join(" ", Enumerable.Repeat("word", 25)) + " " + i)); Thread.Sleep(80); } }); Console.WriteLine("end"); }
 if (args[0] == "tasks") { UI.Progress(p => { var one = p.Add("First", 60); var two = p.Add("Second"); var three = p.Add("Third", 200); for (int i = 0; i < 60; i++) { one.Advance(); three.Advance(); if (i == 30) UI.Say("said in between"); Thread.Sleep(80); } }); Console.WriteLine("end"); }
@@ -151,6 +153,24 @@ def prompts(job):
         result = verdict(r, (lambda: count(r, "Which server?") == 1, "the question is not there exactly once"),
                          (lambda: count(r, "worker-1") == 1 and count(r, "api-1") == 1 and count(r, "cache-1") == 1, "an option is missing, double or mixed with old text"),
                          (lambda: len([l for l in r.lines() if l.strip()]) <= 6, "old lines are left on the screen"))
+    elif name == "day: smaller, then big again":
+        r = Run([*app, "day"], 20, 80, "Which day?")
+        r.resize(8, 28)
+        small = verdict(r, (lambda: count(r, "▐15▌") == 1, "the chosen day is not visible exactly once in the small window"), (lambda: max(map(len, r.lines())) <= 28, "wider than the window"))
+        r.resize(20, 100)
+        big = verdict(r, (lambda: count(r, "January 2027") == 1 and count(r, "▐15▌") == 1 and count(r, "Which day?") == 1, "the calendar is not there exactly once in the big window"),
+                      (lambda: any("25  26  27  28  29  30  31" in l for l in r.lines()), "the last week does not come back"))
+        r.keys("<Down>")
+        r.keys("<Enter>")
+        until(r, lambda: count(r, "got") == 1, 3)
+        done = verdict(r, (lambda: count(r, "✓ Which day?  Fri, 22 Jan 2027") == 1 and count(r, "got 22") == 1 and count(r, "January") == 0, "old lines are left after the answer"))
+        result = next((x for x in (small, big, done) if x[0]), done)
+    elif name == "slide: the line grows with the window":
+        r = Run([*app, "slide"], 12, 26, "How loud?")
+        narrow = next((len(l) for l in r.lines() if "●" in l), 0)
+        r.resize(12, 90)
+        result = verdict(r, (lambda: 0 < narrow <= 26, "the line is not in the narrow window"), (lambda: count(r, "●") == 1 and any("●" in l and len(l) > narrow + 8 for l in r.lines()), "the line does not grow"),
+                         (lambda: count(r, "How loud?") == 1 and count(r, "100") == 1, "old lines are left on the screen"))
     elif name in MOVING:
         arg, begins, once = MOVING[name]
         r = Run([*app, arg], 14, 80, limit=0.1)
@@ -205,7 +225,7 @@ def pages(page):
     if page == "input: every field can be reached in 50x20":
         r = open_page("input", 20, 50)
         hidden = []
-        for i in range(7):
+        for i in range(14):
             if not any("▸" in l for l in r.lines()):
                 hidden.append(i + 1)
             r.keys("<Tab>")
@@ -265,7 +285,7 @@ def main():
         sys.exit("resize_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "resize.dll")]
     names = ["ask: long text in a 40 column window", "ask: window gets wider, no key pressed", "ask: window gets narrower",
-             "select: 30 column window", "progress: wider, then narrower", "live: wider, then narrower", *MOVING]
+             "select: 30 column window", "day: smaller, then big again", "slide: the line grows with the window", "progress: wider, then narrower", "live: wider, then narrower", *MOVING]
     jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *STATIC]]
     failed = 0
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:

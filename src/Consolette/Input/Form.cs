@@ -6,7 +6,7 @@ namespace Consolette;
 /// Several questions on one screen: <c>new Form("New user").Text("name", "Name").Number("age", "Age").Confirm("news", "Send news?").Ask()</c>.
 /// Tab and the arrows go from field to field, Enter goes on, and the button at the end checks everything.
 /// </summary>
-public sealed class Form : Prompt<Form, FormAnswers>
+public sealed partial class Form : Prompt<Form, FormAnswers>
 {
     /// <summary>A question with its name, or a component that is only shown.</summary>
     private sealed record Field(string Name, IFormInput? Input, UiComponent? Shown)
@@ -167,7 +167,7 @@ public sealed class Form : Prompt<Form, FormAnswers>
     {
         if (!OnButton && FocusedField is { } field)
         {
-            if (!field.Inner.Accept(finish: false)) return;
+            if (field.Inner.NextPart() || !field.Inner.Accept(finish: false)) return;
             if (_at + 1 < Stops)
             {
                 Go(_at + 1);
@@ -276,9 +276,9 @@ public sealed class Form : Prompt<Form, FormAnswers>
         // Label and field stand side by side when the field keeps at least half of the row.
         bool beside = room >= 28 && widest + 4 <= room / 2;
         int column = beside ? widest + 4 : 2;
-        List<Block> blocks = Blocks(theme, active, room, beside, column, most: 6);
+        List<Block> blocks = Blocks(theme, active, room, beside, column, most: int.MaxValue);
         // An open list gives rows back when the window is low.
-        if (blocks.Sum(block => block.Rows.Count) > left) blocks = Blocks(theme, active, room, beside, column, Math.Clamp(left - 5, 2, 6));
+        if (blocks.Sum(block => block.Rows.Count) > left) blocks = Blocks(theme, active, room, beside, column, Math.Max(Math.Clamp(left - 1, 1, 2), left - 5));
         List<Row> all = Fit(blocks, left, theme);
         // The width does not depend on what is typed, and in a frame that fits exactly the labels stay at the side.
         if (beside && all.Count > 0) all[0] = all[0].Pad(Math.Max(28, (widest + 4) * 2));
@@ -348,8 +348,10 @@ public sealed class Form : Prompt<Form, FormAnswers>
         Row indent = RowKit.Of(RowKit.Space(column + 1), default);
         if (here && parts.Body is { } body)
         {
-            // An open list: a few rows, the rest scrolls.
-            rows.AddRange(body(inner, most).Select(row => new Row(indent).Put(row)));
+            // An open list: a few rows, the rest scrolls. A picture that is too wide for this column may use the whole form.
+            List<Row> open = body(inner, Math.Min(most, parts.OpenRows));
+            if (open.Count > 0) rows.AddRange(open.Select(row => new Row(indent).Put(row)));
+            else rows.AddRange(body(Math.Max(1, room - 2), Math.Min(most, parts.OpenRows)).Select(row => RowKit.Of("  ", default).Put(row)));
         }
 
         return [.. rows, .. Notes()];
@@ -387,13 +389,14 @@ public sealed class Form : Prompt<Form, FormAnswers>
         }
 
         if (rows.Count <= left) return rows;
-        int room = Math.Max(1, left - 2);
-        if (left < 4) room = left;
+        // Two rows say how many rows are hidden, but the open field is more important.
+        bool tight = left < 4 || to - from > left - 2;
+        int room = tight ? left : left - 2;
         if (from < _top) _top = from;
         if (to > _top + room) _top = Math.Min(from, to - room);
         _top = Math.Clamp(_top, 0, rows.Count - room);
         List<Row> shown = rows.GetRange(_top, room);
-        if (left < 4) return shown;
+        if (tight) return shown;
         int after = rows.Count - _top - room;
         shown.Insert(0, More("↑", _top, theme));
         shown.Add(More("↓", after, theme));

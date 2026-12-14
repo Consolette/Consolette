@@ -17,13 +17,19 @@ public sealed class InputPage : ShowcasePage
         .SelectMany("extras", "Extras", ["Gift box", "Fast delivery", "Insurance", "Letter"], more: x => x.Max(2))
         .Question("note", new TextArea("Note").Placeholder("a text with several lines").MaxLength(200))
         .Question("file", new FilePicker("File").Help("Type a name or a path, for example ~/"))
+        .Date("day", "Delivery", x => x.Today(new DateOnly(2027, 1, 11)).Disable(DayOfWeek.Sunday))
+        .Time("time", "Time", x => x.Step(15).Start(new TimeOnly(9, 0)))
+        .Slider("volume", "Volume", more: x => x.Unit("%").Default(40))
+        .Question("settings", new Toggles("Settings").Add("Messages", true).Add("Sounds"))
+        .Rating("stars", "Rating", x => x.Words("bad", "poor", "okay", "good", "great").Optional())
+        .Color("color", "Color")
         .Confirm("terms", "Order now?")
         .Submit("Send")
         .ShowKeys(false);
 
     public override string Name => "input";
     public override string Title => "Questions";
-    public override string Description => "Text, passwords, numbers, lists and yes or no: try them all.";
+    public override string Description => "Text, numbers, lists, days, colors and more: try them all.";
 
     /// <summary>The answers, after the button was pressed.</summary>
     public FormAnswers? Answers => _form.Answer;
@@ -64,6 +70,7 @@ public sealed class InputPage : ShowcasePage
     {
         IEnumerable<string> items => string.Join(", ", items),
         bool yes => yes ? "yes" : "no",
+        IReadOnlyDictionary<string, bool> switches => string.Join(", ", switches.Select(one => $"{one.Key} {(one.Value ? "on" : "off")}")),
         _ => answer?.ToString() ?? string.Empty,
     };
 }

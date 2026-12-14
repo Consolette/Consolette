@@ -1,0 +1,117 @@
+using System.Globalization;
+
+namespace Consolette;
+
+/// <summary>Reads days and times the way people type them.</summary>
+internal static class DateText
+{
+    /// <summary>What to say when the text is not a day.</summary>
+    public const string Wanted = "Please type a date like 2026-12-28, or +3 for three days later";
+
+    /// <summary>
+    /// Reads "2026-12-28", "28.12.2026", "12-28", "28", "+3", "-2w", "+1m", "today" or "tomorrow". What is left out comes
+    /// from <paramref name="from"/>. A text that can mean two different days, such as "3/4", is not read.
+    /// </summary>
+    public static bool TryDay(string text, DateOnly from, DateOnly today, out DateOnly day)
+    {
+        text = text.Trim().ToLowerInvariant();
+        day = from;
+        switch (text)
+        {
+            case "": return false;
+            case "today": day = today; return true;
+            case "tomorrow": day = Moved(today, 1); return true;
+            case "yesterday": day = Moved(today, -1); return true;
+        }
+
+        if (text[0] is '+' or '-') return TryStep(text, from, out day);
+        char sign = text.Contains('.') ? '.' : text.Contains('/') ? '/' : '-';
+        string[] parts = text.Split(sign);
+        if (sign == '.' && parts[^1].Length == 0) parts = parts[..^1]; // "28.12."
+        if (parts.Length > 3) return false;
+        var numbers = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i].Trim() is not { Length: > 0 and <= 8 } part || !int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return false;
+        }
+
+        if (parts.Length == 1) return text.Length == 8 ? Is(numbers[0] / 10000, numbers[0] / 100 % 100, numbers[0] % 100, out day) : text.Length <= 2 && Is(from.Year, from.Month, numbers[0], out day);
+        if (parts.Length == 3 && parts[0].Trim().Length == 4) return Is(numbers[0], numbers[1], numbers[2], out day);
+        if (parts.Length == 3 && parts[2].Trim().Length != 4) return false;
+        int year = parts.Length == 3 ? numbers[2] : from.Year;
+        (int first, int second) = (numbers[0], numbers[1]);
+        if (sign == '.') return Is(year, second, first, out day);
+        // Without a year at the end it is the end of "2026-12-28".
+        if (sign == '-' && parts.Length == 2) return parts[0].Trim().Length <= 2 && Is(year, first, second, out day);
+        if (first > 12 || first == second) return Is(year, second, first, out day);
+        return second > 12 && Is(year, first, second, out day);
+    }
+
+    private static bool Is(int year, int month, int number, out DateOnly day)
+    {
+        bool good = year is >= 1 and <= 9999 && month is >= 1 and <= 12 && number >= 1 && number <= DateTime.DaysInMonth(year, month);
+        day = good ? new DateOnly(year, month, number) : default;
+        return good;
+    }
+
+    /// <summary>"+3" are three days, "+2w" two weeks, "-1m" is one month back and "+1y" one year.</summary>
+    private static bool TryStep(string text, DateOnly from, out DateOnly day)
+    {
+        day = from;
+        char unit = text[^1];
+        string digits = char.IsAsciiLetter(unit) ? text[1..^1] : text[1..];
+        if (digits.Length > 5 || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int count)) return false;
+        if (text[0] == '-') count = -count;
+        switch (unit)
+        {
+            case 'w': day = Moved(from, count * 7); return true;
+            case 'm': day = Turned(from, count); return true;
+            case 'y': day = Turned(from, count * 12); return true;
+            default: day = Moved(from, count); return unit == 'd' || char.IsAsciiDigit(unit);
+        }
+    }
+
+    /// <summary>So many days later. The calendar ends in the years 1 and 9999.</summary>
+    public static DateOnly Moved(DateOnly day, int days) => DateOnly.FromDayNumber((int)Math.Clamp((long)day.DayNumber + days, 0, DateOnly.MaxValue.DayNumber));
+
+    /// <summary>So many months later. The 31st becomes the last day of a shorter month.</summary>
+    public static DateOnly Turned(DateOnly day, int months)
+    {
+        long at = Math.Clamp((day.Year - 1) * 12L + day.Month - 1 + months, 0, 9999 * 12 - 1);
+        int year = (int)(at / 12) + 1, month = (int)(at % 12) + 1;
+        return new DateOnly(year, month, Math.Min(day.Day, DateTime.DaysInMonth(year, month)));
+    }
+
+    /// <summary>Reads two days: "2027-01-11 2027-01-15", "2027-01-11..2027-01-15", "11 to 15" or "2027-01-11 +4".</summary>
+    public static bool TryDays(string text, DateOnly from, DateOnly today, out DateOnly first, out DateOnly last)
+    {
+        string[] parts = text.ToLowerInvariant().Replace("..", " ").Replace(" to ", " ").Replace('–', ' ').Replace(" - ", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        first = last = from;
+        if (parts.Length is 0 or > 2 || !TryDay(parts[0], from, today, out first)) return false;
+        last = first;
+        return parts.Length == 1 || TryDay(parts[1], first, today, out last);
+    }
+
+    /// <summary>Reads "14:30", "2:30 pm", "1430", "9" or "14:30:15".</summary>
+    public static bool TryTime(string text, out TimeOnly time)
+    {
+        time = default;
+        text = text.Trim().ToLowerInvariant();
+        bool pm = text.EndsWith('p') || text.EndsWith("pm"), am = text.EndsWith('a') || text.EndsWith("am");
+        if (pm || am) text = text.TrimEnd('m', 'p', 'a').TrimEnd();
+        string[] parts = text.Split(':', '.');
+        if (parts.Length == 1 && text.Length is 3 or 4 && !text.Contains(':') && !text.Contains('.')) parts = [text[..^2], text[^2..]];
+        if (parts.Length is 0 or > 3) return false;
+        var numbers = new int[3];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i].Length is 0 or > 2 || (i > 0 && parts[i].Length != 2) || !int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return false;
+        }
+
+        if ((pm || am) && numbers[0] is < 1 or > 12) return false;
+        if (pm || am) numbers[0] = numbers[0] % 12 + (pm ? 12 : 0);
+        if (numbers[0] > 23 || numbers[1] > 59 || numbers[2] > 59) return false;
+        time = new TimeOnly(numbers[0], numbers[1], numbers[2]);
+        return true;
+    }
+}

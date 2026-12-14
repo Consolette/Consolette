@@ -67,6 +67,9 @@ internal interface IQuestion
     /// <summary>One key for the field. Returns false when the key did nothing, so a form can use it.</summary>
     bool Handle(ConsoleKeyInfo key);
 
+    /// <summary>Enter goes to the next part of the question, for example from a day to its time. False when this was the last one.</summary>
+    bool NextPart();
+
     /// <summary>Checks the answer and remembers it. When it is not good the question shows why.</summary>
     bool Accept(bool finish);
 

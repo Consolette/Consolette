@@ -168,7 +168,8 @@ internal static class PromptLoop
             window = output.Size;
             string busy = check is null ? string.Empty : Moving[(int)(Stopwatch.GetElapsedTime(started).TotalMilliseconds / 80) % Moving.Length] + " checking";
             // The cursor of the terminal stands below the picture, so one row of the window is not for it.
-            List<Row> rows = question.Picture(output.Width, Math.Max(1, window.Height - 1), busy, question.Patience is null ? -1 : seconds);
+            List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
+                () => question.Picture(output.Width, Math.Max(1, window.Height - 1), busy, question.Patience is null ? -1 : seconds));
             if (shown is not null && !region.IsOutdated && Same(rows, shown)) return;
             shown = rows;
             try

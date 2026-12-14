@@ -98,6 +98,9 @@ internal sealed class PromptParts
     /// <summary>What stands below, for example the items of a list, in a width and at most so many rows.</summary>
     public Func<int, int, List<Row>>? Body { get; init; }
 
+    /// <summary>The most rows of the body in a form. A list scrolls, a calendar needs a few more rows.</summary>
+    public int OpenRows { get; init; } = 6;
+
     /// <summary>A quiet explanation.</summary>
     public Row Help { get; init; } = [];
 
@@ -153,11 +156,19 @@ internal static class PromptLook
         if (parts.Body is not null) top.AddRange(help);
         if (!bare && parts.Keys?.Invoke(Math.Max(1, room - indent)) is { Count: > 0 } keys) end.AddRange(Indented([keys], indent));
 
-        // 3. The items get the rows that are left.
+        // 3. The items get the rows that are left. The names of the keys go first when the window is too low.
         int others = top.Count + after.Count + end.Count + (framed ? 2 : 0);
-        if (parts.Body is { } body)
+        List<Row> Items() => parts.Body?.Invoke(room, limit == int.MaxValue ? limit : Math.Max(1, limit - others)) ?? [];
+        List<Row> items = Items();
+        if (end.Count > 0 && others + items.Count > limit)
         {
-            List<Row> items = body(room, limit == int.MaxValue ? limit : Math.Max(1, limit - others));
+            others -= end.Count;
+            end.Clear();
+            items = Items();
+        }
+
+        if (parts.Body is not null)
+        {
             if (look.Filled && !bare) items = [.. items.Select(row => row.Pad(Math.Min(room, RowKit.Widest(items) + 1)).On(theme.Surface))];
             top.AddRange(items);
         }

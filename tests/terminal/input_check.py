@@ -9,7 +9,8 @@ usage: python3 tests/terminal/input_check.py [--show]
   3. answers | tool: one line for every question and no escape codes;
   4. Esc, Ctrl+C and an answer leave a clean terminal: one line, a visible cursor, the same settings as before;
   5. pasted text, accents, emoji, arrows, Home, End and Ctrl keys arrive correctly from both ways of reading keys;
-  6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines.
+  6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines;
+  7. a calendar, a slider, a switch, stars and colors work with keys, in a low window, without colors and from a pipe.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
@@ -41,6 +42,14 @@ switch (args[0])
         FormAnswers user = new Form("New user").Text("name", "Name").Number("age", "Age").Select("role", "Role", ["Developer", "Designer"]).Confirm("news", "News?").Ask();
         Console.WriteLine($"got {user.Text("name")} {user.Number("age")} {user["role"]} {user.Yes("news")}");
         break;
+    case "day": Console.WriteLine("got " + Day().Ask().ToString("yyyy-MM-dd")); break;
+    case "pick":
+        Console.WriteLine($"got {Day().Ask():yyyy-MM-dd} {UI.PickTime("Start", new TimeOnly(9, 0)):HH:mm} {UI.Slide("Volume", 0, 100)} {UI.Toggle("Dark")} {UI.Rate("Stars")} {UI.PickColor("Color")}");
+        break;
+    case "switches":
+        var on = new Toggles("Settings").Add("Dark mode", true).Add("Sounds").Add("Updates").Ask();
+        Console.WriteLine("got " + string.Join(" ", on.Values));
+        break;
     case "time": Console.WriteLine("got " + new TextBox("Name").Default("app").Timeout(TimeSpan.FromSeconds(1.5)).Ask()); break;
     case "slow":
         Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(500); return x == "ann" ? "This name is taken" : null; }).Ask());
@@ -49,6 +58,8 @@ switch (args[0])
         try { UI.Ask("Name"); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
         break;
 }
+
+static DatePicker Day() => new DatePicker("Day").Today(new(2027, 1, 11)).Disable(DayOfWeek.Sunday).Start(new(2027, 1, 15));
 '''
 
 
@@ -110,11 +121,15 @@ class Tool:
         """Waits for the end. Returns what went into the pipes."""
         self.wait(quiet=0.4, limit=limit)
         try:
-            out, error = self.process.communicate(timeout=limit)
+            out, error = self.process.communicate(timeout=3 * limit)  # a program that ends does not wait here
         except subprocess.TimeoutExpired:
-            os.killpg(self.process.pid, signal.SIGKILL)
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+                late = b"[does not end]"
+            except (ProcessLookupError, PermissionError):  # it ended just now, macOS says "not permitted" then
+                late = b""
             out, error = self.process.communicate()
-            error = (error or b"") + b"[does not end]"
+            error = (error or b"") + late
         self.wait(quiet=0.1, limit=0.5)
         os.close(self.slave)
         os.close(self.master)
@@ -286,6 +301,59 @@ def cases(app):
         t.wait(quiet=0.1, limit=3, need="got")
         t.end()
         return t.problems((shown == ["? Name  ann", "✗ This name is taken"], f"no message: {shown}"), (b"checking" in t.raw, "the check is not shown"), (t.lines() == ["✓ Name  ann2", "got ann2"], "wrong end"))
+
+    def calendar():
+        t = Tool(app, "day", stdout=False, need="Day")
+        shown = t.lines()
+        t.keys(DOWN, b"\x1b[6~", b"\x1b[1;2C", RIGHT)  # a week, a month with PageDown, a month with Shift and a day
+        t.keys(ENTER)
+        t.end()
+        return t.problems((any("▐15▌" in r for r in shown) and any("January 2027" in r for r in shown), f"no calendar: {shown}"),
+                          (t.out == "got 2027-03-23\n", "wrong keys or more than the answer in the pipe"), (t.lines() == ["✓ Day  Tue, 23 Mar 2027"], "old lines are left"))
+
+    def calendar_in_a_low_window():
+        t = Tool(app, "day", rows=5, need="Day")
+        first = t.lines()
+        t.keys(DOWN, DOWN)
+        rows = t.lines()
+        t.keys(ENTER)
+        t.end()
+        return t.problems((len(first) <= 5 and any("▐15▌" in r for r in first), f"the chosen day is not visible: {first}"), (len(rows) <= 5 and any("▐29▌" in r for r in rows), f"the week does not follow: {rows}"),
+                          (t.lines() == ["✓ Day  Fri, 29 Jan 2027", "got 2027-01-29"], "old lines are left"))
+
+    def calendar_with_a_closed_day_and_ctrl_c():
+        t = Tool(app, "day", need="Day")
+        t.keys("2027-01-17", ENTER)
+        rows = t.lines()
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems((any(r.startswith("✗") for r in rows), f"a closed day is taken: {rows}"), (t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Day  cancelled"], "not only one line is left"))
+
+    def calendar_without_colors():
+        t = Tool(app, "day", need="Day", env={"NO_COLOR": "1"})
+        rows = t.lines()
+        t.keys(ESC)
+        t.end()
+        return t.problems((any("17×" in r for r in rows) and any("▐15▌" in r for r in rows), f"closed days cannot be seen without colors: {rows}"), (re.search(rb"\x1b\[[\d;]*[34]8;", t.raw) is None, "colors with NO_COLOR"))
+
+    def pickers_with_keys():
+        t = Tool(app, "pick", need="Day")
+        t.keys("+3", ENTER, UP, RIGHT, "3", "0", ENTER, b"\x1b[1;2C", RIGHT, ENTER, " ", ENTER, "4", ENTER, "teal", ENTER)
+        t.end()
+        rows = t.lines()
+        return t.problems((len(rows) == 7 and rows[1:5] == ["✓ Start  10:30", "✓ Volume  11", "✓ Dark  on", "✓ Stars  ★ ★ ★ ★ ☆"] and rows[6].startswith("got 2027-01-18 10:30 11 True 4 #"), "wrong answers or old lines"),)
+
+    def pickers_from_a_pipe():
+        t = Tool(app, "pick", stdin="2027-02-01\n8:15\n40\non\n5\n#112233\n", stdout=False, stderr=False, need=None)
+        t.end(limit=10)
+        return t.problems((t.out == "got 2027-02-01 08:15 40 True 5 #112233\n", "wrong answers"), (t.error.splitlines()[:2] == ["✓ Day  Mon, 1 Feb 2027", "✓ Start  08:15"], "the answered questions are not in stderr"),
+                          ("\x1b" not in t.error, "control codes in a pipe"))
+
+    def switches():
+        t = Tool(app, "switches", need="Settings")
+        t.keys(" ", DOWN, " ", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Settings  Sounds on", "got False True False"], "wrong switches or old lines"),)
 
     def simple_terminal():
         t = Tool(app, "ask", env={"TERM": "dumb", "COLORTERM": ""})

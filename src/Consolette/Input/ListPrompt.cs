@@ -285,6 +285,11 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     /// <summary>True when the user chooses more than one item: a group can be chosen too.</summary>
     private protected virtual bool IsMulti => false;
 
+    /// <summary>The columns of a switch at the end of every row. 0: the signs stand before the names.</summary>
+    private protected virtual int SwitchWidth => 0;
+
+    private protected virtual Row Switch(Node node, UiTheme theme) => [];
+
     /// <summary>New items for a new filter text, for lists that load their items.</summary>
     private protected virtual IEnumerable<T>? Load(string text) => null;
 
@@ -654,7 +659,8 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     {
         SelectStyle look = ListLook;
         int width = 0;
-        if (IsMulti) width += CharacterWidth.Width(look.Checks.On) + 1;
+        if (SwitchWidth > 0) width += SwitchWidth + 3;
+        if (IsMulti && SwitchWidth == 0) width += CharacterWidth.Width(look.Checks.On) + 1;
         else if (look.Radio is { } radio && !node.IsGroup) width += CharacterWidth.Width(radio.On) + 1;
         if (look.Numbers && !node.IsGroup) width += Digits() + 2;
         if (HasKeys && !node.IsGroup) width += 3;
@@ -720,7 +726,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             below = [];
             if (!beside && second > 0 && _at is not null && Beside(_at) is { Length: > 0 } about && inner > 4)
             {
-                int indent = Math.Min(inner / 2, _at.Depth * 2 + SignWidth(_at));
+                int indent = Math.Min(inner / 2, _at.Depth * 2 + SignWidth(_at) - (SwitchWidth > 0 ? SwitchWidth + 3 : 0));
                 below = [.. RowKit.Wrap(about, theme.MutedStyle, inner - indent).Take(2).Select(row => RowKit.Of(RowKit.Space(pointer + indent), default).Put(row))];
                 // The items are more important: at least two of them stay visible.
                 if (page - below.Count < Math.Min(2, _view.Count)) below = [];
@@ -787,6 +793,8 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         text.Put(RowKit.Space(node.Depth * 2), default);
         text.Put(Signs(theme, look, node, current, active));
         text.Put(Highlighted(theme, node, current, closed, color));
+        int side = SwitchWidth;
+        if (side > 0 && names > side + 2) text = text.Cut(names - side - 1).Pad(names - side).Put(Switch(node, theme));
         text = text.Cut(names);
         if (beside && Beside(node) is { Length: > 0 } second)
         {
@@ -808,7 +816,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     {
         UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle;
         var row = new Row();
-        if (IsMulti)
+        if (IsMulti && SwitchWidth == 0)
         {
             var (on, off, some) = look.Checks;
             int state = State(node);

@@ -67,6 +67,12 @@ public static class Catalog
         new(Input, "Confirm", "Yes or no.", ConfirmExamples.All),
         new(Input, "TextArea", "A question with several lines of text as the answer.", TextAreaExamples.All),
         new(Input, "FilePicker", "A file, some files or a folder.", FilePickerExamples.All),
+        new(Input, "DatePicker", "A day, some days, or a day with a time, with a calendar.", DatePickerExamples.All),
+        new(Input, "TimePicker", "Hours and minutes, changed with the arrows.", TimePickerExamples.All),
+        new(Input, "Slider", "A number with a line and a knob.", SliderExamples.All),
+        new(Input, "Toggle", "A switch for a setting, or a whole list of them.", ToggleExamples.All),
+        new(Input, "Rating", "Some stars for an opinion.", RatingExamples.All),
+        new(Input, "ColorPicker", "A color, chosen from real colors.", ColorPickerExamples.All),
         new(Input, "Form", "Several questions on one screen.", FormExamples.All),
 
         // Layout
