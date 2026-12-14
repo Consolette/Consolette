@@ -222,7 +222,11 @@ public class FrameDiffTests
     }
 
     [Theory]
-    [InlineData(24)] [InlineData(40)] [InlineData(60)] [InlineData(200)] [InlineData(1500)]
+    [InlineData(24)]
+    [InlineData(40)]
+    [InlineData(60)]
+    [InlineData(200)]
+    [InlineData(1500)]
     public void A_long_jump_down_does_not_overflow_the_buffer(int height)
     {
         for (int fill = 0; fill < 300; fill++)

@@ -15,7 +15,9 @@ internal static class Asked
         string snippet = Example.Snippet(code);
         return new Example
         {
-            Component = component, Name = name, Description = description,
+            Component = component,
+            Name = name,
+            Description = description,
             Build = _ => keys is null ? question() : keys(question()),
             Code = $"{variable} = {snippet[..^".Print();".Length]}.Ask();",
         };

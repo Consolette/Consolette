@@ -92,7 +92,7 @@ public class TreeTests
         // so the root has no connector, and the child (isLast=true) gets TreeEnd + TreeLine
         // In ASCII: TreeEnd="-", TreeLine="|"
         // So the child row should have "-|" or just "-" before "Child"
-        
+
         // Check that row 1 has some content (the child)
         bool hasContent = false;
         for (int col = 0; col < buffer.Width; col++)
@@ -104,7 +104,7 @@ public class TreeTests
             }
         }
         Assert.True(hasContent);
-        
+
         // Check that 'C' (from "Child") is present in row 1
         bool foundC = false;
         for (int col = 0; col < buffer.Width; col++)

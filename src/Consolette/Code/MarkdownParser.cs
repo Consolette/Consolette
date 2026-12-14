@@ -363,7 +363,10 @@ internal sealed class MarkdownParser
             if (cell.Trim(':').Length == 0 || cell.Trim(':').Trim('-').Length > 0) return null;
             sides[c] = (cell[0] == ':', cell[^1] == ':') switch
             {
-                (true, true) => TextAlignment.Center, (false, true) => TextAlignment.Right, (true, false) => TextAlignment.Left, _ => null,
+                (true, true) => TextAlignment.Center,
+                (false, true) => TextAlignment.Right,
+                (true, false) => TextAlignment.Left,
+                _ => null,
             };
         }
 

@@ -193,7 +193,7 @@ internal sealed class LiveStage(bool drawsByItself)
             }
 
             Send();
-            if (text.Output is not null) text.Output.WriteRaw(text.Codes);
+            text.Output?.WriteRaw(text.Codes);
             text.Writer?.Write(text.Text);
             text.Writer?.Flush();
         }

@@ -60,8 +60,12 @@ public sealed record TaskListStyle
 
     internal string SignOf(WorkState state) => state switch
     {
-        WorkState.Waiting => Waiting, WorkState.Running or WorkState.Paused => Running, WorkState.Done => Done,
-        WorkState.Warning => Warning, WorkState.Failed => Failed, _ => Skipped,
+        WorkState.Waiting => Waiting,
+        WorkState.Running or WorkState.Paused => Running,
+        WorkState.Done => Done,
+        WorkState.Warning => Warning,
+        WorkState.Failed => Failed,
+        _ => Skipped,
     };
 }
 
@@ -80,7 +84,13 @@ public static class TaskListStyles
     /// <summary>A word on a filled background.</summary>
     public static TaskListStyle Pills { get; } = new()
     {
-        Filled = true, Waiting = " WAIT ", Running = " WORK ", Done = " DONE ", Warning = " WARN ", Failed = " FAIL ", Skipped = " SKIP ",
+        Filled = true,
+        Waiting = " WAIT ",
+        Running = " WORK ",
+        Done = " DONE ",
+        Warning = " WARN ",
+        Failed = " FAIL ",
+        Skipped = " SKIP ",
     };
 
     /// <summary>Numbered, with dots up to the time on the right side.</summary>
@@ -95,7 +105,14 @@ public static class TaskListStyles
     /// <summary>ASCII characters only, like the start of a Linux computer.</summary>
     public static TaskListStyle Ascii { get; } = new()
     {
-        Around = ("[", "]"), Waiting = "    ", Running = " .. ", Done = " ok ", Warning = "warn", Failed = "FAIL", Skipped = "skip", Ascii = true,
+        Around = ("[", "]"),
+        Waiting = "    ",
+        Running = " .. ",
+        Done = " ok ",
+        Warning = "warn",
+        Failed = "FAIL",
+        Skipped = "skip",
+        Ascii = true,
     };
 
     /// <summary>Every preset, in a stable order for galleries and tests.</summary>

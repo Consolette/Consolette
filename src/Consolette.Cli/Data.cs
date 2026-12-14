@@ -262,7 +262,9 @@ internal sealed class Data
         var items = new List<JsonElement>();
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), new JsonReaderOptions
         {
-            AllowMultipleValues = true, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+            AllowMultipleValues = true,
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
         });
         while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
         return items is [{ ValueKind: JsonValueKind.Array } list] ? [.. list.EnumerateArray()] : items;

@@ -47,8 +47,13 @@ internal static class WorkText
     /// <summary>The sign of a state. Running has a spinner instead.</summary>
     public static string Sign(this WorkState state) => state switch
     {
-        WorkState.Running => "▸", WorkState.Done => "✓", WorkState.Warning => "!", WorkState.Failed => "✗",
-        WorkState.Paused => "‖", WorkState.Waiting => "○", _ => "–",
+        WorkState.Running => "▸",
+        WorkState.Done => "✓",
+        WorkState.Warning => "!",
+        WorkState.Failed => "✗",
+        WorkState.Paused => "‖",
+        WorkState.Waiting => "○",
+        _ => "–",
     };
 
     /// <summary>
@@ -61,8 +66,13 @@ internal static class WorkText
         if (lines.Count <= most) return string.Empty;
         int Rank(T line) => stateOf(line) switch
         {
-            WorkState.Failed => 0, WorkState.Running or WorkState.Paused => 1, WorkState.Warning => 2, WorkState.Waiting => 3,
-            WorkState.Stopped => 4, WorkState.Done => 5, _ => 6,
+            WorkState.Failed => 0,
+            WorkState.Running or WorkState.Paused => 1,
+            WorkState.Warning => 2,
+            WorkState.Waiting => 3,
+            WorkState.Stopped => 4,
+            WorkState.Done => 5,
+            _ => 6,
         };
         // Of the finished ones the last one is the most interesting.
         var chosen = lines.Select((line, i) => (Rank: Rank(line), End: endOf(line), i))

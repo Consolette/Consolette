@@ -84,7 +84,8 @@ public static class Presets
         string prefix = "", [CallerArgumentExpression(nameof(build))] string code = "") =>
         Of<TStyle>(presets).Select(p => new Example
         {
-            Component = component, Name = prefix + p.Name,
+            Component = component,
+            Name = prefix + p.Name,
             Description = $"{presets.Name}.{p.Name}",
             Build = _ => build(p.Style),
             Code = Regex.Replace(Example.Snippet(code), @"\bstyle\b", $"{presets.Name}.{p.Name}"),

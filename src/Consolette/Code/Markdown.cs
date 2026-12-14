@@ -238,8 +238,11 @@ public sealed class Markdown : UiBlock<Markdown>
             {
                 Callout note = block.Name switch
                 {
-                    "TIP" => Callout.Tip(), "IMPORTANT" => Callout.Info().Title("Important"), "WARNING" => Callout.Warning(),
-                    "CAUTION" => Callout.Error().Title("Caution"), _ => Callout.Info().Title("Note"),
+                    "TIP" => Callout.Tip(),
+                    "IMPORTANT" => Callout.Info().Title("Important"),
+                    "WARNING" => Callout.Warning(),
+                    "CAUTION" => Callout.Error().Title("Caution"),
+                    _ => Callout.Info().Title("Note"),
                 };
                 var inside = new Rows(room => Blocks(block.Children, room, under, level));
                 return note.Add(inside).Style(_style.Ascii ? CalloutStyles.Ascii : _style.Callout).RowsFor(width);
@@ -380,7 +383,13 @@ public static class MarkdownStyles
     /// <summary>Few lines, much room.</summary>
     public static MarkdownStyle Quiet { get; } = new()
     {
-        Heading = MarkdownHeading.Bold, Indented = true, Code = CodeStyles.Plain, Table = TableStyles.Airy, Callout = CalloutStyles.Quiet, Bullets = "·", Line = '·',
+        Heading = MarkdownHeading.Bold,
+        Indented = true,
+        Code = CodeStyles.Plain,
+        Table = TableStyles.Airy,
+        Callout = CalloutStyles.Quiet,
+        Bullets = "·",
+        Line = '·',
     };
 
     /// <summary>Headings on a filled background.</summary>

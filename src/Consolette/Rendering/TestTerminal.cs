@@ -205,7 +205,7 @@ public sealed class TestTerminal
                     int end = i + 2;
                     bool isPrivate = end < data.Length && data[end] == (byte)'?';
                     if (isPrivate) end++;
-                    while (end < data.Length && (data[end] is <(byte)'@' or >(byte)'~')) end++;
+                    while (end < data.Length && (data[end] is < (byte)'@' or > (byte)'~')) end++;
                     if (end < data.Length)
                     {
                         ParseCsi(data[(i + 2)..end], data[end], isPrivate);
@@ -318,12 +318,12 @@ public sealed class TestTerminal
         {
             case 'H':
             case 'f':
-                {
-                    var (a, b) = ParseParams(paramText);
-                    _cursorRow = Math.Clamp(a - 1, 0, _height - 1);
-                    _cursorCol = Math.Clamp(b - 1, 0, _width - 1);
-                    break;
-                }
+            {
+                var (a, b) = ParseParams(paramText);
+                _cursorRow = Math.Clamp(a - 1, 0, _height - 1);
+                _cursorCol = Math.Clamp(b - 1, 0, _width - 1);
+                break;
+            }
             case 'A':
                 _cursorRow = Math.Max(0, _cursorRow - ParseSingle(paramText, 1));
                 break;

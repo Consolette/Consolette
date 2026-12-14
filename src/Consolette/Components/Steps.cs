@@ -517,7 +517,14 @@ public static class StepsStyles
     /// <summary>ASCII characters only.</summary>
     public static StepsStyle Ascii { get; } = new()
     {
-        Shape = StepsShape.Inline, DoneSign = "[x]", CurrentSign = "[>]", WaitingSign = "[ ]", FailedSign = "[!]", SkippedSign = "[-]", Arrow = '>', Ascii = true,
+        Shape = StepsShape.Inline,
+        DoneSign = "[x]",
+        CurrentSign = "[>]",
+        WaitingSign = "[ ]",
+        FailedSign = "[!]",
+        SkippedSign = "[-]",
+        Arrow = '>',
+        Ascii = true,
     };
 
     /// <summary>Every preset.</summary>

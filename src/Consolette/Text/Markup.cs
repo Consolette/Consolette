@@ -30,8 +30,12 @@ internal static class Markup
 
     private static readonly Dictionary<string, Gradient> Gradients = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["sunset"] = Consolette.Gradient.Sunset, ["ocean"] = Consolette.Gradient.Ocean, ["neon"] = Consolette.Gradient.Neon,
-        ["forest"] = Consolette.Gradient.Forest, ["fire"] = Consolette.Gradient.Fire, ["rainbow"] = Consolette.Gradient.Rainbow,
+        ["sunset"] = Consolette.Gradient.Sunset,
+        ["ocean"] = Consolette.Gradient.Ocean,
+        ["neon"] = Consolette.Gradient.Neon,
+        ["forest"] = Consolette.Gradient.Forest,
+        ["fire"] = Consolette.Gradient.Fire,
+        ["rainbow"] = Consolette.Gradient.Rainbow,
         ["traffic"] = Consolette.Gradient.Traffic,
     };
 
@@ -144,14 +148,24 @@ internal static class Markup
 
     private static Tone? ToneOf(string name) => name switch
     {
-        "accent" => Tone.Accent, "muted" => Tone.Muted, "success" or "ok" => Tone.Success,
-        "warning" or "warn" => Tone.Warning, "error" => Tone.Error, "info" => Tone.Info, _ => null,
+        "accent" => Tone.Accent,
+        "muted" => Tone.Muted,
+        "success" or "ok" => Tone.Success,
+        "warning" or "warn" => Tone.Warning,
+        "error" => Tone.Error,
+        "info" => Tone.Info,
+        _ => null,
     };
 
     private static UiStyle? Effect(string name, UiStyle style) => name switch
     {
-        "b" or "bold" => style.Bold(), "i" or "italic" => style.Italic(), "u" or "underline" => style.Underline(),
-        "s" or "strike" => style.Strike(), "dim" => style.Dim(), "reverse" => style.Reverse(), "blink" => style.WithBlink(),
+        "b" or "bold" => style.Bold(),
+        "i" or "italic" => style.Italic(),
+        "u" or "underline" => style.Underline(),
+        "s" or "strike" => style.Strike(),
+        "dim" => style.Dim(),
+        "reverse" => style.Reverse(),
+        "blink" => style.WithBlink(),
         _ => null,
     };
 }

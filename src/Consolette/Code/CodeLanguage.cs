@@ -92,7 +92,9 @@ internal sealed class Grammar
             "lambda match nonlocal not or pass raise return try while with yield"),
         Types = Words("bool bytes dict float int list object set str tuple type"),
         Literals = Words("True False None self cls"),
-        LineComment = "#", BlockStart = "", BlockEnd = "",
+        LineComment = "#",
+        BlockStart = "",
+        BlockEnd = "",
         Has = Traits.Escapes | Traits.SingleQuotes | Traits.TripleQuotes | Traits.PythonStrings | Traits.Decorators | Traits.CapitalTypes,
     };
 
@@ -130,14 +132,18 @@ internal sealed class Grammar
     public static readonly Grammar Shell = new()
     {
         Keywords = Words("case do done elif else esac export fi for function if in local readonly return select set shift source then trap unset until while"),
-        LineComment = "#", BlockStart = "", BlockEnd = "",
+        LineComment = "#",
+        BlockStart = "",
+        BlockEnd = "",
     };
 
     public static readonly Grammar PowerShell = new()
     {
         Keywords = Words("begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function " +
             "hidden if in param process return static switch throw trap try until using while", anyCase: true),
-        LineComment = "#", BlockStart = "<#", BlockEnd = "#>",
+        LineComment = "#",
+        BlockStart = "<#",
+        BlockEnd = "#>",
     };
 }
 

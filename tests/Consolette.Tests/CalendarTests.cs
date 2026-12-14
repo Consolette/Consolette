@@ -193,7 +193,9 @@ public sealed class CalendarTests
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         culture.DateTimeFormat = new DateTimeFormatInfo
         {
-            FirstDayOfWeek = DayOfWeek.Sunday, YearMonthPattern = "yyyy. MMMM", ShortestDayNames = ["V", "H", "K", "Sz", "Cs", "P", "Sz"],
+            FirstDayOfWeek = DayOfWeek.Sunday,
+            YearMonthPattern = "yyyy. MMMM",
+            ShortestDayNames = ["V", "H", "K", "Sz", "Cs", "P", "Sz"],
             MonthNames = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december", ""],
         };
         Assert.StartsWith("2027. március\nV  H  K  Sz Cs P  Sz\n    1  2", Shown.Text(new Calendar(2027, 3).Culture(culture).Style(CalendarStyles.Compact)));

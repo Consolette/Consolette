@@ -23,7 +23,10 @@ internal sealed class Movie(Action<Action<double>> play, int rows = 14, double e
         var movie = new Movie(play, rows, every);
         return new Example
         {
-            Component = component, Name = name, Description = description, Code = code,
+            Component = component,
+            Name = name,
+            Description = description,
+            Code = code,
             Build = _ => new Picture(movie, still, sameHeight: false),
             Steps = !moves ? null : _ => [.. Chosen(movie.Film(64).Count).Select(i => new Picture(movie, i, sameHeight: true))],
         };

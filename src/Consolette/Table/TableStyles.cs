@@ -66,7 +66,11 @@ public static class TableStyles
     /// <summary>Dashed lines, round corners.</summary>
     public static TableStyle Dashed { get; } = new()
     {
-        Outer = LineKind.Dashed, Inner = LineKind.Dashed, Head = LineKind.Dashed, Round = true, ColumnLines = true,
+        Outer = LineKind.Dashed,
+        Inner = LineKind.Dashed,
+        Head = LineKind.Dashed,
+        Round = true,
+        ColumnLines = true,
     };
 
     /// <summary>Dotted lines between all rows, no frame.</summary>

@@ -232,8 +232,18 @@ public static partial class ScreenText
             // Dashes: how many in one character, and if the line stands.
             (int dashes, bool stands, int weight) = glyph switch
             {
-                '╌' => (2, false, 1), '╍' => (2, false, 2), '┄' => (3, false, 1), '┅' => (3, false, 2), '┈' => (4, false, 1), '┉' => (4, false, 2),
-                '╎' => (2, true, 1), '╏' => (2, true, 2), '┆' => (3, true, 1), '┇' => (3, true, 2), '┊' => (4, true, 1), '┋' => (4, true, 2),
+                '╌' => (2, false, 1),
+                '╍' => (2, false, 2),
+                '┄' => (3, false, 1),
+                '┅' => (3, false, 2),
+                '┈' => (4, false, 1),
+                '┉' => (4, false, 2),
+                '╎' => (2, true, 1),
+                '╏' => (2, true, 2),
+                '┆' => (3, true, 1),
+                '┇' => (3, true, 2),
+                '┊' => (4, true, 1),
+                '┋' => (4, true, 2),
                 _ => (0, false, 0),
             };
             if (dashes > 0)

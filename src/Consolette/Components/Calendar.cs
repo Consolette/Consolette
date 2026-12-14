@@ -285,7 +285,13 @@ public static class CalendarStyles
     /// <summary>A thick frame, the month as a filled row, marked days filled.</summary>
     public static CalendarStyle Heavy { get; } = new()
     {
-        Frame = PaneStyles.Heavy, Band = true, Mark = "▐▌", MarkFilled = true, Today = "[]", TodayFilled = false, Between = '━',
+        Frame = PaneStyles.Heavy,
+        Band = true,
+        Mark = "▐▌",
+        MarkFilled = true,
+        Today = "[]",
+        TodayFilled = false,
+        Between = '━',
     };
 
     /// <summary>The numbers of the weeks on the left side of a line.</summary>
@@ -297,7 +303,13 @@ public static class CalendarStyles
     /// <summary>ASCII characters only.</summary>
     public static CalendarStyle Ascii { get; } = new()
     {
-        Frame = PaneStyles.Ascii, HeaderLine = true, Today = "[]", TodayFilled = false, Mark = " *", Between = '-', Ascii = true,
+        Frame = PaneStyles.Ascii,
+        HeaderLine = true,
+        Today = "[]",
+        TodayFilled = false,
+        Mark = " *",
+        Between = '-',
+        Ascii = true,
     };
 
     /// <summary>Every preset.</summary>

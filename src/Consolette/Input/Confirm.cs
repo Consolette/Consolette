@@ -62,7 +62,9 @@ public static class ConfirmStyles
     /// <summary>For something that cannot be undone: a frame and a red yes.</summary>
     public static ConfirmStyle Danger { get; } = new()
     {
-        Shape = ConfirmShape.Buttons, YesTone = Tone.Error, NoTone = Tone.Default,
+        Shape = ConfirmShape.Buttons,
+        YesTone = Tone.Error,
+        NoTone = Tone.Default,
         Question = PromptStyles.Boxed with { Tone = Tone.Error, Frame = PaneStyles.Heavy },
     };
 

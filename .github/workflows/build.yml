@@ -23,6 +23,9 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build
         run: dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true
+      - name: Formatting
+        if: runner.os == 'Linux'
+        run: tools/format.sh --check
       - name: Test
         run: dotnet test Consolette.slnx -c Release --no-build
       - name: Terminal checks (pty)

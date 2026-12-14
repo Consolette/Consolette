@@ -70,7 +70,8 @@ public static class SpinnerStyles
     public static SpinnerStyle Bar { get; } = new()
     {
         Frames = [.. Enumerable.Range(0, 9).Select(n => new string('▰', n % 9 > 4 ? 8 - n : n) + new string('▱', 4 - (n > 4 ? 8 - n : n)))],
-        Interval = 120, Gradient = true,
+        Interval = 120,
+        Gradient = true,
     };
 
     /// <summary>Three dots, one after another.</summary>
@@ -121,7 +122,8 @@ public static class SpinnerStyles
     /// <summary>A clock.</summary>
     public static SpinnerStyle Clock { get; } = new()
     {
-        Frames = ["🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚"], Interval = 100,
+        Frames = ["🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚"],
+        Interval = 100,
     };
 
     /// <summary>The old classic: a line turns. ASCII characters only.</summary>

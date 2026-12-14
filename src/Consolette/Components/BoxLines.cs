@@ -55,11 +55,21 @@ internal static class BoxLines
 
     public static char Horizontal(LineKind kind) => kind switch
     {
-        LineKind.None => ' ', LineKind.Heavy => '━', LineKind.Double => '═', LineKind.Dashed => '╌', LineKind.Dotted => '┈', _ => '─',
+        LineKind.None => ' ',
+        LineKind.Heavy => '━',
+        LineKind.Double => '═',
+        LineKind.Dashed => '╌',
+        LineKind.Dotted => '┈',
+        _ => '─',
     };
 
     public static char Vertical(LineKind kind) => kind switch
     {
-        LineKind.None => ' ', LineKind.Heavy => '┃', LineKind.Double => '║', LineKind.Dashed => '╎', LineKind.Dotted => '┊', _ => '│',
+        LineKind.None => ' ',
+        LineKind.Heavy => '┃',
+        LineKind.Double => '║',
+        LineKind.Dashed => '╎',
+        LineKind.Dotted => '┊',
+        _ => '│',
     };
 }

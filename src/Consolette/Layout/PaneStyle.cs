@@ -97,13 +97,23 @@ public static class PaneStyles
     /// <summary>Heavy corners and lines.</summary>
     public static PaneStyle Heavy { get; } = new()
     {
-        TopLeft = '┏', TopRight = '┓', BottomLeft = '┗', BottomRight = '┛', Horizontal = '━', Vertical = '┃',
+        TopLeft = '┏',
+        TopRight = '┓',
+        BottomLeft = '┗',
+        BottomRight = '┛',
+        Horizontal = '━',
+        Vertical = '┃',
     };
 
     /// <summary>Double-line corners and lines.</summary>
     public static PaneStyle Double { get; } = new()
     {
-        TopLeft = '╔', TopRight = '╗', BottomLeft = '╚', BottomRight = '╝', Horizontal = '═', Vertical = '║',
+        TopLeft = '╔',
+        TopRight = '╗',
+        BottomLeft = '╚',
+        BottomRight = '╝',
+        Horizontal = '═',
+        Vertical = '║',
     };
 
     /// <summary>Rounded corners in the accent color.</summary>
@@ -130,14 +140,28 @@ public static class PaneStyles
     /// <summary>A frame of solid half blocks.</summary>
     public static PaneStyle Block { get; } = new()
     {
-        TopLeft = '▛', TopRight = '▜', BottomLeft = '▙', BottomRight = '▟', Horizontal = '▀', Bottom = '▄', Vertical = '▌', Right = '▐',
+        TopLeft = '▛',
+        TopRight = '▜',
+        BottomLeft = '▙',
+        BottomRight = '▟',
+        Horizontal = '▀',
+        Bottom = '▄',
+        Vertical = '▌',
+        Right = '▐',
         BorderTone = Tone.Accent,
     };
 
     /// <summary>Half blocks that lie close around the content, like a key of a keyboard.</summary>
     public static PaneStyle Slim { get; } = new()
     {
-        TopLeft = '▗', TopRight = '▖', BottomLeft = '▝', BottomRight = '▘', Horizontal = '▄', Bottom = '▀', Vertical = '▐', Right = '▌',
+        TopLeft = '▗',
+        TopRight = '▖',
+        BottomLeft = '▝',
+        BottomRight = '▘',
+        Horizontal = '▄',
+        Bottom = '▀',
+        Vertical = '▐',
+        Right = '▌',
     };
 
     /// <summary>Dashed lines.</summary>
@@ -161,7 +185,13 @@ public static class PaneStyles
     /// <summary>Pure ASCII: plus corners, dashes and pipes.</summary>
     public static PaneStyle Ascii { get; } = new()
     {
-        TopLeft = '+', TopRight = '+', BottomLeft = '+', BottomRight = '+', Horizontal = '-', Vertical = '|', Ascii = true,
+        TopLeft = '+',
+        TopRight = '+',
+        BottomLeft = '+',
+        BottomRight = '+',
+        Horizontal = '-',
+        Vertical = '|',
+        Ascii = true,
     };
 
     /// <summary>Every preset, in a stable order for galleries and tests.</summary>

@@ -64,7 +64,11 @@ public sealed record LogStyle
 
     private static Tone ToneOf(LogKind kind) => kind switch
     {
-        LogKind.Info => Tone.Info, LogKind.Success => Tone.Success, LogKind.Warning => Tone.Warning, LogKind.Error => Tone.Error, _ => Tone.Muted,
+        LogKind.Info => Tone.Info,
+        LogKind.Success => Tone.Success,
+        LogKind.Warning => Tone.Warning,
+        LogKind.Error => Tone.Error,
+        _ => Tone.Muted,
     };
 
     /// <summary>The rows of an entry. A width of 0 means that there is no limit.</summary>
@@ -103,7 +107,9 @@ public sealed record LogStyle
 
         Row text = entry.Text.Row(theme, entry.Kind switch
         {
-            LogKind.Debug => theme.MutedStyle, LogKind.Error => theme.ErrorStyle, _ => theme.TextStyle,
+            LogKind.Debug => theme.MutedStyle,
+            LogKind.Error => theme.ErrorStyle,
+            _ => theme.TextStyle,
         });
         // The head and the text wrap together, so a long name of a part never leaves a small column for the text.
         Row all = new Row(head).Put(text);

@@ -72,13 +72,13 @@ public sealed class StyleSequence
         switch (color.Kind)
         {
             case ColorKind.Ansi16:
-                {
-                    int i = color.Index;
-                    int code = foreground
-                        ? (i < 8 ? 30 + i : 90 + i - 8)
-                        : (i < 8 ? 40 + i : 100 + i - 8);
-                    return WriteNumber(buffer, pos, code);
-                }
+            {
+                int i = color.Index;
+                int code = foreground
+                    ? (i < 8 ? 30 + i : 90 + i - 8)
+                    : (i < 8 ? 40 + i : 100 + i - 8);
+                return WriteNumber(buffer, pos, code);
+            }
             case ColorKind.Ansi256:
                 pos = WriteAscii(buffer, pos, foreground ? "38;5;" : "48;5;");
                 return WriteNumber(buffer, pos, color.Index);

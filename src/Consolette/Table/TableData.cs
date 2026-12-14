@@ -284,7 +284,9 @@ public sealed partial class Table
         var items = new List<JsonElement>();
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions
         {
-            AllowMultipleValues = true, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+            AllowMultipleValues = true,
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
         });
         while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
         if (items is [{ ValueKind: JsonValueKind.Array } list]) items = [.. list.EnumerateArray()];

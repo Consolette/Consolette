@@ -63,7 +63,7 @@ public static partial class TerminalSession
         private readonly CancellationTokenSource _ctrlC = new();
         private bool _disposed;
         private bool _cancelled;
-        private ConsoleCancelEventHandler? _handler;
+        private readonly ConsoleCancelEventHandler? _handler;
 
         internal Scope()
         {

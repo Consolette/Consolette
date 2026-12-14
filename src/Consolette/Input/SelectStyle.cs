@@ -70,7 +70,10 @@ public static class SelectStyles
     /// <summary>ASCII characters only.</summary>
     public static SelectStyle Ascii { get; } = new()
     {
-        Pointer = "> ", Checks = ("[x]", "[ ]", "[-]"), Question = PromptStyles.Ascii, Ascii = true,
+        Pointer = "> ",
+        Checks = ("[x]", "[ ]", "[-]"),
+        Question = PromptStyles.Ascii,
+        Ascii = true,
     };
 
     /// <summary>Every preset.</summary>

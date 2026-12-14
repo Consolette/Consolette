@@ -79,7 +79,8 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
                 bool stands = sum.State.IsEnd() || sum.State == WorkState.Paused;
                 return sum with
                 {
-                    Warned = _warned || sum.Warned, Note = _note,
+                    Warned = _warned || sum.Warned,
+                    Note = _note,
                     Elapsed = stands ? clock.GetElapsedTime(_began, Math.Max(_began, sum.Ended)) : clock.GetElapsedTime(_began),
                 };
             }

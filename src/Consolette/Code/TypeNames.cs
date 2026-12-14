@@ -23,8 +23,22 @@ internal static class TypeNames
     /// <summary>The C# word for a type of .NET: "String" is "string".</summary>
     public static string Short(string name) => name switch
     {
-        "Boolean" => "bool", "Byte" => "byte", "SByte" => "sbyte", "Char" => "char", "Decimal" => "decimal", "Double" => "double",
-        "Single" => "float", "Int16" => "short", "UInt16" => "ushort", "Int32" => "int", "UInt32" => "uint", "Int64" => "long",
-        "UInt64" => "ulong", "String" => "string", "Object" => "object", "Void" => "void", _ => name,
+        "Boolean" => "bool",
+        "Byte" => "byte",
+        "SByte" => "sbyte",
+        "Char" => "char",
+        "Decimal" => "decimal",
+        "Double" => "double",
+        "Single" => "float",
+        "Int16" => "short",
+        "UInt16" => "ushort",
+        "Int32" => "int",
+        "UInt32" => "uint",
+        "Int64" => "long",
+        "UInt64" => "ulong",
+        "String" => "string",
+        "Object" => "object",
+        "Void" => "void",
+        _ => name,
     };
 }

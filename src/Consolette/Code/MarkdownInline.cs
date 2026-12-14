@@ -238,7 +238,7 @@ internal sealed class MarkdownInline
         _nodes.Add(new Node { Text = string.Empty, Sign = mark });
         _at += count;
         if (!open && !close) return;
-        if (_last is not null) _last.After = mark;
+        _last?.After = mark;
         _last = mark;
     }
 
@@ -286,7 +286,7 @@ internal sealed class MarkdownInline
         }
 
         _last = bottom;
-        if (bottom is not null) bottom.After = null;
+        bottom?.After = null;
     }
 
     private static bool Fits(Sign opener, Sign closer) =>
@@ -295,7 +295,7 @@ internal sealed class MarkdownInline
 
     private void Remove(Sign sign)
     {
-        if (sign.Before is not null) sign.Before.After = sign.After;
+        sign.Before?.After = sign.After;
         if (sign.After is not null) sign.After.Before = sign.Before;
         else _last = sign.Before;
     }
@@ -523,8 +523,13 @@ internal sealed class MarkdownInline
 
     private static TextMark MarkOf(string tag) => tag switch
     {
-        "b" or "strong" or "mark" => TextMark.Bold, "i" or "em" or "q" => TextMark.Italic, "s" or "del" or "strike" => TextMark.Strike,
-        "u" or "ins" => TextMark.Underline, "code" or "kbd" or "samp" or "tt" => TextMark.Code, "a" => TextMark.Link, _ => TextMark.None,
+        "b" or "strong" or "mark" => TextMark.Bold,
+        "i" or "em" or "q" => TextMark.Italic,
+        "s" or "del" or "strike" => TextMark.Strike,
+        "u" or "ins" => TextMark.Underline,
+        "code" or "kbd" or "samp" or "tt" => TextMark.Code,
+        "a" => TextMark.Link,
+        _ => TextMark.None,
     };
 
     private static string Attribute(string tag, string name)

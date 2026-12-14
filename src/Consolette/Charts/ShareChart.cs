@@ -1,5 +1,5 @@
-using Consolette.Rendering;
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
