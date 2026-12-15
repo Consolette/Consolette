@@ -78,6 +78,6 @@ internal sealed class TrackedStream(Stream inner, Func<ProgressTask> begin) : St
     {
         _task?.Dispose();
         await _inner.DisposeAsync().ConfigureAwait(false);
-        GC.SuppressFinalize(this);
+        await base.DisposeAsync().ConfigureAwait(false);
     }
 }

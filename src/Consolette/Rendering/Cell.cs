@@ -9,9 +9,11 @@ namespace Consolette.Rendering;
 /// </summary>
 public struct Cell : IEquatable<Cell>
 {
+#pragma warning disable CA1051 // Fields and not properties: buffers of cells are filled in the hottest loops.
     public Rune Rune;
     public UiStyle Style;
     public bool IsContinuation;
+#pragma warning restore CA1051
 
     /// <summary>The number of the text when one character is made of several code points, else 0.</summary>
     internal ushort Cluster;
@@ -47,6 +49,10 @@ public struct Cell : IEquatable<Cell>
         IsContinuation == other.IsContinuation;
 
     public override bool Equals(object? obj) => obj is Cell other && Equals(other);
+
+    public static bool operator ==(Cell left, Cell right) => left.Equals(right);
+
+    public static bool operator !=(Cell left, Cell right) => !left.Equals(right);
 
     public override readonly int GetHashCode() => HashCode.Combine(Rune.Value, Style, IsContinuation);
 }

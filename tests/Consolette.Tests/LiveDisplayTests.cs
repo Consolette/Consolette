@@ -204,7 +204,7 @@ public sealed class LiveDisplayTests
     }
 
     [Fact]
-    public async Task LiveRegion_Update_IsNoOpButDoesNotThrow()
+    public async Task LiveRegion_Stop_Right_After_Start_DoesNotThrow()
     {
         var terminal = new TestTerminal(80, 24);
         var output = terminal.CreateOutput();
@@ -216,7 +216,6 @@ public sealed class LiveDisplayTests
             await Task.CompletedTask;
         });
 
-        region.Update(); // Should not throw
         await region.StopAsync();
     }
 

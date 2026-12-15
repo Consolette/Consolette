@@ -236,11 +236,13 @@ public sealed partial class Table
         return table;
     }
 
+    private static readonly char[] Separators = [',', ';', '\t', '|'];
+
     /// <summary>Reads CSV: fields in quotes can hold separators, quotes and new lines.</summary>
     internal static List<string[]> ReadCsv(string text, char? separator)
     {
         string first = text.Split('\n', 2)[0];
-        char split = separator ?? new[] { ',', ';', '\t', '|' }.MaxBy(mark => first.Count(c => c == mark));
+        char split = separator ?? Separators.MaxBy(mark => first.Count(c => c == mark));
         var records = new List<string[]>();
         var record = new List<string>();
         var field = new StringBuilder();

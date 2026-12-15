@@ -142,7 +142,7 @@ internal static class ValueText
     };
 
     // "90s", "1h30m", "2d", "250ms", "00:05:00"; a number alone has no unit and is not clear.
-    private static object? Duration(string text)
+    private static TimeSpan? Duration(string text)
     {
         if (text.Contains(':')) return TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out TimeSpan clock) ? clock : null;
         TimeSpan sum = TimeSpan.Zero;

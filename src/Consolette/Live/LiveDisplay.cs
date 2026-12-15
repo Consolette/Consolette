@@ -37,9 +37,6 @@ public sealed class LiveDisplay : IDisposable
         (_column, _row, _width, _minHeight) = (column, row, width, Math.Max(1, minHeight));
     }
 
-    /// <summary>Has no effect: the picture is always drawn at the place of the cursor.</summary>
-    public void SetRowOffset(int offset) => ArgumentOutOfRangeException.ThrowIfNegative(offset);
-
     /// <summary>Starts to draw. Call <see cref="StopAsync"/> to stop it.</summary>
     public void Start() => _renderLoop ??= Task.Run(() => RenderLoopAsync(_cts.Token));
 
@@ -50,11 +47,6 @@ public sealed class LiveDisplay : IDisposable
         await _cts.CancelAsync();
         await _renderLoop;
         _renderLoop = null;
-    }
-
-    /// <summary>Has no effect: every frame is drawn anyway, and only what changed is written.</summary>
-    public void Update()
-    {
     }
 
     /// <summary>Writes a line above the picture together with the next frame.</summary>

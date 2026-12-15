@@ -50,7 +50,7 @@ public class TerminalSessionTests
     public void WriteStyle_When_Output_Redirected_Does_Not_Throw()
     {
         using var scope = TerminalSession.Begin();
-        scope.WriteStyle(UiStyle.Plain.WithForeground(UiColor.Ansi256(42)), ColorMode.Ansi256);
+        TerminalSession.Scope.WriteStyle(UiStyle.Plain.WithForeground(UiColor.Ansi256(42)), ColorMode.Ansi256);
     }
 
     [Fact]

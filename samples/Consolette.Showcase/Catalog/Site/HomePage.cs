@@ -159,7 +159,7 @@ internal sealed partial class SiteWriter
     }
 
     /// <summary>The screen with its controls: which picture, how wide, which theme.</summary>
-    private string Console(List<SitePicture> shots)
+    private static string Console(List<SitePicture> shots)
     {
         var html = new StringBuilder($"<section class=\"console\" aria-label=\"Pictures of the library\"><div class=\"monitor\" id=\"monitor\" data-widths=\"{string.Join(' ', Widths)}\">");
         for (int i = 0; i < shots.Count; i++)

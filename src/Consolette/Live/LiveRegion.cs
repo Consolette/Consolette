@@ -16,9 +16,6 @@ public sealed class LiveRegion(ITerminalOutput output, int column = 0, int row =
     private readonly List<string> _early = [];
     private LiveDisplay? _display;
 
-    /// <summary>Has no effect: the picture is always drawn at the place of the cursor.</summary>
-    public void SetRowOffset(int offset) => ArgumentOutOfRangeException.ThrowIfNegative(offset);
-
     /// <summary>Starts to draw with this render function.</summary>
     public void Start(Func<RenderContext, Task> renderAsync, int minHeight = 1)
     {
@@ -49,11 +46,6 @@ public sealed class LiveRegion(ITerminalOutput output, int column = 0, int row =
     {
         ArgumentNullException.ThrowIfNull(lines);
         foreach (string line in lines) PrintAbove(line);
-    }
-
-    /// <summary>Has no effect: every frame is drawn anyway.</summary>
-    public void Update()
-    {
     }
 
     /// <summary>Stops it.</summary>

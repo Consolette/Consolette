@@ -110,12 +110,12 @@ public static partial class TerminalSession
         public bool IsCtrlCPressed => _cancelled;
 
         /// <summary>Writes an SGR sequence directly to the terminal.</summary>
-        public void WriteStyle(UiStyle style, ColorMode mode)
+        public static void WriteStyle(UiStyle style, ColorMode mode)
         {
             UI.Output.WriteCodes(StyleSequence.For(style, mode).Sequence);
         }
 
-        private void ApplyCursor()
+        private static void ApplyCursor()
         {
             if (OperatingSystem.IsWindows())
             {
@@ -135,7 +135,7 @@ public static partial class TerminalSession
             }
         }
 
-        private void ApplyColorReset()
+        private static void ApplyColorReset()
         {
             try
             {
@@ -212,7 +212,7 @@ public static partial class TerminalSession
             Restore(this);
         }
 
-        private void RestoreColors()
+        private static void RestoreColors()
         {
             try
             {

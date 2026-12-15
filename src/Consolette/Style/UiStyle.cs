@@ -8,7 +8,7 @@ namespace Consolette;
 public readonly struct UiStyle : IEquatable<UiStyle>
 {
     /// <summary>Terminal default, no effects.</summary>
-    public static readonly UiStyle Plain = default;
+    public static readonly UiStyle Plain;
 
     private readonly UiColor _foreground;
     private readonly UiColor _background;

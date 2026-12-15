@@ -27,7 +27,9 @@ internal abstract class LivePart
 /// bottom of the output. Other text goes above it. A thread of its own draws at most 20 pictures per second, so the
 /// work never waits for the terminal.
 /// </summary>
+#pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for the whole program.
 internal sealed class LiveStage(bool drawsByItself)
+#pragma warning restore CA1001
 {
     private const int FrameMs = 50;
 

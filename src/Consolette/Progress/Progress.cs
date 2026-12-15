@@ -7,7 +7,9 @@ namespace Consolette;
 /// it while the work runs. It is a component too: printed it is a still picture, and it can stand inside a pane.
 /// </summary>
 /// <param name="clock">Another clock, for tests. Without it the real time counts.</param>
+#pragma warning disable CA1001 // Its tasks end with it, there is nothing that must be given back.
 public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
+#pragma warning restore CA1001
 {
     private const int LeastBar = 8;
 

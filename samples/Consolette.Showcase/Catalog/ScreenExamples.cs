@@ -160,7 +160,7 @@ public static class FullScreenExamples
 
     private static UiComponent Clock(int second) => new Pane($"10:41:{second}").Title("Clock").Height(6).Expand();
 
-    private static UiComponent Menu(int row) => new Pane(new Stack([.. servers.Take(3).Select((s, i) =>
+    private static Pane Menu(int row) => new Pane(new Stack([.. servers.Take(3).Select((s, i) =>
         UI.Markup(i == row ? $"<accent>▶ {s.Name}</>" : $"  {s.Name}"))])).Title("Servers").Height(8).Expand();
 }
 

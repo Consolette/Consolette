@@ -80,6 +80,8 @@ public sealed class TextPath : UiBlock<TextPath>
         return home.Length > 1 && path.StartsWith(home, StringComparison.Ordinal) && (path.Length == home.Length || path[home.Length] is '/' or '\\') ? "~" + path[home.Length..] : path;
     }
 
+    private static readonly char[] OneSign = ['/'], BothSigns = ['\\', '/'];
+
     private static Parts Split(string path)
     {
         int scheme = path.IndexOf("://", StringComparison.Ordinal);
@@ -91,7 +93,7 @@ public sealed class TextPath : UiBlock<TextPath>
         else if (path[0] == sign) root = path[..1];
 
         string rest = path[root.Length..], bare = rest.TrimEnd(sign);
-        string[] all = bare.Split(sign == '\\' ? ['\\', '/'] : new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] all = bare.Split(sign == '\\' ? BothSigns : OneSign, StringSplitOptions.RemoveEmptyEntries);
         return all.Length == 0
             ? new Parts(string.Empty, [], root, string.Empty, sign)
             : new Parts(root, all[..^1], all[^1], bare.Length < rest.Length ? sign.ToString() : string.Empty, sign);

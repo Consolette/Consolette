@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net;
 using System.Text;
 
@@ -17,6 +18,9 @@ internal readonly record struct TextSpan(string Text, TextMark Mark, string? Add
 internal sealed class MarkdownInline
 {
     private const int LongestAddress = 4000, LongestLabel = 999;
+
+    /// <summary>Text without any of these signs is only text.</summary>
+    private static readonly SearchValues<char> Signs = SearchValues.Create("\\`*_~[]<&\n!:");
 
     private readonly string _text;
     private readonly IReadOnlyDictionary<string, string> _addresses;
@@ -58,7 +62,7 @@ internal sealed class MarkdownInline
     public static List<TextSpan> Read(string text, IReadOnlyDictionary<string, string> addresses)
     {
         if (text.Length == 0) return [];
-        if (text.AsSpan().IndexOfAny("\\`*_~[]<&\n!:") < 0) return [new TextSpan(text, TextMark.None, null)];
+        if (text.AsSpan().IndexOfAny(Signs) < 0) return [new TextSpan(text, TextMark.None, null)];
         return new MarkdownInline(text, addresses).Run();
     }
 

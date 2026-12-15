@@ -94,7 +94,7 @@ public sealed class Split : UiBlock<Split>
         return least <= width;
     }
 
-    private int[] Shares(SplitArea area, List<SplitArea> parts, bool sideBySide, int space)
+    private static int[] Shares(SplitArea area, List<SplitArea> parts, bool sideBySide, int space)
     {
         bool turned = area.SideBySide != sideBySide; // sizes in columns say nothing about rows
         return Areas.Divide([.. parts.Select(p => turned ? new Areas.Want(0, 1, 0) : new Areas.Want(p.Fixed, p.Weight, p.Least))], space);

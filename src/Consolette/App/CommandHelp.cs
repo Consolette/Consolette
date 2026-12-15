@@ -66,7 +66,7 @@ internal static class CommandHelp
 
     private static Stack Part(string title, UiComponent content) => new Stack().Add(UI.Line().Styled(title, UI.Theme.HeadingStyle)).Add(content.Pad(2));
 
-    private static UiComponent Options(IEnumerable<Parameter> options, int wide) => Two(options.Select(p => (Left(p), Line(p.Help, Notes(p)))), wide);
+    private static Table Options(IEnumerable<Parameter> options, int wide) => Two(options.Select(p => (Left(p), Line(p.Help, Notes(p)))), wide);
 
     private static string Left(Parameter option)
     {
@@ -110,7 +110,7 @@ internal static class CommandHelp
         return line;
     }
 
-    private static UiComponent Two(IEnumerable<(string Left, StyledLine Right)> all, int least = 0)
+    private static Table Two(IEnumerable<(string Left, StyledLine Right)> all, int least = 0)
     {
         List<(string Left, StyledLine Right)> lines = [.. all];
         least = Math.Max(least, lines.Max(l => l.Left.Length)); // the names are never broken, the texts are

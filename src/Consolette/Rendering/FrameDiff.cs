@@ -31,16 +31,6 @@ public sealed class FrameDiff
     }
 
     /// <summary>
-    /// (Obsolete API — kept for compatibility.) The diff is purely relative:
-    /// it starts at the current cursor position and never emits absolute positions.
-    /// This method no longer changes behavior; it is a no-op.
-    /// </summary>
-    public void SetTargetRowOffset(int offset)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(offset);
-    }
-
-    /// <summary>
     /// Appends a carriage return + line feed after the diff so the cursor returns
     /// to column 1 of a new line below the last written line. The cursor is first
     /// moved down to the last row of the frame, so a frame with N rows always

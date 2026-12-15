@@ -51,7 +51,7 @@ public sealed class LiveArea : IDisposable
         if (_ended) return;
         _ended = true;
         UiComponent? last = _leavesNothing ? null : _shown;
-        if (_stage is not null) _stage.End(_part, width => _part.Last(last, width, _output.Size.Height));
+        if (_stage is not null) _stage.End(_part, width => Part.Last(last, width, _output.Size.Height));
         else if (last is not null) _output.Print(last);
     }
 
@@ -63,7 +63,7 @@ public sealed class LiveArea : IDisposable
         private static List<Row> Draw(UiComponent? shown, int width, int room) =>
             shown is null ? [] : shown.WantsHeight ? shown.Fill(width, room) : shown.RowsFor(width);
 
-        public List<Row> Last(UiComponent? last, int width, int height)
+        public static List<Row> Last(UiComponent? last, int width, int height)
         {
             int room = Math.Max(1, height - 1);
             List<Row> rows = Draw(last, width, room);

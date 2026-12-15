@@ -150,7 +150,7 @@ public sealed class UiScreen : IDisposable
     private ConsoleKeyInfo? Next(TimeSpan? timeout)
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
-        _reader ??= UI.TestKeys ?? Keyboard();
+        _reader ??= UI.TestKeys ?? (IInputReader)Keyboard();
         if (_reader is ConsoleInputReader console && !WaitFor(console, timeout)) return null;
         if (_reader.TryReadKey(out ConsoleKeyInfo key, Stopped)) return key;
         ThrowIfStopped();
@@ -158,7 +158,7 @@ public sealed class UiScreen : IDisposable
         throw new OperationCanceledException("There are no more keys.");
     }
 
-    private static IInputReader Keyboard() => TerminalDetection.IsInputInteractive()
+    private static ConsoleInputReader Keyboard() => TerminalDetection.IsInputInteractive()
         ? new ConsoleInputReader()
         : throw new InvalidOperationException("Cannot read a key: standard input is redirected. Run the application in an interactive terminal.");
 

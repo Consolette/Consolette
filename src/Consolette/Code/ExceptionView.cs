@@ -100,8 +100,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     private string TypeOf(Exception error) => _full ? error.GetType().ToString() : TypeNames.Of(error.GetType());
 
     /// <summary>The errors that caused this one. An error of several tasks has more than one.</summary>
-    private static IReadOnlyList<Exception> Causes(Exception error) =>
-        error is AggregateException many ? many.InnerExceptions : error.InnerException is { } one ? [one] : [];
+    private static Exception[] Causes(Exception error) =>
+        error is AggregateException many ? [.. many.InnerExceptions] : error.InnerException is { } one ? [one] : [];
 
     /// <summary>The message. An error of several tasks repeats all the others in it, these are left out.</summary>
     private static string Message(Exception error)
@@ -148,17 +148,17 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
                 rows.AddRange(RowKit.Wrap($"{RowKit.Text(entry.Key)}: {RowKit.Text(entry.Value)}", theme.MutedStyle, room).Select(row => RowKit.Of(indent, default).Put(row)));
         }
 
-        IReadOnlyList<Exception> causes = Causes(error);
-        for (int i = 0; i < causes.Count; i++)
+        Exception[] causes = Causes(error);
+        for (int i = 0; i < causes.Length; i++)
         {
             rows.Add(RowKit.Of(indent + "│", theme.BorderStyle));
             if (--left <= 0 || width < 8)
             {
-                rows.Add(RowKit.Of(indent + "╰─ ", theme.BorderStyle).Put($"{CodeText.Dots(theme, _style.Ascii)} {causes.Count - i} more", theme.MutedStyle));
+                rows.Add(RowKit.Of(indent + "╰─ ", theme.BorderStyle).Put($"{CodeText.Dots(theme, _style.Ascii)} {causes.Length - i} more", theme.MutedStyle));
                 break;
             }
 
-            bool last = i == causes.Count - 1;
+            bool last = i == causes.Length - 1;
             List<Row> inner = Error(causes[i], Math.Max(1, room - 3), theme, ref left);
             for (int r = 0; r < inner.Count; r++)
                 rows.Add(RowKit.Of(indent + (r == 0 ? last ? "╰─ " : "├─ " : last ? "   " : "│  "), theme.BorderStyle).Put(inner[r]));

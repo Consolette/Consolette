@@ -81,3 +81,20 @@ dotnet_naming_style.with_i.capitalization = pascal_case
 # The names of these texts are shown in examples, where they stand for variables of the reader.
 [samples/Consolette.Showcase/Catalog/SampleData.cs]
 dotnet_naming_rule.constants.severity = none
+
+# Rules of the analyzers (AnalysisLevel in Directory.Build.props) that do not fit here
+[*.cs]
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1720.severity = none
+
+[{tests,benchmarks}/**.cs]
+# Names like Long_text_wraps are easy to read in a list of results, and a test may write its data where it needs them.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA2249.severity = none
+
+[samples/**.cs]
+dotnet_diagnostic.CA1859.severity = none
