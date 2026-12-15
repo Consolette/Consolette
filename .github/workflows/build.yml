@@ -60,6 +60,9 @@ jobs:
       - name: Checks of long texts and files (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/files_check.py
+      - name: Grid and pager checks (pty and pipes)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/grid_check.py
       - name: The feature list (every line of code)
         if: runner.os == 'Linux'
         run: python3 tests/docs/check_features.py

@@ -32,6 +32,9 @@ public sealed partial class Table
         public int Width { get; private set; }
         public int Height { get; private set; }
 
+        /// <summary>True for the narrow form, where every row is a list.</summary>
+        public bool IsList => _list is not null;
+
         private enum Part { Title, Header, Data, Section, Footer, Rule, Gap }
 
         private struct Line
@@ -265,7 +268,7 @@ public sealed partial class Table
                 if (_style.Head != LineKind.None && !cards) _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Head });
             }
 
-            int data = 0;
+            int data = _table._zebraStart;
             for (int r = 0; r < _rows.Count; r++)
             {
                 Entry row = _rows[r];
@@ -371,6 +374,21 @@ public sealed partial class Table
         }
 
         // -------------------------------------------------------------- painting
+
+        /// <summary>Where the parts stand in the picture, for a grid that marks some of them.</summary>
+        public Places Places()
+        {
+            var rows = new List<int>();
+            int y = 0, head = -1;
+            foreach (Line line in _lines)
+            {
+                if (line.Part == Part.Data) rows.Add(y);
+                if (line.Part == Part.Header) head = y;
+                y += line.Height;
+            }
+
+            return new Places(head, rows, _x, _widths, _framed ? 1 : 0);
+        }
 
         public void Paint(ScreenBuffer buffer, int x, int y)
         {

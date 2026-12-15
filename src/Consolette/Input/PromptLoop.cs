@@ -28,7 +28,8 @@ internal static class PromptLoop
         return Ask(question, terminal, cancellationToken);
     }
 
-    private static bool Ask(IQuestion question, PromptTerminal terminal, CancellationToken cancellationToken)
+    /// <summary>Asks on this terminal. Returns false when the user pressed Esc.</summary>
+    public static bool Ask(IQuestion question, PromptTerminal terminal, CancellationToken cancellationToken)
     {
         UiOutput output = terminal.Output;
         IInputReader reader = terminal.Reader;
@@ -36,6 +37,7 @@ internal static class PromptLoop
         if (question.TakesLines && keys is not null) keys = new PasteReader(keys);
         bool live = output.IsInteractive;
         var region = new PromptRegion(output);
+        UiScreen? screen = null;
         List<Row>? shown = null;
         (int Width, int Height) window = default;
         long lastKey = Stopwatch.GetTimestamp(), started = lastKey;
@@ -50,7 +52,7 @@ internal static class PromptLoop
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
-        bool cursor = live && !TerminalSession.IsActive, paste = live && keys is PasteReader;
+        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, paste = live && keys is PasteReader;
         string on = (cursor ? HideCursor : string.Empty) + (paste ? PasteReader.On : string.Empty);
         string off = (paste ? PasteReader.Off : string.Empty) + (cursor ? ShowCursor : string.Empty);
         void Restore(object? sender, EventArgs e) => region.WriteCodes(off);
@@ -65,6 +67,7 @@ internal static class PromptLoop
         string end = "cancelled";
         try
         {
+            if (live && question.UsesWindow) screen = new UiScreen(output);
             while (question.Stage is PromptStage.Open or PromptStage.Checking)
             {
                 if (question.Stage == PromptStage.Checking)
@@ -156,7 +159,8 @@ internal static class PromptLoop
             while (!keys!.PeekKey())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Volatile.Read(ref stopped) || region.IsOutdated || output.Size.Height != window.Height) return;
+                if (Volatile.Read(ref stopped) || output.Size.Height != window.Height) return;
+                if (screen?.IsOutdated ?? region.IsOutdated) return;
                 region.Waits();
                 if (check is { IsCompleted: true } || Stopwatch.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
@@ -167,6 +171,12 @@ internal static class PromptLoop
         {
             window = output.Size;
             string busy = check is null ? string.Empty : Moving[(int)(Stopwatch.GetElapsedTime(started).TotalMilliseconds / 80) % Moving.Length] + " checking";
+            if (screen is not null)
+            {
+                DrawInWindow(busy, question.Patience is null ? -1 : seconds);
+                return;
+            }
+
             // The cursor of the terminal stands below the picture, so one row of the window is not for it.
             List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
                 () => question.Picture(output.Width, Math.Max(1, window.Height - 1), busy, question.Patience is null ? -1 : seconds));
@@ -182,6 +192,18 @@ internal static class PromptLoop
             }
         }
 
+        void DrawInWindow(string busy, int seconds)
+        {
+            try
+            {
+                screen!.Show(rows => question.Picture(output.Width, rows, busy, seconds));
+            }
+            catch (OperationCanceledException) when (screen!.HasEnded)
+            {
+                throw screen.IsCtrlC ? Quietly(question.Name) : Gone();
+            }
+        }
+
         // The terminal was closed, so nobody can answer any more. The same as Ctrl+C.
         Exception Gone()
         {
@@ -193,7 +215,8 @@ internal static class PromptLoop
         {
             checking.Cancel(); // a check that nobody waits for any more
             if (keys is not null) Console.CancelKeyPress -= Stop;
-            if (gone) shown = null;
+            screen?.Dispose(); // the window is as it was before
+            if (gone || screen is { IsInside: true }) shown = null;
             else if (question.LastRow(end) is { } last) region.Print(Frame([last.Cut(output.Width)]));
             else if (live) region.Erase();
             if (on.Length == 0) return;

@@ -35,6 +35,12 @@ public abstract class ShowcasePage
     /// <summary>True while letters are text, so q does not quit.</summary>
     public virtual bool IsTyping => false;
 
+    /// <summary>True when Esc first closes something in the page. The page says with <see cref="TakeClosed"/> when it is done.</summary>
+    public virtual bool HandlesEscape => false;
+
+    /// <summary>True once after the user has closed the page with a key of the page itself.</summary>
+    public virtual bool TakeClosed() => false;
+
     /// <summary>The whole window: the page on the background of the theme.</summary>
     public UiComponent View(int width, int height) =>
         new Place(Draw(width, height)).Height(height).Fill(UI.Theme.Background);
@@ -80,6 +86,7 @@ public static class Pages
         new DashboardPage(),
         new DeployPage(),
         new InputPage(),
+        new GridPage(),
         new ColorModePage(),
         .. Catalog.Catalog.Entries
             .Where(entry => entry.Name != "Recipes")

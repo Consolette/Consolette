@@ -95,7 +95,11 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     internal List<(Func<T, bool> When, Tone Tone)> Rules { get; } = [];
     internal bool HasTotal { get; private set; } = true;
 
-    internal TableColumn(string header, Func<T, object?> value) : base(new ColumnSpec { Header = header }) => Value = value;
+    internal TableColumn(string header, Func<T, object?> value) : this(new ColumnSpec { Header = header }, value)
+    {
+    }
+
+    internal TableColumn(ColumnSpec spec, Func<T, object?> value) : base(spec) => Value = value;
 
     /// <summary>Colors the cell when the condition is true for the row. The first rule that fits wins.</summary>
     public TableColumn<T> ToneWhen(Func<T, bool> condition, Tone tone)

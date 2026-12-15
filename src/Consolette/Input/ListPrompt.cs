@@ -749,7 +749,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             if (node == _at) rows.AddRange(below);
         }
 
-        if (bar > 0) ScrollBar.Add(rows, theme, Math.Min(width + 1, room - 1), _top, count, _view.Count);
+        if (bar > 0) RowMarks.Bar(rows, Math.Min(width + 1, room - 1), _top, count, _view.Count, theme);
         return rows;
     }
 
@@ -848,28 +848,9 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
         if (node.Hits.Count == 0) return name;
         var hits = new HashSet<int>(node.Hits);
-        var row = new Row();
-        int place = 0;
-        UiStyle hit = theme.WarningStyle.Bold().Underline();
-        foreach (TextSegment part in name)
-        {
-            int start = 0;
-            for (int i = 1; i <= part.Text.Length; i++)
-            {
-                if (i < part.Text.Length && (hits.Contains(place + i) == hits.Contains(place + start) || IsPartOfTheLast(part.Text[i]))) continue;
-                row.Put(part.Text[start..i], hits.Contains(place + start) ? hit : part.Style);
-                start = i;
-            }
-
-            place += part.Text.Length;
-        }
-
-        return row;
+        UiStyle hit = RowMarks.Hit(theme);
+        return RowMarks.Paint(name, i => hits.Contains(i) ? hit : null);
     }
-
-    /// <summary>An accent that is a character of its own, as in many file names of macOS, keeps the color of its letter.</summary>
-    private static bool IsPartOfTheLast(char c) =>
-        c >= '\u0300' && (char.IsLowSurrogate(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format);
 
     /// <summary>2: chosen, 1: a group with some chosen items, 0: not chosen.</summary>
     private protected static int State(Node node)

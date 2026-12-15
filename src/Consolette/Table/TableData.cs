@@ -33,6 +33,10 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
     internal DataTable(Func<IEnumerable<T>> items) => _items = items;
 
+    /// <summary>The table of a grid: the same columns and the same colors.</summary>
+    internal DataTable(Func<IEnumerable<T>> items, List<TableColumn<T>> columns, List<(Func<T, bool> When, Tone Tone)> rowTones)
+        : this(items) => (_columns, _rowTones) = (columns, rowTones);
+
     /// <summary>Adds a column.</summary>
     public DataTable<T> Column(string header, Func<T, object?> value) => Column(header, value, _ => { });
 
@@ -169,7 +173,7 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         return table;
     }
 
-    private static TableCell Cell(TableColumn<T> column, T item)
+    internal static TableCell Cell(TableColumn<T> column, T item)
     {
         TableCell cell = TableCell.From(column.Shown is null ? column.Value(item) : column.Shown(item), column.Spec.Format);
         foreach ((Func<T, bool> when, Tone tone) in column.Rules)
@@ -195,8 +199,11 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         return sums;
     }
 
-    private static List<TableColumn<T>> DefaultColumns()
+    internal static List<TableColumn<T>> DefaultColumns()
     {
+        // A text or a number has no properties that somebody wants to see: it is the cell itself.
+        if (typeof(T) == typeof(string) || typeof(T).IsPrimitive || typeof(T).IsEnum || (typeof(T).Namespace == "System" && typeof(IFormattable).IsAssignableFrom(typeof(T))))
+            return [new TableColumn<T>("Value", item => item)];
         var columns = new List<TableColumn<T>>();
         foreach (PropertyInfo property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             if (property.GetIndexParameters().Length == 0) columns.Add(new TableColumn<T>(property.Name, item => property.GetValue(item)));
@@ -211,6 +218,10 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         Build().RenderComponent(buffer, x, y, width, height);
 
     internal override ScreenBuffer Draw(int width) => Build().Draw(width);
+
+    internal override bool IsWide => Build().IsWide;
+
+    internal override int HeadRows(int width) => Build().HeadRows(width);
 }
 
 public sealed partial class Table

@@ -120,7 +120,7 @@ public sealed class TextArea : TextPrompt<TextArea, string>
     }
 
     /// <summary>Esc after a long text is often a mistake, so it is asked once.</summary>
-    private protected override bool HoldsOn()
+    private protected override bool Escaped()
     {
         if (_asksBack || InForm || Text.Length == 0 || Text == Given.Start) return false;
         (_asksBack, _note) = (true, "Esc again throws the text away");
@@ -235,7 +235,7 @@ public sealed class TextArea : TextPrompt<TextArea, string>
         // An empty text already looks like a place for more than one line. A picture is as wide as its text needs.
         while (rows.Count < Math.Min(3, page)) rows.Add([]);
         int wide = IsAsked ? most + numbers : Math.Min(most + numbers, Math.Max(WidthOfAPicture, RowKit.Widest(rows) + (scrolls ? 2 : 0)));
-        if (scrolls) ScrollBar.Add(rows, theme, wide - 1, _top, count, text.Rows.Count);
+        if (scrolls) RowMarks.Bar(rows, wide - 1, _top, count, text.Rows.Count, theme);
         rows[0].Pad(wide);
         if (counts) rows.Add(Counter(theme, wide));
         rows = [.. rows.Select((row, i) => RowKit.Of(i == 0 ? first : other, look.Pointer is null && !line ? theme.BorderStyle : color).Put(row))];

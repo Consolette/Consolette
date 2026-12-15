@@ -77,16 +77,24 @@ public sealed class UiScreen : IDisposable
     private Func<UiComponent>? _draw;
     private ScreenBuffer? _shown;
     private IInputReader? _reader;
+    private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
     private bool _open, _dirty = true;
-    private int _interrupts;
+    private int _interrupts, _opened, _seen;
 
-    internal UiScreen(UiOutput output)
+    internal UiScreen(UiOutput output, IInputReader? reader = null)
     {
-        (_output, Writer) = (output, new Output(output, this));
+        (_output, _reader, Writer) = (output, reader, new Output(output, this));
         _interactive = output.IsInteractive;
         if (!_interactive) return;
 
-        if (output is not MemoryOutput)
+        _outer = (output as Output)?.Screen;
+        IsInside = _outer is not null || (output is not MemoryOutput && TerminalSession.IsActive);
+        if (IsInside)
+        {
+            Stopped = _outer?.Stopped ?? default;
+            if (_outer is null) Console.CancelKeyPress += Interrupted;
+        }
+        else if (output is not MemoryOutput)
         {
             _session = TerminalSession.Begin();
             Stopped = _session.CtrlC;
@@ -118,7 +126,14 @@ public sealed class UiScreen : IDisposable
     /// <summary>The output for everything that is written while the window is used.</summary>
     internal Output Writer { get; }
 
-    internal bool IsCtrlC => _interrupts > 0 || Stopped.IsCancellationRequested;
+    internal bool IsCtrlC => _interrupts > 0 || Stopped.IsCancellationRequested || _outer?.IsCtrlC == true;
+
+    /// <summary>True when somebody else has opened the window before and closes it later.</summary>
+    internal bool IsInside { get; }
+
+    /// <summary>True when the picture has to be drawn again: another size, or something else was written over it.</summary>
+    internal bool IsOutdated =>
+        _dirty || _shown is null || (_shown.Width, _shown.Height) != (Width, Height) || (_outer is not null && _outer._opened != _seen);
 
     /// <summary>True when the work was ended on purpose.</summary>
     internal bool HasEnded { get; private set; }
@@ -139,6 +154,13 @@ public sealed class UiScreen : IDisposable
         if (_interactive) Draw();
     }
 
+    /// <summary>Shows the rows that the function returns for a height.</summary>
+    internal void Show(Func<int, List<Row>> rows)
+    {
+        var picture = new Picture(rows);
+        Show(() => picture);
+    }
+
     /// <summary>
     /// Waits for a key. Meanwhile the picture follows the size of the window. After Ctrl+C it does not return, <see cref="UI.FullScreen(Action{UiScreen})"/> ends.
     /// </summary>
@@ -151,10 +173,11 @@ public sealed class UiScreen : IDisposable
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
         _reader ??= UI.TestKeys ?? (IInputReader)Keyboard();
-        if (_reader is ConsoleInputReader console && !WaitFor(console, timeout)) return null;
+        if (_reader is IKeySource console && !WaitFor(console, timeout)) return null;
+        if (_draw is not null && IsOutdated) Draw(); // keys of a test do not wait
         if (_reader.TryReadKey(out ConsoleKeyInfo key, Stopped)) return key;
         ThrowIfStopped();
-        if (_reader is ConsoleInputReader) End(); // the terminal is gone
+        if (_reader is IKeySource) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");
     }
 
@@ -169,14 +192,15 @@ public sealed class UiScreen : IDisposable
         if (_output is not MemoryOutput) WaitFor(null, time);
     }
 
-    private bool WaitFor(ConsoleInputReader? keys, TimeSpan? timeout)
+    private bool WaitFor(IKeySource? keys, TimeSpan? timeout)
     {
         long start = Environment.TickCount64;
         while (true)
         {
             ThrowIfStopped();
             if (keys?.PeekKey() == true) return true;
-            if (_draw is not null && (_dirty || _shown is null || (_shown.Width, _shown.Height) != (Width, Height))) Draw();
+            if (_draw is not null && IsOutdated) Draw();
+            _output.Stage?.PromptWaits();
             double left = timeout is { } time ? time.TotalMilliseconds - (Environment.TickCount64 - start) : 16;
             if (left <= 0) return false;
             Thread.Sleep((int)Math.Ceiling(Math.Min(16, left)));
@@ -201,17 +225,18 @@ public sealed class UiScreen : IDisposable
         int used = Math.Min(TextLayout.Draw(frame, 0, 0, rows, frame.Height), frame.Height);
         lock (_gate)
         {
-            if (!_open) return;
+            if (!_open || _outer is { _open: false }) return;
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
-            bool all = _dirty || _shown is null || _shown.Width != frame.Width || _shown.Height != frame.Height;
+            bool all = IsOutdated || _shown!.Width != frame.Width || _shown.Height != frame.Height;
             _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
-            (_shown, _dirty) = (frame, false);
+            (_shown, _dirty, _seen) = (frame, false, _outer?._opened ?? 0);
             if (_diff.Length == 0 && !all) return;
             byte[] start = System.Text.Encoding.ASCII.GetBytes(all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H");
             byte[] end = System.Text.Encoding.ASCII.GetBytes($"\x1b[{Math.Min(used + 1, frame.Height)};1H"); // a question comes below the picture
+            byte[] picture = [.. start, .. _diff.Bytes, .. end];
             try
             {
-                _output.WriteBytes([.. start, .. _diff.Bytes, .. end]);
+                Write(() => _output.WriteBytes(picture));
             }
             catch (IOException) when (_interactive)
             {
@@ -222,13 +247,21 @@ public sealed class UiScreen : IDisposable
 
     // ------------------------------------------------------------------ the terminal
 
+    /// <summary>What moves in the normal output goes away first and comes back when the window is free again.</summary>
+    private void Write(Action write)
+    {
+        if (_output.Stage is { } stage) stage.DrawPrompt(write);
+        else write();
+    }
+
     private void Open()
     {
         lock (_gate)
         {
             if (_open) return;
             (_open, _dirty) = (true, true);
-            _output.WriteCodes("\x1b[?1049h\x1b[?25l");
+            _opened++;
+            if (!IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l"));
         }
     }
 
@@ -238,7 +271,7 @@ public sealed class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
-            _output.WriteCodes("\x1b[0m\x1b[?1049l\x1b[?25h");
+            Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
 
@@ -257,10 +290,10 @@ public sealed class UiScreen : IDisposable
     public void Dispose()
     {
         Close();
+        Console.CancelKeyPress -= Interrupted;
         if (_session is null) return;
         AppDomain.CurrentDomain.ProcessExit -= Leave;
         AppDomain.CurrentDomain.UnhandledException -= Leave;
-        Console.CancelKeyPress -= Interrupted;
         foreach (PosixSignalRegistration signal in _signals) signal.Dispose();
         _signals.Clear();
         _session.Dispose();
@@ -272,10 +305,23 @@ public sealed class UiScreen : IDisposable
         if (!_interactive && _draw is not null) UI.Print(_draw());
     }
 
+    /// <summary>Rows for the whole window.</summary>
+    private sealed class Picture(Func<int, List<Row>> rows) : UiComponent
+    {
+        public override (int Width, int Height) Measure(int availableWidth) => TextLayout.SizeOf(rows(int.MaxValue));
+
+        public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
+            TextLayout.Draw(buffer, x, y, rows(height), height);
+
+        internal override List<Row> Fill(int width, int height) => rows(height);
+    }
+
     /// <summary>Notes that something else was written, so the next picture is drawn completely.</summary>
     internal sealed class Output(UiOutput below, UiScreen screen) : UiOutput
     {
         public UiOutput Below => below;
+
+        public UiScreen Screen => screen;
 
         public override bool IsInteractive => below.IsInteractive;
 

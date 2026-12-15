@@ -178,6 +178,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>True when the question was answered.</summary>
     public bool IsAnswered => _stage == PromptStage.Done;
 
+    /// <summary>True when the user has left the question with Esc or Ctrl+C.</summary>
+    public bool IsCancelled => _stage == PromptStage.Cancelled;
+
     /// <summary>The answer, when <see cref="IsAnswered"/> is true.</summary>
     public TResult? Answer => IsAnswered ? _answer : default;
 
@@ -285,14 +288,19 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Work that needs the terminal for itself, or null.</summary>
     private protected virtual Action? TakeOutside() => null;
 
-    /// <summary>True when Esc must not throw away yet what was typed.</summary>
-    private protected virtual bool HoldsOn() => false;
-
     /// <summary>Enter answers. A form goes to its next field instead.</summary>
     private protected virtual void Enter() => ((IQuestion)this).Accept(finish: true);
 
     /// <summary>For questions with several parts: goes to the next one. False when this was the last one.</summary>
     private protected virtual bool NextPart() => false;
+    /// <summary>Esc cancels. Returns true when it only closed something in the question, for example a filter.</summary>
+    private protected virtual bool Escaped() => false;
+
+    /// <summary>Ends the question without an answer.</summary>
+    private protected void Cancel() => _stage = PromptStage.Cancelled;
+
+    /// <summary>True for a question that needs the whole window. The window comes back when it is answered.</summary>
+    private protected virtual bool UsesWindow => false;
 
     /// <summary>After a wrong answer the message goes away as soon as the answer is right.</summary>
     private protected virtual bool ChecksWhileTyping => true;
@@ -311,7 +319,13 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     {
     }
 
-    private protected bool KeysShown => (_showKeys ?? UI.Prompts.ShowKeys) && !IsBare;
+    private protected bool KeysShown => KeysWanted && !IsBare;
+
+    /// <summary>True when the program did not switch the names of the keys off.</summary>
+    private protected bool KeysWanted => _showKeys ?? UI.Prompts.ShowKeys;
+
+    /// <summary>True when one line with the answer stays on the screen.</summary>
+    private protected virtual bool LeavesLine => !_leavesNothing;
 
     /// <summary>The parts with everything that is the same for all questions.</summary>
     private protected PromptParts With(UiTheme theme, Func<int, Row>? field = null, bool typed = false, int fieldRoom = 14, string? gap = null,
@@ -395,6 +409,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     PromptStage IQuestion.Stage => _stage;
 
+    bool IQuestion.UsesWindow => UsesWindow;
+
     TimeSpan? IQuestion.Patience => _patience;
 
     IReadOnlyList<IQuestion> IQuestion.Parts => Questions;
@@ -432,10 +448,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     void IQuestion.Step(ConsoleKeyInfo key)
     {
-        if (key.Key == ConsoleKey.Escape && _stage == PromptStage.Open && HoldsOn()) return;
         if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
         {
-            _stage = PromptStage.Cancelled;
+            if (key.Key != ConsoleKey.Escape || _stage != PromptStage.Open || !Escaped()) Cancel();
             return;
         }
 
@@ -529,7 +544,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     Row? IQuestion.LastRow(string why)
     {
-        if (_leavesNothing) return null;
+        if (!LeavesLine) return null;
         UiTheme theme = ThemeManager.Current;
         Row row = _stage == PromptStage.Done
             ? PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)

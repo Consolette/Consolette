@@ -49,6 +49,9 @@ internal interface IQuestion
     /// <summary>Starts from the beginning when the question was already answered.</summary>
     void Restart();
 
+    /// <summary>True for a question that is drawn on the whole window while it is asked.</summary>
+    bool UsesWindow { get; }
+
     /// <summary>One key of the user while the question is asked: Enter answers, Esc cancels.</summary>
     void Step(ConsoleKeyInfo key);
 

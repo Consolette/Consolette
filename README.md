@@ -317,6 +317,36 @@ record struct Money(decimal Amount, string Currency)
 
 It also changes known types: `UI.Values.For<DateOnly>().Show(d => d.ToString("dd.MM.yyyy"))`.
 
+### A lot of data
+
+`UI.Browse` shows any list on the whole window: arrows move, `s` sorts, `/` filters while you type, `Enter` shows the
+details, `q` closes it. `UI.Pick` returns the row that the user takes, `UI.PickMany` returns several rows.
+
+```csharp
+Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Bolton", 78.4), new("cache-1", "Leeds", 63.2)];
+
+UI.Browse(servers);
+Server one = UI.Pick(servers, "Open a server");
+IReadOnlyList<Server> some = UI.PickMany(servers, "Restart");
+
+Server busy = new DataGrid<Server>(servers, "Look at")
+    .Column("Name", s => s.Name)
+    .Column("Load", s => s.Load, c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 75, Tone.Error))
+    .SortByDescending("Load")
+    .Details(s => new Gauge().Add("Load", s.Load))
+    .Ask();
+
+record Server(string Name, string Region, double Load);
+```
+
+`UI.Pager` does the same for a long text or any other component. `/` searches and `n` goes to the next match:
+
+```csharp
+UI.Pager(File.ReadAllText("app.log"), "app.log");
+```
+
+In a pipe or a file `UI.Browse` and `UI.Pager` print everything as usual, so `tool > list.txt` works.
+
 ### A screen of several parts
 
 ```csharp

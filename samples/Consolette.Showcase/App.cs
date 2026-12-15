@@ -27,13 +27,14 @@ public static class App
                     if (menu.IsClosed) return;
                     page = menu.TakeOpened() ?? page;
                 }
-                else if (key.Key == ConsoleKey.Escape)
+                else if (key.Key == ConsoleKey.Escape && !page.HandlesEscape)
                 {
                     page = menu;
                 }
                 else if (page.IsTyping)
                 {
                     page.HandleKey(key);
+                    if (page.TakeClosed()) page = menu;
                 }
                 else if (key.Key == ConsoleKey.Q)
                 {

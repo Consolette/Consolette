@@ -417,21 +417,9 @@ public sealed class ColorPicker : Prompt<ColorPicker, UiColor>
             }
         }
 
-        if (visible < lines) AddBar(picture, theme, room, visible, lines);
+        int column = RowKit.Widest(picture) + 1;
+        if (visible < lines && column < room) RowMarks.Bar(picture, column, _top, visible, lines, theme); // there are more colors
         return picture;
-    }
-
-    /// <summary>A thin bar at the right side shows that there are more colors.</summary>
-    private void AddBar(List<Row> rows, UiTheme theme, int room, int visible, int lines)
-    {
-        int wide = RowKit.Widest(rows), size = Math.Max(1, rows.Count * visible / lines);
-        if (wide + 2 > room) return;
-        int start = (int)Math.Round((rows.Count - size) * (double)_top / (lines - visible));
-        for (int i = 0; i < rows.Count; i++)
-        {
-            bool thumb = i >= start && i < start + size;
-            rows[i].Pad(wide + 1).Put(thumb ? "┃" : "│", thumb ? theme.MutedStyle : theme.BorderStyle);
-        }
     }
 
     /// <summary>A color between its neighbors that is chosen has a hole, so that it can be seen without colors too.</summary>

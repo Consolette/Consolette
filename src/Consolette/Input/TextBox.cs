@@ -81,6 +81,15 @@ public sealed class TextBox<T> : WordPrompt<TextBox<T>, T> where T : IParsable<T
 /// <summary>Reads typed values and finds simple words for what is wrong.</summary>
 internal static class Answers
 {
+    /// <summary>The names of the chosen things: "ham, corn", or the first three "and 4 more".</summary>
+    public static Row Names(IEnumerable<string> names, int count, UiTheme theme)
+    {
+        if (count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
+        int shown = count > 5 ? 3 : count;
+        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", names.Take(shown))), theme.AccentStyle.WithBold(false));
+        return shown == count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {count - shown:N0} more"), theme.MutedStyle);
+    }
+
     /// <summary>Reads a value. Decimal numbers may have a point or a comma.</summary>
     public static bool TryParse<T>(string text, out T answer, out string problem) where T : IParsable<T>
     {

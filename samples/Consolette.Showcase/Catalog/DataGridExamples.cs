@@ -1,0 +1,76 @@
+using static Consolette.Showcase.Catalog.SampleData;
+
+namespace Consolette.Showcase.Catalog;
+
+/// <summary>Tables that the user moves in. The pictures show the first rows, a real grid fills the window.</summary>
+public static class DataGridExamples
+{
+    public static IReadOnlyList<Example> All { get; } =
+    [
+        Example.Of("DataGrid", "Look at a list", "Every public property is a column. In a pipe or a file it prints a normal table.",
+            () => new DataGrid<Sale>(sales, "Sales").ViewOnly(),
+            code: "UI.Browse(sales, \"Sales\");"),
+        Example.Of("DataGrid", "Take a row", "Enter returns the object of the row. The arrows also show the columns that do not fit; the first column always stays.",
+            () => new DataGrid<Server>(servers, "Which server?").Press(ConsoleKey.DownArrow),
+            code: "Server server = UI.Pick(servers, \"Which server?\");"),
+        Example.Of("DataGrid", "Choose several rows", "Space chooses a row, Ctrl+A all visible ones, Enter is done.",
+            () => new MultiDataGrid<Server>(servers, "Restart").Press(ConsoleKey.Spacebar).Press(ConsoleKey.DownArrow).Press(ConsoleKey.DownArrow).Press(ConsoleKey.Spacebar),
+            code: """
+                foreach (Server server in UI.PickMany(servers, "Restart"))
+                    UI.Ok($"{server.Name} starts again");
+                """),
+        Asked.Of("DataGrid", "Your own columns", "The same columns, formats, colors and looks as in a Table.", "Sale sale",
+            () => new DataGrid<Sale>(sales, "Open a sale")
+                .Column("No.", s => s.Number)
+                .Column("Customer", s => s.Customer)
+                .Column("Total", s => s.Total, c => c.Format("#,0.00 €").ToneWhen(s => s.Total > 500, Tone.Success))
+                .Column("Paid", s => s.Paid)
+                .RowTone(s => !s.Paid, Tone.Warning)
+                .Style(TableStyles.Rounded)),
+        Asked.Of("DataGrid", "Sort", "The key s sorts by the column of the cursor: first up, then down, then not at all. Your program can start with an order.", "Server server",
+            () => new DataGrid<Server>(servers, "Server").SortByDescending("Cpu").Style(TableStyles.Zebra)),
+        Example.Of("DataGrid", "Filter while you type", "After / every word must be in the row, in any column. Accents and capital letters do not matter.",
+            () => new DataGrid<Sale>(sales, "Sales").Column("Customer", s => s.Customer).Column("City", s => s.City).Column("Product", s => s.Product)
+                .ViewOnly().Press(ConsoleKey.DownArrow).Type("/kov lamp"),
+            code: """
+                new DataGrid<Sale>(sales, "Sales")
+                    .Column("Customer", s => s.Customer)
+                    .Column("City", s => s.City)
+                    .Column("Product", s => s.Product)
+                    .Browse(); // the user types /kov lamp
+                """),
+        Example.Of("DataGrid", "Details of the row", "They stand beside the table, or below it when the window is narrow. Any component can be shown.",
+            () => new DataGrid<Server>(servers, "Servers")
+                .Column("Name", s => s.Name)
+                .Column("Region", s => s.Region)
+                .Details(s => new Stack(
+                    new Gauge().Add("CPU", s.Cpu),
+                    s.Online ? UI.Line().Success("● running") : UI.Line().Error("○ stopped")).Gap(1))
+                .ViewOnly(),
+            code: """
+                new DataGrid<Server>(servers, "Servers")
+                    .Column("Name", s => s.Name)
+                    .Column("Region", s => s.Region)
+                    .Details(s => new Stack(
+                        new Gauge().Add("CPU", s.Cpu),
+                        s.Online ? UI.Line().Success("● running") : UI.Line().Error("○ stopped")).Gap(1))
+                    .Browse();
+                """),
+        Example.Of("DataGrid", "A file with data", "Every finished table can be shown on the whole window.",
+            () => new DataGrid<string[]>([["London", "767131"], ["Leeds", "160577"], ["Durham", "107964"], ["Bolton", "96313"]], "Cities")
+                .Column("City", row => row[0]).Column("People", row => int.Parse(row[1]), c => c.Format("N0")).ViewOnly(),
+            code: """
+                Table cities = Table.FromCsv(File.ReadAllText("cities.csv")).Title("Cities");
+                UI.Browse(cities);
+                """),
+        Asked.Of("DataGrid", "Marks of another look", "A look of a list gives the pointer and the check marks.", "IReadOnlyList<Server> chosen",
+            () => new MultiDataGrid<Server>(servers, "Back up")
+                .Preselect(s => s.Online)
+                .Style(SelectStyles.Radio)
+                .Style(TableStyles.Compact)),
+        Asked.Of("DataGrid", "Ascii", "For terminals that know only simple characters.", "IReadOnlyList<Server> chosen",
+            () => new MultiDataGrid<Server>(servers, "Back up")
+                .Preselect(s => s.Region == "London")
+                .Style(TableStyles.Ascii)),
+    ];
+}

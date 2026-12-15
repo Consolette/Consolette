@@ -8,6 +8,7 @@ public sealed record Request(double Size, double Time, bool Cached);
 public sealed record Suite(string Name, int Passed, int Failed, int Skipped);
 public sealed record Buyer(string Name, string City, string Password);
 public sealed record Product(string Sku, int Amount, double Price);
+public sealed record Sale(int Number, DateOnly Day, string Customer, string City, string Product, int Amount, double Total, bool Paid);
 public sealed record Purchase(int Number, DateOnly Day, Buyer Buyer, Product[] Products, string? Note);
 
 /// <summary>An error with a fixed stack trace, so that every picture of it is the same.</summary>
@@ -55,6 +56,19 @@ public static class SampleData
         date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 0 : Math.Max(0, Math.Round((date.DayNumber * 31 % 11) * (0.6 + 0.6 * Math.Sin(date.DayOfYear / 24.0))));
     public static readonly Purchase purchase =
         new(1041, new DateOnly(2026, 3, 14), new Buyer("Ann", "London", "secret"), [new("A-1", 2, 45), new("B-7", 1, 39.9)], null);
+
+    // The sales of a year. They come from a formula, so they are the same on every computer.
+    private static readonly string[] Customers = ["Ann Walker", "Evan Smith", "Marty Baker", "Peter Moore", "Luke Jones", "Mia Nolan", "Kevin Kingsley", "Louise Vaughan", "Brian Mason", "Sara Tyler", "Jason Perry"];
+    private static readonly string[] Cities = ["London", "Leeds", "Durham", "Bolton", "Lewes", "Bury", "London"];
+    private static readonly (string Name, double Price)[] Products = [("Desk lamp", 39.9), ("Office chair", 189), ("Notebook", 4.5), ("Monitor", 249), ("Keyboard", 79), ("Coffee mug", 8.9), ("Headphones", 129), ("Cable", 12.5)];
+    public static readonly Sale[] sales =
+        [.. from i in Enumerable.Range(0, 480) let product = Products[i * 5 % 8] let amount = 1 + i * i % 7
+            select new Sale(1000 + i, new DateOnly(2026, 1, 2).AddDays(i * 3 / 4), Customers[i * 7 % 11], Cities[i * 7 % 11 % 7], product.Name, amount, product.Price * amount, i % 13 != 4)];
+
+    // Three hundred lines of a log.
+    public static readonly string serverLog = string.Join('\n', from i in Enumerable.Range(0, 300)
+                                                                let what = i % 23 == 9 ? "ERROR The bank did not answer in 30 seconds, the payment is tried again" : i % 11 == 6 ? $"WARN  The memory is {80 + i % 17} % full" : $"INFO  GET /products/{100 + i * 37 % 900} took {8 + i * 13 % 90} ms"
+                                                                select $"{new TimeOnly(9, 0).Add(TimeSpan.FromSeconds(i * 7)):HH:mm:ss} {what}");
 
     public const string program = """
         using Consolette;

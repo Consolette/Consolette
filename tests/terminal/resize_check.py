@@ -21,7 +21,7 @@ SHOW = "--show" in sys.argv
 KEYS = {"<Down>": b"\x1b[B", "<Home>": b"\x1b[H", "<Tab>": b"\t", "<Enter>": b"\r"}
 LONG = "this-is-a-very-long-project-name-that-does-not-fit-into-the-window-END"
 # The pages without an animation: only a still picture can be compared with a fresh start.
-STATIC = ["text", "table", "charts", "input", "layout", "tree", "status", "pane", "tabbar", "theme", "colors",
+STATIC = ["text", "table", "charts", "input", "sales", "layout", "tree", "status", "pane", "tabbar", "theme", "colors",
           "howto-table", "howto-prompt", "howto-chart", "howto-theme", "howto-layout"]
 PROGRAM = '''using Consolette;
 Console.WriteLine("line before");

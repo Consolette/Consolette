@@ -28,7 +28,7 @@ internal sealed partial class SiteWriter
         LookName().Match(example.Description ?? "") is { Success: true } match ? match.Groups[1].Value : null;
 
     [GeneratedRegex(@"^(\w+Styles)\.\w+$")] private static partial Regex LookName();
-    [GeneratedRegex(@"\b(servers|project|load)\b")] private static partial Regex SampleName();
+    [GeneratedRegex(@"\b(servers|project|load|sales|serverLog)\b")] private static partial Regex SampleName();
     [GeneratedRegex("<a [^>]*>|</a>")] private static partial Regex Anchor();
 
     /// <summary>The addresses on the page of a component: of every example and of every class with looks.</summary>
@@ -165,7 +165,7 @@ internal sealed partial class SiteWriter
     }
 
     private static string SampleDataHtml() =>
-        "<details class=\"sample\"><summary>The data of the examples: <code>servers</code>, <code>project</code> and <code>load</code></summary>"
+        "<details class=\"sample\"><summary>The data of the examples: <code>servers</code>, <code>project</code>, <code>load</code>, <code>sales</code> and others</summary>"
         + $"<div class=\"codebox\">{SiteText.Code(SiteGenerator.ReadEmbedded("SampleData.cs").Split('\n', 3)[2].Trim())}</div></details>";
 
     // ------------------------------------------------------------------ gallery

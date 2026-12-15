@@ -1,0 +1,337 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+
+namespace Consolette;
+
+/// <summary>
+/// The base of <see cref="DataGrid{T}"/> and <see cref="MultiDataGrid{T}"/>: a table on the whole window that the user moves in,
+/// sorts and filters. Columns, formats and looks are the ones of a <see cref="Table"/>. Only the rows that are visible are
+/// measured and drawn, so a hundred thousand rows feel like ten.
+/// </summary>
+public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T, TResult>
+    : Prompt<TSelf, TResult> where TSelf : GridPrompt<TSelf, T, TResult>
+{
+    private readonly IEnumerable<T> _items;
+    private readonly List<TableColumn<T>> _columns = [];
+    private readonly List<(Func<T, bool> When, Tone Tone)> _rowTones = [];
+    private readonly LineEditor _editor = new();
+    private TableStyle _style = TableStyles.Airy;
+    private SelectStyle? _look;
+    private Func<T, UiComponent?>? _details;
+    private (string Header, bool Descending)? _firstSort;
+    private string _firstFilter = string.Empty;
+
+    private GridRows<T>? _rows;
+    private int _place, _column, _nameColumn;
+    private bool _inHead, _filtering, _help, _showsDetails;
+
+    private protected GridPrompt(IEnumerable<T> items, StyledLine? label, IInputReader? reader) : base(label, reader)
+    {
+        _items = items ?? throw new ArgumentNullException(nameof(items));
+        Reader = reader;
+    }
+
+    private protected IInputReader? Reader { get; }
+
+    // ------------------------------------------------------------------ settings
+
+    /// <summary>Adds a column. Without any column the grid has one for every public property.</summary>
+    public TSelf Column(string header, Func<T, object?> value) => Column(header, value, _ => { });
+
+    /// <summary>Adds a column and sets how it looks: <c>c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 90, Tone.Error)</c>.</summary>
+    public TSelf Column(string header, Func<T, object?> value, Action<TableColumn<T>> configure)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(configure);
+        var column = new TableColumn<T>(header, value);
+        configure(column);
+        return AddColumn(column);
+    }
+
+    internal TSelf AddColumn(TableColumn<T> column)
+    {
+        _columns.Add(column);
+        return Changed();
+    }
+
+    /// <summary>Colors a whole row when the condition is true. The first rule that fits wins.</summary>
+    public TSelf RowTone(Func<T, bool> condition, Tone tone)
+    {
+        _rowTones.Add((condition ?? throw new ArgumentNullException(nameof(condition)), tone));
+        return (TSelf)this;
+    }
+
+    /// <summary>Applies a look from <see cref="TableStyles"/>. All looks of a table work.</summary>
+    public TSelf Style(TableStyle style)
+    {
+        _style = style ?? throw new ArgumentNullException(nameof(style));
+        return (TSelf)this;
+    }
+
+    /// <summary>Sets how the current row and the chosen rows are marked, see <see cref="SelectStyles"/>.</summary>
+    public TSelf Style(SelectStyle style)
+    {
+        _look = style ?? throw new ArgumentNullException(nameof(style));
+        return (TSelf)this;
+    }
+
+    /// <summary>
+    /// Shows more about the current row: any component, beside the table when there is room, else below it.
+    /// <c>.Details(s => new KeyValueList().Add("Owner", s.Owner))</c>. The key d hides it.
+    /// </summary>
+    public TSelf Details(Func<T, UiComponent?> show)
+    {
+        _details = show ?? throw new ArgumentNullException(nameof(show));
+        _showsDetails = true;
+        return (TSelf)this;
+    }
+
+    /// <summary>Starts sorted by this column, smallest first.</summary>
+    public TSelf SortBy(string header) => FirstSort(header, false);
+
+    /// <summary>Starts sorted by this column, largest first.</summary>
+    public TSelf SortByDescending(string header) => FirstSort(header, true);
+
+    private TSelf FirstSort(string header, bool descending)
+    {
+        _firstSort = (header ?? throw new ArgumentNullException(nameof(header)), descending);
+        return Changed();
+    }
+
+    /// <summary>Starts with only the rows that contain all these words. The user can change it.</summary>
+    public TSelf Filter(string words)
+    {
+        _firstFilter = words ?? string.Empty;
+        return Changed();
+    }
+
+    private protected TSelf Changed()
+    {
+        _rows = null;
+        return (TSelf)this;
+    }
+
+    // ------------------------------------------------------------------ the data
+
+    /// <summary>The rows that are visible now, in their order.</summary>
+    public IReadOnlyList<T> VisibleItems
+    {
+        get
+        {
+            GridRows<T> rows = Data;
+            return Array.ConvertAll(rows.Visible, row => rows.Items[row]);
+        }
+    }
+
+    /// <summary>The row the user is on.</summary>
+    public T? CurrentItem => Current is >= 0 and var row ? Data.Items[row] : default;
+
+    /// <summary>The number of the current row in the data, or -1.</summary>
+    private protected int Current => Data.Visible.Length == 0 ? -1 : Data.Visible[Math.Clamp(_place, 0, Data.Visible.Length - 1)];
+
+    private protected GridRows<T> Data => _rows ??= Read();
+
+    private GridRows<T> Read()
+    {
+        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : DataTable<T>.DefaultColumns();
+        if (columns.Count == 0) columns.Add(new TableColumn<T>("Value", item => item?.ToString()));
+        var rows = new GridRows<T>([.. _items], columns);
+        // Many lists begin with a number that says nothing. The first text is the name of a row.
+        _nameColumn = rows.Items.Length == 0 ? 0 : Math.Max(0, columns.FindIndex(column => column.Value(rows.Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
+        _natural = null;
+        (_place, _top, _left, _inHead, _filtering, _help) = (0, 0, 1, false, false, false);
+        _column = Math.Min(_column, columns.Count - 1);
+        if (_firstSort is { } sort)
+        {
+            int column = columns.FindIndex(c => c.Spec.Header.PlainText == sort.Header);
+            if (column < 0) throw new InvalidOperationException($"The grid has no column \"{sort.Header}\". It has {string.Join(", ", columns.Select(c => $"\"{c.Spec.Header.PlainText}\""))}.");
+            rows.Sort(column, sort.Descending);
+            _column = column;
+        }
+
+        _editor.Set(_firstFilter);
+        if (_firstFilter.Length > 0) rows.Filter(_firstFilter);
+        _place = Math.Max(0, rows.PlaceOf(StartRow(rows.Items)));
+        return rows;
+    }
+
+    /// <summary>The row where the cursor stands at first, or -1.</summary>
+    private protected virtual int StartRow(T[] items) => -1;
+
+    /// <summary>A short text for a row: its first text.</summary>
+    private protected string NameOf(T item) => RowKit.Clean(GridRows<T>.TextOf(Data.Columns[_nameColumn], item)).ReplaceLineEndings(" ");
+
+    /// <summary>The rows as a normal table, for a pipe or a file.</summary>
+    private protected DataTable<T> ToTable()
+    {
+        DataTable<T> table = new DataTable<T>(() => VisibleItems, Data.Columns, _rowTones).Style(_style);
+        return LabelText.Length > 0 ? table.Title(LabelText) : table;
+    }
+
+    // ------------------------------------------------------------------ keys
+
+    /// <summary>What Space does. Here it goes on by one page.</summary>
+    private protected virtual void Space() => Go(_place + Math.Max(1, _page - 1));
+
+    /// <summary>What Enter does on a row.</summary>
+    private protected virtual void Take() => base.Enter();
+
+    /// <summary>True when Enter also takes the row while the user still types the filter.</summary>
+    private protected virtual bool TakesWhileFiltering => true;
+
+    private protected void ToggleDetails() => _showsDetails = !_showsDetails;
+
+    private protected override bool UsesWindow => true;
+
+    private protected override void Enter()
+    {
+        if (_help) _help = false;
+        else if (_inHead) Sort();
+        else if (_filtering && !TakesWhileFiltering) _filtering = false;
+        else Take();
+    }
+
+    private protected override bool Escaped()
+    {
+        if (_help || _inHead)
+        {
+            (_help, _inHead) = (false, false);
+            return true;
+        }
+
+        if (!_filtering && Data.FilterText.Length == 0) return false;
+        _editor.Set(string.Empty);
+        ChangeFilter();
+        _filtering = false;
+        return true;
+    }
+
+    private protected override bool Use(ConsoleKeyInfo key)
+    {
+        if (_help)
+        {
+            _help = false;
+            return true;
+        }
+
+        int count = Data.Visible.Length, page = Math.Max(1, _page - 1);
+        switch (key.Key)
+        {
+            // In a form the arrows go on to the next field at the ends of the table.
+            case ConsoleKey.UpArrow when InForm && _place == 0: return false;
+            case ConsoleKey.DownArrow when InForm && _place >= count - 1: return false;
+            case ConsoleKey.UpArrow: Up(); return true;
+            case ConsoleKey.DownArrow: Down(); return true;
+            case ConsoleKey.PageUp: Go(_place - page); return true;
+            case ConsoleKey.PageDown: Go(_place + page); return true;
+            case ConsoleKey.Home when !_filtering: Go(0); return true;
+            case ConsoleKey.End when !_filtering: Go(count - 1); return true;
+            case ConsoleKey.LeftArrow when !_filtering: _column = Math.Max(0, _column - 1); return true;
+            case ConsoleKey.RightArrow when !_filtering: _column = Math.Min(Data.Columns.Count - 1, _column + 1); return true;
+        }
+
+        return _filtering ? Typed(key) : Command(key);
+    }
+
+    private bool Typed(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.Backspace && _editor.Text.Length == 0)
+        {
+            _filtering = false;
+            return true;
+        }
+
+        string before = _editor.Text;
+        if (!_editor.Press(key)) return false;
+        if (_editor.Text != before) ChangeFilter();
+        return true;
+    }
+
+    private protected virtual bool Command(ConsoleKeyInfo key)
+    {
+        if ((key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0)
+        {
+            if (key.Key != ConsoleKey.F) return false;
+            StartFilter();
+            return true;
+        }
+
+        switch (key.KeyChar)
+        {
+            case '/': StartFilter(); break;
+            case ' ': Space(); break;
+            case 's': Sort(); break;
+            case 'j': Down(); break;
+            case 'k': Up(); break;
+            case 'g': Go(0); break;
+            case 'G': Go(Data.Visible.Length - 1); break;
+            case 'd' when !InForm: ToggleDetails(); break;
+            case '?' when !InForm: _help = true; break;
+            case 'q' when !InForm: Cancel(); break;
+            default: return false;
+        }
+
+        return true;
+    }
+
+    private void Up()
+    {
+        // The heads of the columns are above the first row.
+        if (_place == 0 && !InForm && !_filtering) _inHead = true;
+        else Go(_place - 1);
+    }
+
+    private void Down()
+    {
+        if (_inHead) _inHead = false;
+        else Go(_place + 1);
+    }
+
+    private void Go(int place) => (_place, _inHead) = (Math.Clamp(place, 0, Math.Max(0, Data.Visible.Length - 1)), false);
+
+    private void StartFilter()
+    {
+        (_filtering, _inHead) = (true, false);
+        Data.ReadTexts();
+    }
+
+    /// <summary>Once: smallest first. Twice: largest first. Again: the order of the data.</summary>
+    private void Sort()
+    {
+        GridRows<T> rows = Data;
+        bool again = rows.SortedBy == _column;
+        if (again && rows.IsDescending) rows.Sort(-1, false);
+        else rows.Sort(_column, again);
+        (_place, _top) = (0, 0);
+    }
+
+    /// <summary>The cursor stays on its row as long as the row is visible.</summary>
+    private void ChangeFilter()
+    {
+        int row = Current;
+        Data.Filter(_editor.Text);
+        _place = row < 0 ? 0 : Math.Max(0, Data.PlaceOf(row));
+    }
+
+    private protected override void Clear() => Changed();
+
+    // ------------------------------------------------------------------ answers from a pipe
+
+    /// <summary>Finds a row by its name, by the start of it when only one fits, or by its number.</summary>
+    private protected string? Find(string text, out int found)
+    {
+        T[] items = Data.Items;
+        string[] names = Array.ConvertAll(items, NameOf);
+        string name = text.Trim();
+        found = Array.IndexOf(names, name);
+        if (found < 0) found = Array.FindIndex(names, other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase));
+        if (found >= 0 || name.Length == 0) return found >= 0 ? null : "Please use the name of a row.";
+        string start = Fuzzy.Fold(name);
+        int[] some = [.. Enumerable.Range(0, items.Length).Where(row => Fuzzy.Fold(names[row]).StartsWith(start, StringComparison.Ordinal)).Take(2)];
+        if (some.Length == 1) found = some[0];
+        else if (int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= items.Length) found = number - 1;
+        return found >= 0 ? null : $"Please use one of these: {string.Join(", ", names.Take(8))}{(names.Length > 8 ? ", …" : string.Empty)}.";
+    }
+
+    private protected void GoToRow(int row) => _place = Math.Max(0, Data.PlaceOf(row));
+}

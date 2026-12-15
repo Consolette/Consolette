@@ -27,6 +27,7 @@ public static class Catalog
 
         // Data
         new(Data, "Table", "Your objects as a table, in many ready-made looks.", TableExamples.All),
+        new(Data, "DataGrid", "A table on the whole window: move, sort, filter and choose rows.", DataGridExamples.All),
         new(Data, "Tree", "Folders, menus and everything else with levels.", TreeExamples.All),
         new(Data, "KeyValueList", "Names and values, for settings and details.", KeyValueListExamples.All),
         new(Data, "Calendar", "Months with marked days, holidays and events.", CalendarExamples.All),
@@ -82,6 +83,7 @@ public static class Catalog
         new(Layout, "Layout", "Components beside and below each other.", [.. LayoutExamples.All, .. PlacingExamples.All]),
         new(Layout, "Grid", "Rows and columns that line up, with or without lines.", GridExamples.All),
         new(Layout, "Split", "A screen with areas that have names and sizes.", SplitExamples.All),
+        new(Layout, "Pager", "Long texts and tables on the whole window, to scroll and to search in.", PagerExamples.All),
         new(Layout, "FullScreen", "The whole window for your program, and the terminal back at the end.", FullScreenExamples.All),
 
         // Pictures

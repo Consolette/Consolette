@@ -145,13 +145,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(IReadOnlyList<T> answer, UiTheme theme)
-    {
-        if (answer.Count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
-        int shown = answer.Count > 5 ? 3 : answer.Count;
-        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", answer.Take(shown).Select(NameOf))), theme.AccentStyle.WithBold(false));
-        return shown == answer.Count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {answer.Count - shown} more"), theme.MutedStyle);
-    }
+    private protected override Row Describe(IReadOnlyList<T> answer, UiTheme theme) => Answers.Names(answer.Select(NameOf), answer.Count, theme);
 
     /// <summary>In a pipe the names stand in one line with commas between them.</summary>
     private protected override string? ReadLine(string line)

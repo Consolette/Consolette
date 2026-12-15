@@ -13,6 +13,9 @@ public sealed class AnsiText : UiBlock<AnsiText>
     /// <summary>Reads a text with ANSI codes.</summary>
     public AnsiText(string text) => _runs = Read(text ?? throw new ArgumentNullException(nameof(text)));
 
+    /// <summary>The text with its styles, before it is broken into rows.</summary>
+    internal Row Runs => _runs;
+
     private protected override List<Row> Layout(int width, UiTheme theme) => TextLayout.Wrap(_runs, width);
 
     private static Row Read(string text)

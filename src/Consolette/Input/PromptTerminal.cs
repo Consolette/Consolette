@@ -31,15 +31,18 @@ internal sealed class PromptTerminal : IDisposable
 
     public IInputReader Reader { get; }
 
-    /// <summary>The terminal for a question, or null when the answer has to come from a line of the input.</summary>
-    public static PromptTerminal? Open(IInputReader? own)
+    /// <summary>
+    /// The terminal for a question, or null when the answer has to come from a line of the input.
+    /// <paramref name="pipeIsData"/>: nothing is asked, so the lines of a pipe are not answers and the keys come from the terminal.
+    /// </summary>
+    public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false)
     {
         UiOutput output = UI.Output;
         own ??= UI.TestKeys;
         if (own is not null) return new PromptTerminal(output, own, null);
         PromptInput input = UI.Prompts.Input;
         bool keyboard = TerminalDetection.IsInputInteractive();
-        if (input == PromptInput.Lines || IsDumb() || (input == PromptInput.Auto && !keyboard)) return null;
+        if (input == PromptInput.Lines || IsDumb() || (input == PromptInput.Auto && !keyboard && !pipeIsData)) return null;
 
         TerminalDevice? device = null;
         if (!output.IsInteractive)
