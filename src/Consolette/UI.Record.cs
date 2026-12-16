@@ -98,9 +98,17 @@ public static partial class UI
 
         public override void Write(string? value)
         {
-            if (Redirected.Value is MemoryOutput or UiScreen.Output { Below: MemoryOutput }) Redirected.Value.WriteText(value ?? string.Empty);
+            if (Recorded(Redirected.Value) is { } output) output.WriteText(value ?? string.Empty);
             else console.Write(value);
         }
+
+        /// <summary>The place in memory that this code writes to. A guide draws its line only for this library, as on a real console.</summary>
+        private static UiOutput? Recorded(UiOutput? output) => output switch
+        {
+            MemoryOutput or UiScreen.Output { Below: MemoryOutput } => output,
+            GuideOutput guide => Recorded(guide.Below),
+            _ => null,
+        };
 
         public override void WriteLine(string? value) => Write(value + NewLine);
 

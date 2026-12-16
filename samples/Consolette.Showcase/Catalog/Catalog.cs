@@ -23,6 +23,7 @@ public static class Catalog
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
         new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
         new(Texts, "Markdown", "Texts with headings, lists, tables and code, for example a README.", MarkdownExamples.All),
+        new(Texts, "Toast", "Short messages in a corner that go by themselves.", ToastExamples.All),
         new(Texts, "TextPath", "The path of a file, short enough for every window.", TextPathExamples.All),
 
         // Data
@@ -75,6 +76,9 @@ public static class Catalog
         new(Input, "Rating", "Some stars for an opinion.", RatingExamples.All),
         new(Input, "ColorPicker", "A color, chosen from real colors.", ColorPickerExamples.All),
         new(Input, "Form", "Several questions on one screen.", FormExamples.All),
+        new(Input, "Dialog", "A question with buttons that lies on the picture.", DialogExamples.All),
+        new(Input, "Palette", "All commands of a program in one list to search.", PaletteExamples.All),
+        new(Input, "Guide", "A guided setup: questions and answers on one line.", GuideExamples.All),
 
         // Layout
         new(Layout, "Pane", "A frame with a title around any other component.", PaneExamples.All),
@@ -84,6 +88,8 @@ public static class Catalog
         new(Layout, "Grid", "Rows and columns that line up, with or without lines.", GridExamples.All),
         new(Layout, "Split", "A screen with areas that have names and sizes.", SplitExamples.All),
         new(Layout, "Pager", "Long texts and tables on the whole window, to scroll and to search in.", PagerExamples.All),
+        new(Layout, "Section", "A title that opens and closes its content.", SectionExamples.All),
+        new(Layout, "Overlay", "One component lies on another one, with a shadow.", OverlayExamples.All),
         new(Layout, "FullScreen", "The whole window for your program, and the terminal back at the end.", FullScreenExamples.All),
 
         // Pictures

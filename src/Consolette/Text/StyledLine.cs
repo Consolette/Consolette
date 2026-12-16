@@ -85,6 +85,13 @@ public sealed class StyledLine : UiComponent
     /// <summary>The text without colors.</summary>
     public string PlainText => string.Concat(_pieces.Select(p => p.Text));
 
+    /// <summary>Adds the pieces of another text with their colors.</summary>
+    internal StyledLine Append(StyledLine? other)
+    {
+        if (other is not null) _pieces.AddRange(other._pieces);
+        return this;
+    }
+
     /// <summary>The same text, so that more can be added without changing this one.</summary>
     internal StyledLine Copy() => new([.. _pieces]) { _oneRow = _oneRow };
 

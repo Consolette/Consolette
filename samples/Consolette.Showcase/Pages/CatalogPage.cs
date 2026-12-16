@@ -61,8 +61,8 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
             .Show("list", new Place(List(list, rows - 1)).Pad(1, 1, 0, 0))
             .Show("example", Content(room, rows).Pad(1, 0))
             .Show("foot", _onlyCode
-                ? Keys(width, ("Esc", "back"), ("←/→", "example"), ("↑/↓", "scroll"), ("c", "picture"), ("t", "theme"), ("q", "quit"))
-                : Keys(width, ("Esc", "back"), ("←/→", "example"), ("c", "code"), ("t", "theme"), ("q", "quit")))
+                ? Keys(width, ("Esc", "back"), ("←/→", "example"), ("↑/↓", "scroll"), ("c", "picture"), ("t", "theme"), (":", "go to"), ("q", "quit"))
+                : Keys(width, ("Esc", "back"), ("←/→", "example"), ("c", "code"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
     }
 

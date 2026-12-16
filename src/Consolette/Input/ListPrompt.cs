@@ -645,7 +645,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
         if (HasKeys) keys = [.. keys, ("letter", "choose at once")];
         else if (_canFilter && !ShowsField) keys = [.. keys, ("type", "to filter")];
         return With(theme,
-            field: field ? room => _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), _filter.Text.Length == 0 ? FieldHint : string.Empty) : null,
+            field: field ? room => FilterRow(theme, active, room) : null,
             body: (room, rows) => Body(theme, active, room, rows),
             keys: room =>
             {
@@ -653,6 +653,17 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
                 // What does not fit is left out, so the keys that nobody can guess come first.
                 return PromptLook.Keys(room, Count, theme, IsMulti ? [.. keys[..2], move, .. keys[2..]] : [move, .. keys]);
             });
+    }
+
+    /// <summary>The field with what the user typed to find an item.</summary>
+    private protected Row FilterRow(UiTheme theme, bool active, int room) =>
+        _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), _filter.Text.Length == 0 ? FieldHint : string.Empty);
+
+    /// <summary>The first visible item when only this number of rows is there. The current one is always among them.</summary>
+    private protected int FirstOf(int count)
+    {
+        Scroll(_at is null ? 0 : _view.IndexOf(_at), count);
+        return _top;
     }
 
     private int SignWidth(Node node)
@@ -834,7 +845,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
     }
 
     /// <summary>The name with the letters that match the filter in another color.</summary>
-    private Row Highlighted(UiTheme theme, Node node, bool current, bool closed, UiStyle color)
+    private protected Row Highlighted(UiTheme theme, Node node, bool current, bool closed, UiStyle color)
     {
         Row name = closed ? node.Name.OnStyle(theme.MutedStyle)
             : current ? [.. node.Name.Select(s => new TextSegment(s.Text, s.Style == theme.TextStyle ? color.Bold() : s.Style.Bold()))]

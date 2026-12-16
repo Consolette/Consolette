@@ -13,6 +13,7 @@ public static class App
     {
         var menu = new MenuPage();
         ShowcasePage page = menu;
+        Palette commands = Commands(opened => page = opened, menu);
         UI.FullScreen(screen =>
         {
             while (true)
@@ -20,6 +21,9 @@ public static class App
                 screen.Show(() => page.View(screen.Width, screen.Height));
                 // A page that moves is drawn again without a key.
                 if ((page.IsAnimated ? screen.ReadKey(Frame) : screen.ReadKey()) is not { } key) continue;
+
+                // Ctrl+P works everywhere. ":" does too, but where the user types an answer it is a letter.
+                if (commands.OpenWith(page.IsTyping ? ["Ctrl+P"] : ["Ctrl+P", ":"]).Run(key)) continue;
 
                 if (page == menu)
                 {
@@ -49,6 +53,24 @@ public static class App
                     page.HandleKey(key);
                 }
             }
+        });
+    }
+
+    /// <summary>Everything the program can do, in one list to search: every page and every theme.</summary>
+    private static Palette Commands(Action<ShowcasePage> open, MenuPage menu)
+    {
+        var commands = new Palette("Go to").Placeholder("a page or a theme").Add("Menu", () => open(menu));
+        foreach (IGrouping<string, ShowcasePage> group in Pages.All.GroupBy(page => page.Group))
+        {
+            commands.Group(group.Key, list =>
+            {
+                foreach (ShowcasePage page in group) list.Add(page.Title, () => open(page));
+            });
+        }
+
+        return commands.Group("Themes", list =>
+        {
+            foreach ((string name, UiTheme theme) in ThemeNames.All) list.Add(name, () => UI.Theme = theme);
         });
     }
 }

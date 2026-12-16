@@ -44,7 +44,7 @@ public sealed class DeployPage : ShowcasePage
             .Area("foot", foot => foot.Size(1))
             .Show("head", UI.Line().Accent("Deployment of shop 2.4").Muted("  nothing is really sent, this is only a show").NoWrap().Pad(1))
             .Show("body", new Place(Body(width - 2, height - 2, time)).Pad(1, 1, 1, 0))
-            .Show("foot", Keys(width, ("Esc", "back"), ("Space", time >= Total ? "again" : _clock.IsRunning ? "pause" : "go on"), ("r", "restart"), ("t", "theme"), ("q", "quit")))
+            .Show("foot", Keys(width, ("Esc", "back"), ("Space", time >= Total ? "again" : _clock.IsRunning ? "pause" : "go on"), ("r", "restart"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
     }
 

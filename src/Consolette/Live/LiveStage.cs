@@ -38,6 +38,8 @@ internal sealed class LiveStage(bool drawsByItself)
 
     private static readonly TimeSpan PromptRest = TimeSpan.FromMilliseconds(200), SignalRest = TimeSpan.FromMilliseconds(500);
 
+    private ToastPile? _toasts; // short messages over the picture
+
     /// <summary>Text that waits until the next picture: codes for a stream, or text for a writer of the program.</summary>
     private readonly record struct Waiting(UiOutput? Output, byte[] Codes, TextWriter? Writer, string Text);
 
@@ -114,6 +116,7 @@ internal sealed class LiveStage(bool drawsByItself)
         _hidden = false;
         bool replaces = !_painter.IsEmpty;
         if (replaces) _painter.Put(TogetherBegin);
+        if (ends && _toasts?.Take() is { Count: > 0 } toasts) KeepToasts(toasts);
         WriteWaiting(width, ends);
         // The last picture usually is the one that is shown, so only a few cells change.
         if (rows.Count > Math.Max(1, height - 1)) _painter.Erase(width);
@@ -152,6 +155,13 @@ internal sealed class LiveStage(bool drawsByItself)
         _run = null;
         _guard?.Dispose();
         _guard = null;
+    }
+
+    /// <summary>The picture ends before the time of these messages. Each one stays as a line, so that nobody misses it.</summary>
+    private void KeepToasts(List<Toast> toasts)
+    {
+        _toasts = null;
+        foreach (Toast toast in toasts) _target.Print(toast.AsLine());
     }
 
     // ------------------------------------------------------------------ text above
@@ -252,8 +262,8 @@ internal sealed class LiveStage(bool drawsByItself)
     private void Hide()
     {
         if (_hidden) return;
-        WriteWaiting(_target.Width, true);
-        _painter.Erase(_target.Width);
+        WriteWaiting(_target.Width + _target.Inset, true);
+        _painter.Erase(_target.Width + _target.Inset);
         if (_cursorHidden || _tab.State != 0) _painter.Put(Rest());
         Send();
     }
@@ -324,6 +334,7 @@ internal sealed class LiveStage(bool drawsByItself)
     /// <summary>The rows of all parts. What scrolled out of the window cannot be drawn again, so they never need more rows than it has.</summary>
     private List<Row> Compose(int width, int height)
     {
+        width = Math.Max(1, width - _target.Inset);
         var rows = new List<Row>();
         int room = Math.Max(1, height - 1);
         TimeSpan? before = _moment;
@@ -353,11 +364,26 @@ internal sealed class LiveStage(bool drawsByItself)
         }
 
         if (rows.Count > room) rows.RemoveRange(room, rows.Count - room);
-        return rows;
+        if (_toasts is null) return rows;
+        _toasts.Pass();
+        return PlainText.Draw(_target.Colors == ColorMode.None, () => _toasts.Cover(rows, width, room, ThemeManager.Current));
     }
 
-    private static ScreenBuffer Frame(List<Row> rows, int width)
+    /// <summary>Shows a short message over the picture. False when nothing moves.</summary>
+    public bool Show(Toast toast)
     {
+        lock (_gate)
+        {
+            if (_parts.Count == 0) return false;
+            _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput);
+            _toasts.Add(toast);
+            return true;
+        }
+    }
+
+    private ScreenBuffer Frame(List<Row> rows, int width)
+    {
+        rows = _target.Dress(rows);
         var frame = ScreenBuffer.Create(width, rows.Count);
         TextLayout.Draw(frame, 0, 0, rows, rows.Count);
         return frame;
@@ -366,7 +392,7 @@ internal sealed class LiveStage(bool drawsByItself)
     private (int Width, int Height) Size()
     {
         (int width, int height) = _target.Size;
-        return (Math.Max(1, width), Math.Max(1, height));
+        return (Math.Max(1, width) + _target.Inset, Math.Max(1, height));
     }
 
     /// <summary>The codes that give the terminal back: a visible cursor and no progress in the tab.</summary>

@@ -233,7 +233,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Set by a key that answers at once, for example y.</summary>
     private protected bool AnswersNow { get; set; }
 
-    private protected PromptStyle Look => _look ?? OwnLook;
+    private protected PromptStyle Look => _look ?? GuideOutput.Look(OwnLook);
 
     /// <summary>The look when the program did not choose one for this question.</summary>
     private protected virtual PromptStyle OwnLook => UI.Prompts.Style;
@@ -293,7 +293,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     /// <summary>For questions with several parts: goes to the next one. False when this was the last one.</summary>
     private protected virtual bool NextPart() => false;
-    /// <summary>Esc cancels. Returns true when it only closed something in the question, for example a filter.</summary>
+    /// <summary>Esc cancels. Returns true when it did something else, for example closed a filter or pressed the last button of a dialog.</summary>
     private protected virtual bool Escaped() => false;
 
     /// <summary>Ends the question without an answer.</summary>
@@ -318,6 +318,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected virtual void Finished(TResult answer)
     {
     }
+
+    /// <summary>Set for a question that lies on the picture of a full screen.</summary>
+    private protected virtual (OverlayStyle Look, Spot Spot, bool Wide)? OnTop => null;
+
+    /// <summary>The rows of the question that waits for an answer, at most <paramref name="limit"/> of them.</summary>
+    private protected virtual List<Row> Paint(UiTheme theme, bool active, int width, int limit) => PromptLook.Draw(Inside(theme, active), Look, width, limit, theme);
 
     private protected bool KeysShown => KeysWanted && !IsBare;
 
@@ -362,7 +368,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         {
             PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
             PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
-            _ => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
+            _ => Paint(theme, _focused ?? true, width, _limit),
         };
     }
 
@@ -424,6 +430,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     Row IQuestion.Summary(UiTheme theme) => TryRead(out TResult? answer, out _) ? Describe(answer, theme) : Unanswered(theme);
 
     bool IQuestion.IsSlow => HasSlowCheck;
+
+    (OverlayStyle Look, Spot Spot, bool Wide)? IQuestion.OnTop => OnTop;
 
     void IQuestion.Restart()
     {

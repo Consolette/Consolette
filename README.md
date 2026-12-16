@@ -394,6 +394,41 @@ q quit
 
 `UI.FullScreen(() => screen)` shows it in the whole window until you press `q`. The terminal is restored afterwards, also after an error or Ctrl+C. For rows and columns without lines there is `Grid`.
 
+### On top of the screen
+
+Dialogs, short messages and a list of all commands lie on the picture and give it back. The same calls work without a full screen: then a dialog is a normal question and a message is one line.
+
+```csharp
+string text = "Ctrl+P shows all commands";
+var commands = new Palette()
+    .Add("Save", "s", () => UI.Toast("Saved"))
+    .Add("Clear", "c", () => { if (UI.Dialog("Clear the text?", "It cannot be restored.")) text = ""; });
+
+UI.FullScreen(() => new Pane(text).Title("notes.md"), key => commands.Run(key) || key.Key != ConsoleKey.Q);
+```
+
+`new Overlay(below).Show(box)` puts any component on another one, `Section` and `Accordion` open and close their content, and `UI.Guide` asks everything for a setup on one line:
+
+```csharp
+UI.Guide("Create a project", g =>
+{
+    string name = g.Ask("Name");
+    string kind = g.Select("Kind", ["Web", "Console", "Library"]);
+    g.Status("Creating files", _ => Directory.CreateDirectory(name));
+    g.End($"The {kind} project is ready");
+});
+```
+
+```text
+╭ Create a project
+│
+├ ✓ Name          shop
+├ ✓ Kind          Console
+│ ✓ Creating files  4 ms
+│
+╰ The Console project is ready
+```
+
 ### Pictures and QR codes
 
 ```csharp

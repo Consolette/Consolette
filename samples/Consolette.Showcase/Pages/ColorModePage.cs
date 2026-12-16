@@ -21,7 +21,7 @@ public sealed class ColorModePage : ShowcasePage
         new Split("page", "foot").Style(SplitStyles.None)
             .Area("foot", foot => foot.Size(1))
             .Show("page", Page(width - 2, height - 1).Pad(1, 0))
-            .Show("foot", Keys(width, ("Esc", "back"), ("t", "theme"), ("q", "quit")))
+            .Show("foot", Keys(width, ("Esc", "back"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
 
     public override UiComponent Preview(int width, int height) => Page(width, height);

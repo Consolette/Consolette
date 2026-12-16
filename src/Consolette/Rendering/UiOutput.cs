@@ -42,6 +42,12 @@ public abstract class UiOutput
     /// <summary>The place that draws moving pictures. Null: nothing moves here, for example in a pipe.</summary>
     internal virtual LiveStage? Stage => null;
 
+    /// <summary>The columns at the left side that belong to a <see cref="Guide"/>. They are not a part of <see cref="Size"/>.</summary>
+    internal virtual int Inset => 0;
+
+    /// <summary>Puts the line of a guide before the rows of a moving picture.</summary>
+    internal virtual List<Row> Dress(List<Row> rows) => rows;
+
     /// <summary>Writes past the moving pictures. Only they do this.</summary>
     internal virtual void WriteRaw(ReadOnlySpan<byte> bytes) => WriteBytes(bytes);
 
@@ -86,7 +92,7 @@ public abstract class UiOutput
     /// Writes a picture at the current position and ends on a new line below it. <paramref name="before"/> are codes
     /// that erase the picture before it; they are sent in the same write, because two writes flicker.
     /// </summary>
-    internal void WriteFrame(ScreenBuffer frame, string before = "")
+    internal virtual void WriteFrame(ScreenBuffer frame, string before = "")
     {
         if (!IsInteractive)
         {

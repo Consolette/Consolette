@@ -36,7 +36,7 @@ internal static class PromptLoop
         var keys = reader as IKeySource;
         if (question.TakesLines && keys is not null) keys = new PasteReader(keys);
         bool live = output.IsInteractive;
-        var region = new PromptRegion(output);
+        var region = PromptRegion.For(question, output);
         UiScreen? screen = null;
         List<Row>? shown = null;
         (int Width, int Height) window = default;
@@ -67,7 +67,7 @@ internal static class PromptLoop
         string end = "cancelled";
         try
         {
-            if (live && question.UsesWindow) screen = new UiScreen(output);
+            if (live && question.UsesWindow) screen = new UiScreen(GuideOutput.Without(output));
             while (question.Stage is PromptStage.Open or PromptStage.Checking)
             {
                 if (question.Stage == PromptStage.Checking)
@@ -177,14 +177,14 @@ internal static class PromptLoop
                 return;
             }
 
-            // The cursor of the terminal stands below the picture, so one row of the window is not for it.
+            (int width, int height) = region.Room;
             List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
-                () => question.Picture(output.Width, Math.Max(1, window.Height - 1), busy, question.Patience is null ? -1 : seconds));
+                () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds));
             if (shown is not null && !region.IsOutdated && Same(rows, shown)) return;
             shown = rows;
             try
             {
-                region.Print(Frame(rows));
+                region.Show(rows);
             }
             catch (IOException) when (live)
             {
@@ -217,18 +217,11 @@ internal static class PromptLoop
             if (keys is not null) Console.CancelKeyPress -= Stop;
             screen?.Dispose(); // the window is as it was before
             if (gone || screen is { IsInside: true }) shown = null;
-            else if (question.LastRow(end) is { } last) region.Print(Frame([last.Cut(output.Width)]));
+            else if (region.KeepsLine && question.LastRow(end) is { } last) region.ShowLast(question, last, question.Stage != PromptStage.Done);
             else if (live) region.Erase();
             if (on.Length == 0) return;
             region.WriteCodes(off);
             AppDomain.CurrentDomain.ProcessExit -= Restore;
-        }
-
-        ScreenBuffer Frame(List<Row> rows)
-        {
-            var frame = ScreenBuffer.Create(output.Width, Math.Max(1, rows.Count));
-            TextLayout.Draw(frame, 0, 0, rows, frame.Height);
-            return frame;
         }
     }
 
@@ -263,16 +256,8 @@ internal static class PromptLoop
 
         if (question.Stage == PromptStage.Checking) CheckNow(question, cancellationToken);
         if (question.LastRow(string.Empty) is not { } last) return;
-        last = last.Cut(output.Width);
-        if (PromptTerminal.IsDumb())
-        {
-            output.WriteLine(string.Concat(last.Select(part => part.Text)));
-            return;
-        }
-
-        var frame = ScreenBuffer.Create(output.Width, 1);
-        TextLayout.Draw(frame, 0, 0, [last], 1);
-        output.WriteFrame(frame);
+        if (PromptTerminal.IsDumb()) output.WriteLine(string.Concat(last.Cut(output.Width).Select(part => part.Text)));
+        else PromptRegion.For(question, output).ShowLast(question, last, cancelled: false);
     }
 
     private static void ReadLine(IQuestion question, UiOutput output, bool person, bool last, CancellationToken cancellationToken)

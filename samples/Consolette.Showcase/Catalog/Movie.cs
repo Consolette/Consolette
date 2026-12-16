@@ -7,7 +7,7 @@ namespace Consolette.Showcase.Catalog;
 /// moves only when the code calls <c>wait</c>. So the pictures are the real ones, the same on every computer, and
 /// they are ready at once.
 /// </summary>
-internal sealed class Movie(Action<Action<double>> play, int rows = 14, double every = 0.2)
+internal sealed partial class Movie(Func<int, List<UiComponent>> record)
 {
     /// <summary>The website holds every picture once for every theme, so a long recording is shown in fewer pictures.</summary>
     private const int MostPictures = 14;
@@ -20,7 +20,7 @@ internal sealed class Movie(Action<Action<double>> play, int rows = 14, double e
     public static Example Example(string component, string name, string description, string code, Action<Action<double>> play,
         double still = 0.6, int rows = 14, double every = 0.2, bool moves = true)
     {
-        var movie = new Movie(play, rows, every);
+        var movie = new Movie(width => Play(play, width, rows, every));
         return new Example
         {
             Component = component,
@@ -44,20 +44,25 @@ internal sealed class Movie(Action<Action<double>> play, int rows = 14, double e
         {
             var key = (width, ThemeManager.Current);
             if (_films.TryGetValue(key, out List<UiComponent>? film)) return film;
-            var screen = new MemoryScreen(width, rows);
-            var pictures = new List<UiComponent>();
-            screen.Run(() => play(seconds =>
-            {
-                for (double left = seconds; left > 0.001; left -= every)
-                {
-                    screen.Wait(Math.Min(every, left));
-                    pictures.Add(screen.Picture());
-                }
-            }));
-            pictures.Add(screen.Picture()); // what stays
-            pictures.Add(screen.Picture());
-            return _films[key] = pictures;
+            return _films[key] = record(width);
         }
+    }
+
+    private static List<UiComponent> Play(Action<Action<double>> play, int width, int rows, double every)
+    {
+        var screen = new MemoryScreen(width, rows);
+        var pictures = new List<UiComponent>();
+        screen.Run(() => play(seconds =>
+        {
+            for (double left = seconds; left > 0.001; left -= every)
+            {
+                screen.Wait(Math.Min(every, left));
+                pictures.Add(screen.Picture());
+            }
+        }));
+        pictures.Add(screen.Picture()); // what stays
+        pictures.Add(screen.Picture());
+        return pictures;
     }
 
     private sealed class Picture : UiComponent

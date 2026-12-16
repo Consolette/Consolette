@@ -50,6 +50,7 @@ internal sealed class PromptTerminal : IDisposable
             output = UiOutput.Console.IsInteractive ? UiOutput.Console
                 : UiOutput.Error.IsInteractive ? UiOutput.Error
                 : (device = TerminalDevice.TryOpen())?.Output ?? output;
+            if (UI.Output is GuideOutput guide) output = guide.On(output);
         }
 
         IInputReader? reader = keyboard ? new ConsoleInputReader() : (device ??= TerminalDevice.TryOpen())?.Keys;
@@ -59,8 +60,12 @@ internal sealed class PromptTerminal : IDisposable
     }
 
     /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
-    public static UiOutput ForLines() =>
-        UI.Output is { IsInteractive: false } output && ReferenceEquals(output, UiOutput.Console) ? UiOutput.Error : UI.Output;
+    public static UiOutput ForLines() => UI.Output switch
+    {
+        { IsInteractive: false } output when ReferenceEquals(output, UiOutput.Console) => UiOutput.Error,
+        GuideOutput { IsInteractive: false } guide when ReferenceEquals(guide.Below, UiOutput.Console) => guide.On(UiOutput.Error),
+        var output => output,
+    };
 
     /// <summary>A terminal without control codes, for example the shell window of an editor.</summary>
     public static bool IsDumb() => Environment.GetEnvironmentVariable("TERM") == "dumb" && !OperatingSystem.IsWindows();

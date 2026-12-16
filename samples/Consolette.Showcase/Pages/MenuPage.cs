@@ -86,7 +86,7 @@ public sealed class MenuPage : ShowcasePage
             .Show("line", new Stack([.. Enumerable.Repeat<UiComponent>(UI.Line().Muted("│"), rows)]))
             .Show("foot", _searching || SearchText.Length > 0
                 ? Keys(width, ("↑/↓", "move"), ("Enter", "open"), ("Esc", "clear the search"))
-                : Keys(width, ("↑/↓", "move"), ("Enter", "open"), ("/", "search"), ("←/→", "theme"), ("q", "quit")));
+                : Keys(width, ("↑/↓", "move"), ("Enter", "open"), ("/", "search"), ("←/→", "theme"), (":", "go to"), ("q", "quit")));
         if (wide) screen.Area("list", list => list.Size(ListWidth + 2)).Show("preview", new Place(PreviewOf(Selected, room, rows)).Pad(0, 0, 1, 0));
         return screen.Height(height);
     }

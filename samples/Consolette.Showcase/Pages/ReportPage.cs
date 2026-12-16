@@ -48,8 +48,8 @@ public sealed class ReportPage : ShowcasePage
             .Area("foot", foot => foot.Size(1))
             .Show("page", new BufferView(report, _scroll, rows).Pad(1, 0))
             .Show("foot", report.Height > rows
-                ? Keys(width, ("Esc", "back"), ("↑/↓", "scroll"), ("t", "theme"), ("q", "quit"))
-                : Keys(width, ("Esc", "back"), ("t", "theme"), ("q", "quit")))
+                ? Keys(width, ("Esc", "back"), ("↑/↓", "scroll"), ("t", "theme"), (":", "go to"), ("q", "quit"))
+                : Keys(width, ("Esc", "back"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
     }
 

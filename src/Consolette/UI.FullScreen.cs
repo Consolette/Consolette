@@ -22,7 +22,7 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(work);
         UiOutput? before = Redirected.Value;
-        using var screen = new UiScreen(Output);
+        using var screen = new UiScreen(GuideOutput.Without(Output)); // the line of a guide ends where a whole window begins
         Redirected.Value = screen.Writer;
         try
         {
@@ -51,7 +51,8 @@ public static partial class UI
     /// <summary>
     /// Shows a picture in the whole window and draws it again after every key, after a new size of the window and, with
     /// <paramref name="every"/>, again and again. <paramref name="key"/> gets the keys and returns false to end; without it q, Esc and
-    /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c>
+    /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c> A <see cref="Section"/> and an
+    /// <see cref="Accordion"/> in the picture get their keys first.
     /// </summary>
     public static bool FullScreen(Func<UiComponent> draw, Func<ConsoleKeyInfo, bool>? key = null, TimeSpan? every = null)
     {
@@ -60,13 +61,13 @@ public static partial class UI
         return FullScreen(screen =>
         {
             do screen.Show(draw);
-            while ((every is { } pause ? screen.ReadKey(pause) : screen.ReadKey()) is not { } pressed || key(pressed));
+            while ((every is { } pause ? screen.ReadKey(pause) : screen.ReadKey()) is not { } pressed || screen.Use(pressed) || key(pressed));
         });
     }
 }
 
 /// <summary>The whole window, see <see cref="UI.FullScreen(Action{UiScreen})"/>.</summary>
-public sealed class UiScreen : IDisposable
+public sealed partial class UiScreen : IDisposable
 {
     private readonly UiOutput _output;
     private readonly bool _interactive;
@@ -78,7 +79,7 @@ public sealed class UiScreen : IDisposable
     private ScreenBuffer? _shown;
     private IInputReader? _reader;
     private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
-    private bool _open, _dirty = true;
+    private bool _open, _covered, _dirty = true;
     private int _interrupts, _opened, _seen;
 
     internal UiScreen(UiOutput output, IInputReader? reader = null)
@@ -88,13 +89,15 @@ public sealed class UiScreen : IDisposable
         if (!_interactive) return;
 
         _outer = (output as Output)?.Screen;
-        IsInside = _outer is not null || (output is not MemoryOutput && TerminalSession.IsActive);
+        bool memory = output is MemoryOutput or MemoryScreen; // it has nothing to do with the terminal of the program
+        IsInside = _outer is not null || (!memory && TerminalSession.IsActive);
         if (IsInside)
         {
             Stopped = _outer?.Stopped ?? default;
             if (_outer is null) Console.CancelKeyPress += Interrupted;
+            else _outer._covered = true;
         }
-        else if (output is not MemoryOutput)
+        else if (!memory)
         {
             _session = TerminalSession.Begin();
             Stopped = _session.CtrlC;
@@ -221,11 +224,20 @@ public sealed class UiScreen : IDisposable
     private void Draw()
     {
         var frame = ScreenBuffer.Create(Width, Height);
-        List<Row> rows = _draw!().Fill(frame.Width, frame.Height);
-        int used = Math.Min(TextLayout.Draw(frame, 0, 0, rows, frame.Height), frame.Height);
+        int used = 0;
+        if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, Fill(_draw(), frame.Width, frame.Height), frame.Height), frame.Height);
+        LayOver(frame);
+        Write(frame, used);
+    }
+
+    /// <summary>Puts the short messages on the picture and writes what is different. Also called by their clock, so it must not ask the program.</summary>
+    private void Write(ScreenBuffer page, int used)
+    {
         lock (_gate)
         {
-            if (!_open || _outer is { _open: false }) return;
+            (_page, _used) = (page, used);
+            if (!_open || _covered || _outer is { _open: false }) return;
+            ScreenBuffer frame = WithToasts(page);
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
             bool all = IsOutdated || _shown!.Width != frame.Width || _shown.Height != frame.Height;
             _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
@@ -290,7 +302,9 @@ public sealed class UiScreen : IDisposable
     public void Dispose()
     {
         Close();
+        _outer?._covered = false;
         Console.CancelKeyPress -= Interrupted;
+        EndToasts();
         if (_session is null) return;
         AppDomain.CurrentDomain.ProcessExit -= Leave;
         AppDomain.CurrentDomain.UnhandledException -= Leave;
@@ -321,7 +335,10 @@ public sealed class UiScreen : IDisposable
     {
         public UiOutput Below => below;
 
+        /// <summary>The window that this output belongs to.</summary>
         public UiScreen Screen => screen;
+
+        public override TimeProvider Clock => below.Clock;
 
         public override bool IsInteractive => below.IsInteractive;
 

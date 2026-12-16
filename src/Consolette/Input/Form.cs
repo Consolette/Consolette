@@ -117,9 +117,20 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
 
     private List<Field> Named() => _fields.FindAll(field => field.Input is not null);
 
-    private int Stops => Fields.Count + (_submit is null ? 0 : 1);
+    /// <summary>The form stands in a dialog, whose buttons end it: it has no button of its own, and Tab leaves it at both ends.</summary>
+    internal bool IsInDialog { get; set; }
 
-    private bool OnButton => _submit is not null && _at == Fields.Count;
+    /// <summary>The number of the field with the cursor, for a dialog that comes back to the first or the last one.</summary>
+    internal void GoToEnd(bool last)
+    {
+        if (Stops > 0) Go(last ? Stops - 1 : 0);
+    }
+
+    private int Stops => Fields.Count + (HasButton ? 1 : 0);
+
+    private bool HasButton => _submit is not null && !IsInDialog;
+
+    private bool OnButton => HasButton && _at == Fields.Count;
 
     private void Go(int at)
     {
@@ -158,6 +169,7 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
         if (step == 0) return false;
         // A field that was changed says at once when something is wrong, but it does not hold the user back.
         if (field is { WasUsed: true }) field.Input!.Inner.Accept(finish: false);
+        if (IsInDialog && (_at + step < 0 || _at + step >= Stops)) return false;
         bool arrow = key.Key != ConsoleKey.Tab;
         Go(arrow ? Math.Clamp(_at + step, 0, Stops - 1) : (_at + step + Stops) % Stops);
         return true;
@@ -175,7 +187,22 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
             }
         }
 
-        // The first field with a problem gets the cursor.
+        CheckAll();
+        base.Enter();
+    }
+
+    /// <summary>Enter in a dialog: goes to the next field. False when this was the last one.</summary>
+    internal bool Next()
+    {
+        if (FocusedField is { } field && !field.Inner.Accept(finish: false)) return true;
+        if (_at + 1 >= Stops) return false;
+        Go(_at + 1);
+        return true;
+    }
+
+    /// <summary>Checks every field. The first one with a problem gets the cursor.</summary>
+    internal bool CheckAll()
+    {
         IReadOnlyList<IFormInput> fields = Fields;
         int bad = -1;
         for (int i = fields.Count - 1; i >= 0; i--)
@@ -184,7 +211,7 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
         }
 
         if (bad >= 0) Go(bad);
-        base.Enter();
+        return bad < 0;
     }
 
     private protected override bool ChecksWhileTyping => false;
@@ -301,7 +328,7 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
             blocks.Add(new Block(FieldRows(theme, field.Input!.Inner, here, beside, column, room, most), here));
         }
 
-        if (_submit is not null)
+        if (HasButton)
         {
             Row button = OnButton && active ? PromptLook.Button(" " + _submit + " ", true, theme)
                 : RowKit.Of("[", theme.MutedStyle).Put(" " + _submit + " ", theme.TextStyle).Put("]", theme.MutedStyle);

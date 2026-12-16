@@ -195,7 +195,7 @@ internal static class PromptLook
 
     private static Row End(string mark, UiStyle color, Row question, Row answer, PromptStyle look, UiTheme theme)
     {
-        Row row = RowKit.Of(mark + " ", color);
+        Row row = mark.Length == 0 ? [] : RowKit.Of(mark + " ", color);
         return question.Count == 0 ? row.Put(answer) : row.Put(question.OnStyle(theme.TextStyle)).Put(look.Gap, theme.MutedStyle).Put(answer);
     }
 

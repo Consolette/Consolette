@@ -49,7 +49,7 @@ public sealed class DashboardPage : ShowcasePage
             .Show("head", new Grid().Columns("*", GridColumn.Auto.Right())
                 .Row(UI.Line().Accent("Server monitor").Muted("  3 cities, 6 servers").Pad(1), UI.Line().Styled(paused ? "paused" : "● live", paused ? Tone.Warning : Tone.Success).Pad(1)))
             .Show("body", Body(width, Math.Max(1, height - 2), time))
-            .Show("foot", Keys(width, ("Esc", "back"), ("Space", paused ? "go on" : "pause"), ("t", "theme"), ("q", "quit")))
+            .Show("foot", Keys(width, ("Esc", "back"), ("Space", paused ? "go on" : "pause"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
     }
 

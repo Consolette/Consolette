@@ -100,6 +100,9 @@ internal interface IQuestion
     /// <summary>The one row that stays on the screen.</summary>
     Row? LastRow(string why);
 
+    /// <summary>In a full screen the question lies on the picture, at this place. Null: it stands below it.</summary>
+    (OverlayStyle Look, Spot Spot, bool Wide)? OnTop { get; }
+
     /// <summary>The label for the row of a form.</summary>
     Row Label(UiTheme theme);
 

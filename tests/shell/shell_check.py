@@ -60,6 +60,7 @@ class Shell:
         self.text = ""
         self.screen = screen_check.Screen()
         self.marks = 0
+        self.prompt = ""  # a pattern: a shell that does not edit its line shows what is typed too early before its own "> "
         if first:
             self.run(first, limit=20)
 
@@ -99,7 +100,7 @@ class Shell:
             got += self.read(pattern, limit)
             time.sleep(0.05)
             self.send(press)
-        got += self.read(rf"MARK{self.marks}:-?\w+\.", limit)
+        got += self.read(rf"MARK{self.marks}:-?\w+\.{self.prompt}", limit)
         code = re.search(rf"MARK{self.marks}:(-?\w+)\.", got)
         return got, code.group(1) if code else "none"
 
@@ -212,6 +213,7 @@ def fish():
         shell = Shell(["sh"], home)
         try:
             shell.run("PS1='> '")
+            shell.prompt = r"\s+> $"
             # fish itself asks the terminal many things; one script for each question is simpler.
             common("fish", FishLines(shell))
         finally:
@@ -264,6 +266,7 @@ def pwsh():
         shell = Shell(["sh"], home)
         try:
             shell.run("PS1='> '")
+            shell.prompt = r"\s+> $"
             line = load.replace("$", "\\$") + "\\$i = [pscustomobject]@{Name='one';N=1}, [pscustomobject]@{Name='two';N=2} | Select-UI Name; \\\"n=\\$(\\$i.N * 10)\\\""
             got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("two", "\x1b[B\r")])
             check("pwsh: Select-UI gives the same object back", "n=20" in got, got[-300:])
