@@ -33,7 +33,7 @@ internal readonly record struct ChartItem(string Label, double Value, UiColor? C
 }
 
 /// <summary>The common part of charts that show one value for every label.</summary>
-public abstract class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChart<TSelf>
+public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChart<TSelf>
 {
     private protected readonly List<ChartItem> Items = [];
     private protected double? Limit;

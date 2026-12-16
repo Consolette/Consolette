@@ -48,7 +48,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme,
         field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,
-        body: (room, left) => Body(theme, active, room, left));
+        body: (room, left) => UI.Plain ? PlainRowsOf(theme, room) : Body(theme, active, room, left));
 
     private List<Row> Body(UiTheme theme, bool active, int room, int left)
     {

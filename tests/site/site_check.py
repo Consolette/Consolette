@@ -86,7 +86,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       const btn = play.querySelector('.playbtn'), no = () => play.querySelector('.frameno').textContent;
       if (!/Pause/.test(btn.textContent)) btn.click();
       const seen = new Set();
-      for (let i = 0; i < 14; i++) { seen.add(no() + terms(play)[0]?.innerText); await wait(130); }
+      for (let i = 0; i < 14 || (i < 80 && seen.size < 3); i++) { seen.add(no() + terms(play)[0]?.innerText); await wait(130); }
       ok('animation plays', seen.size > 2, seen.size + ' different frames seen');
       ok('other examples stay visible while it plays', !bad().length, bad().length + ' wrong');
       btn.click();

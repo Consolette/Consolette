@@ -3,7 +3,7 @@ using Consolette.Rendering;
 namespace Consolette;
 
 /// <summary>Shows that something happens when nobody knows how long it takes: <c>new Spinner("Loading")</c>.</summary>
-public sealed class Spinner : UiBlock<Spinner>
+public sealed partial class Spinner : UiBlock<Spinner>
 {
     private readonly string[]? _ownFrames;
     private SpinnerStyle _style = SpinnerStyles.Dots;

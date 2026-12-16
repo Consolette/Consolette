@@ -10,7 +10,7 @@ namespace Consolette;
 /// new LineChart().Add("CPU", cpu).Add("Memory", memory).Unit("%").Limit(80, "limit").Print();
 /// </code>
 /// </summary>
-public sealed class LineChart : PlotChart<LineChart>
+public sealed partial class LineChart : PlotChart<LineChart>
 {
     private sealed record Series(string Name)
     {

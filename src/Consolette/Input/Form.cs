@@ -288,6 +288,7 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
+        if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, room));
         string enter = OnButton ? "send" : FocusedField?.Inner.EnterDoes ?? "next field";
         return With(theme, body: (room, rows) => Body(theme, active, room, rows),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", enter), ("Esc", "cancel"), ("Shift+Tab", "back")));

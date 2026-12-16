@@ -9,7 +9,7 @@ namespace Consolette;
 public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
 {
     private readonly List<TaskStep> _steps = [];
-    private TaskListStyle _style = TaskListStyles.Marks;
+    private TaskListStyle _style { get => UI.Plain ? PlainLooks.Tasks : field; set; } = TaskListStyles.Marks;
     private int _together = 1, _room = int.MaxValue;
     private bool _keepsGoing, _live;
     private long _began;
@@ -278,7 +278,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private Row Sign(WorkState state, TimeSpan time, UiTheme theme)
     {
         // In ASCII the signs of some looks would become the same one.
-        bool simple = theme.Glyphs == ThemeGlyphs.Ascii && _style is { Ascii: false, Filled: false };
+        bool simple = theme.Glyphs == ThemeGlyphs.Ascii && !UI.Plain && _style is { Ascii: false, Filled: false };
         string sign = (simple ? TaskListStyles.Marks : _style).SignOf(state);
         UiStyle color = state.Tone().Style(theme).WithBold(false);
         Row mark = sign.Length == 0 ? _style.Spinner.Row(time, theme)
@@ -307,7 +307,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private static Row TextOf(TaskStep.Moment now, UiTheme theme) => now.State switch
     {
         WorkState.Failed => [],
-        WorkState.Skipped => RowKit.Of(now.Text.Length > 0 ? "skipped: " + now.Text : "skipped", theme.MutedStyle),
+        WorkState.Skipped => RowKit.Of(UI.Plain ? now.Text : now.Text.Length > 0 ? "skipped: " + now.Text : "skipped", theme.MutedStyle),
         _ => RowKit.Of(now.Text, now.State == WorkState.Warning ? theme.WarningStyle : theme.MutedStyle),
     };
 

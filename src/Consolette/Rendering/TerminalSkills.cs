@@ -1,0 +1,81 @@
+namespace Consolette.Rendering;
+
+/// <summary>How a terminal gets a message for the desktop.</summary>
+internal enum MessageCode : byte
+{
+    /// <summary>It does not know messages, or it shows the code as text.</summary>
+    None,
+
+    /// <summary>OSC 9: only a text.</summary>
+    Text,
+
+    /// <summary>OSC 777: a title and a text.</summary>
+    TitleAndText,
+}
+
+/// <summary>What the known terminals can do besides text. A terminal with an unknown name gets nothing that it could show wrongly.</summary>
+public static partial class TerminalDetection
+{
+    /// <summary>The name of the terminal, for people.</summary>
+    internal static string NameOfTerminal()
+    {
+        string term = Env("TERM") ?? "";
+        string name = Env("TERM_PROGRAM") switch
+        {
+            "Apple_Terminal" => "Terminal",
+            "iTerm.app" => "iTerm2",
+            "vscode" => "Visual Studio Code",
+            "WarpTerminal" => "Warp",
+            "ghostty" => "Ghostty",
+            { } other => other,
+            _ when Env("KITTY_WINDOW_ID") is not null || term.Contains("kitty", StringComparison.Ordinal) => "kitty",
+            _ when term.Contains("ghostty", StringComparison.Ordinal) => "Ghostty",
+            _ when Env("WT_SESSION") is not null => "Windows Terminal",
+            _ when Env("ConEmuANSI") is not null => "ConEmu",
+            _ when Env("KONSOLE_VERSION") is not null => "Konsole",
+            _ when Env("TERMINAL_EMULATOR")?.StartsWith("JetBrains", StringComparison.Ordinal) == true => "JetBrains",
+            _ when Env("VTE_VERSION") is not null => "VTE, for example GNOME Terminal",
+            _ when term.StartsWith("foot", StringComparison.Ordinal) => "foot",
+            _ when term.StartsWith("alacritty", StringComparison.Ordinal) => "Alacritty",
+            _ when WindowsBuild > 0 => "Windows Console",
+            _ => term.Length > 0 ? term : "Unknown",
+        };
+        string? version = Env("TERM_PROGRAM_VERSION");
+        if (Env("TERM_PROGRAM") is not null && version is not null) name += " " + version;
+        if (Env("TMUX") is not null && Env("TERM_PROGRAM") != "tmux") name += " in tmux";
+        return Env("SSH_CONNECTION") is not null || Env("SSH_TTY") is not null ? name + " through SSH" : name;
+    }
+
+    private static bool IsTerm(string name) => Env("TERM")?.Contains(name, StringComparison.Ordinal) == true;
+
+    /// <summary>Whether a click on a text can open an address.</summary>
+    internal static bool HasLinks() =>
+        Env("TERM_PROGRAM") is "iTerm.app" or "WezTerm" or "ghostty" or "vscode" or "WarpTerminal" or "Hyper" or "Tabby" or "mintty" or "rio" or "zed" ||
+        Env("WT_SESSION") is not null || Env("KITTY_WINDOW_ID") is not null || Env("KONSOLE_VERSION") is not null ||
+        IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("alacritty") || IsTerm("contour") ||
+        (int.TryParse(Env("VTE_VERSION"), out int vte) && vte >= 5000);
+
+    /// <summary>
+    /// Whether the terminal can take a text for the clipboard. The ones that are known to ignore it are not asked;
+    /// the others can still refuse, and nobody hears of that.
+    /// </summary>
+    internal static bool CanCopy() =>
+        Env("TERM") is not (null or "dumb" or "linux") || WindowsBuild > 0 && Env("WT_SESSION") is not null
+            ? Env("TERM_PROGRAM") != "Apple_Terminal" && Env("VTE_VERSION") is null && Env("TERMINAL_EMULATOR") is null && BuildServer() is null
+            : false;
+
+    /// <summary>
+    /// How this terminal shows a message on the desktop. Inside tmux and screen the code does not reach the terminal.
+    /// </summary>
+    internal static MessageCode Messages()
+    {
+        if (Env("TMUX") is not null || Env("STY") is not null || BuildServer() is not null) return MessageCode.None;
+        return Env("TERM_PROGRAM") switch
+        {
+            "iTerm.app" => MessageCode.Text,
+            "ghostty" or "WezTerm" or "WarpTerminal" => MessageCode.TitleAndText,
+            _ when Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("rxvt-unicode") => MessageCode.TitleAndText,
+            _ => MessageCode.None,
+        };
+    }
+}

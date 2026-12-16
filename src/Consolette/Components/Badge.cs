@@ -2,7 +2,7 @@
 namespace Consolette;
 
 /// <summary>Short facts as small labels, for example "build passing". Several badges stand in one row.</summary>
-public sealed class Badge : UiBlock<Badge>
+public sealed partial class Badge : UiBlock<Badge>
 {
     private readonly List<(string Label, string Value, Tone Tone)> _items = [];
     private BadgeStyle _style = BadgeStyles.Solid;

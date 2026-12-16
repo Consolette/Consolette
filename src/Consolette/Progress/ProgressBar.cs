@@ -6,7 +6,7 @@ namespace Consolette;
 /// Shows how much of a task is done: <c>new ProgressBar("Copying", 60).Style(ProgressBarStyles.Gradient).Print()</c>.
 /// For a bar that moves use <c>UI.Progress</c>.
 /// </summary>
-public sealed class ProgressBar : UiBlock<ProgressBar>
+public sealed partial class ProgressBar : UiBlock<ProgressBar>
 {
     private ProgressBarStyle _style = ProgressBarStyles.Solid;
     private string _label;

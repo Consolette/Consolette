@@ -50,6 +50,35 @@ internal sealed class PixelMap
         return (wide * style.Columns, Math.Max(1, high), scale * across / style.Columns, scale * down / 2);
     }
 
+    /// <summary>
+    /// The map as red, green, blue and how solid it is, in the upper left corner of an empty picture. With
+    /// <paramref name="fine"/>, each pixel is made of that many ones beside and below each other, so edges become smooth.
+    /// </summary>
+    public byte[] Pixels(int width, int height, int fine = 1)
+    {
+        var all = new byte[width * height * 4];
+        for (int y = 0; y < Math.Min(height, Height / fine); y++)
+        {
+            for (int x = 0; x < Math.Min(width, Width / fine); x++)
+            {
+                int r = 0, g = 0, b = 0, count = 0;
+                for (int i = 0; i < fine * fine; i++)
+                {
+                    UiColor color = _colors[(y * fine + i / fine) * Width + x * fine + i % fine];
+                    if (color.Kind == ColorKind.None) continue;
+                    var (pr, pg, pb) = color.ToRgb();
+                    (r, g, b, count) = (r + pr, g + pg, b + pb, count + 1);
+                }
+
+                if (count == 0) continue;
+                int at = (y * width + x) * 4;
+                (all[at], all[at + 1], all[at + 2], all[at + 3]) = ((byte)(r / count), (byte)(g / count), (byte)(b / count), (byte)(255 * count / (fine * fine)));
+            }
+        }
+
+        return all;
+    }
+
     /// <summary>Draws the pixels as characters.</summary>
     public ScreenBuffer Draw(PixelStyle style, UiTheme theme, int columns)
     {

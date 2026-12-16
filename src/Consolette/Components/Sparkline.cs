@@ -2,7 +2,7 @@
 namespace Consolette;
 
 /// <summary>A very small chart in one line. It shows how a value moves, not how big it is.</summary>
-public sealed class Sparkline : UiBlock<Sparkline>
+public sealed partial class Sparkline : UiBlock<Sparkline>
 {
     private readonly double[] _values;
     private string _label = string.Empty;

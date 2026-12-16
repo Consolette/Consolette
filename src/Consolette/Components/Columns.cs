@@ -68,6 +68,7 @@ public sealed class Columns : UiBlock<Columns>
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
+        if (UI.Plain) return PlainRows.Below(_items, width);
         int gap = _gap ?? _style.Gap;
         int between = _style.Divider is null ? gap : gap * 2 + 1;
         int frame = _style.Frame is null ? 0 : 4;

@@ -20,7 +20,7 @@ public enum ChartLegend
 }
 
 /// <summary>The common part of the charts with two axes: <see cref="LineChart"/> and <see cref="ScatterChart"/>.</summary>
-public abstract class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : PlotChart<TSelf>
+public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : PlotChart<TSelf>
 {
     private readonly List<(double Value, string Label, Tone Tone)> _limits = [];
     private int _rows = 8;

@@ -184,16 +184,17 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
     private bool Has(PaneSides side) => (look.Sides & side) != 0;
 
     /// <summary>The columns that are not content: lines, space and shadow.</summary>
-    public int Across => (Has(PaneSides.Left) ? 1 : 0) + (Has(PaneSides.Right) ? 1 : 0) + 2 * Sides + (look.Shadow ? 1 : 0);
+    public int Across => UI.Plain ? 0 : (Has(PaneSides.Left) ? 1 : 0) + (Has(PaneSides.Right) ? 1 : 0) + 2 * Sides + (look.Shadow ? 1 : 0);
 
     /// <summary>The rows that are not content: lines, title, space and shadow.</summary>
-    public int Down => ((Has(PaneSides.Top) && !look.TitleBand) || Title.Count > 0 ? 1 : 0) + (Has(PaneSides.Bottom) ? 1 : 0) + 2 * Rows + (look.Shadow ? 1 : 0);
+    public int Down => UI.Plain ? Math.Min(1, Title.Count) + Math.Min(1, Footer.Count) : ((Has(PaneSides.Top) && !look.TitleBand) || Title.Count > 0 ? 1 : 0) + (Has(PaneSides.Bottom) ? 1 : 0) + 2 * Rows + (look.Shadow ? 1 : 0);
 
     /// <summary>The width that title and footer need.</summary>
     public int LeastWidth => Math.Max(Title.Count > 0 ? Title.Columns() + 6 : 0, Footer.Count > 0 ? Footer.Columns() + 6 : 0) + (look.Shadow ? 1 : 0);
 
     public List<Row> Around(List<Row> content, int width, int height = 0, int least = 0)
     {
+        if (UI.Plain) return PlainRows.Framed(Title, content, Footer, Math.Max(height, least));
         int outer = Math.Max(1, width - (look.Shadow && width > 4 ? 1 : 0));
         bool top = Has(PaneSides.Top) && !look.TitleBand, bottom = Has(PaneSides.Bottom);
         bool band = look.TitleBand && Title.Count > 0;

@@ -213,6 +213,15 @@ public sealed class Lamp : UiComponent
 | Keys and a preview | `new Select<string>("City").Items(names).Shortcuts().Preview(x => new Pane(x)).Ask()` | yes |
 | Several of a list | `new MultiSelect<string>("Cities").Items(names).Min(1).Max(2).Ask()` | yes, groups too |
 | Search in many items | `UI.Search("City", names)` | partly: items from a server block the window while they load |
+| A row of a table | `var server = UI.Pick(servers, "Which server?")` | yes, 100,000 rows too; `/` filters, `s` sorts |
+| Several rows of a table | `var some = UI.PickMany(servers, "Restart")` | yes |
+| A day, days, a time | `DateOnly day = UI.PickDate("Delivery")` | yes, also `PickDates`, `PickTime` and `PickDateTime` |
+| A number on a line, two numbers | `int volume = UI.Slide("Volume", 0, 100)` | yes, `UI.SlideRange` for from and to |
+| A switch, several switches | `new Toggles("Settings").Add("Dark", true).Add("Sounds").Ask()` | yes, `UI.Toggle` for one |
+| Stars | `int stars = UI.Rate("How was it?")` | yes |
+| A color | `UiColor color = UI.PickColor("Accent")` | yes |
+| A file or a folder | `string file = UI.PickFile("Picture", "*.png")` | yes, with a preview; `UI.PickFiles` and `UI.PickFolder` |
+| A long text | `new TextArea("Notes").Ask()` | partly: no undo and no selection |
 | Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | partly: every field is always shown, no pages |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
 | Cancel without an exception | `if (new TextBox("Name").TryAsk(out string? answer)) UI.Ok(answer)` | yes |
@@ -228,6 +237,13 @@ public sealed class Lamp : UiComponent
 | Your own keys | `UI.FullScreen(s => { do s.Show("Press x"); while (s.ReadKey().Key != ConsoleKey.X); })` | yes |
 | With `await` | – | no: `UI.FullScreen(async s => …)` compiles, but the window closes at the first `await` |
 | Mouse | – | no |
+| Move, sort and filter in a table | `UI.Browse(servers)` | yes |
+| Read a long text | `UI.Pager(new Markdown("# Manual"), "Manual")` | yes, with search |
+| A question on top of the picture | `UI.Dialog("Delete it?", "This cannot be undone.", tone: Tone.Error)` | yes, dialogs on dialogs too |
+| A short message in the corner | `UI.Toast("Saved")` | yes |
+| A list of all commands | `UI.Palette(p => p.Add("Save", "Ctrl+S", () => { }))` | yes, typing filters; on a full screen Ctrl+P opens it |
+| Parts that open and close | `new Accordion().Add("Network", "ok", open: true).Add("Disk", "72 %").Print()` | yes, one alone is a `Section` |
+| A setup on one line | `UI.Guide("New project", g => g.Ok("Folder made"))` | yes |
 
 ## Save and test
 
@@ -263,6 +279,12 @@ public sealed class Lamp : UiComponent
 | Colors on or off | `NO_COLOR=1 shop list` | partly: a build server gets no colors without `FORCE_COLOR=1` |
 | Colors of the terminal | `UI.Output = UiOutput.Console.WithColors(ColorMode.TrueColor)` | partly: Windows and some terminals over ssh get only 16 colors by themselves, and then most themes show errors in gray; `UiThemes.Classic` keeps them red |
 | Only ASCII characters | `UI.Theme = UiThemes.Classic.WithAsciiGlyphs()` | yes, every component; you switch it on yourself |
+| Words and no drawings, for a screen reader | `UI.Plain = true` | yes, every component; `ACCESSIBLE=1` does it from outside |
+| Light or dark by itself | `UI.Theme = UiThemes.Auto` | yes, it asks the terminal; not over ssh |
+| What the terminal can do | `UI.Terminal.Print()` | yes |
+| Copy to the clipboard | `if (UI.Copy("abc")) UI.Muted("Copied")` | yes, in terminals that can do it, over ssh too |
+| A message of the system | `UI.Notify("1,204 files are safe", "Backup")` | yes, in terminals that can do it |
+| From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | – | no |
 | macOS and Linux | – | yes, tested in real terminals |

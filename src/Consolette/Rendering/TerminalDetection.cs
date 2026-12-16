@@ -4,49 +4,24 @@ namespace Consolette.Rendering;
 
 /// <summary>
 /// Detects what the current terminal supports: color mode, interactivity and size.
-/// Detection follows the environment: <c>NO_COLOR</c>, <c>FORCE_COLOR</c>, <c>COLORTERM</c>,
-/// <c>TERM</c> and whether output is redirected. The size falls back to 80x24 when it
-/// cannot be read (including the common 0x0 case in non-tty contexts).
+/// Detection follows the environment, see <see cref="DetectColorMode"/>, and whether output is redirected. The size
+/// falls back to 80x24 when it cannot be read (including the common 0x0 case in non-tty contexts).
 /// </summary>
-public static class TerminalDetection
+public static partial class TerminalDetection
 {
-    /// <summary>Detects the color mode from the environment.</summary>
-    public static ColorMode DetectColorMode(bool outputIsInteractive)
-    {
-        if (Environment.GetEnvironmentVariable("NO_COLOR") is { Length: > 0 }) return ColorMode.None;
-
-        // Colors in a pipe or a file, because the user asked for them: "FORCE_COLOR=3 program | less -R".
-        if (Environment.GetEnvironmentVariable("FORCE_COLOR") is { Length: > 0 } fc)
-        {
-            if (fc is "0" or "false") return ColorMode.None;
-            if (int.TryParse(fc, out int forced) && forced > 0)
-                return forced >= 3 ? ColorMode.TrueColor : forced == 2 ? ColorMode.Ansi256 : ColorMode.Ansi16;
-            return ColorMode.TrueColor;
-        }
-
-        bool always = Environment.GetEnvironmentVariable("CLICOLOR_FORCE") is { Length: > 0 } force && force != "0";
-        if (!always && (!outputIsInteractive || Environment.GetEnvironmentVariable("CLICOLOR") == "0")) return ColorMode.None;
-
-        string? colorterm = Environment.GetEnvironmentVariable("COLORTERM");
-        if (colorterm is "truecolor" or "24bit") return ColorMode.TrueColor;
-
-        string? term = Environment.GetEnvironmentVariable("TERM");
-        if (string.IsNullOrEmpty(term) || term == "dumb") return ColorMode.Ansi16;
-
-        if (term.Contains("256color", StringComparison.Ordinal)) return ColorMode.Ansi256;
-        if (term.Contains("truecolor", StringComparison.Ordinal) || term.Contains("direct", StringComparison.Ordinal))
-            return ColorMode.TrueColor;
-
-        return ColorMode.Ansi16;
-    }
+    /// <summary>
+    /// Detects the color mode from the environment. <c>NO_COLOR</c> wins over everything, then come <c>FORCE_COLOR</c>
+    /// and <c>CLICOLOR_FORCE</c>. A pipe and a file get no colors.
+    /// </summary>
+    public static ColorMode DetectColorMode(bool outputIsInteractive) => ColorsOf(outputIsInteractive, WindowsBuild);
 
     /// <summary>
-    /// Whether pictures may move in the terminal. A build server often gives the program a terminal too (the variable
-    /// CI is set), but its log keeps every picture, so it gets short lines like a pipe.
+    /// Whether pictures may move in the terminal. A build server often gives the program a terminal too, but its log
+    /// keeps every picture, so it gets short lines like a pipe.
     /// </summary>
-    internal static bool CanMove { get; } =
-        Environment.GetEnvironmentVariable("TERM") != "dumb" &&
-        Environment.GetEnvironmentVariable("CI") is null or "" or "0" or "false";
+    internal static bool CanMove => Moves && !UI.Plain;
+
+    private static readonly bool Moves = Env("TERM") != "dumb" && BuildServer() is null;
 
     /// <summary>
     /// Whether this terminal shows a progress in its tab or in the taskbar. Others are not asked, because some of them
@@ -54,8 +29,7 @@ public static class TerminalDetection
     /// </summary>
     internal static bool HasTabProgress()
     {
-        static string? Env(string name) => Environment.GetEnvironmentVariable(name);
-        if (Env("WT_SESSION") is { Length: > 0 } || Env("ConEmuANSI") == "ON") return true;
+        if (Env("WT_SESSION") is not null || Env("ConEmuANSI") == "ON") return true;
         return Env("TERM_PROGRAM") switch
         {
             "ghostty" or "WezTerm" or "vscode" => true,

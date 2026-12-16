@@ -21,7 +21,7 @@ public sealed partial class Calendar : UiBlock<Calendar>
 
     private readonly DateOnly _first;
     private readonly List<Entry> _entries = [];
-    private CalendarStyle _style = CalendarStyles.Simple;
+    private CalendarStyle _style { get => UI.Plain ? PlainLooks.Calendar : field; set; } = CalendarStyles.Simple;
     private int _months = 1;
     private DateOnly? _today;
     private bool _weeks, _hideLegend;

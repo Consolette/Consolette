@@ -30,6 +30,9 @@ internal sealed class KeyDecoder
         if (_bytes.Count > 0 && Stopwatch.GetElapsedTime(_last).TotalMilliseconds > 30) Decode(more: false);
     }
 
+    /// <summary>Nothing more comes.</summary>
+    public void Finish() => Decode(more: false);
+
     private void Decode(bool more)
     {
         while (_bytes.Count > 0)

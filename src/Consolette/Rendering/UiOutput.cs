@@ -48,6 +48,9 @@ public abstract class UiOutput
     /// <summary>Puts the line of a guide before the rows of a moving picture.</summary>
     internal virtual List<Row> Dress(List<Row> rows) => rows;
 
+    /// <summary>True when a printed picture can have real pixels here: in a terminal, and when nothing moves below it.</summary>
+    internal virtual bool ShowsPixels => false;
+
     /// <summary>Writes past the moving pictures. Only they do this.</summary>
     internal virtual void WriteRaw(ReadOnlySpan<byte> bytes) => WriteBytes(bytes);
 
@@ -83,16 +86,17 @@ public abstract class UiOutput
             return 1;
         }
 
-        ScreenBuffer frame = PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? short.MaxValue : Width));
-        if (frame.Height > 0) WriteFrame(frame);
+        ScreenBuffer frame = PictureSheet.Draw(this, () => PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? short.MaxValue : Width)), out byte[]? pixels);
+        if (frame.Height > 0) WriteFrame(frame, after: pixels);
         return frame.Height;
     }
 
     /// <summary>
     /// Writes a picture at the current position and ends on a new line below it. <paramref name="before"/> are codes
     /// that erase the picture before it; they are sent in the same write, because two writes flicker.
+    /// <paramref name="after"/> are the codes of pictures with real pixels.
     /// </summary>
-    internal virtual void WriteFrame(ScreenBuffer frame, string before = "")
+    internal virtual void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
     {
         if (!IsInteractive)
         {
@@ -105,9 +109,10 @@ public abstract class UiOutput
         diff.Compute(ScreenBuffer.Create(frame.Width, frame.Height), frame, Colors);
         if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", frame.Height)); // only blank rows
         byte[] codes = Encoding.UTF8.GetBytes(before);
-        var all = new byte[codes.Length + diff.Bytes.Length];
+        var all = new byte[codes.Length + diff.Bytes.Length + (after?.Length ?? 0)];
         codes.CopyTo(all, 0);
         diff.Bytes.CopyTo(all.AsSpan(codes.Length));
+        after?.CopyTo(all, codes.Length + diff.Bytes.Length);
         WriteBytes(all);
     }
 
@@ -117,6 +122,8 @@ public abstract class UiOutput
         private Stream? _stream;
 
         internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving : null;
+
+        internal override bool ShowsPixels => Stage is { KeepsText: false } && !TerminalSession.IsActive;
 
         public override bool IsInteractive => error ? !System.Console.IsErrorRedirected : !System.Console.IsOutputRedirected;
 

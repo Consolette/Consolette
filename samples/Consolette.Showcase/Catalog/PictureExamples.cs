@@ -94,6 +94,12 @@ public static class PictureExamples
                         .Width(48)
                         .Print();
                     """),
+            Example.Of("Picture", "Real pixels or blocks", "A terminal that can draw pixels gets them, without a word from you. Blocks is for a program that must look the same everywhere. Describe is what a screen reader says.",
+                () => Harbor.Width(30).Describe("A harbor in the evening"),
+                code: """
+                    UI.Pictures = PictureMode.Blocks;
+                    Picture.Load("harbor.png").Width(30).Describe("A harbor in the evening").Print();
+                    """),
             Example.Of("Picture", "From your own pixels", "A function gives the color of every pixel, for example of a map or a fractal.",
                 () => Picture.From(24, 10, (x, y) =>
                     UiColor.Rgb((byte)(60 + x * 8), (byte)(170 - y * 14), (byte)(255 - x * 6)))

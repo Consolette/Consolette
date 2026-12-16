@@ -5,7 +5,7 @@ namespace Consolette;
 /// Switch with <c>UI.Theme = UiThemes.Nord</c>. Make your own from one color with <see cref="From"/>
 /// or from a built-in one: <c>UiThemes.Aurora with { Accent = "#ff8800" }</c>.
 /// </summary>
-public sealed record UiTheme
+public sealed partial record UiTheme
 {
     private readonly UiColor? _info, _border, _surface, _selection;
     private readonly IReadOnlyList<UiColor>? _series;

@@ -270,6 +270,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         if (!columns.HasNote) shown.Add(ProgressColumns.WarningNote); // what Warn says must never get lost
         if (_seenWidth != width) _seen.Clear();
         _seenWidth = width;
+        if (UI.Plain) shown.RemoveAll(column => column.Kind == ProgressColumns.Kind.Bar);
 
         SpinnerStyle spinner = columns.SpinnerLook ?? _spinner;
         // In ASCII the full and the empty part of most looks would be the same sign.
@@ -371,7 +372,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
     private static Row Sign(ProgressTask.Moment now, SpinnerStyle spinner, TimeSpan time, UiTheme theme, bool isSum)
     {
         if (isSum) return [];
-        return now.State == WorkState.Running
+        return now.State == WorkState.Running && !UI.Plain
             ? spinner.Row(time, theme, now.Warned ? theme.WarningStyle : null)
             : RowKit.Of(now.State.Sign(), now.State.Tone().Style(theme).WithBold(now.State == WorkState.Failed));
     }
@@ -381,7 +382,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
     {
         _ when line.Task == _total || line.Now.Note.Length == 0 && line.Task.HasParts => null, // the bar says more
         WorkState.Failed => RowKit.Of(line.Now.Note.Length > 0 ? line.Now.Note : "failed", theme.ErrorStyle),
-        WorkState.Skipped => RowKit.Of(line.Now.Note.Length > 0 ? "skipped: " + line.Now.Note : "skipped", theme.MutedStyle),
+        WorkState.Skipped => RowKit.Of(UI.Plain ? line.Now.Note : line.Now.Note.Length > 0 ? "skipped: " + line.Now.Note : "skipped", theme.MutedStyle),
         _ => null,
     };
 

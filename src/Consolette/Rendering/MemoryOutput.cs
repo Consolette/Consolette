@@ -25,7 +25,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
     public override (int Width, int Height) Size => (_width, _height);
 
     // Moving pictures are drawn before every key of the test, so the result never depends on the speed of the computer.
-    internal override LiveStage? Stage => interactive ? _stage : null;
+    internal override LiveStage? Stage => interactive && !UI.Plain ? _stage : null;
 
     /// <summary>Draws what moves, as it is now.</summary>
     public void Tick() => _stage.Tick();

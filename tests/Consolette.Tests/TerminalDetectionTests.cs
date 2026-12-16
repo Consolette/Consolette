@@ -7,18 +7,15 @@ public class TerminalDetectionTests
     /// <summary>Runs a check with exactly these variables and puts the old ones back.</summary>
     private static ColorMode Detect(bool terminal, params (string Name, string? Value)[] variables)
     {
-        string[] names = ["NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "TERM"];
-        var before = names.ToDictionary(n => n, Environment.GetEnvironmentVariable);
-        try
-        {
-            foreach (string name in names) Environment.SetEnvironmentVariable(name, name == "TERM" ? "xterm-256color" : null);
-            foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
-            return TerminalDetection.DetectColorMode(outputIsInteractive: terminal);
-        }
-        finally
-        {
-            foreach (var (name, value) in before) Environment.SetEnvironmentVariable(name, value);
-        }
+        using var _ = new Variables(variables);
+        return TerminalDetection.DetectColorMode(outputIsInteractive: terminal);
+    }
+
+    /// <summary>The colors in a terminal on Windows with this build number, without the variable TERM.</summary>
+    private static ColorMode Windows(int build, params (string Name, string? Value)[] variables)
+    {
+        using var _ = new Variables([("TERM", null), .. variables]);
+        return TerminalDetection.ColorsOf(terminal: true, build);
     }
 
     [Fact]
@@ -46,5 +43,126 @@ public class TerminalDetectionTests
         Assert.NotEqual(ColorMode.None, Detect(false, ("CLICOLOR_FORCE", "1")));
         Assert.Equal(ColorMode.None, Detect(true, ("FORCE_COLOR", "0"), ("COLORTERM", "truecolor")));
         Assert.Equal(ColorMode.None, Detect(true, ("CLICOLOR", "0"), ("COLORTERM", "truecolor")));
+    }
+
+    [Fact]
+    public void No_color_is_stronger_than_a_forced_color()
+    {
+        Assert.Equal(ColorMode.None, Detect(true, ("NO_COLOR", "1"), ("FORCE_COLOR", "3")));
+        Assert.Equal(ColorMode.TrueColor, Detect(true, ("NO_COLOR", ""), ("COLORTERM", "truecolor"))); // an empty variable is not set
+    }
+
+    [Theory]
+    [InlineData("0", ColorMode.None)]
+    [InlineData("false", ColorMode.None)]
+    [InlineData("1", ColorMode.Ansi16)]
+    [InlineData("2", ColorMode.Ansi256)]
+    [InlineData("3", ColorMode.TrueColor)]
+    [InlineData("true", ColorMode.TrueColor)]
+    public void Force_color_says_how_many_colors_also_in_a_pipe(string value, ColorMode expected) =>
+        Assert.Equal(expected, Detect(false, ("FORCE_COLOR", value)));
+
+    [Theory]
+    [InlineData("xterm-kitty", ColorMode.TrueColor)]
+    [InlineData("xterm-ghostty", ColorMode.TrueColor)]
+    [InlineData("alacritty", ColorMode.TrueColor)]
+    [InlineData("foot", ColorMode.TrueColor)]
+    [InlineData("xterm-direct", ColorMode.TrueColor)]
+    [InlineData("xterm-256color", ColorMode.Ansi256)]
+    [InlineData("tmux-256color", ColorMode.Ansi256)]
+    [InlineData("xterm", ColorMode.Ansi16)]
+    [InlineData("linux", ColorMode.Ansi16)]
+    [InlineData("vt100", ColorMode.None)]
+    [InlineData("dumb", ColorMode.None)]
+    public void The_name_in_term_says_how_many_colors(string term, ColorMode expected)
+    {
+        using var _ = new Variables(("TERM", term));
+        Assert.Equal(expected, TerminalDetection.ColorsOf(terminal: true, windowsBuild: 0));
+    }
+
+    [Theory]
+    [InlineData("TERM_PROGRAM", "iTerm.app", ColorMode.TrueColor)]
+    [InlineData("TERM_PROGRAM", "vscode", ColorMode.TrueColor)]
+    [InlineData("TERM_PROGRAM", "Apple_Terminal", ColorMode.Ansi256)]
+    [InlineData("WT_SESSION", "1-2-3", ColorMode.TrueColor)]
+    [InlineData("KONSOLE_VERSION", "230800", ColorMode.TrueColor)]
+    [InlineData("TERMINAL_EMULATOR", "JetBrains-JediTerm", ColorMode.TrueColor)]
+    [InlineData("VTE_VERSION", "7600", ColorMode.TrueColor)]
+    [InlineData("VTE_VERSION", "3400", ColorMode.Ansi256)]
+    [InlineData("COLORTERM", "24bit", ColorMode.TrueColor)]
+    [InlineData("COLORTERM", "yes", ColorMode.Ansi256)]
+    public void Terminals_that_do_not_say_it_in_term_are_known(string name, string value, ColorMode expected) =>
+        Assert.Equal(expected, Detect(true, (name, value)));
+
+    [Fact]
+    public void Screen_gets_only_the_colors_it_understands_and_tmux_gets_all()
+    {
+        Assert.Equal(ColorMode.Ansi256, Detect(true, ("STY", "1.x"), ("TERM", "screen.xterm-256color"), ("COLORTERM", "truecolor")));
+        Assert.Equal(ColorMode.Ansi16, Detect(true, ("STY", "1.x"), ("TERM", "screen"), ("COLORTERM", "truecolor")));
+        Assert.Equal(ColorMode.TrueColor, Detect(true, ("TMUX", "/tmp/x"), ("TERM", "tmux-256color"), ("COLORTERM", "truecolor")));
+    }
+
+    [Theory]
+    [InlineData("GITHUB_ACTIONS", true, ColorMode.TrueColor)]
+    [InlineData("GITLAB_CI", true, ColorMode.TrueColor)]
+    [InlineData("TRAVIS", true, ColorMode.Ansi256)]
+    [InlineData("APPVEYOR", true, ColorMode.Ansi16)]
+    [InlineData("TF_BUILD", false, ColorMode.Ansi16)]
+    [InlineData("TEAMCITY_VERSION", false, ColorMode.Ansi256)]
+    public void Build_servers_get_the_colors_of_their_log(string variable, bool ci, ColorMode expected)
+    {
+        (string, string?)[] variables = [("TERM", "dumb"), (variable, "true"), ("CI", ci ? "true" : null)];
+        Assert.Equal(expected, Detect(true, variables));
+        Assert.Equal(ColorMode.None, Detect(false, variables)); // a log in a file stays clean
+        Assert.Equal(expected, Detect(false, [.. variables, ("CLICOLOR_FORCE", "1")]));
+    }
+
+    [Fact]
+    public void Without_ci_the_variable_of_a_build_server_means_nothing()
+    {
+        using var _ = new Variables(("GITHUB_ACTIONS", "true"));
+        Assert.Null(TerminalDetection.BuildServer());
+        Environment.SetEnvironmentVariable("CI", "true");
+        Assert.Equal("GitHub Actions", TerminalDetection.BuildServer()?.Name);
+        Environment.SetEnvironmentVariable("GITHUB_ACTIONS", null);
+        Assert.Equal("Build server", TerminalDetection.BuildServer()?.Name);
+        Environment.SetEnvironmentVariable("CI", "false");
+        Assert.Null(TerminalDetection.BuildServer());
+    }
+
+    [Fact]
+    public void Windows_shows_what_its_build_number_can()
+    {
+        Assert.Equal(ColorMode.None, Windows(9600));
+        Assert.Equal(ColorMode.Ansi16, Windows(10586));
+        Assert.Equal(ColorMode.TrueColor, Windows(15063));
+        Assert.Equal(ColorMode.TrueColor, Windows(9600, ("ConEmuANSI", "ON")));
+        Assert.Equal(ColorMode.Ansi256, Windows(26100, ("TERM", "xterm-256color"))); // Git Bash and SSH
+    }
+}
+
+/// <summary>Sets exactly these variables, takes away all others that say something about the terminal, and puts the old ones back.</summary>
+internal sealed class Variables : IDisposable
+{
+    private static readonly string[] Names =
+    [
+        "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERMINAL_EMULATOR",
+        "WT_SESSION", "ConEmuANSI", "KONSOLE_VERSION", "VTE_VERSION", "KITTY_WINDOW_ID", "TMUX", "STY", "SSH_CONNECTION", "SSH_TTY", "INSIDE_EMACS",
+        "COLORFGBG", "CONSOLETTE_BACKGROUND", "CONSOLETTE_PICTURES",
+        "CI", "GITHUB_ACTIONS", "GITEA_ACTIONS", "FORGEJO_ACTIONS", "GITLAB_CI", "CIRCLECI", "BUILDKITE", "TRAVIS", "DRONE", "WOODPECKER",
+        "BITBUCKET_BUILD_NUMBER", "APPVEYOR", "TF_BUILD", "TEAMCITY_VERSION", "JENKINS_URL", "CODEBUILD_BUILD_ID",
+    ];
+
+    private readonly Dictionary<string, string?> _before = Names.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+
+    public Variables(params (string Name, string? Value)[] variables)
+    {
+        foreach (string name in Names) Environment.SetEnvironmentVariable(name, name == "TERM" ? "xterm-256color" : null);
+        foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
+    }
+
+    public void Dispose()
+    {
+        foreach (var (name, value) in _before) Environment.SetEnvironmentVariable(name, value);
     }
 }

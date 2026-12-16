@@ -37,6 +37,12 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// <summary>The rows in an area of this size. Only what can fill a height overrides it.</summary>
     private protected virtual List<Row> Layout(int width, int height, UiTheme theme) => Layout(width, theme);
 
+    /// <summary>
+    /// The rows for <see cref="UI.Plain"/>. Only what says something with a drawing, such as a chart, overrides it: there it
+    /// becomes a list. For everything else the drawing is taken away from the normal rows.
+    /// </summary>
+    private protected virtual List<Row> PlainLayout(int width, UiTheme theme) => Layout(width, theme);
+
     /// <summary>Sets the title: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
     public TSelf Title(StyledLine title)
     {
@@ -68,6 +74,7 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         width = Math.Clamp(width, 1, _maxWidth);
         UiTheme theme = ThemeManager.Current;
+        if (UI.Plain) return PlainForm(width, theme);
         List<Row> title = TitleText.Length > 0 && !DrawsTitle ? TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width) : [];
         List<Row> rows = height > 0 ? Layout(width, Math.Max(1, height - title.Count), theme) : Layout(width, theme);
         if (title.Count > 0) rows.InsertRange(0, title);
@@ -79,6 +86,14 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
         }
 
         return rows;
+    }
+
+    private List<Row> PlainForm(int width, UiTheme theme)
+    {
+        List<Row> rows = PlainRows.Of(PlainLayout(width, theme));
+        if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, TextLayout.Wrap(PlainRows.Of(TitleRow(theme, theme.HeadingStyle)), width));
+        // A word is often longer than its sign, so a full row can become too long.
+        return rows.Exists(row => row.Columns() > width) ? [.. rows.SelectMany(row => TextLayout.Wrap(row, width))] : rows;
     }
 
     /// <summary>Measures the size the component wants at the given maximum width.</summary>

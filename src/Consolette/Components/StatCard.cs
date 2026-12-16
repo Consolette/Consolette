@@ -2,7 +2,7 @@
 namespace Consolette;
 
 /// <summary>One important number with its name, how it changed and how it moved. Put several into <see cref="Columns"/>.</summary>
-public sealed class StatCard : UiBlock<StatCard>
+public sealed partial class StatCard : UiBlock<StatCard>
 {
     private readonly string _value;
     private double? _change;

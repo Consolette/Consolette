@@ -45,7 +45,7 @@ internal static class WorkText
     };
 
     /// <summary>The sign of a state. Running has a spinner instead.</summary>
-    public static string Sign(this WorkState state) => state switch
+    public static string Sign(this WorkState state) => UI.Plain ? state.Word() : state switch
     {
         WorkState.Running => "▸",
         WorkState.Done => "✓",

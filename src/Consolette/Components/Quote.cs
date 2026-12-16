@@ -8,7 +8,7 @@ public sealed class Quote : UiBlock<Quote>
 
     private readonly UiComponent _content;
     private StyledLine? _author, _source;
-    private QuoteStyle _style = QuoteStyles.Bar;
+    private QuoteStyle _style { get => UI.Plain ? QuoteStyles.Bar : field; set; } = QuoteStyles.Bar;
 
     public Quote(UiComponent text, StyledLine? author = null)
     {

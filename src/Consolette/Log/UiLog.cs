@@ -36,6 +36,7 @@ public sealed class UiLog
         public volatile LogStyle Style = LogStyles.Columns;
         public volatile LogKind Least = LogKind.Debug;
         public volatile LogView? View;
+        public volatile HighlightRules? Highlight;
         public volatile int Widest = 8; // the longest category so far, so that the texts stand below each other
     }
 
@@ -64,6 +65,20 @@ public sealed class UiLog
         return this;
     }
 
+    /// <summary>Colors the values in the texts: numbers, addresses, paths, dates and more. See <see cref="StyledLine.Highlight()"/>.</summary>
+    public UiLog Highlight(bool highlight = true)
+    {
+        _settings.Highlight = (_settings.Highlight ?? HighlightRules.None).WithValues(highlight);
+        return this;
+    }
+
+    /// <summary>Gives a word a color in every line: <c>UI.Log.Highlight("timeout", Tone.Error)</c>.</summary>
+    public UiLog Highlight(string word, Tone tone = Tone.Accent)
+    {
+        _settings.Highlight = (_settings.Highlight ?? HighlightRules.None).With(word, tone, default);
+        return this;
+    }
+
     /// <summary>True when a line of this kind is written. Ask before you collect something expensive for it.</summary>
     public bool Shows(LogKind kind) => kind >= _settings.Least;
 
@@ -74,7 +89,7 @@ public sealed class UiLog
     public UiLog With(string name, object? value) => new(_settings, _category, [.. _values, (name, value)]);
 
     /// <summary>A log with the same name and values, but with a look and a level of its own.</summary>
-    public UiLog Copy() => new(new Settings { Style = _settings.Style, Least = _settings.Least, View = _settings.View }, _category, _values);
+    public UiLog Copy() => new(new Settings { Style = _settings.Style, Least = _settings.Least, View = _settings.View, Highlight = _settings.Highlight }, _category, _values);
 
     /// <summary>
     /// Sends the lines into a <see cref="LogView"/> until the result is disposed, for example while a live screen
@@ -138,7 +153,7 @@ public sealed class UiLog
         UiOutput output = UI.Output;
         LogView? view = _settings.View;
         DateTimeOffset time = (view?.Clock ?? output.Clock).GetLocalNow();
-        var entry = new LogEntry(time, kind, _category, text, [.. _values, .. values], error);
+        var entry = new LogEntry(time, kind, _category, text.Highlight(_settings.Highlight), [.. _values, .. values], error);
         if (view is not null)
         {
             view.Add(entry);
@@ -148,7 +163,7 @@ public sealed class UiLog
         int category = CharacterWidth.Width(_category);
         if (category > _settings.Widest) _settings.Widest = category;
         bool wide = !output.IsInteractive; // a file has no width, so an entry stays in one row
-        output.Print(new LogLines(_settings.Style, entry, _settings.Widest, wide), wide);
+        output.Print(new LogLines(UI.Plain && _settings.Style.Shape != LogShape.Fields ? LogStyles.Columns : _settings.Style, entry, _settings.Widest, wide), wide);
     }
 
     private sealed class LogLines(LogStyle style, LogEntry entry, int categoryWidth, bool wide) : UiBlock<LogLines>

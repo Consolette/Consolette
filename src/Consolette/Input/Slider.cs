@@ -98,7 +98,7 @@ public sealed class RangeSlider<T> : SliderPrompt<RangeSlider<T>, T, (T From, T 
 }
 
 /// <summary>The base of the questions with a line and one or two knobs.</summary>
-public abstract class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult>
+public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult>
     where TSelf : SliderPrompt<TSelf, T, TResult>
     where T : struct, INumber<T>
 {

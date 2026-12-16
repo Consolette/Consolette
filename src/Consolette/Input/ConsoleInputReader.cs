@@ -25,6 +25,8 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
     {
         if (_stdin is null)
         {
+            if (TypedAhead.TryTake(out key)) return true;
+
             // Look for a key every 16 ms
             while (!Console.KeyAvailable)
             {
@@ -64,5 +66,5 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
     private static bool IsEnd(ConsoleKeyInfo key) => key is { Key: ConsoleKey.None, Modifiers: 0, KeyChar: '\0' or '\x04' };
 
     /// <summary>True when a key is waiting to be read (non-blocking).</summary>
-    public bool PeekKey() => _stdin is null ? Console.KeyAvailable : _stdin.Peek() >= 0;
+    public bool PeekKey() => _stdin is null ? TypedAhead.Any || Console.KeyAvailable : _stdin.Peek() >= 0;
 }

@@ -44,10 +44,10 @@ public abstract partial class UiComponent
     public string ToText(int width = 80) => ScreenText.Plain(PlainText.Draw(true, () => Draw(width)));
 
     /// <summary>The component as text with color codes for a terminal.</summary>
-    public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(Draw(width), colors);
+    public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(PictureSheet.Without(() => Draw(width)), colors);
 
     /// <summary>The component as HTML: a <c>pre</c> element with the colors of the current theme.</summary>
-    public string ToHtml(int width = 80) => ScreenText.Html(Draw(width), ThemeManager.Current);
+    public string ToHtml(int width = 80) => ScreenText.Html(PictureSheet.Without(() => Draw(width)), ThemeManager.Current);
 
     /// <summary>Puts a frame around the component.</summary>
     public Pane InPane(string title = "", PaneStyle? style = null)

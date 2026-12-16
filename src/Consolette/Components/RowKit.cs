@@ -64,7 +64,7 @@ internal static class RowKit
     }
 
     /// <summary>The row with ASCII characters instead of lines and signs.</summary>
-    public static Row ToAscii(Row row) => [.. row.Select(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style))];
+    public static Row ToAscii(Row row) => UI.Plain ? PlainRows.Of(row) : [.. row.Select(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style))];
 
     public static string Space(int count) => count > 0 ? new string(' ', count) : string.Empty;
 
@@ -203,7 +203,7 @@ internal static class RowKit
         null => "–",
         IFormattable number when format is not null => number.ToString(format, CultureInfo.InvariantCulture),
         _ when UI.Values.Of(value)?.Text(value) is { } own => own,
-        bool yes => yes ? "✓" : "✗",
+        bool yes => UI.Plain ? Text(yes) : yes ? "✓" : "✗",
         double or float => ((IFormattable)value).ToString("0.0", CultureInfo.InvariantCulture),
         decimal exact => exact.ToString("0.##", CultureInfo.InvariantCulture),
         DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),

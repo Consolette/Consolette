@@ -1,7 +1,7 @@
 namespace Consolette;
 
 /// <summary>The base of the questions for files and folders.</summary>
-public abstract class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : FilePrompt<TSelf, TResult>
+public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : FilePrompt<TSelf, TResult>
 {
     private SelectStyle? _style;
     private (string Path, UiComponent? Shown)? _preview;

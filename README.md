@@ -571,7 +571,28 @@ Release notes
 Version 2.0 is out.
 ```
 
-There are 33 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program.
+There are 34 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program. Without a word from you the library asks the terminal for its background and takes Aurora in a dark window or Daybreak in a light one. `UiThemes.Mocha.Auto()` does the same with another pair.
+
+### What the terminal can do
+
+```csharp
+UI.Highlight("GET https://shop.example.com/cart took 23.5 ms from 10.0.0.7");  // numbers, addresses, paths and dates get a color
+UI.Copy("7F3A-22-KLM");                                                        // into the clipboard, also through SSH
+UI.Notify("1,204 files are safe", title: "Backup");                            // a message on the desktop
+UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
+```
+
+A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
+
+The user decides with variables, for every program:
+
+| Variable | What it does |
+|---|---|
+| `NO_COLOR=1`, `FORCE_COLOR=1`, `2` or `3` | no colors, or 16, 256 or all colors, also in a pipe |
+| `CONSOLETTE_PLAIN=1` | for screen readers: words instead of signs, lists instead of charts, no movement, questions line by line. `UI.Plain = true` does it in the code |
+| `CONSOLETTE_BACKGROUND=light` or `dark` | the background, when the terminal does not say it |
+| `CONSOLETTE_PICTURES=blocks`, `kitty` or `sixel` | how pictures are drawn |
+| `CONSOLETTE_ASK=0` | never asks the terminal. A number is the longest time to wait in milliseconds, normally 100 |
 
 ## See everything
 

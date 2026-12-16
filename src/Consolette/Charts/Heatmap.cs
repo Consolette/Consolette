@@ -9,7 +9,7 @@ namespace Consolette;
 /// Heatmap.Year(2026, date => commits.Count(c => c.Date == date)).Print();
 /// </code>
 /// </summary>
-public sealed class Heatmap : UiBlock<Heatmap>
+public sealed partial class Heatmap : UiBlock<Heatmap>
 {
     private readonly double[,] _values;
     private readonly DateOnly? _firstDay;

@@ -179,6 +179,12 @@ public sealed class Confirm : Prompt<Confirm, bool>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
+        if (UI.Plain)
+        {
+            Row choice = RowKit.Of(HasDefault ? $"({_yes} or {_no}, Enter is {(_value ? _yes : _no)})" : $"({_yes} or {_no})", theme.MutedStyle);
+            return With(theme, field: _ => choice, fieldRoom: choice.Columns(), gap: " ");
+        }
+
         ConfirmShape shape = Shape.Shape;
         if (shape == ConfirmShape.Rows && !InForm) return With(theme, body: (_, _) => [Line(true, theme, active), Line(false, theme, active)], keys: Keys(theme, "↑↓"));
         Row answers = shape switch

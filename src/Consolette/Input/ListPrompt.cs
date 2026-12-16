@@ -7,7 +7,7 @@ namespace Consolette;
 /// The base of the questions with a list: items of any type, groups in groups, a second quiet text, items that cannot
 /// be chosen, type to filter, shortcuts, and a page that follows the height of the window.
 /// </summary>
-public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> where TSelf : ListPrompt<TSelf, T, TResult>
+public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> where TSelf : ListPrompt<TSelf, T, TResult>
 {
     private const int RowsOfAPicture = 10;
 
@@ -338,7 +338,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
     private protected override bool IsAscii => ListLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Hint => UI.Plain ? base.Hint : string.Empty;
 
     /// <summary>The items of the filtered list, without the names of groups.</summary>
     private List<Node> Open()
@@ -607,11 +607,23 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
             string start = Fuzzy.Fold(text);
             List<Node> some = items.FindAll(node => node.Folded.StartsWith(start, StringComparison.Ordinal));
             if (some.Count == 1) found = some[0];
+            else if (HasKeys && text.Length == 1 && items.Find(node => char.ToUpperInvariant(node.Key) == char.ToUpperInvariant(text[0])) is { } own) found = own;
             else if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= items.Count) found = items[number - 1];
         }
 
         if (found is null)
         {
+            if (UI.Plain && text.Length > 0 && Rendering.TerminalDetection.IsInputInteractive())
+            {
+                // Somebody types and sees the answer, so the list gets shorter and the question comes again.
+                _filter.Set(text);
+                FilterChanged();
+                if (_view.Exists(node => !node.IsGroup)) return $"\"{text}\" is not one of the names. These are similar.";
+                _filter.Set(string.Empty);
+                FilterChanged();
+                return $"Nothing matches \"{text}\".";
+            }
+
             string names = string.Join(", ", items.Take(8).Select(node => node.Plain));
             return $"Please use one of these: {names}{(items.Count > 8 ? ", …" : string.Empty)}.";
         }
@@ -682,6 +694,7 @@ public abstract class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TResult> whe
 
     private List<Row> Body(UiTheme theme, bool active, int room, int left)
     {
+        if (UI.Plain) return PlainList(theme, room);
         if (_preview is null || _at is null || _at.IsGroup) return List(theme, active, room, left);
         int page = Math.Min(left, _pageSize ?? RowsOfAPicture);
         UiComponent? preview = _preview(_at.Value);

@@ -12,7 +12,7 @@ public sealed class Grid : UiBlock<Grid>
 
     private readonly List<UiComponent[]> _rows = [];
     private GridColumn[] _columns = [];
-    private GridStyle _style = GridStyles.Plain;
+    private GridStyle _style { get => UI.Plain ? GridStyles.Plain : field; set; } = GridStyles.Plain;
     private int? _gap, _rowGap;
 
     /// <summary>Adds a row. A text, a table, a chart or another grid: every cell takes any component.</summary>

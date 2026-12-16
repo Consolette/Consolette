@@ -5,7 +5,7 @@ namespace Consolette;
 /// turns it off and the right arrow on. The short way is <c>UI.Toggle("Dark mode")</c>. For a question that needs a clear
 /// yes or no there is <see cref="Confirm"/>, and for many switches there is <see cref="Toggles"/>.
 /// </summary>
-public sealed class Toggle : Prompt<Toggle, bool>
+public sealed partial class Toggle : Prompt<Toggle, bool>
 {
     private ToggleStyle? _look;
     private string _on = "on", _off = "off";

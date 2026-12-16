@@ -195,6 +195,7 @@ internal static class PromptLook
 
     private static Row End(string mark, UiStyle color, Row question, Row answer, PromptStyle look, UiTheme theme)
     {
+        if (UI.Plain) return PlainLooks.Pair(question, answer);
         Row row = mark.Length == 0 ? [] : RowKit.Of(mark + " ", color);
         return question.Count == 0 ? row.Put(answer) : row.Put(question.OnStyle(theme.TextStyle)).Put(look.Gap, theme.MutedStyle).Put(answer);
     }
@@ -219,11 +220,11 @@ internal static class PromptLook
     private static void PutBeside(List<Row> rows, Func<int, Row> field, PromptParts parts, PromptStyle look, int indent, int room)
     {
         if (look.Tag) indent = 1;
-        string gap = parts.Gap ?? look.Gap;
+        string gap = parts.Gap ?? (UI.Plain && PlainLooks.IsAsked(parts.Question) ? " " : look.Gap);
         int left = room - rows[^1].Columns() - gap.Length;
         // The room for typing belongs to the width of the question, so a pane around it does not become too narrow.
         if (left >= parts.FieldRoom) rows[^1].Put(gap, default).Put(field(left)).Pad(room - left + parts.FieldRoom);
-        else rows.AddRange(Indented([field(Math.Max(1, room - indent))], indent));
+        else if (field(Math.Max(1, room - indent)) is var below && (!UI.Plain || below.Any(part => !string.IsNullOrWhiteSpace(part.Text)))) rows.AddRange(Indented([below], indent));
     }
 
     private static List<Row> Below(Func<int, Row> field, PromptStyle look, int room, UiStyle main, UiTheme theme)
@@ -254,6 +255,7 @@ internal static class PromptLook
     /// <summary>What is wrong, with a sign, so that it can be seen without colors too.</summary>
     private static List<Row> Problem(string text, PromptStyle look, int room, UiTheme theme)
     {
+        if (UI.Plain) return RowKit.Wrap("error: " + text, theme.ErrorStyle, room);
         int indent = room < 8 ? 0 : CharacterWidth.Width(look.CancelMark) + 1;
         List<Row> rows = Indented(RowKit.Wrap(text, theme.ErrorStyle, Math.Max(1, room - indent)), indent);
         if (indent > 0) rows[0][0] = new TextSegment(look.CancelMark + " ", theme.ErrorStyle.Bold());

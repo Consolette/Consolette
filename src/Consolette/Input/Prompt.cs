@@ -233,7 +233,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Set by a key that answers at once, for example y.</summary>
     private protected bool AnswersNow { get; set; }
 
-    private protected PromptStyle Look => _look ?? GuideOutput.Look(OwnLook);
+    private protected PromptStyle Look => UI.Plain ? PlainLooks.Prompt : _look ?? GuideOutput.Look(OwnLook);
 
     /// <summary>The look when the program did not choose one for this question.</summary>
     private protected virtual PromptStyle OwnLook => UI.Prompts.Style;
@@ -307,6 +307,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     private protected virtual IReadOnlyList<IQuestion> Questions => [];
 
+    private protected virtual bool IsSecret => false;
+
     private protected virtual Task<string?>? CheckSlowly(TResult answer, CancellationToken cancellationToken) => _slowCheck?.Invoke(answer, cancellationToken);
 
     /// <summary>A form gives the message of a slow check to the field it is about.</summary>
@@ -318,6 +320,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected virtual void Finished(TResult answer)
     {
     }
+
+    /// <summary>How to answer with a line of text, for <see cref="UI.Plain"/>.</summary>
+    private protected virtual string HowTo => string.Empty;
+
+    /// <summary>True for a question that shows its value as a drawing, such as stars or a line with a knob. <see cref="UI.Plain"/> leaves it out.</summary>
+    private protected virtual bool IsDrawn => false;
 
     /// <summary>Set for a question that lies on the picture of a full screen.</summary>
     private protected virtual (OverlayStyle Look, Spot Spot, bool Wide)? OnTop => null;
@@ -338,18 +346,20 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null, int openRows = 6)
     {
         Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
-        if (question.Count > 0 && Hint is { Length: > 0 } hint) question.Put($" ({hint})", theme.MutedStyle);
+        bool words = UI.Plain && IsDrawn;
+        string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Hint;
+        if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
         if (question.Count > 0 && _seconds >= 0) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
         return new PromptParts
         {
             Question = question,
-            Field = field,
+            Field = words ? null : field,
             IsTyped = typed,
             FieldRoom = fieldRoom,
             Gap = gap,
-            Body = body,
+            Body = words ? null : body,
             OpenRows = openRows,
-            Keys = KeysShown ? keys : null,
+            Keys = UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle) : KeysShown && !UI.Plain ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
             Problem = _problem,
             Refused = _refused,
@@ -368,6 +378,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         {
             PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
             PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
+            _ when UI.Plain => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
             _ => Paint(theme, _focused ?? true, width, _limit),
         };
     }
@@ -420,6 +431,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     TimeSpan? IQuestion.Patience => _patience;
 
     IReadOnlyList<IQuestion> IQuestion.Parts => Questions;
+
+    bool IQuestion.IsSecret => IsSecret;
 
     object? IQuestion.Answer => _answer;
 
@@ -533,7 +546,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     string? IQuestion.TakeLine(string line)
     {
-        if (ReadLine(line) is { } problem) return problem;
+        if (ReadLine(line) is { } problem)
+        {
+            Refuse(problem); // the next picture of the question says why
+            return problem;
+        }
+
         return ((IQuestion)this).Accept(finish: true) ? null : _problem;
     }
 

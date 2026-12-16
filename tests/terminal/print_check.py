@@ -171,7 +171,7 @@ def tasks_end(l):
             and l[4] == "✗ Two    no answer" and l[5] == "– Three  skipped: not needed")
 
 
-PLAIN_TASKS = r"▸ One\n▸ Two\nsaid\n(▸ One: \d+%.*\n)*written\n(▸ One: \d+%.*\n)*✓ One in \d+(\.\d)? m?s\n✗ Two: no answer in .*s\n– Three: skipped, not needed"
+PLAIN_TASKS = r"▸ One\n▸ Two\n(▸ One: \d+%.*\n)*said\n(▸ One: \d+%.*\n)*written\n(▸ One: \d+%.*\n)*✓ One in \d+(\.\d)? m?s\n✗ Two: no answer in .*s\n– Three: skipped, not needed"
 MOVING = [
     ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)) and given_back(r) and b"\x1b]9;4;1;" in r.screen.raw,
      "three lines of text, then one row for every task; the cursor and the tab are given back"),

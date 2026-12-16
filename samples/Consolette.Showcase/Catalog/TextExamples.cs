@@ -21,6 +21,8 @@ public static class TextExamples
                 """),
         Example.Of("Text", "Several colors in one line", "UI.Line puts parts together. The colors come from the theme.",
             () => UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms")),
+        Example.Of("Text", "Colors by themselves", "Highlight finds numbers, dates, addresses, paths and texts in quotes. More on the page Terminal.",
+            () => UI.Line("Backup \"photos\" from 2026-03-14 is in /mnt/safe: 1,204 files, 4.2 GB").Highlight()),
         Example.Of("Text", "Long text", "Long text breaks between words, at the width of the window. Nothing to set.",
             () => UI.Line("The nightly backup copied ").Bold("1,204 files").Text(" to the second location. ")
                 .Warning("3 files were open").Text(" and will be copied again at 04:00.")),

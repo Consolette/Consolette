@@ -1,0 +1,85 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+// What the library notices about the terminal, and what the terminal can do for the program.
+public static partial class UI
+{
+    /// <summary>
+    /// Everything without frames, signs and movement, for screen readers and very simple terminals: words instead of signs,
+    /// a list instead of a drawing, one line for every change, and questions that are answered with a line of text.
+    /// It is on when the variable CONSOLETTE_PLAIN or ACCESSIBLE is set, so a user can choose it for every program.
+    /// </summary>
+    public static bool Plain { get; set; } = TerminalDetection.IsOn(TerminalDetection.Env("CONSOLETTE_PLAIN") ?? TerminalDetection.Env("ACCESSIBLE"));
+
+    /// <summary>
+    /// What the terminal can do: colors, a light or a dark background, pictures, links and more. <c>UI.Terminal.Print()</c>
+    /// shows it.
+    /// </summary>
+    public static TerminalInfo Terminal => TerminalInfo.Here();
+
+    /// <summary>
+    /// How pictures are drawn. Normally the library asks the terminal once and uses real pixels where it can.
+    /// <see cref="PictureMode.Blocks"/> switches that off. The variable CONSOLETTE_PICTURES does the same from outside.
+    /// </summary>
+    public static PictureMode Pictures
+    {
+        get => _pictures;
+        set
+        {
+            _pictures = value;
+            PictureSheet.Forget();
+        }
+    }
+
+    private static PictureMode _pictures;
+
+    /// <summary>
+    /// Writes a line with its values in color, for example every line of a log that comes through a pipe:
+    /// <c>while (Console.ReadLine() is { } line) UI.Highlight(line);</c>. The text itself stays as it is, and a line that already
+    /// has colors keeps them.
+    /// </summary>
+    public static void Highlight(string text)
+    {
+        text ??= string.Empty;
+        Output.Print(text.Contains('\e') ? new AnsiText(text) : new StyledLine(text).Highlight(), wide: true);
+    }
+
+    /// <summary>
+    /// Puts a text into the clipboard of the user, also through SSH. The terminal does it, so this can fail without a word:
+    /// some terminals ask the user first, some have it switched off, and tmux needs <c>set -g set-clipboard on</c>. Returns
+    /// false when it is known that it does not work, for example in a pipe. So show the text too.
+    /// </summary>
+    public static bool Copy(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        const int Most = 100_000; // many terminals ignore longer codes
+        if (Person() is not { } output || (output is not MemoryOutput && !TerminalDetection.CanCopy())) return false;
+        string code = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+        if (code.Length > Most) return false;
+        output.WriteCodes($"\e]52;c;{code}\e\\");
+        return true;
+    }
+
+    /// <summary>
+    /// Shows a message on the desktop, for work that takes so long that the user looks at another window:
+    /// <c>UI.Notify("The backup is done")</c>. Only known terminals get it: kitty, Ghostty, WezTerm, iTerm2, foot, Warp and
+    /// urxvt. Everywhere else nothing happens and the result is false.
+    /// </summary>
+    public static bool Notify(string text, string title = "")
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        MessageCode code = TerminalDetection.Messages();
+        if (Person() is not { } output || code == MessageCode.None) return false;
+        static string Clean(string part) => string.Concat(part.Select(c => char.IsControl(c) ? ' ' : c)).Trim();
+        title = Clean(string.IsNullOrWhiteSpace(title) ? AppDomain.CurrentDomain.FriendlyName : title).Replace(';', ',');
+        text = Clean(text);
+        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{title}: {text}\a" : $"\e]777;notify;{title};{text}\e\\");
+        return true;
+    }
+
+    /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>
+    private static UiOutput? Person() =>
+        Output.IsInteractive ? Output : Output is MemoryOutput or UiRecorder ? null
+        : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : null;
+}

@@ -21,6 +21,7 @@ public static partial class UI
     public static bool FullScreen(Action<UiScreen> work)
     {
         ArgumentNullException.ThrowIfNull(work);
+        _ = Theme; // it asks the terminal for its background, and later the keys belong to the screen
         UiOutput? before = Redirected.Value;
         using var screen = new UiScreen(GuideOutput.Without(Output)); // the line of a guide ends where a whole window begins
         Redirected.Value = screen.Writer;
@@ -70,7 +71,7 @@ public static partial class UI
 public sealed partial class UiScreen : IDisposable
 {
     private readonly UiOutput _output;
-    private readonly bool _interactive;
+    private readonly bool _interactive, _plain;
     private readonly TerminalSession.Scope? _session;
     private readonly List<PosixSignalRegistration> _signals = [];
     private readonly FrameDiff _diff = new();
@@ -86,6 +87,7 @@ public sealed partial class UiScreen : IDisposable
     {
         (_output, _reader, Writer) = (output, reader, new Output(output, this));
         _interactive = output.IsInteractive;
+        _plain = _interactive && UI.Plain;
         if (!_interactive) return;
 
         _outer = (output as Output)?.Screen;
@@ -154,7 +156,7 @@ public sealed partial class UiScreen : IDisposable
         ArgumentNullException.ThrowIfNull(draw);
         ThrowIfStopped();
         _draw = draw;
-        if (_interactive) Draw();
+        if (_interactive && (!_plain || _spoken is null || _pressed)) Draw();
     }
 
     /// <summary>Shows the rows that the function returns for a height.</summary>
@@ -176,9 +178,11 @@ public sealed partial class UiScreen : IDisposable
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
         _reader ??= UI.TestKeys ?? (IInputReader)Keyboard();
+        if (_plain && timeout is null && _draw is not null) Draw(); // nothing changes any more until a key comes
         if (_reader is IKeySource console && !WaitFor(console, timeout)) return null;
-        if (_draw is not null && IsOutdated) Draw(); // keys of a test do not wait
-        if (_reader.TryReadKey(out ConsoleKeyInfo key, Stopped)) return key;
+        if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
+        _pressed = _reader.TryReadKey(out ConsoleKeyInfo key, Stopped);
+        if (_pressed) return key;
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");
@@ -202,7 +206,7 @@ public sealed partial class UiScreen : IDisposable
         {
             ThrowIfStopped();
             if (keys?.PeekKey() == true) return true;
-            if (_draw is not null && IsOutdated) Draw();
+            if (_draw is not null && !_plain && IsOutdated) Draw();
             _output.Stage?.PromptWaits();
             double left = timeout is { } time ? time.TotalMilliseconds - (Environment.TickCount64 - start) : 16;
             if (left <= 0) return false;
@@ -221,8 +225,29 @@ public sealed partial class UiScreen : IDisposable
         throw new OperationCanceledException("The screen is closed.");
     }
 
+    // In plain mode a picture is normal text: it comes at the start and after a key, when it is another one than before.
+    private string? _spoken;
+    private bool _pressed;
+
+    private void Speak()
+    {
+        UiComponent picture = _draw!();
+        string text = picture.ToText(Width);
+        _pressed = false;
+        if (text == _spoken) return;
+        if (_spoken is not null) _output.WriteLine();
+        _spoken = text;
+        _output.Print(picture);
+    }
+
     private void Draw()
     {
+        if (_plain)
+        {
+            Speak();
+            return;
+        }
+
         var frame = ScreenBuffer.Create(Width, Height);
         int used = 0;
         if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, Fill(_draw(), frame.Width, frame.Height), frame.Height), frame.Height);
@@ -273,7 +298,7 @@ public sealed partial class UiScreen : IDisposable
             if (_open) return;
             (_open, _dirty) = (true, true);
             _opened++;
-            if (!IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l"));
+            if (!_plain && !IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l"));
         }
     }
 
@@ -283,7 +308,7 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
-            Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[0m\x1b[?1049l\x1b[?25h"));
+            if (!_plain) Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
 
@@ -316,7 +341,9 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>A pipe or a file gets the last picture as normal output.</summary>
     internal void PrintLast()
     {
-        if (!_interactive && _draw is not null) UI.Print(_draw());
+        if (_draw is null) return;
+        if (_plain) Speak();
+        else if (!_interactive) UI.Print(_draw());
     }
 
     /// <summary>Rows for the whole window.</summary>

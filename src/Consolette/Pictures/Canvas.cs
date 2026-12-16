@@ -5,14 +5,15 @@ namespace Consolette;
 /// <summary>
 /// A drawing of pixels, lines and shapes: <c>new Canvas(40, 20).Line(0, 0, 39, 19).Circle(20, 10, 6, "orange")</c>.
 /// A pixel is a square; x goes to the right and y goes down, both from 0. The canvas keeps the shapes and not only their
-/// pixels, so lines stay thin in a narrow window and get finer in a finer look.
+/// pixels, so lines stay thin in a narrow window and get finer in a finer look. A terminal that can draw real pixels gets
+/// smooth lines and circles, all others get blocks of the same size. <see cref="Style"/> always uses characters.
 /// </summary>
-public sealed class Canvas : UiBlock<Canvas>
+public sealed partial class Canvas : UiBlock<Canvas>
 {
     private readonly int _width, _height;
     private readonly List<Action<Raster>> _shapes = [];
     private readonly List<(int X, int Y, StyledLine Text)> _texts = [];
-    private PixelStyle _style = PixelStyles.HalfBlocks;
+    private PixelStyle? _style;
     private bool _expand;
     private int _rows;
 
@@ -125,35 +126,58 @@ public sealed class Canvas : UiBlock<Canvas>
         return this;
     }
 
-    private protected override bool IsAscii => _style.Ascii;
+    private protected override bool IsAscii => _style?.Ascii == true;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
-        PixelStyle style = theme.Glyphs == ThemeGlyphs.Ascii ? PixelStyles.Ascii : _style;
+        PixelStyle style = theme.Glyphs == ThemeGlyphs.Ascii ? PixelStyles.Ascii : _style ?? PixelStyles.HalfBlocks;
         int rows = height > 0 && _rows > 0 ? Math.Min(height, _rows) : Math.Max(height, _rows);
         (int columns, rows, double across, double down) = PixelMap.Fit(_width, _height, width, rows, _expand, style);
         var map = new PixelMap((int)Math.Ceiling(Math.Round(_width * across, 6)), (int)Math.Ceiling(Math.Round(_height * down, 6)));
         var raster = new Raster(map, _width, _height, across, down, theme);
         foreach (Action<Raster> shape in _shapes) shape(raster);
         ScreenBuffer buffer = map.Draw(style, theme, columns);
-        foreach ((int x, int y, StyledLine text) in _texts) Write(buffer, (int)(x * across * style.Columns / style.Group.Across), (int)(y * down / style.Group.Down), text, theme);
+        void WriteTexts(ScreenBuffer to)
+        {
+            foreach ((int x, int y, StyledLine text) in _texts) Write(to, buffer, (int)(x * across * style.Columns / style.Group.Across), (int)(y * down / style.Group.Down), text, theme);
+        }
+
+        if (_style is null && style.Shape == PixelShape.Half && PictureSheet.Place(columns, rows, (w, h) => RealPixels(w, h, columns, rows, across, theme), WriteTexts) is { } sharp) return sharp;
+        WriteTexts(buffer);
         List<Row> all = RowKit.FromBuffer(buffer);
         // An empty canvas keeps its size, so what stands beside it does not jump.
         if (all.Count > 0 && all[^1].Columns() < columns) all[^1].Pad(columns);
         return all;
     }
 
-    /// <summary>Writes a text over the pixels. Where all pixels behind a letter have one color, it stays behind it.</summary>
-    private static void Write(ScreenBuffer buffer, int column, int row, StyledLine text, UiTheme theme)
+    /// <summary>
+    /// The canvas for its place of <paramref name="width"/> × <paramref name="height"/> real pixels. It is drawn twice as
+    /// large and made smaller, so that lines and circles have smooth edges.
+    /// </summary>
+    private byte[] RealPixels(int width, int height, int columns, int rows, double scale, UiTheme theme)
+    {
+        const int Fine = 2;
+        double size = scale * Math.Min((double)width / columns, height / (2.0 * rows)) * Fine;
+        var map = new PixelMap((int)Math.Ceiling(Math.Round(_width * size, 6)), (int)Math.Ceiling(Math.Round(_height * size, 6)));
+        // A line is not as thick as a pixel of the canvas, but it must be easy to see.
+        var raster = new Raster(map, _width, _height, size, size, theme, pen: Math.Max(3, (int)Math.Round(size * 0.35)));
+        foreach (Action<Raster> shape in _shapes) shape(raster);
+        return map.Pixels(width, height, Fine);
+    }
+
+    /// <summary>
+    /// Writes a text over the pixels. Where all pixels in <paramref name="below"/> behind a letter have one color, it stays behind it.
+    /// </summary>
+    private static void Write(ScreenBuffer buffer, ScreenBuffer below, int column, int row, StyledLine text, UiTheme theme)
     {
         foreach (TextSegment part in text.Row(theme, theme.TextStyle))
         {
             for (int i = 0; i < part.Text.Length;)
             {
                 int length = CharacterWidth.NextCluster(part.Text.AsSpan(i), out int wide);
-                Cell behind = buffer.ReadCell(column, row);
+                Cell behind = below.ReadCell(column, row);
                 UiStyle style = behind.Rune.Value == '█' && part.Style.Background.Kind == ColorKind.None ? part.Style.On(behind.Style.Foreground) : part.Style;
                 if (column >= 0 && column + wide <= buffer.Width) buffer.WriteText(column, row, part.Text.Substring(i, length), style);
                 column += wide;
@@ -163,15 +187,17 @@ public sealed class Canvas : UiBlock<Canvas>
     }
 
     /// <summary>Turns shapes into the pixels of a map, which can be smaller or finer than the canvas.</summary>
-    private sealed class Raster(PixelMap map, int width, int height, double across, double down, UiTheme theme)
+    private sealed class Raster(PixelMap map, int width, int height, double across, double down, UiTheme theme, int pen = 1)
     {
         // The first and the last pixel of the canvas are the first and the last pixel of the map.
-        private readonly double _stretchX = width > 1 ? (map.Width - 1.0) / (width - 1) : 1;
-        private readonly double _stretchY = height > 1 ? (map.Height - 1.0) / (height - 1) : 1;
+        // A thick pen draws through the middle of the pixels instead, so that nothing of it is outside.
+        private readonly double _stretchX = pen > 1 ? across : width > 1 ? (map.Width - 1.0) / (width - 1) : 1;
+        private readonly double _stretchY = pen > 1 ? down : height > 1 ? (map.Height - 1.0) / (height - 1) : 1;
+        private readonly double _middle = pen > 1 ? 0.5 : 0;
 
-        private int X(double x) => (int)Math.Round(x * _stretchX, MidpointRounding.AwayFromZero);
+        private int X(double x) => (int)Math.Round((x + _middle) * _stretchX, MidpointRounding.AwayFromZero);
 
-        private int Y(double y) => (int)Math.Round(y * _stretchY, MidpointRounding.AwayFromZero);
+        private int Y(double y) => (int)Math.Round((y + _middle) * _stretchY, MidpointRounding.AwayFromZero);
 
         // The rectangle around the shape, in pixels of the map: a gradient flows from its upper left to its lower right corner.
         private double _start, _way = 1;
@@ -182,6 +208,25 @@ public sealed class Canvas : UiBlock<Canvas>
 
         private void Put(int x, int y, Ink? ink) =>
             map[x, y] = ink is { } color ? color.At(Math.Clamp((x + y - _start) / _way, 0, 1), theme) : UiColor.None;
+
+        /// <summary>A point of a line: one pixel, or a round dot from a thick pen.</summary>
+        private void Dot(int x, int y, Ink ink)
+        {
+            if (pen < 2)
+            {
+                Put(x, y, ink);
+                return;
+            }
+
+            for (int dy = 0; dy < pen; dy++)
+            {
+                for (int dx = 0; dx < pen; dx++)
+                {
+                    double fromX = dx - (pen - 1) / 2.0, fromY = dy - (pen - 1) / 2.0;
+                    if (fromX * fromX + fromY * fromY <= pen * pen / 4.0) Put(x + dx - pen / 2, y + dy - pen / 2, ink);
+                }
+            }
+        }
 
         public void Area(int x, int y, int wide, int high, Ink? ink)
         {
@@ -203,7 +248,7 @@ public sealed class Canvas : UiBlock<Canvas>
             for (int i = 0; i <= steps; i++)
             {
                 double way = steps == 0 ? 0 : (double)i / steps;
-                Put((int)Math.Round(x + (endX - x) * way, MidpointRounding.AwayFromZero), (int)Math.Round(y + (endY - y) * way, MidpointRounding.AwayFromZero), ink);
+                Dot((int)Math.Round(x + (endX - x) * way, MidpointRounding.AwayFromZero), (int)Math.Round(y + (endY - y) * way, MidpointRounding.AwayFromZero), ink);
             }
         }
 
@@ -233,10 +278,10 @@ public sealed class Canvas : UiBlock<Canvas>
         private void Four(int cx, int cy, double dx, double dy, Ink ink)
         {
             int x = (int)Math.Round(dx, MidpointRounding.AwayFromZero), y = (int)Math.Round(dy, MidpointRounding.AwayFromZero);
-            Put(cx + x, cy + y, ink);
-            Put(cx - x, cy + y, ink);
-            Put(cx + x, cy - y, ink);
-            Put(cx - x, cy - y, ink);
+            Dot(cx + x, cy + y, ink);
+            Dot(cx - x, cy + y, ink);
+            Dot(cx + x, cy - y, ink);
+            Dot(cx - x, cy - y, ink);
         }
 
         public void Curve(Func<double, double> curve, Ink ink)
@@ -245,7 +290,7 @@ public sealed class Canvas : UiBlock<Canvas>
             double before = double.NaN;
             for (int px = 0; px < map.Width; px++)
             {
-                double y = curve(px / _stretchX) * _stretchY;
+                double y = (curve(px / _stretchX - _middle) + _middle) * _stretchY;
                 if (!double.IsFinite(y) || Math.Abs(y) > 100_000)
                 {
                     before = double.NaN;
@@ -253,16 +298,30 @@ public sealed class Canvas : UiBlock<Canvas>
                 }
 
                 int row = (int)Math.Round(y), last = double.IsNaN(before) ? row : (int)Math.Round(before);
-                Put(px, row, ink);
+                Dot(px, row, ink);
                 // A steep curve has a gap between two columns. Half of it belongs to each of them.
                 int step = Math.Sign(row - last);
-                for (int py = last + step; step != 0 && py != row; py += step) Put(Math.Abs(py - last) <= Math.Abs(row - py) ? px - 1 : px, py, ink);
+                for (int py = last + step; step != 0 && py != row; py += step) Dot(Math.Abs(py - last) <= Math.Abs(row - py) ? px - 1 : px, py, ink);
                 before = y;
             }
         }
 
         public void Paint(Func<int, int, UiColor> color)
         {
+            if (pen > 1)
+            {
+                // Every pixel of the canvas is asked once, however large the picture is.
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        if (color(x, y) is { Kind: not ColorKind.None } pixel) Area(x, y, 1, 1, pixel);
+                    }
+                }
+
+                return;
+            }
+
             for (int py = 0; py < map.Height; py++)
             {
                 for (int px = 0; px < map.Width; px++)

@@ -27,11 +27,23 @@ public static class UiThemes
         Gradient = new Gradient(UiColor.Ansi16(12)),
     };
 
-    /// <summary>The default: violet and mint like northern lights, on deep blue.</summary>
+    /// <summary>
+    /// The default. It asks the terminal for its background and is <see cref="Aurora"/> in a dark one and
+    /// <see cref="Daybreak"/> in a light one. Other themes do the same with <see cref="UiTheme.Auto()"/>.
+    /// </summary>
+    public static UiTheme Auto => AutoTheme.Default;
+
+    /// <summary>The default in dark terminals: violet and mint like northern lights, on deep blue.</summary>
     public static UiTheme Aurora { get; } = Make("Aurora", light: false,
         background: "#0f1220", surface: "#1a1f33", selection: "#2b3252", border: "#465077", text: "#e3e7f5", muted: "#8f98ba",
         accent: "#9d8cff", secondary: "#5eead4", success: "#4ade80", warning: "#fbbf24", error: "#fb7185", info: "#60a5fa",
         series: ["#9d8cff", "#5eead4", "#fbbf24", "#f472b6", "#60a5fa", "#a3e635", "#fb923c"], gradient: ["#5eead4", "#60a5fa", "#a78bfa", "#f472b6"]);
+
+    /// <summary>The default in light terminals: the violet and mint of Aurora as dark ink, on a morning sky.</summary>
+    public static UiTheme Daybreak { get; } = Make("Daybreak", light: true,
+        background: "#fbfaff", surface: "#efecfb", selection: "#ddd6f7", border: "#aca4d0", text: "#231f3a", muted: "#676285",
+        accent: "#6a4df0", secondary: "#0f766e", success: "#15803d", warning: "#a15c00", error: "#c81e4a", info: "#1d62d1",
+        series: ["#6a4df0", "#0d9488", "#c27803", "#db2777", "#2563eb", "#65a30d", "#ea580c"], gradient: ["#0d9488", "#2563eb", "#7c3aed", "#db2777"]);
 
     /// <summary>Glowing orange on warm dark brown.</summary>
     public static UiTheme Ember { get; } = Make("Ember", light: false,
@@ -222,7 +234,7 @@ public static class UiThemes
     /// <summary>Every built-in theme, in a stable order for lists and docs.</summary>
     public static IReadOnlyList<UiTheme> All { get; } =
     [
-        Aurora, Classic, Ember, Lagoon, Meadow, Paper, Sakura, Mono, Phosphor, Amber, Dune, Contrast, ContrastDark, Mocha, Latte, Dracula, Nord, TokyoNight, TokyoDay, Gruvbox, GruvboxLight, RosePine, RosePineDawn, OneDark, SolarizedDark, SolarizedLight, Everforest, Kanagawa, Monokai, GitHubDark, GitHubLight, Ayu, Synthwave,
+        Aurora, Daybreak, Classic, Ember, Lagoon, Meadow, Paper, Sakura, Mono, Phosphor, Amber, Dune, Contrast, ContrastDark, Mocha, Latte, Dracula, Nord, TokyoNight, TokyoDay, Gruvbox, GruvboxLight, RosePine, RosePineDawn, OneDark, SolarizedDark, SolarizedLight, Everforest, Kanagawa, Monokai, GitHubDark, GitHubLight, Ayu, Synthwave,
     ];
 
     /// <summary>Finds a built-in theme by its name, for example from a setting. Case, spaces and "-" do not matter.</summary>
@@ -272,25 +284,55 @@ public static class UiThemes
 /// </summary>
 public static class ThemeManager
 {
-    private static UiTheme _current = UiThemes.Aurora;
+    private static State _state = new(UiThemes.Auto);
 
-    /// <summary>The theme used by all controls. Set once at startup, or anytime.</summary>
+    /// <summary>
+    /// The theme used by all controls. Set once at startup, or anytime. A theme that fits itself to the terminal, such
+    /// as <see cref="UiThemes.Auto"/>, comes back as the one that it has become.
+    /// </summary>
     public static UiTheme Current
     {
-        get => _current;
-        set => _current = value ?? throw new ArgumentNullException(nameof(value));
+        get => _state.Theme;
+        set => _state = new State(value ?? throw new ArgumentNullException(nameof(value)));
     }
 
     /// <summary>Runs <paramref name="action"/> with a different theme active.</summary>
     public static IDisposable Use(UiTheme theme)
     {
-        UiTheme previous = _current;
-        _current = theme ?? throw new ArgumentNullException(nameof(theme));
+        State previous = _state;
+        Current = theme ?? throw new ArgumentNullException(nameof(theme));
         return new Restore(previous);
     }
 
-    private sealed class Restore(UiTheme previous) : IDisposable
+    /// <summary>Chooses between light and dark again.</summary>
+    internal static void Refresh() => _state = new State(_state.Wanted);
+
+    private sealed class Restore(State previous) : IDisposable
     {
-        public void Dispose() => _current = previous;
+        public void Dispose() => _state = previous;
+    }
+
+    /// <summary>The theme that was set and the one that it is in this terminal.</summary>
+    private sealed class State(UiTheme wanted)
+    {
+        private UiTheme? _theme = wanted.IsAuto ? null : wanted;
+
+        public UiTheme Wanted => wanted;
+
+        public UiTheme Theme => UI.Plain ? _plain ??= Real.WithAsciiGlyphs() : Real;
+
+        private UiTheme? _plain;
+
+        private UiTheme Real
+        {
+            get
+            {
+                if (_theme is { } known) return known;
+                bool sure = AutoTheme.TryFind(out bool light);
+                UiTheme theme = wanted.For(light);
+                if (sure) _theme = theme;
+                return theme;
+            }
+        }
     }
 }

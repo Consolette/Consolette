@@ -117,6 +117,7 @@ public static partial class TerminalSession
 
         private static void ApplyCursor()
         {
+            if (UI.Plain) return; // a screen reader follows the cursor
             if (OperatingSystem.IsWindows())
             {
                 try

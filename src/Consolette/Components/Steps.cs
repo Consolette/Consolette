@@ -4,7 +4,7 @@ namespace Consolette;
 /// The steps of a longer way and where you are: <c>new Steps("Order", "Payment", "Delivery").Current(1)</c>. The steps
 /// stand beside each other, in a narrow window below each other.
 /// </summary>
-public sealed class Steps : UiBlock<Steps>
+public sealed partial class Steps : UiBlock<Steps>
 {
     private enum State
     {

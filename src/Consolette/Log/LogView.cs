@@ -11,9 +11,10 @@ public sealed class LogView(int rows = 8, TimeProvider? clock = null) : UiBlock<
     private readonly int _rows = Math.Max(1, rows);
     private readonly Queue<LogEntry> _entries = [];
     private readonly Lock _lock = new();
-    private LogStyle _style = LogStyles.Columns;
+    private LogStyle _style { get => UI.Plain ? LogStyles.Columns : field; set; } = LogStyles.Columns;
     private int _widest = 8;
     private bool _fills;
+    private HighlightRules? _highlight;
     private UiLog? _log;
 
     internal TimeProvider? Clock { get; } = clock;
@@ -56,6 +57,20 @@ public sealed class LogView(int rows = 8, TimeProvider? clock = null) : UiBlock<
         return this;
     }
 
+    /// <summary>Colors the values in the texts: numbers, addresses, paths, dates and more. See <see cref="StyledLine.Highlight()"/>.</summary>
+    public LogView Highlight(bool highlight = true)
+    {
+        _highlight = (_highlight ?? HighlightRules.None).WithValues(highlight);
+        return this;
+    }
+
+    /// <summary>Gives a word a color in every line: <c>.Highlight("timeout", Tone.Error)</c>.</summary>
+    public LogView Highlight(string word, Tone tone = Tone.Accent)
+    {
+        _highlight = (_highlight ?? HighlightRules.None).With(word, tone, default);
+        return this;
+    }
+
     /// <summary>Always uses all its rows and columns, so that nothing around it moves while the lines come.</summary>
     public LogView Fill(bool fill = true)
     {
@@ -76,7 +91,7 @@ public sealed class LogView(int rows = 8, TimeProvider? clock = null) : UiBlock<
         int count = 0;
         for (int i = entries.Length - 1; i >= 0 && count < _rows; i--)
         {
-            List<Row> own = _style.Rows(entries[i], width, widest, theme);
+            List<Row> own = _style.Rows(entries[i] with { Text = entries[i].Text.Highlight(_highlight) }, width, widest, theme);
             // Of a line that does not fit completely the first rows say the most.
             if (count + own.Count > _rows) own = parts.Count == 0 ? own[.._rows] : [];
             if (own.Count == 0) break;

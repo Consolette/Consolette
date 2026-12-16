@@ -13,7 +13,7 @@ public sealed class Timeline : UiBlock<Timeline>
     private const int Between = 3;
 
     private readonly List<Entry> _entries = [];
-    private TimelineStyle _style = TimelineStyles.Line;
+    private TimelineStyle _style { get => UI.Plain ? TimelineStyles.Quiet : field; set; } = TimelineStyles.Line;
     private bool _horizontal;
 
     /// <summary>Adds an entry with a time, a title and, if you want, details below the title. The tone gives the color.</summary>
@@ -75,7 +75,7 @@ public sealed class Timeline : UiBlock<Timeline>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         if (_entries.Count == 0) return RowKit.NoData(theme);
-        if ((_horizontal || _style.Horizontal) && Across(width, theme) is { } across) return across;
+        if ((_horizontal || _style.Horizontal) && !UI.Plain && Across(width, theme) is { } across) return across;
         int time = _entries.Max(e => CharacterWidth.Width(e.Time));
         if (width < 6) return Bare(width, theme);
         if (_style.Sides && width >= 2 * (time + 4 + 14) + 1) return Sides(width, time, theme);

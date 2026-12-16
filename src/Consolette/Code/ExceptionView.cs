@@ -11,7 +11,7 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     private readonly Exception _error;
     private readonly Dictionary<Exception, List<StackLine>> _traces = new(ReferenceEqualityComparer.Instance); // read once, not for every picture
     private readonly Dictionary<string, string?> _files = [];
-    private ExceptionStyle _style = ExceptionStyles.Clean;
+    private ExceptionStyle _style { get => UI.Plain ? ExceptionStyles.Clean : field; set; } = ExceptionStyles.Clean;
     private bool _full;
     private int _around = -1;
 
@@ -122,8 +122,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
         // The message, with the type before, behind or below it.
         string type = TypeOf(error);
         if (_style.Label && !typeInFrame) rows.Add(RowKit.Of($" {RowKit.Shorten(type, Math.Max(1, width - 2))} ", RowKit.Filled(theme.Error).Bold()));
-        string lead = width < 12 ? string.Empty : _style.Label ? string.Empty : "✗ ";
-        List<Row> message = RowKit.Wrap(Message(error), red.Bold(), Math.Max(1, width - lead.Length));
+        string lead = width < 12 || _style.Label || UI.Plain ? string.Empty : "✗ ";
+        List<Row> message = RowKit.Wrap(UI.Plain ? "error: " + Message(error) : Message(error), red.Bold(), Math.Max(1, width - lead.Length));
         for (int i = 0; i < message.Count; i++) rows.Add(RowKit.Of(i == 0 ? lead : RowKit.Space(lead.Length), red.Bold()).Put(message[i]));
         if (!_style.Label && !typeInFrame) rows.AddRange(RowKit.Wrap(type, paint[CodePart.Type], Math.Max(1, width - lead.Length)).Select(row => RowKit.Of(RowKit.Space(lead.Length), default).Put(row)));
 

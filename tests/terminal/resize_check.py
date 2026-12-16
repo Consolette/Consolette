@@ -226,7 +226,9 @@ def pages(page):
         r = open_page("input", 20, 50)
         hidden = []
         for i in range(14):
-            if not any("▸" in l for l in r.lines()):
+            focused = lambda: any("▸" in l for l in r.lines())
+            until(r, focused, 4)
+            if not focused():
                 hidden.append(i + 1)
             r.keys("<Tab>")
         result = verdict(r, (lambda: not hidden, f"the focused field is not on the screen, field number {hidden}"))

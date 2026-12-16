@@ -1,0 +1,169 @@
+using System.Globalization;
+
+namespace Consolette;
+
+// The questions of UI.Plain. They are answered with a line of text, so a list shows a number for every item.
+
+public abstract partial class ListPrompt<TSelf, T, TResult>
+{
+    /// <summary>More items than this are not read to anybody. The others are found with their names.</summary>
+    private const int MostPlainItems = 40;
+
+    private protected override string HowTo => IsMulti ? "Type names or numbers with commas between them." : "Type a name or a number.";
+
+    private List<Row> PlainList(UiTheme theme, int room)
+    {
+        var rows = new List<Row>();
+        int items = 0;
+        foreach (Node node in _view)
+        {
+            string indent = room < 12 ? string.Empty : RowKit.Space(node.Depth * 2);
+            Row row = RowKit.Of(indent, default);
+            if (node.IsGroup)
+            {
+                rows.AddRange(TextLayout.Wrap(row.Put(node.Name).Put(":", theme.MutedStyle), room));
+                continue;
+            }
+
+            if (++items > MostPlainItems) continue;
+            row.Put(node.Number.ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle).Put(node.Name);
+            if (HasKeys && node.Key != '\0') row.Put($", key {node.Key}", theme.MutedStyle);
+            if (node.IsChosen) row.Put(", chosen", theme.SuccessStyle.WithBold(false));
+            if (node.Reason is { } reason) row.Put(", not possible: " + reason, theme.WarningStyle.WithBold(false));
+            else if (node.Description.Length > 0) row.Put(", " + node.Description, theme.MutedStyle);
+            rows.AddRange(TextLayout.Wrap(row, room));
+        }
+
+        if (items == 0) rows.Add(RowKit.Of("nothing to choose", theme.MutedStyle));
+        if (items > MostPlainItems) rows.Add(RowKit.Of($"... {items - MostPlainItems} more, type the beginning of a name", theme.MutedStyle));
+        return rows;
+    }
+}
+
+public sealed partial class Form
+{
+    /// <summary>"Name: Ann" for every field, with its mistake below it.</summary>
+    private List<Row> PlainBody(UiTheme theme, int room)
+    {
+        var rows = new List<Row>();
+        foreach (Field field in _fields)
+        {
+            if (field.Shown is { } shown)
+            {
+                rows.AddRange(shown.RowsFor(room));
+                continue;
+            }
+
+            IQuestion question = field.Input!.Inner;
+            rows.AddRange(TextLayout.Wrap(PlainLooks.Pair(question.Label(theme), question.Summary(theme)), room));
+            if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap("error: " + problem, theme.ErrorStyle.WithBold(false), room));
+        }
+
+        return rows;
+    }
+}
+
+public abstract partial class FilePrompt<TSelf, TResult>
+{
+    private protected override string HowTo => "Type a path.";
+}
+
+public sealed partial class TextArea
+{
+    private protected override string HowTo => OperatingSystem.IsWindows() ? "Ctrl+Z and Enter end the text." : "Ctrl+D ends the text.";
+}
+
+public sealed partial class Toggles
+{
+    private protected override string HowTo => "Type names with on or off, for example name=off, and commas between them.";
+}
+
+public sealed partial class Toggle
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo => $"Type {_on} or {_off}.";
+}
+
+public sealed partial class Rating
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo => string.Create(CultureInfo.InvariantCulture, $"Type a number from {_low} to {_high}.");
+}
+
+public abstract partial class SliderPrompt<TSelf, T, TResult>
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo =>
+        (IsSpan ? "Type two numbers with a space between them, from " : "Type a number from ") + $"{TextOf(_low, withUnit: false)} to {TextOf(_high)}.";
+}
+
+public sealed partial class ColorPicker
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo => "Type a name like orange or a value like #ff9e3d.";
+}
+
+public sealed partial class TimePicker
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo => "Type a time like 14:30.";
+}
+
+public abstract partial class DatePrompt<TSelf, TResult>
+{
+    private protected override bool IsDrawn => true;
+
+    private protected override string HowTo => "Type a date like 2026-12-28.";
+}
+
+public sealed partial class DateSpanPicker
+{
+    private protected override string HowTo => "Type two dates like 2026-12-28 2026-12-31.";
+}
+
+public sealed partial class DateTimePicker
+{
+    private protected override string HowTo => "Type a date and a time like 2026-12-28 14:30.";
+}
+
+public sealed partial class Dialog
+{
+    private protected override string HowTo => $"Type {string.Join(" or ", Buttons.Select(button => button.Text))}.";
+}
+
+public abstract partial class GridPrompt<TSelf, T, TResult>
+{
+    private const int MostPlainRows = 40;
+
+    private protected override string HowTo => IsChosen(0) is null ? "Type a name or a number." : "Type names or numbers with commas between them.";
+
+    /// <summary>"1. api-1, Region: London, Load: 41.5" for every row.</summary>
+    private List<Row> PlainRowsOf(UiTheme theme, int room)
+    {
+        var rows = new List<Row>();
+        int[] visible = Data.Visible;
+        for (int i = 0; i < Math.Min(visible.Length, MostPlainRows); i++)
+        {
+            int at = visible[i];
+            Row row = RowKit.Of((at + 1).ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle);
+            for (int c = 0; c < Data.Columns.Count; c++)
+            {
+                string text = GridRows<T>.TextOf(Data.Columns[c], Data.Items[at]);
+                if (c == 0) row.Put(text, theme.TextStyle);
+                else row.Put(", ", theme.MutedStyle).Put(PlainLooks.Pair(Data.Columns[c].Spec.Header.PlainText, RowKit.Of(text, theme.TextStyle), theme));
+            }
+
+            if (IsChosen(at) == true) row.Put(", chosen", theme.SuccessStyle.WithBold(false));
+            rows.AddRange(TextLayout.Wrap(row, room));
+        }
+
+        if (visible.Length == 0) rows.Add(RowKit.Of("nothing to choose", theme.MutedStyle));
+        if (visible.Length > MostPlainRows) rows.Add(RowKit.Of($"... {visible.Length - MostPlainRows} more, type the beginning of a name", theme.MutedStyle));
+        return rows;
+    }
+}

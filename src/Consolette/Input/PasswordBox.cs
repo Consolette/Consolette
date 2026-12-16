@@ -37,6 +37,8 @@ public sealed class PasswordBox : TextPrompt<PasswordBox, string>
 
     private protected override string? MaskText => _mask;
 
+    private protected override bool IsSecret => true;
+
     private protected override string Hint => HasDefault ? "Enter keeps the old one" : string.Empty;
 
     private protected override bool TryRead(out string answer, out string problem)

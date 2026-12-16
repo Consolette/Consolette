@@ -1,10 +1,11 @@
 namespace Consolette;
 
 /// <summary>
-/// A picture as colored characters: <c>Picture.Load("logo.png").Print()</c>. PNG and BMP files work without any other
-/// package. It is as wide as the window, at most one column for every pixel, and transparent parts stay empty.
+/// A picture: <c>Picture.Load("logo.png").Print()</c>. PNG and BMP files work without any other package. It is as wide as
+/// the window, at most one column for every pixel, and transparent parts stay empty. A terminal that can draw real pixels
+/// shows them, all others get colored blocks of the same size. <see cref="Style"/> always uses characters.
 /// </summary>
-public sealed class Picture : UiBlock<Picture>
+public sealed partial class Picture : UiBlock<Picture>
 {
     private readonly PixelData _data;
     private PixelStyle? _style;
@@ -134,6 +135,7 @@ public sealed class Picture : UiBlock<Picture>
         if (PlainText.IsActive && style.Shape is PixelShape.Half or PixelShape.Quarter or PixelShape.Block && !IsSilhouette) style = PixelStyles.Letters;
         int rows = height > 0 && _rows > 0 ? Math.Min(height, _rows) : Math.Max(height, _rows);
         (int columns, rows, double across, double down) = PixelMap.Fit(_data.Width, _data.Height, width, rows, _expand, style);
+        if (_style is null && style.Shape == PixelShape.Half && PictureSheet.Place(columns, rows, (w, h) => RealPixels(w, h, columns, rows, across, theme)) is { } sharp) return sharp;
         int wide = Math.Max(1, (int)Math.Round(_data.Width * across)), high = Math.Max(1, (int)Math.Round(_data.Height * down));
         PixelMap map = _last is { } last && last.Width == wide && last.Height == high && last.Gray == _gray
             && ReferenceEquals(last.Palette, _palette) && ReferenceEquals(last.Theme, theme) ? last.Map : Shrink(wide, high, theme);
@@ -141,6 +143,17 @@ public sealed class Picture : UiBlock<Picture>
         List<Row> all = RowKit.FromBuffer(map.Draw(style, theme, columns));
         if (all.Count > 0 && all[^1].Columns() < columns) all[^1].Pad(columns);
         return all;
+    }
+
+    /// <summary>
+    /// The picture for its place of <paramref name="width"/> × <paramref name="height"/> real pixels. One of its pixels is a
+    /// square here too, so the last row of characters can stay empty at the bottom.
+    /// </summary>
+    private byte[] RealPixels(int width, int height, int columns, int rows, double scale, UiTheme theme)
+    {
+        double size = scale * Math.Min((double)width / columns, height / (2.0 * rows));
+        int wide = Math.Clamp((int)Math.Round(_data.Width * size), 1, width), high = Math.Clamp((int)Math.Round(_data.Height * size), 1, height);
+        return Shrink(wide, high, theme).Pixels(width, height);
     }
 
     /// <summary>True for a picture in one brightness, such as a logo: its shape says everything.</summary>

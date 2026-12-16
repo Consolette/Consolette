@@ -5,7 +5,7 @@ namespace Consolette;
 /// written with tags: <c>UI.Markup("Build &lt;success&gt;passed&lt;/&gt;")</c>. It wraps between words when the window is
 /// narrow; every word keeps its color. The colors come from the theme that is active when it is drawn.
 /// </summary>
-public sealed class StyledLine : UiComponent
+public sealed partial class StyledLine : UiComponent
 {
     private readonly List<Markup.Piece> _pieces;
     private bool _oneRow;
@@ -93,7 +93,7 @@ public sealed class StyledLine : UiComponent
     }
 
     /// <summary>The same text, so that more can be added without changing this one.</summary>
-    internal StyledLine Copy() => new([.. _pieces]) { _oneRow = _oneRow };
+    internal StyledLine Copy() => new([.. _pieces]) { _oneRow = _oneRow, _highlight = _highlight };
 
     /// <summary>A copy with this text before or behind it.</summary>
     internal StyledLine With(string before, string after) =>
@@ -109,8 +109,8 @@ public sealed class StyledLine : UiComponent
     internal Row Row(UiTheme theme, UiStyle under)
     {
         var row = new Row();
-        foreach (Markup.Piece piece in _pieces) row.Put(piece.Paint.Row(piece.Text, theme, under));
-        return row;
+        foreach (Markup.Piece piece in _pieces) row.Put(Highlighted(piece, theme, under) ?? piece.Paint.Row(piece.Text, theme, under));
+        return UI.Plain ? PlainRows.Of(row) : row;
     }
 
     internal List<Row> Layout(int width) => Layout(width, ThemeManager.Current.TextStyle);
@@ -119,7 +119,7 @@ public sealed class StyledLine : UiComponent
     {
         UiTheme theme = ThemeManager.Current;
         Row row = Row(theme, under);
-        List<Row> rows = _oneRow ? [row.Cut(width)] : TextLayout.Wrap(row, width);
+        List<Row> rows = _oneRow && !UI.Plain ? [row.Cut(width)] : TextLayout.Wrap(row, width);
         return theme.Glyphs == ThemeGlyphs.Ascii ? [.. rows.Select(RowKit.ToAscii)] : rows;
     }
 

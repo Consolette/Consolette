@@ -9,7 +9,7 @@ namespace Consolette;
 public sealed class TextPath : UiBlock<TextPath>
 {
     private readonly string _path;
-    private PathStyle _style = PathStyles.Colored;
+    private PathStyle _style { get => UI.Plain ? PathStyles.Colored : field; set; } = PathStyles.Colored;
     private string? _separator;
     private int _line;
     private bool _link, _home;

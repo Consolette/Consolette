@@ -1,0 +1,224 @@
+using System.Globalization;
+
+namespace Consolette;
+
+// What components say without a drawing.
+
+public sealed partial class Badge
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        var row = new Row();
+        foreach ((string label, string value, Tone tone) in _items)
+        {
+            if (row.Count > 0) row.Put(", ", theme.MutedStyle);
+            row.Put(PlainLooks.Pair(label, RowKit.Of(value, tone.Style(theme)), theme));
+        }
+
+        return TextLayout.Wrap(row, width);
+    }
+}
+
+public sealed partial class Sparkline
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
+        PlainLooks.Line(_label, PlainLooks.Summary(_values, RowKit.Number), width, theme);
+}
+
+public sealed partial class StatCard
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        Row value = RowKit.Of(_value, theme.TextStyle.WithBold());
+        if (_change is { } change)
+        {
+            Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
+            value.Put(", ", theme.MutedStyle).Put(change == 0 ? "no change" : $"{(change > 0 ? "up" : "down")} {RowKit.Number(Math.Abs(change))}%", tone.Style(theme));
+        }
+
+        if (_note.Length > 0) value.Put(", ", theme.MutedStyle).Put(RowKit.Clean(_note), theme.MutedStyle);
+        return TextLayout.Wrap(PlainLooks.Pair(TitleRow(theme, theme.TextStyle), value), width);
+    }
+}
+
+public sealed partial class KeyHelp
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        // All keys are a list. The few keys at the end of a screen stand in one line.
+        Row[] keys = [.. _keys.Select(k => PlainLooks.Pair(PlainRows.Of(RowKit.Of(k.Key, theme.AccentStyle)), RowKit.Of(k.Text, theme.TextStyle)))];
+        if (_all) return [.. keys.SelectMany(key => TextLayout.Wrap(key, width))];
+        var row = new Row();
+        foreach (Row key in keys) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(key);
+        return TextLayout.Wrap(row, width);
+    }
+}
+
+public sealed partial class Callout
+{
+    /// <summary>"Warning: Disk almost full", then the text. The kind stands there also when the title is the user's own.</summary>
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        string kind = _tone switch { Tone.Success => "Done", Tone.Warning => "Warning", Tone.Error => "Error", Tone.Default => "Tip", _ => "Info" };
+        UiStyle color = _tone.Style(theme).WithBold();
+        Row head = string.Equals(kind, TitleText, StringComparison.OrdinalIgnoreCase) || TitleText.Length == 0 ? RowKit.Of(kind, color)
+            : PlainLooks.Pair(RowKit.Of(kind, color), RowKit.Of(TitleText, color));
+        List<Row> text = Content(width);
+        // One line of text stands behind the kind.
+        if (text.Count == 1 && head.Count == 1 && head.Columns() + 2 + text[0].Columns() <= width) return [PlainLooks.Pair(head, text[0])];
+        return [.. TextLayout.Wrap(head, width), .. text];
+    }
+}
+
+public sealed partial class Steps
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        if (_steps.Count == 0) return RowKit.NoData(theme);
+        var rows = new List<Row>();
+        for (int i = 0; i < _steps.Count; i++)
+        {
+            State state = StateOf(i);
+            string word = state switch { State.Done => "done", State.Failed => "failed", State.Skipped => "skipped", State.Current => "now", _ => "waiting" };
+            Row row = RowKit.Of((i + 1).ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle)
+                .Put(PlainLooks.Pair(NameRow(i, theme), RowKit.Of(word, Color(state, theme))));
+            List<Row> note = NoteRows(i, Math.Max(1, width - 3), theme);
+            if (note.Count == 1 && row.Columns() + 2 + note[0].Columns() <= width) row.Put(", ", theme.MutedStyle).Put(note[0]);
+            rows.AddRange(TextLayout.Wrap(row, width));
+            if (note.Count > 1 || (note.Count == 1 && !row.TakeLast(note[0].Count).SequenceEqual(note[0])))
+                rows.AddRange(note.Select(line => width < 12 ? line : RowKit.Of("   ", default).Put(line)));
+        }
+
+        return rows;
+    }
+}
+
+public sealed partial class Banner
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => RowKit.Wrap(_text, theme.HeadingStyle, width);
+}
+
+public sealed partial class Spinner
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
+        TextLayout.Wrap(_label.PlainText.Length == 0 ? RowKit.Of("working ...", theme.TextStyle) : new Row(_label.Row(theme, theme.TextStyle)).Put(" ...", theme.MutedStyle), width);
+}
+
+public sealed partial class ProgressBar
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _noEnd
+        ? RowKit.Wrap(_label.Length == 0 ? "working ..." : _label + " ...", theme.TextStyle, width)
+        : PlainLooks.Line(_label, string.Create(CultureInfo.InvariantCulture, $"{Math.Floor(Math.Clamp(Progress / Total, 0, 1) * 100 + 1e-9):0}%"), width, theme);
+}
+
+public sealed partial class TabBar
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        if (_tabs.Count == 0) return [];
+        var bar = new Row();
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            if (i > 0) bar.Put(", ", theme.MutedStyle);
+            bar.Put(_tabs[i].Name, i == _selected ? theme.AccentStyle : theme.MutedStyle).Put(i == _selected ? " (open)" : string.Empty, theme.AccentStyle);
+        }
+
+        List<Row> rows = TextLayout.Wrap(bar, width);
+        return _tabs[_selected].Content is { } content ? [.. rows, [], .. content.RowsFor(width)] : rows;
+    }
+}
+
+public sealed partial class Split
+{
+    /// <summary>All areas below each other, in their order, each one as high as its content.</summary>
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        var rows = new List<Row>();
+        Add(_root);
+        return rows;
+
+        void Add(SplitArea area)
+        {
+            foreach (SplitArea part in area.Shown()) Add(part);
+            if (area.Shown().Count > 0) return;
+            List<Row> own = area.Content?.RowsFor(width) ?? RowKit.Wrap(area.Name, theme.MutedStyle, width);
+            if (area.Head is { } head) own = [.. TextLayout.Wrap(head.Row(theme, theme.HeadingStyle), width), .. own];
+            if (own.Count == 0) return;
+            if (rows.Count > 0) rows.Add([]);
+            rows.AddRange(own);
+        }
+    }
+}
+
+public sealed partial class QrCode
+{
+    /// <summary>A code can only be seen, so its text stands here.</summary>
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
+        TextLayout.Wrap(PlainLooks.Pair(_caption?.Row(theme, theme.TextStyle) ?? [], RowKit.Of(RowKit.Clean(_text), theme.AccentStyle.WithBold(false))), width);
+}
+
+public sealed partial class Picture
+{
+    private string _about = string.Empty;
+
+    /// <summary>Says what the picture shows, for <see cref="UI.Plain"/>: <c>.Describe("The harbor at sunset")</c>.</summary>
+    public Picture Describe(string text)
+    {
+        _about = text ?? string.Empty;
+        return this;
+    }
+
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => PlainLooks.Line("Picture",
+        _about.Length > 0 ? _about : string.Create(CultureInfo.InvariantCulture, $"{_data.Width} x {_data.Height} pixels"), width, theme);
+}
+
+public sealed partial class Canvas
+{
+    private string _about = string.Empty;
+
+    /// <summary>Says what the drawing shows, for <see cref="UI.Plain"/>. The texts of the drawing are always shown there.</summary>
+    public Canvas Describe(string text)
+    {
+        _about = text ?? string.Empty;
+        return this;
+    }
+
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        List<Row> rows = _about.Length > 0 || _texts.Count == 0 ? PlainLooks.Line("Drawing",
+            _about.Length > 0 ? _about : string.Create(CultureInfo.InvariantCulture, $"{_width} x {_height} points"), width, theme) : [];
+        foreach ((_, _, StyledLine text) in _texts.OrderBy(text => text.Y).ThenBy(text => text.X)) rows.AddRange(TextLayout.Wrap(text.Row(theme, theme.TextStyle), width));
+        return rows;
+    }
+}
+
+public sealed partial class Section
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(this, width, theme);
+}
+
+public sealed partial class Accordion
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(this, width, theme);
+}
+
+internal sealed partial class Folds
+{
+    /// <summary>"Network, closed", and an open one has its content below the title.</summary>
+    public List<Row> Say(IKeyTaker owner, int width, UiTheme theme)
+    {
+        UiScreen.Meet(owner);
+        int indent = width < 12 ? 0 : 2;
+        var rows = new List<Row>();
+        foreach (Section section in sections)
+        {
+            Row title = RowKit.Of(HasFocus && sections.Count > 1 && section == sections[At] ? "> " : string.Empty, theme.AccentStyle).Put(section.NameRow(theme, theme.TextStyle.Bold()));
+            if (section.NoteRow(theme) is { Count: > 0 } note) title.Put(", ", theme.MutedStyle).Put(note);
+            if (!section.IsOpen) title.Put(", closed", theme.MutedStyle);
+            rows.AddRange(TextLayout.Wrap(title, width));
+            if (section.IsOpen) rows.AddRange(section.ContentRows(width - indent).Select(row => RowKit.Of(RowKit.Space(indent), default).Put(row)));
+        }
+
+        return rows;
+    }
+}

@@ -4,7 +4,7 @@ namespace Consolette;
 /// Big letters, for the name of a program or an important word. The banner follows the window: when the big letters
 /// do not fit it takes the small ones, then it breaks between words.
 /// </summary>
-public sealed class Banner : UiBlock<Banner>
+public sealed partial class Banner : UiBlock<Banner>
 {
     private readonly string _text;
     private BannerStyle _style = BannerStyles.Half;

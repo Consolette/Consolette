@@ -4,7 +4,7 @@ using Consolette.Rendering;
 namespace Consolette;
 
 /// <summary>Shows which part of the total every value has.</summary>
-public sealed class ShareChart : UiBlock<ShareChart>
+public sealed partial class ShareChart : UiBlock<ShareChart>
 {
     private readonly List<(string Label, double Value, UiColor? Color)> _items = [];
     private ShareChartStyle _style = ShareChartStyles.Default;

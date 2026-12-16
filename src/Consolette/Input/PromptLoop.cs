@@ -246,6 +246,7 @@ internal static class PromptLoop
         bool person = TerminalDetection.IsInputInteractive();
         if (question.Parts.Count > 0)
         {
+            if (person && UI.Plain) output.WriteLine(question.Name);
             for (int i = 0; i < question.Parts.Count; i++) ReadLine(question.Parts[i], output, person, i == question.Parts.Count - 1, cancellationToken);
             if (!question.Accept(finish: true)) throw new InvalidOperationException($"The answers to \"{question.Name}\" are not complete.");
         }
@@ -256,7 +257,7 @@ internal static class PromptLoop
 
         if (question.Stage == PromptStage.Checking) CheckNow(question, cancellationToken);
         if (question.LastRow(string.Empty) is not { } last) return;
-        if (PromptTerminal.IsDumb()) output.WriteLine(string.Concat(last.Cut(output.Width).Select(part => part.Text)));
+        if (PromptTerminal.IsDumb() || (UI.Plain && output.Colors == ColorMode.None)) output.WriteLine(string.Concat((UI.Plain ? last : last.Cut(output.Width)).Select(part => part.Text)));
         else PromptRegion.For(question, output).ShowLast(question, last, cancelled: false);
     }
 
@@ -279,7 +280,7 @@ internal static class PromptLoop
                 output.WriteText("> ");
             }
 
-            if ((all ? ReadAll(person) : Console.In.ReadLine()) is not { } line)
+            if ((all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine()) is not { } line)
             {
                 if (question.TakeDefault(orCurrent: false)) return;
                 throw new InvalidOperationException(
@@ -292,13 +293,46 @@ internal static class PromptLoop
         }
     }
 
-    private static string? ReadAll(bool person)
+    private static string? ReadAll(UiOutput output, bool person)
     {
         if (!person) return Console.In.ReadToEnd() is { Length: > 0 } text ? text : null;
         // Ctrl+D ends the text of a person. There it is the end of one read only, so reading goes on line by line.
         var lines = new List<string>();
-        while (Console.In.ReadLine() is { } line) lines.Add(line);
+        while ((lines.Count == 0 ? TypedLine(output, secret: false) : Console.In.ReadLine()) is { } line) lines.Add(line);
         return string.Join('\n', lines);
+    }
+
+    /// <summary>A line from the keyboard. The keys of a secret one do not appear, not even as stars.</summary>
+    private static string? TypedLine(UiOutput output, bool secret)
+    {
+        // Keys that came while the terminal was asked for its colors are the start of the line.
+        var line = new System.Text.StringBuilder();
+        while (TypedAhead.TryTake(out ConsoleKeyInfo early))
+        {
+            if (early.Key == ConsoleKey.Enter) return Told(line.ToString());
+            if (!char.IsControl(early.KeyChar)) line.Append(early.KeyChar);
+        }
+
+        if (!secret)
+        {
+            output.WriteText(line.ToString());
+            return Console.In.ReadLine() is { } rest ? line + rest : line.Length > 0 ? line.ToString() : null;
+        }
+
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter || key.KeyChar is '\n' or '\r') return Told(line.ToString());
+            if (key.KeyChar == '\u0004' && line.Length == 0) return null; // Ctrl+D
+            if (key.Key == ConsoleKey.Backspace) line.Length = Math.Max(0, line.Length - 1);
+            else if (!char.IsControl(key.KeyChar)) line.Append(key.KeyChar);
+        }
+
+        string Told(string text)
+        {
+            output.WriteLine(secret ? string.Empty : text);
+            return text;
+        }
     }
 
     /// <summary>Runs the slow check without drawing.</summary>

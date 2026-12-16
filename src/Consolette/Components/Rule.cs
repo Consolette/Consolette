@@ -4,7 +4,7 @@ namespace Consolette;
 /// <summary>A line over the whole width, with or without a title. It separates two parts of the output.</summary>
 public sealed class Rule : UiBlock<Rule>
 {
-    private RuleStyle _style = RuleStyles.Line;
+    private RuleStyle _style { get => UI.Plain ? RuleStyles.Line : field; set; } = RuleStyles.Line;
 
     public Rule(string title = "") => Title(title);
 

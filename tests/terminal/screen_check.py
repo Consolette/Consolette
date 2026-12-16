@@ -157,8 +157,9 @@ def open_terminal():
     return os.openpty()
 
 
-def pump(master, screen, quiet=0.4, limit=8.0, need=None):
-    """Reads until the output is quiet; with need, first waits for that text."""
+def pump(master, screen, quiet=0.4, limit=8.0, need=None, until=None):
+    """Reads until the output is quiet; with need, first waits for that text, with until for what this function wants.
+    A busy computer is quiet before it answers, so wait for the answer and not for a time."""
     raw, end, last = b"", time.time() + limit, time.time()
     while time.time() < end:
         if select.select([master], [], [], 0.05)[0]:
@@ -171,7 +172,7 @@ def pump(master, screen, quiet=0.4, limit=8.0, need=None):
             raw += chunk
             screen.feed(chunk)
             last = time.time()
-        elif time.time() - last > quiet and (need is None or need in "\n".join(text(screen))):
+        elif time.time() - last > quiet and (need is None or need in "\n".join(text(screen))) and (until is None or until()):
             break
     return raw
 
@@ -206,13 +207,14 @@ def check(rows, cols):
                 os.write(master, b)
             except OSError:
                 pass
-        send(b"\x1b[B"); raw += pump(master, screen)
+        send(b"\x1b[B"); raw += pump(master, screen, until=lambda: text(screen) != first)
         down = text(screen)
         if SHOW: print("\n".join(down))
         if down == first: problems.append("Down changed nothing")
         if down[title] != first[title]: problems.append("the title row changed after Down")
         for key in (b"\x1b[B", b"\x1b[B", b"\x1b[A", b"\x1b[A", b"\x1b[A"):
-            send(key); raw += pump(master, screen)
+            before = text(screen)
+            send(key); raw += pump(master, screen, until=lambda: text(screen) != before)
         for i, (a, b) in enumerate(zip(first, text(screen))):
             if a != b:
                 problems.append(f"row {i + 1} differs after 3 x Down, 3 x Up: {a!r} -> {b!r}")

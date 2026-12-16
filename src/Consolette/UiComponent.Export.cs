@@ -9,7 +9,7 @@ public abstract partial class UiComponent
     /// <summary>
     /// The component as an SVG picture of a terminal window, in the colors of the current theme. A title adds a title bar.
     /// </summary>
-    public string ToSvg(int width = 80, string? title = null) => ScreenText.Svg(Draw(width), ThemeManager.Current, title);
+    public string ToSvg(int width = 80, string? title = null) => ScreenText.Svg(PictureSheet.Without(() => Draw(width)), ThemeManager.Current, title);
 
     /// <summary>
     /// Saves the component. The ending of the file says how: <c>.svg</c> a picture, <c>.html</c> a web page, <c>.md</c> Markdown,

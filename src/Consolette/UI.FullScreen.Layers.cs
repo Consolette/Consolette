@@ -28,7 +28,7 @@ public sealed partial class UiScreen
     private int _used;
 
     /// <summary>The window that a program uses now, when questions can lie on it.</summary>
-    internal static UiScreen? Of(UiOutput output) => output is Output { Screen: { _interactive: true } screen } ? screen : null;
+    internal static UiScreen? Of(UiOutput output) => output is Output { Screen: { _interactive: true, _plain: false } screen } ? screen : null;
 
     // ------------------------------------------------------------------ questions
 
@@ -68,7 +68,7 @@ public sealed partial class UiScreen
     public void Toast(Toast toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        if (!_interactive)
+        if (!_interactive || _plain)
         {
             _output.Print(toast.AsLine());
             return;

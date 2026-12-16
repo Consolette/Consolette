@@ -8,7 +8,7 @@ namespace Consolette;
 public sealed class KeyValueList : UiBlock<KeyValueList>
 {
     private readonly List<(string Key, string Value, Tone Tone)> _items = [];
-    private KeyValueListStyle _style = KeyValueListStyles.Dots;
+    private KeyValueListStyle _style { get => UI.Plain ? KeyValueListStyles.Colon : field; set; } = KeyValueListStyles.Dots;
 
     /// <summary>Adds a line. Numbers and dates look the same on every computer.</summary>
     public KeyValueList Add(string key, object? value, Tone tone = Tone.Default)

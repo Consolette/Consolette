@@ -72,7 +72,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     private protected Row Field(UiTheme theme, bool active, int room)
     {
         string behind = Behind.Length > 0 && Behind.Length + 6 < room ? " " + Behind : string.Empty;
-        string after = Editor.Text.Length == 0 ? _placeholder.Length == 0 && InForm ? Hint : _placeholder : active ? Ghost : string.Empty;
+        string after = Editor.Text.Length == 0 ? _placeholder.Length == 0 && InForm && !UI.Plain ? Hint : _placeholder : active ? Ghost : string.Empty;
         Row row = Editor.Show(room - CharacterWidth.Width(behind), active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), after, MaskText);
         return row.Put(behind, theme.MutedStyle);
     }

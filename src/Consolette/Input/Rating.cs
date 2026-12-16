@@ -6,7 +6,7 @@ namespace Consolette;
 /// Asks for some stars: <c>int stars = new Rating("How was it?").Words("bad", "poor", "okay", "good", "great").Ask();</c>.
 /// The arrows or a digit choose. The short way is <c>UI.Rate("How was it?")</c>.
 /// </summary>
-public sealed class Rating : Prompt<Rating, int>
+public sealed partial class Rating : Prompt<Rating, int>
 {
     private int _low = 1, _high = 5, _value, _typed;
     private string[] _words = [];
@@ -123,7 +123,7 @@ public sealed class Rating : Prompt<Rating, int>
     {
         if (answer <= 0) return RowKit.Of("no answer", theme.MutedStyle);
         string word = WordOf(answer);
-        Row row = StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.WithBold(false)) : Signs(answer, theme, true, 1);
+        Row row = UI.Plain || StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.WithBold(false)) : Signs(answer, theme, true, 1);
         return word.Length > 0 ? row.Put("  " + word, theme.TextStyle) : row;
     }
 

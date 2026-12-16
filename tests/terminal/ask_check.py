@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Checks what happens between the library and a terminal that can answer: light or dark, pictures with real pixels,
+the clipboard, messages and the plain mode.
+
+  python3 tests/terminal/ask_check.py [--show]     build the solution first (Release)
+
+The terminal here is played by this script. It answers like a real one, late, or not at all, and it keeps every byte
+that the program sends, so a question in a pipe or a password on the screen is found.
+"""
+import base64, multiprocessing, os, re, select, shutil, signal, subprocess, sys, tempfile, termios, time, zlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SHOW = "--show" in sys.argv
+sys.argv = [sys.argv[0], "samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll"]
+import resize_check as rc
+from screen_check import fcntl, open_terminal, struct
+import screen_check as sc
+
+PROGRAM = r'''
+using Consolette;
+Canvas C() => new Canvas(16, 8).Rect(0, 0, 16, 8).Disc(8, 4, 2, Tone.Error);
+var clock = System.Diagnostics.Stopwatch.StartNew();
+switch (args[0])
+{
+    case "theme": string name = UI.Theme.Name; Console.WriteLine($"theme {name} after {clock.ElapsedMilliseconds} ms"); break;
+    case "error": Console.Error.WriteLine($"theme {UI.Theme.Name}"); UI.Ok("said"); break;
+    case "own": UI.Theme = UiThemes.Paper; UI.Ok("said"); C().Style(PixelStyles.Braille).Print(); break;
+    case "readline": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"line [{Console.ReadLine()}]"); break;
+    case "ask": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
+    case "wait": Console.WriteLine("theme " + UI.Theme.Name); Thread.Sleep(1200); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
+    case "canvas": Console.WriteLine("before"); C().Print(); Console.WriteLine("after"); break;
+    case "panes": new Columns(C().InPane("One"), C().InPane("Two")).Print(); Console.WriteLine("after"); break;
+    case "fullscreen": UI.FullScreen(s => s.Show(C())); Console.WriteLine("after"); break;
+    case "live": UI.Live(l => l.Show(C())); Console.WriteLine("after"); break;
+    case "copy": Console.WriteLine($"copied {UI.Copy("Hello")} told {UI.Notify("Done", "Backup")}"); break;
+    case "work":
+        UI.Status("Reading", s => { Thread.Sleep(150); s.Text("Writing"); Thread.Sleep(150); });
+        UI.Progress("Copy", 100, t => { for (int i = 0; i < 10; i++) { t.Advance(10); Thread.Sleep(20); } });
+        UI.Live(l => { for (int i = 1; i < 4; i++) { l.Show(new Pane($"step {i}").Title("Job")); Thread.Sleep(50); } });
+        break;
+    case "questions":
+        Console.WriteLine("secret " + UI.AskPassword().Length);
+        Console.WriteLine("city " + UI.Select("City", ["London", "Durham", "Leeds"]));
+        Console.WriteLine("sure " + UI.Confirm("Go on?"));
+        break;
+}
+'''
+
+
+def answer(background=None, kitty=False, sixel=False):
+    """What a terminal says when it is asked. Every one answers the last question."""
+    def say(question):
+        text = b""
+        if b"\x1b]11;?" in question and background: text += b"\x1b]11;rgb:" + background + b"\x1b\\"
+        if b"a=q" in question and kitty: text += b"\x1b_Gi=31;OK\x1b\\"
+        if b"\x1b[16t" in question and (kitty or sixel): text += b"\x1b[6;20;10t"
+        return text + (b"\x1b[?62;4;22c" if sixel else b"\x1b[?62;22c")
+    return say
+
+
+LIGHT, DARK, SILENT = answer(b"ffff/ffff/ffff"), answer(b"1e1e/1e1e/2e2e"), lambda question: b""
+KITTY, SIXEL = answer(b"1e1e/1e1e/2e2e", kitty=True), answer(b"1e1e/1e1e/2e2e", sixel=True)
+
+
+# The terminal belongs to the program, as after a start from a shell: so Ctrl+C and the background work. This one stands
+# between them, because the terminal is gone when its first program ends, and the settings of it are looked at afterwards.
+STARTER = """
+import fcntl, os, signal, subprocess, sys, termios, time
+fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+def settings():  # without PENDIN, a sign of the system that there is something to read
+    all = termios.tcgetattr(0)
+    all[3] &= ~(0x20000000 if sys.platform == "darwin" else 0o40000)
+    return all
+before = settings()
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+code = subprocess.Popen(sys.argv[2:], preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)).wait()
+os.write(int(sys.argv[1]), f"{code} {int(settings() == before)}".encode())
+time.sleep(60)
+"""
+
+
+class Asked:
+    """Runs a program in a terminal that answers. typed: texts for the program, each after the text that it waits for."""
+    def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25):
+        sc.ROWS, sc.COLS = size
+        master, slave = open_terminal()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, size[1] * 10, size[0] * 20))
+        clean = {k: v for k, v in sc.ENV.items() if not re.match(r"SSH_|TERM_PROGRAM|COLORFGBG|NO_COLOR|FORCE_COLOR|CLICOLOR|KITTY_|WT_|VTE_|TMUX|STY$|CONSOLETTE_|ACCESSIBLE|TERMINAL_EMULATOR", k)}
+        # A busy computer can need long for an answer, so the time limit is only the normal one where it is tested.
+        clean.update({"CONSOLETTE_ASK": "8000", **(env or {})})
+        if before: os.write(master, before)
+        result, tell = os.pipe()
+        process = subprocess.Popen([sys.executable, "-c", STARTER, str(tell), *command], stdin=slave, stdout=slave, stderr=slave, env=clean, start_new_session=True, pass_fds=[tell])
+        os.close(slave)
+        os.close(tell)
+        self.raw, seen, late, typed, end = b"", 0, [], list(typed), time.time() + limit
+        gone = None
+        while time.time() < end and (gone is None or time.time() - gone < 0.2):
+            if gone is None and select.select([result], [], [], 0)[0]: gone = time.time()
+            for part in [p for p in late if p[0] <= time.time()]:
+                late.remove(part)
+                os.write(master, part[1])
+            if select.select([master], [], [], 0.01)[0]:
+                try:
+                    self.raw += os.read(master, 65536)
+                except OSError:
+                    break
+            at = self.raw.find(b"\x1b[c", seen)
+            if at >= 0:
+                text, seen = say(self.raw[seen:at + 3]), at + 3
+                if text: late.append((time.time() + delay, text))
+            if typed and typed[0][0].encode() in self.raw:
+                late.append((time.time() + 0.1, typed.pop(0)[1]))
+        said = os.read(result, 100).split() if gone else []
+        self.ended, self.code, self.same = len(said) == 2, int(said[0]) if said else None, said[-1:] == [b"1"]
+        for end in (signal.SIGTERM, signal.SIGKILL):  # this session holds only what was started here
+            try:
+                os.killpg(process.pid, end)
+            except (ProcessLookupError, PermissionError):
+                break
+            if end == signal.SIGTERM: time.sleep(0.05)
+        process.wait()
+        os.close(result)
+        os.close(master)
+        self.text = re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
+
+    def pictures(self):
+        """Where every picture with real pixels stands: row, column, width and height in pixels, and the text around it."""
+        screen, found = sc.Screen(), []
+        for part in re.split(rb"(\x1b_G[^\x1b]*\x1b\\|\x1bP[^\x1b]*\x1b\\)", self.raw):
+            size = re.match(rb'\x1bP0;1q"1;1;(\d+);(\d+)', part) or re.match(rb"\x1b_Ga=T,.*?s=(\d+),v=(\d+)", part)
+            if size: found.append((screen.y, screen.x, int(size[1]), int(size[2])))
+            elif not part.startswith((b"\x1b_G", b"\x1bP")): screen.feed(part)
+        return found, [line for line in sc.text(screen)]
+
+
+ASKS = b"\x1b]11;?"
+BLOCKS = re.compile("[█▀▄]")
+
+
+def theme(run):
+    found = re.search(r"theme (\w+)", run.text)
+    return found and found[1]
+
+
+def is_plain(run):
+    """No picture that is drawn again, no other screen, no lines and no signs."""
+    return not re.search(rb"\x1b\[\??[0-9;]*[ABCDHJKfhl]", re.sub(rb"\x1b\[\?1[hl]", b"", run.raw)) and not re.search("[\u2500-\u259f\u2800-\u28ff✓✗]", run.text)
+
+
+# name, argument, the terminal, more, test, explanation
+CASES = [
+    ("A light terminal", "theme", LIGHT, {}, lambda r: theme(r) == "Daybreak" and r.same, "the light theme, and the terminal is set as before"),
+    ("A dark terminal", "theme", DARK, {}, lambda r: theme(r) == "Aurora" and r.same, "the dark theme"),
+    ("A terminal that knows no colors", "theme", answer(), {}, lambda r: theme(r) == "Aurora", "it answers only the last question, that means dark"),
+    ("A terminal that does not say it, but a variable does", "theme", answer(), {"env": {"COLORFGBG": "0;15"}}, lambda r: theme(r) == "Daybreak", "COLORFGBG is the second source"),
+    ("A terminal without any answer", "theme", SILENT, {"env": {"CONSOLETTE_ASK": ""}}, lambda r: theme(r) == "Aurora" and 95 <= int(re.search(r"after (\d+) ms", r.text)[1]) < 2000 and r.same,
+     "the program goes on after 100 ms"),
+    ("An answer that comes too late", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "50"}, "delay": 0.4}, lambda r: theme(r) == "Aurora" and r.ended, "it goes on without it"),
+    ("A late answer is not the answer of the user", "wait", LIGHT, {"env": {"CONSOLETTE_ASK": "50"}, "delay": 0.5, "typed": [("Name?", b"Ann\r")]}, lambda r: "name [Ann]" in r.text, "the bytes of the terminal must not be in the name"),
+    ("Keys that were typed before the start", "readline", LIGHT, {"before": b"hello\n"}, lambda r: ASKS not in r.raw and "line [hello]" in r.text, "nothing is asked, so nothing gets lost"),
+    ("Keys that were typed while the terminal answers", "ask", lambda q: b"An" + LIGHT(q) + b"n\r" if b"11;?" in q else LIGHT(q), {}, lambda r: theme(r) == "Daybreak" and "name [Ann]" in r.text, "they are the start of the answer"),
+    ("Ctrl+C while the terminal is asked", "theme", lambda q: b"\x03", {}, lambda r: r.ended and r.code in (-2, 130) and "theme" not in r.text and r.same, "the program ends as always"),
+    ("Through SSH", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "", "SSH_TTY": "/dev/x"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "the answer could come too late, so nobody asks"),
+    ("Switched off", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "0"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "CONSOLETTE_ASK=0"),
+    ("The user says it", "theme", DARK, {"env": {"CONSOLETTE_BACKGROUND": "light"}}, lambda r: ASKS not in r.raw and theme(r) == "Daybreak", "CONSOLETTE_BACKGROUND=light"),
+    ("A theme that was chosen", "own", DARK, {}, lambda r: b"\x1b[c" not in r.raw and "said" in r.text, "then nothing is asked"),
+    ("Into a pipe", "sh:{app} error | cat", LIGHT, {}, lambda r: ASKS not in r.raw and b"\x1b[c" not in r.raw and b"[0;" not in r.raw and "said" in r.text, "no code may be in the pipe or in the terminal"),
+    ("In the background", "bash:set -m; {app} theme & wait; echo end", LIGHT, {}, lambda r: ASKS not in r.raw and theme(r) == "Aurora" and "end" in r.text, "a question would stop the program"),
+    ("A drawing in kitty", "canvas", KITTY, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 80)] and r.pictures()[1][:6] == ["before", "", "", "", "", "after"], "it stands below 'before', with empty rows behind it"),
+    ("A drawing with sixels", "canvas", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 78)] and r.pictures()[1][:6] == ["before", "", "", "", "", "after"], "the same place"),
+    ("At the end of a small window", "canvas", KITTY, {"size": (5, 40)}, lambda r: r.pictures()[0] == [(0, 0, 160, 80)] and r.pictures()[1][3] == "after", "the picture moves up with the text"),
+    ("A window that is too small", "canvas", KITTY, {"size": (4, 40)}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks, because it would leave the window"),
+    ("Drawings in panes", "panes", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 2, 160, 78), (1, 24, 160, 78)] and all(l[0] == "│" and l[-1] == "│" and len(l) == 42 for l in r.pictures()[1][1:5]), "inside of the frames"),
+    ("A terminal without pictures", "canvas", DARK, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks"),
+    ("Pictures switched off", "canvas", KITTY, {"env": {"CONSOLETTE_PICTURES": "blocks"}}, lambda r: b"a=q" not in r.raw and BLOCKS.search(r.text), "CONSOLETTE_PICTURES=blocks"),
+    ("A full screen", "fullscreen", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks, they can be drawn again and again"),
+    ("A live picture", "live", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks"),
+    ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: b"\x1b]52;c;SGVsbG8=\x1b\\\x1b]777;notify;Backup;Done\x1b\\" in r.raw and "copied True told True" in r.text, "clipboard and message"),
+    ("An unknown terminal", "copy", DARK, {}, lambda r: b"\x1b]52;c;" in r.raw and b"777" not in r.raw and "copied True told False" in r.text, "no message, it could be shown as text"),
+    ("Clipboard and message into a pipe", "sh:{app} copy | cat; {app} copy > /dev/null", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: "copied False told False" not in r.text or b"\x1b]52" not in r.raw, "nothing into a pipe"),
+    ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("done: Writing", "done: Copy", "Job\nstep 3")) and "step 1" not in r.text, "one line for every change"),
+    ("Plain: questions", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"Bolton\r"), ("error:", b"2\r"), ("Go on?", b"yes\r")]},
+     lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text, "line by line, and the password is never seen"),
+    ("Plain: Ctrl+C at a question", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"\x03")]}, lambda r: r.ended and "secret" not in r.text and r.same, "the program ends"),
+]
+
+
+def job(item):
+    index, app = item
+    name, arg, say, more, ok, why = CASES[index]
+    try:
+        shell = re.match(r"(sh|bash):(.*)", arg)
+        command = [shell[1], "-c", shell[2].replace("{app}", " ".join(app))] if shell else [*app, arg]
+        run = Asked(command, say, **more)
+        good = run.ended and ok(run)
+        return name, None if good else why if run.ended else "it does not end", run.raw.decode("utf-8", "replace").replace("\r", "").split("\n")
+    except Exception as e:
+        return name, f"{type(e).__name__}: {e}", []
+
+
+def main():
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # a job in the background starts with Ctrl+C switched off
+    if not os.path.exists(rc.LIBRARY):
+        sys.exit("ask_check: build the solution first (dotnet build Consolette.slnx -c Release)")
+    work = os.path.realpath(tempfile.mkdtemp(prefix="consolette-ask-"))
+    with open(os.path.join(work, "askcheck.csproj"), "w") as f:
+        f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>'
+                '<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'
+                f'<Reference Include="Consolette"><HintPath>{rc.LIBRARY}</HintPath></Reference></ItemGroup></Project>')
+    with open(os.path.join(work, "Program.cs"), "w") as f:
+        f.write(PROGRAM)
+    if os.path.exists(os.path.join(rc.ROOT, "global.json")):
+        shutil.copy(os.path.join(rc.ROOT, "global.json"), work)
+    r = subprocess.run(["dotnet", "build", work, "-c", "Release", "-v", "q", "--nologo"], capture_output=True, text=True, timeout=300)
+    if r.returncode:
+        print(r.stdout[-2000:])
+        sys.exit("ask_check: the test program does not build")
+    app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "askcheck.dll")]
+    failed = 0
+    with multiprocessing.get_context("fork").Pool(min(8, 2 * os.cpu_count())) as pool:
+        for name, why, lines in pool.imap(job, [(i, app) for i in range(len(CASES))]):
+            print(("FAIL " if why else "PASS ") + name)
+            if not why: continue
+            failed += 1
+            print("     ", why)
+            for line in lines if SHOW else lines[:12]:
+                print("      |" + line.replace("\x1b", "<ESC>")[:160])
+    shutil.rmtree(work)
+    print(f"ask_check: {len(CASES)} checks, {failed} FAILED")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

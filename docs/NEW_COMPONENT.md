@@ -20,6 +20,10 @@ Read these files first, they are short and show everything: `src/Consolette/Comp
 
 `CatalogSweepTests` then checks by itself: no two looks are the same, the ASCII look is ASCII, every example fits 1 to 200 columns, the measured size is the drawn size. `tests/docs/check_code.py` compiles and runs the code of every example and compares it with the picture.
 
+## Plain mode
+
+With `UI.Plain` (or `CONSOLETTE_PLAIN=1`, for screen readers) nothing is drawn: the base takes the rows of a component, removes lines and blocks and writes words instead of signs (`PlainRows`). A text or a table needs nothing else. A component that says something only with a drawing, such as a chart, says it in words: override `PlainLayout` in `src/Consolette/Plain/`, for example "api-1: 93". Look at it with `CONSOLETTE_PLAIN=1 dotnet run ...`. `PlainSweepTests` draws the whole catalog this way.
+
 ## Speed
 
 A component draws in well under a millisecond. Measure a text once, avoid regular expressions and LINQ over single characters in code that runs for every row, no reflection except the documented `From<T>` of tables.

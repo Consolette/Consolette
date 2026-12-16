@@ -13,7 +13,7 @@ namespace Consolette;
 ///     .Print();
 /// </code>
 /// </summary>
-public sealed class TabBar : UiBlock<TabBar>
+public sealed partial class TabBar : UiBlock<TabBar>
 {
     private readonly List<(string Name, UiComponent? Content)> _tabs = [];
     private int _selected;

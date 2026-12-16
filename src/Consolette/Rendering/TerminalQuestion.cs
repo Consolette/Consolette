@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Consolette.Rendering;
+
+/// <summary>What a terminal said about itself.</summary>
+internal sealed record TerminalAnswers
+{
+    /// <summary>The color behind the text. None: it did not say it.</summary>
+    public UiColor Background { get; init; }
+
+    /// <summary>It draws pictures that come as kitty graphics.</summary>
+    public bool Kitty { get; init; }
+
+    /// <summary>It draws pictures that come as sixels.</summary>
+    public bool Sixel { get; init; }
+
+    /// <summary>The size of one character in pixels, or zero.</summary>
+    public (int Width, int Height) Cell { get; init; }
+
+    /// <summary>The last answer is there. Every terminal gives this one.</summary>
+    public bool Complete { get; init; }
+
+    /// <summary>
+    /// Reads the answers. Everything else in <paramref name="bytes"/> are keys that the user pressed in the same moment;
+    /// they come back in <paramref name="typed"/>.
+    /// </summary>
+    public static TerminalAnswers Read(ReadOnlySpan<byte> bytes, out byte[] typed)
+    {
+        var answers = new TerminalAnswers();
+        var keys = new List<byte>();
+        for (int i = 0; i < bytes.Length;)
+        {
+            ReadOnlySpan<byte> rest = bytes[i..];
+            int length = rest[0] == 0x1b && rest.Length > 1 ? LengthOf(rest) : 0;
+            if (length == 0)
+            {
+                keys.Add(rest[0]);
+                i++;
+                continue;
+            }
+
+            string text = Encoding.ASCII.GetString(rest[..length]);
+            if (Understood(ref answers, text)) i += length;
+            else if (rest[1] == '[')
+            {
+                keys.AddRange(rest[..length]); // an arrow key
+                i += length;
+            }
+            else i += length; // an answer that nobody asked for
+        }
+
+        typed = [.. keys];
+        return answers;
+    }
+
+    /// <summary>The bytes of the code at the start, or 0 for a key.</summary>
+    private static int LengthOf(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes[1] is (byte)']' or (byte)'_' or (byte)'P')
+        {
+            for (int i = 2; i < bytes.Length; i++)
+            {
+                if (bytes[i] == 7) return i + 1;
+                if (bytes[i] == 0x1b && i + 1 < bytes.Length && bytes[i + 1] == '\\') return i + 2;
+            }
+
+            return bytes.Length; // the end did not come in time
+        }
+
+        if (bytes[1] != '[') return 0;
+        for (int i = 2; i < bytes.Length; i++)
+        {
+            if (bytes[i] is >= 0x40 and <= 0x7e) return i + 1;
+        }
+
+        return bytes.Length;
+    }
+
+    private static bool Understood(ref TerminalAnswers answers, string text)
+    {
+        if (text.StartsWith("\x1b]11;", StringComparison.Ordinal))
+        {
+            answers = answers with { Background = ColorOf(text[5..].TrimEnd('\a', '\\', '\x1b')) };
+            return true;
+        }
+
+        if (text.StartsWith("\x1b_G", StringComparison.Ordinal))
+        {
+            answers = answers with { Kitty = text.Contains(";OK", StringComparison.Ordinal) };
+            return true;
+        }
+
+        if (text.StartsWith("\x1b[?", StringComparison.Ordinal) && text[^1] == 'c')
+        {
+            // The first number is the kind of the terminal, the others say what it can do. 4 means sixels.
+            string[] numbers = text[3..^1].Split(';');
+            answers = answers with { Complete = true, Sixel = Array.IndexOf(numbers, "4", 1) > 0 };
+            return true;
+        }
+
+        if (text.StartsWith("\x1b[6;", StringComparison.Ordinal) && text[^1] == 't')
+        {
+            string[] numbers = text[4..^1].Split(';');
+            if (numbers.Length == 2 && int.TryParse(numbers[0], out int height) && int.TryParse(numbers[1], out int width)) answers = answers with { Cell = (width, height) };
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Reads "rgb:1e1e/1e1e/2e2e", also with fewer digits, and "#1e1e2e".</summary>
+    internal static UiColor ColorOf(string text)
+    {
+        string[] parts = text.StartsWith('#') && text.Length == 7 ? [text[1..3], text[3..5], text[5..7]]
+            : text.StartsWith("rgb", StringComparison.OrdinalIgnoreCase) && text.IndexOf(':') is > 0 and var at ? text[(at + 1)..].Split('/') : [];
+        if (parts.Length < 3) return UiColor.None;
+        Span<byte> color = stackalloc byte[3];
+        for (int i = 0; i < 3; i++)
+        {
+            if (parts[i].Length is < 1 or > 4 || !int.TryParse(parts[i], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int value)) return UiColor.None;
+            color[i] = (byte)Math.Round(value * 255.0 / ((1 << (4 * parts[i].Length)) - 1));
+        }
+
+        return UiColor.Rgb(color[0], color[1], color[2]);
+    }
+}
+
+/// <summary>
+/// Asks the terminal about itself. A question is sent only when nobody can be harmed: a person sits in front of a real
+/// terminal, no key waits to be read, and the program is not in the background. The last question is one that every
+/// terminal answers, so a terminal that does not know the others does not cost any time. Nobody waits longer than
+/// <see cref="Limit"/>. The variable CONSOLETTE_ASK changes that: 0 never asks, and a number of milliseconds is the
+/// longest time to wait, for a slow terminal. With a number the library asks through SSH too.
+/// </summary>
+internal static class TerminalQuestion
+{
+    public static TimeSpan Limit => TimeSpan.FromMilliseconds(Wanted ?? 100);
+
+    private static readonly int? Wanted = int.TryParse(TerminalDetection.Env("CONSOLETTE_ASK"), out int milliseconds) ? Math.Clamp(milliseconds, 0, 10_000) : null;
+
+    private const string Background = "\x1b]11;?\a";
+    private const string Pictures = "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[16t";
+    private const string Last = "\x1b[c";
+
+    private static bool _late, _hooked;
+
+    /// <summary>For tests: answers instead of a terminal.</summary>
+    internal static Func<string, byte[]?>? Test { get; set; }
+
+    /// <summary>The background of the terminal, or null when it cannot be asked.</summary>
+    public static TerminalAnswers? AskBackground() => Ask(Background + Last);
+
+    /// <summary>Which pictures the terminal can draw, or null when it cannot be asked.</summary>
+    public static TerminalAnswers? AskPictures() => Ask(Pictures + Last);
+
+    /// <summary>
+    /// Whether somebody may ask. Through SSH the answer can need longer than the time limit, and then it would stand
+    /// in the window like something that the user has typed.
+    /// </summary>
+    public static bool IsPossible() =>
+        Test is not null ||
+        Wanted != 0 && (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD()) &&
+        !Console.IsOutputRedirected && !Console.IsInputRedirected && !UI.Plain && !TerminalSession.IsActive && !PromptTerminal.IsBusy &&
+        TerminalDetection.Env("TERM") is not (null or "dumb" or "linux" or "unknown") && TerminalDetection.BuildServer() is null &&
+        (Wanted is not null || (TerminalDetection.Env("SSH_CONNECTION") is null && TerminalDetection.Env("SSH_TTY") is null)) && TerminalDetection.Env("INSIDE_EMACS") is null;
+
+    private static TerminalAnswers? Ask(string question)
+    {
+        if (!IsPossible()) return null;
+        byte[]? bytes;
+        if (Test is { } test)
+        {
+            bytes = test(question);
+        }
+        else
+        {
+            try
+            {
+                bytes = UnixTerminal.Ask(question, Limit, sent => TerminalAnswers.Read(sent, out _).Complete);
+            }
+            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or IOException)
+            {
+                bytes = null;
+            }
+        }
+
+        if (bytes is null) return null;
+        TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
+        TypedAhead.Add(typed);
+        if (!answers.Complete) IsLate();
+        return answers;
+    }
+
+    // A very slow terminal answers after the time is over. Its answer must not become the input of the next program.
+    private static void IsLate()
+    {
+        _late = true;
+        if (_hooked) return;
+        _hooked = true;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => ReadLate();
+    }
+
+    /// <summary>Takes answers that came too late out of the input.</summary>
+    public static void ReadLate()
+    {
+        if (!_late || Test is not null) return;
+        _late = false;
+        if (UnixTerminal.Ask("", TimeSpan.Zero, _ => true) is not { } bytes) return;
+        TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
+        TypedAhead.Add(typed);
+        _late = !answers.Complete;
+    }
+}
+
+internal sealed unsafe partial class UnixTerminal
+{
+    private const int Interrupt = 2;
+
+    /// <summary>
+    /// Sends a question to the terminal and collects what comes back, until <paramref name="done"/> or until the time is
+    /// over. Returns null without asking when a key already waits: it would get lost.
+    /// </summary>
+    public static byte[]? Ask(string question, TimeSpan limit, Func<byte[], bool> done)
+    {
+        if (Open() is not { } terminal) return null;
+        var all = new List<byte>();
+        using (terminal)
+        {
+            // Changing the settings of the terminal stops a program that runs in the background.
+            if (tcgetpgrp(terminal._in) != getpgrp()) return null;
+            terminal.MakeRaw();
+            if (!terminal._raw || (question.Length > 0 && NativeTerminal.WaitingBytes(terminal._in) != 0)) return null;
+            terminal.Write(Encoding.ASCII.GetBytes(question));
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            while (true)
+            {
+                int count;
+                fixed (byte* buffer = terminal._buffer) count = (int)read(terminal._in, buffer, (nuint)terminal._buffer.Length);
+                if (count > 0)
+                {
+                    all.AddRange(terminal._buffer.AsSpan(0, count));
+                    if (all.Contains(3) || done([.. all])) break; // 3 is Ctrl+C
+                    continue;
+                }
+
+                if (count == 0 || System.Diagnostics.Stopwatch.GetElapsedTime(started) >= limit) break;
+                Thread.Sleep(1);
+            }
+        }
+
+        // Ctrl+C is only a byte while the terminal is asked. Now it does what it always does.
+        if (all.Contains(3)) _ = kill(0, Interrupt);
+        all.RemoveAll(b => b == 3);
+        return [.. all];
+    }
+
+    [LibraryImport("libc")]
+    private static partial int tcgetpgrp(int file);
+
+    [LibraryImport("libc")]
+    private static partial int getpgrp();
+
+    [LibraryImport("libc")]
+    private static partial int kill(int process, int signal);
+}
+
+internal static unsafe partial class NativeTerminal
+{
+    /// <summary>How many typed bytes wait to be read.</summary>
+    public static int WaitingBytes(int file)
+    {
+        int count = 0;
+        nuint request = OperatingSystem.IsLinux() ? 0x541Bu : 0x4004667Fu;
+        bool behind = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        return (behind ? ioctl(file, request, 0, 0, 0, 0, 0, 0, &count) : ioctl(file, request, &count)) == 0 ? count : 0;
+    }
+
+    /// <summary>The size of one character in pixels, or zero when the terminal does not say it.</summary>
+    public static (int Width, int Height) CellSize()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS() && !OperatingSystem.IsFreeBSD()) return (0, 0);
+        WinSize size = default;
+        bool behind = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        if ((behind ? ioctl(1, TIOCGWINSZ, 0, 0, 0, 0, 0, 0, &size) : ioctl(1, TIOCGWINSZ, &size)) != 0 || size.ws_col == 0 || size.ws_row == 0) return (0, 0);
+        return (size.ws_xpixel / size.ws_col, size.ws_ypixel / size.ws_row);
+    }
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int ioctl(int fd, nuint request, int* count);
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int ioctl(int fd, nuint request, nint a, nint b, nint c, nint d, nint e, nint f, int* count);
+}

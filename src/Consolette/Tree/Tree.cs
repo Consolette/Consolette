@@ -11,7 +11,7 @@ public sealed class Tree : UiBlock<Tree>
 {
     private readonly TreeNode _root = new(new StyledLine(string.Empty));
     private readonly bool _hasRoot;
-    private TreeStyle _style = TreeStyles.Round;
+    private TreeStyle _style { get => UI.Plain ? PlainLooks.Tree : field; set; } = TreeStyles.Round;
     private bool _ascii;
 
     /// <summary>A tree without a common root: every branch starts at the left side.</summary>

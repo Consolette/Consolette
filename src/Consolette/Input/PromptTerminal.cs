@@ -19,12 +19,17 @@ internal interface IKeySource : IInputReader
 internal sealed class PromptTerminal : IDisposable
 {
     private readonly TerminalDevice? _device;
+    private static int _open;
+
+    /// <summary>A question reads the keys now, so nobody else may read from the terminal.</summary>
+    public static bool IsBusy => _open > 0;
 
     private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device)
     {
         Output = output;
         Reader = reader;
         _device = device;
+        _open++;
     }
 
     public UiOutput Output { get; }
@@ -40,7 +45,9 @@ internal sealed class PromptTerminal : IDisposable
         UiOutput output = UI.Output;
         own ??= UI.TestKeys;
         if (own is not null) return new PromptTerminal(output, own, null);
-        PromptInput input = UI.Prompts.Input;
+        _ = ThemeManager.Current; // the theme asks the terminal for its background, and later the keys belong to the question
+        TerminalQuestion.ReadLate();
+        PromptInput input = UI.Plain ? PromptInput.Lines : UI.Prompts.Input;
         bool keyboard = TerminalDetection.IsInputInteractive();
         if (input == PromptInput.Lines || IsDumb() || (input == PromptInput.Auto && !keyboard && !pipeIsData)) return null;
 
@@ -77,5 +84,9 @@ internal sealed class PromptTerminal : IDisposable
         else _device.Lend(work);
     }
 
-    public void Dispose() => _device?.Dispose();
+    public void Dispose()
+    {
+        _open--;
+        _device?.Dispose();
+    }
 }

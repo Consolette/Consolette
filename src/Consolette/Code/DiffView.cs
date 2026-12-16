@@ -11,7 +11,7 @@ public sealed class DiffView : UiBlock<DiffView>
     private readonly List<DiffLine> _lines;
     private readonly bool _whole; // all lines are known, not only the ones around the changes
     private readonly bool _lineEndsOnly;
-    private DiffStyle _style = DiffStyles.Unified;
+    private DiffStyle _style { get => UI.Plain ? DiffStyles.Unified : field; set; } = DiffStyles.Unified;
     private CodeLanguage.Kind _language;
     private int _context = 3;
     private bool _cut;
@@ -255,7 +255,7 @@ public sealed class DiffView : UiBlock<DiffView>
                 text = CodeText.Mark(text, marks, style => Clear(style, back).On(back).Bold());
             }
 
-            return _view._cut ? [text.Cut(room)] : CodeText.Wrap(text, room, _theme.MutedStyle).Select(part => part.Row);
+            return _view._cut && !UI.Plain ? [text.Cut(room)] : CodeText.Wrap(text, room, _theme.MutedStyle).Select(part => part.Row);
         }
 
         /// <summary>The row for hidden lines or for another file. Null for a line of text.</summary>

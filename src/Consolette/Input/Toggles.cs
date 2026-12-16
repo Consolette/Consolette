@@ -7,7 +7,7 @@ namespace Consolette;
 /// current one, and on the name of a group all of its switches. The answer says for every name if it is on:
 /// <c>answer["Dark mode"]</c>.
 /// </summary>
-public sealed class Toggles : ListPrompt<Toggles, string, IReadOnlyDictionary<string, bool>>
+public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDictionary<string, bool>>
 {
     private readonly OrderedDictionary<string, bool> _start = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _about = new(StringComparer.OrdinalIgnoreCase);

@@ -94,12 +94,13 @@ public static class Catalog
 
         // Pictures
         new(Pictures, "Canvas", "Lines, circles and curves, drawn with small pixels.", CanvasExamples.All),
-        new(Pictures, "Picture", "PNG and BMP files as colored characters.", PictureExamples.All),
+        new(Pictures, "Picture", "PNG and BMP files, with real pixels where the terminal can, else with colored characters.", PictureExamples.All),
         new(Pictures, "QrCode", "Codes that a phone reads from the screen.", QrCodeExamples.All),
 
         // More
         new(More, "App", "Programs with commands, options, help and Tab completion.", AppExamples.All),
         new(More, "Themes", $"{ThemeNames.All.Count} sets of colors, for dark and for light terminals.", ThemeExamples.All),
+        new(More, "Terminal", "What the library finds out about the terminal by itself, and what you can do with it.", TerminalExamples.All),
         new(More, "Export", "Save the output as a picture or a page, and test your program.", ExportExamples.All),
         new(More, "Recipes", "Short answers to the question: how do I do that?", RecipeExamples.All),
     ];

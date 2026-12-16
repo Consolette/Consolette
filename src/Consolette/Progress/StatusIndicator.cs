@@ -25,7 +25,7 @@ public enum StatusLevel
 public sealed class StatusIndicator : UiBlock<StatusIndicator>
 {
     private StyledLine _message;
-    private StatusStyle _style = StatusStyles.Dots;
+    private StatusStyle _style { get => UI.Plain ? PlainLooks.Status : field; set; } = StatusStyles.Dots;
     private UiStyle? _messageStyle;
     private string? _symbol;
 

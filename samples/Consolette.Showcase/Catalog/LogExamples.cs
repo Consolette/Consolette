@@ -54,6 +54,13 @@ public static class LogExamples
                 string name = "Ann";
                 Quiet().Style(LogStyles.Signs).Info($"<b>{name}</> came back after <accent>{12} days</>");
             }, still: 1, moves: false),
+        Example.Of("Log", "Values in color", "Highlight finds numbers, addresses, paths and more in the texts. UI.Log.Highlight() does the same for the log of your program.",
+            () => new LogView(4)
+                .Highlight()
+                .Highlight("refused", Tone.Error)
+                .Add(LogKind.Info, "GET /api/orders/1041 took 23.5 ms", new DateTime(2026, 5, 4, 9, 12, 7))
+                .Add(LogKind.Info, "Read 4.2 MB from https://shop.example.com/feed", new DateTime(2026, 5, 4, 9, 12, 8))
+                .Add(LogKind.Warning, "10.0.0.7:5432 refused the connection, try 2 of 5", new DateTime(2026, 5, 4, 9, 12, 9))),
         Movie.Example("Log", "Inside a live screen", "A LogView shows the last lines. Everything that UI.Log writes goes there until the end.",
             """
             var view = new LogView(5).Fill();

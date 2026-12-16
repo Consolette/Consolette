@@ -7,7 +7,7 @@ namespace Consolette;
 /// with a name, the ones of the theme and a page with all hues; Tab goes to the next page. A typed name or "#ff9e3d" works
 /// too. The short way is <c>UI.PickColor("Label")</c>.
 /// </summary>
-public sealed class ColorPicker : Prompt<ColorPicker, UiColor>
+public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 {
     /// <summary>Some colors that belong together. The page of the hues has a fixed number of columns.</summary>
     private sealed record Page(string Name, Func<UiTheme, List<(string Name, UiColor Color)>> Colors, bool IsSmooth = false);
@@ -306,14 +306,14 @@ public sealed class ColorPicker : Prompt<ColorPicker, UiColor>
     private Row Shown(UiColor color, UiTheme theme, UiStyle style, int room)
     {
         string hex = Hex(color), sign = new(ColorLook.Ascii ? '#' : '█', 2);
-        Row row = RowKit.Of(sign, color);
+        Row row = UI.Plain ? [] : RowKit.Of(sign, color);
         if (OwnName(color) is { } name && name != hex)
         {
-            row.Put(" ", default).Put(name, style);
+            row.Put(row.Count > 0 ? " " : string.Empty, default).Put(name, style);
             return row.Columns() + 2 + hex.Length <= room ? row.Put("  " + hex, theme.MutedStyle) : row.Cut(room);
         }
 
-        row.Put(" ", default).Put(hex, style);
+        row.Put(row.Count > 0 ? " " : string.Empty, default).Put(hex, style);
         string near = "  near " + Named.MinBy(one => Distance(one.Color, color)).Name;
         return row.Columns() + near.Length <= room ? row.Put(near, theme.MutedStyle) : row.Cut(room);
     }

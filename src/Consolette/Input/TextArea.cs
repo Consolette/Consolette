@@ -7,7 +7,7 @@ namespace Consolette;
 /// Ctrl+D ends the text. The keys of a shell work, long lines wrap between words, and a long text scrolls. With Ctrl+O
 /// or F4 the user can write in the own editor. The short way is <c>UI.AskText("Release notes")</c>.
 /// </summary>
-public sealed class TextArea : TextPrompt<TextArea, string>
+public sealed partial class TextArea : TextPrompt<TextArea, string>
 {
     /// <summary>Lines longer than this are hard to read, also in a wide window.</summary>
     private const int WidestLine = 80, WidthOfAPicture = 40;

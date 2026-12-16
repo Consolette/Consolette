@@ -52,7 +52,7 @@ public sealed partial class Table
         public Plan(Table table, int available)
         {
             _table = table;
-            _style = table._style;
+            _style = UI.Plain ? PlainLooks.Table : table._style;
             (_columns, _rows, _footer, int hidden) = table.View();
             _align = new TextAlignment[_columns.Count];
             if (_columns.Count == 0) return;
@@ -316,7 +316,7 @@ public sealed partial class Table
                 TableCell cell = cells[c];
                 int last = part == Part.Section ? _columns.Count - 1 : Math.Min(_columns.Count, i + cell.Columns) - 1;
                 int width = _edge[last] - _pad - _x[i];
-                Overflow overflow = part == Part.Data ? _columns[i].Overflow : Overflow.Wrap;
+                Overflow overflow = part == Part.Data && !UI.Plain ? _columns[i].Overflow : Overflow.Wrap;
                 if (!cell.FitsPlain(width) && !(overflow == Overflow.Crop && cell.Block is null))
                 {
                     line.Wrapped ??= new List<Row>?[cells.Length];
@@ -423,7 +423,7 @@ public sealed partial class Table
                 y += line.Height;
             }
 
-            TextLayout.Draw(buffer, x + (Width > 1 ? 1 : 0), y, _caption, buffer.Height - y);
+            TextLayout.Draw(buffer, x + (Width > 1 && !UI.Plain ? 1 : 0), y, _caption, buffer.Height - y);
             if (_style.Ascii || _theme.Glyphs == ThemeGlyphs.Ascii) Region.ToAscii(buffer, x, top, y - top + _caption.Count);
         }
 

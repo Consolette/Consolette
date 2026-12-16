@@ -42,7 +42,8 @@ internal class PromptRegion(UiOutput? output = null)
     }
 
     /// <summary>Draws the one row that stays after the answer.</summary>
-    public virtual void ShowLast(IQuestion question, Row last, bool cancelled) => Show([last.Cut(Output.Width)]);
+    public virtual void ShowLast(IQuestion question, Row last, bool cancelled) =>
+        Show(UI.Plain ? TextLayout.Wrap(last, Output.Width) : [last.Cut(Output.Width)]);
 
     /// <summary>The place for this question: on the picture of a full screen, on the line of a guide, or below the cursor.</summary>
     public static PromptRegion For(IQuestion question, UiOutput output) =>

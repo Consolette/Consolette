@@ -52,7 +52,7 @@ public readonly record struct DateSpan(DateOnly From, DateOnly To)
 /// Asks for the first and the last day of something: <c>new DateSpanPicker("Trip").MaxDays(14).Ask()</c>. Enter takes the
 /// first day, then the last one; Backspace goes back. The short way is <c>UI.PickDates("Trip")</c>.
 /// </summary>
-public sealed class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan>
+public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan>
 {
     private DateOnly? _first, _last;
     private int _fewest = 1, _most = int.MaxValue;

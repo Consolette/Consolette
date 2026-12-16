@@ -2,7 +2,7 @@
 namespace Consolette;
 
 /// <summary>A message that must not be overlooked: a note, a tip, a success, a warning or an error.</summary>
-public sealed class Callout : UiBlock<Callout>
+public sealed partial class Callout : UiBlock<Callout>
 {
     private readonly Tone _tone;
     private readonly string _glyph;

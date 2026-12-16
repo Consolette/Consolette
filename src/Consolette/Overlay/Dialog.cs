@@ -5,7 +5,7 @@ namespace Consolette;
 /// returns the text of the button. In a full screen it lies on the picture and gives it back, outside it is a normal question.
 /// Anything can stand in it, also a <see cref="Form"/>. The short way for yes and no is <c>UI.Dialog("Delete 3 files?")</c>.
 /// </summary>
-public sealed class Dialog : Prompt<Dialog, string>
+public sealed partial class Dialog : Prompt<Dialog, string>
 {
     /// <summary>A sentence is easy to read as long as its rows are not too long.</summary>
     private const int TextColumns = 56, LeastColumns = 28;

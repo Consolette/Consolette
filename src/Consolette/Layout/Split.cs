@@ -7,7 +7,7 @@ namespace Consolette;
 /// own, can be divided again and gets its content at any time: <c>screen["main"].Show(table)</c>. In
 /// <c>UI.FullScreen</c> and <see cref="UI.Live"/> it fills the window; printed, it is as high as its content.
 /// </summary>
-public sealed class Split : UiBlock<Split>
+public sealed partial class Split : UiBlock<Split>
 {
     private const int Readable = 10;
 

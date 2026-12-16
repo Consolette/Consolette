@@ -4,7 +4,7 @@ namespace Consolette;
 /// A title that opens and closes its content: <c>new Section("Details", table).Open()</c>. A still picture shows it as it is; in a
 /// full screen the user opens it with Enter. Several of them that belong together are an <see cref="Accordion"/>.
 /// </summary>
-public sealed class Section : UiBlock<Section>, IKeyTaker
+public sealed partial class Section : UiBlock<Section>, IKeyTaker
 {
     private readonly UiComponent[] _content;
     private readonly StyledLine _name;
@@ -85,7 +85,7 @@ public sealed class Section : UiBlock<Section>, IKeyTaker
 /// Sections that belong together: <c>new Accordion().Add("Network", table).Add("Disk", chart).OnlyOne()</c>. In a full screen the arrows go
 /// from title to title and Enter opens and closes.
 /// </summary>
-public sealed class Accordion : UiBlock<Accordion>, IKeyTaker
+public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
 {
     private readonly List<Section> _sections = [];
     private readonly Folds _folds;
@@ -155,7 +155,7 @@ public sealed class Accordion : UiBlock<Accordion>, IKeyTaker
 }
 
 /// <summary>Draws one or more sections and moves through them. The keys and the scrolling are here only once.</summary>
-internal sealed class Folds(IReadOnlyList<Section> sections)
+internal sealed partial class Folds(IReadOnlyList<Section> sections)
 {
     private int _at, _top, _hidden, _page = 10;
     private bool _follow = true;

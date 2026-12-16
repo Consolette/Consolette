@@ -94,6 +94,9 @@ internal interface IQuestion
     /// <summary>For forms: asks each question for its own line.</summary>
     IReadOnlyList<IQuestion> Parts { get; }
 
+    /// <summary>What is typed must not be seen.</summary>
+    bool IsSecret { get; }
+
     /// <summary>The rows in a window of this size.</summary>
     List<Row> Picture(int width, int rows, string busy, int secondsLeft);
 

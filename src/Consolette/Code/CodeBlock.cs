@@ -11,7 +11,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     private readonly string _languageName;
     private readonly HashSet<int> _marked = [];
     private readonly List<(int Line, int Column, string Text, Tone Tone)> _notes = [];
-    private CodeStyle _style = CodeStyles.Pane;
+    private CodeStyle _style { get => UI.Plain ? CodeStyles.Plain : field; set; } = CodeStyles.Pane;
     private (CodePaint Paint, List<Row> Rows)? _drawn;
     private int _first = 1, _skip, _take = int.MaxValue;
     private bool? _numbers;
@@ -197,7 +197,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
             bool marked = _marked.Contains(number) || (i + 1 < _first && _marked.Contains(i + 1));
             int less = 0;
             Row text = room < 36 ? CodeText.Closer(code[i], out less) : code[i];
-            var parts = _cut ? [(text.Cut(room), 0, 0)] : CodeText.Wrap(text, room, theme.MutedStyle);
+            var parts = _cut && !UI.Plain ? [(text.Cut(room), 0, 0)] : CodeText.Wrap(text, room, theme.MutedStyle);
             for (int p = 0; p < parts.Count; p++)
             {
                 (Row part, int start, int shift) = parts[p];
@@ -230,13 +230,14 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
 
         IEnumerable<Row> NoteRows(string text, UiStyle style, int column)
         {
+            if (UI.Plain) (text, column) = ("note: " + text, 0);
             int beside = room - column - 2;
             int needed = CharacterWidth.Width(text);
             if (needed <= beside || beside >= 24)
             {
                 List<Row> lines = RowKit.Wrap(text, style, Math.Max(1, beside));
                 for (int i = 0; i < lines.Count; i++)
-                    yield return Gutter(string.Empty, false).Put(RowKit.Space(column) + (i == 0 ? "▲ " : "  "), style.Bold()).Put(lines[i]);
+                    yield return Gutter(string.Empty, false).Put(RowKit.Space(column) + (i == 0 && !UI.Plain ? "▲ " : "  "), style.Bold()).Put(lines[i]);
                 yield break;
             }
 

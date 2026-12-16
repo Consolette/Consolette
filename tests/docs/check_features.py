@@ -13,7 +13,7 @@ import os, re, shutil, struct, subprocess, sys, tempfile, zlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PAGE = os.path.join(ROOT, "docs", "FEATURES.md")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
-SHELL = ("shop ", "echo ", "CI=", "NO_COLOR=", "dotnet ")
+SHELL = ("shop ", "cui ", "echo ", "CI=", "NO_COLOR=", "dotnet ")
 STATES = re.compile(r"(yes|partly|no)\b|\.NET 10 only")
 
 

@@ -69,7 +69,7 @@ public static class QrStyles
 /// A QR code that a phone can read from the screen: <c>new QrCode("https://example.com").Caption("Scan me")</c>. It is as small as
 /// the text allows. In a window that is too narrow it says how many columns it needs, because half a code cannot be read.
 /// </summary>
-public sealed class QrCode : UiBlock<QrCode>
+public sealed partial class QrCode : UiBlock<QrCode>
 {
     private readonly string _text;
     private QrMatrix? _matrix;

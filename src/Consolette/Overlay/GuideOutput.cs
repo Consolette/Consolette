@@ -56,7 +56,7 @@ internal sealed class GuideOutput : UiOutput
 
     public override (int Width, int Height) Size => (Math.Max(1, Below.Width - Inset), Below.Size.Height);
 
-    internal override int Inset => (Below.Width < 12 ? 0 : Style.Numbers ? 4 : 2) + Below.Inset;
+    internal override int Inset => (Below.Width < 12 || UI.Plain ? 0 : Style.Numbers ? 4 : 2) + Below.Inset;
 
     private int Own => Inset - Below.Inset;
 
@@ -125,12 +125,12 @@ internal sealed class GuideOutput : UiOutput
 
     // ------------------------------------------------------------------ everything that others write
 
-    internal override void WriteFrame(ScreenBuffer frame, string before = "")
+    internal override void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
     {
         List<Row> rows = With(RowKit.FromBuffer(frame), GuideRow.Text);
         var wide = ScreenBuffer.Create(Below.Width, rows.Count);
         TextLayout.Draw(wide, 0, 0, rows, rows.Count);
-        Below.WriteFrame(wide, before);
+        Below.WriteFrame(wide, before, after);
     }
 
     internal override void WriteText(string text)
@@ -181,6 +181,12 @@ internal sealed class GuideRegion(GuideOutput guide) : PromptRegion(guide.Below)
 
     public override void ShowLast(IQuestion question, Row last, bool cancelled)
     {
+        if (UI.Plain)
+        {
+            base.ShowLast(question, last, cancelled);
+            return;
+        }
+
         UiTheme theme = ThemeManager.Current;
         GuideStyle look = guide.Style;
         int room = guide.Width;

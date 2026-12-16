@@ -6,7 +6,7 @@ namespace Consolette;
 /// The base of the questions for a day. Arrows move by days and weeks, Page Up and Page Down by months, with Shift or
 /// Ctrl by years. A typed date such as "2026-12-28" or "+3" works too.
 /// </summary>
-public abstract class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : DatePrompt<TSelf, TResult>
+public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : DatePrompt<TSelf, TResult>
 {
     private readonly record struct Marked(DateOnly From, DateOnly To, Tone Tone, string Text);
 

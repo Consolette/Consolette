@@ -6,7 +6,7 @@ namespace Consolette;
 /// ScatterChart.From(requests, r => r.Size, r => r.Time).Unit(" ms").Trend().Print();
 /// </code>
 /// </summary>
-public sealed class ScatterChart : PlotChart<ScatterChart>
+public sealed partial class ScatterChart : PlotChart<ScatterChart>
 {
     private readonly List<(string Name, List<(double X, double Y)> Points)> _series = [];
     private ScatterChartStyle _style = ScatterChartStyles.Dots;

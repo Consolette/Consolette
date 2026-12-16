@@ -12,4 +12,8 @@
     <Description>A fast, beautiful console UI library: tables, prompts, progress, live screens.</Description>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Consolette.Tests" />
+  </ItemGroup>
+
 </Project>

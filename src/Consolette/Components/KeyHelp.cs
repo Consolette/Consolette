@@ -4,7 +4,7 @@ namespace Consolette;
 /// One line that says which keys work: <c>new KeyHelp(("↑↓", "move"), ("Enter", "choose"))</c>. The most important keys
 /// come first. In a narrow window the last ones go away and … stands for them.
 /// </summary>
-public sealed class KeyHelp : UiBlock<KeyHelp>
+public sealed partial class KeyHelp : UiBlock<KeyHelp>
 {
     private readonly List<(string Key, string Text)> _keys = [];
     private KeyHelpStyle _style = KeyHelpStyles.Plain;

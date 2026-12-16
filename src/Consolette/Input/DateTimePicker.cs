@@ -4,7 +4,7 @@ namespace Consolette;
 /// Asks for a day and a time together: <c>new DateTimePicker("Start").Step(15).Ask()</c>. Tab or Enter goes from the day to
 /// the time. The short way is <c>UI.PickDateTime("Start")</c>.
 /// </summary>
-public sealed class DateTimePicker : DatePrompt<DateTimePicker, DateTime>
+public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime>
 {
     private readonly TimeParts _time = new();
     private TimePickerStyle _timeLook = TimePickerStyles.Simple;

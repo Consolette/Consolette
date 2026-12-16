@@ -4,7 +4,7 @@ namespace Consolette;
 /// Asks for a time: <c>new TimePicker("Start").Step(15).Ask()</c>. The arrows go from hours to minutes and change them, and
 /// digits type the time. The short way is <c>UI.PickTime("Start")</c>.
 /// </summary>
-public sealed class TimePicker : Prompt<TimePicker, TimeOnly>
+public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
 {
     private readonly TimeParts _time = new();
     private TimePickerStyle? _look;
