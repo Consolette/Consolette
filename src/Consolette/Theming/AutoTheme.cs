@@ -21,8 +21,8 @@ public sealed partial record UiTheme
     {
         ArgumentNullException.ThrowIfNull(other);
         if (other.IsLight == IsLight) throw new ArgumentException($"One theme has to be light and the other dark, but \"{Name}\" and \"{other.Name}\" are both {(IsLight ? "light" : "dark")}.", nameof(other));
-        UiTheme self = this with { Pair = null };
-        other = other with { Pair = null };
+        UiTheme self = IsAuto ? this with { Pair = null } : this;
+        if (other.IsAuto) other = other with { Pair = null };
         self = AutoTheme.BuiltIn(self);
         other = AutoTheme.BuiltIn(other);
         return this with { Pair = IsLight ? (other, self) : (self, other) };
@@ -35,6 +35,7 @@ public sealed partial record UiTheme
     internal UiTheme For(bool light)
     {
         if (Pair is not { } pair) return this;
+        if (ReferenceEquals(this, AutoTheme.Default)) return light ? pair.Light : pair.Dark;
         (UiTheme same, UiTheme other) = IsLight ? (pair.Light, pair.Dark) : (pair.Dark, pair.Light);
         if (light == IsLight) return this with { Pair = null } == same ? same : this with { Pair = null };
         // What was changed with a "with" expression after Auto() holds for the other form too.
@@ -54,24 +55,31 @@ internal static class AutoTheme
 
     public static UiTheme PartnerOf(UiTheme theme)
     {
-        (UiTheme, UiTheme)[] pairs =
-        [
-            (UiThemes.Aurora, UiThemes.Daybreak), (UiThemes.Mocha, UiThemes.Latte), (UiThemes.TokyoNight, UiThemes.TokyoDay),
-            (UiThemes.Gruvbox, UiThemes.GruvboxLight), (UiThemes.RosePine, UiThemes.RosePineDawn),
-            (UiThemes.SolarizedDark, UiThemes.SolarizedLight), (UiThemes.GitHubDark, UiThemes.GitHubLight),
-            (UiThemes.ContrastDark, UiThemes.Contrast),
-        ];
-        foreach ((UiTheme dark, UiTheme light) in pairs)
+        UiTheme? partner = !ReferenceEquals(BuiltIn(theme), UiThemes.Find(theme.Name)) ? null : theme.Name switch
         {
-            if (theme == dark) return light;
-            if (theme == light) return dark;
-        }
-
-        return UiTheme.From(theme.Accent, light: !theme.IsLight) with { Name = theme.Name, Glyphs = theme.Glyphs };
+            "Aurora" => UiThemes.Daybreak,
+            "Daybreak" => UiThemes.Aurora,
+            "Mocha" => UiThemes.Latte,
+            "Latte" => UiThemes.Mocha,
+            "TokyoNight" => UiThemes.TokyoDay,
+            "TokyoDay" => UiThemes.TokyoNight,
+            "Gruvbox" => UiThemes.GruvboxLight,
+            "GruvboxLight" => UiThemes.Gruvbox,
+            "RosePine" => UiThemes.RosePineDawn,
+            "RosePineDawn" => UiThemes.RosePine,
+            "SolarizedDark" => UiThemes.SolarizedLight,
+            "SolarizedLight" => UiThemes.SolarizedDark,
+            "GitHubDark" => UiThemes.GitHubLight,
+            "GitHubLight" => UiThemes.GitHubDark,
+            "ContrastDark" => UiThemes.Contrast,
+            "Contrast" => UiThemes.ContrastDark,
+            _ => null,
+        };
+        return partner ?? UiTheme.From(theme.Accent, light: !theme.IsLight) with { Name = theme.Name, Glyphs = theme.Glyphs };
     }
 
     /// <summary>The object of the list when the theme is a built-in one, so a menu of themes finds it.</summary>
-    public static UiTheme BuiltIn(UiTheme theme) => UiThemes.All.FirstOrDefault(known => known == theme) ?? theme;
+    public static UiTheme BuiltIn(UiTheme theme) => UiThemes.Find(theme.Name) is { } known && (ReferenceEquals(known, theme) || known == theme) ? known : theme;
 
     /// <summary>Whether the background of the terminal is light. Null: nobody knows, and dark is the better guess.</summary>
     public static bool? IsLight => _found is { } found ? found.Light : null;

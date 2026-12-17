@@ -73,7 +73,7 @@ public static class ToastStyles
 public sealed class ToastSettings
 {
     /// <summary>The look.</summary>
-    public ToastStyle Style { get; set; } = ToastStyles.Card;
+    public ToastStyle Style { get => field ?? ToastStyles.Card; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
 
     /// <summary>The place in the window.</summary>
     public Spot Spot { get; set; } = Spot.TopRight;

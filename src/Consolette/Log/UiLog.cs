@@ -33,7 +33,10 @@ public sealed class UiLog
     /// <summary>What a log and everything that comes from it have in common.</summary>
     private sealed class Settings
     {
-        public volatile LogStyle Style = LogStyles.Columns;
+        private volatile LogStyle? _style;
+
+        public LogStyle Style { get => _style ?? LogStyles.Columns; set => _style = value; }
+
         public volatile LogKind Least = LogKind.Debug;
         public volatile LogView? View;
         public volatile HighlightRules? Highlight;
