@@ -58,8 +58,8 @@ public static class CharacterWidth
     {
         if (string.IsNullOrEmpty(text)) return 0;
 
-        // Fast path: printable ASCII is exactly one column per character.
-        if (IsAscii(text)) return text.Length;
+        // Fast path: one column for every character.
+        if (IsSimple(text)) return text.Length;
 
         int total = 0;
         for (int i = 0; i < text.Length; i += NextCluster(text.AsSpan(i), out int width), total += width)
@@ -107,8 +107,46 @@ public static class CharacterWidth
         }
     }
 
-    /// <summary>True for printable ASCII: one column for every character.</summary>
-    internal static bool IsAscii(ReadOnlySpan<char> text) => text.IndexOfAnyExceptInRange(' ', '~') < 0;
+    /// <summary>
+    /// True when every character takes one column and stands alone: letters of Europe, lines, blocks and most signs. A text with
+    /// marks that join the character before them is not simple, so it takes the slow way.
+    /// </summary>
+    internal static bool IsSimple(ReadOnlySpan<char> text)
+    {
+        int other = text.IndexOfAnyExceptInRange(' ', '~');
+        if (other < 0) return true;
+        foreach (char c in text[other..])
+        {
+            if ((SimpleCharacters[c >> 6] >> (c & 63) & 1) == 0) return false;
+        }
+
+        return true;
+    }
+
+    // One bit for every character of the first plane.
+    private static readonly ulong[] SimpleCharacters = MakeSimpleCharacters();
+
+    private static ulong[] MakeSimpleCharacters()
+    {
+        ReadOnlySpan<(int First, int Last)> blocks =
+        [
+            (0x20, 0x7E), (0xA1, 0xAC), (0xAE, 0x2FF),    // Latin
+            (0x370, 0x482), (0x48A, 0x52F),               // Greek, Cyrillic
+            (0x2010, 0x2027), (0x2030, 0x205E), (0x2070, 0x209C), (0x20A0, 0x20C0), // punctuation, small numbers, money
+            (0x2100, 0x27BF), (0x2800, 0x28FF), (0x2900, 0x2BFF), // arrows, lines, blocks, signs, dots
+            (0xE0A0, 0xE0D7),                             // signs of a prompt
+        ];
+        var bits = new ulong[1024];
+        foreach ((int first, int last) in blocks)
+        {
+            for (int c = first; c <= last; c++)
+            {
+                if (!IsWide(c) && !IsZeroWidth(c)) bits[c >> 6] |= 1UL << (c & 63);
+            }
+        }
+
+        return bits;
+    }
 
     /// <summary>Width of a single rune in terminal columns: 0, 1 or 2.</summary>
     public static int Width(Rune rune)

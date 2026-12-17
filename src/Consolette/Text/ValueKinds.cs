@@ -22,6 +22,9 @@ public sealed class ValueKinds
     // The answer for types that were looked up, also for derived ones and for types that nobody described.
     private readonly ConcurrentDictionary<Type, ValueKind?> _found = new();
 
+    // Asked for every value that is shown, so it must cost nothing: IsEmpty of the list above takes all its locks.
+    private volatile bool _any;
+
     internal ValueKinds()
     {
     }
@@ -30,6 +33,7 @@ public sealed class ValueKinds
     public ValueKind<T> For<T>()
     {
         var kind = (ValueKind<T>)_own.GetOrAdd(typeof(T), _ => new ValueKind<T>());
+        _any = true;
         _found.Clear();
         return kind;
     }
@@ -45,7 +49,7 @@ public sealed class ValueKinds
     /// <summary>The description of this type, or of the nearest type it is made from.</summary>
     internal ValueKind? Find(Type type)
     {
-        if (_own.IsEmpty) return null; // costs nothing for programs without own types
+        if (!_any) return null;
         if (_found.TryGetValue(type, out ValueKind? known)) return known;
         ValueKind? kind = null;
         for (Type? at = Nullable.GetUnderlyingType(type) ?? type; at is not null && kind is null; at = at.BaseType) _own.TryGetValue(at, out kind);
@@ -53,7 +57,7 @@ public sealed class ValueKinds
         return _found[type] = kind;
     }
 
-    internal ValueKind? Of(object? value) => value is null || _own.IsEmpty ? null : Find(value.GetType());
+    internal ValueKind? Of(object? value) => value is null || !_any ? null : Find(value.GetType());
 }
 
 /// <summary>The part of <see cref="ValueKind{T}"/> that does not need the type.</summary>

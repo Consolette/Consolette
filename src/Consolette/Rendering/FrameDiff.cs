@@ -89,6 +89,10 @@ public sealed class FrameDiff
         ComputeCells(previous, current, mode);
     }
 
+    /// <summary>True when the cells are the same byte for byte. Equal cells can have other bytes between their fields, then this is false.</summary>
+    private static bool SameBytes(ReadOnlySpan<Cell> first, ReadOnlySpan<Cell> second) =>
+        System.Runtime.InteropServices.MemoryMarshal.AsBytes(first).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(second));
+
     private void ComputeCells(ScreenBuffer previous, ScreenBuffer current, ColorMode mode)
     {
         int width = current.Width;
@@ -111,6 +115,13 @@ public sealed class FrameDiff
 
         for (int i = 0; i < compared; i++)
         {
+            // Most rows of a picture that moves stay as they are.
+            if (i % width == 0 && SameBytes(oldCells.AsSpan(i, width), newCells.AsSpan(i, width)))
+            {
+                i += width - 1;
+                continue;
+            }
+
             ref readonly Cell next = ref newCells[i];
             ref readonly Cell old = ref oldCells[i];
             if (next.Equals(old))

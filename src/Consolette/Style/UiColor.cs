@@ -15,20 +15,15 @@ public enum ColorKind : byte
 /// </summary>
 public readonly struct UiColor : IEquatable<UiColor>
 {
-    private readonly ColorKind _kind;
-    private readonly byte _index;   // ANSI16 (0-15) or ANSI256 (0-255)
-    private readonly byte _r;
-    private readonly byte _g;
-    private readonly byte _b;
+    // The kind in the highest byte, then red, green and blue, or the number in the palette in the lowest byte. One number
+    // makes cells small and quick to compare.
+    private readonly uint _packed;
 
-    private UiColor(ColorKind kind, byte index, byte r = 0, byte g = 0, byte b = 0)
-    {
-        _kind = kind;
-        _index = index;
-        _r = r;
-        _g = g;
-        _b = b;
-    }
+    private UiColor(ColorKind kind, byte index) => _packed = (uint)kind << 24 | index;
+
+    private UiColor(byte r, byte g, byte b) => _packed = (uint)ColorKind.Rgb << 24 | (uint)r << 16 | (uint)g << 8 | b;
+
+    internal uint Packed => _packed;
 
     /// <summary>Terminal default color.</summary>
     public static UiColor None => default;
@@ -47,7 +42,7 @@ public readonly struct UiColor : IEquatable<UiColor>
     }
 
     /// <summary>A 24-bit true color.</summary>
-    public static UiColor Rgb(byte r, byte g, byte b) => new(ColorKind.Rgb, 0, r, g, b);
+    public static UiColor Rgb(byte r, byte g, byte b) => new(r, g, b);
 
     /// <summary>Equality operator .</summary>
     public static bool operator ==(UiColor left, UiColor right) => left.Equals(right);
@@ -99,7 +94,7 @@ public readonly struct UiColor : IEquatable<UiColor>
     }
 
     /// <summary>The red, green and blue parts, also for palette colors (with their usual values).</summary>
-    internal (byte R, byte G, byte B) ToRgb() => _kind == ColorKind.Rgb ? (_r, _g, _b) : RgbOf(_index);
+    internal (byte R, byte G, byte B) ToRgb() => Kind == ColorKind.Rgb ? (R, G, B) : RgbOf(Index);
 
     /// <summary>
     /// A color between this one and <paramref name="other"/>: 0 is this color, 1 the other. The way between them
@@ -107,24 +102,24 @@ public readonly struct UiColor : IEquatable<UiColor>
     /// </summary>
     public UiColor Mix(UiColor other, double amount)
     {
-        if (_kind == ColorKind.None || other._kind == ColorKind.None) return amount < 0.5 ? this : other;
+        if (Kind == ColorKind.None || other.Kind == ColorKind.None) return amount < 0.5 ? this : other;
         return OkLab.Mix(ToRgb(), other.ToRgb(), Math.Clamp(amount, 0, 1));
     }
 
     /// <summary>How this color is encoded.</summary>
-    public ColorKind Kind => _kind;
+    public ColorKind Kind => (ColorKind)(_packed >> 24);
 
     /// <summary>The palette index when <see cref="Kind"/> is Ansi16 or Ansi256.</summary>
-    public byte Index => _index;
+    public byte Index => Kind == ColorKind.Rgb ? (byte)0 : (byte)_packed;
 
     /// <summary>The red component when <see cref="Kind"/> is Rgb.</summary>
-    public byte R => _r;
+    public byte R => (byte)(_packed >> 16);
 
     /// <summary>The green component when <see cref="Kind"/> is Rgb.</summary>
-    public byte G => _g;
+    public byte G => (byte)(_packed >> 8);
 
     /// <summary>The blue component when <see cref="Kind"/> is Rgb.</summary>
-    public byte B => _b;
+    public byte B => Kind == ColorKind.Rgb ? (byte)_packed : (byte)0;
 
     /// <summary>
     /// Maps this color to <paramref name="mode"/>, returning a color usable in that mode.
@@ -136,7 +131,7 @@ public readonly struct UiColor : IEquatable<UiColor>
         {
             ColorMode.None => None,
             ColorMode.Ansi16 => ToAnsi16(),
-            ColorMode.Ansi256 => _kind == ColorKind.Rgb ? ToAnsi256() : this,
+            ColorMode.Ansi256 => Kind == ColorKind.Rgb ? ToAnsi256() : this,
             ColorMode.TrueColor => this,
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
@@ -144,41 +139,40 @@ public readonly struct UiColor : IEquatable<UiColor>
 
     private UiColor ToAnsi16()
     {
-        return _kind switch
+        return Kind switch
         {
             ColorKind.None => None,
             ColorKind.Ansi16 => this,
-            ColorKind.Ansi256 => new UiColor(ColorKind.Ansi16, (byte)(Ansi256ToAnsi16[_index])),
-            ColorKind.Rgb => new UiColor(ColorKind.Ansi16, (byte)NearestAnsi16(_r, _g, _b)),
+            ColorKind.Ansi256 => new UiColor(ColorKind.Ansi16, (byte)(Ansi256ToAnsi16[Index])),
+            ColorKind.Rgb => new UiColor(ColorKind.Ansi16, (byte)NearestAnsi16(R, G, B)),
             _ => None,
         };
     }
 
     private UiColor ToAnsi256()
     {
-        return _kind switch
+        return Kind switch
         {
             ColorKind.None => None,
             ColorKind.Ansi16 => this,
             ColorKind.Ansi256 => this,
-            ColorKind.Rgb => new UiColor(ColorKind.Ansi256, (byte)(16 + Ansi256Cube(_r, _g, _b))),
+            ColorKind.Rgb => new UiColor(ColorKind.Ansi256, (byte)(16 + Ansi256Cube(R, G, B))),
             _ => None,
         };
     }
 
-    public bool Equals(UiColor other) =>
-        _kind == other._kind && _index == other._index && _r == other._r && _g == other._g && _b == other._b;
+    public bool Equals(UiColor other) => _packed == other._packed;
 
     public override bool Equals(object? obj) => obj is UiColor other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine((int)_kind, _index, _r, _g, _b);
+    public override int GetHashCode() => (int)_packed;
 
-    public override string ToString() => _kind switch
+    public override string ToString() => Kind switch
     {
         ColorKind.None => "none",
-        ColorKind.Ansi16 => $"ansi16:{_index}",
-        ColorKind.Ansi256 => $"ansi256:{_index}",
-        ColorKind.Rgb => $"#{_r:x2}{_g:x2}{_b:x2}",
+        ColorKind.Ansi16 => $"ansi16:{Index}",
+        ColorKind.Ansi256 => $"ansi256:{Index}",
+        ColorKind.Rgb => $"#{R:x2}{G:x2}{B:x2}",
         _ => "?",
     };
 

@@ -28,7 +28,8 @@ public sealed class StyleSequence
     public static StyleSequence For(UiStyle style, ColorMode mode)
     {
         if (style.IsEmpty) return Reset;
-        ref Entry? place = ref Recent[(style.GetHashCode() * 31 + (int)mode) & (Recent.Length - 1)];
+        uint hash = (uint)style.GetHashCode();
+        ref Entry? place = ref Recent[((hash ^ hash >> 15) + (uint)mode) % (uint)Recent.Length];
         Entry? entry = place;
         if (entry is null || entry.Mode != mode || entry.Style != style)
             place = entry = new Entry(style, mode, new StyleSequence(Build(style.Adapt(mode))));

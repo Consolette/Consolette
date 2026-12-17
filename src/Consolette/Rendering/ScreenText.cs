@@ -29,36 +29,40 @@ public static partial class ScreenText
     {
         ArgumentNullException.ThrowIfNull(buffer);
         if (colors == ColorMode.None) return Plain(buffer);
-        var text = new StringBuilder();
+        using var text = new RentedText(buffer.Capacity + buffer.Height);
         for (int row = 0; row < buffer.Height; row++)
         {
             if (row > 0) text.Append('\n');
             UiStyle style = default;
-            for (int column = 0, end = End(buffer, row); column < end; column++)
+            ReadOnlySpan<Cell> cells = buffer.Cells.AsSpan(row * buffer.Width, End(buffer, row));
+            for (int start = 0; start < cells.Length;)
             {
-                Cell cell = buffer.ReadCell(column, row);
-                if (cell.IsContinuation) continue;
-                if (cell.Style != style)
-                {
-                    Change(style, cell.Style);
-                    style = cell.Style;
-                }
-
-                cell.AppendTo(text);
+                int end = start;
+                while (end < cells.Length && (cells[end].IsContinuation || cells[end].Style == cells[start].Style)) end++;
+                Change(text, style, style = cells[start].Style, colors);
+                text.Append(cells[start..end]);
+                start = end;
             }
 
-            Change(style, default);
+            Change(text, style, default, colors);
         }
 
         return text.ToString();
+    }
 
-        // Every sequence starts from nothing, so only the end of all colors needs a reset.
-        void Change(UiStyle from, UiStyle to)
+    /// <summary>The codes from one style to the next. Every sequence starts from nothing, so only the end of all colors needs a reset.</summary>
+    private static void Change(RentedText text, UiStyle from, UiStyle to, ColorMode colors)
+    {
+        if (from == to) return;
+        if (from.LinkId != to.LinkId)
         {
-            if (from.LinkAddress != to.LinkAddress) text.Append("\x1b]8;;").Append(to.LinkAddress).Append("\x1b\\");
-            if (!to.IsEmpty) text.Append(StyleSequence.For(to, colors).Sequence);
-            else if (!from.IsEmpty) text.Append("\x1b[0m");
+            text.Append("\x1b]8;;");
+            text.Append(to.LinkAddress);
+            text.Append("\x1b\\");
         }
+
+        if (!to.IsEmpty) text.Append(StyleSequence.For(to, colors).Sequence);
+        else if (!from.IsEmpty) text.Append("\x1b[0m");
     }
 
     /// <summary>One <c>pre</c> element with a <c>span</c> for every run of cells in one style.</summary>

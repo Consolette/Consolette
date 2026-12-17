@@ -151,18 +151,20 @@ public sealed class ScreenBuffer
             GrowIfNeeded(endCol, endRow);
         }
 
-        // Fast path: printable ASCII (the overwhelmingly common case in tables and
-        // UI labels) needs no rune enumeration, no scratch buffers and no bounds
-        // check per cell: clip once, then write straight into the cell array.
-        if (CharacterWidth.IsAscii(text))
+        // Fast path: when every character takes one column (letters, lines, blocks: nearly
+        // everything), clip once and write straight into the cell array.
+        if (CharacterWidth.IsSimple(text))
         {
             if ((uint)row >= (uint)_height) return; // clipped rows are ignored
             int start = Math.Max(0, -column);
-            int limit = Math.Min(text.Length, _width - column - start);
-            int idx = row * _width + column + start;
-            for (int i = start; i < limit; i++)
+            int limit = Math.Min(text.Length, _width - column);
+            if (limit <= start) return;
+            Span<Cell> cells = _cells.AsSpan(row * _width + column + start, limit - start);
+            var cell = new Cell { Style = style };
+            for (int i = 0; i < cells.Length; i++)
             {
-                _cells[idx++] = new Cell { Rune = new Rune(text[i]), Style = style, IsContinuation = false };
+                cell.Rune = new Rune(text[start + i]);
+                cells[i] = cell;
             }
 
             return;

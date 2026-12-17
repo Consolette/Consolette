@@ -158,20 +158,14 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     }
 
     /// <summary>Whether this style has no color and no effects (plain terminal default).</summary>
-    public bool IsEmpty => _foreground.Kind == ColorKind.None
-        && _background.Kind == ColorKind.None
-        && _flags == StyleFlags.None
-        && _link == 0;
+    public bool IsEmpty => this == default;
 
     public bool Equals(UiStyle other) =>
-        _foreground.Equals(other._foreground)
-        && _background.Equals(other._background)
-        && _flags == other._flags
-        && _link == other._link;
+        _foreground == other._foreground && _background == other._background && _flags == other._flags && _link == other._link;
 
     public override bool Equals(object? obj) => obj is UiStyle other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(_foreground, _background, (int)_flags, _link);
+    public override int GetHashCode() => (int)((_foreground.Packed * 0x9E3779B1) ^ (_background.Packed * 0x85EBCA77) ^ ((uint)_flags << 16 | _link) * 0xC2B2AE3D);
 
     public static bool operator ==(UiStyle left, UiStyle right) => left.Equals(right);
 
