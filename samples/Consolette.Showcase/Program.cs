@@ -9,4 +9,11 @@ if (siteIdx >= 0)
     return 0;
 }
 
+// Draws the pictures of README.md: --pictures docs/images.
+if (args is ["--pictures", var folder])
+{
+    Consolette.Showcase.Catalog.ReadmePictures.Write(folder);
+    return 0;
+}
+
 return Consolette.Showcase.Runner.Run(args);

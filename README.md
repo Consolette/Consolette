@@ -2,6 +2,8 @@
 
 A .NET library for console programs that are nice to look at: tables, charts, progress, prompts and whole screens. You give it your data. It chooses the widths, follows the size of the window and prints plain text when the output goes into a file or a pipe.
 
+![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
+
 ```csharp
 using Consolette;
 
@@ -35,7 +37,7 @@ dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj
 
 ## Examples
 
-Every example below is compiled and run by `tests/docs/check_code.py` before a commit.
+Every example below is compiled and run by `tests/docs/check_code.py` before a commit. The pictures are drawn by the library itself, a test compares them.
 
 ### Messages
 
@@ -54,6 +56,8 @@ Connected to db-prod in 23 ms
 ```
 
 ### A table with your own columns
+
+![Three tables: rounded with stripes, one with a simple head, and one in groups with totals](docs/images/tables.svg)
 
 ```csharp
 var orders = new[]
@@ -82,6 +86,8 @@ Table.From(orders)
 ```
 
 ### A chart
+
+![A line chart with a limit, bars in a gradient, a gauge as an arc, a sparkline and shares](docs/images/charts.svg)
 
 ```csharp
 var months = new[] { new { Name = "October", Sales = 61.0 }, new { Name = "November", Sales = 74.5 }, new { Name = "December", Sales = 92.0 } };
@@ -121,6 +127,8 @@ new LineChart()
 
 ### Code, data and errors
 
+![C# code in colors, the changes of a file and JSON](docs/images/code.svg)
+
 ```csharp
 JsonView.From("""{"id":1041,"tags":["new","paid"],"total":129.9}""").Print();
 DiffView.Of("port = 8080", "port = 9090").Title("config").Print();
@@ -140,6 +148,8 @@ config  +1 -1
 `UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, and `UI.Dump(value)` any object.
 
 ### Progress
+
+![Four steps, seven bars with their state and a log](docs/images/work.svg)
 
 The bar moves while your code runs. When it is done, one line stays.
 
@@ -214,6 +224,8 @@ UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
 ```
 
 ### Questions
+
+![A list to choose from, a slider, switches, stars and a calendar](docs/images/questions.svg)
 
 One line of code asks and gives the answer back. After the answer one short line stays on the screen.
 
@@ -557,6 +569,8 @@ cui confirm "Deploy to production?" && ui_run "Deploy" ./deploy.sh
 All commands, Tab completion and the functions for each shell: [In your shell](docs/SHELLS.md).
 
 ### Another theme
+
+![The same small chart in six themes: Mocha, TokyoNight, Gruvbox, Daybreak, Nord and Dracula](docs/images/themes.svg)
 
 ```csharp
 using (ThemeManager.Use(UiThemes.Ember))

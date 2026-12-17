@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="837" height="790" viewBox="0 0 837 790" role="img">
+<title>Tables</title>
+<rect x=".5" y=".5" width="836" height="789" rx="9" fill="#0f1220" stroke="#465077" stroke-opacity=".6"/>
+<path d="M1 33.5H836" stroke="#465077" stroke-opacity=".6"/>
+<circle cx="22" cy="17" r="4" fill="#9d8cff"/><circle cx="38" cy="17" r="4" fill="#5eead4"/><circle cx="54" cy="17" r="4" fill="#4ade80"/>
+<text x="418" y="22" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="13" fill="#8f98ba">Tables</text>
+<g transform="translate(18 52)">
+<path fill="#1a1f33" shape-rendering="crispEdges" d="M9 72h9v18h-9zM18 72h45v18h-45zM63 72h36v18h-36zM99 72h9v18h-9zM108 72h9v18h-9zM117 72h54v18h-54zM171 72h9v18h-9zM180 72h9v18h-9zM189 72h9v18h-9zM198 72h36v18h-36zM234 72h9v18h-9zM243 72h9v18h-9zM252 72h9v18h-9zM261 72h9v18h-9zM270 72h54v18h-54zM9 108h9v18h-9zM18 108h72v18h-72zM90 108h9v18h-9zM99 108h9v18h-9zM108 108h9v18h-9zM117 108h54v18h-54zM171 108h9v18h-9zM180 108h9v18h-9zM189 108h18v18h-18zM207 108h27v18h-27zM234 108h9v18h-9zM243 108h9v18h-9zM252 108h9v18h-9zM261 108h9v18h-9zM270 108h54v18h-54zM9 144h9v18h-9zM18 144h36v18h-36zM54 144h45v18h-45zM99 144h9v18h-9zM108 144h9v18h-9zM117 144h54v18h-54zM171 144h9v18h-9zM180 144h9v18h-9zM189 144h9v18h-9zM198 144h36v18h-36zM234 144h9v18h-9zM243 144h9v18h-9zM252 144h9v18h-9zM261 144h9v18h-9zM270 144h54v18h-54z"/>
+<path fill="none" stroke="#465077" stroke-width="1.3" d="M9 9Q4.5 9 4.5 13.95V18M9 9H18M103.5 9H108M103.5 9L99 9M103.5 8.35L103.5 18M108 9H180M184.5 9H189M184.5 9L180 9M184.5 8.35L184.5 18M189 9H243M247.5 9H252M247.5 9L243 9M247.5 8.35L247.5 18M252 9H324M324 9Q328.5 9 328.5 13.95V18M4.5 27L4.5 36M4.5 27L4.5 18M103.5 27L103.5 36M103.5 27L103.5 18M184.5 27L184.5 36M184.5 27L184.5 18M247.5 27L247.5 36M247.5 27L247.5 18M328.5 27L328.5 36M328.5 27L328.5 18M3.85 45H9M4.5 45L4.5 54M4.5 45L4.5 36M9 45H99M103.5 45H108M103.5 45L99 45M103.5 45L103.5 54M103.5 45L103.5 36M108 45H180M184.5 45H189M184.5 45L180 45M184.5 45L184.5 54M184.5 45L184.5 36M189 45H243M247.5 45H252M247.5 45L243 45M247.5 45L247.5 54M247.5 45L247.5 36M252 45H324M329.15 45L324 45M328.5 45L328.5 54M328.5 45L328.5 36M454.5 45L454.5 54M454.5 45L454.5 36M526.5 45L526.5 54M526.5 45L526.5 36M4.5 63L4.5 72M4.5 63L4.5 54M103.5 63L103.5 72M103.5 63L103.5 54M184.5 63L184.5 72M184.5 63L184.5 54M247.5 63L247.5 72M247.5 63L247.5 54M328.5 63L328.5 72M328.5 63L328.5 54M369 63H450M454.5 63H459M454.5 63L450 63M454.5 63L454.5 72M454.5 63L454.5 54M459 63H522M526.5 63H531M526.5 63L522 63M526.5 63L526.5 72M526.5 63L526.5 54M531 63H621M4.5 81L4.5 90M4.5 81L4.5 72M103.5 81L103.5 90M103.5 81L103.5 72M184.5 81L184.5 90M184.5 81L184.5 72M247.5 81L247.5 90M247.5 81L247.5 72M328.5 81L328.5 90M328.5 81L328.5 72M454.5 81L454.5 90M454.5 81L454.5 72M526.5 81L526.5 90M526.5 81L526.5 72M4.5 99L4.5 108M4.5 99L4.5 90M103.5 99L103.5 108M103.5 99L103.5 90M184.5 99L184.5 108M184.5 99L184.5 90M247.5 99L247.5 108M247.5 99L247.5 90M328.5 99L328.5 108M328.5 99L328.5 90M454.5 99L454.5 108M454.5 99L454.5 90M526.5 99L526.5 108M526.5 99L526.5 90M4.5 117L4.5 126M4.5 117L4.5 108M103.5 117L103.5 126M103.5 117L103.5 108M184.5 117L184.5 126M184.5 117L184.5 108M247.5 117L247.5 126M247.5 117L247.5 108M328.5 117L328.5 126M328.5 117L328.5 108M454.5 117L454.5 126M454.5 117L454.5 108M526.5 117L526.5 126M526.5 117L526.5 108M4.5 135L4.5 144M4.5 135L4.5 126M103.5 135L103.5 144M103.5 135L103.5 126M184.5 135L184.5 144M184.5 135L184.5 126M247.5 135L247.5 144M247.5 135L247.5 126M328.5 135L328.5 144M328.5 135L328.5 126M4.5 153L4.5 162M4.5 153L4.5 144M103.5 153L103.5 162M103.5 153L103.5 144M184.5 153L184.5 162M184.5 153L184.5 144M247.5 153L247.5 162M247.5 153L247.5 144M328.5 153L328.5 162M328.5 153L328.5 144M9 171Q4.5 171 4.5 166.05V162M9 171H99M103.5 171H108M103.5 171L99 171M103.5 171.65L103.5 162M108 171H180M184.5 171H189M184.5 171L180 171M184.5 171.65L184.5 162M189 171H243M247.5 171H252M247.5 171L243 171M247.5 171.65L247.5 162M252 171H324M324 171Q328.5 171 328.5 166.05V162"/>
+<path fill="none" stroke="#465077" stroke-width="3" d="M3 207H9M4.5 205.5L4.5 216M9 207H81M85.5 207H90M85.5 207L81 207M85.5 205.5L85.5 216M90 207H198M202.5 207H207M202.5 207L198 207M202.5 205.5L202.5 216M207 207H351M355.5 207H360M355.5 207L351 207M355.5 205.5L355.5 216M360 207H432M436.5 207H441M436.5 207L432 207M436.5 205.5L436.5 216M441 207H567M571.5 207H576M571.5 207L567 207M571.5 205.5L571.5 216M576 207H648M652.5 207H657M652.5 207L648 207M652.5 205.5L652.5 216M657 207H729M733.5 207H738M733.5 207L729 207M733.5 205.5L733.5 216M738 207H792M798 207L792 207M796.5 205.5L796.5 216M4.5 225L4.5 234M4.5 225L4.5 216M85.5 225L85.5 234M85.5 225L85.5 216M202.5 225L202.5 234M202.5 225L202.5 216M355.5 225L355.5 234M355.5 225L355.5 216M436.5 225L436.5 234M436.5 225L436.5 216M571.5 225L571.5 234M571.5 225L571.5 216M652.5 225L652.5 234M652.5 225L652.5 216M733.5 225L733.5 234M733.5 225L733.5 216M796.5 225L796.5 234M796.5 225L796.5 216M3 243H9M4.5 243L4.5 252M4.5 243L4.5 234M9 243H81M85.5 243H90M85.5 243L81 243M85.5 244.5L85.5 234M90 243H198M202.5 243H207M202.5 243L198 243M202.5 244.5L202.5 234M207 243H351M355.5 243H360M355.5 243L351 243M355.5 244.5L355.5 234M360 243H432M436.5 243H441M436.5 243L432 243M436.5 244.5L436.5 234M441 243H567M571.5 243H576M571.5 243L567 243M571.5 244.5L571.5 234M576 243H648M652.5 243H657M652.5 243L648 243M652.5 244.5L652.5 234M657 243H729M733.5 243H738M733.5 243L729 243M733.5 244.5L733.5 234M738 243H792M798 243L792 243M796.5 243L796.5 252M796.5 243L796.5 234M4.5 261L4.5 270M4.5 261L4.5 252M796.5 261L796.5 270M796.5 261L796.5 252M4.5 279L4.5 288M4.5 279L4.5 270M85.5 279L85.5 288M85.5 279L85.5 270M202.5 279L202.5 288M202.5 279L202.5 270M355.5 279L355.5 288M355.5 279L355.5 270M436.5 279L436.5 288M436.5 279L436.5 270M571.5 279L571.5 288M571.5 279L571.5 270M652.5 279L652.5 288M652.5 279L652.5 270M733.5 279L733.5 288M733.5 279L733.5 270M796.5 279L796.5 288M796.5 279L796.5 270M4.5 297L4.5 306M4.5 297L4.5 288M85.5 297L85.5 306M85.5 297L85.5 288M202.5 297L202.5 306M202.5 297L202.5 288M355.5 297L355.5 306M355.5 297L355.5 288M436.5 297L436.5 306M436.5 297L436.5 288M571.5 297L571.5 306M571.5 297L571.5 288M652.5 297L652.5 306M652.5 297L652.5 288M733.5 297L733.5 306M733.5 297L733.5 288M796.5 297L796.5 306M796.5 297L796.5 288M4.5 315L4.5 324M4.5 315L4.5 306M85.5 315L85.5 324M85.5 315L85.5 306M202.5 315L202.5 324M202.5 315L202.5 306M355.5 315L355.5 324M355.5 315L355.5 306M436.5 315L436.5 324M436.5 315L436.5 306M571.5 315L571.5 324M571.5 315L571.5 306M652.5 315L652.5 324M652.5 315L652.5 306M733.5 315L733.5 324M733.5 315L733.5 306M796.5 315L796.5 324M796.5 315L796.5 306M4.5 333L4.5 342M4.5 333L4.5 324M85.5 333L85.5 342M85.5 333L85.5 324M202.5 333L202.5 342M202.5 333L202.5 324M355.5 333L355.5 342M355.5 333L355.5 324M436.5 333L436.5 342M436.5 333L436.5 324M571.5 333L571.5 342M571.5 333L571.5 324M652.5 333L652.5 342M652.5 333L652.5 324M733.5 333L733.5 342M733.5 333L733.5 324M796.5 333L796.5 342M796.5 333L796.5 324M3 351H9M4.5 351L4.5 360M4.5 351L4.5 342M9 351H81M85.5 351H90M85.5 351L81 351M85.5 352.5L85.5 342M90 351H198M202.5 351H207M202.5 351L198 351M202.5 352.5L202.5 342M207 351H351M355.5 351H360M355.5 351L351 351M355.5 352.5L355.5 342M360 351H432M436.5 351H441M436.5 351L432 351M436.5 352.5L436.5 342M441 351H567M571.5 351H576M571.5 351L567 351M571.5 352.5L571.5 342M576 351H648M652.5 351H657M652.5 351L648 351M652.5 352.5L652.5 342M657 351H729M733.5 351H738M733.5 351L729 351M733.5 352.5L733.5 342M738 351H792M798 351L792 351M796.5 351L796.5 360M796.5 351L796.5 342M4.5 369L4.5 378M4.5 369L4.5 360M796.5 369L796.5 378M796.5 369L796.5 360M4.5 387L4.5 396M4.5 387L4.5 378M85.5 387L85.5 396M85.5 387L85.5 378M202.5 387L202.5 396M202.5 387L202.5 378M355.5 387L355.5 396M355.5 387L355.5 378M436.5 387L436.5 396M436.5 387L436.5 378M571.5 387L571.5 396M571.5 387L571.5 378M652.5 387L652.5 396M652.5 387L652.5 378M733.5 387L733.5 396M733.5 387L733.5 378M796.5 387L796.5 396M796.5 387L796.5 378M4.5 405L4.5 414M4.5 405L4.5 396M85.5 405L85.5 414M85.5 405L85.5 396M202.5 405L202.5 414M202.5 405L202.5 396M355.5 405L355.5 414M355.5 405L355.5 396M436.5 405L436.5 414M436.5 405L436.5 396M571.5 405L571.5 414M571.5 405L571.5 396M652.5 405L652.5 414M652.5 405L652.5 396M733.5 405L733.5 414M733.5 405L733.5 396M796.5 405L796.5 414M796.5 405L796.5 396M3 423H9M4.5 423L4.5 432M4.5 423L4.5 414M9 423H81M85.5 423H90M85.5 423L81 423M85.5 424.5L85.5 414M90 423H198M202.5 423H207M202.5 423L198 423M202.5 424.5L202.5 414M207 423H351M355.5 423H360M355.5 423L351 423M355.5 424.5L355.5 414M360 423H432M436.5 423H441M436.5 423L432 423M436.5 424.5L436.5 414M441 423H567M571.5 423H576M571.5 423L567 423M571.5 424.5L571.5 414M576 423H648M652.5 423H657M652.5 423L648 423M652.5 424.5L652.5 414M657 423H729M733.5 423H738M733.5 423L729 423M733.5 424.5L733.5 414M738 423H792M798 423L792 423M796.5 423L796.5 432M796.5 423L796.5 414M4.5 441L4.5 450M4.5 441L4.5 432M796.5 441L796.5 450M796.5 441L796.5 432M4.5 459L4.5 468M4.5 459L4.5 450M85.5 459L85.5 468M85.5 459L85.5 450M202.5 459L202.5 468M202.5 459L202.5 450M355.5 459L355.5 468M355.5 459L355.5 450M436.5 459L436.5 468M436.5 459L436.5 450M571.5 459L571.5 468M571.5 459L571.5 450M652.5 459L652.5 468M652.5 459L652.5 450M733.5 459L733.5 468M733.5 459L733.5 450M796.5 459L796.5 468M796.5 459L796.5 450M4.5 477L4.5 486M4.5 477L4.5 468M85.5 477L85.5 486M85.5 477L85.5 468M202.5 477L202.5 486M202.5 477L202.5 468M355.5 477L355.5 486M355.5 477L355.5 468M436.5 477L436.5 486M436.5 477L436.5 468M571.5 477L571.5 486M571.5 477L571.5 468M652.5 477L652.5 486M652.5 477L652.5 468M733.5 477L733.5 486M733.5 477L733.5 468M796.5 477L796.5 486M796.5 477L796.5 468M3 495H9M4.5 495L4.5 504M4.5 495L4.5 486M9 495H81M85.5 495H90M85.5 495L81 495M85.5 496.5L85.5 486M90 495H198M202.5 495H207M202.5 495L198 495M202.5 496.5L202.5 486M207 495H351M355.5 495H360M355.5 495L351 495M355.5 496.5L355.5 486M360 495H432M436.5 495H441M436.5 495L432 495M436.5 496.5L436.5 486M441 495H567M571.5 495H576M571.5 495L567 495M571.5 496.5L571.5 486M576 495H648M652.5 495H657M652.5 495L648 495M652.5 496.5L652.5 486M657 495H729M733.5 495H738M733.5 495L729 495M733.5 496.5L733.5 486M738 495H792M798 495L792 495M796.5 495L796.5 504M796.5 495L796.5 486M4.5 513L4.5 522M4.5 513L4.5 504M796.5 513L796.5 522M796.5 513L796.5 504M4.5 531L4.5 540M4.5 531L4.5 522M85.5 531L85.5 540M85.5 531L85.5 522M202.5 531L202.5 540M202.5 531L202.5 522M355.5 531L355.5 540M355.5 531L355.5 522M436.5 531L436.5 540M436.5 531L436.5 522M571.5 531L571.5 540M571.5 531L571.5 522M652.5 531L652.5 540M652.5 531L652.5 522M733.5 531L733.5 540M733.5 531L733.5 522M796.5 531L796.5 540M796.5 531L796.5 522M3 549H9M4.5 549L4.5 558M4.5 549L4.5 540M9 549H81M85.5 549H90M85.5 549L81 549M85.5 550.5L85.5 540M90 549H198M202.5 549H207M202.5 549L198 549M202.5 550.5L202.5 540M207 549H351M355.5 549H360M355.5 549L351 549M355.5 550.5L355.5 540M360 549H432M436.5 549H441M436.5 549L432 549M436.5 550.5L436.5 540M441 549H567M571.5 549H576M571.5 549L567 549M571.5 550.5L571.5 540M576 549H648M652.5 549H657M652.5 549L648 549M652.5 550.5L652.5 540M657 549H729M733.5 549H738M733.5 549L729 549M733.5 550.5L733.5 540M738 549H792M798 549L792 549M796.5 549L796.5 558M796.5 549L796.5 540M4.5 567L4.5 576M4.5 567L4.5 558M796.5 567L796.5 576M796.5 567L796.5 558M4.5 585L4.5 594M4.5 585L4.5 576M85.5 585L85.5 594M85.5 585L85.5 576M202.5 585L202.5 594M202.5 585L202.5 576M355.5 585L355.5 594M355.5 585L355.5 576M436.5 585L436.5 594M436.5 585L436.5 576M571.5 585L571.5 594M571.5 585L571.5 576M652.5 585L652.5 594M652.5 585L652.5 576M733.5 585L733.5 594M733.5 585L733.5 576M796.5 585L796.5 594M796.5 585L796.5 576M4.5 603L4.5 612M4.5 603L4.5 594M85.5 603L85.5 612M85.5 603L85.5 594M202.5 603L202.5 612M202.5 603L202.5 594M355.5 603L355.5 612M355.5 603L355.5 594M436.5 603L436.5 612M436.5 603L436.5 594M571.5 603L571.5 612M571.5 603L571.5 594M652.5 603L652.5 612M652.5 603L652.5 594M733.5 603L733.5 612M733.5 603L733.5 594M796.5 603L796.5 612M796.5 603L796.5 594M3 621H9M4.5 621L4.5 630M4.5 621L4.5 612M9 621H81M85.5 621H90M85.5 621L81 621M85.5 622.5L85.5 612M90 621H198M202.5 621H207M202.5 621L198 621M202.5 622.5L202.5 612M207 621H351M355.5 621H360M355.5 621L351 621M355.5 622.5L355.5 612M360 621H432M436.5 621H441M436.5 621L432 621M436.5 622.5L436.5 612M441 621H567M571.5 621H576M571.5 621L567 621M571.5 622.5L571.5 612M576 621H648M652.5 621H657M652.5 621L648 621M652.5 622.5L652.5 612M657 621H729M733.5 621H738M733.5 621L729 621M733.5 622.5L733.5 612M738 621H792M798 621L792 621M796.5 621L796.5 630M796.5 621L796.5 612M4.5 639L4.5 648M4.5 639L4.5 630M796.5 639L796.5 648M796.5 639L796.5 630M4.5 657L4.5 666M4.5 657L4.5 648M85.5 657L85.5 666M85.5 657L85.5 648M202.5 657L202.5 666M202.5 657L202.5 648M355.5 657L355.5 666M355.5 657L355.5 648M436.5 657L436.5 666M436.5 657L436.5 648M571.5 657L571.5 666M571.5 657L571.5 648M652.5 657L652.5 666M652.5 657L652.5 648M733.5 657L733.5 666M733.5 657L733.5 648M796.5 657L796.5 666M796.5 657L796.5 648M3 675H9M4.5 675L4.5 684M4.5 675L4.5 666M9 675H81M85.5 675H90M85.5 675L81 675M85.5 675L85.5 684M85.5 675L85.5 666M90 675H198M202.5 675H207M202.5 675L198 675M202.5 675L202.5 684M202.5 675L202.5 666M207 675H351M355.5 675H360M355.5 675L351 675M355.5 675L355.5 684M355.5 675L355.5 666M360 675H432M436.5 675H441M436.5 675L432 675M436.5 675L436.5 684M436.5 675L436.5 666M441 675H567M571.5 675H576M571.5 675L567 675M571.5 675L571.5 684M571.5 675L571.5 666M576 675H648M652.5 675H657M652.5 675L648 675M652.5 675L652.5 684M652.5 675L652.5 666M657 675H729M733.5 675H738M733.5 675L729 675M733.5 675L733.5 684M733.5 675L733.5 666M738 675H792M798 675L792 675M796.5 675L796.5 684M796.5 675L796.5 666M4.5 693L4.5 702M4.5 693L4.5 684M85.5 693L85.5 702M85.5 693L85.5 684M202.5 693L202.5 702M202.5 693L202.5 684M355.5 693L355.5 702M355.5 693L355.5 684M436.5 693L436.5 702M436.5 693L436.5 684M571.5 693L571.5 702M571.5 693L571.5 684M652.5 693L652.5 702M652.5 693L652.5 684M733.5 693L733.5 702M733.5 693L733.5 684M796.5 693L796.5 702M796.5 693L796.5 684M3 711H9M4.5 712.5L4.5 702M9 711H81M85.5 711H90M85.5 711L81 711M85.5 712.5L85.5 702M90 711H198M202.5 711H207M202.5 711L198 711M202.5 712.5L202.5 702M207 711H351M355.5 711H360M355.5 711L351 711M355.5 712.5L355.5 702M360 711H432M436.5 711H441M436.5 711L432 711M436.5 712.5L436.5 702M441 711H567M571.5 711H576M571.5 711L567 711M571.5 712.5L571.5 702M576 711H648M652.5 711H657M652.5 711L648 711M652.5 712.5L652.5 702M657 711H729M733.5 711H738M733.5 711L729 711M733.5 712.5L733.5 702M738 711H792M798 711L792 711M796.5 712.5L796.5 702"/>
+<g font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="15" fill="#e3e7f5" xml:space="preserve">
+<text x="27" y="13" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Servers</text>
+<text x="369" y="13" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Plans</text>
+<text x="18" y="31" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Name</text>
+<text x="117" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Region</text>
+<text x="207" y="31" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Cpu</text>
+<text x="261" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Online</text>
+<text x="378" y="49" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Plan</text>
+<text x="468" y="49" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Price</text>
+<text x="540" y="49" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Users</text>
+<text x="18" y="67" textLength="45" lengthAdjust="spacingAndGlyphs">api-1</text>
+<text x="117" y="67" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="198" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">41.5</text>
+<text x="261" y="67" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs">api-2</text>
+<text x="117" y="85" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="198" y="85" textLength="36" lengthAdjust="spacingAndGlyphs">93.1</text>
+<text x="261" y="85" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="378" y="85" textLength="36" lengthAdjust="spacingAndGlyphs">Free</text>
+<text x="504" y="85" textLength="9" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="540" y="85" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="18" y="103" textLength="72" lengthAdjust="spacingAndGlyphs">worker-1</text>
+<text x="117" y="103" textLength="54" lengthAdjust="spacingAndGlyphs">Durham</text>
+<text x="198" y="103" textLength="36" lengthAdjust="spacingAndGlyphs">12.0</text>
+<text x="261" y="103" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="378" y="103" textLength="36" lengthAdjust="spacingAndGlyphs">Team</text>
+<text x="495" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">12</text>
+<text x="540" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">25</text>
+<text x="18" y="121" textLength="72" lengthAdjust="spacingAndGlyphs">worker-2</text>
+<text x="117" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">Durham</text>
+<text x="207" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">0.0</text>
+<text x="261" y="121" textLength="9" lengthAdjust="spacingAndGlyphs">✗</text>
+<text x="378" y="121" textLength="63" lengthAdjust="spacingAndGlyphs">Company</text>
+<text x="495" y="121" textLength="18" lengthAdjust="spacingAndGlyphs">49</text>
+<text x="540" y="121" textLength="72" lengthAdjust="spacingAndGlyphs">no limit</text>
+<text x="18" y="139" textLength="63" lengthAdjust="spacingAndGlyphs">cache-1</text>
+<text x="117" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Leeds</text>
+<text x="198" y="139" textLength="36" lengthAdjust="spacingAndGlyphs">63.2</text>
+<text x="261" y="139" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="157" textLength="36" lengthAdjust="spacingAndGlyphs">db-1</text>
+<text x="117" y="157" textLength="54" lengthAdjust="spacingAndGlyphs">Bolton</text>
+<text x="198" y="157" textLength="36" lengthAdjust="spacingAndGlyphs">78.4</text>
+<text x="261" y="157" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="229" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Number</text>
+<text x="99" y="229" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Day</text>
+<text x="216" y="229" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Customer</text>
+<text x="369" y="229" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">City</text>
+<text x="450" y="229" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Product</text>
+<text x="585" y="229" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Amount</text>
+<text x="675" y="229" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Total</text>
+<text x="747" y="229" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Paid</text>
+<text x="18" y="265" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">London</text>
+<text x="36" y="283" textLength="36" lengthAdjust="spacingAndGlyphs">1000</text>
+<text x="99" y="283" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-02</text>
+<text x="216" y="283" textLength="90" lengthAdjust="spacingAndGlyphs">Ann Walker</text>
+<text x="369" y="283" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="450" y="283" textLength="81" lengthAdjust="spacingAndGlyphs">Desk lamp</text>
+<text x="630" y="283" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="684" y="283" textLength="36" lengthAdjust="spacingAndGlyphs">39.9</text>
+<text x="747" y="283" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="36" y="301" textLength="36" lengthAdjust="spacingAndGlyphs">1001</text>
+<text x="99" y="301" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-02</text>
+<text x="216" y="301" textLength="126" lengthAdjust="spacingAndGlyphs">Louise Vaughan</text>
+<text x="369" y="301" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="450" y="301" textLength="90" lengthAdjust="spacingAndGlyphs">Coffee mug</text>
+<text x="630" y="301" textLength="9" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="684" y="301" textLength="36" lengthAdjust="spacingAndGlyphs">17.8</text>
+<text x="747" y="301" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="36" y="319" textLength="36" lengthAdjust="spacingAndGlyphs">1004</text>
+<text x="99" y="319" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-05</text>
+<text x="216" y="319" textLength="126" lengthAdjust="spacingAndGlyphs">Kevin Kingsley</text>
+<text x="369" y="319" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="450" y="319" textLength="72" lengthAdjust="spacingAndGlyphs">Keyboard</text>
+<text x="630" y="319" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="675" y="319" textLength="45" lengthAdjust="spacingAndGlyphs">237.0</text>
+<text x="747" y="319" textLength="9" lengthAdjust="spacingAndGlyphs">✗</text>
+<text x="36" y="337" textLength="36" lengthAdjust="spacingAndGlyphs">1011</text>
+<text x="99" y="337" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-10</text>
+<text x="216" y="337" textLength="90" lengthAdjust="spacingAndGlyphs">Ann Walker</text>
+<text x="369" y="337" textLength="54" lengthAdjust="spacingAndGlyphs">London</text>
+<text x="450" y="337" textLength="45" lengthAdjust="spacingAndGlyphs">Cable</text>
+<text x="630" y="337" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="684" y="337" textLength="36" lengthAdjust="spacingAndGlyphs">37.5</text>
+<text x="747" y="337" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="373" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Bolton</text>
+<text x="36" y="391" textLength="36" lengthAdjust="spacingAndGlyphs">1002</text>
+<text x="99" y="391" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-03</text>
+<text x="216" y="391" textLength="99" lengthAdjust="spacingAndGlyphs">Peter Moore</text>
+<text x="369" y="391" textLength="54" lengthAdjust="spacingAndGlyphs">Bolton</text>
+<text x="450" y="391" textLength="72" lengthAdjust="spacingAndGlyphs">Notebook</text>
+<text x="630" y="391" textLength="9" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="684" y="391" textLength="36" lengthAdjust="spacingAndGlyphs">22.5</text>
+<text x="747" y="391" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="36" y="409" textLength="36" lengthAdjust="spacingAndGlyphs">1003</text>
+<text x="99" y="409" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-04</text>
+<text x="216" y="409" textLength="99" lengthAdjust="spacingAndGlyphs">Jason Perry</text>
+<text x="369" y="409" textLength="54" lengthAdjust="spacingAndGlyphs">Bolton</text>
+<text x="450" y="409" textLength="45" lengthAdjust="spacingAndGlyphs">Cable</text>
+<text x="630" y="409" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="684" y="409" textLength="36" lengthAdjust="spacingAndGlyphs">37.5</text>
+<text x="747" y="409" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="445" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Durham</text>
+<text x="36" y="463" textLength="36" lengthAdjust="spacingAndGlyphs">1005</text>
+<text x="99" y="463" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-05</text>
+<text x="216" y="463" textLength="99" lengthAdjust="spacingAndGlyphs">Marty Baker</text>
+<text x="369" y="463" textLength="54" lengthAdjust="spacingAndGlyphs">Durham</text>
+<text x="450" y="463" textLength="108" lengthAdjust="spacingAndGlyphs">Office chair</text>
+<text x="630" y="463" textLength="9" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="675" y="463" textLength="45" lengthAdjust="spacingAndGlyphs">945.0</text>
+<text x="747" y="463" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="36" y="481" textLength="36" lengthAdjust="spacingAndGlyphs">1006</text>
+<text x="99" y="481" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-06</text>
+<text x="216" y="481" textLength="90" lengthAdjust="spacingAndGlyphs">Sara Tyler</text>
+<text x="369" y="481" textLength="54" lengthAdjust="spacingAndGlyphs">Durham</text>
+<text x="450" y="481" textLength="90" lengthAdjust="spacingAndGlyphs">Headphones</text>
+<text x="630" y="481" textLength="9" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="675" y="481" textLength="45" lengthAdjust="spacingAndGlyphs">258.0</text>
+<text x="747" y="481" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="517" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Bury</text>
+<text x="36" y="535" textLength="36" lengthAdjust="spacingAndGlyphs">1007</text>
+<text x="99" y="535" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-07</text>
+<text x="216" y="535" textLength="81" lengthAdjust="spacingAndGlyphs">Mia Nolan</text>
+<text x="369" y="535" textLength="36" lengthAdjust="spacingAndGlyphs">Bury</text>
+<text x="450" y="535" textLength="63" lengthAdjust="spacingAndGlyphs">Monitor</text>
+<text x="630" y="535" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="675" y="535" textLength="45" lengthAdjust="spacingAndGlyphs">249.0</text>
+<text x="747" y="535" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="571" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Leeds</text>
+<text x="36" y="589" textLength="36" lengthAdjust="spacingAndGlyphs">1008</text>
+<text x="99" y="589" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-08</text>
+<text x="216" y="589" textLength="90" lengthAdjust="spacingAndGlyphs">Evan Smith</text>
+<text x="369" y="589" textLength="45" lengthAdjust="spacingAndGlyphs">Leeds</text>
+<text x="450" y="589" textLength="81" lengthAdjust="spacingAndGlyphs">Desk lamp</text>
+<text x="630" y="589" textLength="9" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="684" y="589" textLength="36" lengthAdjust="spacingAndGlyphs">79.8</text>
+<text x="747" y="589" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="36" y="607" textLength="36" lengthAdjust="spacingAndGlyphs">1009</text>
+<text x="99" y="607" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-08</text>
+<text x="216" y="607" textLength="99" lengthAdjust="spacingAndGlyphs">Brian Mason</text>
+<text x="369" y="607" textLength="45" lengthAdjust="spacingAndGlyphs">Leeds</text>
+<text x="450" y="607" textLength="90" lengthAdjust="spacingAndGlyphs">Coffee mug</text>
+<text x="630" y="607" textLength="9" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="684" y="607" textLength="36" lengthAdjust="spacingAndGlyphs">44.5</text>
+<text x="747" y="607" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="18" y="643" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Lewes</text>
+<text x="36" y="661" textLength="36" lengthAdjust="spacingAndGlyphs">1010</text>
+<text x="99" y="661" textLength="90" lengthAdjust="spacingAndGlyphs">2026-01-09</text>
+<text x="216" y="661" textLength="90" lengthAdjust="spacingAndGlyphs">Luke Jones</text>
+<text x="369" y="661" textLength="45" lengthAdjust="spacingAndGlyphs">Lewes</text>
+<text x="450" y="661" textLength="72" lengthAdjust="spacingAndGlyphs">Notebook</text>
+<text x="630" y="661" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="684" y="661" textLength="36" lengthAdjust="spacingAndGlyphs">13.5</text>
+<text x="747" y="661" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="27" y="697" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">12066</text>
+<text x="621" y="697" textLength="18" lengthAdjust="spacingAndGlyphs" font-weight="700">35</text>
+<text x="666" y="697" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="700">1982.0</text>
+</g>
+</g>
+</svg>

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="972" height="286" viewBox="0 0 972 286" role="img">
+<title>One line of code changes all colors</title>
+<rect x=".5" y=".5" width="971" height="285" rx="9" fill="#0f1220" stroke="#465077" stroke-opacity=".6"/>
+<path d="M1 33.5H971" stroke="#465077" stroke-opacity=".6"/>
+<circle cx="22" cy="17" r="4" fill="#9d8cff"/><circle cx="38" cy="17" r="4" fill="#5eead4"/><circle cx="54" cy="17" r="4" fill="#4ade80"/>
+<text x="486" y="22" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="13" fill="#8f98ba">One line of code changes all colors</text>
+<g transform="translate(18 52)">
+<path fill="#1e1e2e" shape-rendering="crispEdges" d="M0 0h18v18h-18zM18 0h9v18h-9zM27 0h45v18h-45zM72 0h9v18h-9zM81 0h216v18h-216zM0 18h9v18h-9zM9 18h72v18h-72zM81 18h171v18h-171zM252 18h27v18h-27zM279 18h9v18h-9zM288 18h9v18h-9zM0 36h9v18h-9zM9 36h72v18h-72zM81 36h117v18h-117zM198 36h54v18h-54zM252 36h27v18h-27zM279 36h9v18h-9zM288 36h9v18h-9zM0 54h9v18h-9zM9 54h72v18h-72zM81 54h27v18h-27zM108 54h144v18h-144zM252 54h27v18h-27zM279 54h9v18h-9zM288 54h9v18h-9zM0 72h9v18h-9zM9 72h9v18h-9zM18 72h63v18h-63zM81 72h63v18h-63zM144 72h54v18h-54zM198 72h90v18h-90zM288 72h9v18h-9zM0 90h297v18h-297z"/>
+<path fill="#1a1b26" shape-rendering="crispEdges" d="M315 0h18v18h-18zM333 0h9v18h-9zM342 0h90v18h-90zM432 0h9v18h-9zM441 0h180v18h-180zM315 18h9v18h-9zM324 18h72v18h-72zM396 18h180v18h-180zM576 18h27v18h-27zM603 18h9v18h-9zM612 18h9v18h-9zM315 36h9v18h-9zM324 36h72v18h-72zM396 36h117v18h-117zM513 36h63v18h-63zM576 36h27v18h-27zM603 36h9v18h-9zM612 36h9v18h-9zM315 54h9v18h-9zM324 54h72v18h-72zM396 54h27v18h-27zM423 54h153v18h-153zM576 54h27v18h-27zM603 54h9v18h-9zM612 54h9v18h-9zM315 72h9v18h-9zM324 72h9v18h-9zM333 72h63v18h-63zM396 72h63v18h-63zM459 72h54v18h-54zM513 72h99v18h-99zM612 72h9v18h-9zM315 90h306v18h-306z"/>
+<path fill="#282828" shape-rendering="crispEdges" d="M639 0h18v18h-18zM657 0h9v18h-9zM666 0h63v18h-63zM729 0h9v18h-9zM738 0h198v18h-198zM639 18h9v18h-9zM648 18h72v18h-72zM720 18h171v18h-171zM891 18h27v18h-27zM918 18h9v18h-9zM927 18h9v18h-9zM639 36h9v18h-9zM648 36h72v18h-72zM720 36h117v18h-117zM837 36h54v18h-54zM891 36h27v18h-27zM918 36h9v18h-9zM927 36h9v18h-9zM639 54h9v18h-9zM648 54h72v18h-72zM720 54h27v18h-27zM747 54h144v18h-144zM891 54h27v18h-27zM918 54h9v18h-9zM927 54h9v18h-9zM639 72h9v18h-9zM648 72h9v18h-9zM657 72h63v18h-63zM720 72h63v18h-63zM783 72h54v18h-54zM837 72h90v18h-90zM927 72h9v18h-9zM639 90h297v18h-297z"/>
+<path fill="#fbfaff" shape-rendering="crispEdges" d="M0 108h18v18h-18zM18 108h9v18h-9zM27 108h72v18h-72zM99 108h9v18h-9zM108 108h189v18h-189zM0 126h9v18h-9zM9 126h72v18h-72zM81 126h171v18h-171zM252 126h27v18h-27zM279 126h9v18h-9zM288 126h9v18h-9zM0 144h9v18h-9zM9 144h72v18h-72zM81 144h117v18h-117zM198 144h54v18h-54zM252 144h27v18h-27zM279 144h9v18h-9zM288 144h9v18h-9zM0 162h9v18h-9zM9 162h72v18h-72zM81 162h27v18h-27zM108 162h144v18h-144zM252 162h27v18h-27zM279 162h9v18h-9zM288 162h9v18h-9zM0 180h9v18h-9zM9 180h9v18h-9zM18 180h63v18h-63zM81 180h63v18h-63zM144 180h54v18h-54zM198 180h90v18h-90zM288 180h9v18h-9zM0 198h297v18h-297z"/>
+<path fill="#2e3440" shape-rendering="crispEdges" d="M315 108h18v18h-18zM333 108h9v18h-9zM342 108h36v18h-36zM378 108h9v18h-9zM387 108h234v18h-234zM315 126h9v18h-9zM324 126h72v18h-72zM396 126h180v18h-180zM576 126h27v18h-27zM603 126h9v18h-9zM612 126h9v18h-9zM315 144h9v18h-9zM324 144h72v18h-72zM396 144h117v18h-117zM513 144h63v18h-63zM576 144h27v18h-27zM603 144h9v18h-9zM612 144h9v18h-9zM315 162h9v18h-9zM324 162h72v18h-72zM396 162h27v18h-27zM423 162h153v18h-153zM576 162h27v18h-27zM603 162h9v18h-9zM612 162h9v18h-9zM315 180h9v18h-9zM324 180h9v18h-9zM333 180h63v18h-63zM396 180h63v18h-63zM459 180h54v18h-54zM513 180h99v18h-99zM612 180h9v18h-9zM315 198h306v18h-306z"/>
+<path fill="#282a36" shape-rendering="crispEdges" d="M639 108h18v18h-18zM657 108h9v18h-9zM666 108h63v18h-63zM729 108h9v18h-9zM738 108h198v18h-198zM639 126h9v18h-9zM648 126h72v18h-72zM720 126h171v18h-171zM891 126h27v18h-27zM918 126h9v18h-9zM927 126h9v18h-9zM639 144h9v18h-9zM648 144h72v18h-72zM720 144h117v18h-117zM837 144h54v18h-54zM891 144h27v18h-27zM918 144h9v18h-9zM927 144h9v18h-9zM639 162h9v18h-9zM648 162h72v18h-72zM720 162h27v18h-27zM747 162h144v18h-144zM891 162h27v18h-27zM918 162h9v18h-9zM927 162h9v18h-9zM639 180h9v18h-9zM648 180h9v18h-9zM657 180h63v18h-63zM720 180h63v18h-63zM783 180h54v18h-54zM837 180h90v18h-90zM927 180h9v18h-9zM639 198h297v18h-297z"/>
+<path fill="none" stroke="#585b70" stroke-width="1.3" d="M9 9Q4.5 9 4.5 13.95V18M9 9H18M81 9H288M288 9Q292.5 9 292.5 13.95V18M4.5 27L4.5 36M4.5 27L4.5 18M292.5 27L292.5 36M292.5 27L292.5 18M4.5 45L4.5 54M4.5 45L4.5 36M198 45H252M292.5 45L292.5 54M292.5 45L292.5 36M4.5 63L4.5 72M4.5 63L4.5 54M108 63H252M292.5 63L292.5 72M292.5 63L292.5 54M4.5 81L4.5 90M4.5 81L4.5 72M292.5 81L292.5 90M292.5 81L292.5 72M9 99Q4.5 99 4.5 94.05V90M9 99H288M288 99Q292.5 99 292.5 94.05V90"/>
+<path fill="none" stroke="#454c6c" stroke-width="1.3" d="M324 9Q319.5 9 319.5 13.95V18M324 9H333M441 9H612M612 9Q616.5 9 616.5 13.95V18M319.5 27L319.5 36M319.5 27L319.5 18M616.5 27L616.5 36M616.5 27L616.5 18M319.5 45L319.5 54M319.5 45L319.5 36M513 45H576M616.5 45L616.5 54M616.5 45L616.5 36M319.5 63L319.5 72M319.5 63L319.5 54M423 63H576M616.5 63L616.5 72M616.5 63L616.5 54M319.5 81L319.5 90M319.5 81L319.5 72M616.5 81L616.5 90M616.5 81L616.5 72M324 99Q319.5 99 319.5 94.05V90M324 99H612M612 99Q616.5 99 616.5 94.05V90"/>
+<path fill="none" stroke="#665c54" stroke-width="1.3" d="M648 9Q643.5 9 643.5 13.95V18M648 9H657M738 9H927M927 9Q931.5 9 931.5 13.95V18M643.5 27L643.5 36M643.5 27L643.5 18M931.5 27L931.5 36M931.5 27L931.5 18M643.5 45L643.5 54M643.5 45L643.5 36M837 45H891M931.5 45L931.5 54M931.5 45L931.5 36M643.5 63L643.5 72M643.5 63L643.5 54M747 63H891M931.5 63L931.5 72M931.5 63L931.5 54M643.5 81L643.5 90M643.5 81L643.5 72M931.5 81L931.5 90M931.5 81L931.5 72M648 99Q643.5 99 643.5 94.05V90M648 99H927M927 99Q931.5 99 931.5 94.05V90"/>
+<path fill="none" stroke="#aca4d0" stroke-width="1.3" d="M9 117Q4.5 117 4.5 121.95V126M9 117H18M108 117H288M288 117Q292.5 117 292.5 121.95V126M4.5 135L4.5 144M4.5 135L4.5 126M292.5 135L292.5 144M292.5 135L292.5 126M4.5 153L4.5 162M4.5 153L4.5 144M198 153H252M292.5 153L292.5 162M292.5 153L292.5 144M4.5 171L4.5 180M4.5 171L4.5 162M108 171H252M292.5 171L292.5 180M292.5 171L292.5 162M4.5 189L4.5 198M4.5 189L4.5 180M292.5 189L292.5 198M292.5 189L292.5 180M9 207Q4.5 207 4.5 202.05V198M9 207H288M288 207Q292.5 207 292.5 202.05V198"/>
+<path fill="none" stroke="#566074" stroke-width="1.3" d="M324 117Q319.5 117 319.5 121.95V126M324 117H333M387 117H612M612 117Q616.5 117 616.5 121.95V126M319.5 135L319.5 144M319.5 135L319.5 126M616.5 135L616.5 144M616.5 135L616.5 126M319.5 153L319.5 162M319.5 153L319.5 144M513 153H576M616.5 153L616.5 162M616.5 153L616.5 144M319.5 171L319.5 180M319.5 171L319.5 162M423 171H576M616.5 171L616.5 180M616.5 171L616.5 162M319.5 189L319.5 198M319.5 189L319.5 180M616.5 189L616.5 198M616.5 189L616.5 180M324 207Q319.5 207 319.5 202.05V198M324 207H612M612 207Q616.5 207 616.5 202.05V198"/>
+<path fill="none" stroke="#6272a4" stroke-width="1.3" d="M648 117Q643.5 117 643.5 121.95V126M648 117H657M738 117H927M927 117Q931.5 117 931.5 121.95V126M643.5 135L643.5 144M643.5 135L643.5 126M931.5 135L931.5 144M931.5 135L931.5 126M643.5 153L643.5 162M643.5 153L643.5 144M837 153H891M931.5 153L931.5 162M931.5 153L931.5 144M643.5 171L643.5 180M643.5 171L643.5 162M747 171H891M931.5 171L931.5 180M931.5 171L931.5 162M643.5 189L643.5 198M643.5 189L643.5 180M931.5 189L931.5 198M931.5 189L931.5 180M648 207Q643.5 207 643.5 202.05V198M648 207H927M927 207Q931.5 207 931.5 202.05V198"/>
+<path fill="none" stroke="#cba6f7" stroke-width="3" d="M81 27H252M81 45H198M81 63H108"/>
+<path fill="none" stroke="#7aa2f7" stroke-width="3" d="M396 27H576M396 45H513M396 63H423"/>
+<path fill="none" stroke="#fe8019" stroke-width="3" d="M720 27H891M720 45H837M720 63H747"/>
+<path fill="none" stroke="#6a4df0" stroke-width="3" d="M81 135H252M81 153H198M81 171H108"/>
+<path fill="none" stroke="#88c0d0" stroke-width="3" d="M396 135H576M396 153H513M396 171H423"/>
+<path fill="none" stroke="#bd93f9" stroke-width="3" d="M720 135H891M720 153H837M720 171H747"/>
+<g font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="15" fill="#e3e7f5" xml:space="preserve">
+<text x="27" y="13" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#cba6f7" font-weight="700">Mocha</text>
+<text x="342" y="13" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#7aa2f7" font-weight="700">TokyoNight</text>
+<text x="666" y="13" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#fe8019" font-weight="700">Gruvbox</text>
+<text x="18" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#cdd6f4">Orders</text>
+<text x="261" y="31" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a6adc8">72</text>
+<text x="333" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Orders</text>
+<text x="585" y="31" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#7e86ae">72</text>
+<text x="657" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ebdbb2">Orders</text>
+<text x="900" y="31" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a89984">72</text>
+<text x="18" y="49" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#cdd6f4">Visits</text>
+<text x="261" y="49" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a6adc8">48</text>
+<text x="333" y="49" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Visits</text>
+<text x="585" y="49" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#7e86ae">48</text>
+<text x="657" y="49" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ebdbb2">Visits</text>
+<text x="900" y="49" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a89984">48</text>
+<text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#cdd6f4">Errors</text>
+<text x="261" y="67" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a6adc8">12</text>
+<text x="333" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Errors</text>
+<text x="585" y="67" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#7e86ae">12</text>
+<text x="657" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ebdbb2">Errors</text>
+<text x="900" y="67" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#a89984">12</text>
+<text x="18" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#a6e3a1">✓ paid</text>
+<text x="81" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f9e2af">! open</text>
+<text x="144" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f38ba8">✗ late</text>
+<text x="333" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">✓ paid</text>
+<text x="396" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#e0af68">! open</text>
+<text x="459" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f7768e">✗ late</text>
+<text x="657" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#b8bb26">✓ paid</text>
+<text x="720" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#fabd2f">! open</text>
+<text x="783" y="85" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#fc5940">✗ late</text>
+<text x="27" y="121" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#6a4df0" font-weight="700">Daybreak</text>
+<text x="342" y="121" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#88c0d0" font-weight="700">Nord</text>
+<text x="666" y="121" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#bd93f9" font-weight="700">Dracula</text>
+<text x="18" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#231f3a">Orders</text>
+<text x="261" y="139" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#676285">72</text>
+<text x="333" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#d8dee9">Orders</text>
+<text x="585" y="139" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#86a0c1">72</text>
+<text x="657" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f8f8f2">Orders</text>
+<text x="900" y="139" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8a97ba">72</text>
+<text x="18" y="157" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#231f3a">Visits</text>
+<text x="261" y="157" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#676285">48</text>
+<text x="333" y="157" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#d8dee9">Visits</text>
+<text x="585" y="157" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#86a0c1">48</text>
+<text x="657" y="157" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f8f8f2">Visits</text>
+<text x="900" y="157" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8a97ba">48</text>
+<text x="18" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#231f3a">Errors</text>
+<text x="261" y="175" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#676285">12</text>
+<text x="333" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#d8dee9">Errors</text>
+<text x="585" y="175" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#86a0c1">12</text>
+<text x="657" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#f8f8f2">Errors</text>
+<text x="900" y="175" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8a97ba">12</text>
+<text x="18" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#15803d">✓ paid</text>
+<text x="81" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#a15c00">! open</text>
+<text x="144" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#c81e4a">✗ late</text>
+<text x="333" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#a3be8c">✓ paid</text>
+<text x="396" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ebcb8b">! open</text>
+<text x="459" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#cb8c94">✗ late</text>
+<text x="657" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#50fa7b">✓ paid</text>
+<text x="720" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ffb86c">! open</text>
+<text x="783" y="193" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#ff5555">✗ late</text>
+</g>
+</g>
+</svg>
