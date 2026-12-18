@@ -71,6 +71,7 @@ public sealed class ScreenBuffer
     public void WriteCell(int column, int row, char rune, UiStyle style, bool isContinuation = false)
         => WriteCell(column, row, new Rune(rune), style, isContinuation);
 
+    /// <summary>Writes one character. A place outside of the buffer is ignored.</summary>
     public void WriteCell(int column, int row, Rune rune, UiStyle style, bool isContinuation = false)
     {
         if (column < 0 || row < 0) return;
@@ -114,7 +115,7 @@ public sealed class ScreenBuffer
     /// <summary>
     /// Writes the same rune into a horizontal run of cells, clipping at the edges.
     /// Used by table rendering where a single character (a border, a rule) repeats
-    /// across a span; avoids the per-cell bounds logic of <see cref="WriteCell"/>.
+    /// across a span; avoids the per-cell bounds logic of <c>WriteCell</c>.
     /// </summary>
     public void FillRun(int column, int row, int width, Rune rune, UiStyle style)
     {

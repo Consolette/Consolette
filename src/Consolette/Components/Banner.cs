@@ -16,6 +16,7 @@ public sealed partial class Banner : UiBlock<Banner>
     private Tone _tone = Tone.Accent;
     private UiColor? _color;
 
+    /// <summary>A text in large letters.</summary>
     public Banner(string text) => _text = (text ?? string.Empty).ReplaceLineEndings("\n").Replace("\t", "    ");
 
     /// <summary>Applies a preset from <see cref="BannerStyles"/>.</summary>

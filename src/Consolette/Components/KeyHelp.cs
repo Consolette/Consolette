@@ -10,6 +10,7 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
     private KeyHelpStyle _style = KeyHelpStyles.Plain;
     private bool _all;
 
+    /// <summary>Keys and what they do.</summary>
     public KeyHelp(params (string Key, string Text)[] keys)
     {
         ArgumentNullException.ThrowIfNull(keys);

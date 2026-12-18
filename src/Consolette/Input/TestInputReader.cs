@@ -102,6 +102,7 @@ public sealed class TestInputReader : IInputReader
         SendKey(ConsoleKey.RightArrow);
     }
 
+    /// <inheritdoc/>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
         lock (_lock)

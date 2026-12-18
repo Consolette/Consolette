@@ -8,6 +8,7 @@ public sealed class Stack : UiBlock<Stack>
     private int _gap;
     private TextAlignment _alignment = TextAlignment.Left;
 
+    /// <summary>Components below each other.</summary>
     public Stack(params UiComponent[] items) => _items.AddRange(items);
 
     /// <summary>Adds a component below the others.</summary>

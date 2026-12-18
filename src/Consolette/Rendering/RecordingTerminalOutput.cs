@@ -11,6 +11,7 @@ public sealed class RecordingTerminalOutput : ITerminalOutput
     private readonly MemoryStream _stream = new();
     private bool _disposed;
 
+    /// <summary>How many bytes were written so far.</summary>
     public long BytesWritten => _stream.Length;
 
     /// <summary>All bytes written so far.</summary>
@@ -19,14 +20,17 @@ public sealed class RecordingTerminalOutput : ITerminalOutput
     /// <summary>All bytes written so far, decoded as UTF-8 (escape codes included).</summary>
     public string RecordedText => Encoding.UTF8.GetString(_stream.GetBuffer(), 0, (int)_stream.Length);
 
+    /// <inheritdoc/>
     public void Write(ReadOnlySpan<byte> data)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _stream.Write(data);
     }
 
+    /// <inheritdoc/>
     public void Flush() => _stream.Flush();
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         _disposed = true;

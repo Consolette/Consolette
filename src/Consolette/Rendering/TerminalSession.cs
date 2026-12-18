@@ -196,6 +196,7 @@ public static partial class TerminalSession
             }
         }
 
+        /// <summary>Gives the terminal back as it was.</summary>
         public void Dispose()
         {
             if (_disposed) return;

@@ -12,12 +12,14 @@ public sealed partial class StatCard : UiBlock<StatCard>
     private bool _expand;
     private StatCardStyle _style = StatCardStyles.Boxed;
 
+    /// <summary>A card with a name and a value.</summary>
     public StatCard(string name, string value)
     {
         Title(name);
         _value = value ?? string.Empty;
     }
 
+    /// <summary>A card with a name and a number.</summary>
     public StatCard(string name, double value) : this(name, RowKit.Number(value))
     {
     }

@@ -9,6 +9,7 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
 {
     private readonly TextReader? _stdin;
 
+    /// <summary>Reads the keys of this console.</summary>
     public ConsoleInputReader()
     {
         _stdin = null;

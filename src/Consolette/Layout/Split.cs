@@ -5,7 +5,7 @@ namespace Consolette;
 /// <summary>
 /// Divides a screen into areas with names: <c>new Split("header", "main", "footer")</c>. Every area has a size of its
 /// own, can be divided again and gets its content at any time: <c>screen["main"].Show(table)</c>. In
-/// <c>UI.FullScreen</c> and <see cref="UI.Live"/> it fills the window; printed, it is as high as its content.
+/// <c>UI.FullScreen</c> and <c>UI.Live</c> it fills the window; printed, it is as high as its content.
 /// </summary>
 public sealed partial class Split : UiBlock<Split>
 {

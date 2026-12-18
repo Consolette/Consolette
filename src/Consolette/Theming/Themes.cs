@@ -334,7 +334,7 @@ public static class ThemeManager
         set => _state = new State(value ?? throw new ArgumentNullException(nameof(value)));
     }
 
-    /// <summary>Runs <paramref name="action"/> with a different theme active.</summary>
+    /// <summary>Another theme until the result is disposed: <c>using (ThemeManager.Use(UiThemes.Ember)) …</c></summary>
     public static IDisposable Use(UiTheme theme)
     {
         State previous = _state;

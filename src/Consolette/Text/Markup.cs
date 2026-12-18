@@ -180,21 +180,26 @@ public ref struct MarkupText
     private readonly StringBuilder _text;
     private readonly List<Range> _values;
 
+    /// <summary>Used by the compiler for <c>$"…"</c>.</summary>
     public MarkupText(int literalLength, int formattedCount)
     {
         _text = new StringBuilder(literalLength + formattedCount * 12);
         _values = new List<Range>(formattedCount);
     }
 
+    /// <summary>Used by the compiler: the text between the values.</summary>
     public readonly void AppendLiteral(string text) => _text.Append(text);
 
+    /// <summary>Used by the compiler: a value in the text. Tags in it stay normal text.</summary>
     public readonly void AppendFormatted<T>(T value) => Append(RowKit.Text(value));
 
+    /// <summary>Used by the compiler: a value with a format.</summary>
     public readonly void AppendFormatted<T>(T value, string? format) => Append(
         value is IFormattable number && format is not null
             ? number.ToString(format, System.Globalization.CultureInfo.InvariantCulture)
             : RowKit.Text(value));
 
+    /// <summary>Used by the compiler: a value with a width and a format.</summary>
     public readonly void AppendFormatted<T>(T value, int alignment, string? format = null)
     {
         string text = value is IFormattable number && format is not null

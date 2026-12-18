@@ -161,7 +161,7 @@ public static class CharacterWidth
     }
 
     /// <summary>
-    /// Width of a grapheme cluster starting at <paramref name="start"/> in <paramref name="runes"/>.
+    /// Width of a grapheme cluster at the start of <paramref name="runes"/>.
     /// Returns the number of terminal columns the cluster occupies and how many runes it contains
     /// via <paramref name="runeCount"/>.
     /// </summary>

@@ -4,7 +4,7 @@ namespace Consolette.Rendering;
 
 /// <summary>
 /// Diffs two screen buffers and produces the terminal byte stream that
-/// transforms <paramref name="previous"/> into <paramref name="current"/>.
+/// transforms the previous one into the current one.
 /// The diff assumes the cursor is at row 0, column 0 of the frame: rows are
 /// reached with <c>\r\n</c>, columns with <c>CSI nC</c>/<c>CSI nD</c> — spaces are
 /// never written just to move. Every style sequence starts with <c>0;</c>, so a
@@ -25,6 +25,7 @@ public sealed class FrameDiff
     private int _virtualCol;
     private int _lastWrittenRow = -1;
 
+    /// <summary>Compares pictures and writes only what is different.</summary>
     public FrameDiff()
     {
         _buffer = new byte[256];

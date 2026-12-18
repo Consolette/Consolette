@@ -25,6 +25,7 @@ public sealed partial class Steps : UiBlock<Steps>
     private StepsStyle _style = StepsStyles.Line;
     private int? _current;
 
+    /// <summary>The names of the steps, in their order.</summary>
     public Steps(params string[] names)
     {
         ArgumentNullException.ThrowIfNull(names);

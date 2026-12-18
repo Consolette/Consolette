@@ -8,7 +8,11 @@
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The descriptions are shown by every editor. A public member without one does not build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
     <PackageId>Consolette</PackageId>
+    <PackageTags>console;terminal;cli;tui;ansi;table;progress;prompt;spinner;chart</PackageTags>
     <Description>A fast, beautiful console UI library: tables, prompts, progress, live screens.</Description>
   </PropertyGroup>
 

@@ -8,6 +8,7 @@ public sealed class Gradient
 {
     private readonly UiColor[] _colors;
 
+    /// <summary>Colors that flow into each other, from the first one to the last one.</summary>
     public Gradient(params UiColor[] colors)
     {
         ArgumentNullException.ThrowIfNull(colors);

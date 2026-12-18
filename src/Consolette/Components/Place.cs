@@ -12,6 +12,7 @@ public sealed class Place : UiBlock<Place>
     private int _left, _right, _top, _bottom, _height;
     private UiColor _background;
 
+    /// <summary>Moves a component inside of its room.</summary>
     public Place(UiComponent content) => _content = content ?? throw new ArgumentNullException(nameof(content));
 
     /// <summary>In the middle of the width.</summary>

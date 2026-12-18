@@ -3,9 +3,16 @@ namespace Consolette;
 /// <summary>How colors are encoded in a <see cref="UiColor"/>.</summary>
 public enum ColorKind : byte
 {
+    /// <summary>No color: what the terminal has.</summary>
     None = 0,
+
+    /// <summary>One of the 16 basic colors of the terminal.</summary>
     Ansi16 = 1,
+
+    /// <summary>One of the 256 fixed colors.</summary>
     Ansi256 = 2,
+
+    /// <summary>Any color from red, green and blue.</summary>
     Rgb = 3,
 }
 
@@ -161,12 +168,16 @@ public readonly struct UiColor : IEquatable<UiColor>
         };
     }
 
+    /// <inheritdoc/>
     public bool Equals(UiColor other) => _packed == other._packed;
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is UiColor other && Equals(other);
 
+    /// <inheritdoc/>
     public override int GetHashCode() => (int)_packed;
 
+    /// <summary>The color as text, for example <c>#ff8800</c>.</summary>
     public override string ToString() => Kind switch
     {
         ColorKind.None => "none",

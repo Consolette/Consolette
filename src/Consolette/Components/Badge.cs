@@ -7,12 +7,15 @@ public sealed partial class Badge : UiBlock<Badge>
     private readonly List<(string Label, string Value, Tone Tone)> _items = [];
     private BadgeStyle _style = BadgeStyles.Solid;
 
+    /// <summary>A badge without a text, for <see cref="Add(string, Tone)"/>.</summary>
     public Badge()
     {
     }
 
+    /// <summary>One badge with a text and a tone.</summary>
     public Badge(string text, Tone tone = Tone.Accent) => Add(text, tone);
 
+    /// <summary>A badge with a name and a value: <c>new Badge("build", "passed", Tone.Success)</c>.</summary>
     public Badge(string label, string value, Tone tone = Tone.Accent) => Add(label, value, tone);
 
     /// <summary>Adds a badge with one text.</summary>

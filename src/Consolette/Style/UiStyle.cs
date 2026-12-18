@@ -160,15 +160,20 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Whether this style has no color and no effects (plain terminal default).</summary>
     public bool IsEmpty => this == default;
 
+    /// <inheritdoc/>
     public bool Equals(UiStyle other) =>
         _foreground == other._foreground && _background == other._background && _flags == other._flags && _link == other._link;
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is UiStyle other && Equals(other);
 
+    /// <inheritdoc/>
     public override int GetHashCode() => (int)((_foreground.Packed * 0x9E3779B1) ^ (_background.Packed * 0x85EBCA77) ^ ((uint)_flags << 16 | _link) * 0xC2B2AE3D);
 
+    /// <summary>True when both are the same.</summary>
     public static bool operator ==(UiStyle left, UiStyle right) => left.Equals(right);
 
+    /// <summary>True when they are different.</summary>
     public static bool operator !=(UiStyle left, UiStyle right) => !left.Equals(right);
 }
 

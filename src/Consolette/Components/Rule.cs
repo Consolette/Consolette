@@ -6,6 +6,7 @@ public sealed class Rule : UiBlock<Rule>
 {
     private RuleStyle _style { get => UI.Plain ? RuleStyles.Line : field; set; } = RuleStyles.Line;
 
+    /// <summary>A line with a title.</summary>
     public Rule(string title = "") => Title(title);
 
     /// <summary>Applies a preset from <see cref="RuleStyles"/>.</summary>

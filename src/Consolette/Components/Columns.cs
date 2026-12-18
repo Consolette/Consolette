@@ -15,6 +15,7 @@ public sealed class Columns : UiBlock<Columns>
     private TextAlignment _down = TextAlignment.Left;
     private bool _sameHeight;
 
+    /// <summary>Components side by side.</summary>
     public Columns(params UiComponent[] items) => _items.AddRange(items);
 
     /// <summary>Adds a component to the right of the others.</summary>

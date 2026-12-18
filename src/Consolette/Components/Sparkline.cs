@@ -9,8 +9,10 @@ public sealed partial class Sparkline : UiBlock<Sparkline>
     private bool _numbers;
     private SparklineStyle _style = SparklineStyles.Bars;
 
+    /// <summary>A small chart in one row.</summary>
     public Sparkline(params double[] values) => _values = values ?? throw new ArgumentNullException(nameof(values));
 
+    /// <summary>A small chart in one row.</summary>
     public Sparkline(IEnumerable<double> values) : this([.. values])
     {
     }

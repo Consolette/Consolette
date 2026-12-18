@@ -10,6 +10,7 @@ public sealed class Quote : UiBlock<Quote>
     private StyledLine? _author, _source;
     private QuoteStyle _style { get => UI.Plain ? QuoteStyles.Bar : field; set; } = QuoteStyles.Bar;
 
+    /// <summary>A component as a quote, with the person who said it.</summary>
     public Quote(UiComponent text, StyledLine? author = null)
     {
         _content = text ?? throw new ArgumentNullException(nameof(text));

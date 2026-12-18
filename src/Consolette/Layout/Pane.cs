@@ -17,6 +17,7 @@ public sealed class Pane : UiBlock<Pane>
     private int _sides = 1, _rows, _height, _least;
     private bool _border = true, _expand;
 
+    /// <summary>A frame around components that stand below each other.</summary>
     public Pane(params UiComponent[] content)
     {
         foreach (UiComponent part in content) _content.Add(part);

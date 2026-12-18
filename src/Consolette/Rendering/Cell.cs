@@ -10,8 +10,13 @@ namespace Consolette.Rendering;
 public struct Cell : IEquatable<Cell>
 {
 #pragma warning disable CA1051 // Fields and not properties: buffers of cells are filled in the hottest loops.
+    /// <summary>The character, 0 for none.</summary>
     public Rune Rune;
+
+    /// <summary>The colors and marks of the character.</summary>
     public UiStyle Style;
+
+    /// <summary>The second half of a wide character. It is never written.</summary>
     public bool IsContinuation;
 #pragma warning restore CA1051
 
@@ -30,10 +35,13 @@ public struct Cell : IEquatable<Cell>
         else text.Append(Text);
     }
 
+    /// <summary>A cell that shows nothing.</summary>
     public static Cell Empty => default;
 
+    /// <summary>True when nothing was drawn here.</summary>
     public readonly bool IsEmpty => Rune.Value == 0 && Style.IsEmpty && !IsContinuation;
 
+    /// <summary>Makes the cell empty again.</summary>
     public void Clear()
     {
         Rune = default;
@@ -42,18 +50,23 @@ public struct Cell : IEquatable<Cell>
         Cluster = 0;
     }
 
+    /// <summary>True when both cells look the same.</summary>
     public readonly bool Equals(Cell other) =>
         Rune.Value == other.Rune.Value &&
         Cluster == other.Cluster &&
         Style.Equals(other.Style) &&
         IsContinuation == other.IsContinuation;
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is Cell other && Equals(other);
 
+    /// <summary>True when both are the same.</summary>
     public static bool operator ==(Cell left, Cell right) => left.Equals(right);
 
+    /// <summary>True when they are different.</summary>
     public static bool operator !=(Cell left, Cell right) => !left.Equals(right);
 
+    /// <inheritdoc/>
     public override readonly int GetHashCode() => HashCode.Combine(Rune.Value, Style, IsContinuation);
 }
 
