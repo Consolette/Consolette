@@ -33,10 +33,12 @@ public sealed partial class Table : UiComponent
     private readonly List<Entry> _rows = [];
     private TableCell[]? _footer;
     private StyledLine? _title, _caption;
+    private TextAlignment _titleAlignment = TextAlignment.Left;
     private TableStyle _style = TableStyles.Airy;
     private int _maxWidth = int.MaxValue, _maxRows = int.MaxValue;
     private bool _expand, _header = true, _numbered, _keepColumns;
     private int[]? _natural; // the widest cell of every column; null after a change
+    private int _naturalLimit;
 
     /// <summary>A table with these columns.</summary>
     public Table(params string[] headers) => Columns(headers);
@@ -102,7 +104,7 @@ public sealed partial class Table : UiComponent
 
     /// <summary>
     /// Adds a row. Every value works: texts, numbers, dates, yes/no, components. A text is shown as it is,
-    /// never as tags; for tags use <c>UI.Markup("...")</c>.
+    /// never as tags; for tags use <c>UI.Markup("...")</c>. Values without a header get a column without a name.
     /// </summary>
     public Table Row(params object?[] cells)
     {
@@ -142,6 +144,7 @@ public sealed partial class Table : UiComponent
     /// <summary>Replaces one cell, for tables that change while they are shown.</summary>
     public Table Set(int row, int column, object? value)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(column);
         Entry entry = Data(row);
         if (column >= entry.Cells.Length)
         {
@@ -175,7 +178,19 @@ public sealed partial class Table : UiComponent
         return Changed();
     }
 
-    private Entry Data(int row) => _rows.Where(e => e.Kind == RowKind.Data).ElementAt(row);
+    private Entry Data(int row)
+    {
+        int left = row;
+        foreach (Entry entry in _rows)
+            if (entry.Kind == RowKind.Data && left-- == 0) return entry;
+        int count = Count;
+        throw new ArgumentOutOfRangeException(nameof(row), row, count switch
+        {
+            0 => "The table has no rows.",
+            1 => "The table has 1 row, its number is 0.",
+            _ => $"The table has {count} rows, their numbers are 0 to {count - 1}.",
+        });
+    }
 
     private static TableCell[] Cells(object?[]? values) =>
         values is null ? [new TableCell(null)] : Array.ConvertAll(values, value => TableCell.From(value));
@@ -193,6 +208,13 @@ public sealed partial class Table : UiComponent
     public Table Title(StyledLine title)
     {
         _title = title;
+        return this;
+    }
+
+    /// <summary>Puts the title on the left, in the middle or on the right.</summary>
+    public Table TitleAt(TextAlignment alignment)
+    {
+        _titleAlignment = alignment;
         return this;
     }
 
@@ -248,6 +270,7 @@ public sealed partial class Table : UiComponent
     private Table Changed()
     {
         _natural = null;
+        _settled = false;
         return this;
     }
 
@@ -296,7 +319,7 @@ public sealed partial class Table : UiComponent
     // The columns and rows that are really shown: with numbers, without the rows over the limit.
     private (List<ColumnSpec> Columns, List<Entry> Rows, TableCell[]? Footer, int Hidden) View()
     {
-        List<ColumnSpec> columns = _columns;
+        List<ColumnSpec> columns = AllColumns();
         List<Entry> rows = _rows;
         TableCell[]? footer = _footer;
         int hidden = 0;
@@ -314,6 +337,12 @@ public sealed partial class Table : UiComponent
             rows = [.. rows.Select(row => row.Kind != RowKind.Data ? row
                 : new Entry { Cells = [new TableCell(++number), .. row.Cells], Tone = row.Tone })];
             if (footer is not null) footer = [new TableCell(string.Empty), .. footer];
+        }
+
+        if (_style.Markdown && !UI.Plain)
+        {
+            rows = [.. rows.Select(Escaped)];
+            if (footer is not null) footer = Escaped(new Entry { Cells = footer }).Cells;
         }
 
         return (columns, rows, footer, hidden);

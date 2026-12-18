@@ -85,6 +85,32 @@ Table.From(orders)
 ╰───────┴──────────┴────────┴───────╯
 ```
 
+### Numbers, sizes and times
+
+Numbers and dates are easy to read without a format, and they look the same on every computer. The formats `bytes`,
+`duration`, `short` and `money` work in every text, table and chart. `UI.Culture` changes the signs everywhere at once.
+
+```csharp
+UI.Say($"Sent {48_200_000:bytes} in {TimeSpan.FromSeconds(83)} to {12_400:short} readers for {99.5m:money €}");
+
+Table.From(new[] { (Name: "photos.tar", Size: 5_234_567_890L, Took: TimeSpan.FromMinutes(92)), (Name: "notes.zip", Size: 48_200L, Took: TimeSpan.FromMilliseconds(340)) })
+    .Column("Backup", b => b.Name)
+    .Column("Size", b => b.Size, c => c.Bytes())
+    .Column("Took", b => b.Took, c => c.Duration())
+    .Totals()
+    .Print();
+```
+
+```text
+Sent 48.2 MB in 1 min 23 s to 12.4k readers for 99.50 €
+Backup         Size        Took
+───────────────────────────────
+photos.tar   5.2 GB  1 h 32 min
+notes.zip   48.2 kB      340 ms
+───────────────────────────────
+Total        5.2 GB  1 h 32 min
+```
+
 ### A chart
 
 ![A line chart with a limit, bars in a gradient, a gauge as an arc, a sparkline and shares](docs/images/charts.svg)
@@ -587,6 +613,27 @@ Version 2.0 is out.
 
 There are 34 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program. Without a word from you the library asks the terminal for its background and takes Aurora in a dark window or Daybreak in a light one. `UiThemes.Mocha.Auto()` does the same with another pair.
 
+### Make your own
+
+A component of your own is one class with one method. It stands everywhere, follows the theme and has `Print()` and `ToText()`:
+
+```csharp
+new Columns(new ServerCard("api-1", 72), new ServerCard("db-1", 12)).Print();
+
+public sealed class ServerCard(string name, double cpu) : UiPart
+{
+    protected override UiComponent Build() => new Pane(new Gauge("CPU", cpu).Width(20)).Title(name);
+}
+```
+
+```text
+╭─ api-1 ──────────────╮  ╭─ db-1 ───────────────╮
+│ CPU ▰▰▰▰▰▰▰▰▰▱▱▱  72 │  │ CPU ▰▱▱▱▱▱▱▱▱▱▱▱  12 │
+╰──────────────────────╯  ╰──────────────────────╯
+```
+
+[Make your own](docs/EXTENDING.md) shows drawings, questions, themes from one color or a file, spinners, languages for code and your own `UI.X(...)` methods.
+
 ### What the terminal can do
 
 ```csharp
@@ -650,3 +697,4 @@ git config core.hooksPath .githooks
 tools/check.sh
 ```
 
+The first line turns on the hook that runs all checks before every commit. The second one runs them now: unit tests, checks in a real terminal at several window sizes, and every code example. [CONTRIBUTING.md](CONTRIBUTING.md) says how to report something or to add it.

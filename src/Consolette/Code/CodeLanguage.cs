@@ -1,9 +1,10 @@
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Consolette;
 
 /// <summary>The words and signs of a programming language.</summary>
-internal sealed class Grammar
+internal sealed partial class Grammar
 {
     [Flags]
     public enum Traits
@@ -51,15 +52,24 @@ internal sealed class Grammar
 
         /// <summary>'' inside of a string is one quote.</summary>
         DoubledQuotes = 8192,
+
+        /// <summary>:name is a value.</summary>
+        Symbols = 16384,
     }
 
     public required FrozenSet<string> Keywords { get; init; }
     public FrozenSet<string> Types { get; init; } = FrozenSet<string>.Empty;
     public FrozenSet<string> Literals { get; init; } = FrozenSet<string>.Empty;
     public string LineComment { get; init; } = "//";
+
+    /// <summary>A second sign for a comment, or an empty text.</summary>
+    public string OtherComment { get; init; } = "";
     public string BlockStart { get; init; } = "/*";
     public string BlockEnd { get; init; } = "*/";
     public Traits Has { get; init; }
+
+    /// <summary>The sign before the name of a variable, or '\0'.</summary>
+    public char VariableSign { get; init; }
 
     private static FrozenSet<string> Words(string words, bool anyCase = false) =>
         words.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToFrozenSet(anyCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -150,27 +160,79 @@ internal sealed class Grammar
 /// <summary>The names of the languages, with the short forms that people write.</summary>
 internal static class CodeLanguage
 {
-    public enum Kind { Plain, CSharp, JavaScript, Python, Go, Rust, Sql, Shell, PowerShell, Json, Xml, Yaml, Diff }
+    /// <summary>Which part of the <see cref="Highlighter"/> reads the language.</summary>
+    public enum Reader { Plain, Code, Shell, Json, Xml, Yaml, Diff, Css, Settings, Docker }
+
+    /// <summary>A language. Its words are made when it is used for the first time.</summary>
+    public sealed class Kind(Reader reader, Func<Grammar>? words = null)
+    {
+        public static readonly Kind Plain = new(Reader.Plain);
+
+        private Grammar? _words;
+
+        public Reader Reader => reader;
+
+        public Grammar Words => _words ??= words!();
+    }
+
+    /// <summary>The languages of the library: the name for lists comes first, then the other names and the endings of files.</summary>
+    private static readonly (string Names, Kind Kind)[] BuiltIn =
+    [
+        ("csharp cs c# csx", new(Reader.Code, () => Grammar.CSharp)),
+        ("json jsonc json5 jsonl ndjson", new(Reader.Json)),
+        ("xml htm xhtml svg xaml axaml csproj props targets slnx config resx razor vue", new(Reader.Xml)),
+        ("html", new(Reader.Xml)),
+        ("yaml yml", new(Reader.Yaml)),
+        ("sql tsql postgres postgresql mysql sqlite psql", new(Reader.Code, () => Grammar.Sql)),
+        ("shell sh bash zsh console terminal shellsession", new(Reader.Shell, () => Grammar.Shell)),
+        ("powershell ps1 pwsh ps psm1 psd1", new(Reader.Shell, () => Grammar.PowerShell)),
+        ("python py python3 pyi", new(Reader.Code, () => Grammar.Python)),
+        ("javascript js jsx mjs cjs node", new(Reader.Code, () => Grammar.JavaScript)),
+        ("typescript ts tsx mts cts", new(Reader.Code, () => Grammar.JavaScript)),
+        ("go golang", new(Reader.Code, () => Grammar.Go)),
+        ("rust rs", new(Reader.Code, () => Grammar.Rust)),
+        ("java", new(Reader.Code, Grammar.Java)),
+        ("kotlin kt kts", new(Reader.Code, Grammar.Kotlin)),
+        ("swift", new(Reader.Code, Grammar.Swift)),
+        ("c h", new(Reader.Code, Grammar.C)),
+        ("cpp c++ cc cxx hpp hh hxx", new(Reader.Code, Grammar.Cpp)),
+        ("php php8 phtml", new(Reader.Code, Grammar.Php)),
+        ("ruby rb rake gemspec", new(Reader.Code, Grammar.Ruby)),
+        ("dart", new(Reader.Code, Grammar.Dart)),
+        ("scala sc", new(Reader.Code, Grammar.Scala)),
+        ("lua", new(Reader.Code, Grammar.Lua)),
+        ("fsharp fs f# fsx fsi", new(Reader.Code, Grammar.FSharp)),
+        ("vb vbnet visualbasic", new(Reader.Code, Grammar.VisualBasic)),
+        ("css scss less", new(Reader.Css)),
+        ("toml", new(Reader.Settings)),
+        ("ini cfg conf properties env dotenv editorconfig gitconfig", new(Reader.Settings)),
+        ("dockerfile docker containerfile", new(Reader.Docker, () => Grammar.Shell)),
+        ("diff patch", new(Reader.Diff)),
+    ];
+
+    private static readonly FrozenDictionary<string, Kind> Known = BuiltIn
+        .SelectMany(language => language.Names.Split(' ').Select(name => (name, language.Kind)))
+        .ToFrozenDictionary(k => k.name, k => k.Kind, StringComparer.OrdinalIgnoreCase);
+
+    // The languages of the program. Both are replaced and never changed, so reading them needs no lock.
+    private static readonly Lock Gate = new();
+    private static Dictionary<string, Kind>? _own;
 
     /// <summary>One name for every language, for lists.</summary>
-    public static readonly string[] Names =
-        ["csharp", "json", "xml", "html", "yaml", "sql", "shell", "powershell", "python", "javascript", "typescript", "go", "rust", "diff", "plain"];
+    public static IReadOnlyList<string> Names { get; private set; } = [.. BuiltIn.Select(language => language.Names.Split(' ')[0]), "plain"];
 
-    private static readonly FrozenDictionary<string, Kind> Known = new (Kind Kind, string Names)[]
+    /// <summary>Adds a language, or takes the place of one with the same name.</summary>
+    public static void Add(string[] names, Grammar words)
     {
-        (Kind.CSharp, "csharp cs c# csx"),
-        (Kind.JavaScript, "javascript js jsx mjs cjs node typescript ts tsx mts cts"),
-        (Kind.Python, "python py python3 pyi"),
-        (Kind.Go, "go golang"),
-        (Kind.Rust, "rust rs"),
-        (Kind.Sql, "sql tsql postgres postgresql mysql sqlite psql"),
-        (Kind.Shell, "shell sh bash zsh console terminal shellsession"),
-        (Kind.PowerShell, "powershell ps1 pwsh ps psm1 psd1"),
-        (Kind.Json, "json jsonc json5 jsonl ndjson"),
-        (Kind.Xml, "xml html htm xhtml svg xaml axaml csproj props targets slnx config resx razor vue"),
-        (Kind.Yaml, "yaml yml"),
-        (Kind.Diff, "diff patch"),
-    }.SelectMany(known => known.Names.Split(' ').Select(name => (name, known.Kind))).ToFrozenDictionary(k => k.name, k => k.Kind, StringComparer.OrdinalIgnoreCase);
+        var kind = new Kind(Reader.Code, () => words);
+        lock (Gate)
+        {
+            var own = new Dictionary<string, Kind>(_own ?? [], StringComparer.OrdinalIgnoreCase);
+            foreach (string name in names) own[name] = kind;
+            if (!Names.Contains(names[0], StringComparer.OrdinalIgnoreCase)) Names = [.. Names.SkipLast(1), names[0], "plain"];
+            Volatile.Write(ref _own, own);
+        }
+    }
 
     /// <summary>Finds a language by "csharp", ".cs", "Program.cs" or the first word of "csharp title=x". Unknown names are plain text.</summary>
     public static Kind Find(string? name)
@@ -178,9 +240,12 @@ internal static class CodeLanguage
         ReadOnlySpan<char> word = name.AsSpan().Trim();
         int end = word.IndexOfAny(" \t,{:");
         if (end >= 0) word = word[..end];
-        var known = Known.GetAlternateLookup<ReadOnlySpan<char>>();
-        if (known.TryGetValue(word, out Kind kind)) return kind;
+        if (TryFind(word, out Kind? kind)) return kind;
         int dot = word.LastIndexOf('.');
-        return dot >= 0 && known.TryGetValue(word[(dot + 1)..], out kind) ? kind : Kind.Plain;
+        return dot >= 0 && TryFind(word[(dot + 1)..], out kind) ? kind : Kind.Plain;
     }
+
+    private static bool TryFind(ReadOnlySpan<char> name, [NotNullWhen(true)] out Kind? kind) =>
+        Volatile.Read(ref _own) is { } own && own.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out kind)
+        || Known.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out kind);
 }

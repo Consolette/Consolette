@@ -4,6 +4,9 @@ namespace Consolette.Showcase.Catalog;
 /// <summary>Lines of text: messages, headings and several colors in one line.</summary>
 public static class TextExamples
 {
+    /// <summary>The signs of UI.Ok and the others.</summary>
+    private static readonly StatusStyle Signs = new() { Info = "i", Success = "✓", ColorMessage = true };
+
     public static IReadOnlyList<Example> All { get; } =
     [
         Example.Of("Text", "Messages", "One call per message. Each kind has its own mark and color.",
@@ -12,6 +15,27 @@ public static class TextExamples
                 UI.Ok("Build finished");
                 UI.Warn("Two warnings in the log");
                 UI.Error("Deploy step failed");
+                """),
+        Example.Of("Text", "Messages with colors", "The same tags as in UI.Say. A value in the text is never read as a tag.",
+            () => new Stack(
+                new StatusIndicator().Style(Signs).Info(UI.Markup($"Reading <accent>{"<draft>.md"}</>")),
+                new StatusIndicator().Style(Signs).Success(UI.Markup($"Copied <b>{1204}</> files, {48_600_000L:bytes}"))),
+            code: """
+                string name = "<draft>.md";
+                UI.Info($"Reading <accent>{name}</>");
+                UI.Ok($"Copied <b>{1204}</> files, {48_600_000L:bytes}");
+                """),
+        Example.Of("Text", "Sizes, times and money", "The formats bytes, duration, short and money work in every text, table and chart.",
+            () => UI.Markup($"Sent {1_254_300_000L:bytes} in {TimeSpan.FromSeconds(83)} to {12_400:short} readers for {99.5m:money €}")),
+        Example.Of("Text", "Your own tags", "A name for a color, a style or several tags at once.",
+            () =>
+            {
+                UI.Tags.Add("price", Tone.Success).Add("brand", "b #e879f9");
+                return UI.Markup("<brand>Harbor</> costs <price>9.50 €</> a month");
+            },
+            code: """
+                UI.Tags.Add("price", Tone.Success).Add("brand", "b #e879f9");
+                UI.Say("<brand>Harbor</> costs <price>9.50 €</> a month");
                 """),
         Example.Of("Text", "Heading", "A heading and a quiet line below it.",
             () => new Stack(Lines.Heading("Release notes"), Lines.Muted("Version 2.0 is out.")),

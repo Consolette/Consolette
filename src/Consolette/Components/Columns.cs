@@ -13,10 +13,16 @@ public sealed class Columns : UiBlock<Columns>
     private ColumnsStyle _style = ColumnsStyles.Plain;
     private int? _gap;
     private TextAlignment _down = TextAlignment.Left;
-    private bool _sameHeight;
+    private bool _sameHeight, _auto;
 
     /// <summary>Components side by side.</summary>
     public Columns(params UiComponent[] items) => _items.AddRange(items);
+
+    /// <summary>The components of a list side by side.</summary>
+    public Columns(IEnumerable<UiComponent> items) => _items.AddRange(items);
+
+    /// <summary>The texts of a list side by side, usually with <see cref="Auto"/>.</summary>
+    public Columns(IEnumerable<string> texts) => _items.AddRange(texts.Select(text => (UiComponent)text));
 
     /// <summary>Adds a component to the right of the others.</summary>
     public Columns Add(UiComponent item)
@@ -37,6 +43,16 @@ public sealed class Columns : UiBlock<Columns>
     public Columns Gap(int columns)
     {
         _gap = Math.Max(0, columns);
+        return this;
+    }
+
+    /// <summary>
+    /// Many small items in as many even columns as the window has room for, sorted from top to bottom:
+    /// <c>new Columns(names).Auto()</c>.
+    /// </summary>
+    public Columns Auto(bool auto = true)
+    {
+        _auto = auto;
         return this;
     }
 
@@ -75,25 +91,54 @@ public sealed class Columns : UiBlock<Columns>
         int frame = _style.Frame is null ? 0 : 4;
         int[] wanted = [.. _items.Select(item => Math.Max(1, item.Measure(Math.Max(1, width - frame)).Width) + frame)];
         var rows = new List<Row>();
+        if (_auto && _items.Count > 0)
+        {
+            int[] each = EvenColumns(wanted, between, width);
+            int high = (_items.Count + each.Length - 1) / each.Length;
+            for (int y = 0; y < high; y++) AddLine(rows, [.. _items.Where((_, i) => i % high == y)], each, gap, theme, 0);
+            return rows;
+        }
+
         for (int first = 0; first < _items.Count;)
         {
             int count = _items.Count - first;
             while (count > 1 && !Fits(wanted.AsSpan(first, count), width - between * (count - 1))) count--;
             int[] widths = Share(wanted[first..(first + count)], width - between * (count - 1));
             if (rows.Count > 0) rows.Add([]);
-            AddLine(rows, first, widths, gap, theme, count == _items.Count ? height : 0); // one row of columns fills an area
+            AddLine(rows, _items.GetRange(first, count), widths, gap, theme, count == _items.Count ? height : 0); // one row of columns fills an area
             first += count;
         }
 
         return rows;
     }
 
-    /// <summary>True when every column gets the width it wants, or at least a width that can be read.</summary>
-    private static bool Fits(ReadOnlySpan<int> wanted, int width)
+    /// <summary>The widths of the most columns that fit when the items are filled in from top to bottom.</summary>
+    private static int[] EvenColumns(int[] wanted, int between, int width)
     {
-        int least = 0;
-        foreach (int w in wanted) least += Math.Min(w, LeastWidth);
-        return least <= width;
+        for (int count = Math.Min(wanted.Length, (width + between) / (wanted.Min() + between)); count > 1; count--)
+        {
+            int high = (wanted.Length + count - 1) / count;
+            if ((wanted.Length + high - 1) / high != count) continue; // the last columns would be empty
+            var widths = new int[count];
+            for (int i = 0; i < wanted.Length; i++) widths[i / high] = Math.Max(widths[i / high], wanted[i]);
+            if (widths.Sum() + between * (count - 1) <= width) return widths;
+        }
+
+        return [Math.Min(width, wanted.Max())];
+    }
+
+    /// <summary>True when every column gets the width it wants, or at least a width that can be read.</summary>
+    private bool Fits(ReadOnlySpan<int> wanted, int width)
+    {
+        int least = 0, most = 0;
+        foreach (int w in wanted)
+        {
+            least += Math.Min(w, LeastWidth);
+            most = Math.Max(most, Math.Min(w, LeastWidth));
+        }
+
+        // Even columns are only good when the widest one can be read too.
+        return (_style.Equal ? most * wanted.Length : least) <= width;
     }
 
     /// <summary>Small columns get what they want, the others share the rest.</summary>
@@ -112,13 +157,13 @@ public sealed class Columns : UiBlock<Columns>
         return widths;
     }
 
-    private void AddLine(List<Row> rows, int first, int[] widths, int gap, UiTheme theme, int area)
+    private void AddLine(List<Row> rows, List<UiComponent> items, int[] widths, int gap, UiTheme theme, int area)
     {
         int Inside(int i) => _style.Frame is null ? widths[i] : Math.Max(1, widths[i] - 4);
         int least = _style.Frame is null ? area : Math.Max(0, area - 2);
-        List<Row>[] cells = [.. widths.Select((_, i) => least > 0 ? _items[first + i].Fill(Inside(i), least) : _items[first + i].RowsFor(Inside(i)))];
+        List<Row>[] cells = [.. items.Select((item, i) => least > 0 ? item.Fill(Inside(i), least) : item.RowsFor(Inside(i)))];
         int height = Math.Max(least, cells.Max(c => c.Count));
-        if (_sameHeight && least == 0) cells = [.. widths.Select((_, i) => cells[i].Count < height ? _items[first + i].Fill(Inside(i), height) : cells[i])];
+        if (_sameHeight && least == 0) cells = [.. items.Select((item, i) => cells[i].Count < height ? item.Fill(Inside(i), height) : cells[i])];
         if (_down != TextAlignment.Left) cells = [.. cells.Select(cell => Areas.Down(cell, height, _down))];
         if (_style.Frame is { } look)
         {

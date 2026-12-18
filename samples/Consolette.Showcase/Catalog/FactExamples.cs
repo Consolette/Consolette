@@ -20,6 +20,8 @@ public static class ColumnsExamples
                 new Stack(UI.Line().Accent("London"), UI.Line("api-1"), UI.Line("api-2")),
                 new Stack(UI.Line().Accent("Durham"), UI.Line("worker-1"), UI.Line("worker-2")))
                 .Gap(6)),
+        Example.Of("Columns", "As many as fit", "Many short texts in even columns, sorted from top to bottom.",
+            () => new Columns(["London", "Leeds", "Durham", "Bolton", "Lewes", "Bury", "Stoke on Trent", "Plymouth", "Derby", "Blackpool", "Brighton"]).Auto()),
         Example.Of("Columns", "Chart beside numbers", "The chart gets the room that is left.",
             () => new Columns(
                 new KeyValueList()
@@ -52,6 +54,12 @@ public static class KeyValueListExamples
                 var regions = new Dictionary<string, int> { ["London"] = 2, ["Durham"] = 2, ["Leeds"] = 1 };
                 KeyValueList.From(regions).Style(KeyValueListStyles.Colon).Print();
                 """),
+        Example.Of("KeyValueList", "Components as values", "A badge, a bar, a small chart or a text with colors.",
+            () => new KeyValueList()
+                .Add("State", new Badge("online", Tone.Success))
+                .Add("Memory", new ProgressBar("", 62))
+                .Add("Last hour", new Sparkline(3, 5, 9, 6, 7, 12, 8))
+                .Add("Owner", UI.Markup("<accent>Ann</>, since 2026"))),
         Example.Of("KeyValueList", "Long values", "A long value breaks in its own column. In a narrow window it moves below its name.",
             () => new KeyValueList()
                 .Add("Name", "billing")

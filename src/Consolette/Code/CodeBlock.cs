@@ -29,7 +29,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     }
 
     /// <summary>The languages that get colors. Many have short names too, for example "cs" and "ts".</summary>
-    public static IReadOnlyList<string> Languages { get; } = CodeLanguage.Names;
+    public static IReadOnlyList<string> Languages => CodeLanguage.Names;
 
     /// <summary>Reads a file. Its name is the title and says the language.</summary>
     public static CodeBlock FromFile(string path) => new CodeBlock(File.ReadAllText(path), Path.GetFileName(path)).Title(Path.GetFileName(path));

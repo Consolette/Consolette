@@ -131,7 +131,7 @@ internal static class ChartLabels
             for (long at = (long)Math.Ceiling(low / step) * step; at <= high; at += step)
             {
                 TimeSpan time = TimeSpan.FromTicks(at);
-                string text = step < TimeSpan.TicksPerSecond ? time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture) + "s"
+                string text = step < TimeSpan.TicksPerSecond ? time.TotalSeconds.ToString("0.###", UI.Culture) + "s"
                     : high < TimeSpan.TicksPerHour ? $"{(int)time.TotalMinutes}:{Math.Abs(time.Seconds):00}"
                     : step < TimeSpan.TicksPerMinute ? $"{(int)time.TotalHours}:{Math.Abs(time.Minutes):00}:{Math.Abs(time.Seconds):00}"
                     : step < TimeSpan.TicksPerDay ? $"{(int)time.TotalHours}:{Math.Abs(time.Minutes):00}"
@@ -158,7 +158,7 @@ internal static class ChartLabels
                 var time = new DateTime(at);
                 string format = step >= TimeSpan.TicksPerDay || (days && time.TimeOfDay.Ticks == 0) ? "MMM d"
                     : step < TimeSpan.TicksPerSecond ? "HH:mm:ss.fff" : step < TimeSpan.TicksPerMinute ? "HH:mm:ss" : "HH:mm";
-                labels.Add((at, time.ToString(format, CultureInfo.InvariantCulture)));
+                labels.Add((at, time.ToString(format, UI.Culture)));
             }
 
             yield return labels;
@@ -172,7 +172,7 @@ internal static class ChartLabels
             {
                 var time = new DateTime(at / 12, at % 12 + 1, 1);
                 if (time > to || labels.Count > 300) break;
-                labels.Add((time.Ticks, time.ToString(step >= 12 || time.Month == 1 ? "yyyy" : "MMM", CultureInfo.InvariantCulture)));
+                labels.Add((time.Ticks, time.ToString(step >= 12 || time.Month == 1 ? "yyyy" : "MMM", UI.Culture)));
             }
 
             yield return labels;

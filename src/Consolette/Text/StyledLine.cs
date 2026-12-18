@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>
@@ -45,30 +47,34 @@ public sealed partial class StyledLine : UiComponent
     /// <summary>Adds bold text.</summary>
     public StyledLine Bold(string text) => Add(text, Tone.Default, UiStyle.Plain.Bold());
 
+    /// <summary>Adds italic text.</summary>
+    public StyledLine Italic(string text) => Add(text, Tone.Default, UiStyle.Plain.Italic());
+
     /// <summary>Adds text with any style. A color is a style too: <c>.Styled("hot", UiColor.Orange)</c>.</summary>
     public StyledLine Styled(string text, UiStyle style) => Add(text, Tone.Default, style);
 
     /// <summary>Adds text in the color of a tone.</summary>
     public StyledLine Styled(string text, Tone tone) => Add(text, tone);
 
-    /// <summary>Adds text that opens an address on a click.</summary>
+    /// <summary>Adds text that opens a web address or a file on a click: <c>.Link("open", "/tmp/my file.txt")</c>.</summary>
     public StyledLine Link(string text, string address) => Add(text, Tone.Accent, UiStyle.Plain.Underline().Link(address));
 
     /// <summary>Adds text whose color flows through the gradient of the theme.</summary>
     public StyledLine Gradient(string text)
     {
-        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(text, new Markup.Paint(Tone.Default, default, string.Empty)));
+        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(RowKit.Clean(text), new Markup.Paint(Tone.Default, default, string.Empty)));
         return this;
     }
 
     /// <summary>Adds text with tags such as <c>&lt;b&gt;</c> or <c>&lt;orange&gt;</c>.</summary>
     public StyledLine Markup(string text)
     {
-        _pieces.AddRange(Consolette.Markup.Parse(text ?? string.Empty));
+        _pieces.AddRange(Consolette.Markup.Parse(RowKit.Clean(text ?? string.Empty)));
         return this;
     }
 
     /// <summary>Adds text with tags. The values in it are never read as tags.</summary>
+    [OverloadResolutionPriority(1)]
     public StyledLine Markup(MarkupText text)
     {
         _pieces.AddRange(text.Pieces());
@@ -95,13 +101,21 @@ public sealed partial class StyledLine : UiComponent
     /// <summary>The same text, so that more can be added without changing this one.</summary>
     internal StyledLine Copy() => new([.. _pieces]) { _oneRow = _oneRow, _highlight = _highlight };
 
+    /// <summary>The same line; the parts without a color of their own get this style.</summary>
+    internal StyledLine In(UiStyle style) =>
+        new([.. _pieces.Select(piece => piece with { Paint = piece.Paint.On(new Markup.Paint(Tone.Default, style, null)) })]) { _oneRow = _oneRow, _highlight = _highlight };
+
+    /// <summary>A copy with other texts in the same colors.</summary>
+    internal StyledLine Change(Func<string, string> change) => new([.. _pieces.Select(piece => piece with { Text = change(piece.Text) })]) { _oneRow = _oneRow, _highlight = _highlight };
+
     /// <summary>A copy with this text before or behind it.</summary>
     internal StyledLine With(string before, string after) =>
         new([new Markup.Piece(before, new Markup.Paint(Tone.Default, default, null)), .. _pieces, new Markup.Piece(after, new Markup.Paint(Tone.Default, default, null))]) { _oneRow = _oneRow };
 
     private StyledLine Add(string text, Tone tone, UiStyle style = default)
     {
-        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(text, new Markup.Paint(tone, style, null)));
+        // Codes of another program would give wrong widths. Its colors come in with UI.Ansi.
+        if (!string.IsNullOrEmpty(text)) _pieces.Add(new Markup.Piece(RowKit.Clean(text), new Markup.Paint(tone, style, null)));
         return this;
     }
 
@@ -109,7 +123,12 @@ public sealed partial class StyledLine : UiComponent
     internal Row Row(UiTheme theme, UiStyle under)
     {
         var row = new Row();
-        foreach (Markup.Piece piece in _pieces) row.Put(Highlighted(piece, theme, under) ?? piece.Paint.Row(piece.Text, theme, under));
+        foreach (Markup.Piece one in _pieces)
+        {
+            Markup.Piece piece = one.Text.Contains('\t') ? one with { Text = RowKit.Expand(one.Text, row.Columns()) } : one;
+            row.Put(Highlighted(piece, theme, under) ?? piece.Paint.Row(piece.Text, theme, under));
+        }
+
         return UI.Plain ? PlainRows.Of(row) : row;
     }
 

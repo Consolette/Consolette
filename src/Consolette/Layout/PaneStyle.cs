@@ -2,10 +2,10 @@ namespace Consolette;
 
 /// <summary>
 /// The look of a frame: its characters, which sides it has and how it is colored. Create variants with <c>with</c>,
-/// e.g. <c>PaneStyles.Rounded with { BorderTone = Tone.Success }</c>. Colors come from the active theme when the
+/// e.g. <c>PaneStyles.Rounded with { BorderTone = Tone.Success }</c>, or draw your own with <see cref="From"/>. Colors come from the active theme when the
 /// pane is drawn, so presets follow light and dark themes.
 /// </summary>
-public sealed record PaneStyle
+public sealed partial record PaneStyle
 {
     /// <summary>Top-left corner character.</summary>
     public char TopLeft { get; init; } = '╭';

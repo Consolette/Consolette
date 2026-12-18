@@ -16,7 +16,7 @@ public abstract partial class ValueChart<TSelf>
         double sum = items.Where(item => double.IsFinite(item.Value)).Sum(item => item.Value);
         return [.. items.SelectMany(item => PlainLooks.Line(item.Label, item.Parts is { } parts
             ? string.Join(", ", parts.Select((value, i) => $"{(i < series.Length ? series[i] : string.Empty)} {Text(value)}".TrimStart()))
-            : percent && sum > 0 ? $"{Text(item.Value)} ({RowKit.Number(Math.Round(item.Value / sum * 100))}%)" : Text(item.Value), width, theme))];
+            : percent && sum > 0 ? $"{Text(item.Value)} ({ValueFormat.Percent(item.Value, sum, 0)})" : Text(item.Value), width, theme))];
 
         string Text(double value) => double.IsFinite(value) ? Number(value) : "no value";
     }
@@ -34,9 +34,11 @@ public sealed partial class ShareChart
         List<(string Label, double Value, UiColor? Color)> parts = _top == 0 ? _items : [.. _items.OrderByDescending(item => item.Value)];
         if (_top > 0 && parts.Count > _top + 1) parts = [.. parts.Take(_top), (_others, parts.Skip(_top).Sum(item => Math.Max(0, item.Value)), null)];
         double sum = parts.Sum(part => Math.Max(0, part.Value));
-        if (!(sum > 0) || !double.IsFinite(sum)) return RowKit.NoData(theme);
+        if (parts.Count == 0 || !double.IsFinite(sum)) return RowKit.NoData(theme);
+        if (sum == 0) sum = 1;
+        int decimals = ChartNumbers.Decimals(parts.Select(part => part.Value));
         return [.. parts.SelectMany(part => PlainLooks.Line(part.Label,
-            string.Create(CultureInfo.InvariantCulture, $"{RowKit.Number(part.Value)} ({Math.Max(0, part.Value) / sum * 100:0.0}%)"), width, theme))];
+            $"{Number(part.Value, decimals)} ({ValueFormat.Percent(part.Value, sum, 1)})", width, theme))];
     }
 }
 
@@ -68,7 +70,7 @@ public sealed partial class LineChart
         {
             ChartPositions.Text => (int)line.At[first + i] is >= 0 and var at && at < _labels.Length ? _labels[at] : string.Empty,
             ChartPositions.Number => RowKit.Number(line.At[first + i]),
-            ChartPositions.Time => new DateTime((long)line.At[first + i]).ToString(days ? "MMM d" : "HH:mm", CultureInfo.InvariantCulture),
+            ChartPositions.Time => new DateTime((long)line.At[first + i]).ToString(days ? "MMM d" : "HH:mm", UI.Culture),
             ChartPositions.Duration => WorkText.Took(new TimeSpan((long)line.At[first + i])),
             _ => string.Empty,
         });
@@ -93,8 +95,8 @@ public sealed partial class Heatmap
         int rowCount = _values.GetLength(0), columnCount = _values.GetLength(1);
         double[] all = [.. _values.Cast<double>().Where(double.IsFinite)];
         if (all.Length == 0) return RowKit.NoData(theme);
-        string format = _format ?? (Array.TrueForAll(all, value => Math.Abs(value - Math.Round(value)) < 1e-9) ? "#,0" : "#,0.0");
-        string Text(double value) => double.IsFinite(value) ? value.ToString(format, CultureInfo.InvariantCulture) + _unit : string.Empty;
+        int decimals = ChartNumbers.Decimals(all);
+        string Text(double value) => double.IsFinite(value) ? ChartNumbers.Text(value, _format, decimals) + _unit : string.Empty;
 
         if (_firstDay is { } day)
         {
@@ -103,7 +105,7 @@ public sealed partial class Heatmap
             for (DateOnly at = day; at <= _lastDay; at = at.AddDays(1))
             {
                 double value = _values[0, at.DayNumber - day.DayNumber];
-                string name = at.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+                string name = at.ToString("MMMM yyyy", UI.Culture);
                 if (months.Count == 0 || months[^1].Name != name) months.Add((name, 0, 0));
                 if (double.IsFinite(value) && value != 0) months[^1] = (name, months[^1].Sum + value, months[^1].Days + 1);
             }

@@ -210,8 +210,9 @@ public sealed class ContainerTests
             docs
             ╰─ a name that is…
             """;
-        Shown.Is(expected, tree, 19);
+        Shown.Is(expected, tree.Cut(), 19);
         Assert.Equal((18, 6), tree.Measure(19));
+        Assert.EndsWith("╰─ a name that is\n   much too long\n   for this window", Shown.Text(tree.Cut(false), 19), StringComparison.Ordinal);
         Assert.Equal("shop\n`- src\n   +- Cart.cs", string.Join("\n", Shown.Text(tree.Style(TreeStyles.Ascii)).Split('\n')[..3]));
     }
 

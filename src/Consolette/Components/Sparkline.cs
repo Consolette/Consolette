@@ -28,7 +28,7 @@ public sealed partial class Sparkline : UiBlock<Sparkline>
     /// <summary>Sets the text on the left.</summary>
     public Sparkline Label(string label)
     {
-        _label = label ?? string.Empty;
+        _label = RowKit.OneRow(label);
         return this;
     }
 

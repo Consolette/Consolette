@@ -22,9 +22,10 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | What | How | State |
 |---|---|---|
 | Tags for colors and effects | `UI.Say("<b>Ready</> in <success>23 ms</>")` | yes |
-| Values inside a text are never read as tags | `UI.Say($"Copied <b>{names[0]}</>")` | partly: a `const` text is still read as tags |
-| Numbers inside a text | `UI.Say($"{servers[0].Cpu} percent")` | partly: at most two decimals, so `0.001` becomes `0`; `{x:0.000}` shows more |
-| Numbers and dates the way the user writes them | `UI.Say($"Since {servers[0].Since:dd.MM.yyyy}")` | no: always 1,234.5 and 2026-12-31, and the money format `C2` shows ¤ |
+| Values inside a text are never read as tags | `UI.Say($"Copied <b>{names[0]}</>")` | yes, also as address or color of a tag: `<link={url}>` |
+| Numbers inside a text | `UI.Say($"{servers[0].Cpu} percent")` | yes, 1,234.5 and 0.0042; `{x:0.000}` shows more |
+| Numbers and dates the way the user writes them | `UI.Culture = System.Globalization.CultureInfo.GetCultureInfo("en-GB")` | yes; without it always 1,234.5 and 2026-12-31 |
+| Sizes, times, large numbers, money | `UI.Say($"{48_200_000:bytes} in {83:duration}, {12_400:short} readers, {9.5:money €}")` | yes, also with `UI.Text` and in tables and charts |
 | A text exactly as it is | `UI.Write("<b> stays as it is")` | yes |
 | A sign that would be a tag | `UI.Say(@"\<b> makes a text bold")` | yes |
 | Emoji by name | `UI.Say(":rocket: Started")` | yes, 511 names; `UI.Emoji = false` switches it off |
@@ -36,22 +37,23 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | A line built step by step | `UI.Line("Took ").Success("23 ms").Muted(" cached").Print()` | yes |
 | Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
 | One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").NoWrap().Print()` | yes |
-| Text in the middle or on the right | `UI.Line("Welcome").Centered().Print()` | partly: a text of several rows moves as one block |
+| Text in the middle or on the right | `UI.Line("Welcome").Center().Print()` | yes, every row by itself |
 | 33 color themes | `UI.Theme = UiThemes.Nord` | yes |
-| Your own theme from one color | `UI.Theme = UiTheme.From(UiColor.Teal)` | yes |
+| Your own theme from one color | `UI.Theme = UiTheme.From(UiColor.Teal)` | yes, `UiTheme.From("#e4572e", "#10203a")` also takes your background |
+| A theme in a file | `UiThemes.Nord.Save("nord.json"); UI.Theme = UiTheme.Load("nord.json")` | yes, a file with one color is enough |
 | A theme with other colors | `UI.Theme = UiThemes.Nord with { Accent = UiColor.Orange }` | yes |
 | A theme for one part | `using (ThemeManager.Use(UiThemes.Paper)) UI.Heading("Report")` | yes |
-| Your own tag names | – | no |
+| Your own tag names | `UI.Tags.Add("price", Tone.Success)` | yes, a color, a style or several tags |
 
 ## Messages and small parts
 
 | What | How | State |
 |---|---|---|
-| Good, bad and careful | `UI.Ok("Build finished"); UI.Warn("Two warnings"); UI.Error("No connection")` | partly: these texts take no tags, and there is no `UI.Info` |
+| Good, bad and careful | `UI.Ok("Build finished"); UI.Warn("Two warnings"); UI.Error("No connection")` | yes, also `UI.Info`; tags work in `$"..."` |
 | Heading and line | `UI.Heading("Release 2.0"); UI.Rule("Changes")` | yes |
 | A box with a hint | `Callout.Tip("Press Tab to complete a word").Print()` | yes |
 | Labels | `new Badge("build", "passed", Tone.Success).Add("beta").Print()` | yes |
-| Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | partly: a value is a text or a number, another component shows only its type name |
+| Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | yes, a value can be any component |
 | All values of one object | `KeyValueList.From(servers[0]).Print()` | yes |
 | One important number | `new StatCard("Users", 1234).Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
 | Quote | `new Quote("Simple is hard.", "Ann").Print()` | yes |
@@ -67,35 +69,36 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 
 | What | How | State |
 |---|---|---|
-| A list as a table | `UI.Table(servers)` | partly: works for objects; a list of texts shows their length, a list of numbers or tuples shows nothing |
-| Rows by hand | `new Table("Name", "CPU").Row("api-1", 41.5).Row("db-1", null).Print()` | partly: more values than headers are left out without a message |
-| Own columns | `Table.From(servers).Column("Server", s => s.Name).Column("CPU", s => s.Cpu, c => c.Format("0.0")).Print()` | yes; `Format` works only with `Table.From` |
+| A list as a table | `UI.Table(servers)` | yes, also texts, numbers, tuples and dictionaries |
+| Rows by hand | `new Table("Name", "CPU").Row("api-1", 41.5).Row("db-1", null).Print()` | yes, more values than headers get columns without a name |
+| Own columns | `Table.From(servers).Column("Server", s => s.Name).Column("CPU", s => s.Cpu, c => c.Format("0.0")).Print()` | yes, also `Bytes`, `Duration`, `Short` and `Money` |
 | 38 looks | `Table.From(servers).Style(TableStyles.Rounded).Print()` | yes, also your own with `TableStyles.Rounded with { Zebra = true }` |
 | Colors for a cell or a row | `Table.From(servers).RowTone(s => s.Cpu > 90, Tone.Error).Print()` | yes |
 | Sort and filter | `Table.From(servers).Where(s => s.Cpu > 10).SortByDescending(s => s.Cpu).Print()` | yes |
 | Groups | `Table.From(servers).GroupBy(s => s.Zone).Print()` | yes |
-| Sums | `Table.From(servers).Totals().Print()` | partly: every number column is added, also an ID; take one out with `c => c.NoTotal()` |
+| Sums | `Table.From(servers).Totals().Print()` | yes, not for names that end with `Id`; take others out with `c => c.NoTotal()` |
 | Row numbers, only the first rows | `Table.From(servers).Numbered().MaxRows(1).Print()` | yes |
 | Everything in a cell | `new Table("Zone", "Load").Row("Leeds", new ProgressBar("", 40)).Print()` | yes, also tables, charts and pictures |
 | One cell over several columns | `new Table("A", "B", "C").Row(new TableCell("Total").Span(2).Right(), 12).Print()` | yes |
 | One cell over several rows | – | no |
 | Headings between rows, lines, a last row | `new Table("Item", "Price").Section("Fruit").Row("Apple", 3).Line().Footer("Sum", 3).Print()` | yes |
 | Width, share of the width, alignment | `new Table().Column("A", c => c.Width(8)).Column("B", c => c.Share(2).Center()).Row(1, 2).Expand().Print()` | yes |
-| Title and note | `new Table("Name", "CPU").Row("api-1", 41.5).Title("Servers").Caption("today").Print()` | partly: a title that is wider than the table is cut or left out |
+| Title and note | `new Table("Name", "CPU").Row("api-1", 41.5).Title("Servers").Caption("today").Print()` | yes, `TitleAt` puts the title in the middle or on the right |
 | Narrow windows | `Console.WriteLine(Table.From(servers).ToText(20))` | yes, long texts wrap, then every row becomes a small list |
+| Rows of a database | `Table.From(new System.Data.DataTable()).Print()` | yes, also from a reader: `Table.From(command.ExecuteReader())` |
 | CSV and JSON | `Table.FromCsv("name;cpu\napi-1;41.5").Print()` | yes, `Table.FromJson` too |
 | Change it while it is shown | `UI.Live(new Table("Job", "State").Row("Build", "wait"), () => { })` | yes, with `Set`, `Row`, `Remove` and `Clear` |
-| Markdown | `Table.From(servers).Style(TableStyles.Markdown).Print()` | partly: the sign for a column inside a cell is not escaped |
+| Markdown | `Table.From(servers).Style(TableStyles.Markdown).Print()` | yes |
 
 ## Charts
 
 | What | How | State |
 |---|---|---|
-| Bars | `BarChart.From(servers, s => s.Name, s => s.Cpu).Unit("%").Print()` | partly: when all values are 0 the bars and their names are missing |
+| Bars | `BarChart.From(servers, s => s.Name, s => s.Cpu).Unit("%").Print()` | yes, also `BarChart.From(dictionary)` |
 | Several values for each bar | `new BarChart().Series("2025", "2026").Add("Leeds", 3, 5).Stacked().Print()` | yes, without `Stacked` they stand below each other |
 | Negative values, sorted, only the largest | `new BarChart().Add("May", -4).Add("June", 9).Sorted().Top(5).Print()` | yes |
 | Upright bars | `ColumnChart.From(servers, s => s.Name, s => s.Cpu).Print()` | yes |
-| Parts of a whole | `new ShareChart().Add("Used", 72).Add("Free", 28).Print()` | partly: a value cannot be changed later |
+| Parts of a whole | `new ShareChart().Add("Used", 72).Add("Free", 28).Print()` | yes, with `Set`, `Sorted` and `Unit` |
 | Lines with axes | `new LineChart().Add("CPU", 12, 35, 71, 60).Limit(80, "limit").Print()` | yes, also over time and as an area |
 | Points | `new ScatterChart().Add("Tests", (1, 2), (3, 5), (6, 4)).Trend().Print()` | yes |
 | Colored grid | `Heatmap.From(new double[,] { { 1, 5 }, { 7, 2 } }).Rows("Mon", "Tue").Print()` | yes |
@@ -110,25 +113,57 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 |---|---|---|
 | Frame | `new Pane("12 deploys", "0 errors").Title("Today").Footer("live").Print()` | yes, 20 looks |
 | Side by side | `new Columns(new Pane("left"), new Pane("right")).Print()` | yes, below each other in a narrow window |
-| Many short texts in even columns | `new Grid().Cells(3, "a", "b", "c", "d").Print()` | partly: you say how many stand in a row |
+| Many short texts in even columns | `new Columns(names).Auto().Print()` | yes, as many columns as fit |
 | Below each other | `new Stack("one", new Pane("two")).Gap(1).Print()` | yes |
 | Rows and columns | `new Grid().Columns(12, "*").Row("Name", "api-1").Row("Zone", "Leeds").Print()` | yes |
 | Parts of a window with names | `new Split("title", "main").Area("title", a => a.Size(1)).Show("title", "Shop").Height(6).Print()` | yes, parts can hide and show again |
-| Middle, right, space around | `new Place("Ready").Center().Middle().Height(5).Print()` | partly: in a frame the frame needs `Expand()` |
+| Middle, right, space around | `new Place("Ready").Center().Middle().Height(5).Print()` | yes |
 | Tree | `new Tree("shop").Add("src", n => n.Leaf("a.cs", "b.cs")).Leaf("readme").Print()` | yes |
-| Tree from data | `Tree.FromPaths(["src/a.cs", "src/b.cs"]).Print()` | partly: data that contains itself ends the program |
+| Tree from data | `Tree.FromPaths(["src/a.cs", "src/b.cs"]).Print()` | yes, an item below itself ends with ↺ |
 | Everything in everything | `new Pane(new Columns(new Tree("a").Leaf("b"), new Badge("ok"))).Print()` | yes, questions and progress too |
-| Your own component | `new Pane(new Lamp()).Print()` | partly: you draw the characters yourself, there is no short way to build one from other components |
+| Your own component, made of others | `new Pane(new Lamp("Office", true)).Print()` | yes |
+| Your own component, drawn with a pen | `new Pane(new Stairs(4)).Print()` | yes, lines that meet get the right corners |
+| Your own frame | `new Pane("12 ships").Style(PaneStyle.From("◆═◆", "║ ║", "◆═◆")).Print()` | yes; a table takes only the lines of the library |
+| Your own method of `UI` | `UI.Lamp("Office")` | yes, with `extension(UI)` |
 
-`Lamp` is a component of your own. It says how big it is and draws itself:
+`Lamp` and `Stairs` are components of your own. [Make your own](EXTENDING.md) shows more, also questions, spinners and languages:
 
 ```csharp
-public sealed class Lamp : UiComponent
+public sealed class Lamp(string room, bool on) : UiPart
 {
-    public override (int Width, int Height) Measure(int availableWidth) => (4, 1);
+    protected override UiComponent Build() => on ? UI.Line(room).Success(" ● on") : UI.Line(room).Muted(" ○ off");
+}
 
-    public override int RenderComponent(Consolette.Rendering.ScreenBuffer buffer, int x, int y, int width, int height) =>
-        UI.Line().Success("● on").RenderComponent(buffer, x, y, width, height);
+public sealed class Stairs(int steps) : UiDrawing
+{
+    protected override void Draw(Pen pen)
+    {
+        for (int i = 0; i < steps; i++) pen.Box(i * 3, steps - 1 - i, 4, 2 + i);
+    }
+}
+
+public sealed class Dice() : CustomPrompt<int>("Your number")
+{
+    private int _number = 1;
+
+    protected override bool Key(ConsoleKeyInfo key)
+    {
+        if (key.KeyChar is < '1' or > '6') return false;
+        _number = key.KeyChar - '0';
+        return true;
+    }
+
+    protected override UiComponent Draw() => $"[ {_number} ]";
+
+    protected override string? Check(out int number) => (number = _number) > 0 ? null : "Press 1 to 6";
+}
+
+public static class MyUi
+{
+    extension(UI)
+    {
+        public static void Lamp(string room) => new Lamp(room, true).Print();
+    }
 }
 ```
 
@@ -136,7 +171,8 @@ public sealed class Lamp : UiComponent
 
 | What | How | State |
 |---|---|---|
-| Code in colors | `UI.Code("var x = 1; // one", "csharp")` | partly: 14 languages; Java, C, C++, CSS and TOML are missing |
+| Code in colors | `UI.Code("var x = 1; // one", "csharp")` | yes, 30 languages |
+| Your own language for code | `CodeLanguages.Add("hcl", l => l.Keywords("resource module").Comments("#"))` | yes, `Like("csharp")` starts with a known one |
 | Line numbers, marked lines, notes | `new CodeBlock("int a;\nint b;", "csharp").LineNumbers().Highlight(2).Note(2, 5, "not used").Print()` | yes |
 | JSON | `UI.Json(json)` | yes, a mistake gets a mark |
 | JSON of an object | `UI.Json(System.Text.Json.JsonSerializer.Serialize(servers[0]))` | partly: you make the text yourself |
@@ -178,7 +214,9 @@ public sealed class Lamp : UiComponent
 | Write while something moves | `UI.Live("working", () => Console.WriteLine("a line above"))` | yes |
 | Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
 | Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
-| 23 spinners, your own too | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |
+| 23 spinners | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |
+| Your own spinner | `new Spinner("Loading").Style(SpinnerStyle.From("<", "^", ">", "v")).Print()` | yes |
+| Your own progress column | `UI.Progress(p => { p.Columns(c => c.Name().Show(t => new Badge($"{t.Progress:0}"))); p.Add("Copy", 9).Value(9); })` | yes, any component |
 | Stopwatch and timer | – | no |
 
 ## Log
@@ -223,6 +261,7 @@ public sealed class Lamp : UiComponent
 | A file or a folder | `string file = UI.PickFile("Picture", "*.png")` | yes, with a preview; `UI.PickFiles` and `UI.PickFolder` |
 | A long text | `new TextArea("Notes").Ask()` | partly: no undo and no selection |
 | Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | partly: every field is always shown, no pages |
+| Your own question | `new Dice().Default(3).Validate(n => n < 6, "Too high").Ask()` | yes, three methods, `Dice` is shown above |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
 | Cancel without an exception | `if (new TextBox("Name").TryAsk(out string? answer)) UI.Ok(answer)` | yes |
 | Without blocking, with a stop signal | `await UI.AskAsync("Name", cancellationToken: CancellationToken.None)` | yes, except for `UI.AskPassword` |

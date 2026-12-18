@@ -5,14 +5,14 @@ namespace Consolette;
 /// <summary>
 /// Shows data with levels, such as folders or menus:
 /// <c>new Tree("shop").Add("src", src => src.Leaf("Program.cs")).Leaf("README.md")</c>.
-/// A branch is a text or any other component, for example a table.
+/// A branch is a text or any other component, for example a table. Long texts wrap; <see cref="Cut"/> keeps them in one row.
 /// </summary>
 public sealed class Tree : UiBlock<Tree>
 {
     private readonly TreeNode _root = new(new StyledLine(string.Empty));
     private readonly bool _hasRoot;
     private TreeStyle _style { get => UI.Plain ? PlainLooks.Tree : field; set; } = TreeStyles.Round;
-    private bool _ascii;
+    private bool _ascii, _cut;
 
     /// <summary>A tree without a common root: every branch starts at the left side.</summary>
     public Tree()
@@ -37,6 +37,13 @@ public sealed class Tree : UiBlock<Tree>
     }
 
     /// <summary>Adds branches with nothing below them and returns the tree.</summary>
+    public Tree Leaf(IEnumerable<string> titles)
+    {
+        _root.AddRange(titles);
+        return this;
+    }
+
+    /// <summary>Adds branches with nothing below them and returns the tree.</summary>
     public Tree Leaf(params UiComponent[] titles)
     {
         _root.Leaf(titles);
@@ -50,6 +57,13 @@ public sealed class Tree : UiBlock<Tree>
         return this;
     }
 
+    /// <summary>Keeps every text in one row. A longer one ends with "…".</summary>
+    public Tree Cut(bool cut = true)
+    {
+        _cut = cut;
+        return this;
+    }
+
     /// <summary>Applies a preset from <see cref="TreeStyles"/>.</summary>
     public Tree Style(TreeStyle style)
     {
@@ -57,7 +71,7 @@ public sealed class Tree : UiBlock<Tree>
         return this;
     }
 
-    /// <summary>A tree from your own objects: <c>Tree.From(root, f => f.Name, f => f.Children)</c>.</summary>
+    /// <summary>A tree from your own objects: <c>Tree.From(root, f => f.Name, f => f.Children)</c>. An item that is below itself ends with "↺".</summary>
     public static Tree From<T>(T root, Func<T, string> name, Func<T, IEnumerable<T>?> children) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -75,15 +89,36 @@ public sealed class Tree : UiBlock<Tree>
         ArgumentNullException.ThrowIfNull(show);
         ArgumentNullException.ThrowIfNull(children);
         var tree = new Tree();
+        // The way from the root to the item. The same object again would never end.
+        var way = new HashSet<object>(typeof(T).IsValueType || typeof(T) == typeof(string) ? EqualityComparer<object>.Default : ReferenceEqualityComparer.Instance);
         foreach (T root in roots) Fill(tree._root, root);
         return tree;
 
         void Fill(TreeNode parent, T item)
         {
+            if (way.Count >= DeepestLevel)
+            {
+                parent.Add(UI.Line().Muted("… more levels"));
+                return;
+            }
+
+            if (!way.Add(item))
+            {
+                parent.Add(show(item) is StyledLine line ? UI.Line().Muted("↺ ").Append(line) : new Columns(UI.Line().Muted("↺"), show(item)).Gap(1));
+                return;
+            }
+
             TreeNode node = parent.Add(show(item));
             foreach (T child in children(item) ?? []) Fill(node, child);
+            way.Remove(item);
         }
     }
+
+    /// <summary>Nobody reads a tree that is deeper, and children that are made new every time would never end.</summary>
+    private const int DeepestLevel = 200;
+
+    /// <summary>With less room than this a text is cut: a tower of single letters cannot be read.</summary>
+    private const int LeastRoom = 8;
 
     /// <summary>A tree from paths: <c>Tree.FromPaths(["src/app.cs", "src/util/text.cs", "README.md"])</c>.</summary>
     public static Tree FromPaths(IEnumerable<string> paths)
@@ -128,7 +163,7 @@ public sealed class Tree : UiBlock<Tree>
 
             // A component can have many rows: the lines of the levels above go along beside it.
             Row below = [.. next];
-            List<Row> content = node.Content(theme, TitleStyle(node, parent, level), Math.Max(1, width - used));
+            List<Row> content = node.Content(theme, TitleStyle(node, parent, level), Math.Max(1, width - used), _cut || width - used < LeastRoom);
             rows.Add(lead.Put(content[0]));
             for (int i = 1; i < content.Count; i++) rows.Add(new Row(below).Pad(used).Put(content[i]));
 
@@ -208,6 +243,9 @@ public sealed class TreeNode
     }
 
     /// <summary>Adds branches with nothing below them and returns this branch.</summary>
+    public TreeNode Leaf(IEnumerable<string> titles) => AddRange(titles);
+
+    /// <summary>Adds branches with nothing below them and returns this branch.</summary>
     public TreeNode Leaf(params UiComponent[] titles)
     {
         ArgumentNullException.ThrowIfNull(titles);
@@ -230,10 +268,10 @@ public sealed class TreeNode
         return this;
     }
 
-    // A text stays in one row and ends with … when it is too long.
-    internal List<Row> Content(UiTheme theme, UiStyle style, int width)
+    /// <summary>The rows of the title. A text wraps, or stays in one row and ends with "…".</summary>
+    internal List<Row> Content(UiTheme theme, UiStyle style, int width, bool cut)
     {
         if (_title is not StyledLine line) return _title.RowsFor(width) is { Count: > 0 } rows ? rows : [[]];
-        return line.PlainText.Contains('\n', StringComparison.Ordinal) ? line.Layout(width, style) : [line.Row(theme, style).Cut(width)];
+        return !cut || line.PlainText.Contains('\n') ? line.Layout(width, style) : [line.Row(theme, style).Cut(width)];
     }
 }

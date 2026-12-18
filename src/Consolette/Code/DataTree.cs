@@ -255,7 +255,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
             }
 
             DataNode child = node.Children[i];
-            if (Short(child, own, column) is { } value) Add(own, Name(child), value, below, column);
+            if (Short(child, own, column) is { } value) Add(own, Name(child), value, below, Behind(child, column));
             else
             {
                 Row label = child.Folded || child.IsList || child.Type != child.Name ? Label(child, child.IsList) : [];
@@ -279,7 +279,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
             if (Short(child, own, column) is { } value)
             {
                 if (child.Part == CodePart.String && child.Children is null) value = Part(Bare(child.Text), CodePart.String);
-                Add(own, name, value, below, child.IsItem ? 0 : column);
+                Add(own, name, value, below, child.IsItem ? 0 : Behind(child, column));
             }
             else if (child.IsItem && child is { Folded: false, Children.Count: > 0 })
             {
@@ -322,6 +322,9 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
 
         return width - start - longest - 2 >= 12 ? longest + 2 : 0;
     }
+
+    /// <summary>The place of a value: in the common column, or two columns behind a name that is longer.</summary>
+    private static int Behind(DataNode child, int column) => Math.Max(column, CharacterWidth.Width(child.Name) + (child.IsItem ? 4 : 2));
 
     private void Paths(DataNode node, string path)
     {

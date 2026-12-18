@@ -133,9 +133,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private GridRows<T> Read()
     {
-        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : DataTable<T>.DefaultColumns();
-        if (columns.Count == 0) columns.Add(new TableColumn<T>("Value", item => item?.ToString()));
-        var rows = new GridRows<T>([.. _items], columns);
+        T[] items = [.. _items];
+        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
+        var rows = new GridRows<T>(items, columns);
         // Many lists begin with a number that says nothing. The first text is the name of a row.
         _nameColumn = rows.Items.Length == 0 ? 0 : Math.Max(0, columns.FindIndex(column => column.Value(rows.Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
         _natural = null;

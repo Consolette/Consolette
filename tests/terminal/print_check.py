@@ -56,6 +56,8 @@ switch (args[0])
         int different = 0;
         for (int row = 0; row < 11; row++) for (int col = 0; col < 21; col++) if (grown.ReadCell(col, row).Rune != plain.ReadCell(col, row).Rune) different++;
         Console.WriteLine($"{grown.Width}x{grown.Height} wrong {different}"); break;
+    case "latin": UI.Table(new[] { "one", "two" }, TableStyles.Rounded); UI.Ok("Done"); break;
+    case "widecell": new Table("Text", "N").Row(string.Join(' ', Enumerable.Repeat("word", 30)), 1).Print(); break;
     case "lineindent": UI.Line("  - ").Accent("build").Print(); break;
     case "linebreak": UI.Line("one\ntwo ").Accent("three").Print(); break;
     case "lineempty": UI.Line("").Print(); break;
@@ -172,6 +174,7 @@ def tasks_end(l):
 
 
 PLAIN_TASKS = r"▸ One\n▸ Two\n(▸ One: \d+%.*\n)*said\n(▸ One: \d+%.*\n)*written\n(▸ One: \d+%.*\n)*✓ One in \d+(\.\d)? m?s\n✗ Two: no answer in .*s\n– Three: skipped, not needed"
+LATIN = ["+-------+", "| Value |", "+-------+", "| one   |", "| two   |", "+-------+", "v Done"]
 MOVING = [
     ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)) and given_back(r) and b"\x1b]9;4;1;" in r.screen.raw,
      "three lines of text, then one row for every task; the cursor and the tab are given back"),
@@ -196,6 +199,10 @@ MOVING = [
     ("The end from outside while something moves", "stopped", (24, 60), signal.SIGTERM, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
     ("A crash while something moves", "crash", (24, 100), None, lambda r: given_back(r) and any("✗ Copy  it broke" in l for l in r.lines()) and any("InvalidOperationException" in l for l in r.lines()),
      "the cursor must come back, and the error is readable"),
+    ("A pipe that is not UTF-8", "latin", None, {"LC_ALL": "en_US.ISO8859-1"}, lambda t: t.split("\n") == LATIN, "ASCII signs instead of ?"),
+    ("A terminal that is not UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.ISO8859-1"}, lambda r: lines_of(r) == LATIN and r.screen.raw.isascii(), "ASCII signs instead of broken ones"),
+    ("A terminal with UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8"}, lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done", "lines and signs"),
+    ("A long cell in a wide pipe", "widecell", None, {"COLUMNS": "200"}, lambda t: len(t.split("\n")) == 3 and t.endswith("word  1"), "one row, so that grep finds it"),
     ("Environment.Exit while something moves", "exit", (24, 60), None, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
 ]
 
@@ -219,11 +226,14 @@ def moving(item):
             shown = out.split("A\n", 1)[-1].rsplit("B\n", 1)[0].rstrip("\n")
             return name, None if ok(shown) else why, shown.split("\n")
         rc.Screen = Tape
+        before = rc.sc.ENV
+        rc.sc.ENV = {**before, **(extra if isinstance(extra, dict) else {})}
         run = rc.Run([*app, arg], *size, limit=0.1)
+        rc.sc.ENV = before
         if isinstance(extra, str):
             rc.until(run, lambda: any("Go on now?" in l for l in run.lines()), 15)
             run.keys(extra)
-        elif extra is not None:
+        elif extra is not None and not isinstance(extra, dict):
             rc.until(run, lambda: any("40%" in l for l in run.lines()), 15)
             os.killpg(run.process.pid, extra)
         rc.until(run, lambda: run.process.poll() is not None, 15)

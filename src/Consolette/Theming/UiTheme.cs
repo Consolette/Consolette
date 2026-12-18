@@ -2,7 +2,7 @@ namespace Consolette;
 
 /// <summary>
 /// A complete visual language: colors for every meaning, colors for charts, a gradient and the line glyphs.
-/// Switch with <c>UI.Theme = UiThemes.Nord</c>. Make your own from one color with <see cref="From"/>
+/// Switch with <c>UI.Theme = UiThemes.Nord</c>. Make your own from one color with <c>UiTheme.From("#ff8800")</c>
 /// or from a built-in one: <c>UiThemes.Aurora with { Accent = "#ff8800" }</c>.
 /// </summary>
 public sealed partial record UiTheme
@@ -111,9 +111,23 @@ public sealed partial record UiTheme
     /// A whole theme from one color, for example the color of your company: <c>UiTheme.From("#ff8800")</c>.
     /// The color is made lighter or darker until text in it can be read well on the background.
     /// </summary>
-    public static UiTheme From(UiColor accent, bool light = false)
+    public static UiTheme From(UiColor accent, bool light = false) => From(accent, light ? "#fbfbfd" : "#14161c", light ? "#22262e" : "#e4e7ee", light);
+
+    /// <summary>
+    /// A whole theme from one color and the background that it is for: <c>UiTheme.From("#ff8800", "#10203a")</c>. The background says
+    /// whether the theme is light or dark.
+    /// </summary>
+    public static UiTheme From(UiColor accent, UiColor background)
     {
-        UiColor background = light ? "#fbfbfd" : "#14161c", text = light ? "#22262e" : "#e4e7ee";
+        if (background.Kind == ColorKind.None) return From(accent);
+        bool light = AutoTheme.IsLightColor(background);
+        // The softer text color, as long as it can be read very well.
+        UiColor text = light ? "#22262e" : "#e4e7ee", most = light ? UiColor.Rgb(0, 0, 0) : UiColor.Rgb(255, 255, 255);
+        return From(accent, background, Contrast(text, background) >= 7 ? text : most, light);
+    }
+
+    private static UiTheme From(UiColor accent, UiColor background, UiColor text, bool light)
+    {
         UiColor Readable(UiColor color) => UiTheme.Readable(color, background, text, 4.5);
         UiColor main = Readable(accent), second = Readable(accent.Mix(light ? "#0f766e" : "#5eead4", 0.45));
         return new UiTheme

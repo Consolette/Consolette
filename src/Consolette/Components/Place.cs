@@ -2,7 +2,7 @@ namespace Consolette;
 
 /// <summary>
 /// Says where a component stands: in the middle, on the right, with space around it, in a given height or on a
-/// colored background. Usually written as <c>table.Centered()</c> or <c>table.Pad(2, 1)</c>.
+/// colored background. Usually written as <c>table.Center()</c> or <c>table.Pad(2, 1)</c>.
 /// </summary>
 public sealed class Place : UiBlock<Place>
 {
@@ -16,7 +16,7 @@ public sealed class Place : UiBlock<Place>
     public Place(UiComponent content) => _content = content ?? throw new ArgumentNullException(nameof(content));
 
     /// <summary>In the middle of the width.</summary>
-    public Place Center() => Across(TextAlignment.Center);
+    public new Place Center() => Across(TextAlignment.Center);
 
     /// <summary>On the right side.</summary>
     public Place Right() => Across(TextAlignment.Right);
@@ -88,18 +88,26 @@ public sealed class Place : UiBlock<Place>
             : _content.RowsFor(width - left - right);
         bool wide = _across != TextAlignment.Left || _background.Kind != ColorKind.None;
         int inner = wide ? width - left - right : RowKit.Widest(rows);
-        int widest = RowKit.Widest(rows), before = _across switch
+        // Every row of a text stands in the middle; the rows of a table or a chart stay together.
+        bool alone = _content is StyledLine;
+        int widest = RowKit.Widest(rows);
+        int Before(Row row)
         {
-            TextAlignment.Center => (inner - widest) / 2,
-            TextAlignment.Right => inner - widest,
-            _ => 0,
-        };
+            int free = inner - (alone ? row.Columns() : widest);
+            return _across switch { TextAlignment.Center => free / 2, TextAlignment.Right => free, _ => 0 };
+        }
 
         var placed = new List<Row>(rows.Count + _top + _bottom);
         int free = Math.Max(0, height - rows.Count - _top - _bottom);
         int above = _down switch { TextAlignment.Center => free / 2, TextAlignment.Right => free, _ => 0 };
         placed.AddRange(Enumerable.Range(0, _top + above).Select(_ => new Row()));
-        placed.AddRange(rows.Select(row => new Row().Put(RowKit.Space(left + before), default).Put(row)));
+        foreach (Row row in rows)
+        {
+            Row own = new Row().Put(RowKit.Space(left + Before(row)), default).Put(row);
+            // The space behind it belongs to it too, or a frame around it would end directly behind the text.
+            placed.Add(_across == TextAlignment.Center ? own.Pad(left + inner) : own);
+        }
+
         placed.AddRange(Enumerable.Range(0, _bottom + free - above).Select(_ => new Row()));
         if (_background.Kind == ColorKind.None) return placed;
         return [.. placed.Select(row => row.Pad(width).On(_background))];

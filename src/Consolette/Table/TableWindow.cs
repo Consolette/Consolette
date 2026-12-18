@@ -31,12 +31,13 @@ public sealed partial class Table
     /// <summary>The columns and rows of this table as a grid. Headings and sums between the rows are left out.</summary>
     internal DataGrid<TableCell[]> ToGrid()
     {
+        List<ColumnSpec> columns = AllColumns();
         var rows = new List<TableCell[]>();
         var tones = new Dictionary<TableCell[], Tone>(); // an array is only equal to itself
         foreach (Entry entry in _rows)
         {
             if (entry.Kind != RowKind.Data) continue;
-            var cells = new TableCell[_columns.Count];
+            var cells = new TableCell[columns.Count];
             Array.Fill(cells, new TableCell(string.Empty));
             for (int column = 0, i = 0; i < entry.Cells.Length && column < cells.Length; column += entry.Cells[i++].Columns)
             {
@@ -49,10 +50,10 @@ public sealed partial class Table
         }
 
         var grid = new DataGrid<TableCell[]>(rows, _title);
-        for (int i = 0; i < _columns.Count; i++)
+        for (int i = 0; i < columns.Count; i++)
         {
             int column = i;
-            grid.AddColumn(new TableColumn<TableCell[]>(_columns[i], cells => cells[column]));
+            grid.AddColumn(new TableColumn<TableCell[]>(columns[i], cells => cells[column]));
         }
 
         foreach (Tone tone in tones.Values.Distinct()) grid.RowTone(cells => tones.TryGetValue(cells, out Tone own) && own == tone, tone);
@@ -61,7 +62,7 @@ public sealed partial class Table
 
     // The header of a table stays when a pager moves the rows. The narrow form, a list, has no header.
     internal override int HeadRows(int width) =>
-        _header && !_style.Cards && Arrange(Math.Max(1, width)) is { IsList: false } plan ? plan.Places().Rows.FirstOrDefault() : 0;
+        HasHeader && !_style.Cards && Arrange(Math.Max(1, width)) is { IsList: false } plan ? plan.Places().Rows.FirstOrDefault() : 0;
 
     // In a pager a wide table moves sideways instead of breaking its texts.
     internal override bool IsWide => !_expand && !_columns.Exists(column => column.Share > 0);

@@ -1,6 +1,5 @@
 global using Row = System.Collections.Generic.List<Consolette.TextSegment>;
 
-using System.Globalization;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -12,7 +11,9 @@ internal static class RowKit
 
     public static Row Put(this Row row, string text, UiStyle style)
     {
-        if (text.Length > 0) row.Add(new TextSegment(text, style));
+        if (text.Length == 0) return row;
+        if (text.AsSpan().IndexOfAny('\t', '\x1b') >= 0) text = Expand(text, row.Columns());
+        row.Add(new TextSegment(text, style));
         return row;
     }
 
@@ -176,37 +177,45 @@ internal static class RowKit
     public static List<Row> Frame(List<Row> rows, int width, PaneStyle look, UiStyle? border, UiTheme theme, Row? title = null) =>
         new Frame(look, theme) { Border = border, Title = title ?? [] }.Around(rows, width);
 
-    /// <summary>A number the same way on every computer: 12480 is "12,480", 41.5 is "41.5".</summary>
-    public static string Number(double value) => value.ToString("#,0.##", CultureInfo.InvariantCulture);
+    /// <summary>A number in a sentence: 12480 is "12,480", 41.5 is "41.5", 0.0042 stays 0.0042.</summary>
+    public static string Number(double value) => ValueFormat.Number(value);
 
-    /// <summary>Any value as text, the same way on every computer.</summary>
+    /// <summary>Any value as text, in the way of <see cref="UI.Culture"/>.</summary>
     public static string Text(object? value) => value switch
     {
         null => "-",
         string text => text,
         _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => yes ? "yes" : "no",
-        DateTime { TimeOfDay.Ticks: 0 } day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-        DateTimeOffset time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-        DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        float or double or decimal => Number(Convert.ToDouble(value, CultureInfo.InvariantCulture)),
+        DateTime { TimeOfDay.Ticks: 0 } day => ValueFormat.Day(DateOnly.FromDateTime(day)),
+        DateTime time => ValueFormat.Minute(time),
+        DateTimeOffset time => ValueFormat.Minute(time.DateTime),
+        DateOnly day => ValueFormat.Day(day),
+        TimeSpan time => ValueFormat.Duration(time),
+        decimal exact => ValueFormat.Number(exact),
+        double number => Number(number),
+        float number => Number(number),
         Enum => value.ToString()!,
-        IFormattable number => number.ToString(null, CultureInfo.InvariantCulture),
+        IFormattable number => number.ToString(null, UI.Culture),
         System.Collections.IEnumerable list => string.Join(", ", list.Cast<object?>().Select(Text)),
         _ => value.ToString() ?? "-",
     };
+
+    /// <summary>The same with a format of .NET or one of ours, see <see cref="ValueFormat.Of"/>.</summary>
+    public static string Text(object? value, string? format) =>
+        value is not null && format is not null && ValueFormat.Of(value, format) is { } text ? text : Text(value);
 
     /// <summary>The value of a table cell: 41.5 and 12.0 stand below each other, yes and no are marks.</summary>
     public static string CellText(object? value, string? format = null) => value switch
     {
         null => "–",
-        IFormattable number when format is not null => number.ToString(format, CultureInfo.InvariantCulture),
+        _ when format is not null && ValueFormat.Of(value, format) is { } text => text,
         _ when UI.Values.Of(value)?.Text(value) is { } own => own,
         bool yes => UI.Plain ? Text(yes) : yes ? "✓" : "✗",
-        double or float => ((IFormattable)value).ToString("0.0", CultureInfo.InvariantCulture),
-        decimal exact => exact.ToString("0.##", CultureInfo.InvariantCulture),
-        DateTime time => time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        double number => ValueFormat.Aligned(number, ValueFormat.Decimals(number)),
+        float number => ValueFormat.Aligned(number, ValueFormat.Decimals(number)),
+        decimal exact => ValueFormat.Aligned(exact, ValueFormat.Decimals(exact)),
+        DateTime time => ValueFormat.Minute(time),
         _ => Text(value),
     };
 
@@ -216,21 +225,71 @@ internal static class RowKit
         int at = text.IndexOf('\x1b');
         if (at < 0) return text;
         var clean = new System.Text.StringBuilder(text.Length).Append(text, 0, at);
-        for (int i = at; i < text.Length; i++)
+        while (at < text.Length)
         {
-            if (text[i] != '\x1b')
-            {
-                clean.Append(text[i]);
-                continue;
-            }
-
-            if (i + 1 >= text.Length || text[i + 1] != '[') continue;
-            i += 2;
-            while (i < text.Length && text[i] is < '\x40' or > '\x7e') i++;
+            if (text[at] == '\x1b') at = CodeEnd(text, at);
+            else clean.Append(text[at++]);
         }
 
         return clean.ToString();
     }
+
+    /// <summary>Where the text goes on behind the code that begins here.</summary>
+    private static int CodeEnd(string text, int at)
+    {
+        char kind = at + 1 < text.Length ? text[at + 1] : '\0';
+        int end = at + 2;
+        switch (kind)
+        {
+            case '[': // colors, moves of the cursor
+                while (end < text.Length && text[end] is < '\x40' or > '\x7e') end++;
+                return Math.Min(text.Length, end + 1);
+            case ']' or 'P' or '_' or '^': // titles, links, pictures: they end with a bell or with ESC \
+                while (end < text.Length && text[end] is not ('\a' or '\x1b')) end++;
+                return Math.Min(text.Length, end + (end < text.Length && text[end] == '\x1b' ? 2 : 1));
+            case '(' or ')': // a set of characters
+                return Math.Min(text.Length, end + 1);
+            case '7' or '8' or '=' or '>':
+                return end;
+            default:
+                return at + 1;
+        }
+    }
+
+    /// <summary>
+    /// The text without escape codes and with blanks for every tab, up to the next column that can be divided by four.
+    /// <paramref name="column"/> is the place where the text begins.
+    /// </summary>
+    public static string Expand(string text, int column = 0)
+    {
+        text = Clean(text);
+        if (!text.Contains('\t')) return text;
+        var all = new System.Text.StringBuilder(text.Length + 8);
+        int start = 0;
+        for (int i = 0; i <= text.Length; i++)
+        {
+            if (i < text.Length && text[i] is not ('\t' or '\n')) continue;
+            all.Append(text, start, i - start);
+            column += CharacterWidth.Width(text[start..i]);
+            start = i + 1;
+            if (i == text.Length) break;
+            if (text[i] == '\n')
+            {
+                all.Append('\n');
+                column = 0;
+                continue;
+            }
+
+            int blanks = 4 - column % 4;
+            all.Append(' ', blanks);
+            column += blanks;
+        }
+
+        return all.ToString();
+    }
+
+    /// <summary>A name or a label: no codes, no tabs, and a blank for every line break.</summary>
+    public static string OneRow(string? text) => string.IsNullOrEmpty(text) ? string.Empty : Expand(text).ReplaceLineEndings(" ");
 
     /// <summary>What a component without data shows.</summary>
     public static List<Row> NoData(UiTheme theme) => [Of("(no data)", theme.MutedStyle)];

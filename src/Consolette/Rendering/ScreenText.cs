@@ -56,9 +56,7 @@ public static partial class ScreenText
         if (from == to) return;
         if (from.LinkId != to.LinkId)
         {
-            text.Append("\x1b]8;;");
-            text.Append(to.LinkAddress);
-            text.Append("\x1b\\");
+            text.Append(StyleLinks.CodeOf(to.LinkId));
         }
 
         if (!to.IsEmpty) text.Append(StyleSequence.For(to, colors).Sequence);

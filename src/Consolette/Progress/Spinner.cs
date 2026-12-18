@@ -16,9 +16,10 @@ public sealed partial class Spinner : UiBlock<Spinner>
     public Spinner(string label = "") => _label = label;
 
     /// <summary>A spinner with pictures of your own.</summary>
-    public Spinner(string[] frames) : this(string.Empty) => _ownFrames = frames is { Length: > 0 } ? frames : null;
+    public Spinner(string[] frames) : this(string.Empty) => _ownFrames = new SpinnerStyle { Frames = frames }.Frames;
 
-    private string[] Frames => _ownFrames ?? _style.Frames;
+    // A look without pictures shows only the text.
+    private string[] Frames => _ownFrames ?? (_style.Frames is { Length: > 0 } frames ? frames : [string.Empty]);
 
     /// <summary>The picture that is shown now.</summary>
     public string CurrentFrame => Frames[_currentFrame % Frames.Length];
@@ -92,7 +93,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
         // All pictures get the same width, so the text never moves.
         int room = Frames.Max(CharacterWidth.Width);
         Row row = _style.Gradient && _glyphStyle is null ? RowKit.Paint(CurrentFrame, theme.Gradient, default, 0, room) : RowKit.Of(CurrentFrame, glyph);
-        return [_label.PlainText.Length == 0 ? row : row.Pad(room + 1).Put(_label.Row(theme, label))];
+        return [_label.PlainText.Length == 0 ? row : row.Pad(room > 0 ? room + 1 : 0).Put(_label.Row(theme, label))];
     }
 
     /// <summary>Draws the current picture and the text into the buffer.</summary>

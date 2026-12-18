@@ -1,0 +1,43 @@
+namespace Consolette;
+
+// Changing values later, their order and how they are written.
+public sealed partial class ShareChart
+{
+    private string _unit = string.Empty;
+    private string? _format;
+
+    /// <summary>Changes the value of a part, or adds it when there is none with this name.</summary>
+    public ShareChart Set(string label, double value)
+    {
+        int at = _items.FindIndex(item => item.Label == RowKit.OneRow(label));
+        if (at < 0) return Add(label, value);
+        _items[at] = _items[at] with { Value = value };
+        return this;
+    }
+
+    /// <summary>Sorts the parts that are there now, the largest one first.</summary>
+    public ShareChart Sorted(bool largestFirst = true)
+    {
+        (string Label, double Value, UiColor? Color)[] sorted =
+            [.. largestFirst ? _items.OrderByDescending(item => item.Value) : _items.OrderBy(item => item.Value)];
+        _items.Clear();
+        _items.AddRange(sorted);
+        return this;
+    }
+
+    /// <summary>Sets the format of the values: "0.00", "bytes", "money €".</summary>
+    public ShareChart Format(string format)
+    {
+        _format = format;
+        return this;
+    }
+
+    /// <summary>Writes a text behind every value, for example " GB".</summary>
+    public ShareChart Unit(string unit)
+    {
+        _unit = unit ?? string.Empty;
+        return this;
+    }
+
+    private string Number(double value, int decimals) => ChartNumbers.Text(value, _format, decimals) + _unit;
+}

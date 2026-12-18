@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Consolette;
 
 /// <summary>How the bars of a chart get their colors.</summary>
@@ -32,6 +30,31 @@ internal readonly record struct ChartItem(string Label, double Value, UiColor? C
         });
 }
 
+/// <summary>What charts want to know about their numbers.</summary>
+internal static class ChartNumbers
+{
+    /// <summary>True for 3, and also for a value that has no number at all.</summary>
+    public static bool IsWhole(double value) => !double.IsFinite(value) || (Math.Abs(value % 1) < 1e-9 && (value == 0 || Math.Abs(value) >= 0.5));
+
+    /// <summary>The decimals for all these values: none when all are whole.</summary>
+    public static int Decimals(IEnumerable<double> values)
+    {
+        int decimals = 0;
+        double largest = 0;
+        foreach (double value in values)
+        {
+            if (!IsWhole(value)) decimals = Math.Max(decimals, ValueFormat.Decimals(value));
+            if (double.IsFinite(value)) largest = Math.Max(largest, Math.Abs(value));
+        }
+
+        return ValueFormat.Together(decimals, largest);
+    }
+
+    /// <summary>A number in the format of the user, or with the decimals of its chart.</summary>
+    public static string Text(double value, string? format, int decimals) =>
+        format is not null ? RowKit.Text(value, format) : ValueFormat.Aligned(value, decimals, grouped: true);
+}
+
 /// <summary>The common part of charts that show one value for every label.</summary>
 public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : ValueChart<TSelf>
 {
@@ -58,16 +81,19 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
 
     private protected TSelf Add(ChartItem item)
     {
-        Items.Add(item);
+        Items.Add(item with { Label = RowKit.OneRow(item.Label) });
+        _decimals = null;
         return (TSelf)this;
     }
 
     /// <summary>Replaces the value of a label, or adds it: for charts that change while they are shown.</summary>
     public TSelf Set(string label, double value)
     {
+        label = RowKit.OneRow(label);
         int at = Items.FindIndex(item => item.Label == label);
         if (at < 0) return Add(label, value);
         Items[at] = Items[at] with { Value = value, Parts = null };
+        _decimals = null;
         return (TSelf)this;
     }
 
@@ -118,7 +144,7 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
         return (TSelf)this;
     }
 
-    /// <summary>Writes the numbers with a .NET format such as "0.00" or "N0".</summary>
+    /// <summary>Writes the numbers with a .NET format such as "0.00" or "N0", or with "bytes", "duration", "short" or "money €".</summary>
     public TSelf Format(string format)
     {
         _format = format;
@@ -132,14 +158,15 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
         return (TSelf)this;
     }
 
-    /// <summary>All numbers of a chart have the same number of decimals.</summary>
+    /// <summary>All numbers of a chart have the same number of decimals, enough for the smallest one.</summary>
     private protected string Number(double value) =>
-        value.ToString(_format ?? (Items.All(i => IsWhole(i.Value) && (i.Parts is null || Array.TrueForAll(i.Parts, IsWhole))) ? "#,0" : "#,0.0"), CultureInfo.InvariantCulture) + _unit;
+        ChartNumbers.Text(value, _format, _decimals ??= ChartNumbers.Decimals(Items.SelectMany(item => (double[])[item.Value, .. item.Parts ?? []]))) + _unit;
 
-    /// <summary>The number without decimals, for places that are too narrow. A format of the user stays.</summary>
-    private protected string Rounded(double value) => _format is null ? value.ToString("#,0", CultureInfo.InvariantCulture) + _unit : Number(value);
+    /// <summary>The number without decimals, for places that are too narrow. A format of the user stays, and small numbers stay too.</summary>
+    private protected string Rounded(double value) =>
+        _format is null && (value == 0 || Math.Abs(value) >= 0.5) ? value.ToString("#,0", UI.Culture) + _unit : Number(value);
 
-    private static bool IsWhole(double value) => Math.Abs(value % 1) < 1e-9;
+    private int? _decimals; // null after a change
 
     /// <summary>The largest and the smallest value of the axis. Zero always belongs to it.</summary>
     private protected (double Low, double High) Range(List<ChartItem> items)

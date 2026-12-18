@@ -1,0 +1,34 @@
+namespace Consolette;
+
+/// <summary>Makes the address of a link out of what people write: a web address or the path of a file.</summary>
+internal static class LinkAddress
+{
+    /// <summary>
+    /// A full path becomes "file:///…". In every other address blanks and control characters are written as codes, because
+    /// they would end the address early.
+    /// </summary>
+    public static string? Of(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return null;
+        address = address.Trim();
+        if (IsPath(address) && Uri.TryCreate(address, UriKind.Absolute, out Uri? file) && file.IsFile) return file.AbsoluteUri;
+        if (!address.AsSpan().ContainsAnyInRange('\0', ' ') && !address.Contains('\x7f')) return address;
+        var clean = new System.Text.StringBuilder(address.Length + 8);
+        foreach (char c in address)
+        {
+            if (c == ' ') clean.Append("%20");
+            else if (!char.IsControl(c)) clean.Append(c);
+        }
+
+        return clean.ToString();
+    }
+
+    /// <summary>True for "https://…" and "mailto:…".</summary>
+    public static bool IsWeb(ReadOnlySpan<char> text) =>
+        text.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"/home/ann/a b.txt", "C:\Films\a.mp4" and "\\server\share".</summary>
+    private static bool IsPath(string text) =>
+        text[0] == '/' || text.StartsWith(@"\\", StringComparison.Ordinal)
+        || (text.Length > 2 && char.IsAsciiLetter(text[0]) && text[1] == ':' && text[2] is '\\' or '/');
+}

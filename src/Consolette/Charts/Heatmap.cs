@@ -172,9 +172,9 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
         return (places, [.. keys.Select(k => k switch
         {
             DayOfWeek day => day.ToString()[..3],
-            DateOnly day when !years => day.ToString("MMM d", CultureInfo.InvariantCulture),
-            DateTime { TimeOfDay.Ticks: 0 } day when !years => day.ToString("MMM d", CultureInfo.InvariantCulture),
-            TimeOnly time => time.ToString("HH:mm", CultureInfo.InvariantCulture),
+            DateOnly day when !years => day.ToString("MMM d", UI.Culture),
+            DateTime { TimeOfDay.Ticks: 0 } day when !years => day.ToString("MMM d", UI.Culture),
+            TimeOnly time => time.ToString("HH:mm", UI.Culture),
             _ => RowKit.Text(k),
         })]);
     }
@@ -242,12 +242,10 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
             }
         }
 
-        bool whole = true;
-        foreach (double value in values) whole &= !double.IsFinite(value) || Math.Abs(value - Math.Round(value)) < 1e-9;
-        string format = _format ?? (whole ? "#,0" : "#,0.0");
+        int decimals = _format is null ? ChartNumbers.Decimals(values.Cast<double>()) : 0;
         int number = 0;
         foreach (double value in values)
-            if (double.IsFinite(value)) number = Math.Max(number, value.ToString(format, CultureInfo.InvariantCulture).Length);
+            if (double.IsFinite(value)) number = Math.Max(number, CharacterWidth.Width(ChartNumbers.Text(value, _format, decimals)));
 
         // A cell without a number is about as wide as it is high.
         bool numbers = look.ShowValues && room / cells >= number + 1;
@@ -276,7 +274,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
             for (int x = 0; x < cells; x++)
             {
                 double value = values[y, x];
-                string text = numbers && double.IsFinite(value) ? value.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
+                string text = numbers && double.IsFinite(value) ? ChartNumbers.Text(value, _format, decimals) : string.Empty;
                 Put(row, value, text.Length > 0 ? text.PadLeft(number) : text, cell, look, scale, theme);
             }
 
@@ -385,7 +383,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
                 if (start < free && names.Count == 1 && from.Day > 1) names.Clear(); // a few days of a month at the start
                 else if (start < free) continue;
                 if (start + 3 > weeks * cell) continue;
-                names.Add((start, start, month.ToString("MMM", CultureInfo.InvariantCulture)));
+                names.Add((start, start, month.ToString("MMM", UI.Culture)));
                 free = start + 4;
             }
 

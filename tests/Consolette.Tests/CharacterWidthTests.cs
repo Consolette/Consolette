@@ -69,4 +69,14 @@ public class CharacterWidthTests
         Assert.Equal(0, CharacterWidth.ClusterWidth([], out int count));
         Assert.Equal(0, count);
     }
+
+    /// <summary>One sign of every part of the table in Unicode, and the narrow signs between them.</summary>
+    [Theory]
+    [InlineData("ᄀ⌚⏩⏰☔♈⚓⚡⚪⚽⛄⛔⛪⛲⛵⛺⛽✅✊✨❌❓❗➕➰➿⬛⭐⭕", 2)]
+    [InlineData("⺀あ㉐䷀一ꀀꥠ가豈︐︰﹨！￠𖿠𛀀🀄🃏🆎🆑🈁🌀🌭🌷🍾🎠🏏🏠🏴🏸👀👂📿🕋🕐🕺🖕🖤🗻🚀🛌🛐🛕🛫🛴🟠🤌🤼🥇🩰𠀀", 2)]
+    [InlineData("🖥🛠🗑🌡🏷🕵🖨🛡✓✗⚠ℹ☎❤↺→─█⣿☰", 1)]
+    public void Every_sign_has_its_width(string signs, int width)
+    {
+        foreach (System.Text.Rune sign in signs.EnumerateRunes()) Assert.True(CharacterWidth.Width(sign) == width, $"{sign} U+{sign.Value:X4}");
+    }
 }

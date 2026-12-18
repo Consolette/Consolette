@@ -104,9 +104,9 @@ public sealed class GaugeTests
     [Fact]
     public void Out_of_the_range() =>
         Shown.Is("""
-            low  ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   -50.0
-            high ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰ 5,000.0
-            none ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱       –
+            low  ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   -50
+            high ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰ 5,000
+            none ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱     –
             """, new Gauge().Add("low", -50).Add("high", 5000).Add("none", double.NaN), 30);
 
     [Fact]

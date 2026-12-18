@@ -262,6 +262,18 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
         return null;
     }
 
+    /// <summary>
+    /// Lets the normal output or the error stream understand control codes, which an old console does not do by itself.
+    /// Returns what gives the old setting back, or null when the stream is no console.
+    /// </summary>
+    public static Action? SwitchOnCodes(bool error)
+    {
+        nint handle = GetStdHandle(error ? -12 : -11);
+        if (GetConsoleMode(handle, out uint before) == 0) return null;
+        _ = SetConsoleMode(handle, before | ControlCodes);
+        return () => _ = SetConsoleMode(handle, before);
+    }
+
     public bool PeekKey()
     {
         while (_keys.Count == 0 && GetNumberOfConsoleInputEvents(_in, out uint waiting) != 0 && waiting > 0)
@@ -369,6 +381,9 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     [LibraryImport("kernel32.dll")]
     private static partial int CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetStdHandle(int number);
 
     [LibraryImport("kernel32.dll")]
     private static partial int GetConsoleMode(nint handle, out uint mode);

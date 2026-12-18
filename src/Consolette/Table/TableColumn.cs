@@ -18,6 +18,7 @@ internal sealed class ColumnSpec
     public UiStyle? Style;
     public Tone Tone;
     public string? Format;
+    public int? Decimals; // known before, when most rows are not here
 }
 
 /// <summary>The settings of a column, by chaining: <c>c => c.Right().Width(10).Format("0.0")</c>.</summary>
@@ -72,8 +73,20 @@ public abstract class ColumnOptions<TSelf> where TSelf : ColumnOptions<TSelf>
     /// <summary>Sets color and effects of the cells. A color works too: <c>.Look(UiColor.Orange)</c>.</summary>
     public TSelf Look(UiStyle style) => Set(s => s.Style = style);
 
-    /// <summary>Writes numbers and dates with a .NET format such as "0.0", "N2" or "P1".</summary>
+    /// <summary>Writes numbers and dates with a .NET format such as "0.0", "N2" or "P1", or with "bytes", "duration", "short" or "money €".</summary>
     public TSelf Format(string format) => Set(s => s.Format = format);
+
+    /// <summary>Writes a number of bytes as a size: "820 B", "3.2 MB".</summary>
+    public TSelf Bytes() => Format("bytes");
+
+    /// <summary>Writes a time span, or a number of seconds, for reading: "34 ms", "1 min 23 s".</summary>
+    public TSelf Duration() => Format("duration");
+
+    /// <summary>Writes large numbers short: "950", "12.4k", "3.1M".</summary>
+    public TSelf Short() => Format("short");
+
+    /// <summary>Writes amounts of money with two decimals: <c>c.Money("€")</c> is "1,234.50 €", <c>c.Money("$")</c> is "$1,234.50".</summary>
+    public TSelf Money(string sign = "") => Format("money " + sign);
 
     /// <summary>Sets the header.</summary>
     public TSelf Header(StyledLine text) => Set(s => s.Header = text);
@@ -93,7 +106,10 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     internal Func<T, object?> Value { get; }
     internal Func<T, object?>? Shown { get; private set; }
     internal List<(Func<T, bool> When, Tone Tone)> Rules { get; } = [];
-    internal bool HasTotal { get; private set; } = true;
+    private bool? _total;
+
+    /// <summary>The sum of ids says nothing, so a column such as "Id" or "OrderId" has none by itself.</summary>
+    internal bool HasTotal => _total ?? !IsId(Spec.Header.PlainText);
 
     internal TableColumn(string header, Func<T, object?> value) : this(new ColumnSpec { Header = header }, value)
     {
@@ -111,8 +127,25 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     /// <summary>Leaves the column out of the totals. The sum of prices or of years says nothing.</summary>
     public TableColumn<T> NoTotal()
     {
-        HasTotal = false;
+        _total = false;
         return this;
+    }
+
+    /// <summary>Adds up the column also when its name ends with "Id".</summary>
+    public TableColumn<T> Total()
+    {
+        _total = true;
+        return this;
+    }
+
+    /// <summary>"Id", "ID", "OrderId", "order_id" and "Order ID", but not "Paid" or "Grid".</summary>
+    private static bool IsId(string name)
+    {
+        name = name.Trim();
+        if (!name.EndsWith("id", StringComparison.OrdinalIgnoreCase)) return false;
+        if (name.Length == 2) return true;
+        char before = name[^3];
+        return !char.IsLetterOrDigit(before) || (name[^2] == 'I' && !char.IsUpper(before));
     }
 
     /// <summary>
@@ -140,6 +173,9 @@ public sealed class TableCell
     internal Tone Meaning;
     internal UiStyle? Own;
     private int _width = -1;
+    private object? _open; // the value, as long as the column decides how it is written
+    private int _decimals = -1;
+    private string? _format;
 
     /// <summary>A cell with a text, a number or any other value.</summary>
     public TableCell(object? content) : this(content, null)
@@ -161,17 +197,63 @@ public sealed class TableCell
             if (Block is not null) return;
         }
 
-        IsNumber = content is double or float or decimal or int or long or short or byte or uint or ulong or ushort or sbyte;
+        IsNumber = ValueFormat.IsNumber(content) || content is TimeSpan;
         if (content is null) Meaning = Consolette.Tone.Muted;
-        Text = RowKit.Clean(RowKit.CellText(content, format));
+        if (format is null && content is IFormattable && UI.Values.Of(content) is null) _open = content;
+        Text = RowKit.Expand(RowKit.CellText(content, format));
     }
+
+    /// <summary>True for a number or a date that has no format of its own.</summary>
+    internal bool IsOpen => _open is not null;
+
+    /// <summary>The decimals that the number needs to keep its value.</summary>
+    internal int Decimals => _open switch
+    {
+        double number => ValueFormat.Decimals(number),
+        float number => ValueFormat.Decimals(number),
+        decimal exact => ValueFormat.Decimals(exact),
+        _ => 0,
+    };
+
+    /// <summary>The number without its sign, or 0 for everything else.</summary>
+    internal double Size => _open switch
+    {
+        double number => Math.Abs(number),
+        float number => Math.Abs(number),
+        decimal exact => (double)Math.Abs(exact),
+        _ => 0,
+    };
+
+    /// <summary>Writes the value again, in the way of its column.</summary>
+    internal void Settle(int decimals, string? format)
+    {
+        if (_open is null || (_decimals == decimals && _format == format)) return;
+        (_decimals, _format) = (decimals, format);
+        string? text = format is not null ? RowKit.CellText(_open, format) : _open switch
+        {
+            double number => ValueFormat.Aligned(number, decimals),
+            float number => ValueFormat.Aligned(number, decimals),
+            decimal exact => ValueFormat.Aligned(exact, decimals),
+            _ => null,
+        };
+        if (text is not null) (Text, _width) = (RowKit.Expand(text), -1);
+    }
+
+    /// <summary>True when the text would break a table in Markdown.</summary>
+    internal bool NeedsEscape => Block is null or StyledLine && (Block is StyledLine line ? line.PlainText : Text).AsSpan().IndexOfAny('|', '\n', '\r') >= 0;
+
+    /// <summary>The same cell for a table in Markdown.</summary>
+    internal TableCell Escaped() =>
+        new(Block is StyledLine line ? line.Change(Escape) : Escape(Text)) { Columns = Columns, Alignment = Alignment ?? (IsNumber ? TextAlignment.Right : null), Meaning = Meaning, Own = Own };
+
+    private static string Escape(string text) => text.Replace("|", "\\|").ReplaceLineEndings("<br>");
 
     internal static TableCell From(object? content, string? format = null) => content as TableCell ?? new TableCell(content, format);
 
     /// <summary>The same cell with another text, for numbers that must look exactly as they were written.</summary>
     internal TableCell WithText(string text)
     {
-        Text = text;
+        (Text, _open) = (text, null);
         return this;
     }
 
@@ -205,6 +287,8 @@ public sealed class TableCell
         return this;
     }
 
+    private const int WidestBlock = 80;
+
     private TableCell At(TextAlignment alignment)
     {
         Alignment = alignment;
@@ -214,14 +298,16 @@ public sealed class TableCell
     /// <summary>The width in one row, at most <paramref name="limit"/>.</summary>
     internal int Natural(int limit)
     {
-        if (Block is not null) return Block.Measure(limit).Width;
+        // A component that takes all it gets would never end without a limit.
+        if (Block is not null) return Block.Measure(Block is StyledLine ? limit : Math.Min(limit, WidestBlock)).Width;
         if (_width < 0) _width = Text.Contains('\n') ? Text.Split('\n').Max(CharacterWidth.Width) : CharacterWidth.Width(Text);
         return _width;
     }
 
-    /// <summary>The width of the longest word: with less, words break inside.</summary>
+    /// <summary>The width of the longest word: with less, words break inside. A number and its unit belong together.</summary>
     internal int LongestWord()
     {
+        if (IsNumber && Block is null) return Natural(WidestBlock);
         string text = Block switch { null => Text, StyledLine line => line.PlainText, _ => string.Empty };
         if (Block is not null and not StyledLine) return Math.Min(8, Natural(80));
         int longest = 0;

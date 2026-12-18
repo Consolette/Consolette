@@ -1,4 +1,3 @@
-using System.Globalization;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -23,13 +22,17 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
         return chart;
     }
 
+    /// <summary>One part for every entry of a dictionary of names and numbers.</summary>
+    public static ShareChart From<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>> entries) where TValue : System.Numerics.INumber<TValue> =>
+        From(entries, entry => RowKit.Text(entry.Key), entry => double.CreateChecked(entry.Value));
+
     /// <summary>Number of values.</summary>
     public int Count => _items.Count;
 
     /// <summary>Adds a value. Without a color it gets the accent color of the theme.</summary>
     public ShareChart Add(string label, double value, UiColor? color = null)
     {
-        _items.Add((label ?? string.Empty, value, color));
+        _items.Add((RowKit.OneRow(label), value, color));
         return this;
     }
 
@@ -67,12 +70,13 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
         }
 
         double total = items.Sum(item => Math.Max(0, item.Value));
-        if (!(total > 0) || !double.IsFinite(total)) return [];
+        if (items.Count == 0 || !double.IsFinite(total)) return [];
+        if (total == 0) total = 1; // the names with 0% say more than nothing
         if (_style.OneBar) return OneBar(items, total, width, theme);
 
-        string format = items.TrueForAll(item => Math.Abs(item.Value % 1) < 1e-9) ? "#,0" : "#,0.0";
+        int decimals = ChartNumbers.Decimals(items.Select(item => item.Value));
         string[] numbers = [.. items.Select(item => _style.ShowValues
-            ? string.Create(CultureInfo.InvariantCulture, $" {item.Value.ToString(format, CultureInfo.InvariantCulture)} ({Math.Max(0, item.Value) / total * 100:0.0}%)") : "")];
+            ? $" {Number(item.Value, decimals)} ({ValueFormat.Percent(item.Value, total, 1)})" : "")];
         int number = numbers.Max(n => n.Length);
         int label = Math.Min(items.Max(item => CharacterWidth.Width(item.Label)), Math.Max(1, width / 3));
         // In a very narrow window the bar is more useful than the numbers.
@@ -107,7 +111,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
             // Without colors every part has its own raster. On a screen with colors the parts are solid.
             UiStyle style = UiStyle.Plain.Color(color);
             if (!ascii && _glyph is null) style = style.On(color);
-            string name = !_style.ShowValues ? label : string.Create(CultureInfo.InvariantCulture, $"{label} {Math.Max(0, value) / total * 100:0.0}%");
+            string name = !_style.ShowValues ? label : $"{label} {ValueFormat.Percent(value, total, 1)}";
             names.Add((RowKit.Of(glyph.ToString(), style), name));
             if (value <= 0) continue;
 
@@ -120,6 +124,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
             used = Math.Max(used, end);
         }
 
+        if (visible == 0) bar.Put(RowKit.Repeat('─', width), theme.BorderStyle);
         return [bar, .. ChartLabels.Legend(names, width, theme)];
     }
 

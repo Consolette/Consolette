@@ -34,6 +34,10 @@ internal static class PlainRows
         return plain;
     }
 
+    /// <summary>The rows in this width. A word is often longer than its sign, so a full row can become too long.</summary>
+    public static List<Row> Within(List<Row> rows, int width) =>
+        rows.Exists(row => row.Columns() > width) ? [.. rows.SelectMany(row => TextLayout.Wrap(row, width))] : rows;
+
     /// <summary>One row without anything that is drawn.</summary>
     public static Row Of(Row row) => Of(row, out _);
 

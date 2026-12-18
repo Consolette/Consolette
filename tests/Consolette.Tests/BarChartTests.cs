@@ -98,7 +98,7 @@ public class BarChartTests
     }
 
     [Fact]
-    public void All_zero_values_renders_nothing()
+    public void Only_zeros_still_show_the_names()
     {
         var chart = new BarChart();
         chart.Add("Zero", 0.0);
@@ -106,6 +106,8 @@ public class BarChartTests
         var buffer = ScreenBuffer.Create(80, 24);
         int rows = chart.Render(buffer);
 
-        Assert.Equal(0, rows);
+        Assert.Equal(1, rows); // "0 errors today" is a result too
+        Assert.StartsWith("Zero", chart.ToText(), StringComparison.Ordinal);
+        Assert.Contains(" 0", chart.ToText(), StringComparison.Ordinal);
     }
 }

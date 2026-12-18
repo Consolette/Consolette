@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Consolette;
 
 /// <summary>How a piece of work is: a task of a progress or a step of a list.</summary>
@@ -89,7 +87,7 @@ internal static class WorkText
             : $"… {hidden.Count} more: {string.Join(", ", states.Select(s => $"{s.Count} {s.State}"))}";
     }
 
-    private static string Text(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+    private static string Text(double value, string format) => value.ToString(format, UI.Culture);
 
     /// <summary>How long something took, for reading: "34 ms", "4.2 s", "42 s", "1:05 min", "2:05:10 h".</summary>
     public static string Took(TimeSpan time) => time.TotalSeconds switch

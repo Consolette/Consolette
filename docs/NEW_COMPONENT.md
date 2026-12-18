@@ -1,5 +1,7 @@
 # How to add a component
 
+This page is for the library itself. For a component in your own program one method is enough, see [Make your own](EXTENDING.md).
+
 Read these files first, they are short and show everything: `src/Consolette/Components/Callout.cs` (a component with its styles), `src/Consolette/Components/UiBlock.cs` (the base), `src/Consolette/Components/RowKit.cs` (tools for rows), `samples/Consolette.Showcase/Catalog/MessageExamples.cs` (examples), `tests/Consolette.Tests/SmallComponentTests.cs` (tests).
 
 ## The way it is used

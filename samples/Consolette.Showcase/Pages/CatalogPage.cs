@@ -18,7 +18,7 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
     private bool _onlyCode;
     private int _scroll;
 
-    public override string Name { get; } = name ?? entry.Name.ToLowerInvariant();
+    public override string Name { get; } = name ?? entry.Name.ToLowerInvariant().Replace(' ', '-'); // one word, for --page
     public override string Title => entry.Name;
     public override string Description => entry.Blurb;
     public override string Group => entry.Group;

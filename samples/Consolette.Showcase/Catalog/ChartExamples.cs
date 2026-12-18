@@ -47,6 +47,12 @@ public static class ChartExamples
             () => BarChart.From(servers, s => s.Name, s => s.Cpu).Top(3, "all others")),
         Example.Of("Charts", "With percent", "The share of the total stands behind the number.",
             () => new BarChart().Add("Card", 640).Add("Invoice", 210).Add("Cash", 75).Percent()),
+        Example.Of("Charts", "From a dictionary", "Names and numbers are enough.",
+            () => BarChart.From(new Dictionary<string, int> { ["London"] = 42, ["Leeds"] = 17, ["Durham"] = 0 }).Sorted(),
+            code: """
+                var visits = new Dictionary<string, int> { ["London"] = 42, ["Leeds"] = 17, ["Durham"] = 0 };
+                BarChart.From(visits).Sorted().Print();
+                """),
         Example.Of("Charts", "Long labels", "Labels break into rows instead of ending with a sign.",
             () => new BarChart()
                 .Add("Orders that were paid by card", 640)

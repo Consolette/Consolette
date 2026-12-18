@@ -281,6 +281,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         for (int c = 0; c < cells.Length; c++)
         {
             cells[c] = DataTable<T>.Cell(columns[c], item);
+            cells[c].Settle(columns[c].Spec.Decimals ?? 0, columns[c].Spec.Format);
             natural[c] = Math.Max(natural[c], WidthOf(cells[c]));
             if (cells[c].Block is { } block and not StyledLine)
                 cells[c] = new TableCell(new FirstLine(block)) { Alignment = cells[c].Alignment, Own = cells[c].Own, Meaning = cells[c].Meaning };
@@ -303,9 +304,20 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         for (int c = 0; c < widths.Length; c++)
         {
             bool numbers = false, others = false;
+            int decimals = columns[c].Spec.Decimals ?? 0;
+            double largest = 0;
+            for (int row = 0; row < data.Items.Length; row += step) // the decimals must not change while the rows move
+            {
+                TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
+                (decimals, largest) = (Math.Max(decimals, cell.Decimals), Math.Max(largest, cell.Size));
+            }
+
+            decimals = ValueFormat.Together(decimals, largest);
+            columns[c].Spec.Decimals = decimals;
             for (int row = 0; row < data.Items.Length; row += step)
             {
                 TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
+                cell.Settle(decimals, columns[c].Spec.Format);
                 widths[c] = Math.Max(widths[c], WidthOf(cell));
                 if (cell.IsNumber) numbers = true;
                 else if (cell.Block is not null || cell.Text != "–") others = true;
@@ -426,6 +438,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             Header = (arrow.Length == 0 ? name.Copy() : right ? name.With(arrow + " ", string.Empty) : name.With(string.Empty, " " + arrow)).NoWrap(),
             Alignment = _align[column],
+            Decimals = spec.Decimals,
             Width = width,
             Overflow = spec.Overflow == Overflow.Crop ? Overflow.Crop : Overflow.Shorten,
             Style = spec.Style,

@@ -6,7 +6,8 @@ namespace Consolette.Tests;
 public class CodeFuzzTests
 {
     private static readonly string[] Languages =
-        ["csharp", "json", "xml", "html", "yaml", "sql", "sh", "powershell", "python", "javascript", "typescript", "go", "rust", "diff", "", "klingon"];
+        ["csharp", "json", "xml", "html", "yaml", "sql", "sh", "powershell", "python", "javascript", "typescript", "go", "rust", "diff", "", "klingon",
+            "java", "kotlin", "swift", "c", "cpp", "php", "ruby", "css", "toml", "ini", "dockerfile", "fsharp", "vb", "lua", "dart", "scala"];
 
     private static readonly string[] Pieces =
     [

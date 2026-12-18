@@ -63,12 +63,13 @@ public static class Emoji
         ArgumentNullException.ThrowIfNull(text);
         if (!text.Contains(':')) return text;
         var all = new System.Text.StringBuilder(text.Length);
+        int last = 0; // behind the last picture
         for (int i = 0; i < text.Length;)
         {
-            if (At(text, i, text.Length) is { } found)
+            if (At(text, i, text.Length, last) is { } found)
             {
                 all.Append(found.Picture);
-                i += found.Length;
+                last = i += found.Length;
             }
             else all.Append(text[i++]);
         }
@@ -76,15 +77,20 @@ public static class Emoji
         return all.ToString();
     }
 
-    /// <summary>The picture whose name begins at this ":" and ends before <paramref name="stop"/>, and how long it is with both ":".</summary>
-    internal static (string Picture, int Length)? At(string text, int start, int stop)
+    /// <summary>
+    /// The picture whose name begins at this ":" and ends before <paramref name="stop"/>, and how long it is with both ":".
+    /// <paramref name="after"/> is the place behind the last picture, so that two names can stand together.
+    /// </summary>
+    internal static (string Picture, int Length)? At(string text, int start, int stop, int after = -1)
     {
-        // "a:b:c" and "12:30:45" are no pictures: before the first ":" there is no letter or number, except the end of another name.
-        if (text[start] != ':' || (start > 0 && char.IsLetterOrDigit(text[start - 1]))) return null;
+        // "a:b:c", "12:30:45" and "fe80::100:1" are no pictures: before the first ":" stands no letter, no number and no
+        // other ":", except the end of another name.
+        if (text[start] != ':' || (start > 0 && start != after && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == ':'))) return null;
         int last = Math.Min(stop, start + Longest + 2);
         for (int i = start + 1; i < last; i++)
         {
             char c = text[i];
+            if (c == ':' && i + 1 < text.Length && char.IsAsciiDigit(text[i + 1])) return null;
             if (c == ':') return i > start + 1 && ByName.TryGetValue(text[(start + 1)..i], out string? picture) ? (picture, i - start + 1) : null;
             if (!char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '+')) return null;
         }

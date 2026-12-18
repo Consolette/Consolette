@@ -5,7 +5,7 @@ namespace Consolette;
 /// <summary>
 /// The base of everything that can be shown. Every component can stand inside every other one, and a plain text
 /// can stand wherever a component is expected: <c>new Stack("Servers", table, chart)</c>.
-/// Your own component overrides <see cref="Measure"/> and <see cref="RenderComponent"/>.
+/// For a component of your own take <see cref="UiPart"/> (made of other components) or <see cref="UiDrawing"/> (drawn with a pen).
 /// </summary>
 public abstract partial class UiComponent
 {
@@ -43,6 +43,9 @@ public abstract partial class UiComponent
     /// <summary>The component as plain text, for logs, files and tests.</summary>
     public string ToText(int width = 80) => ScreenText.Plain(PlainText.Draw(true, () => Draw(width)));
 
+    /// <summary>The same as <see cref="ToText"/> with 80 columns, so a component can stand in every text.</summary>
+    public override string ToString() => ToText();
+
     /// <summary>The component as text with color codes for a terminal.</summary>
     public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(PictureSheet.Without(() => Draw(width)), colors);
 
@@ -66,6 +69,9 @@ public abstract partial class UiComponent
     public Place Pad(int sides, int rows = 0) => new Place(this).Pad(sides, rows);
 
     /// <summary>Puts the component into the middle of the width.</summary>
+    public Place Center() => new Place(this).Center();
+
+    /// <summary>The same as <see cref="Center"/>.</summary>
     public Place Centered() => new Place(this).Center();
 
     /// <summary>Puts the component to the right side of the width.</summary>

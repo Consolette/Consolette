@@ -24,7 +24,7 @@ public sealed partial class Badge : UiBlock<Badge>
     /// <summary>Adds a badge with a name and a value.</summary>
     public Badge Add(string label, string value, Tone tone = Tone.Accent)
     {
-        _items.Add((label ?? string.Empty, value ?? string.Empty, tone));
+        _items.Add((RowKit.OneRow(label), RowKit.OneRow(value), tone));
         return this;
     }
 

@@ -107,7 +107,7 @@ public sealed partial class BarChart
 
         if (_full) low = 0;
         if (Limit is { } limit && !_full) high = limit;
-        if (high - low <= 0) return [];
+        if (items.Count == 0 || high < low) return [];
         string[] numbers = [.. items.Select(i => _style.ShowValues ? Number(i.Value) : string.Empty)];
         int number = numbers.Max(CharacterWidth.Width);
         int label = Math.Min(items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
@@ -177,7 +177,7 @@ public sealed partial class BarChart
             if (cells <= 0) continue;
             used += cells;
             Row part = Cells(s, cells, theme, ascii);
-            string text = _full ? (value / sum * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : _style.Inside ? Number(value) : string.Empty;
+            string text = _full ? ValueFormat.Percent(value, sum, 0) : _style.Inside ? Number(value) : string.Empty;
             int size = CharacterWidth.Width(text);
             if (size > 0 && cells >= size + 2 && !ascii)
             {

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Consolette;
 
 /// <summary>
@@ -166,10 +164,10 @@ internal readonly record struct ChartAxis(double Low, double High, double Step, 
 
         for (int i = 0; i < texts.Length; i++)
         {
-            string text = format is not null ? values[i].ToString(format, CultureInfo.InvariantCulture)
+            string text = format is not null ? RowKit.Text(values[i], format)
                 : values[i] == 0 ? "0"
-                : divisor == 0 ? values[i].ToString("0.##e0", CultureInfo.InvariantCulture)
-                : (Math.Round(values[i] / divisor, decimals) + 0.0).ToString("N" + decimals, CultureInfo.InvariantCulture) + sign;
+                : divisor == 0 ? values[i].ToString("0.##e0", UI.Culture)
+                : (Math.Round(values[i] / divisor, decimals) + 0.0).ToString("N" + decimals, UI.Culture) + sign;
             texts[i] = text + unit;
         }
 

@@ -118,6 +118,17 @@ public sealed class ProgressColumns
         return Add(Kind.Other, 2, false, c => c.IsSum ? [] : text(c.Task).Row(c.Theme, c.Theme.TextStyle));
     }
 
+    /// <summary>
+    /// A cell of your own, drawn by any component: <c>.Show(task => new Sparkline(speeds[task]), 12)</c>. It has always so many columns and
+    /// one row, and it is asked for every picture.
+    /// </summary>
+    public ProgressColumns Show(Func<ProgressTask, UiComponent> cell, int columns = 12)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        columns = Math.Max(1, columns);
+        return Add(Kind.Other, 2, false, c => c.IsSum || cell(c.Task).RowsFor(columns) is not { Count: > 0 } rows ? [] : rows[0], _ => columns);
+    }
+
     // ------------------------------------------------------------------ texts
 
     private static UiStyle Number(Cell cell) => cell.Now.State switch

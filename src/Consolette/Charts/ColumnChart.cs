@@ -17,6 +17,10 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
     public static ColumnChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) =>
         Fill(new ColumnChart(), items, label, value);
 
+    /// <summary>One bar for every entry: <c>ColumnChart.From(countries).Sorted()</c> for a dictionary of names and numbers.</summary>
+    public static ColumnChart From<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>> entries) where TValue : System.Numerics.INumber<TValue> =>
+        From(entries, entry => RowKit.Text(entry.Key), entry => double.CreateChecked(entry.Value));
+
     /// <summary>Applies a look from <see cref="ColumnChartStyles"/>.</summary>
     public ColumnChart Style(ColumnChartStyle style)
     {
@@ -38,7 +42,8 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         List<ChartItem> all = Shown();
         (double low, double high) = Range(all);
         double range = high - low;
-        if (all.Count == 0 || range <= 0) return [];
+        if (all.Count == 0) return [];
+        bool flat = range <= 0; // all values are 0: only the numbers, the line and the names
 
         // The scale at the left, when there is enough space.
         int scale = _style.Scale && width >= 30 ? Math.Max(CharacterWidth.Width(Number(high)), CharacterWidth.Width(Number(low))) + 2 : 0;
@@ -49,7 +54,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         int shown = Math.Min(all.Count, Math.Max(1, (room + gap) / (cell + gap))); // more columns than cells: the last ones
         List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i)).Skip(all.Count - shown)];
 
-        int below = low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
+        int below = flat ? 0 : low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
         int above = high > 0 ? Math.Max(1, _height - below) : 0;
         // Numbers never touch each other: when they are too wide, first the decimals go, then the numbers.
         bool Fit(Func<double, string> text) => items.All(i => CharacterWidth.Width(text(i.Item.Value)) < cell + gap);
@@ -57,7 +62,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         bool numbers = _style.ShowValues && Fit(number);
 
         var rows = new List<Row>();
-        for (int y = above + (numbers && above > 0 ? 1 : 0); y >= 1; y--) rows.Add(Line(y, true));
+        for (int y = above + (numbers && (flat || above > 0) ? 1 : 0); y >= 1; y--) rows.Add(Line(y, true));
         rows.Add(Base());
         for (int y = 1; y <= below + (numbers && below > 0 ? 1 : 0); y++) rows.Add(Line(y, false));
         if (_style.ShowLabels) rows.AddRange(Labels());
@@ -71,7 +76,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
             foreach ((ChartItem item, int index) in items)
             {
                 if (index != items[0].Index) row.Put(RowKit.Space(gap), default);
-                bool mine = item.Value >= 0 == up && double.IsFinite(item.Value) && item.Value != 0;
+                bool mine = !flat && item.Value >= 0 == up && double.IsFinite(item.Value) && item.Value != 0;
                 double length = mine ? Math.Min(1, item.Value / top) * size : 0;
                 string text = string.Empty;
                 UiStyle style = default;
@@ -87,7 +92,7 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
                         : up ? Eighths[Math.Clamp((int)Math.Round(fill * 8) - 1, 0, 6)] : fill > 0.5 ? '█' : '▀';
                     text = _style.Thin ? Middle(glyph.ToString(), cell) : RowKit.Repeat(glyph, cell);
                 }
-                else if (numbers && mine && y == Math.Max(1, (int)Math.Ceiling(length - 0.0625)) + 1)
+                else if (numbers && (flat || mine) && y == (flat ? 1 : Math.Max(1, (int)Math.Ceiling(length - 0.0625)) + 1))
                 {
                     text = Middle(number(item.Value), cell);
                     style = theme.MutedStyle;

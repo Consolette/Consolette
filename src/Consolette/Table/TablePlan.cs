@@ -19,9 +19,11 @@ public sealed partial class Table
         private readonly TableCell[]? _footer;
         private readonly TextAlignment[] _align;
         private readonly List<Row> _caption = [];
+        private readonly Row _title; // in the line of the frame
+        private readonly List<Row> _above = []; // or above the table, when it has no such line or is too narrow
 
         // From left to right: lead, then for every column pad + width + pad, sep between columns, tail.
-        private readonly int _lead, _pad, _sep, _tail;
+        private readonly int _lead, _pad, _sep, _tail, _widest;
         private readonly bool _framed;
         private int[] _widths = [];
         private int[] _x = [], _edge = []; // where the text of a column starts, where the line behind it stands
@@ -53,6 +55,9 @@ public sealed partial class Table
         {
             _table = table;
             _style = UI.Plain ? PlainLooks.Table : table._style;
+            // In a file or a pipe nobody looks at the width, and a text that is broken cannot be found any more.
+            _widest = UI.Output.IsInteractive && !PlainText.IsActive ? WidestColumn : short.MaxValue;
+            _title = table._title?.Row(_theme, _theme.HeadingStyle) ?? [];
             (_columns, _rows, _footer, int hidden) = table.View();
             _align = new TextAlignment[_columns.Count];
             if (_columns.Count == 0) return;
@@ -79,6 +84,13 @@ public sealed partial class Table
             }
 
             Place();
+            bool line = _style.Outer != LineKind.None && !_style.Cards && !_style.Markdown;
+            if (_title.Count > 0 && (!line || _title.Columns() + 6 > Width))
+            {
+                _above = TextLayout.Wrap(_title, available);
+                Width = Math.Max(Width, RowKit.Widest(_above));
+            }
+
             if (Width > available) Width = available; // drawn to the edge and cut there
             BuildLines();
             if (note is not null) _caption = note.Layout(Math.Max(1, available - 1), _theme.MutedStyle);
@@ -97,17 +109,17 @@ public sealed partial class Table
             for (int i = 0; i < n; i++)
             {
                 ColumnSpec c = _columns[i];
-                _widths[i] = c.Width > 0 ? c.Width : Math.Clamp(natural[i], Math.Min(c.Least, c.Most), Math.Min(c.Most, Math.Max(c.Least, WidestColumn)));
+                _widths[i] = c.Width > 0 ? c.Width : Math.Clamp(natural[i], Math.Min(c.Least, c.Most), Math.Min(c.Most, Math.Max(c.Least, _widest)));
                 if (_style.Markdown) _widths[i] = Math.Max(3, _widths[i]);
             }
 
             int free = budget - _widths.Sum();
             if (free < 0)
             {
-                int[] words = Words();
+                (int[] words, int[] least) = Words();
                 bool narrow = budget < words.Sum(word => Math.Min(word, 8));
                 if (narrow && n > 1 && !_table._keepColumns && !_style.Markdown) return false;
-                Shrink(_widths, words, Math.Max(n, budget));
+                Shrink(_widths, words, least, Math.Max(n, budget));
                 return true;
             }
 
@@ -136,7 +148,7 @@ public sealed partial class Table
             int n = _columns.Count;
             var numbers = new bool[n];
             var others = new bool[n];
-            bool cached = _table._natural is not null && !_table._numbered;
+            bool cached = _table._natural is not null && _table._naturalLimit == _widest && !_table._numbered;
             int[] widths = cached ? _table._natural! : new int[n];
             bool components = false;
             foreach (Entry row in _rows)
@@ -148,7 +160,7 @@ public sealed partial class Table
                     if (cell.IsNumber) numbers[i] = true;
                     else if (cell.Block is not null || cell.Meaning != Tone.Muted) others[i] = true;
                     if (cell.Block is not null and not StyledLine) components = true;
-                    if (!cached && cell.Columns == 1) widths[i] = Math.Max(widths[i], cell.Natural(WidestColumn));
+                    if (!cached && cell.Columns == 1) widths[i] = Math.Max(widths[i], cell.Natural(_widest));
                     i += cell.Columns;
                 }
             }
@@ -157,12 +169,12 @@ public sealed partial class Table
                 _align[i] = _columns[i].Alignment ?? (numbers[i] && !others[i] ? TextAlignment.Right : TextAlignment.Left);
             if (cached) return widths;
 
-            if (_table._header)
-                for (int i = 0; i < n; i++) widths[i] = Math.Max(widths[i], _columns[i].Header.Measure(WidestColumn).Width);
+            if (_table.HasHeader)
+                for (int i = 0; i < n; i++) widths[i] = Math.Max(widths[i], _columns[i].Header.Measure(_widest).Width);
             Widen(_footer, widths);
             foreach (Entry row in _rows)
                 if (row.Kind == RowKind.Data && Array.Exists(row.Cells, cell => cell.Columns > 1)) Widen(row.Cells, widths);
-            if (!components && !_table._numbered) _table._natural = widths; // a component can change without telling the table
+            if (!components && !_table._numbered) (_table._natural, _table._naturalLimit) = (widths, _widest); // a component can change without telling the table
             return widths;
         }
 
@@ -175,35 +187,48 @@ public sealed partial class Table
                 int last = Math.Min(widths.Length, i + cells[c].Columns) - 1;
                 int have = (last - i) * (2 * _pad + _sep);
                 for (int k = i; k <= last; k++) have += widths[k];
-                widths[last] += Math.Max(0, Math.Min(WidestColumn, cells[c].Natural(WidestColumn)) - have);
+                widths[last] += Math.Max(0, Math.Min(_widest, cells[c].Natural(_widest)) - have);
                 i = last + 1;
             }
         }
 
-        private int[] Words()
+        /// <summary>The longest word of every column, and how narrow it may become before words break in all columns.</summary>
+        private (int[] Words, int[] Narrow) Words()
         {
             var words = new int[_columns.Count];
+            var narrow = new int[words.Length];
             for (int i = 0; i < words.Length; i++)
-                words[i] = _table._header ? new TableCell(_columns[i].Header).LongestWord() : 1;
+                narrow[i] = Math.Min(words[i] = _table.HasHeader ? new TableCell(_columns[i].Header).LongestWord() : 1, 6);
             foreach (Entry row in _rows)
             {
                 if (row.Kind != RowKind.Data) continue;
                 for (int i = 0, c = 0; c < row.Cells.Length && i < words.Length; i += row.Cells[c++].Columns)
-                    if (row.Cells[c].Columns == 1) words[i] = Math.Max(words[i], row.Cells[c].LongestWord());
+                {
+                    if (row.Cells[c].Columns > 1) continue;
+                    int word = row.Cells[c].LongestWord();
+                    words[i] = Math.Max(words[i], word);
+                    // Half a file name can be read, half a number is another number.
+                    narrow[i] = Math.Max(narrow[i], row.Cells[c].IsNumber ? word : Math.Min(word, 6));
+                }
             }
 
-            for (int i = 0; i < words.Length; i++) words[i] = Math.Clamp(words[i], 1, _widths[i]);
-            return words;
+            for (int i = 0; i < words.Length; i++)
+            {
+                words[i] = Math.Clamp(words[i], 1, _widths[i]);
+                narrow[i] = Math.Clamp(narrow[i], 1, words[i]);
+            }
+
+            return (words, narrow);
         }
 
         /// <summary>
         /// Takes the missing width from the widest columns, first only as far as their longest word allows,
-        /// then from all.
+        /// then from columns with text, then from all.
         /// </summary>
-        private static void Shrink(int[] widths, int[] words, int budget)
+        private static void Shrink(int[] widths, int[] words, int[] narrow, int budget)
         {
             int missing = widths.Sum() - budget;
-            for (int round = 0; round < 2 && missing > 0; round++)
+            for (int round = 0; round < 3 && missing > 0; round++)
             {
                 while (missing > 0)
                 {
@@ -211,7 +236,7 @@ public sealed partial class Table
                     int top = 0, next = 0, count = 0;
                     for (int i = 0; i < widths.Length; i++)
                     {
-                        int least = round == 0 ? words[i] : 1;
+                        int least = round switch { 0 => words[i], 1 => narrow[i], _ => 1 };
                         if (widths[i] <= least) continue;
                         if (widths[i] > top) (next, top, count) = (Math.Max(next, top), widths[i], 1);
                         else if (widths[i] == top) count++;
@@ -222,7 +247,7 @@ public sealed partial class Table
                     int step = Math.Max(1, Math.Min(top - next, (missing + count - 1) / count));
                     for (int i = 0; i < widths.Length && missing > 0; i++)
                     {
-                        int least = round == 0 ? words[i] : 1;
+                        int least = round switch { 0 => words[i], 1 => narrow[i], _ => 1 };
                         if (widths[i] != top || widths[i] <= least) continue;
                         int give = Math.Min(Math.Min(step, widths[i] - least), missing);
                         widths[i] -= give;
@@ -254,15 +279,14 @@ public sealed partial class Table
         {
             bool cards = _style.Cards, markdown = _style.Markdown;
             bool frame = _style.Outer != LineKind.None && !cards && !markdown;
-            Row title = _table._title?.Row(_theme, _theme.HeadingStyle) ?? [];
-            if (title.Count > 0 && !frame)
+            if (_above.Count > 0)
             {
-                _lines.Add(new Line { Part = Part.Title, Height = 1 });
-                _lines.Add(new Line { Part = Part.Gap, Height = 1, First = true });
+                _lines.Add(new Line { Part = Part.Title, Height = _above.Count });
+                if (!frame) _lines.Add(new Line { Part = Part.Gap, Height = 1, First = true });
             }
 
             if (frame) _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Outer, First = true });
-            if (_table._header)
+            if (_table.HasHeader)
             {
                 _lines.Add(Cells(Part.Header, [.. _columns.Select(c => new TableCell(c.Header))]));
                 if (_style.Head != LineKind.None && !cards) _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Head });
@@ -275,6 +299,7 @@ public sealed partial class Table
                 bool first = r == 0 || _rows[r - 1].Kind != RowKind.Data;
                 if (row.Kind == RowKind.Line)
                 {
+                    if (r == _rows.Count - 1) continue; // the footer or the frame has a line of its own
                     _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Inner });
                     continue;
                 }
@@ -407,7 +432,8 @@ public sealed partial class Table
                 switch (line.Part)
                 {
                     case Part.Title:
-                        TextLayout.Draw(buffer, x, y, [_table._title!.Row(_theme, _theme.HeadingStyle).Cut(Math.Max(1, buffer.Width - x))], 1);
+                        for (int k = 0; k < _above.Count; k++)
+                            TextLayout.Draw(buffer, x + Space(_table._titleAlignment, Math.Min(Width, buffer.Width - x) - _above[k].Columns()), y + k, [_above[k]], 1);
                         break;
                     case Part.Rule:
                         PaintRule(buffer, x, y, top, i);
@@ -493,10 +519,10 @@ public sealed partial class Table
                 buffer.WriteCell(x + right - 1, y, BoxLines.Joint(up, LineKind.None, down, line.Kind, _style.Round), Border(right - 1, y - top));
             }
 
-            if (line.First && !_style.Cards && _table._title is { } title && right > 6)
+            if (line.First && !_style.Cards && _title.Count > 0 && _above.Count == 0)
             {
-                Row text = title.Row(_theme, _theme.HeadingStyle).Cut(right - 6);
-                TextLayout.Draw(buffer, x + 2, y, [new Row().Put(" ", default).Put(text).Put(" ", default)], 1);
+                int start = 2 + Space(_table._titleAlignment, right - 6 - _title.Columns());
+                TextLayout.Draw(buffer, x + start, y, [new Row().Put(" ", default).Put(_title).Put(" ", default)], 1);
             }
         }
 
@@ -582,7 +608,7 @@ public sealed partial class Table
                 else
                 {
                     string text = cell.Text;
-                    int columns = cell.Natural(WidestColumn);
+                    int columns = cell.Natural(_widest);
                     if (columns > width) (text, columns) = (Crop(text, width), width);
                     int start = place switch { VerticalPlace.Middle => (line.Height - 1) / 2, VerticalPlace.Bottom => line.Height - 1, _ => 0 };
                     if (_style.Gradient && line.Part == Part.Header)
@@ -618,7 +644,7 @@ public sealed partial class Table
         {
             var rows = new List<Row>();
             if (_table._title is { } title) rows.AddRange(title.Layout(width, _theme.HeadingStyle));
-            int names = _table._header && width >= 12 ? Math.Min(width / 2, _columns.Max(c => c.Header.Measure(width).Width)) : 0;
+            int names = _table.HasHeader && width >= 12 ? Math.Min(width / 2, _columns.Max(c => c.Header.Measure(width).Width)) : 0;
             Row rule = RowKit.Of(RowKit.Repeat('─', width), _theme.BorderStyle);
 
             void Add(Part part, TableCell[] cells, Entry? entry)

@@ -150,6 +150,9 @@ internal static class Answers
         }
     }
 
+    /// <summary>True for a type that <see cref="TryReadKnown"/> can read.</summary>
+    public static bool CanRead<T>() => UI.Values.Find(typeof(T)) is { CanRead: true } || ValueText.Knows(typeof(T));
+
     /// <summary>All values of a type when they are known: of an enum, or of a type with <c>UI.Values.For&lt;T&gt;().OneOf(…)</c>.</summary>
     public static T[]? AllOf<T>()
     {

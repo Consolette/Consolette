@@ -20,6 +20,23 @@ public static class TableExamples
                 .Column("Name", s => s.Name)
                 .Column("CPU", s => s.Cpu, c => c.Right().Format("0.0").ToneWhen(s => s.Cpu > 90, Tone.Error))
                 .Column("Status", s => s.Online, c => c.Show(s => s.Online ? "online" : "offline").ToneWhen(s => !s.Online, Tone.Muted))),
+        Example.Of("Table", "Sizes, times and money", "Bytes, Duration, Short and Money write a number for reading. The totals too.",
+            () => Table.From(new[]
+                {
+                    (Name: "photos.tar", Size: 5_234_567_890L, Took: TimeSpan.FromMinutes(92), Price: 12.25m),
+                    (Name: "notes.zip", Size: 48_200L, Took: TimeSpan.FromMilliseconds(340), Price: 0.4m),
+                })
+                .Column("Backup", b => b.Name)
+                .Column("Size", b => b.Size, c => c.Bytes())
+                .Column("Took", b => b.Took, c => c.Duration())
+                .Column("Price", b => b.Price, c => c.Money("€"))
+                .Totals()),
+        Example.Of("Table", "Any list", "Texts, numbers, pairs and dictionaries are fine too.",
+            () => new Columns(
+                Table.From(["London", "Leeds"]),
+                Table.From([("api-1", 41.5), ("db-1", 0.042)]),
+                Table.From([new Dictionary<string, object> { ["Name"] = "Ann", ["Age"] = 31 }]))
+                .Gap(6)),
         Example.Of("Table", "Sorted, first three", "Filter, sort and limit without touching your list.",
             () => Table.From(servers)
                 .Title("Busiest servers")

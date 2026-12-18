@@ -133,7 +133,10 @@ public sealed class Pane : UiBlock<Pane>
     {
         if (!_border)
         {
-            List<Row> bare = height > 0 ? _content.Fill(width, height) : _content.RowsFor(width);
+            // Without a frame the title is a heading above the content.
+            List<Row> head = TitleText.Length > 0 && height != 1 ? TextLayout.Wrap(TitleRow(theme, _titleStyle ?? theme.HeadingStyle), width) : [];
+            List<Row> bare = height > 0 ? _content.Fill(width, Math.Max(1, height - head.Count)) : _content.RowsFor(width);
+            if (head.Count > 0) bare = [.. _titleAlignment is { } side ? Areas.Across(head, width, side) : head, .. bare];
             if (height > 0 && bare.Count > height) bare.RemoveRange(height, bare.Count - height);
             return bare;
         }

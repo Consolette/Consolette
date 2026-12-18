@@ -11,6 +11,12 @@ public sealed class Stack : UiBlock<Stack>
     /// <summary>Components below each other.</summary>
     public Stack(params UiComponent[] items) => _items.AddRange(items);
 
+    /// <summary>The components of a list below each other.</summary>
+    public Stack(IEnumerable<UiComponent> items) => _items.AddRange(items);
+
+    /// <summary>The texts of a list below each other.</summary>
+    public Stack(IEnumerable<string> texts) => _items.AddRange(texts.Select(text => (UiComponent)text));
+
     /// <summary>Adds a component below the others.</summary>
     public Stack Add(UiComponent item)
     {

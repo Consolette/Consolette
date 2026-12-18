@@ -1,10 +1,14 @@
 namespace Consolette;
 
 /// <summary>The look of a <see cref="Spinner"/>.</summary>
-public sealed record SpinnerStyle
+public sealed partial record SpinnerStyle
 {
     /// <summary>The pictures that follow each other.</summary>
-    public string[] Frames { get; init; } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    public string[] Frames
+    {
+        get;
+        init => field = value is { Length: > 0 } ? value : throw new ArgumentException("A spinner needs at least one picture.", nameof(value));
+    } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
     /// <summary>How long every picture stays, in milliseconds.</summary>
     public int Interval { get; init; } = 80;
@@ -21,17 +25,17 @@ public sealed record SpinnerStyle
     /// <summary>Only ASCII characters.</summary>
     public bool Ascii { get; init; }
 
-    /// <summary>The number of the picture after this time. An interval of zero or an empty list never stops the program.</summary>
+    /// <summary>The number of the picture after this time. An interval of zero never stops the program.</summary>
     internal static int FrameAt(TimeSpan time, int interval, int frames) =>
-        (int)((long)time.TotalMilliseconds / Math.Max(20, interval) % Math.Max(1, frames));
+        (int)((long)time.TotalMilliseconds / Math.Max(20, interval) % frames);
 
     /// <summary>The picture after this time, always as wide as the widest one, so that the text beside it never moves.</summary>
     internal Row Row(TimeSpan time, UiTheme theme, UiStyle? style = null)
     {
         // In ASCII most pictures would become the same sign, and nothing would move.
         if (theme.Glyphs == ThemeGlyphs.Ascii && !Ascii) return (SpinnerStyles.Line with { Tone = Tone }).Row(time, theme, style);
-        string frame = Frames.Length == 0 ? string.Empty : Frames[FrameAt(time, Interval, Frames.Length)];
-        int room = Frames.Select(CharacterWidth.Width).DefaultIfEmpty(0).Max();
+        string frame = Frames[FrameAt(time, Interval, Frames.Length)];
+        int room = Frames.Max(CharacterWidth.Width);
         Row row = Gradient && style is null
             ? RowKit.Paint(frame, theme.Gradient, default, 0, room)
             : RowKit.Of(frame, style ?? (Tone == Tone.Default ? theme.TextStyle : Tone.Style(theme).WithBold(false)));

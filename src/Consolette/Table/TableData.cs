@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Consolette.Rendering;
@@ -86,7 +85,10 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         return this;
     }
 
-    /// <summary>Adds a last row with the sum of every number column. Take out a column like an ID with <c>c => c.NoTotal()</c>.</summary>
+    /// <summary>
+    /// Adds a last row with the sum of every column of numbers or durations. Columns with a name like "Id" have none; take out
+    /// others with <c>c => c.NoTotal()</c>.
+    /// </summary>
     public DataTable<T> Totals(bool show = true)
     {
         _totals = show;
@@ -106,6 +108,9 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <summary>Sets the title.</summary>
     public DataTable<T> Title(StyledLine title) => Set(t => t.Title(title));
 
+    /// <summary>Puts the title on the left, in the middle or on the right.</summary>
+    public DataTable<T> TitleAt(TextAlignment alignment) => Set(t => t.TitleAt(alignment));
+
     /// <summary>Sets a note under the table.</summary>
     public DataTable<T> Caption(StyledLine caption) => Set(t => t.Caption(caption));
 
@@ -121,6 +126,9 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <summary>Shows or hides the header.</summary>
     public DataTable<T> ShowHeader(bool show) => Set(t => t.ShowHeader(show));
 
+    /// <summary>Stays a table in the narrowest window. Without it a very narrow table turns into a list.</summary>
+    public DataTable<T> KeepColumns(bool keep = true) => Set(t => t.KeepColumns(keep));
+
     private DataTable<T> Set(Action<Table> setting)
     {
         _settings.Add(setting);
@@ -130,11 +138,12 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <summary>Makes the table from the data as it is now.</summary>
     public Table Build()
     {
-        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : DefaultColumns();
+        List<T> items = [.. _items().Where(item => _filter is null || _filter(item))];
+        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
         var table = new Table();
         foreach (TableColumn<T> column in columns) table.AddColumn(column.Spec);
+        if (_columns.Count == 0 && columns.TrueForAll(column => column.Spec.Header.PlainText.Length == 0)) table.ShowHeader(false);
 
-        List<T> items = [.. _items().Where(item => _filter is null || _filter(item))];
         if (_sort is not null) items = [.. _sort(items)];
         List<T> all = items;
         if (_group is not null) items = [.. items.GroupBy(_group).SelectMany(group => group)]; // the limit counts what stands on the screen
@@ -189,7 +198,9 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
             object[] values = [.. items.Select(columns[c].Value).OfType<object>()];
             sums[c] = string.Empty;
             if (!columns[c].HasTotal || values.Length == 0 || !values.All(value => new TableCell(value).IsNumber)) continue;
-            object sum = values.Any(value => value is double or float)
+            object sum = Array.TrueForAll(values, value => value is TimeSpan) ? new TimeSpan(values.Sum(value => ((TimeSpan)value).Ticks))
+                : values.Any(value => value is TimeSpan) ? string.Empty
+                : values.Any(value => value is double or float)
                 ? values.Sum(value => Convert.ToDouble(value, CultureInfo.InvariantCulture))
                 : values.Sum(value => Convert.ToDecimal(value, CultureInfo.InvariantCulture));
             sums[c] = new TableCell(sum, columns[c].Spec.Format);
@@ -197,17 +208,6 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
         if (sums.Length > 0 && sums[0] is string) sums[0] = "Total";
         return sums;
-    }
-
-    internal static List<TableColumn<T>> DefaultColumns()
-    {
-        // A text or a number has no properties that somebody wants to see: it is the cell itself.
-        if (typeof(T) == typeof(string) || typeof(T).IsPrimitive || typeof(T).IsEnum || (typeof(T).Namespace == "System" && typeof(IFormattable).IsAssignableFrom(typeof(T))))
-            return [new TableColumn<T>("Value", item => item)];
-        var columns = new List<TableColumn<T>>();
-        foreach (PropertyInfo property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            if (property.GetIndexParameters().Length == 0) columns.Add(new TableColumn<T>(property.Name, item => property.GetValue(item)));
-        return columns;
     }
 
     /// <summary>Measures the size the table wants at the given maximum width.</summary>
@@ -301,7 +301,16 @@ public sealed partial class Table
             CommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
         });
-        while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
+        try
+        {
+            while (reader.Read()) items.Add(JsonElement.ParseValue(ref reader));
+        }
+        catch (JsonException problem)
+        {
+            // JsonView shows broken JSON with a mark at the place.
+            throw new FormatException($"This is not JSON: line {problem.LineNumber + 1}, column {problem.BytePositionInLine + 1}. UI.Json(text) shows the place.", problem);
+        }
+
         if (items is [{ ValueKind: JsonValueKind.Array } list]) items = [.. list.EnumerateArray()];
         else if (items is [{ ValueKind: JsonValueKind.Object } one])
         {

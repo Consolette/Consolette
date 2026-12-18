@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -9,28 +10,48 @@ public sealed partial class Callout : UiBlock<Callout>
     private readonly List<UiComponent> _content = [];
     private CalloutStyle _style = CalloutStyles.Bar;
 
-    private Callout(Tone tone, string glyph, string title, string text)
+    private Callout(Tone tone, string glyph, string title, StyledLine text)
     {
         _tone = tone;
         _glyph = glyph;
         Title(title);
-        if (!string.IsNullOrEmpty(text)) Add(text);
+        if (text.PlainText.Length > 0) Add(text);
     }
 
     /// <summary>Something the reader should know.</summary>
     public static Callout Info(string text = "") => new(Tone.Accent, "i", "Info", text);
 
+    /// <summary>Something the reader should know. The text has tags like in <see cref="UI.Say(MarkupText)"/>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static Callout Info(MarkupText text) => new(Tone.Accent, "i", "Info", UI.Markup(text));
+
     /// <summary>Something that makes the work easier.</summary>
     public static Callout Tip(string text = "") => new(Tone.Default, "★", "Tip", text);
+
+    /// <summary>Something that makes the work easier. The text has tags like in <see cref="UI.Say(MarkupText)"/>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static Callout Tip(MarkupText text) => new(Tone.Default, "★", "Tip", UI.Markup(text));
 
     /// <summary>Something that worked.</summary>
     public static Callout Success(string text = "") => new(Tone.Success, "✓", "Done", text);
 
+    /// <summary>Something that worked. The text has tags like in <see cref="UI.Say(MarkupText)"/>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static Callout Success(MarkupText text) => new(Tone.Success, "✓", "Done", UI.Markup(text));
+
     /// <summary>Something that can become a problem.</summary>
     public static Callout Warning(string text = "") => new(Tone.Warning, "!", "Warning", text);
 
+    /// <summary>Something that can become a problem. The text has tags like in <see cref="UI.Say(MarkupText)"/>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static Callout Warning(MarkupText text) => new(Tone.Warning, "!", "Warning", UI.Markup(text));
+
     /// <summary>Something that went wrong.</summary>
     public static Callout Error(string text = "") => new(Tone.Error, "✗", "Error", text);
+
+    /// <summary>Something that went wrong. The text has tags like in <see cref="UI.Say(MarkupText)"/>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static Callout Error(MarkupText text) => new(Tone.Error, "✗", "Error", UI.Markup(text));
 
     /// <summary>Adds a paragraph.</summary>
     public Callout Add(string text) => Add(UI.Line(text));
@@ -57,7 +78,7 @@ public sealed partial class Callout : UiBlock<Callout>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         var color = _tone.Style(theme);
-        var head = RowKit.Of(_glyph + " " + TitleText, color.WithBold());
+        Row head = RowKit.Of(_glyph + " ", color.WithBold()).Put(TitleRow(theme, color.WithBold()));
 
         if (_style.Frame is { } frame)
         {

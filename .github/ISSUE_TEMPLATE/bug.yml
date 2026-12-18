@@ -1,0 +1,24 @@
+name: Something is wrong
+description: It looks wrong, it crashes, or it does something else than it says
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: The smallest program that shows it
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happens, and what you expected
+      description: A picture of the window helps when something looks wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: terminal
+    attributes:
+      label: Your terminal
+      description: The output of UI.Terminal.Print(), and the system you use.
+      render: text

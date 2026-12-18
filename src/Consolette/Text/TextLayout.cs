@@ -65,7 +65,10 @@ internal static class TextLayout
             }
             else
             {
-                foreach (TextSegment segment in word) PutBroken(segment);
+                // A web address in several rows can still be opened: every piece has the whole address.
+                string? address = AddressIn(word);
+                foreach (TextSegment segment in word)
+                    PutBroken(address is null || segment.Style.LinkId != 0 ? segment : segment with { Style = segment.Style.Link(address) });
             }
 
             word.Clear();
@@ -139,6 +142,14 @@ internal static class TextLayout
         PutSpaces();
         rows.Add(row);
         return rows;
+    }
+
+    /// <summary>The web address in a word, without the signs of the sentence around it, or null.</summary>
+    private static string? AddressIn(List<TextSegment> word)
+    {
+        string text = word.Count == 1 ? word[0].Text : string.Concat(word.Select(segment => segment.Text));
+        int start = text.IndexOf("http", StringComparison.OrdinalIgnoreCase);
+        return start >= 0 && LinkAddress.IsWeb(text.AsSpan(start)) ? text[start..].TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\'') : null;
     }
 
     /// <summary>The columns of a row.</summary>

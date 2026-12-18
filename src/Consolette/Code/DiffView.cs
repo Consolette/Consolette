@@ -12,7 +12,7 @@ public sealed class DiffView : UiBlock<DiffView>
     private readonly bool _whole; // all lines are known, not only the ones around the changes
     private readonly bool _lineEndsOnly;
     private DiffStyle _style { get => UI.Plain ? DiffStyles.Unified : field; set; } = DiffStyles.Unified;
-    private CodeLanguage.Kind _language;
+    private CodeLanguage.Kind _language = CodeLanguage.Kind.Plain;
     private int _context = 3;
     private bool _cut;
 

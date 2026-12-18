@@ -1,0 +1,16 @@
+name: An idea
+description: Something that is missing or could be easier
+labels: [idea]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do in your program?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: How would you like to write it?
+      description: Code that does not work yet is fine.
+      render: csharp

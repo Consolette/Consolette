@@ -32,20 +32,17 @@ internal sealed partial class Highlighter
         if (text[^1] == '\n') text = text[..^1];
         var reader = new Highlighter(text, paint);
         int end = text.Length;
-        switch (language)
+        switch (language.Reader)
         {
-            case CodeLanguage.Kind.CSharp: reader.Code(0, end, Grammar.CSharp); break;
-            case CodeLanguage.Kind.JavaScript: reader.Code(0, end, Grammar.JavaScript); break;
-            case CodeLanguage.Kind.Python: reader.Code(0, end, Grammar.Python); break;
-            case CodeLanguage.Kind.Go: reader.Code(0, end, Grammar.Go); break;
-            case CodeLanguage.Kind.Rust: reader.Code(0, end, Grammar.Rust); break;
-            case CodeLanguage.Kind.Sql: reader.Code(0, end, Grammar.Sql); break;
-            case CodeLanguage.Kind.Shell: reader.Shell(0, end, Grammar.Shell); break;
-            case CodeLanguage.Kind.PowerShell: reader.Shell(0, end, Grammar.PowerShell); break;
-            case CodeLanguage.Kind.Json: reader.Json(); break;
-            case CodeLanguage.Kind.Xml: reader.Xml(); break;
-            case CodeLanguage.Kind.Yaml: reader.Yaml(); break;
-            case CodeLanguage.Kind.Diff: reader.Diff(); break;
+            case CodeLanguage.Reader.Code: reader.Code(0, end, language.Words); break;
+            case CodeLanguage.Reader.Shell: reader.Shell(0, end, language.Words); break;
+            case CodeLanguage.Reader.Json: reader.Json(); break;
+            case CodeLanguage.Reader.Xml: reader.Xml(); break;
+            case CodeLanguage.Reader.Yaml: reader.Yaml(); break;
+            case CodeLanguage.Reader.Diff: reader.Diff(); break;
+            case CodeLanguage.Reader.Css: reader.Css(0, end); break;
+            case CodeLanguage.Reader.Settings: reader.Settings(); break;
+            case CodeLanguage.Reader.Docker: reader.Docker(language.Words); break;
             default: reader.Put(0, end, CodePart.Text); break;
         }
 
@@ -248,12 +245,14 @@ internal sealed partial class Highlighter
     {
         Traits has = grammar.Has;
         char c = _text[i];
-        if (At(i, grammar.LineComment)) return Write(i, LineEnd(i, end), CodePart.Comment);
-        if (At(i, grammar.BlockStart))
+        if (At(i, grammar.BlockStart)) // it can begin like the other one: "--" and "--[["
         {
             int close = Find(grammar.BlockEnd, i + grammar.BlockStart.Length, end);
             return Write(i, Math.Min(end, close + grammar.BlockEnd.Length), CodePart.Comment);
         }
+
+        if (At(i, grammar.LineComment) || (At(i, grammar.OtherComment) && !At(i, "#["))) return Write(i, LineEnd(i, end), CodePart.Comment);
+        if (c == grammar.VariableSign && i + 1 < end && StartsName(_text[i + 1])) return Write(i, NameEnd(i + 1, end), CodePart.Property);
 
         switch (c)
         {
@@ -276,6 +275,8 @@ internal sealed partial class Highlighter
                 return Write(i, to, CodePart.Meta);
             }
 
+            case ':' when (has & Traits.Symbols) != 0 && before != ':' && i + 1 < end && StartsName(_text[i + 1]):
+                return Write(i, NameEnd(i + 1, end), CodePart.Literal);
             case '#' when (has & Traits.Directives) != 0 && After(LineStart(i), end) == '#':
                 return Write(i, LineEnd(i, end), CodePart.Meta);
             case '#' when (has & Traits.Rust) != 0 && i + 1 < end && _text[i + 1] is '[' or '!':

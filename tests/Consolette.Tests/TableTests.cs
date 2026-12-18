@@ -41,13 +41,14 @@ public sealed class TableTests
     }
 
     [Fact]
-    public void Table_with_no_columns_renders_nothing()
+    public void Table_with_no_columns_shows_its_rows_without_a_header()
     {
         var table = new Table();
         table.Row("a", "b");
         var buffer = ScreenBuffer.Create(40, 10);
         int rows = table.Render(buffer);
-        Assert.Equal(0, rows);
+        Assert.Equal(1, rows);
+        Assert.StartsWith("a  b", Row(buffer, 0));
     }
 
     [Fact]

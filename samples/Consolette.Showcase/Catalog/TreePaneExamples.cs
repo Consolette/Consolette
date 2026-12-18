@@ -29,6 +29,12 @@ public static class TreeExamples
                 .Leaf(new ProgressBar("Memory", 62))
                 .Add("Services", services => services.Add(new Table("Name", "Load").Row("web", 41.5).Row("jobs", 12.0)))
                 .Style(TreeStyles.Rainbow)),
+        Example.Of("Tree", "Long names", "A long name goes on below its first letter. Cut keeps it in one row.",
+            () => new Tree("Release 2.0")
+                .Add("Changes", changes => changes.Leaf(
+                    "The backup copies only the files that have changed since the last run",
+                    "Smaller fixes"))
+                .Leaf("Thanks")),
         Example.Of("Tree", "From paths", "Paths become folders, for example the files of a project.",
             () => Tree.FromPaths(["src/app.cs", "src/text/words.cs", "docs/index.md", "README.md"])),
         .. Presets.Examples<TreeStyle>("Tree", typeof(TreeStyles), style => Tree.From(project, f => f.Name, f => f.Children).Style(style)),
@@ -118,10 +124,10 @@ public static class LayoutExamples
                 Tree.From(project, f => f.Name, f => f.Children),
                 BarChart.From(servers, s => s.Name, s => s.Cpu))
                 .Style(ColumnsStyles.Divided)),
-        Example.Of("Layout", "In the middle", "Centered and ToTheRight move any component.",
+        Example.Of("Layout", "In the middle", "Center and ToTheRight move any component.",
             () => new Stack(
-                new Badge("version", "2.0").Centered(),
-                UI.Line("Everything is ready").Centered(),
+                new Badge("version", "2.0").Center(),
+                UI.Line("Everything is ready").Center(),
                 UI.Line().Muted("10:41").ToTheRight())),
         Example.Of("Layout", "Everything in everything", "Components in components in components, written in one go.",
             () => new Pane(

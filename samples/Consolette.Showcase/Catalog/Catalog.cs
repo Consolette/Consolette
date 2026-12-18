@@ -100,6 +100,7 @@ public static class Catalog
         // More
         new(More, "App", "Programs with commands, options, help and Tab completion.", AppExamples.All),
         new(More, "Themes", $"{ThemeNames.All.Count} sets of colors, for dark and for light terminals.", ThemeExamples.All),
+        new(More, "Your own", "Components, questions, looks, themes and methods that you add in your program.", OwnExamples.All),
         new(More, "Terminal", "What the library finds out about the terminal by itself, and what you can do with it.", TerminalExamples.All),
         new(More, "Export", "Save the output as a picture or a page, and test your program.", ExportExamples.All),
         new(More, "Recipes", "Short answers to the question: how do I do that?", RecipeExamples.All),

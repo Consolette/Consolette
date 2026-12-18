@@ -131,7 +131,7 @@ internal static class PromptLook
         bool framed = !bare && look.Frame is not null && width >= (parts.Body is null ? 12 : 20);
         bool side = !bare && look.Side is not null && width >= 8;
         int room = Math.Max(1, width - (framed ? 4 : side ? 2 : 0));
-        int indent = bare || framed || side || width < 8 || !Beside(look) || look.Mark.Length == 0 ? 0 : CharacterWidth.Width(look.Mark) + 1;
+        int indent = bare || framed || side ? 0 : IndentOf(look, width);
 
         // 1. The question and the field.
         var top = new List<Row>();
@@ -199,6 +199,9 @@ internal static class PromptLook
         Row row = mark.Length == 0 ? [] : RowKit.Of(mark + " ", color);
         return question.Count == 0 ? row.Put(answer) : row.Put(question.OnStyle(theme.TextStyle)).Put(look.Gap, theme.MutedStyle).Put(answer);
     }
+
+    /// <summary>The columns of the sign before the question. What stands below begins behind them.</summary>
+    public static int IndentOf(PromptStyle look, int width) => width < 8 || !Beside(look) || look.Mark.Length == 0 ? 0 : CharacterWidth.Width(look.Mark) + 1;
 
     private static bool Beside(PromptStyle look) =>
         look.Frame is null && look.Side is null && look.Line is null && look.Pointer is null && !look.Filled;

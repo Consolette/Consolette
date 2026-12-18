@@ -16,6 +16,10 @@ public sealed partial class BarChart : ValueChart<BarChart>
     public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) =>
         Fill(new BarChart(), items, label, value);
 
+    /// <summary>One bar for every entry: <c>BarChart.From(countries).Sorted()</c> for a dictionary of names and numbers.</summary>
+    public static BarChart From<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>> entries) where TValue : System.Numerics.INumber<TValue> =>
+        From(entries, entry => RowKit.Text(entry.Key), entry => double.CreateChecked(entry.Value));
+
     /// <summary>Applies a look from <see cref="BarChartStyles"/>.</summary>
     public BarChart Style(BarChartStyle style)
     {
@@ -50,11 +54,11 @@ public sealed partial class BarChart : ValueChart<BarChart>
     {
         (double low, double high) = Range(items);
         double range = high - low;
-        if (items.Count == 0 || range <= 0) return [];
+        if (items.Count == 0) return [];
 
         double total = _percent ? items.Sum(i => Math.Max(0, i.Value)) : 0;
         string[] numbers = [.. items.Select(i => !_style.ShowValues ? string.Empty
-            : total > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Number(i.Value)} ({Math.Max(0, i.Value) / total * 100:0}%)") : Number(i.Value))];
+            : total > 0 ? $"{Number(i.Value)} ({ValueFormat.Percent(i.Value, total, 0)})" : Number(i.Value))];
         int number = numbers.Max(CharacterWidth.Width);
         int label = Math.Min(items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
         if (width - label - 2 - number < 6) number = 0; // in a very narrow window the bar says more than the number

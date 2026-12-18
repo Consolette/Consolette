@@ -134,8 +134,9 @@ public abstract class UiOutput
         // Text goes through the writers of the console, so a program that replaced them with SetOut gets it too.
         internal override void WriteText(string text)
         {
-            if (error) System.Console.Error.Write(text);
-            else System.Console.Out.Write(text);
+            ConsoleCharset.Prepare(error);
+            TextWriter writer = error ? System.Console.Error : System.Console.Out;
+            writer.Write(ConsoleCharset.Fit(text, writer.Encoding));
         }
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
@@ -146,9 +147,12 @@ public abstract class UiOutput
 
         internal override void WriteRaw(ReadOnlySpan<byte> bytes)
         {
+            ConsoleCharset.Prepare(error);
             (error ? System.Console.Error : System.Console.Out).Flush(); // what the program wrote before comes first
             _stream ??= error ? System.Console.OpenStandardError() : System.Console.OpenStandardOutput();
-            _stream.Write(bytes);
+            Encoding encoding = System.Console.OutputEncoding;
+            if (ConsoleCharset.HasSigns(encoding)) _stream.Write(bytes);
+            else _stream.Write(encoding.GetBytes(AsciiGlyphs.Map(Encoding.UTF8.GetString(bytes))));
             _stream.Flush();
         }
     }

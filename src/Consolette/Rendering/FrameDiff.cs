@@ -175,7 +175,7 @@ public sealed class FrameDiff
                 if (next.Style.LinkId != openLink && mode != ColorMode.None)
                 {
                     openLink = next.Style.LinkId;
-                    WriteUtf8($"\x1b]8;;{next.Style.LinkAddress}\x1b\\");
+                    WriteUtf8(StyleLinks.CodeOf(openLink));
                 }
 
                 StyleSequence seq = StyleSequence.For(next.Style, mode);

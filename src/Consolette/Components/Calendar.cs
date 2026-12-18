@@ -30,7 +30,18 @@ public sealed partial class Calendar : UiBlock<Calendar>
     private string[] _monthNames = EnglishMonths, _dayNames = EnglishDays;
 
     /// <summary>A month of a year. January is 1.</summary>
-    public Calendar(int year, int month) => _first = new DateOnly(year, month, 1);
+    public Calendar(int year, int month)
+    {
+        if (year is < 1 or > 9999) throw new ArgumentOutOfRangeException(nameof(year), year, "A year is a number from 1 to 9999.");
+        if (month is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(month), month, "A month is a number from 1 to 12.");
+        _first = new DateOnly(year, month, 1);
+        if (!UI.Culture.Equals(CultureInfo.InvariantCulture)) Culture(UI.Culture);
+    }
+
+    /// <summary>This month. Today stands out.</summary>
+    public Calendar() : this(DateOnly.FromDateTime(UI.Output.Clock.GetLocalNow().DateTime))
+    {
+    }
 
     /// <summary>The month of this day. The day stands out as today.</summary>
     public Calendar(DateOnly today) : this(today.Year, today.Month) => _today = today;
@@ -88,7 +99,7 @@ public sealed partial class Calendar : UiBlock<Calendar>
     /// <summary>Marks all days from one to another in the first month.</summary>
     public Calendar Range(int from, int to, Tone tone = Tone.Accent, string text = "") => Range(DayOf(from), DayOf(to), tone, text);
 
-    /// <summary>Sets the day that stands out as today. The calendar never reads the clock.</summary>
+    /// <summary>Sets the day that stands out as today. Only <c>new Calendar()</c> reads the clock.</summary>
     public Calendar Today(DateOnly day)
     {
         _today = day;
@@ -120,7 +131,7 @@ public sealed partial class Calendar : UiBlock<Calendar>
     }
 
     /// <summary>
-    /// Takes the names and the first day of the week from a language. A program with InvariantGlobalization knows only
+    /// Takes the names and the first day of the week from a language, instead of from <see cref="UI.Culture"/>. A program with InvariantGlobalization knows only
     /// English, there <see cref="Names"/> helps.
     /// </summary>
     public Calendar Culture(CultureInfo culture)

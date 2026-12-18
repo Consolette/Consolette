@@ -64,7 +64,7 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Returns a copy with text and background color swapped.</summary>
     public UiStyle Reverse() => SetFlag(StyleFlags.Reverse, true);
 
-    /// <summary>Returns a copy that opens this address on a click, in terminals that support links.</summary>
+    /// <summary>Returns a copy that opens this address or this file on a click, in terminals that support links.</summary>
     public UiStyle Link(string? address) => new(_foreground, _background, _flags, StyleLinks.IdOf(address));
 
     /// <summary>The address that a click opens, or null.</summary>
@@ -187,11 +187,11 @@ internal static class StyleLinks
     public static ushort IdOf(string? address)
     {
         if (string.IsNullOrEmpty(address)) return 0;
-        // Control characters would end the escape sequence early.
-        if (address.Any(char.IsControl)) address = string.Concat(address.Where(c => !char.IsControl(c)));
         lock (Gate)
         {
             if (Ids.TryGetValue(address, out ushort id)) return id;
+            if (LinkAddress.Of(address) is not { } clean) return 0;
+            if (clean != address) return Ids[address] = IdOf(clean);
             if (_addresses.Length > ushort.MaxValue) return 0; // 65,535 different links: the text stays, without a link
             id = (ushort)_addresses.Length;
             _addresses = [.. _addresses, address];
@@ -201,4 +201,17 @@ internal static class StyleLinks
     }
 
     public static string? AddressOf(ushort id) => id == 0 ? null : _addresses[id];
+
+    /// <summary>
+    /// The code that begins this link, or ends the last one. The same address always has the same id, so a terminal knows that
+    /// the rows of a wrapped link belong together.
+    /// </summary>
+    public static string CodeOf(ushort id)
+    {
+        if (id == 0) return "\x1b]8;;\x1b\\";
+        string address = _addresses[id];
+        uint hash = 2166136261;
+        foreach (char c in address) hash = (hash ^ c) * 16777619;
+        return $"\x1b]8;id={hash:x8};{address}\x1b\\";
+    }
 }

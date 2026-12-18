@@ -69,7 +69,7 @@ public class ShowcaseCoverageTests
 
         // Every component of the catalog has a page (the recipes have one page each).
         foreach (string component in Catalog.Catalog.Components.Where(c => c is not ("Themes" or "Recipes")))
-            Assert.Contains(component.ToLowerInvariant(), pageNames);
+            Assert.Contains(component.ToLowerInvariant().Replace(' ', '-'), pageNames);
     }
 
     [Fact]

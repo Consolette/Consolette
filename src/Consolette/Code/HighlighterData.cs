@@ -87,10 +87,13 @@ internal sealed partial class Highlighter
         Put(i, i + 1, CodePart.Sign);
         i++;
 
-        // The code inside of <script> has the colors of its language.
-        if (_text[start + 1] == '/' || _text[i - 2] == '/' || !tag.Equals("script", StringComparison.OrdinalIgnoreCase)) return i;
-        int last = _text.IndexOf("</script", i, StringComparison.OrdinalIgnoreCase);
-        return Code(i, last < 0 ? end : last, Grammar.JavaScript);
+        // The code inside of <script> and <style> has the colors of its language.
+        if (_text[start + 1] == '/' || _text[i - 2] == '/') return i;
+        bool script = tag.Equals("script", StringComparison.OrdinalIgnoreCase);
+        if (!script && !tag.Equals("style", StringComparison.OrdinalIgnoreCase)) return i;
+        int last = _text.IndexOf(script ? "</script" : "</style", i, StringComparison.OrdinalIgnoreCase);
+        if (last < 0) last = end;
+        return script ? Code(i, last, Grammar.JavaScript) : Css(i, last);
     }
 
     private int TagNameEnd(int i, int end)
@@ -236,7 +239,7 @@ internal sealed partial class Highlighter
             if (c == '\n')
             {
                 i = Write(i, i + 1, CodePart.Text);
-                command = true;
+                command |= before != '\\'; // behind a "\" the same command goes on
             }
             else if (c == ' ') i = Write(i, i + 1, CodePart.Text);
             else if (depth > 0 && c == ')' && open-- == 0) return i;
@@ -294,7 +297,7 @@ internal sealed partial class Highlighter
             {
                 if (depth > 0 && c == '(') open++;
                 i = Write(i, i + 1, CodePart.Sign);
-                command = c is '|' or '&' or ';' or '(' or '{' or '`' or '!' || (power && c is '=' or '}') || (!power && c == '}');
+                if (c != '\\') command = c is '|' or '&' or ';' or '(' or '{' or '`' or '!' || (power && c is '=' or '}') || (!power && c == '}');
             }
         }
 

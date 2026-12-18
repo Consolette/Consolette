@@ -10,7 +10,8 @@ usage: python3 tests/terminal/input_check.py [--show]
   4. Esc, Ctrl+C and an answer leave a clean terminal: one line, a visible cursor, the same settings as before;
   5. pasted text, accents, emoji, arrows, Home, End and Ctrl keys arrive correctly from both ways of reading keys;
   6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines;
-  7. a calendar, a slider, a switch, stars and colors work with keys, in a low window, without colors and from a pipe.
+  7. a calendar, a slider, a switch, stars and colors work with keys, in a low window, without colors and from a pipe;
+  8. a question that a program made itself, with a drawing of several rows, leaves one line too.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
@@ -54,12 +55,35 @@ switch (args[0])
     case "slow":
         Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(500); return x == "ann" ? "This name is taken" : null; }).Ask());
         break;
+    case "own": Console.WriteLine("got " + new Dice().Ask()); break;
     case "catch":
         try { UI.Ask("Name"); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
         break;
 }
 
 static DatePicker Day() => new DatePicker("Day").Today(new(2027, 1, 11)).Disable(DayOfWeek.Sunday).Start(new(2027, 1, 15));
+
+class Dice() : CustomPrompt<int>("Your number")
+{
+    int _at = 1;
+    protected override bool Key(ConsoleKeyInfo key)
+    {
+        if (key.Key != ConsoleKey.RightArrow) return false;
+        _at = _at % 6 + 1;
+        return true;
+    }
+    protected override UiComponent Draw() => new Row(_at);
+    protected override string? Check(out int number) => (number = _at) == 2 ? "Not 2, please" : null;
+}
+
+class Row(int at) : UiDrawing
+{
+    protected override void Draw(Pen pen)
+    {
+        for (int i = 1; i <= 6; i++) pen.Box(i * 5 - 5, 0, 6, 3).Text(i * 5 - 3, 1, $"{i}");
+        pen.Box(at * 5 - 5, 0, 6, 3, Tone.Accent, PaneStyles.Heavy);
+    }
+}
 '''
 
 
@@ -354,6 +378,16 @@ def cases(app):
         t.keys(" ", DOWN, " ", ENTER)
         t.end()
         return t.problems((t.lines() == ["✓ Settings  Sounds on", "got False True False"], "wrong switches or old lines"),)
+
+    def own_question():
+        t = Tool(app, "own", stdout=False, need="number")
+        first = t.lines()
+        t.keys("x", RIGHT, ENTER)
+        refused = t.lines()
+        t.keys(RIGHT, ENTER)
+        t.end()
+        return t.problems((any("┏━━━━┱" in r for r in first), f"no drawing: {first}"), (any("Not 2, please" in r for r in refused) and any("┲━━━━┱" in r for r in refused), f"a wrong answer is taken: {refused}"),
+                          (t.out == "got 3\n", "the pipe has more than the answer"), (t.lines() == ["✓ Your number  3"], "old lines are left"))
 
     def simple_terminal():
         t = Tool(app, "ask", env={"TERM": "dumb", "COLORTERM": ""})

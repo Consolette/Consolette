@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -54,9 +55,10 @@ public static partial class UI
     /// <summary>
     /// Writes a line with tags: <c>UI.Say($"&lt;success&gt;{count}&lt;/&gt; files copied")</c>. Tags are colors, tones
     /// (accent, success, warning, error, info, muted), b, i, u, s, dim, gradient and link=address; <c>&lt;/&gt;</c> ends the last one.
-    /// The values in it are never read as tags, so a file name with "&lt;" is safe. Only a text with nothing but <c>const</c>
-    /// values is read as a whole. Numbers get at most two decimals, <c>{x:0.000}</c> shows more.
+    /// The values in it are never read as tags, so a file name with "&lt;" is safe.
+    /// Numbers are short (1,234.5 and 0.0042), <c>{x:0.000}</c> or <c>{size:bytes}</c> says how; see <see cref="Text"/>.
     /// </summary>
+    [OverloadResolutionPriority(1)]
     public static void Say(MarkupText text) => Print(Markup(text));
 
     /// <summary>
@@ -66,6 +68,7 @@ public static partial class UI
     public static void Say(string text) => Print(Markup(text));
 
     /// <summary>A text with tags, for every place that takes a text or a component.</summary>
+    [OverloadResolutionPriority(1)]
     public static StyledLine Markup(MarkupText text) => new StyledLine(string.Empty).Markup(text);
 
     /// <summary>A text with tags, for every place that takes a text or a component.</summary>
@@ -96,7 +99,7 @@ public static partial class UI
     public static void Muted(string text) => Write(text, Theme.MutedStyle);
 
     /// <summary>Writes a line over the whole width, with or without a title.</summary>
-    public static void Rule(string title = "") => new Rule(title).Print();
+    public static void Rule(string title = "", RuleStyle? style = null) => new Rule(title).Style(style ?? RuleStyles.Line).Print();
 
     // ------------------------------------------------------------------ components
 
@@ -111,8 +114,25 @@ public static partial class UI
     public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items) =>
         Print(Consolette.Table.From(items));
 
+    /// <summary>Shows a list as a table with a look from <see cref="TableStyles"/>.</summary>
+    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items, TableStyle style) =>
+        Print(Consolette.Table.From(items).Style(style));
+
+    /// <summary>Shows a table of a list: <c>UI.Table(Table.From(files).Column("Name", f => f.Name))</c>.</summary>
+    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(DataTable<T> table) => Print(table);
+
     /// <summary>Shows rows as a table.</summary>
-    public static int Table(string[] headers, IEnumerable<object?[]> rows) => Print(new Table(headers).Rows(rows));
+    public static int Table(string[] headers, IEnumerable<object?[]> rows, TableStyle? style = null) =>
+        Print(style is null ? new Table(headers).Rows(rows) : new Table(headers).Rows(rows).Style(style));
+
+    /// <summary>Shows the result of a database query.</summary>
+    public static int Table(System.Data.IDataReader reader) => Print(Consolette.Table.From(reader));
+
+    /// <summary>Shows all rows of a <see cref="System.Data.DataTable"/>.</summary>
+    public static int Table(System.Data.DataTable data) => Print(Consolette.Table.From(data));
+
+    /// <summary>Shows some rows of a <see cref="System.Data.DataTable"/>.</summary>
+    public static int Table(IEnumerable<System.Data.DataRow> rows) => Print(Consolette.Table.From(rows));
 
     /// <summary>Shows a table.</summary>
     public static int Table(Table table) => Print(table);

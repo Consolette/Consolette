@@ -46,7 +46,8 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// <summary>Sets the title: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
     public TSelf Title(StyledLine title)
     {
-        _title = title;
+        // A title in a frame or in a line has only one row.
+        _title = DrawsTitle && title is not null && title.PlainText.AsSpan().ContainsAny('\r', '\n') ? title.Change(RowKit.OneRow) : title;
         return (TSelf)this;
     }
 
@@ -92,8 +93,7 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         List<Row> rows = PlainRows.Of(PlainLayout(width, theme));
         if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, TextLayout.Wrap(PlainRows.Of(TitleRow(theme, theme.HeadingStyle)), width));
-        // A word is often longer than its sign, so a full row can become too long.
-        return rows.Exists(row => row.Columns() > width) ? [.. rows.SelectMany(row => TextLayout.Wrap(row, width))] : rows;
+        return PlainRows.Within(rows, width);
     }
 
     /// <summary>Measures the size the component wants at the given maximum width.</summary>

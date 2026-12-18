@@ -25,8 +25,13 @@ public sealed partial class Steps : UiBlock<Steps>
     private StepsStyle _style = StepsStyles.Line;
     private int? _current;
 
-    /// <summary>The names of the steps, in their order.</summary>
-    public Steps(params string[] names)
+    /// <summary>One step for every name, in their order.</summary>
+    public Steps(params string[] names) : this((IEnumerable<string>)names)
+    {
+    }
+
+    /// <summary>One step for every name of a list.</summary>
+    public Steps(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         foreach (string name in names) Add(name);

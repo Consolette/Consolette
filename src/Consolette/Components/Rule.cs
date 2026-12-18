@@ -6,8 +6,11 @@ public sealed class Rule : UiBlock<Rule>
 {
     private RuleStyle _style { get => UI.Plain ? RuleStyles.Line : field; set; } = RuleStyles.Line;
 
-    /// <summary>A line with a title.</summary>
+    /// <summary>A line, with or without a title.</summary>
     public Rule(string title = "") => Title(title);
+
+    /// <summary>A line with a title that has colors: <c>new Rule(UI.Markup($"Build &lt;accent&gt;{number}&lt;/&gt;"))</c>.</summary>
+    public Rule(StyledLine title) => Title(title);
 
     /// <summary>Applies a preset from <see cref="RuleStyles"/>.</summary>
     public Rule Style(RuleStyle style)
@@ -24,10 +27,10 @@ public sealed class Rule : UiBlock<Rule>
     {
         var line = _style.AccentLine ? theme.AccentStyle.WithBold(false) : theme.MutedStyle;
         // The title keeps at least two characters of line on each side.
-        string title = RowKit.Shorten(TitleText, width - 4 - _style.Open.Length - _style.Close.Length);
-        if (title.Length == 0) return [RowKit.Of(Line(0, width, width), line)];
+        Row title = TitleRow(theme, theme.HeadingStyle).Cut(Math.Max(0, width - 4 - _style.Open.Length - _style.Close.Length));
+        if (title.Columns() == 0) return [RowKit.Of(Line(0, width, width), line)];
 
-        Row middle = RowKit.Of(_style.Open, line).Put(title, theme.HeadingStyle).Put(_style.Close, line);
+        Row middle = RowKit.Of(_style.Open, line).Put(title).Put(_style.Close, line);
         int free = width - middle.Columns();
         int left = _style.Alignment switch { TextAlignment.Center => free / 2, TextAlignment.Right => free - 2, _ => 2 };
         return [RowKit.Of(Line(0, left, free), line).Put(middle).Put(Line(left, free - left, free), line)];
