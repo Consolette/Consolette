@@ -222,3 +222,19 @@ internal sealed partial class Folds
         return rows;
     }
 }
+
+public sealed partial class Chips
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        if (_items.Count == 0) return RowKit.NoData(theme);
+        var row = new Row();
+        foreach ((string text, _) in _items) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(_selected.Contains(text) ? text + " (on)" : text, theme.TextStyle);
+        return TextLayout.Wrap(row, width);
+    }
+}
+
+public sealed partial class Skeleton
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => RowKit.Wrap("loading ...", theme.MutedStyle, width);
+}

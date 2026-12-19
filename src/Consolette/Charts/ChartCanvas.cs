@@ -34,6 +34,9 @@ internal sealed class ChartCanvas(int width, int height)
     /// <summary>True while only the axis or a quiet line is in this cell.</summary>
     public bool IsFree(int column, int row) => !_data[row * width + column];
 
+    /// <summary>The character of a cell, or '\0' for an empty one.</summary>
+    public char GlyphAt(int column, int row) => _glyphs[row * width + column];
+
     /// <summary>The style of a cell.</summary>
     public UiStyle StyleAt(int column, int row) => _styles[row * width + column];
 

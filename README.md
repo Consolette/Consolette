@@ -151,6 +151,25 @@ new LineChart()
   0% └──────────────────────────────────────────────────────────────────────────
 ```
 
+A flow chart needs only the names. It finds the places of the boxes and turns when the window is narrow. `FlowChart.FromMermaid(text)` reads the diagrams that README files have, and `UI.Markdown` draws them too.
+
+```csharp
+new FlowChart()
+    .Link("Build", "Test")
+    .Link("Test", "Deploy", "ok")
+    .Link("Test", "Fix", "failed")
+    .Print();
+```
+
+```text
+                                 ╭────────╮
+                     ╭─ ok ─────▶│ Deploy │
+╭───────╮   ╭──────╮ │           ╰────────╯
+│ Build ├──▶│ Test ├─┤           ╭─────╮
+╰───────╯   ╰──────╯ ╰─ failed ─▶│ Fix │
+                                 ╰─────╯
+```
+
 ### Code, data and errors
 
 ![C# code in colors, the changes of a file and JSON](docs/images/code.svg)
@@ -171,7 +190,7 @@ config  +1 -1
 1 + port = 9090
 ```
 
-`UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, and `UI.Dump(value)` any object.
+`UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, `UI.Dump(value)` any object, and `UI.Hex(bytes)` bytes.
 
 ### Progress
 
@@ -657,7 +676,7 @@ The user decides with variables, for every program:
 
 ## See everything
 
-The showcase has a page for every component. Arrows go through the examples, `c` shows the code, `t` changes the theme:
+The showcase has a page for every component. Arrows go through the examples, `c` shows the code, `t` changes the theme. `Tab` goes to the right side, there you can try the component out: change its looks, numbers, texts and data, use it with your keys, and copy the code of what you see:
 
 ```bash
 dotnet run --project samples/Consolette.Showcase -c Release

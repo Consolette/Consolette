@@ -121,3 +121,23 @@ public sealed partial class Heatmap
             PlainLooks.Summary([.. Enumerable.Range(0, columnCount).Select(x => _values[y, x])], Text, x => x < _columns.Length ? _columns[x] : string.Empty), width, theme))];
     }
 }
+
+public sealed partial class Histogram
+{
+    /// <summary>One row for every step that has values: "20 to 40 ms: 12".</summary>
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        if (_values.Length == 0) return RowKit.NoData(theme);
+        HistogramSteps steps = Count(24);
+        List<Row> rows = TextLayout.Wrap(RowKit.Of(Words(), theme.TextStyle), width);
+        for (int i = 0; i < steps.Counts.Length; i++)
+        {
+            if (steps.Counts[i] == 0) continue;
+            string name = steps.Single ? Number(steps.Edge(i)) : $"{RowKit.Number(steps.Edge(i))} to {Number(steps.Edge(i + 1))}";
+            rows.AddRange(PlainLooks.Line(name, RowKit.Number(steps.Counts[i]), width, theme));
+        }
+
+        foreach ((double value, string label, _) in _marks) rows.AddRange(PlainLooks.Line(label.Length > 0 ? label : "mark", Number(value), width, theme));
+        return rows;
+    }
+}

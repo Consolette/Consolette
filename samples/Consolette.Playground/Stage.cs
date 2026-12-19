@@ -1,0 +1,189 @@
+namespace Consolette.Playground;
+
+/// <summary>A component while somebody plays with it: it takes keys, moves and gives an answer.</summary>
+internal abstract class Stage
+{
+    /// <summary>The picture of now in a window of this size.</summary>
+    public abstract UiComponent Picture(int width, int height);
+
+    public virtual bool TakesKeys => false;
+
+    public virtual bool Moves => false;
+
+    /// <summary>True when nothing more happens until it starts again.</summary>
+    public virtual bool IsDone => false;
+
+    /// <summary>The answer the way it stands in C#, or null.</summary>
+    public virtual string? Answer => null;
+
+    /// <summary>True when the question was left without an answer.</summary>
+    public virtual bool IsCancelled => false;
+
+    public virtual void Press(ConsoleKeyInfo key)
+    {
+    }
+
+    /// <summary>Lets time pass.</summary>
+    public virtual void Pass(double seconds)
+    {
+    }
+}
+
+/// <summary>A picture that stays as it is.</summary>
+internal sealed class StillStage(UiComponent shown) : Stage
+{
+    public override UiComponent Picture(int width, int height) => shown;
+}
+
+/// <summary>A component that keeps what the keys do to it.</summary>
+internal sealed class KeyStage<T>(T shown, Func<T, ConsoleKeyInfo, bool> press) : Stage where T : UiComponent
+{
+    public override UiComponent Picture(int width, int height) => shown;
+
+    public override bool TakesKeys => true;
+
+    public override void Press(ConsoleKeyInfo key) => press(shown, key);
+}
+
+/// <summary>
+/// A program with keys. It runs in memory from its beginning after every key, so it needs no thread that waits: the picture is the
+/// window at the moment when the program wants the next key.
+/// </summary>
+/// <param name="program">The program. It returns its answer the way it stands in C#, or null.</param>
+/// <param name="takesKeys">False for a program that only writes.</param>
+internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stage
+{
+    private readonly List<ConsoleKeyInfo> _keys = [];
+    private (int Width, int Height, UiTheme? Theme, int Keys) _drawn = (80, 24, null, 0); // the usual size, until it is drawn
+    private UiComponent _picture = UI.Line();
+    private bool _hasEnded, _wasLeft;
+    private string? _answer;
+
+    public override bool TakesKeys => takesKeys;
+
+    public override bool IsDone => takesKeys && _hasEnded;
+
+    public override bool IsCancelled => _wasLeft;
+
+    public override string? Answer => _answer;
+
+    public override void Press(ConsoleKeyInfo key)
+    {
+        if (IsDone) return;
+        _keys.Add(key);
+        Picture(_drawn.Width, _drawn.Height); // now it is known if the program has ended
+    }
+
+    public override UiComponent Picture(int width, int height)
+    {
+        (int, int, UiTheme?, int) wanted = (width, height, ThemeManager.Current, _keys.Count);
+        if (wanted != _drawn) (_picture, _drawn) = (Run(width, height), wanted);
+        return _picture;
+    }
+
+    private UiComponent Run(int width, int height)
+    {
+        Recording? window = null;
+        (_hasEnded, _wasLeft, _answer) = (false, false, null);
+        try
+        {
+            Recording all = UI.Test(Whole, keys => Type(keys).Look(now => window = now), width, height);
+            return _hasEnded && all.Height > 0 ? all : window ?? all;
+        }
+        catch (InvalidOperationException) when (window is not null && !_hasEnded)
+        {
+            return window; // the program waits for the next key
+        }
+
+        void Whole()
+        {
+            try
+            {
+                _answer = program();
+            }
+            catch (OperationCanceledException)
+            {
+                _wasLeft = true;
+            }
+
+            _hasEnded = true;
+        }
+    }
+
+    private UiKeys Type(UiKeys keys)
+    {
+        foreach (ConsoleKeyInfo key in _keys)
+        {
+            if (key.KeyChar >= ' ' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0) keys.Type(key.KeyChar.ToString());
+            else keys.Press(key.Key, with: key.Modifiers);
+        }
+
+        return keys;
+    }
+}
+
+/// <summary>The clock of a program that moves. In the code that is shown it is <c>Thread.Sleep</c> and <c>Task.Delay</c>.</summary>
+internal sealed class FilmClock(Action<int> wait)
+{
+    public void Sleep(int milliseconds) => wait(milliseconds);
+
+    public Task Delay(int milliseconds)
+    {
+        wait(milliseconds);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// A program that moves. The whole run is recorded in a terminal in memory, which takes some milliseconds, and then shown in real time.
+/// </summary>
+internal sealed class FilmStage(Action<FilmClock> program) : Stage
+{
+    private const int StepMs = 100, Rows = 14;
+
+    private List<UiComponent> _film = [];
+    private (int Width, UiTheme Theme)? _recorded;
+    private int _highest;
+    private double _time;
+
+    public override bool Moves => true;
+
+    public override bool IsDone => _recorded is not null && At == _film.Count - 1;
+
+    private int At => Math.Min((int)(_time * 1000 / StepMs), _film.Count - 1);
+
+    public override void Pass(double seconds) => _time += Math.Max(0, seconds);
+
+    public override UiComponent Picture(int width, int height)
+    {
+        if (_recorded != (width, ThemeManager.Current))
+        {
+            _film = Record(width);
+            _highest = _film.Max(picture => picture.Measure(width).Height);
+            _recorded = (width, ThemeManager.Current);
+        }
+
+        return new Place(_film[At]).Height(_highest); // what stands below it does not jump
+    }
+
+    private List<UiComponent> Record(int width)
+    {
+        var screen = new MemoryScreen(width, Rows);
+        var pictures = new List<UiComponent>();
+        int early = 0; // the time that is not enough for a picture yet
+        var clock = new FilmClock(milliseconds =>
+        {
+            for (int left = milliseconds; left > 0;)
+            {
+                int part = Math.Min(left, StepMs - early);
+                screen.Wait(part / 1000.0);
+                left -= part;
+                early = (early + part) % StepMs;
+                if (early == 0) pictures.Add(screen.Picture());
+            }
+        });
+        screen.Run(() => program(clock));
+        pictures.Add(screen.Picture());
+        return pictures;
+    }
+}

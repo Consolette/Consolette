@@ -6,7 +6,7 @@ namespace Consolette;
 /// Shows text that is written in Markdown: headings, lists, tasks, quotes, tables, code, links. Every text works, also an
 /// unfinished one. <c>new Markdown(text)</c> or <c>UI.Markdown(text)</c>.
 /// </summary>
-public sealed class Markdown : UiBlock<Markdown>
+public sealed partial class Markdown : UiBlock<Markdown>
 {
     private readonly Lock _gate = new();
     private string _text;
@@ -17,8 +17,8 @@ public sealed class Markdown : UiBlock<Markdown>
     /// <summary>Shows a text. More can be added later with <see cref="Append"/>.</summary>
     public Markdown(string text = "") => _text = text ?? string.Empty;
 
-    /// <summary>Shows a file, for example a README.</summary>
-    public static Markdown FromFile(string path) => new(File.ReadAllText(path));
+    /// <summary>Shows a file, for example a README, with the pictures that lie beside it.</summary>
+    public static Markdown FromFile(string path) => new Markdown(File.ReadAllText(path)).Pictures(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".");
 
     /// <summary>Adds text at the end. A text that comes in small parts can be shown while it grows.</summary>
     public Markdown Append(string text)
@@ -54,12 +54,10 @@ public sealed class Markdown : UiBlock<Markdown>
 
     private List<Row> Arrange(int width, UiTheme theme)
     {
-        List<TextBlock> blocks;
-        lock (_gate) blocks = _blocks ??= MarkdownParser.Read(CodeText.Clean(_text));
-
+        List<TextBlock> blocks = Read();
         PaneStyle? frame = width < 16 ? null : _style.Frame;
         Row title = TitleRow(theme, theme.HeadingStyle);
-        var painter = new Painter(_style, theme, _addresses, blocks);
+        var painter = new Painter(_style, theme, _addresses, _pictures, blocks);
         if (frame is not null && title.Count == 0 && blocks.Count > 1 && blocks[0].Kind == BlockKind.Heading)
         {
             title = painter.Sentence(blocks[0].Text, theme.HeadingStyle); // the frame carries the first heading
@@ -78,12 +76,13 @@ public sealed class Markdown : UiBlock<Markdown>
         private readonly MarkdownStyle _style;
         private readonly UiTheme _theme;
         private readonly bool _addresses;
+        private readonly MarkdownPictures? _pictures;
         private readonly CodePaint _paint;
         private readonly Dictionary<TextBlock, string> _numbers = [];
 
-        public Painter(MarkdownStyle style, UiTheme theme, bool addresses, List<TextBlock> blocks)
+        public Painter(MarkdownStyle style, UiTheme theme, bool addresses, MarkdownPictures? pictures, List<TextBlock> blocks)
         {
-            (_style, _theme, _addresses, _paint) = (style, theme, addresses, CodePaint.For(theme));
+            (_style, _theme, _addresses, _pictures, _paint) = (style, theme, addresses, pictures, CodePaint.For(theme));
             if (style.Numbered) Number(blocks);
         }
 
@@ -186,6 +185,7 @@ public sealed class Markdown : UiBlock<Markdown>
                 case BlockKind.Heading: return Heading(block, width);
                 case BlockKind.Code:
                     string language = block.Name;
+                    if (block.Chart is { } chart) return chart.Style(_style.Ascii ? FlowChartStyles.Ascii : _style.Flow).RowsFor(width);
                     return new CodeBlock(block.Raw, language).Style(_style.Ascii ? CodeStyles.Ascii : _style.Code).RowsFor(width);
                 case BlockKind.Quote: return Quote(block, width, under, level);
                 case BlockKind.List: return Items(block, width, under, level);
@@ -194,7 +194,7 @@ public sealed class Markdown : UiBlock<Markdown>
                 case BlockKind.Note:
                     string name = $"[{block.Name}] ";
                     return Beside(RowKit.Of(name, _theme.MutedStyle), Blocks(block.Children, Room(width, name.Length), _theme.MutedStyle, level, tight: true), width);
-                default: return TextLayout.Wrap(Sentence(block.Text, under), width);
+                default: return _pictures?.Draw(block, width, _theme) ?? TextLayout.Wrap(Sentence(block.Text, under), width);
             }
         }
 
@@ -357,6 +357,9 @@ public sealed record MarkdownStyle
 
     /// <summary>The look of notes, tips and warnings.</summary>
     public CalloutStyle Callout { get; init; } = CalloutStyles.Bar;
+
+    /// <summary>The look of flow charts: a block of code with the name "mermaid".</summary>
+    public FlowChartStyle Flow { get; init; } = FlowChartStyles.Rounded;
 
     /// <summary>One sign for every level of a list.</summary>
     public string Bullets { get; init; } = "•◦▸";

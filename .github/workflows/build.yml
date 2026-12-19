@@ -72,6 +72,12 @@ jobs:
       - name: The feature list (every line of code)
         if: runner.os == 'Linux'
         run: python3 tests/docs/check_features.py
+      - name: Trying out components (the code shown beside every picture)
+        if: runner.os == 'Linux'
+        run: python3 tests/docs/check_play.py
+      - name: Trying out components (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/play_check.py
       - name: The command cui in zsh, bash, fish and PowerShell (pty)
         if: runner.os == 'Linux'
         run: |

@@ -53,6 +53,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Heading and line | `UI.Heading("Release 2.0"); UI.Rule("Changes")` | yes |
 | A box with a hint | `Callout.Tip("Press Tab to complete a word").Print()` | yes |
 | Labels | `new Badge("build", "passed", Tone.Success).Add("beta").Print()` | yes |
+| Tags and filters | `new Chips("Travel", "Food", "Music").Selected("Food").Print()` | yes, they wrap to the next row |
 | Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | yes, a value can be any component |
 | All values of one object | `KeyValueList.From(servers[0]).Print()` | yes |
 | One important number | `new StatCard("Users", 1234).Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
@@ -105,7 +106,10 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | A whole year | `Heatmap.Year(2026, day => day.Day).Print()` | yes |
 | One value with a limit | `new Gauge("Disk", 72).Style(GaugeStyles.Arc).Print()` | yes |
 | A chart in one row | `new Sparkline(3, 5, 4, 8, 6).Label("Load").Print()` | yes |
-| Pie, histogram, log axis, second axis | – | no |
+| How often values come (histogram) | `new Histogram(1.2, 1.9, 2.1, 2.4, 3.3).Unit(" kg").MarkMiddle().Print()` | yes, it finds round steps by itself |
+| Boxes and arrows | `new FlowChart().Link("Build", "Test").Link("Test", "Deploy", "ok").Print()` | yes, a list when the window is too narrow for boxes |
+| A flow chart written in Mermaid | `FlowChart.FromMermaid("flowchart LR\nA[Cart] --> B{Paid?}").Print()` | partly: graph and flowchart; frames around groups are not drawn, only their boxes |
+| Pie, log axis, second axis | – | no |
 
 ## Layout
 
@@ -180,6 +184,9 @@ public static class MyUi
 | What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
 | Markdown | `UI.Markdown("# Title\n\n- **one**\n- two")` | yes |
 | Markdown that arrives in parts | `new Markdown("# Answer").Append("\n\nMore text").Print()` | yes |
+| Pictures in Markdown | `new Markdown("![Our logo](logo.png)").Pictures(".").Print()` | partly: PNG and BMP files in a folder, never from the web |
+| Table of contents | `new Markdown("# Shop\n## Start\n## End").Contents().Print()` | yes, as a tree |
+| Bytes | `new HexView(new byte[40]).Mark(4, 2, "size").Print()` | yes, with marks, and equal rows are one |
 | Errors | `UI.Error(error)` | yes, your own lines first and all inner errors |
 | Errors with the code around the line | `new ExceptionView(error).Code().Print()` | yes, when the source is there |
 | Paths that become shorter | `new TextPath("/Users/ann/projects/shop/src/Order.cs").Width(24).Print()` | yes |
@@ -202,6 +209,7 @@ public static class MyUi
 | What | How | State |
 |---|---|---|
 | Spinner with a result | `UI.Status("Connecting", () => Thread.Sleep(50))` | yes, `await` works too |
+| Quiet bars where the content will be | `UI.Live(live => { live.Show(new Skeleton(3)); live.Show("ready"); })` | yes, also in the shape of a component: `Skeleton.Of` |
 | Spinner that you end yourself | `using (var status = UI.Status("Connecting")) status.Ok("Connected")` | yes |
 | Progress bar | `UI.Progress("Copying", 3, task => { for (int i = 0; i < 3; i++) task.Advance(); })` | yes |
 | Several tasks, also below another task | `UI.Progress(p => { p.Add("Copy", 10).Value(10); p.Add("Pack", 5).Fail("no space"); })` | yes, with failed, skipped and a warning |

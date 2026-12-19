@@ -20,6 +20,7 @@ internal sealed class TextBlock(BlockKind kind)
     public List<string[]> RawRows = [];
     public List<List<TextSpan>[]> Rows = [];
     public TextAlignment?[] Sides = [];
+    public FlowChart? Chart;                  // of code that draws one
 }
 
 /// <summary>
@@ -222,7 +223,15 @@ internal sealed class MarkdownParser
             if (own < 4 && count - own >= length && line.AsSpan(count).Trim(' ').IsEmpty) break;
         }
 
-        blocks.Add(new TextBlock(BlockKind.Code) { Name = language, Raw = string.Join('\n', lines[start..Math.Min(i, lines.Count)].Select(line => line[Math.Min(indent, Indent(line))..])) });
+        var code = new TextBlock(BlockKind.Code) { Name = language, Raw = string.Join('\n', lines[start..Math.Min(i, lines.Count)].Select(line => line[Math.Min(indent, Indent(line))..])) };
+        if (language == "mermaid")
+        {
+            code.Chart = MermaidReader.Read(code.Raw, out _);
+            // While the text still comes in, its last line is not complete. The chart waits for it and does not become code again.
+            if (code.Chart is null && i >= lines.Count && code.Raw.LastIndexOf('\n') is > 0 and var last) code.Chart = MermaidReader.Read(code.Raw[..last], out _);
+        }
+
+        blocks.Add(code);
         return i + 1;
     }
 

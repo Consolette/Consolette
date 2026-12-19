@@ -201,6 +201,16 @@ public static class MarkdownExamples
             () => new Markdown("See [the guide](https://example.com/guide) and <https://example.com>.").Addresses()),
         Example.Of("Markdown", "A text that grows", "Append adds text while it comes in, for example from a chat. It works in a live area too.",
             () => new Markdown("## Answer").Append("\nThe port is ").Append("`8080`").Append(" and not **80**.")),
+        Example.Of("Markdown", "Boxes and arrows", "A block of mermaid with a graph or a flowchart is drawn. Pictures in the folder of a file are shown too.",
+            () => new Markdown("""
+                ```mermaid
+                flowchart LR
+                  Code --> Review
+                  Review -->|good| Merge
+                ```
+                """)),
+        Example.Of("Markdown", "A table of contents", "Contents gives the headings as a tree.",
+            () => new Markdown(readme).Contents()),
         Example.Of("Markdown", "Your own look", "Start from a preset and change what you want.",
             () => new Markdown("# Menu\n- soup\n- bread").Style(MarkdownStyles.Quiet with { Heading = MarkdownHeading.Filled, Bullets = "→" })),
         .. Presets.Examples<MarkdownStyle>("Markdown", typeof(MarkdownStyles), style => new Markdown(readme).Style(style)),

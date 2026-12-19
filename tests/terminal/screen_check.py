@@ -271,8 +271,8 @@ def check_page(job):
         except subprocess.TimeoutExpired: return False
 
     def selected():
-        # Only the list: beside it is a picture of the page, and some of them move.
-        return next((r.split("\u2502")[0] for r in text(screen) if "\u25b6" in r), None)
+        # Only the list: beside it is a picture of the page, and some of them move or have arrows of their own.
+        return next((menu for menu in (r.split("\u2502")[0] for r in text(screen)) if "\u25b6" in menu), None)
 
     def on_entry():
         # A long title is cut in the menu and ends with "…".

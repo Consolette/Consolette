@@ -21,6 +21,7 @@ public static class Catalog
         new(Texts, "Quote", "Words of somebody else, with the author.", QuoteExamples.All),
         new(Texts, "KeyHelp", "One line that says which keys work.", KeyHelpExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
+        new(Texts, "Chips", "Tags and filters beside each other, in as many rows as they need.", ChipsExamples.All),
         new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
         new(Texts, "Markdown", "Texts with headings, lists, tables and code, for example a README.", MarkdownExamples.All),
         new(Texts, "Toast", "Short messages in a corner that go by themselves.", ToastExamples.All),
@@ -40,20 +41,24 @@ public static class Catalog
         new(Code, "DiffView", "What changed between two texts, down to the word.", DiffViewExamples.All),
         new(Code, "ExceptionView", "An error with the message first and your own code in front.", ExceptionViewExamples.All),
         new(Code, "ObjectView", "Any object with everything in it, for finding mistakes.", ObjectViewExamples.All),
+        new(Code, "HexView", "Bytes as numbers with their text beside them, and marks with names.", HexViewExamples.All),
 
         // Charts
         new(Charts, "Charts", "Bars for comparing and shares of a total.", ChartExamples.All),
         new(Charts, "ColumnChart", "Standing bars, good for days, months and other things in a row.", ColumnChartExamples.All),
         new(Charts, "LineChart", "Lines that show how values change over time.", LineChartExamples.All),
         new(Charts, "ScatterChart", "Points with two numbers: does one have to do with the other?", ScatterChartExamples.All),
+        new(Charts, "Histogram", "How often values come, counted from your raw numbers.", HistogramExamples.All),
         new(Charts, "Heatmap", "A grid of colors, for hours, days and everything with two directions.", HeatmapExamples.All),
         new(Charts, "Gauge", "How full something is, as a bar, a dial or a thermometer.", GaugeExamples.All),
         new(Charts, "Sparkline", "A very small chart in one line.", SparklineExamples.All),
         new(Charts, "StatCard", "One important number and how it changed.", StatCardExamples.All),
+        new(Charts, "FlowChart", "Boxes and arrows: what follows what.", FlowChartExamples.All),
 
         // Progress
         new(Work, "Progress", "Bars that move while your program works.", ProgressExamples.All),
         new(Work, "Spinner", "For work of which you do not know the end.", SpinnerExamples.All),
+        new(Work, "Skeleton", "Quiet bars where the content will be, while it loads.", SkeletonExamples.All),
         new(Work, "Status", "One line that says how something is.", StatusExamples.All),
         new(Work, "Steps", "The steps of a longer way, and where you are.", StepsExamples.All),
         new(Work, "TaskList", "Steps that follow each other, like a build or an installation.", TaskListExamples.All),

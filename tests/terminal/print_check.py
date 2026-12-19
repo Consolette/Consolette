@@ -94,6 +94,9 @@ switch (args[0])
             if (args[0] == "exit") Environment.Exit(3);
             Thread.Sleep(20_000);
         }); break;
+    case "flow": UI.Markdown("```mermaid\nflowchart LR\nBuild --> Test\nTest -->|ok| Deploy\nTest -->|failed| Fix\n```"); break;
+    case "hex": UI.Hex("Hello, London!!!"u8.ToArray()); break;
+    case "skeleton": UI.Live(live => { live.Show(new Skeleton(2)); Thread.Sleep(700); live.Show("12 orders"); }); break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }
 Console.WriteLine("B");
@@ -153,6 +156,11 @@ CASES = [
     ("UI.Live leaves the last picture", "live", (24, 40), lambda l: len(l) == 3 and "step 3" in l[1], "every picture must replace the one before"),
     ("UI.Live through a pipe", "live", None, lambda l: len(l) == 3 and "step 3" in l[1] and "\x1b" not in "".join(l), "a pipe gets only the last picture"),
     ("UI.Live higher than the window", "livehigh", (10, 40), lambda l: l == [f"new {i}" for i in range(1, 9)], "it must stay inside the window, old rows may not stay above"),
+    ("A flow chart beside each other", "flow", (24, 80), lambda l: len(l) == 6 and "Build" in l[3] and "Test" in l[3] and "▶│ Fix" in l[4], "with room the boxes go from left to right"),
+    ("A flow chart in a narrow window", "flow", (24, 30), lambda l: len(l) == 13 and "Build" in l[1] and "Fix" in l[11] and max(map(len, l)) <= 30, "without room they go from the top to the bottom"),
+    ("UI.Hex at 40 columns", "hex", (24, 40), lambda l: l == ["0000  48 65 6C 6C 6F 2C 20 4C │ Hello, L", "0008  6F 6E 64 6F 6E 21 21 21 │ ondon!!!"], "eight bytes fill the row to its last column"),
+    ("A skeleton makes room for the content", "skeleton", (24, 40), lambda l: l == ["12 orders"], "nothing of the bars may stay"),
+    ("A skeleton through a pipe", "skeleton", None, lambda l: l == ["12 orders"], "a pipe gets only the content"),
     ("UI.Confirm with a word that is too long", "confirmlong", (24, 24), lambda l: ADDRESS in joined(l).replace(" ", "") and "[y/N]" in joined(l), "the word must be broken, nothing may be lost"),
 ]
 
@@ -187,6 +195,8 @@ MOVING = [
     ("30 tasks on many threads in 12 rows", "tasksmany", (12, 60), None,
      lambda r: sorted(re.findall(r"line of task \d\d", r.screen.raw.decode("utf-8", "ignore"))) == sorted(f"line of task {i:02}" for i in range(1, 31) for _ in range(4))
      and [l[:9] for l in lines_of(r)] == [f"✓ task {i:02}" for i in range(21, 31)][-len(lines_of(r)):] and given_back(r), "every line is written once, and at the end every task has its row"),
+    ("The light of a skeleton moves by itself", "skeleton", (24, 40), None, lambda r: len(set(re.findall(rb"38;2;[\d;]*|38;5;\d+", r.screen.raw))) > 3 and lines_of(r) == ["12 orders"] and given_back(r),
+     "one Show is enough, the colors of the bars change"),
     ("UI.Status", "status", (24, 60), None, lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r)] == ["✓ Connected", "✗ No answer"] and given_back(r), "one line for each step"),
     ("A question inside UI.Status", "statusask", (24, 60), "y", lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r) if l][-2:] == ["answer True", "✓ Working"]
      and sum("Go on now?" in l for l in lines_of(r)) == 1 and given_back(r), "the question must not be mixed with the spinner"),

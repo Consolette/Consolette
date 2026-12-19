@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Every component with knobs to change it, as pictures and code. No console and no threads: a web page can use it too. -->
+  <PropertyGroup>
+    <RootNamespace>Consolette.Playground</RootNamespace>
+    <AssemblyName>Consolette.Playground</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Consolette.Showcase.Tests" />
+  </ItemGroup>
+
+</Project>

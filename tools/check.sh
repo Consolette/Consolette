@@ -48,12 +48,14 @@ run ask      python3 tests/terminal/ask_check.py &
 run layer    python3 tests/terminal/layer_check.py &
 run grid     python3 tests/terminal/grid_check.py &
 run features python3 tests/docs/check_features.py &
+run plays    python3 tests/docs/check_play.py &
+run play     python3 tests/terminal/play_check.py &
 run shells   python3 tests/shell/shell_check.py src/Consolette.Cli/bin/Release/net10.0 &
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen input files grid layer ask features shells; do
+for name in format tests terminal screen code resize print fullscreen input files grid layer ask features plays play shells; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

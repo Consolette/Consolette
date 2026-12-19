@@ -6,7 +6,7 @@ namespace Consolette.Showcase;
 
 /// <summary>
 /// The page of one component: its examples on the left, the chosen one on the right with its code.
-/// The picture is drawn by the same call as on the website.
+/// The picture is drawn by the same call as on the website. Tab goes to the right side, where the component can be tried out.
 /// </summary>
 public sealed class CatalogPage(Entry entry, string? name = null, int selected = 0) : ShowcasePage
 {
@@ -14,9 +14,12 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
 
     private readonly IReadOnlyList<Example> _examples = entry.Examples;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly bool _canPlay = PlayPanel.Has(entry.Name);
+    private readonly ScrolledView _scroll = new();
     private int _selected = selected;
     private bool _onlyCode;
-    private int _scroll;
+    private PlayPanel? _play; // it stays as it is when the user comes back
+    private bool _isPlaying;
 
     public override string Name { get; } = name ?? entry.Name.ToLowerInvariant().Replace(' ', '-'); // one word, for --page
     public override string Title => entry.Name;
@@ -25,30 +28,51 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
 
     private Example Selected => _examples[_selected];
 
-    public override bool IsAnimated => Selected.Steps is not null && !_onlyCode;
+    /// <summary>The right side while the user tries the component out, else null.</summary>
+    private PlayPanel? Playing => _isPlaying ? _play : null;
+
+    public override bool IsAnimated => Playing?.IsMoving ?? Selected.Steps is not null && !_onlyCode;
+
+    public override bool IsTyping => Playing?.IsTyping ?? false;
+
+    public override bool HandlesEscape => _isPlaying;
 
     public override void HandleKey(ConsoleKeyInfo key)
     {
+        if (Playing is { } play)
+        {
+            _isPlaying = play.HandleKey(key);
+            return;
+        }
+
         switch (key.Key)
         {
-            case ConsoleKey.UpArrow when _onlyCode: _scroll--; break;
-            case ConsoleKey.DownArrow when _onlyCode: _scroll++; break;
-            case ConsoleKey.PageUp: _scroll -= 10; break;
-            case ConsoleKey.PageDown: _scroll += 10; break;
+            case ConsoleKey.Tab or ConsoleKey.Enter when _canPlay: Play(); break;
+            case ConsoleKey.UpArrow when _onlyCode: _scroll.Row--; break;
+            case ConsoleKey.DownArrow when _onlyCode: _scroll.Row++; break;
+            case ConsoleKey.PageUp: _scroll.Row -= 10; break;
+            case ConsoleKey.PageDown: _scroll.Row += 10; break;
             case ConsoleKey.LeftArrow or ConsoleKey.UpArrow: Select(_selected - 1); break;
             case ConsoleKey.RightArrow or ConsoleKey.DownArrow: Select(_selected + 1); break;
             case ConsoleKey.Home: Select(0); break;
             case ConsoleKey.End: Select(_examples.Count - 1); break;
-            case ConsoleKey.C: (_onlyCode, _scroll) = (!_onlyCode, 0); break;
+            case ConsoleKey.C: (_onlyCode, _scroll.Row) = (!_onlyCode, 0); break;
         }
     }
 
-    private void Select(int index) => (_selected, _scroll) = ((index + _examples.Count) % _examples.Count, 0);
+    private void Play()
+    {
+        _play ??= new PlayPanel(entry.Name, Selected.Name);
+        _isPlaying = true;
+    }
+
+    private void Select(int index) => (_selected, _scroll.Row, _play) = ((index + _examples.Count) % _examples.Count, 0, null);
 
     public override UiComponent Draw(int width, int height)
     {
         // A narrow window has no room for the list: the example gets all of it, the arrows still work.
         int list = width < 60 ? 0 : Math.Clamp(_examples.Max(e => e.Name.Length) + 4, 18, width / 3);
+        if (_isPlaying && width - 3 - list < PlayPanel.WidthBesideList) list = 0;
         int room = width - 2 - (list == 0 ? 0 : list + 1), rows = Math.Max(1, height - 2);
 
         return new Split("head", "main", "foot").Style(SplitStyles.None)
@@ -57,14 +81,20 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
             .Area("list", area => area.Size(list + 1).Show(list > 0))
             .Area("foot", foot => foot.Size(1))
             .Show("head", new Grid().Columns("*", GridColumn.Auto.Right())
-                .Row(UI.Line().Accent(entry.Name).Muted($"  {_selected + 1} of {_examples.Count}").Pad(1), UI.Line().Muted(Look.Name).Pad(1)))
+                .Row(UI.Line().Accent(entry.Name).Muted(_isPlaying ? "  try it out" : $"  {_selected + 1} of {_examples.Count}").Pad(1), UI.Line().Muted(Look.Name).Pad(1)))
             .Show("list", new Place(List(list, rows - 1)).Pad(1, 1, 0, 0))
-            .Show("example", Content(room, rows).Pad(1, 0))
-            .Show("foot", _onlyCode
-                ? Keys(width, ("Esc", "back"), ("←/→", "example"), ("↑/↓", "scroll"), ("c", "picture"), ("t", "theme"), (":", "go to"), ("q", "quit"))
-                : Keys(width, ("Esc", "back"), ("←/→", "example"), ("c", "code"), ("t", "theme"), (":", "go to"), ("q", "quit")))
+            .Show("example", (Playing?.Draw(room, rows) ?? Content(room, rows)).Pad(1, 0))
+            .Show("foot", Keys(width, Playing?.Keys() ?? ListKeys()))
             .Height(height);
     }
+
+    private (string, string)[] ListKeys() =>
+    [
+        ("Esc", "back"), ("←/→", "example"),
+        .. _canPlay ? [("Tab", "try it out")] : Array.Empty<(string, string)>(),
+        .. _onlyCode ? [("↑/↓", "scroll"), ("c", "picture")] : new[] { ("c", "code") },
+        ("t", "theme"), (":", "go to"), ("q", "quit"),
+    ];
 
     private Stack List(int width, int rows)
     {
@@ -80,23 +110,13 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
         var head = UI.Line().Bold(Selected.Name).Muted("  " + Selected.Description);
         rows -= head.Measure(width).Height + 1;
         ScreenBuffer code = Code(Selected, width);
-        if (_onlyCode) return new Stack(head, "", Scrolled(code, rows));
+        if (_onlyCode) return new Stack(head, "", _scroll.Show(code, rows));
 
         ScreenBuffer picture = Picture(Selected, width);
         // The code stands below the picture when there is room for both.
         return picture.Height + code.Height + 1 <= rows
             ? new Stack(head, "", new BufferView(picture), "", new BufferView(code))
-            : new Stack(head, "", Scrolled(picture, rows));
-    }
-
-    /// <summary>The part that fits, and how much more there is.</summary>
-    private UiComponent Scrolled(ScreenBuffer content, int rows)
-    {
-        if (content.Height <= rows) return new BufferView(content);
-        rows = Math.Max(1, rows - 1);
-        _scroll = Math.Clamp(_scroll, 0, content.Height - rows);
-        return new BufferView(content, _scroll, rows)
-            .Above(UI.Line().Muted($"rows {_scroll + 1} to {_scroll + rows} of {content.Height}, PgUp and PgDn"));
+            : new Stack(head, "", _scroll.Show(picture, rows));
     }
 
     /// <summary>The first examples that fit, for the menu.</summary>

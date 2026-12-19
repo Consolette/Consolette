@@ -16,4 +16,11 @@ if (args is ["--pictures", var folder])
     return 0;
 }
 
+// Writes the code and the pictures of everything that can be tried out into a file, for tests/docs/check_play.py: --plays <file>.
+if (args is ["--plays", var plays])
+{
+    Consolette.Showcase.PlayExport.Write(plays);
+    return 0;
+}
+
 return Consolette.Showcase.Runner.Run(args);

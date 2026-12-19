@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
+    <ProjectReference Include="../Consolette.Playground/Consolette.Playground.csproj" />
   </ItemGroup>
 
   <ItemGroup>
