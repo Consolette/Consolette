@@ -16,6 +16,18 @@ public sealed class PaletteTests
         new(typed, key, with.HasFlag(ConsoleModifiers.Shift), with.HasFlag(ConsoleModifiers.Alt), with.HasFlag(ConsoleModifiers.Control));
 
     [Fact]
+    public void Every_item_of_a_list_can_be_a_command()
+    {
+        int seen = 0;
+        Palette palette = new Palette("Go to").Add([10, 20, 30], n => $"Number {n}", n => seen = n, n => n == 20 ? "F2" : "");
+        UI.Test(() => palette.Run(), keys => keys.See("Number 10").Type("30").Enter());
+        Assert.Equal(30, seen);
+        Assert.True(palette.Run(new ConsoleKeyInfo('\0', ConsoleKey.F2, false, false, false)));
+        Assert.Equal(20, seen);
+        UI.Test(() => Assert.False(new Palette().Run()), keys => keys.See("Nothing found").Escape());
+    }
+
+    [Fact]
     public void It_shows_the_commands_and_their_keys() => Shown.Is("""
         ╭─ Commands ───────────────────────────────────╮
         │ ❯ type to search                             │

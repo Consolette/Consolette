@@ -155,7 +155,7 @@ CASES = [
     ("Pane with a title that is too long", "panetitle", (24, 24), lambda l: framed(l, 24) and "A rather" in l[0] and "  " not in l[0], "the title must be shortened, the border must stay"),
     ("UI.Live leaves the last picture", "live", (24, 40), lambda l: len(l) == 3 and "step 3" in l[1], "every picture must replace the one before"),
     ("UI.Live through a pipe", "live", None, lambda l: len(l) == 3 and "step 3" in l[1] and "\x1b" not in "".join(l), "a pipe gets only the last picture"),
-    ("UI.Live higher than the window", "livehigh", (10, 40), lambda l: l == [f"new {i}" for i in range(1, 9)], "it must stay inside the window, old rows may not stay above"),
+    ("UI.Live higher than the window", "livehigh", (10, 40), lambda l: l == [f"new {i}" for i in range(32, 40)], "at the end all 40 rows are written, so the last ones stand in the window"),
     ("A flow chart beside each other", "flow", (24, 80), lambda l: len(l) == 6 and "Build" in l[3] and "Test" in l[3] and "▶│ Fix" in l[4], "with room the boxes go from left to right"),
     ("A flow chart in a narrow window", "flow", (24, 30), lambda l: len(l) == 13 and "Build" in l[1] and "Fix" in l[11] and max(map(len, l)) <= 30, "without room they go from the top to the bottom"),
     ("UI.Hex at 40 columns", "hex", (24, 40), lambda l: l == ["0000  48 65 6C 6C 6F 2C 20 4C │ Hello, L", "0008  6F 6E 64 6F 6E 21 21 21 │ ondon!!!"], "eight bytes fill the row to its last column"),

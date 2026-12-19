@@ -31,10 +31,12 @@ public sealed partial class Table
     /// <summary>The columns and rows of this table as a grid. Headings and sums between the rows are left out.</summary>
     internal DataGrid<TableCell[]> ToGrid()
     {
-        List<ColumnSpec> columns = AllColumns();
+        List<ColumnSpec> columns;
         var rows = new List<TableCell[]>();
         var tones = new Dictionary<TableCell[], Tone>(); // an array is only equal to itself
-        foreach (Entry entry in _rows)
+        List<Entry> entries;
+        lock (_gate) (columns, entries) = (AllColumns(), [.. _rows]);
+        foreach (Entry entry in entries)
         {
             if (entry.Kind != RowKind.Data) continue;
             var cells = new TableCell[columns.Count];

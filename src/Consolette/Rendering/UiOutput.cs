@@ -92,6 +92,12 @@ public abstract class UiOutput
     }
 
     /// <summary>
+    /// Goes to a new line when the program wrote something without a line end before, and nowhere when the line is empty. Nobody knows
+    /// where the cursor is, but blanks for a whole row reach the next one only when it is not in the first column.
+    /// </summary>
+    internal static string FreshLine(int width) => new string(' ', width) + "\r\e[K";
+
+    /// <summary>
     /// Writes a picture at the current position and ends on a new line below it. <paramref name="before"/> are codes
     /// that erase the picture before it; they are sent in the same write, because two writes flicker.
     /// <paramref name="after"/> are the codes of pictures with real pixels.
@@ -107,6 +113,8 @@ public abstract class UiOutput
         var diff = new FrameDiff();
         diff.SetEndWithNewline(true);
         diff.Compute(ScreenBuffer.Create(frame.Width, frame.Height), frame, Colors);
+        // One row can go on in the line of the program. A program that reads the screen aloud gets no blanks.
+        if (before.Length == 0 && frame.Height > 1 && !UI.Plain) before = FreshLine(Size.Width);
         if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", frame.Height)); // only blank rows
         byte[] codes = Encoding.UTF8.GetBytes(before);
         var all = new byte[codes.Length + diff.Bytes.Length + (after?.Length ?? 0)];
@@ -125,7 +133,8 @@ public abstract class UiOutput
 
         internal override bool ShowsPixels => Stage is { KeepsText: false } && !TerminalSession.IsActive;
 
-        public override bool IsInteractive => error ? !System.Console.IsErrorRedirected : !System.Console.IsOutputRedirected;
+        // A program that catches its text with Console.SetOut gets it as plain lines, like a pipe.
+        public override bool IsInteractive => !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);
 
         public override ColorMode Colors => TerminalDetection.DetectColorMode(IsInteractive);
 

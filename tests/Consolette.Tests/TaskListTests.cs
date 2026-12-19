@@ -89,14 +89,14 @@ public sealed class TaskListTests
             for (int i = 0; i < 9; i++) g.Add($"part {i}", Work);
         });
         Task<bool>? run = null;
-        new MemoryScreen().Run(() => run = list.RunAsync());
+        await new MemoryScreen().Run(() => run = list.RunAsync());
         Assert.True(await run!);
         Assert.InRange(most, 1, 3);
 
         // Both have to be inside at the same time, else neither of them ends.
         using var both = new Barrier(2);
         list = new TaskList().Together().Add("a", () => Assert.True(both.SignalAndWait(10_000))).Add("b", () => Assert.True(both.SignalAndWait(10_000)));
-        new MemoryScreen().Run(() => run = list.RunAsync());
+        await new MemoryScreen().Run(() => run = list.RunAsync());
         Assert.True(await run!);
     }
 
@@ -121,10 +121,131 @@ public sealed class TaskListTests
             .Add("Next", () => { });
         var screen = new MemoryScreen(40, 8);
         Task<bool>? run = null;
-        screen.Run(() => run = list.RunAsync(stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => screen.Run(() => run = list.RunAsync(stop.Token)));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run!);
         Film.Shows("– Wait  stopped\n– Next", screen);
         Film.IsGivenBack(screen);
+    }
+
+    [Fact]
+    public void A_step_that_fails_shows_its_last_text_and_the_error()
+    {
+        var screen = new MemoryScreen(40, 12);
+        screen.Run(() => new TaskList().Add("Build\nall", step =>
+        {
+            step.Text("a.cs(1): error CS1002");
+            throw new InvalidOperationException("exit code 1");
+        }).Run());
+        Film.Shows("✗ Build all  0 ms\n  exit code 1\n  a.cs(1): error CS1002", screen);
+    }
+
+    [Fact]
+    public void The_same_text_is_not_shown_twice()
+    {
+        var screen = new MemoryScreen(40, 12);
+        screen.Run(() => new TaskList().Add("Build", step =>
+        {
+            step.Text("no space");
+            throw new IOException("no space");
+        }).Run());
+        Film.Shows("✗ Build  0 ms\n  no space", screen);
+    }
+
+    [Theory]
+    [InlineData(1, null, "2nd try")]
+    [InlineData(2, null, "3rd try")]
+    [InlineData(3, "12 files", "12 files, 4th try")]
+    public void A_step_says_how_many_tries_it_took(int errors, string? text, string expected)
+    {
+        int tries = 0;
+        var screen = new MemoryScreen(50, 12);
+        screen.Run(() => new TaskList().Add("Upload", step =>
+        {
+            if (++tries <= errors) throw new IOException("timeout");
+            if (text is not null) step.Text(text);
+        }).Retry(5).Run());
+        Film.Shows("✓ Upload  0 ms  " + expected, screen);
+    }
+
+    [Theory]
+    [InlineData(9.94, "9.9 s")]
+    [InlineData(99 * 3600, "99:00:00 h")]
+    [InlineData(400_000, "4 days 15 h")]
+    public void Long_times_can_be_read(double seconds, string expected) => Assert.Equal(expected, WorkText.Took(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public async Task A_step_waits_before_the_next_try()
+    {
+        int tries = 0;
+        var screen = new MemoryScreen(60, 12);
+        Task work = Task.Run(() => screen.Run(() => new TaskList()
+            .Add("Upload", () =>
+            {
+                if (++tries < 2) throw new IOException("timeout");
+            })
+            .Retry(3, wait: TimeSpan.FromSeconds(2)).Run()));
+        while (!screen.Text.Contains("next try")) screen.Wait(0.05);
+        Assert.EndsWith("next try in 2 s: timeout", screen.Text);
+        for (int i = 0; i < 1000 && !work.IsCompleted; i++)
+        {
+            screen.Wait(0.05);
+            await Task.Delay(1);
+        }
+
+        await work.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.EndsWith("2nd try", screen.Text);
+    }
+
+    [Fact]
+    public void Finished_steps_are_taken_back_in_reverse_order()
+    {
+        var said = new List<string>();
+        var screen = new MemoryScreen(50, 12);
+        screen.Run(() => Assert.False(new TaskList()
+            .Add("Copy", () => said.Add("copy")).Undo(() => said.Add("no copy"))
+            .Add("Check", () => { })
+            .Add("Migrate", () => said.Add("migrate")).Undo(async () =>
+            {
+                await Task.Yield();
+                said.Add("restore");
+            })
+            .Add("Upload", () => throw new IOException("no server")).Undo(() => said.Add("never"))
+            .Run()));
+        Assert.Equal(["copy", "migrate", "restore", "no copy"], said);
+        Film.Shows("""
+            – Copy           taken back
+            ✓ Check    0 ms
+            – Migrate        taken back
+            ✗ Upload   0 ms
+              no server
+            """, screen);
+        Film.IsGivenBack(screen);
+    }
+
+    [Fact]
+    public void A_step_that_cannot_be_taken_back_says_so()
+    {
+        var pipe = MemoryScreen.Pipe();
+        pipe.Run(() => new TaskList()
+            .Add("Migrate", () => { }).Undo(() => throw new IOException("locked"))
+            .Add("Upload", () => throw new IOException("no server")).Run());
+        Film.Shows("""
+            ▸ Migrate
+            ✓ Migrate in 0 ms
+            ▸ Upload
+            ✗ Upload: no server in 0 ms
+            ✗ Migrate: could not be taken back: locked in 0 ms
+            """, pipe);
+    }
+
+    [Fact]
+    public void With_KeepGoing_nothing_is_taken_back()
+    {
+        bool undone = false;
+        new MemoryScreen().Run(() => new TaskList().KeepGoing()
+            .Add("Migrate", () => { }).Undo(() => undone = true)
+            .Add("Upload", () => throw new IOException("no server")).Run());
+        Assert.False(undone);
     }
 
     [Fact]

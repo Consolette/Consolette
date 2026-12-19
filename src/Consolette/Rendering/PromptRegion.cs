@@ -36,7 +36,18 @@ internal class PromptRegion(UiOutput? output = null)
     public void Print(ScreenBuffer frame)
     {
         _width = Output.Width;
-        Write(() => Output.WriteFrame(frame, before: EraseCodes()));
+        Write(() =>
+        {
+            string before = EraseCodes();
+            if (HasTextAbove)
+            {
+                Output.WriteCodes(before);
+                Output.Stage!.WriteAbove();
+                before = string.Empty;
+            }
+
+            Output.WriteFrame(frame, before);
+        });
         _printed.Clear();
         for (int row = 0; row < frame.Height; row++) _printed.Add(FramePainter.UsedColumns(frame, row));
     }
@@ -68,6 +79,15 @@ internal class PromptRegion(UiOutput? output = null)
 
     /// <summary>Writes codes for the question, for example the ones that hide the cursor.</summary>
     public virtual void WriteCodes(string codes) => Write(() => Output.WriteCodes(codes));
+
+    /// <summary>Begins a question: what others write until <see cref="Close"/> goes above it.</summary>
+    public void Open() => Output.Stage?.BeginQuestion(Output);
+
+    /// <summary>The question is answered, or another program uses the terminal for a while.</summary>
+    public void Close() => Output.Stage?.EndQuestion();
+
+    /// <summary>True when others wrote something. It is shown with the next picture of the question.</summary>
+    public bool HasTextAbove => Output.Stage is { HasText: true };
 
     /// <summary>Says that the question still waits, so what moved before it stays away.</summary>
     public void Waits() => Output.Stage?.PromptWaits();

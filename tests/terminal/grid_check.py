@@ -17,7 +17,7 @@ import input_check as ic  # it puts "-" before the arguments, so the next line c
 import resize_check as rc
 from input_check import CTRL_C, DOWN, END, ENTER, ESC, RIGHT, UP
 
-PAGE_DOWN = b"\x1b[6~"
+PAGE_DOWN, CTRL_S = b"\x1b[6~", "\x13"
 ic.PROGRAM = '''using Consolette;
 var servers = Enumerable.Range(1, 300).Select(i => new Server($"srv-{i}", i % 3 == 0 ? "London" : "Leeds", i * 7 % 100, i % 2 == 0)).ToArray();
 string log = string.Join("\\n", Enumerable.Range(1, 200).Select(i => i % 50 == 0 ? $"line {i} has an error" : $"line {i} is fine"));
@@ -52,12 +52,15 @@ def cases(app):
     def browse():
         t = Tool(app, "browse", need="all keys", cols=90)
         first = t.lines()
-        t.keys(DOWN, DOWN, "s", "s", "/lon", ENTER, "?")
+        t.keys(DOWN, DOWN, CTRL_S, CTRL_S, "?")
         help_ = t.lines()
-        t.keys(ESC, ESC, "q")
+        t.keys(ESC, "lon")
+        typed = t.lines()
+        t.keys(ESC, "q")
         t.end()
         return t.problems((first and first[0] == "Servers" and "1 of 300" in first[-1] and any(r.startswith("❯ srv-1 ") for r in first), f"wrong first picture: {first}"),
-                          (any("── Keys" in r for r in help_) and any("▼" in r for r in help_) and "filter: lon" in help_[-1], f"wrong picture after the keys: {help_}"),
+                          (any("── Keys" in r for r in help_) and any("▼" in r for r in help_), f"wrong picture after the keys: {help_}"),
+                          ("/lon" in typed[-1] and "of 300" in typed[-1], f"typing does not filter: {typed}"),
                           (t.lines() == ["line before", "end"], "the window is not as it was before"), (t.process.returncode == 0, "wrong exit code"))
 
     def pick():
@@ -106,7 +109,7 @@ def cases(app):
 
     def data_from_a_pipe():
         t = Tool(app, "csv", stdin="City,People\nLondon,767131\nLeeds,160577\n", need="London")
-        t.keys(RIGHT, "s")
+        t.keys(RIGHT, CTRL_S)
         shown = t.lines()
         t.keys("q")
         t.end()
@@ -162,7 +165,7 @@ def cases(app):
         return bad + more, picture
 
     def grid_with_another_size():
-        return another_size("browse", [DOWN, DOWN, "s"])
+        return another_size("browse", [DOWN, DOWN, CTRL_S])
 
     def pager_with_another_size():
         return another_size("pager", [])

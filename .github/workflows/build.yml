@@ -69,6 +69,12 @@ jobs:
       - name: Grid and pager checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/grid_check.py
+      - name: Lists (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/list_check.py
+      - name: Work that moves (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/live_check.py
       - name: The feature list (every line of code)
         if: runner.os == 'Linux'
         run: python3 tests/docs/check_features.py

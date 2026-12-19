@@ -32,6 +32,8 @@ internal sealed class MarkdownParser
     private const int Deepest = 24;
 
     private readonly Dictionary<string, string> _addresses = [];
+    private List<int>? _starts; // the first line of every block of the outer level, for a text that still grows
+    private int _open;          // a comment without an end begins here
 
     /// <summary>Reads a text that <see cref="CodeText.Clean"/> has seen.</summary>
     public static List<TextBlock> Read(string text)
@@ -55,6 +57,32 @@ internal sealed class MarkdownParser
         return blocks;
     }
 
+    /// <summary>Reads some lines of a text that still grows. Addresses from the lines before are known.</summary>
+    public List<TextBlock> Read(List<string> lines)
+    {
+        List<TextBlock> blocks = Blocks([.. lines], 0);
+        Finish(blocks);
+        return blocks;
+    }
+
+    /// <summary>
+    /// Reads the blocks that cannot change any more, whatever comes next: all but the last one. <c>Start</c> is the line where the rest
+    /// begins.
+    /// </summary>
+    public (List<TextBlock> Blocks, int Start) ReadFinished(List<string> lines)
+    {
+        (_starts, _open) = ([], int.MaxValue);
+        List<TextBlock> blocks = Blocks([.. lines], 0);
+        List<int> starts = _starts;
+        _starts = null;
+        int done = blocks.Count - 1;
+        while (done > 0 && starts[done] > _open) done--;
+        if (done <= 0) return ([], 0);
+        blocks.RemoveRange(done, blocks.Count - done);
+        Finish(blocks);
+        return (blocks, starts[done]);
+    }
+
     /// <summary>Reads the sentences. It comes last, because an address can stand at the end of the text.</summary>
     private void Finish(List<TextBlock> blocks)
     {
@@ -75,6 +103,7 @@ internal sealed class MarkdownParser
         {
             string line = lines[i];
             int indent = Indent(line);
+            int before = i;
             if (indent == line.Length) i++;
             else if (indent >= 4) i = Indented(lines, i, blocks);
             else if (Fence(line, indent, out char sign, out int length, out string language)) i = Fenced(lines, i, indent, sign, length, language, blocks);
@@ -95,6 +124,7 @@ internal sealed class MarkdownParser
             else if (Definition(line, indent)) i++;
             else if (Note(line, indent) is { } name) i = NoteText(lines, i, name, blocks, depth);
             else i = Paragraph(lines, i, blocks);
+            if (depth == 0 && _starts?.Count < blocks.Count) _starts.Add(before);
         }
 
         return blocks;
@@ -305,7 +335,7 @@ internal sealed class MarkdownParser
         return i;
     }
 
-    private static int Comment(List<string> lines, int i)
+    private int Comment(List<string> lines, int i)
     {
         int start = i;
         for (; i < lines.Count; i++)
@@ -319,6 +349,7 @@ internal sealed class MarkdownParser
         }
 
         // It never ends: then it is text.
+        _open = Math.Min(_open, start);
         lines[start] = "\\" + lines[start].TrimStart();
         return start;
     }

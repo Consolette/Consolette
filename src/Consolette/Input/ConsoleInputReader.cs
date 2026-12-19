@@ -13,6 +13,7 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
     public ConsoleInputReader()
     {
         _stdin = null;
+        Rendering.LastMoment.KeepTerminal();
     }
 
     /// <summary>Test constructor: reads from an explicit TextReader.</summary>

@@ -209,6 +209,13 @@ public static class PaletteExamples
 
     public static IReadOnlyList<Example> All { get; } =
     [
+        Example.Of("Palette", "From any list", "One line adds a command for every item: its text, what it does, and its key when it has one.",
+            () => new Palette("Go to server").Add(SampleData.servers, s => $"{s.Name}  {s.Region}", s => UI.Ok($"Connected to {s.Name}")),
+            code: """
+                new Palette("Go to server")
+                    .Add(servers, s => $"{s.Name}  {s.Region}", s => UI.Ok($"Connected to {s.Name}"))
+                    .Run();
+                """),
         Movie.Played("Palette", "Over a full screen", "Ctrl+P opens it. The keys of the commands work without the list too, so one list is the whole keyboard of the program.",
             """
             string last = "Ctrl+P shows all commands";

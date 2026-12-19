@@ -67,6 +67,15 @@ internal interface IQuestion
     /// <summary>Work that needs the terminal for itself, for example the editor of the user. It is given out once.</summary>
     Action? TakeOutside();
 
+    /// <summary>The code of the program for its own key, for example to delete an item. It is given out once.</summary>
+    Action? TakeWork();
+
+    /// <summary>Goes on with work beside the keys, such as loading items. <paramref name="now"/>: without waiting for more keys. True while it is not finished.</summary>
+    bool Proceed(bool now);
+
+    /// <summary>The question ends, so nobody waits for its work.</summary>
+    void StopWork();
+
     /// <summary>One key for the field. Returns false when the key did nothing, so a form can use it.</summary>
     bool Handle(ConsoleKeyInfo key);
 

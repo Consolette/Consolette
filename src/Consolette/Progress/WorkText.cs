@@ -87,6 +87,18 @@ internal static class WorkText
             : $"… {hidden.Count} more: {string.Join(", ", states.Select(s => $"{s.Count} {s.State}"))}";
     }
 
+    /// <summary>
+    /// Of several lines the last one that says something. Without the codes of another program, they would break the picture.
+    /// </summary>
+    public static string LastLine(string? text)
+    {
+        ReadOnlySpan<char> rest = text.AsSpan().TrimEnd();
+        int cut = rest.LastIndexOfAny('\n', '\r');
+        string line = (cut < 0 ? rest : rest[(cut + 1)..]).ToString();
+        string clean = RowKit.Clean(line).Trim();
+        return clean.Length > 0 || cut < 0 ? clean : LastLine(rest[..cut].ToString());
+    }
+
     private static string Text(double value, string format) => value.ToString(format, UI.Culture);
 
     /// <summary>How long something took, for reading: "34 ms", "4.2 s", "42 s", "1:05 min", "2:05:10 h".</summary>
@@ -97,7 +109,8 @@ internal static class WorkText
         < 9.95 => Text(time.TotalSeconds, "0.0") + " s",
         < 60 => Text(Math.Floor(time.TotalSeconds), "0") + " s",
         < 3600 => Clock(time) + " min",
-        _ => Clock(time) + " h",
+        < 360_000 => Clock(time) + " h",
+        _ => $"{Text(Math.Floor(time.TotalDays), "0")} days {time.Hours} h",
     };
 
     /// <summary>How long something runs already, in whole seconds, so that it is quiet to look at: "12 s", "1:05 min".</summary>

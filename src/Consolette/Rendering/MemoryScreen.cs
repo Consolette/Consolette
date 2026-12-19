@@ -81,15 +81,31 @@ public sealed class MemoryScreen : UiOutput
         UI.WriteTo(this, work);
     }
 
+    /// <summary>Runs <paramref name="work"/> with this screen instead of the console. Await the result.</summary>
+    public Task Run(Func<Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return UI.WriteTo(this, work);
+    }
+
     /// <summary>Lets this time pass: everything that moves is drawn 20 times for every second.</summary>
     public void Wait(double seconds)
     {
-        long end = _clock.GetTimestamp() + TimeSpan.FromSeconds(seconds).Ticks;
+        long end = _clock.GetTimestamp() + (long)Math.Round(seconds * TimeSpan.TicksPerSecond); // 0.2 + 0.4 is 0.6, not a little less
         while (_clock.GetTimestamp() < end)
         {
             _clock.Move(Math.Min(end - _clock.GetTimestamp(), TimeSpan.TicksPerMillisecond * 50));
             _clock.Ring();
             _stage.Tick();
+        }
+    }
+
+    /// <summary>Presses keys for what moves on it now, for example for <see cref="Progress.On(string, string, Action)"/>: <c>screen.Type("p")</c>.</summary>
+    public void Type(string text)
+    {
+        foreach (char c in text ?? string.Empty)
+        {
+            if (_stage.WantsKeys) _stage.Press(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), char.IsAsciiLetterUpper(c), false, false));
         }
     }
 

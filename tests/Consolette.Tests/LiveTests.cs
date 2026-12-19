@@ -183,7 +183,7 @@ public sealed class LiveTests
     {
         var screen = new MemoryScreen(40, 8);
         Task work = Task.CompletedTask;
-        screen.Run(() => work = UI.Live(async area =>
+        await screen.Run(() => work = UI.Live(async area =>
         {
             area.Show("one");
             await Task.Yield();
@@ -232,16 +232,31 @@ public sealed class LiveTests
     }
 
     [Fact]
-    public void A_picture_higher_than_the_window_shows_its_first_rows_once()
+    public void A_picture_higher_than_the_window_is_cut_while_it_moves_and_whole_at_the_end()
     {
         var screen = new MemoryScreen(20, 5);
         string[] rows = [.. Enumerable.Range(1, 9).Select(i => $"row {i}")];
         screen.Run(() => UI.Live(string.Join("\n", rows), () =>
         {
             screen.Wait(0.2);
-            Film.Shows("row 1\nrow 2\nrow 3\nrow 4", screen);
+            Film.Shows("row 1\nrow 2\nrow 3\n… 6 more rows", screen);
         }));
-        Film.Shows("row 1\nrow 2\nrow 3\nrow 4", screen);
+        // The window scrolled: all nine rows were written, each one once.
+        Film.Shows("row 6\nrow 7\nrow 8\nrow 9", screen);
+        Assert.All(rows[4..], row => Assert.Equal(1, Film.Count(screen.Codes, row)));
+        Film.IsGivenBack(screen);
+    }
+
+    [Fact]
+    public void A_picture_as_high_as_the_window_is_not_cut()
+    {
+        var screen = new MemoryScreen(20, 5);
+        screen.Run(() => UI.Live("a\nb\nc\nd", () =>
+        {
+            screen.Wait(0.2);
+            Film.Shows("a\nb\nc\nd", screen);
+        }));
+        Film.Shows("a\nb\nc\nd", screen);
     }
 
     [Theory]

@@ -70,6 +70,23 @@ public sealed partial class Markdown : UiBlock<Markdown>
         return RowKit.Frame(rows, Math.Min(width, Math.Max(RowKit.Widest(rows) + 4, title.Columns() + 6)), frame, null, theme, title);
     }
 
+    /// <summary>
+    /// The rows of a few blocks in the middle of a text. <paramref name="before"/> is the block above them, it is not drawn again.
+    /// <paramref name="widest"/> are the columns of the text above, so that lines are as long as it.
+    /// </summary>
+    internal static List<Row> After(TextBlock? before, List<TextBlock> blocks, int width, MarkdownStyle style, int widest)
+    {
+        if (blocks.Count == 0) return [];
+        UiTheme theme = ThemeManager.Current;
+        return CodeText.Fit(width, room =>
+        {
+            var painter = new Painter(style, theme, false, null, blocks) { LeastLine = Math.Max(24, widest) };
+            if (before is null) return painter.Blocks(blocks, room, theme.TextStyle, top: true);
+            int above = painter.Blocks([before], room, theme.TextStyle, top: true).Count;
+            return painter.Blocks([before, .. blocks], room, theme.TextStyle, top: true)[above..];
+        });
+    }
+
     /// <summary>Draws the blocks in one look.</summary>
     private sealed class Painter
     {
@@ -79,6 +96,9 @@ public sealed partial class Markdown : UiBlock<Markdown>
         private readonly MarkdownPictures? _pictures;
         private readonly CodePaint _paint;
         private readonly Dictionary<TextBlock, string> _numbers = [];
+
+        /// <summary>A line has at least so many columns.</summary>
+        public int LeastLine { get; init; } = 24;
 
         public Painter(MarkdownStyle style, UiTheme theme, bool addresses, MarkdownPictures? pictures, List<TextBlock> blocks)
         {
@@ -169,7 +189,7 @@ public sealed partial class Markdown : UiBlock<Markdown>
                 }
             }
 
-            int widest = Math.Clamp(RowKit.Widest(rows), Math.Min(width, 24), width);
+            int widest = Math.Clamp(RowKit.Widest(rows), Math.Min(width, LeastLine), width);
             foreach (int row in middle) rows[row] = RowKit.Of(RowKit.Space((widest - rows[row].Columns()) / 2), default).Put(rows[row]);
             foreach (int line in lines) rows[line] = RowKit.Of(RowKit.Repeat(_style.Line, widest), _theme.BorderStyle);
             return rows;

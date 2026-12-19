@@ -136,6 +136,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
+        Browser.IsField = InForm;
         bool used = Browser.Key(key, out bool answers);
         AnswersNow = answers;
         return used;

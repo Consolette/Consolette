@@ -185,7 +185,7 @@ public sealed class ExportTests
     {
         Assert.Equal(500, UI.Record(() => { for (int i = 0; i < 500; i++) UI.Say($"row {i}"); }).Height);
         TextWriter before = Console.Out;
-        Assert.Throws<InvalidOperationException>(() => UI.Record(() => throw new InvalidOperationException("no")));
+        Assert.Throws<InvalidOperationException>(() => UI.Record((Action)(() => throw new InvalidOperationException("no"))));
         Assert.Same(before, Console.Out);
         Assert.Equal("outer inner", UI.Record(() => Console.Write("outer " + UI.Record(() => Console.Write("inner")).Text)).Text);
     }

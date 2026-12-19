@@ -33,7 +33,7 @@ public sealed class LiveArea : IDisposable
     public void Say(string text) => _output.Print(UI.Markup(text));
 
     /// <summary>Writes a component above the picture.</summary>
-    public void Say(UiComponent component) => _output.Print(component);
+    public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
     /// <summary>Takes the picture away until the result is disposed, for example to start another program.</summary>
     public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
@@ -51,25 +51,26 @@ public sealed class LiveArea : IDisposable
         if (_ended) return;
         _ended = true;
         UiComponent? last = _leavesNothing ? null : _shown;
-        if (_stage is not null) _stage.End(_part, width => Part.Last(last, width, _output.Size.Height));
+        if (_stage is not null) _stage.End(_part, width => Part.Draw(last, width, Math.Max(1, _output.Size.Height - 1)));
         else if (last is not null) _output.Print(last);
     }
 
     private sealed class Part(LiveArea area) : LivePart
     {
-        internal override List<Row> Rows(int width, int height) => Draw(area._shown, width, height);
-
-        // A screen layout gets the window, everything else is as high as it needs.
-        private static List<Row> Draw(UiComponent? shown, int width, int room) =>
-            shown is null ? [] : shown.WantsHeight ? shown.Fill(width, room) : shown.RowsFor(width);
-
-        public static List<Row> Last(UiComponent? last, int width, int height)
+        internal override List<Row> Rows(int width, int height)
         {
-            int room = Math.Max(1, height - 1);
-            List<Row> rows = Draw(last, width, room);
-            if (rows.Count > room) rows.RemoveRange(room, rows.Count - room);
+            List<Row> rows = Draw(area._shown, width, height);
+            int hidden = rows.Count - height + 1;
+            if (hidden <= 1) return rows;
+            // The window is too low. At the end all of it is written, and then the user can go up to the first rows.
+            rows.RemoveRange(height - 1, hidden);
+            if (height > 1) rows.Add(RowKit.Of($"… {hidden} more rows", ThemeManager.Current.MutedStyle).Cut(width));
             return rows;
         }
+
+        /// <summary>A screen layout gets the window, everything else is as high as it needs.</summary>
+        public static List<Row> Draw(UiComponent? shown, int width, int room) =>
+            shown is null ? [] : shown.WantsHeight ? shown.Fill(width, room) : shown.RowsFor(width);
     }
 }
 

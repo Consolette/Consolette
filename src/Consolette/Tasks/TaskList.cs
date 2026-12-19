@@ -100,11 +100,36 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         return this;
     }
 
-    /// <summary>Tries the step that was added last again when it fails, this many times.</summary>
-    public TaskList Retry(int times)
+    /// <summary>
+    /// Tries the step that was added last again when it fails, this many times. <paramref name="wait"/> is the time before every new
+    /// try: <c>.Add("Upload", Upload).Retry(3, wait: TimeSpan.FromSeconds(2))</c>.
+    /// </summary>
+    public TaskList Retry(int times, TimeSpan wait = default)
     {
-        if (_steps.Count > 0) _steps[^1].Tries = 1 + Math.Max(0, times);
+        if (_steps.Count > 0) (_steps[^1].Tries, _steps[^1].Wait) = (1 + Math.Max(0, times), wait);
         return this;
+    }
+
+    /// <summary>
+    /// Says how to take back the step that was added last: <c>.Add("Migrate", Migrate).Undo(Restore)</c>. When a later step fails or the
+    /// list is cancelled, all finished steps are taken back, from the last one to the first one. With <see cref="KeepGoing"/> nothing is.
+    /// </summary>
+    public TaskList Undo(Func<Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        if (_steps.Count > 0) _steps[^1].Undo = work;
+        return this;
+    }
+
+    /// <summary>Says how to take back the step that was added last.</summary>
+    public TaskList Undo(Action work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return Undo(() =>
+        {
+            work();
+            return Task.CompletedTask;
+        });
     }
 
     /// <summary>Leaves out the step that was added last when it is not necessary.</summary>
@@ -138,9 +163,17 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         foreach (TaskStep step in _steps) step.Reset();
         var part = new Part(this);
         stage?.Begin(part, output);
+        TaskLines? lines = stage is null ? new TaskLines(output) : null;
         try
         {
-            return await RunSteps(stage is null ? new TaskLines(output) : null, cancellationToken).ConfigureAwait(false);
+            bool good = await RunSteps(lines, cancellationToken).ConfigureAwait(false);
+            if (!good && !_keepsGoing) await TakeBack(lines).ConfigureAwait(false);
+            return good;
+        }
+        catch (OperationCanceledException) when (!_keepsGoing)
+        {
+            await TakeBack(lines).ConfigureAwait(false);
+            throw;
         }
         finally
         {
@@ -163,6 +196,11 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
 
     internal void Reset() => _steps.ForEach(s => s.Reset());
 
+    internal async Task TakeBack(TaskLines? lines)
+    {
+        for (int i = _steps.Count - 1; i >= 0; i--) await _steps[i].TakeBack(lines).ConfigureAwait(false);
+    }
+
     internal async Task<bool> RunSteps(TaskLines? lines, CancellationToken token)
     {
         bool good = true;
@@ -177,7 +215,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
                     step.Miss();
                     lines?.Missed(step);
                 }
-                else if (!await step.Run(lines, token).ConfigureAwait(false)) Volatile.Write(ref good, false);
+                else if (!await step.Work(lines, token).ConfigureAwait(false)) Volatile.Write(ref good, false);
             }
             finally
             {
@@ -357,19 +395,23 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
             }
 
             rows.Add(row);
-            rows.AddRange(ErrorOf(lines[i], RowKit.Of(lines[i].Below, theme.BorderStyle).Pad(indents[i]), width, theme, errorRows));
+            rows.AddRange(Under(lines[i], RowKit.Of(lines[i].Below, theme.BorderStyle).Pad(indents[i]), width, theme, errorRows));
         }
 
         return rows;
     }
 
-    /// <summary>Why a step failed, below its title.</summary>
-    private static List<Row> ErrorOf(Line line, Row indent, int width, UiTheme theme, int most)
+    /// <summary>What stands below the title: the last lines of a step that runs, or why it failed and all of its lines.</summary>
+    private List<Row> Under(Line line, Row indent, int width, UiTheme theme, int most)
     {
-        if (line.Now.State != WorkState.Failed || line.Now.Text.Length == 0) return [];
+        if (line.Now.State is not (WorkState.Failed or WorkState.Running)) return [];
         if (width - indent.Columns() < 10) indent = [];
-        List<Row> rows = RowKit.Wrap(RowKit.Clean(line.Now.Text).TrimEnd(), theme.ErrorStyle, width - indent.Columns());
-        return [.. rows.Take(most).Select(row => new Row(indent).Put(row))];
+        int room = width - indent.Columns();
+        List<Row> rows = [];
+        if (line.Now.State == WorkState.Failed && line.Now.Text.Length > 0) rows = [.. RowKit.Wrap(RowKit.Clean(line.Now.Text).TrimEnd(), theme.ErrorStyle, room).Take(most)];
+        if (!_live && line.Now.State == WorkState.Failed) rows.AddRange(line.Now.Log.All(room));
+        else if (_live) rows.AddRange(line.Now.Log.Tail(Math.Min(OutputLog.Few, most - rows.Count), room, theme));
+        return indent.Count == 0 ? rows : rows.ConvertAll(row => new Row(indent).Put(row));
     }
 
     private List<Row> Timeline(List<Line> lines, int width, TimeSpan time, UiTheme theme, int errorRows)
@@ -389,7 +431,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
             if (details.Count > 0 && text.Count > 0) details.Put("  ", default);
             details.Put(text);
             if (details.Count > 0) rows.Add(new Row(side).Put(details));
-            rows.AddRange(ErrorOf(line, side, width, theme, errorRows));
+            rows.AddRange(Under(line, side, width, theme, errorRows));
             if (details.Count == 0 && i < lines.Count - 1 && errorRows > 2) rows.Add(side);
         }
 
@@ -404,8 +446,9 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         var below = new List<Row>();
         foreach (Line line in lines)
         {
-            if (line.Now.State is WorkState.Running or WorkState.Failed or WorkState.Warning && line.Now.Text.Length > 0)
-                below.AddRange(RowKit.Wrap(RowKit.Clean(line.Now.Text).TrimEnd(), line.Now.State == WorkState.Running ? theme.MutedStyle : line.Now.State.Tone().Style(theme), width));
+            if (line.Now.State is WorkState.Running or WorkState.Warning && line.Now.Text.Length > 0)
+                below.AddRange(RowKit.Wrap(RowKit.Clean(line.Now.Text).TrimEnd(), line.Now.State == WorkState.Running ? theme.MutedStyle : theme.WarningStyle, width));
+            below.AddRange(Under(line, [], width, theme, int.MaxValue));
             if (line.Depth > 0) continue;
             Row step = Sign(line.Now.State, time, theme).Put(" ", default).Put(line.Now.Title.Row(theme, TitleStyle(line.Now.State, theme)));
             string took = TimeOf(line.Now);

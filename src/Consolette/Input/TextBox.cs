@@ -161,13 +161,6 @@ internal static class Answers
         return type.IsEnum ? [.. Enum.GetNames(type).Select(name => (T)Enum.Parse(type, name)).Distinct()] : null;
     }
 
-    /// <summary><c>ExtraLarge</c> → <c>Extra large</c>.</summary>
-    public static string Words(string name)
-    {
-        string text = ValueText.Kebab(name).Replace('-', ' ');
-        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-    }
-
     /// <summary>Reads with a function of the program.</summary>
     public static bool TryReadWith<T>(Func<string, T> read, string text, out T answer, out string problem)
     {
@@ -193,6 +186,7 @@ internal static class Answers
         DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTime time => time.ToString(time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
         TimeOnly time => time.ToString(time.Second == 0 ? "HH:mm" : "HH:mm:ss", CultureInfo.InvariantCulture),
+        Enum name => EnumNames.Of(name),
         IFormattable other => other.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? string.Empty,
     };

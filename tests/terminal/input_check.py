@@ -141,19 +141,32 @@ class Tool:
     def lines(self):
         return [line for line in ("".join(row).rstrip() for row in self.screen.g) if line]
 
+    def collect(self, seconds):
+        """
+        Waits for the end and returns what went into the pipes, or None when it takes longer. The terminal is read meanwhile: a program
+        that writes into a full one waits for ever, and macOS does not even let it die then.
+        """
+        until = time.time() + seconds
+        while time.time() < until:
+            try:
+                return self.process.communicate(timeout=0.02)
+            except subprocess.TimeoutExpired:
+                self.raw += pump(self.master, self.screen, quiet=0, limit=0.05)
+        return None
+
     def end(self, limit=5):
         """Waits for the end. Returns what went into the pipes."""
         self.wait(quiet=0.4, limit=limit)
-        try:
-            out, error = self.process.communicate(timeout=3 * limit)  # a program that ends does not wait here
-        except subprocess.TimeoutExpired:
+        streams = self.collect(3 * limit)  # a program that ends does not wait here
+        if streams is None:
             try:
                 os.killpg(self.process.pid, signal.SIGKILL)
                 late = b"[does not end]"
             except (ProcessLookupError, PermissionError):  # it ended just now, macOS says "not permitted" then
                 late = b""
-            out, error = self.process.communicate()
-            error = (error or b"") + late
+            out, error = self.collect(10) or (b"", b"[not even after kill]")
+            streams = out, (error or b"") + late
+        out, error = streams
         self.wait(quiet=0.1, limit=0.5)
         os.close(self.slave)
         os.close(self.master)
@@ -425,9 +438,10 @@ def run_case(number):
 
 
 def main():
-    # A shell starts background jobs (`&`, as in tools/check.sh) with SIGINT ignored, and the programs
-    # under test inherit that, so Ctrl+C would do nothing. Set it back to normal.
+    # A shell starts background jobs (`&`, as in tools/check.sh) with SIGINT and SIGQUIT ignored, and the
+    # programs under test inherit that, so Ctrl+C would do nothing. Set them back to normal.
     signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGQUIT, signal.SIG_DFL)
     if not os.path.exists(LIBRARY):
         sys.exit(f"{NAME}: build the solution first (dotnet build Consolette.slnx -c Release)")
     folder = os.path.realpath(tempfile.mkdtemp(prefix="consolette-input-"))

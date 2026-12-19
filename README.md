@@ -230,6 +230,18 @@ UI.Progress(p =>
 int tables = UI.Status("Reading the database", () => 12); // a spinner, then one line with the time
 ```
 
+Many items at the same time, another program and a text that arrives in pieces need one line each.
+
+```csharp
+string[] pages = ["home", "shop", "help"];
+
+await UI.Together(pages, "Checking", async (page, stop) => await Task.Delay(500, stop), most: 8);
+
+if (!UI.Run("Looking for .NET", "dotnet", "--version").Ok) return; // its last lines, and all of them after an error
+
+string answer = await UI.Markdown(pages.ToAsyncEnumerable()); // for example the answer of an AI model
+```
+
 ### Steps
 
 `Run` does the work and shows how far it is. After a step that fails, the others do not run.
@@ -243,6 +255,8 @@ bool ok = new TaskList()
     .Add("Publish", () => throw new Exception("the server closed the connection"))
     .Run();
 ```
+
+`.Retry(3, wait: TimeSpan.FromSeconds(2))` tries a step again, and `.Undo(Restore)` takes it back when a later step fails.
 
 The same list can show work that ran somewhere else.
 
@@ -296,6 +310,18 @@ new Select<string>("Region")
     .Describe(x => x == "London" ? "nearest" : null)
     .Style(SelectStyles.Boxed)
     .Print();
+```
+
+Every list filters while the user types, and it takes any type: functions give the text, the quiet text, the group and
+the preview of an item. Your own keys work on the current item while the list stays open:
+
+```csharp
+string branch = new Select<string>("Branch")
+    .Items("main", "fix/login", "old/menu")
+    .On("Ctrl+D", "delete", (list, name) => list.Remove(name))
+    .OrNew(name => name.Trim())       // the typed text can be a new item
+    .Ask();
+IReadOnlyList<string> goals = UI.Arrange("Most important first", ["Speed", "Looks", "Size"]);
 ```
 
 Days, times, numbers, switches, stars and colors have questions of their own. The user changes them with the arrows
@@ -376,8 +402,8 @@ It also changes known types: `UI.Values.For<DateOnly>().Show(d => d.ToString("dd
 
 ### A lot of data
 
-`UI.Browse` shows any list on the whole window: arrows move, `s` sorts, `/` filters while you type, `Enter` shows the
-details, `q` closes it. `UI.Pick` returns the row that the user takes, `UI.PickMany` returns several rows.
+`UI.Browse` shows any list on the whole window: arrows move, typing filters as in every list, `Ctrl+S` sorts, `Enter`
+shows the details, `q` closes it. `UI.Pick` returns the row that the user takes, `UI.PickMany` returns several rows.
 
 ```csharp
 Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Bolton", 78.4), new("cache-1", "Leeds", 63.2)];

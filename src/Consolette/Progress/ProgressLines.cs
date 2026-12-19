@@ -25,6 +25,12 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
 
     public void See(ProgressTask task, ProgressColumns columns)
     {
+        // What runs inside of a task has no lines of its own, only an error is worth one.
+        for (ProgressTask? one = task; one is not null; one = one.Parent)
+        {
+            if (one.IsGuest && one.State != WorkState.Failed) return;
+        }
+
         lock (_gate)
         {
             // A new task can still say that it begins later or is not necessary, so its line waits for a moment.
@@ -79,7 +85,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         }
 
         if (now.Part is not { } part) return;
-        task.Forecast.See(now.Elapsed.TotalSeconds, now.Value, now.Max);
+        task.Forecast.See(now);
         int tenth = (int)(part * 10 + 1e-9);
         if (tenth <= told.Tenth || progress.Clock.GetElapsedTime(told.At) < TimeSpan.FromSeconds(1)) return;
         (told.Tenth, told.At) = (tenth, progress.Clock.GetTimestamp());
@@ -101,12 +107,13 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         {
             string note = now.State == WorkState.Skipped ? "skipped" + (now.Note.Length > 0 ? ", " + now.Note : "")
                 : now.State == WorkState.Failed && now.Note.Length == 0 ? "failed" : now.Note;
-            line.Styled(string.Join(", ", new[] { note, amount }.Where(t => !string.IsNullOrEmpty(t))) is { Length: > 0 } text ? ": " + text : "",
+            line.Styled(string.Join(", ", new[] { note, amount, now.Tally(withGood: amount is null) }.Where(t => !string.IsNullOrEmpty(t))) is { Length: > 0 } text ? ": " + text : "",
                 now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Default);
         }
 
         if (now.State is not WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed));
         Write(line);
+        if (now.State == WorkState.Failed && !task.Lines.IsEmpty) output.Print(task.Lines.Whole(indent: 2), wide: true);
     }
 
     private void Write(StyledLine line) => output.Print(line, wide: true);

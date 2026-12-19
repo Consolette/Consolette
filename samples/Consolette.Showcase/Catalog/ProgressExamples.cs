@@ -194,6 +194,7 @@ public static class ProgressExamples
                     else task.Done();
                 }
             }), still: 0.5),
+        .. WorkExamples.Progress,
         Example.Of("Progress", "Several bars", "Bars below each other, each in the color that fits.",
             () => new Stack(
                 new ProgressBar("Tests   ", 100).Style(ProgressBarStyles.Success),

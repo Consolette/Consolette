@@ -11,6 +11,8 @@ internal static class LinkAddress
     {
         if (string.IsNullOrWhiteSpace(address)) return null;
         address = address.Trim();
+        // Windows does not take "/home/ann" as a full path, but a log from another computer has such ones.
+        if (address[0] == '/' && !address.StartsWith("//", StringComparison.Ordinal)) return "file://" + string.Join('/', address.Split('/').Select(Uri.EscapeDataString));
         if (IsPath(address) && Uri.TryCreate(address, UriKind.Absolute, out Uri? file) && file.IsFile) return file.AbsoluteUri;
         if (!address.AsSpan().ContainsAnyInRange('\0', ' ') && !address.Contains('\x7f')) return address;
         var clean = new System.Text.StringBuilder(address.Length + 8);
@@ -27,8 +29,8 @@ internal static class LinkAddress
     public static bool IsWeb(ReadOnlySpan<char> text) =>
         text.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>"/home/ann/a b.txt", "C:\Films\a.mp4" and "\\server\share".</summary>
+    /// <summary>"C:\Films\a.mp4", "\\server\share" and "//server/share".</summary>
     private static bool IsPath(string text) =>
-        text[0] == '/' || text.StartsWith(@"\\", StringComparison.Ordinal)
+        text.StartsWith("//", StringComparison.Ordinal) || text.StartsWith(@"\\", StringComparison.Ordinal)
         || (text.Length > 2 && char.IsAsciiLetter(text[0]) && text[1] == ':' && text[2] is '\\' or '/');
 }

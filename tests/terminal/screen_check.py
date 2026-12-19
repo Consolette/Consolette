@@ -249,12 +249,12 @@ def check_page(job):
     shell = text(screen)
     problems = []
 
-    def press(keys, quiet=0.3, until=None):
+    def press(keys, quiet=0.3, until=None, pause=0.03):
         """Presses keys and reads the answer. until: what must come of it; a busy computer gets time for it."""
         for key in keys:
             try: os.write(master, key)
             except OSError: return
-            time.sleep(0.03)
+            time.sleep(pause)
         pump(master, screen, quiet=quiet, limit=2.5)
         end = time.time() + 15
         while until and p.poll() is None and not until() and time.time() < end:
@@ -281,7 +281,7 @@ def check_page(job):
 
     try:
         pump(master, screen, need="Consolette Showcase")
-        press([b"\x1b[B"] * index)
+        press([b"\x1b[6~"] * (index // 10) + [b"\x1b[B"] * (index % 10), pause=0.01)  # PgDn goes ten entries down
         # On a busy computer the last arrow key may be drawn later than the others.
         end = time.time() + 15
         while not on_entry() and time.time() < end:

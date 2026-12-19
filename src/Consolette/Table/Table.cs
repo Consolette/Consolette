@@ -38,13 +38,22 @@ public sealed partial class Table : UiComponent
     private int _maxWidth = int.MaxValue, _maxRows = int.MaxValue;
     private bool _expand, _header = true, _numbered, _keepColumns;
     private int[]? _natural; // the widest cell of every column; null after a change
-    private int _naturalLimit;
+    private int _naturalLimit, _changes;
+    private readonly Lock _gate = new(); // a table can be changed by several threads while it is shown; an entry itself never changes
 
     /// <summary>A table with these columns.</summary>
     public Table(params string[] headers) => Columns(headers);
 
     /// <summary>The number of rows.</summary>
-    public int Count => _rows.Count(row => row.Kind == RowKind.Data);
+    public int Count
+    {
+        get
+        {
+            lock (_gate) return CountRows();
+        }
+    }
+
+    private int CountRows() => _rows.Count(row => row.Kind == RowKind.Data);
 
     /// <summary>
     /// A table from a list: one row for every item. Without <c>.Column(...)</c> it has a column for every
@@ -75,8 +84,7 @@ public sealed partial class Table : UiComponent
     public Table Columns(params string[] headers)
     {
         ArgumentNullException.ThrowIfNull(headers);
-        foreach (string header in headers) _columns.Add(new ColumnSpec { Header = header });
-        return Changed();
+        return Change(() => _columns.AddRange(headers.Select(header => new ColumnSpec { Header = header })));
     }
 
     /// <summary>Adds a column.</summary>
@@ -88,17 +96,15 @@ public sealed partial class Table : UiComponent
     public Table Column(string header, Action<TableColumn> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
-        ColumnSpec? column = _columns.Find(c => c.Header.PlainText == header);
-        if (column is null) _columns.Add(column = new ColumnSpec { Header = header });
-        configure(new TableColumn(column));
-        return Changed();
+        return Change(() =>
+        {
+            ColumnSpec? column = _columns.Find(c => c.Header.PlainText == header);
+            if (column is null) _columns.Add(column = new ColumnSpec { Header = header });
+            configure(new TableColumn(column));
+        });
     }
 
-    internal void AddColumn(ColumnSpec column)
-    {
-        _columns.Add(column);
-        Changed();
-    }
+    internal void AddColumn(ColumnSpec column) => Change(() => _columns.Add(column));
 
     // ------------------------------------------------------------------ rows
 
@@ -106,70 +112,55 @@ public sealed partial class Table : UiComponent
     /// Adds a row. Every value works: texts, numbers, dates, yes/no, components. A text is shown as it is,
     /// never as tags; for tags use <c>UI.Markup("...")</c>. Values without a header get a column without a name.
     /// </summary>
-    public Table Row(params object?[] cells)
+    public Table Row(params object?[] cells) => Add(new Entry { Cells = Cells(cells) });
+
+    private Table Add(Entry entry)
     {
-        _rows.Add(new Entry { Cells = Cells(cells) });
-        return Changed();
+        lock (_gate)
+        {
+            _rows.Add(entry);
+            return Changed();
+        }
     }
 
     /// <summary>Adds many rows at once.</summary>
     public Table Rows(IEnumerable<object?[]> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        foreach (object?[] row in rows) _rows.Add(new Entry { Cells = Cells(row) });
-        return Changed();
+        List<Entry> all = [.. rows.Select(row => new Entry { Cells = Cells(row) })];
+        return Change(() => _rows.AddRange(all));
     }
 
     /// <summary>Adds a heading over the whole width, for the rows that follow.</summary>
-    public Table Section(StyledLine title)
-    {
-        _rows.Add(new Entry { Kind = RowKind.Section, Cells = [new TableCell(title)] });
-        return Changed();
-    }
+    public Table Section(StyledLine title) => Add(new Entry { Kind = RowKind.Section, Cells = [new TableCell(title)] });
 
     /// <summary>Adds a line between the last row and the next one.</summary>
-    public Table Line()
-    {
-        _rows.Add(new Entry { Kind = RowKind.Line });
-        return this;
-    }
+    public Table Line() => Add(new Entry { Kind = RowKind.Line });
 
     /// <summary>Colors the last row by its meaning. Cells with a color of their own keep it.</summary>
-    public Table Highlight(Tone tone)
+    public Table Highlight(Tone tone) => Change(() =>
     {
-        if (_rows.Count > 0) _rows[^1].Tone = tone;
-        return this;
-    }
+        if (_rows.Count > 0) _rows[^1] = new Entry { Kind = _rows[^1].Kind, Cells = _rows[^1].Cells, Tone = tone };
+    });
 
     /// <summary>Replaces one cell, for tables that change while they are shown.</summary>
-    public Table Set(int row, int column, object? value)
+    public Table Set(int row, int column, object? value) => Change(() =>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(column);
-        Entry entry = Data(row);
-        if (column >= entry.Cells.Length)
-        {
-            int before = entry.Cells.Length;
-            Array.Resize(ref entry.Cells, column + 1);
-            for (int i = before; i < column; i++) entry.Cells[i] = new TableCell(string.Empty);
-        }
-
-        entry.Cells[column] = TableCell.From(value);
-        return Changed();
-    }
+        int place = Place(row);
+        Entry entry = _rows[place];
+        var cells = new TableCell[Math.Max(entry.Cells.Length, column + 1)];
+        entry.Cells.CopyTo(cells, 0);
+        for (int i = entry.Cells.Length; i < column; i++) cells[i] = new TableCell(string.Empty);
+        cells[column] = TableCell.From(value);
+        _rows[place] = new Entry { Cells = cells, Tone = entry.Tone };
+    });
 
     /// <summary>Removes a row.</summary>
-    public Table Remove(int row)
-    {
-        _rows.Remove(Data(row));
-        return Changed();
-    }
+    public Table Remove(int row) => Change(() => _rows.RemoveAt(Place(row)));
 
     /// <summary>Removes all rows. The columns stay.</summary>
-    public Table Clear()
-    {
-        _rows.Clear();
-        return Changed();
-    }
+    public Table Clear() => Change(_rows.Clear);
 
     /// <summary>Adds a last row for sums.</summary>
     public Table Footer(params object?[] cells)
@@ -178,12 +169,15 @@ public sealed partial class Table : UiComponent
         return Changed();
     }
 
-    private Entry Data(int row)
+    /// <summary>Where the row with this number stands. Headings and lines between the rows do not count.</summary>
+    private int Place(int row)
     {
-        int left = row;
-        foreach (Entry entry in _rows)
-            if (entry.Kind == RowKind.Data && left-- == 0) return entry;
-        int count = Count;
+        for (int i = 0, left = row; i < _rows.Count; i++)
+        {
+            if (_rows[i].Kind == RowKind.Data && left-- == 0) return i;
+        }
+
+        int count = CountRows();
         throw new ArgumentOutOfRangeException(nameof(row), row, count switch
         {
             0 => "The table has no rows.",
@@ -269,9 +263,17 @@ public sealed partial class Table : UiComponent
 
     private Table Changed()
     {
-        _natural = null;
-        _settled = false;
+        lock (_gate) (_natural, _settled, _changes) = (null, false, _changes + 1);
         return this;
+    }
+
+    private Table Change(Action change)
+    {
+        lock (_gate)
+        {
+            change();
+            return Changed();
+        }
     }
 
     // ------------------------------------------------------------------ drawing
@@ -317,17 +319,24 @@ public sealed partial class Table : UiComponent
     }
 
     // The columns and rows that are really shown: with numbers, without the rows over the limit.
-    private (List<ColumnSpec> Columns, List<Entry> Rows, TableCell[]? Footer, int Hidden) View()
+    private (List<ColumnSpec> Columns, List<Entry> Rows, TableCell[]? Footer, int Hidden, int[]? Natural, int Changes) View(int widest)
     {
-        List<ColumnSpec> columns = AllColumns();
-        List<Entry> rows = _rows;
-        TableCell[]? footer = _footer;
-        int hidden = 0;
-        if (_maxRows < int.MaxValue && Count > _maxRows)
+        List<ColumnSpec> columns;
+        List<Entry> rows;
+        TableCell[]? footer;
+        int[]? natural;
+        int hidden = 0, changes;
+        lock (_gate)
         {
-            hidden = Count - _maxRows;
+            (columns, rows, footer, changes) = ([.. AllColumns()], [.. _rows], _footer, _changes);
+            natural = _numbered || _naturalLimit != widest ? null : _natural;
+        }
+
+        if (_maxRows < int.MaxValue && rows.Count(row => row.Kind == RowKind.Data) is var all && all > _maxRows)
+        {
+            hidden = all - _maxRows;
             int left = _maxRows;
-            rows = [.. _rows.TakeWhile(row => row.Kind != RowKind.Data ? left > 0 : left-- > 0)];
+            rows = [.. rows.TakeWhile(row => row.Kind != RowKind.Data ? left > 0 : left-- > 0)];
         }
 
         if (_numbered && columns.Count > 0)
@@ -345,6 +354,15 @@ public sealed partial class Table : UiComponent
             if (footer is not null) footer = Escaped(new Entry { Cells = footer }).Cells;
         }
 
-        return (columns, rows, footer, hidden);
+        return (columns, rows, footer, hidden, natural, changes);
+    }
+
+    /// <summary>Keeps the widest cells of a picture for the next one, when nothing has changed since.</summary>
+    private void Keep(int[] natural, int widest, int changes)
+    {
+        lock (_gate)
+        {
+            if (changes == _changes) (_natural, _naturalLimit) = (natural, widest);
+        }
     }
 }

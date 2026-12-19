@@ -38,6 +38,11 @@ public static partial class UI
         var pressed = new UiKeys(output, Redirected.Value);
         keys?.Invoke(pressed);
         RunIn(output, pressed, program);
+        return Shown(output, pressed);
+    }
+
+    private static Recording Shown(MemoryOutput output, UiKeys pressed)
+    {
         pressed.End();
         return new Recording(output.All().Draw(output.Width)) { FullScreen = output.FullScreen };
     }
@@ -60,15 +65,7 @@ public static partial class UI
     private static void RunIn(MemoryOutput output, UiKeys? keys, Action work)
     {
         (UiOutput? before, UiKeys? keysBefore) = (Redirected.Value, Keys.Value);
-        lock (WriterGate)
-        {
-            if (_recordings++ == 0)
-            {
-                _consoleWriter = Console.Out;
-                Console.SetOut(new RecordedWriter(_consoleWriter));
-            }
-        }
-
+        CatchConsole();
         (Redirected.Value, Keys.Value) = (output, keys ?? keysBefore);
         try
         {
@@ -77,10 +74,26 @@ public static partial class UI
         finally
         {
             (Redirected.Value, Keys.Value) = (before, keysBefore);
-            lock (WriterGate)
-            {
-                if (--_recordings == 0) Console.SetOut(_consoleWriter!);
-            }
+            LeaveConsole();
+        }
+    }
+
+    /// <summary>What the recorded code writes with Console.WriteLine is recorded too, until <see cref="LeaveConsole"/>.</summary>
+    private static void CatchConsole()
+    {
+        lock (WriterGate)
+        {
+            if (_recordings++ > 0) return;
+            _consoleWriter = Console.Out;
+            ConsoleWriters.Put(error: false, new RecordedWriter(_consoleWriter));
+        }
+    }
+
+    private static void LeaveConsole()
+    {
+        lock (WriterGate)
+        {
+            if (--_recordings == 0) Console.SetOut(_consoleWriter!);
         }
     }
 

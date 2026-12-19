@@ -7,8 +7,8 @@ namespace Consolette;
 /// </summary>
 public sealed class ProgressColumns
 {
-    /// <summary>One cell: the task, its values of this moment and the time since the picture began.</summary>
-    internal readonly record struct Cell(ProgressTask Task, ProgressTask.Moment Now, UiTheme Theme, TimeSpan Time, bool IsSum);
+    /// <summary>One cell: the task, its values of this moment, the time since the picture began and the columns of the window.</summary>
+    internal readonly record struct Cell(ProgressTask Task, ProgressTask.Moment Now, UiTheme Theme, TimeSpan Time, bool IsSum, int Room);
 
     /// <summary>
     /// How a column is drawn. <paramref name="Rank"/>: the smallest one disappears first, 0 never does.
@@ -22,6 +22,7 @@ public sealed class ProgressColumns
         Name,
         Bar,
         Amount,
+        Tally,
         Other,
     }
 
@@ -38,7 +39,11 @@ public sealed class ProgressColumns
     internal bool HasNote { get; private set; }
 
     /// <summary>Shows only warnings.</summary>
-    internal static Column WarningNote { get; } = new(Kind.Other, 1, false, c => c.Now.Warned ? RowKit.Of(c.Now.Note, c.Theme.WarningStyle) : []);
+    internal static Column WarningNote { get; } = new(Kind.Other, 1, false, c => c.Now.Warned ? NoteRow(c) : []);
+
+    /// <summary>How many pieces failed or were skipped. It is more important than the time and the numbers.</summary>
+    internal Column Tally => field ??= new(Kind.Tally, 7, false,
+        c => RowKit.Of(c.Now.Tally(withGood: !HasAmount && c.Room >= 60, onlyWorst: c.Room < 44), c.Now.Failed > 0 ? c.Theme.ErrorStyle.WithBold(false) : c.Theme.MutedStyle));
 
     internal static ProgressColumns Usual() => new ProgressColumns().Spinner().Name().Bar().Percent().TimeLeft().Note();
 
@@ -108,8 +113,13 @@ public sealed class ProgressColumns
     public ProgressColumns Note()
     {
         HasNote = true;
-        return Add(Kind.Other, 1, false, c => RowKit.Of(c.Now.Note, c.Now.Warned ? c.Theme.WarningStyle : c.Theme.MutedStyle));
+        All.Add(NoteColumn);
+        return this;
     }
+
+    internal static Column NoteColumn { get; } = new(Kind.Other, 1, false, NoteRow);
+
+    private static Row NoteRow(Cell cell) => RowKit.Of(cell.Now.Note, cell.Now.Warned ? cell.Theme.WarningStyle : cell.Theme.MutedStyle);
 
     /// <summary>A text of your own: <c>.Text(task => UI.Line().Muted(task.Name))</c>. It is asked for every picture.</summary>
     public ProgressColumns Text(Func<ProgressTask, StyledLine> text)
@@ -133,6 +143,7 @@ public sealed class ProgressColumns
 
     private static UiStyle Number(Cell cell) => cell.Now.State switch
     {
+        _ when cell.Now.IsTooMuch => cell.Theme.WarningStyle,
         WorkState.Done => cell.Theme.SuccessStyle,
         WorkState.Running or WorkState.Warning => cell.Theme.TextStyle,
         _ => cell.Theme.MutedStyle,
@@ -149,18 +160,22 @@ public sealed class ProgressColumns
     internal string? AmountText(ProgressTask.Moment now) =>
         !HasAmount || now.Value == 0 && now.Max is null ? null
         : !HasBytes ? CountText(now, string.Empty)
-        : now.Max is { } max && now.Value >= max ? WorkText.Size(max) : BytesText(now);
+        : now.Max is { } max && now.Value >= max && !now.IsTooMuch ? WorkText.Size(max) : BytesText(now);
 
     private static double? SpeedOf(Cell cell) => cell.Now.State switch
     {
         WorkState.Running => cell.Task.Forecast.Speed,
-        WorkState.Done or WorkState.Warning when cell.Now.Elapsed.TotalSeconds >= 0.1 => cell.Now.Value / cell.Now.Elapsed.TotalSeconds,
+        WorkState.Done or WorkState.Warning when cell.Now.Elapsed.TotalSeconds >= 0.1 && cell.Now.Value > cell.Now.From => (cell.Now.Value - cell.Now.From) / cell.Now.Elapsed.TotalSeconds,
         _ => null,
     };
 
-    private string SpeedText(double speed, string unit) => HasBytes
-        ? WorkText.Bytes(speed) + "/s"
-        : WorkText.Count(speed >= 100 ? Math.Round(speed) : Math.Round(speed, 1)) + (unit.Length > 0 ? " " + unit : " ") + "/s";
+    // Slow work gets a longer time, so that there is always a number to read: 30 files/min, 12 files/h.
+    private string SpeedText(double speed, string unit)
+    {
+        if (HasBytes) return WorkText.Bytes(speed) + "/s";
+        (speed, string time) = speed switch { >= 0.995 or <= 0 => (speed, "/s"), >= 1 / 60.0 => (speed * 60, "/min"), _ => (speed * 3600, "/h") };
+        return $"{WorkText.Count(speed >= 100 ? Math.Round(speed) : Math.Round(speed, 1))} {unit}{time}";
+    }
 
     private static Row LeftRow(Cell cell)
     {

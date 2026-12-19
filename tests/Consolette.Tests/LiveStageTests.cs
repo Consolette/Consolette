@@ -1,0 +1,155 @@
+using Consolette.Rendering;
+using Xunit;
+
+namespace Consolette.Tests;
+
+/// <summary>What the stage below every moving picture promises: frames, ends, text above, questions.</summary>
+public sealed class LiveStageTests
+{
+    [Fact]
+    public void Frames_are_drawn_until_the_end()
+    {
+        var screen = new MemoryScreen(80, 24);
+        int frames = 0;
+        screen.Run(() =>
+        {
+            using LiveArea live = UI.Live(new Drawn(() => $"Frame {++frames}"));
+            screen.Wait(0.5);
+            Assert.True(frames >= 10, $"{frames} frames in half a second");
+            live.Dispose();
+            int last = frames;
+            screen.Wait(0.5);
+            Assert.Equal(last, frames);
+        });
+        Film.Shows($"Frame {frames}", screen);
+    }
+
+    [Fact]
+    public void The_last_state_is_drawn_also_when_it_ends_right_after_the_start()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            var screen = new MemoryScreen(20, 4);
+            string state = "first";
+            screen.Run(() =>
+            {
+                using LiveArea live = UI.Live(new Drawn(() => state));
+                state = "done";
+            });
+            Film.Shows("done", screen);
+            Film.IsGivenBack(screen);
+        }
+    }
+
+    [Fact]
+    public void It_can_be_ended_twice()
+    {
+        var screen = new MemoryScreen(20, 4);
+        screen.Run(() =>
+        {
+            LiveArea live = UI.Live("once");
+            live.Dispose();
+            live.Dispose();
+        });
+        Film.Shows("once", screen);
+    }
+
+    [Fact]
+    public void Nothing_can_be_missing()
+    {
+        Assert.Throws<ArgumentNullException>(() => UI.Live((UiComponent)null!));
+        Assert.Throws<ArgumentNullException>(() => UI.Live((Action<LiveArea>)null!));
+        Assert.Throws<ArgumentNullException>(() => UI.Live("text", (Action)null!));
+        new MemoryScreen().Run(() =>
+        {
+            using LiveArea live = UI.Live("text");
+            Assert.Throws<ArgumentNullException>(() => live.Show(null!));
+            Assert.Throws<ArgumentNullException>(() => live.Say((UiComponent)null!));
+        });
+    }
+
+    [Fact]
+    public void Lines_above_stay_in_their_order_from_the_first_moment()
+    {
+        var screen = new MemoryScreen(20, 8);
+        screen.Run(() =>
+        {
+            using LiveArea live = UI.Live("picture");
+            live.Say("Line 1"); // before the first frame
+            live.Say("Line 2");
+            screen.Wait(0.1);
+            Film.Shows("Line 1\nLine 2\npicture", screen);
+            live.Say(new Stack("Line 3", "Line 4"));
+        });
+        Film.Shows("Line 1\nLine 2\nLine 3\nLine 4\npicture", screen);
+    }
+
+    // ------------------------------------------------------------------ questions
+
+    [Fact]
+    public void Text_of_another_thread_goes_above_an_open_question()
+    {
+        var screen = new MemoryScreen(40, 10);
+        screen.Run(() =>
+        {
+            var keys = new TestInputReader();
+            keys.SendText("Ann");
+            keys.SendEnter();
+            string name = new TextBox(new Interrupted(keys, 2, () => UI.Say("a message"))).Label("Name").Ask();
+            Assert.Equal("Ann", name);
+        });
+        Assert.StartsWith("a message\n", screen.Text);
+        Assert.Equal(1, Film.Count(screen.Text, "Name"));
+        Assert.EndsWith("Ann", screen.Text.TrimEnd());
+        Film.IsGivenBack(screen);
+    }
+
+    [Fact]
+    public void A_picture_that_ends_while_a_question_is_open_goes_above_it()
+    {
+        var screen = new MemoryScreen(40, 10);
+        screen.Run(() =>
+        {
+            LiveStatus status = UI.Status("Working");
+            screen.Wait(0.3);
+            var keys = new TestInputReader();
+            keys.SendText("yes");
+            keys.SendEnter();
+            Assert.Equal("yes", new TextBox(new Interrupted(keys, 1, () => status.Ok("Finished"))).Label("Go on?").Ask());
+        });
+        Assert.StartsWith("✓ Finished", screen.Text);
+        Assert.Equal(1, Film.Count(screen.Text, "Go on?"));
+        Assert.DoesNotContain("Working", screen.Text);
+        Film.IsGivenBack(screen);
+    }
+
+    /// <summary>Its text is asked for every picture.</summary>
+    private sealed class Drawn(Func<string> text) : UiComponent
+    {
+        public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+        {
+            buffer.WriteText(x, y, text(), UiStyle.Plain);
+            return 1;
+        }
+
+        public override (int Width, int Height) Measure(int availableWidth) => (availableWidth, 1);
+    }
+
+    /// <summary>Keys, and something that happens before one of them.</summary>
+    private sealed class Interrupted(IInputReader keys, int before, Action happens) : IInputReader
+    {
+        private int _read;
+
+        public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
+        {
+            if (_read++ == before)
+            {
+                var other = new Thread(() => happens());
+                other.Start();
+                other.Join();
+            }
+
+            return keys.TryReadKey(out key, cancellationToken);
+        }
+    }
+}

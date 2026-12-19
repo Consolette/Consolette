@@ -10,7 +10,12 @@ internal static class KeyText
         const ConsoleModifiers Both = ConsoleModifiers.Control | ConsoleModifiers.Alt;
         // One character is what is typed. Shift belongs to it: "?" and "G" work on every keyboard.
         if (name.Length == 1) return key.KeyChar == name[0] && (key.Modifiers & Both) is 0 or Both;
+        return Read(name) is var (wanted, modifiers) && key.Key == wanted && key.Modifiers == modifiers;
+    }
 
+    /// <summary>The key with this name, or null when there is none.</summary>
+    public static (ConsoleKey Key, ConsoleModifiers Modifiers)? Read(string name)
+    {
         ConsoleModifiers modifiers = 0;
         string rest = name;
         while (rest.IndexOf('+') is > 0 and var plus && plus < rest.Length - 1)
@@ -22,12 +27,12 @@ internal static class KeyText
                 "shift" => ConsoleModifiers.Shift,
                 _ => null,
             };
-            if (modifier is not { } one) return false;
+            if (modifier is not { } one) return null;
             modifiers |= one;
             rest = rest[(plus + 1)..].Trim();
         }
 
-        return Key(rest) is { } wanted && key.Key == wanted && key.Modifiers == modifiers;
+        return Key(rest) is { } key ? (key, modifiers) : null;
     }
 
     private static ConsoleKey? Key(string name)

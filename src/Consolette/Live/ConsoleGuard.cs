@@ -10,57 +10,21 @@ namespace Consolette;
 /// </summary>
 internal sealed class ConsoleGuard : IDisposable
 {
-    private readonly LiveStage _stage;
-    private readonly List<PosixSignalRegistration> _signals = [];
+    private readonly LastMoment _end;
     private readonly Writer? _out, _error;
     private readonly TextWriter? _ourOut, _ourError;
 
     public ConsoleGuard(LiveStage stage)
     {
-        _stage = stage;
-        On(PosixSignal.SIGINT, stage.Rescue);
-        On(PosixSignal.SIGTERM, stage.Rescue);
-        On(PosixSignal.SIGHUP, stage.Rescue);
-        On(PosixSignal.SIGQUIT, stage.Rescue);
-        if (!OperatingSystem.IsWindows())
-        {
-            On(PosixSignal.SIGTSTP, stage.Rescue);
-            On(PosixSignal.SIGCONT, stage.Continue);
-        }
-
-        AppDomain.CurrentDomain.UnhandledException += OnCrash;
-        AppDomain.CurrentDomain.ProcessExit += OnExit;
+        _end = new LastMoment(stage.Rescue).On(PosixSignal.SIGINT, stage.Rescue);
+        if (!OperatingSystem.IsWindows()) _end.On(PosixSignal.SIGTSTP, stage.Rescue).On(PosixSignal.SIGCONT, stage.Continue);
 
         // A program that writes only one of the two into a file still gets that file as it is.
-        if (!Console.IsOutputRedirected)
-        {
-            Console.SetOut(_out = new Writer(stage, Console.Out));
-            _ourOut = Console.Out; // the console puts a lock around it
-        }
-
-        if (!Console.IsErrorRedirected)
-        {
-            Console.SetError(_error = new Writer(stage, Console.Error));
-            _ourError = Console.Error;
-        }
+        if (!Console.IsOutputRedirected && !ConsoleWriters.IsCaught(error: false))
+            _ourOut = ConsoleWriters.Put(error: false, _out = new Writer(stage, Console.Out));
+        if (!Console.IsErrorRedirected && !ConsoleWriters.IsCaught(error: true))
+            _ourError = ConsoleWriters.Put(error: true, _error = new Writer(stage, Console.Error));
     }
-
-    // Our part is only to clean up. Whether the program ends is decided by the others, as always.
-    private void On(PosixSignal signal, Action act)
-    {
-        try
-        {
-            _signals.Add(PosixSignalRegistration.Create(signal, _ => act()));
-        }
-        catch (Exception e) when (e is PlatformNotSupportedException or IOException)
-        {
-            // This system does not have the signal.
-        }
-    }
-
-    private void OnCrash(object sender, UnhandledExceptionEventArgs e) => _stage.Rescue();
-
-    private void OnExit(object? sender, EventArgs e) => _stage.Rescue();
 
     /// <summary>Hands over the text that did not end with a new line yet.</summary>
     public void FlushRest()
@@ -71,12 +35,10 @@ internal sealed class ConsoleGuard : IDisposable
 
     public void Dispose()
     {
-        AppDomain.CurrentDomain.UnhandledException -= OnCrash;
-        AppDomain.CurrentDomain.ProcessExit -= OnExit;
-        foreach (PosixSignalRegistration signal in _signals) signal.Dispose();
+        _end.Dispose();
         // The program may have put a writer of its own in the place of ours. Then it stays.
-        if (_out is not null && ReferenceEquals(Console.Out, _ourOut)) Console.SetOut(_out.Inner);
-        if (_error is not null && ReferenceEquals(Console.Error, _ourError)) Console.SetError(_error.Inner);
+        if (_out is not null && ReferenceEquals(Console.Out, _ourOut)) ConsoleWriters.Put(error: false, _out.Inner);
+        if (_error is not null && ReferenceEquals(Console.Error, _ourError)) ConsoleWriters.Put(error: true, _error.Inner);
     }
 
     /// <summary>Stands in the place of Console.Out. Whole lines go above the picture.</summary>

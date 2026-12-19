@@ -52,6 +52,14 @@ class App(ic.Tool):
             self.problem.append(f"expected {texts}{f' and not {without}' if without else ''}, but the screen shows\n" + "\n".join("      |" + line for line in self.lines()))
         return self
 
+    def until(self, fine, problem, seconds=6):
+        """Waits until something is true. A frame that is only half drawn is not judged."""
+        end = time.time() + seconds
+        while not fine() and time.time() < end:
+            self.wait(quiet=0.05, limit=0.15)
+        if not fine():
+            self.problem.append(problem)
+
     def leave(self, *keys):
         """The last keys. Then the terminal must be as it was before."""
         self.keys(*keys)
@@ -136,18 +144,15 @@ def moves():
 def windows():
     t = App("table", rows=30, cols=120)
     beside = lambda: any("api-1" in line and re.search(r"(Style|Data|Title) ", line) for line in t.lines())
-    if not beside():
-        t.problem.append("in a wide window the knobs do not stand beside the picture")
+    t.until(beside, "in a wide window the knobs do not stand beside the picture")
     t.resize(30, 70)
     t.see("api-1", "▶ Style")
-    if beside():
-        t.problem.append("in a narrow window the knobs do not stand below the picture")
+    t.until(lambda: not beside(), "in a narrow window the knobs do not stand below the picture")
     t.resize(12, 34)
     t.see("▶ Style")
     t.resize(30, 120)
     t.see("api-1", "▶ Style")
-    if not beside() or t.text().count("▶ Style") != 1:
-        t.problem.append("the picture is wrong after three sizes")
+    t.until(lambda: beside() and t.text().count("▶ Style") == 1, "the picture is wrong after three sizes")
     return t.leave("q")
 
 

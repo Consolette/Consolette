@@ -33,6 +33,9 @@ public sealed record ProgressBarStyle
     /// <summary>Faint colors.</summary>
     public bool Quiet { get; init; }
 
+    /// <summary>In <c>UI.Progress</c> the bar glides to a new value in a fifth of a second. The number beside it is exact at once.</summary>
+    public bool Glides { get; init; } = true;
+
     /// <summary>Shows the percent number.</summary>
     public bool ShowPercentage { get; init; } = true;
 

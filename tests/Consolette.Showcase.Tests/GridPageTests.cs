@@ -10,9 +10,9 @@ public sealed class GridPageTests
         UI.Test(App.Run, keys => keys
             .Down(4).Enter()
             .See("1 of 480").Down(3).See("4 of 480")
-            .Right(6).Type("ss").See("sorted by Total ▼")
-            .Type("/lon monitor").See("London").Enter().See("filter: lon monitor")
-            .Type("t").See("filter: lon monitor") // no letter reaches the app
+            .Right(6).Press(ConsoleKey.S, 2, ConsoleModifiers.Control).See("sorted by Total ▼")
+            .Type("lon monitor").See("London").See("/lon monitor")
+            .Type("t").See("Nothing matches") // no letter reaches the app
             .Escape().See("1 of 480") // first the filter goes away
             .Escape().See("Sales report") // then the page
             .Enter().See("1 of 480").Type("q").See("Sales report") // q closes the page too

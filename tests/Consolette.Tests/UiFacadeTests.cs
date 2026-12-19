@@ -92,13 +92,15 @@ public sealed class UiFacadeTests
     // ---------- UI.Progress ----------
 
     [Fact]
-    public void ProgressTask_advances_and_clamps()
+    public void ProgressTask_advances_and_is_done_at_the_end()
     {
         using ProgressTask task = UI.Progress("work", 10);
         task.Advance(3);
         Assert.Equal(3, task.Progress);
+        Assert.Equal(WorkState.Running, task.State);
         task.Advance(100); // beyond max
-        Assert.Equal(10, task.Progress); // clamped by ProgressBar
+        Assert.Equal(103, task.Progress); // the number is shown as it is, so that the mistake is seen
+        Assert.Equal(WorkState.Done, task.State);
     }
 
     [Fact]

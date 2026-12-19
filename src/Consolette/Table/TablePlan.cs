@@ -17,6 +17,8 @@ public sealed partial class Table
         private readonly List<ColumnSpec> _columns;
         private readonly List<Entry> _rows;
         private readonly TableCell[]? _footer;
+        private readonly int[]? _natural; // from the picture before, when nothing has changed
+        private readonly int _changes;
         private readonly TextAlignment[] _align;
         private readonly List<Row> _caption = [];
         private readonly Row _title; // in the line of the frame
@@ -58,7 +60,7 @@ public sealed partial class Table
             // In a file or a pipe nobody looks at the width, and a text that is broken cannot be found any more.
             _widest = UI.Output.IsInteractive && !PlainText.IsActive ? WidestColumn : short.MaxValue;
             _title = table._title?.Row(_theme, _theme.HeadingStyle) ?? [];
-            (_columns, _rows, _footer, int hidden) = table.View();
+            (_columns, _rows, _footer, int hidden, _natural, _changes) = table.View(_widest);
             _align = new TextAlignment[_columns.Count];
             if (_columns.Count == 0) return;
 
@@ -148,8 +150,8 @@ public sealed partial class Table
             int n = _columns.Count;
             var numbers = new bool[n];
             var others = new bool[n];
-            bool cached = _table._natural is not null && _table._naturalLimit == _widest && !_table._numbered;
-            int[] widths = cached ? _table._natural! : new int[n];
+            bool cached = _natural is not null;
+            int[] widths = _natural ?? new int[n];
             bool components = false;
             foreach (Entry row in _rows)
             {
@@ -174,7 +176,7 @@ public sealed partial class Table
             Widen(_footer, widths);
             foreach (Entry row in _rows)
                 if (row.Kind == RowKind.Data && Array.Exists(row.Cells, cell => cell.Columns > 1)) Widen(row.Cells, widths);
-            if (!components && !_table._numbered) (_table._natural, _table._naturalLimit) = (widths, _widest); // a component can change without telling the table
+            if (!components && !_table._numbered) _table.Keep(widths, _widest, _changes); // a component can change without telling the table
             return widths;
         }
 

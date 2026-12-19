@@ -211,6 +211,7 @@ public static class MarkdownExamples
                 """)),
         Example.Of("Markdown", "A table of contents", "Contents gives the headings as a tree.",
             () => new Markdown(readme).Contents()),
+        .. WorkExamples.Texts,
         Example.Of("Markdown", "Your own look", "Start from a preset and change what you want.",
             () => new Markdown("# Menu\n- soup\n- bread").Style(MarkdownStyles.Quiet with { Heading = MarkdownHeading.Filled, Bullets = "→" })),
         .. Presets.Examples<MarkdownStyle>("Markdown", typeof(MarkdownStyles), style => new Markdown(readme).Style(style)),

@@ -40,6 +40,7 @@ internal static class PromptLoop
         UiScreen? screen = null;
         List<Row>? shown = null;
         (int Width, int Height) window = default;
+        bool works = false; // something goes on beside the keys, for example loading
         long lastKey = Stopwatch.GetTimestamp(), started = lastKey;
         using var checking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<string?>? check = null;
@@ -55,13 +56,15 @@ internal static class PromptLoop
         bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, paste = live && keys is PasteReader;
         string on = (cursor ? HideCursor : string.Empty) + (paste ? PasteReader.On : string.Empty);
         string off = (paste ? PasteReader.Off : string.Empty) + (cursor ? ShowCursor : string.Empty);
-        void Restore(object? sender, EventArgs e) => region.WriteCodes(off);
+        bool inText = live && !question.UsesWindow; // it stands below the text of the program
+        LastMoment? lastMoment = null;
 
         if (keys is not null) Console.CancelKeyPress += Stop;
+        if (inText) region.Open();
         if (on.Length > 0)
         {
             region.WriteCodes(on);
-            AppDomain.CurrentDomain.ProcessExit += Restore;
+            lastMoment = new LastMoment(() => region.WriteCodes(off));
         }
 
         string end = "cancelled";
@@ -82,6 +85,8 @@ internal static class PromptLoop
                     }
                 }
 
+                works = question.Stage == PromptStage.Open && question.Proceed(now: keys is null);
+                if (question.Stage != PromptStage.Open && check is null) continue; // what was loaded has answered
                 TimeSpan? left = question.Patience - Stopwatch.GetElapsedTime(lastKey);
                 if (check is null && left <= TimeSpan.Zero)
                 {
@@ -98,8 +103,8 @@ internal static class PromptLoop
                 if (keys is null)
                 {
                     // A reader without a keyboard behind it: no more keys means that nobody will answer.
-                    if (check is null && reader.TryReadKey(out ConsoleKeyInfo own, cancellationToken)) Step(own);
-                    else if (check is null && left is null) throw new OperationCanceledException("There are no more keys.", cancellationToken);
+                    if (check is null && !works && reader.TryReadKey(out ConsoleKeyInfo own, cancellationToken)) Step(own);
+                    else if (check is null && !works && left is null) throw new OperationCanceledException("There are no more keys.", cancellationToken);
                     else Thread.Sleep(5);
                     continue;
                 }
@@ -136,7 +141,7 @@ internal static class PromptLoop
             lastKey = Stopwatch.GetTimestamp();
             if (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0) throw Quietly(question.Name);
             question.Step(key);
-            if (question.TakeOutside() is { } work) Lend(work);
+            if ((question.TakeOutside() ?? question.TakeWork()) is { } work) Lend(work);
         }
 
         // Another program gets the terminal the way it was before the question, and the question is drawn again below it.
@@ -144,7 +149,11 @@ internal static class PromptLoop
         {
             if (live) region.Erase();
             if (on.Length > 0) region.WriteCodes(off);
-            terminal.Lend(work);
+            if (inText) region.Close();
+            // On the whole window the next question lies on this picture.
+            if (screen is not null) UI.With(screen.Writer, () => terminal.Lend(work));
+            else terminal.Lend(work);
+            if (inText) region.Open();
             if (on.Length > 0) region.WriteCodes(on);
             shown = null;
             lastKey = Stopwatch.GetTimestamp();
@@ -155,12 +164,12 @@ internal static class PromptLoop
         {
             // The countdown and the moving sign need a new frame now and then, everything else waits for a key.
             long from = Stopwatch.GetTimestamp();
-            double seconds = check is not null ? 0.08 : left is { } time ? time.TotalSeconds - Math.Ceiling(time.TotalSeconds) + 1 : double.MaxValue;
+            double seconds = check is not null || works ? 0.08 : left is { } time ? time.TotalSeconds - Math.Ceiling(time.TotalSeconds) + 1 : double.MaxValue;
             while (!keys!.PeekKey())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Volatile.Read(ref stopped) || output.Size.Height != window.Height) return;
-                if (screen?.IsOutdated ?? region.IsOutdated) return;
+                if (screen?.IsOutdated ?? (region.IsOutdated || region.HasTextAbove)) return;
                 region.Waits();
                 if (check is { IsCompleted: true } || Stopwatch.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
@@ -180,7 +189,7 @@ internal static class PromptLoop
             (int width, int height) = region.Room;
             List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
                 () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds));
-            if (shown is not null && !region.IsOutdated && Same(rows, shown)) return;
+            if (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown)) return;
             shown = rows;
             try
             {
@@ -214,14 +223,15 @@ internal static class PromptLoop
         void Finish()
         {
             checking.Cancel(); // a check that nobody waits for any more
+            question.StopWork();
             if (keys is not null) Console.CancelKeyPress -= Stop;
             screen?.Dispose(); // the window is as it was before
             if (gone || screen is { IsInside: true }) shown = null;
             else if (region.KeepsLine && question.LastRow(end) is { } last) region.ShowLast(question, last, question.Stage != PromptStage.Done);
             else if (live) region.Erase();
-            if (on.Length == 0) return;
-            region.WriteCodes(off);
-            AppDomain.CurrentDomain.ProcessExit -= Restore;
+            if (on.Length > 0) region.WriteCodes(off);
+            if (inText) region.Close();
+            lastMoment?.Dispose();
         }
     }
 
@@ -256,9 +266,22 @@ internal static class PromptLoop
         }
 
         if (question.Stage == PromptStage.Checking) CheckNow(question, cancellationToken);
-        if (question.LastRow(string.Empty) is not { } last) return;
+        WriteLast(question, output, string.Empty);
+    }
+
+    /// <summary>Leaves the line of a question that nobody has to answer, for example of a list without items.</summary>
+    public static void Leave(IQuestion question, IInputReader? own, string why)
+    {
+        using PromptTerminal? terminal = PromptTerminal.Open(own);
+        WriteLast(question, terminal?.Output ?? PromptTerminal.ForLines(), why);
+    }
+
+    private static void WriteLast(IQuestion question, UiOutput output, string why)
+    {
+        if (question.LastRow(why) is not { } last) return;
         if (PromptTerminal.IsDumb() || (UI.Plain && output.Colors == ColorMode.None)) output.WriteLine(string.Concat((UI.Plain ? last : last.Cut(output.Width)).Select(part => part.Text)));
-        else PromptRegion.For(question, output).ShowLast(question, last, cancelled: false);
+        else if (question.Stage == PromptStage.Done) PromptRegion.For(question, output).ShowLast(question, last, cancelled: false);
+        else PromptRegion.For(question, output).Show(TextLayout.Wrap(last, output.Width)); // a reason is longer than one word, so it is not cut
     }
 
     private static void ReadLine(IQuestion question, UiOutput output, bool person, bool last, CancellationToken cancellationToken)

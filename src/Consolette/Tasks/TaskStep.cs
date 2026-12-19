@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Consolette;
 
 /// <summary>
@@ -11,14 +13,16 @@ public sealed class TaskStep
     private readonly Func<TaskStep, Task>? _work;
     private readonly Lock _lock = new();
     private WorkState _state = WorkState.Waiting;
+    private readonly OutputLog _log = new();
     private string _text = string.Empty;
-    private bool _warned;
+    private bool _warned, _isOwnText; // the text comes from the list and not from the work
+    private long? _nextTry;
     private long _began, _ended;
     private readonly TimeSpan? _time; // given by hand, for a still picture
     private readonly bool _still;
 
     internal TaskStep(TaskList list, StyledLine title, Func<TaskStep, Task>? work, TaskList? parts = null) =>
-        (_list, _title, _work, Parts) = (list, title, work, parts);
+        (_list, _title, _work, Parts) = (list, title.InOneRow(), work, parts);
 
     /// <summary>A step that does not run, only shown.</summary>
     internal TaskStep(TaskList list, StyledLine title, WorkState state, double seconds, string text, TaskList? parts = null)
@@ -47,13 +51,19 @@ public sealed class TaskStep
 
     internal int Tries { get; set; } = 1;
 
+    /// <summary>The time between two tries.</summary>
+    internal TimeSpan Wait { get; set; }
+
+    /// <summary>Takes back what the step did, when a later step fails.</summary>
+    internal Func<Task>? Undo { get; set; }
+
     /// <summary>Why the step is not necessary, or null.</summary>
     internal string? NotNeeded { get; set; }
 
     /// <summary>The titles of the groups around it and its own.</summary>
     internal string Path { get; set; } = string.Empty;
 
-    internal readonly record struct Moment(StyledLine Title, WorkState State, TimeSpan? Elapsed, string Text, long Ended);
+    internal readonly record struct Moment(StyledLine Title, WorkState State, TimeSpan? Elapsed, string Text, long Ended, OutputLog Log);
 
     internal Moment Now()
     {
@@ -65,7 +75,9 @@ public sealed class TaskStep
                 WorkState.Running => _list.Clock.GetElapsedTime(_began),
                 _ => _list.Clock.GetElapsedTime(_began, _ended),
             };
-            return new(_title, _state, elapsed, _text, _ended);
+            string text = _text;
+            if (_nextTry is { } next) text = $"next try in {Math.Ceiling(Math.Max(0, _list.Clock.GetElapsedTime(_list.Clock.GetTimestamp(), next).TotalSeconds)):0} s: {text}";
+            return new(_title, _state, elapsed, text, _ended, _log);
         }
     }
 
@@ -74,20 +86,43 @@ public sealed class TaskStep
     /// <summary>Shows a text beside the title: the last line of the output, or what the step does now.</summary>
     public TaskStep Text(string text)
     {
-        // Of several lines the last one that says something is shown. Codes of another program would break the picture.
-        string line = (text ?? string.Empty).Split('\n').Select(l => RowKit.Clean(l).Trim()).LastOrDefault(l => l.Length > 0) ?? string.Empty;
+        string line = WorkText.LastLine(text);
         lock (_lock)
         {
-            if (_state == WorkState.Running && !_warned) _text = line;
+            if (_state == WorkState.Running && !_warned) (_text, _isOwnText) = (line, false);
         }
 
         return this;
     }
 
+    /// <summary>
+    /// Adds a line of output. The last ones stand below the title while the step runs. They go away when it is done; when it fails
+    /// all of them are shown.
+    /// </summary>
+    public TaskStep Log(string text)
+    {
+        _log.Add(text);
+        return this;
+    }
+
+    /// <summary>
+    /// Runs another program and shows its last lines: <c>.Add("Build", step => step.Run("dotnet", "build"))</c>. When it does not end
+    /// with code 0, the step fails and all of its output is shown.
+    /// </summary>
+    public ProgramRun Run(string program, params string[] arguments) => Run(new ProcessStartInfo(program, arguments));
+
+    /// <summary>Runs another program with a folder or variables of its own.</summary>
+    public ProgramRun Run(ProcessStartInfo program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ProgramRun run = ProgramRun.Do(program, line => Log(line), Token).GetAwaiter().GetResult();
+        return run.Ok ? run : throw new InvalidOperationException(run.Problem);
+    }
+
     /// <summary>Says that something needs attention. The step goes on and is shown as a warning at the end.</summary>
     public TaskStep Warn(string text)
     {
-        lock (_lock) (_warned, _text) = (true, text ?? string.Empty);
+        lock (_lock) (_warned, _text, _isOwnText) = (true, text ?? string.Empty, false);
         return this;
     }
 
@@ -104,7 +139,9 @@ public sealed class TaskStep
             if (_state == WorkState.Waiting) _began = _list.Clock.GetTimestamp();
             _state = state;
             _ended = _list.Clock.GetTimestamp();
-            if (text is not null) _text = text;
+            // What the work said last often is the real reason, and the error only says "exit code 1".
+            if (state == WorkState.Failed && _log.IsEmpty && !_isOwnText && _text != text) _log.Add(_text);
+            if (text is not null) (_text, _isOwnText) = (text, false);
         }
 
         return this;
@@ -120,7 +157,7 @@ public sealed class TaskStep
     }
 
     /// <summary>Does the work and returns true when the next step can follow.</summary>
-    internal async Task<bool> Run(TaskLines? lines, CancellationToken token)
+    internal async Task<bool> Work(TaskLines? lines, CancellationToken token)
     {
         Token = token;
         if (NotNeeded is not null)
@@ -145,7 +182,7 @@ public sealed class TaskStep
                 // On a thread of the pool, so that steps that run at the same time never wait for each other.
                 else if (_work is not null) await Task.Run(() => _work(this), CancellationToken.None).ConfigureAwait(false);
                 if (!good) End(WorkState.Failed, string.Empty);
-                else if (State == WorkState.Running) End(_warned ? WorkState.Warning : WorkState.Done, null);
+                else if (State == WorkState.Running) End(_warned ? WorkState.Warning : WorkState.Done, attempt > 1 ? AfterTries(attempt) : null);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -167,13 +204,70 @@ public sealed class TaskStep
 
             Parts?.Reset();
             string reason = Now().Text.Split('\n', 2)[0];
-            lock (_lock) (_state, _text) = (WorkState.Running, $"try {attempt + 1} of {Tries}" + (reason.Length > 0 ? ": " + reason : ""));
+            if (Wait > TimeSpan.Zero) await Rest(reason.Length > 0 ? reason : "failed", token).ConfigureAwait(false);
+            _log.Clear();
+            lock (_lock) (_state, _text, _isOwnText) = (WorkState.Running, $"try {attempt + 1} of {Tries}" + (reason.Length > 0 ? ": " + reason : ""), true);
         }
+    }
+
+    /// <summary>The error of an old try does not count any more, but it is good to know that there was one.</summary>
+    private string AfterTries(int tries)
+    {
+        string number = tries switch { 2 => "2nd try", 3 => "3rd try", _ => $"{tries}th try" };
+        lock (_lock) return _isOwnText || _text.Length == 0 ? number : $"{_text}, {number}";
+    }
+
+    /// <summary>Waits before the next try and counts the seconds.</summary>
+    private async Task Rest(string reason, CancellationToken token)
+    {
+        TimeProvider clock = _list.Clock;
+        Task rest = Task.Delay(Wait, clock, token);
+        lock (_lock)
+        {
+            (_state, _text, _isOwnText) = (WorkState.Running, reason, true);
+            _nextTry = clock.GetTimestamp() + (long)(Wait.TotalSeconds * clock.TimestampFrequency);
+        }
+
+        try
+        {
+            await rest.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The next try sees it at once.
+        }
+
+        lock (_lock) _nextTry = null;
+    }
+
+    /// <summary>Takes back a finished step, its parts from the last one to the first one.</summary>
+    internal async Task TakeBack(TaskLines? lines)
+    {
+        if (Parts is not null)
+        {
+            await Parts.TakeBack(lines).ConfigureAwait(false);
+            return;
+        }
+
+        if (Undo is null || State is not (WorkState.Done or WorkState.Warning)) return;
+        lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, "taking back", true, _list.Clock.GetTimestamp());
+        try
+        {
+            await Task.Run(Undo).ConfigureAwait(false);
+            End(WorkState.Stopped, "taken back");
+        }
+        catch (Exception error)
+        {
+            End(WorkState.Failed, "could not be taken back: " + error.Message);
+        }
+
+        lines?.End(this);
     }
 
     internal void Reset()
     {
-        lock (_lock) (_state, _text, _warned) = (WorkState.Waiting, string.Empty, false);
+        lock (_lock) (_state, _text, _warned, _isOwnText) = (WorkState.Waiting, string.Empty, false, false);
+        _log.Clear();
         Error = null;
         Parts?.Reset();
     }
@@ -195,5 +289,6 @@ internal sealed class TaskLines(UiOutput output)
         if (text.Length > 0) line.Styled(": " + text, now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Muted);
         if (now.State != WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed ?? default));
         output.Print(line, wide: true);
+        if (now.State == WorkState.Failed && !now.Log.IsEmpty) output.Print(now.Log.Whole(indent: 2), wide: true);
     }
 }

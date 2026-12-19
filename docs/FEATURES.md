@@ -183,7 +183,7 @@ public static class MyUi
 | Any object with everything in it | `UI.Dump(servers)` | yes, with depth, hidden names and circles |
 | What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
 | Markdown | `UI.Markdown("# Title\n\n- **one**\n- two")` | yes |
-| Markdown that arrives in parts | `new Markdown("# Answer").Append("\n\nMore text").Print()` | yes |
+| Markdown that arrives in parts | `string answer = await UI.Markdown(names.ToAsyncEnumerable())` | yes, finished paragraphs move up, only the last one is drawn again |
 | Pictures in Markdown | `new Markdown("![Our logo](logo.png)").Pictures(".").Print()` | partly: PNG and BMP files in a folder, never from the web |
 | Table of contents | `new Markdown("# Shop\n## Start\n## End").Contents().Print()` | yes, as a tree |
 | Bytes | `new HexView(new byte[40]).Mark(4, 2, "size").Print()` | yes, with marks, and equal rows are one |
@@ -215,10 +215,17 @@ public static class MyUi
 | Several tasks, also below another task | `UI.Progress(p => { p.Add("Copy", 10).Value(10); p.Add("Pack", 5).Fail("no space"); })` | yes, with failed, skipped and a warning |
 | Other columns | `UI.Progress(p => p.Columns(c => c.Name().Bar().Bytes().Speed()).Add("Load", 100).Value(100))` | yes |
 | Go through a list | `foreach (string name in UI.Track(names, "Copying")) Thread.Sleep(5)` | yes |
-| Read a file or a download | `new MemoryStream(new byte[9000]).TrackRead("Download").CopyTo(Stream.Null)` | yes |
-| Give the progress to other code | `IProgress<double> report = new Progress<double>(v => { })` | partly: a task is not an `IProgress<double>`, you write the bridge |
+| A loop in a loop | `foreach (string zone in UI.Track(names, "Zones")) foreach (var server in UI.Track(servers, zone)) Thread.Sleep(2)` | yes, the inner line goes away at its end |
+| Many items at the same time | `await UI.Together(names, "Loading", (name, stop) => Task.Delay(5, stop), most: 2)` | yes, with results in the order of the items |
+| Good and failed pieces in one bar | `UI.Progress("Test", 100, task => task.Advance(97).Advance(3, Tone.Error))` | yes, with the sum at the end |
+| Keys while it runs | `UI.Progress(p => p.On("s", "stop", () => { }).Add("Copy", 1).Advance())` | yes |
+| Read a file or a download | `new MemoryStream(new byte[9000]).TrackRead("Download").CopyTo(Stream.Null)` | yes, `UI.Download(address, path)` does it in one line |
+| Write a file or an upload | `new MemoryStream(new byte[9000]).CopyTo(new MemoryStream().TrackWrite("Upload", 9000))` | yes |
+| Give the progress to other code | `UI.Progress("Copy", 3, task => { IProgress<double> report = task; report.Report(3); })` | yes |
+| Another program | `UI.Run("Checking the version", "dotnet", "--version")` | yes, with its last lines; after an error with all of them |
 | Steps of a job | `new TaskList().Add("Restore", () => { }).Add("Test", () => { }).Retry(2).Run()` | yes, groups, at the same time, skip, stop |
-| Any picture that changes | `UI.Live(live => { live.Show("one"); live.Show(new Pane("two")); })` | partly: at the end a picture that is higher than the window loses its last rows |
+| Take back what was done when a later step fails | `new TaskList().Add("Copy", () => { }).Undo(() => { }).Add("Upload", () => { }).Retry(3, TimeSpan.FromSeconds(2)).Run()` | yes |
+| Any picture that changes | `UI.Live(live => { live.Show("one"); live.Show(new Pane("two")); })` | yes; a picture that is higher than the window is cut while it moves and whole at the end |
 | Write while something moves | `UI.Live("working", () => Console.WriteLine("a line above"))` | yes |
 | Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
 | Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
@@ -253,13 +260,19 @@ public static class MyUi
 | A check that takes time | `new TextBox("User").ValidateAsync(async x => { await Task.Delay(1); return null; }).Ask()` | yes |
 | Password | `UI.AskPassword()` | yes |
 | Yes or no | `UI.Confirm("Deploy now?", defaultToYes: true)` | yes, one key is enough |
-| One of a list, typing filters | `UI.Select("City", names)` | partly: an empty list waits for Esc, and the start item needs `new Select<string>` |
-| The values of an enum | `UI.Select<DayOfWeek>("Day")` | yes |
+| One of a list, typing filters | `UI.Select("City", names, "Leeds")` | yes, the last text is where it starts |
+| The values of an enum | `UI.Select("Day", DayOfWeek.Friday)` | yes, also `UI.SelectMany<DayOfWeek>("Days")` |
+| A text for an empty list | `new Select<string>("City").Items(names).WhenEmpty("No cities yet.").TryAsk(out _)` | yes, nobody is asked then |
+| Your own keys in a list | `new Select<string>("City").Items(names).On("Ctrl+D", "delete", (list, x) => list.Remove(x)).Ask()` | yes, in tables too |
+| Groups and folders that open | `new Select<string>("Folder").Items(".").Children(Directory.GetDirectories).Folded().Ask()` | yes, typing finds closed items too |
+| A new item from the typed text | `new MultiSelect<string>("Tags").Items(names).OrNew(x => x).Ask()` | yes |
+| Bring items into an order | `UI.Arrange("Most important first", names)` | yes |
 | Groups, texts, closed items | `new Select<string>("City").Items(names).Describe(x => "UK").Disable(x => x == "Leeds" ? "full" : null).Ask()` | yes |
 | Keys and a preview | `new Select<string>("City").Items(names).Shortcuts().Preview(x => new Pane(x)).Ask()` | yes |
 | Several of a list | `new MultiSelect<string>("Cities").Items(names).Min(1).Max(2).Ask()` | yes, groups too |
-| Search in many items | `UI.Search("City", names)` | partly: items from a server block the window while they load |
-| A row of a table | `var server = UI.Pick(servers, "Which server?")` | yes, 100,000 rows too; `/` filters, `s` sorts |
+| Search in many items | `UI.Search("City", names)` | yes |
+| Items from a server | `new SearchBox<string>("City").Source(async (text, stop) => { await Task.Delay(1, stop); return names; }).Ask()` | yes, the user goes on typing |
+| A row of a table | `var server = UI.Pick(servers, "Which server?")` | yes, 100,000 rows too; typing filters, Ctrl+S sorts |
 | Several rows of a table | `var some = UI.PickMany(servers, "Restart")` | yes |
 | A day, days, a time | `DateOnly day = UI.PickDate("Delivery")` | yes, also `PickDates`, `PickTime` and `PickDateTime` |
 | A number on a line, two numbers | `int volume = UI.Slide("Volume", 0, 100)` | yes, `UI.SlideRange` for from and to |
@@ -297,9 +310,9 @@ public static class MyUi
 | What | How | State |
 |---|---|---|
 | Save a component | `new Pane("12 deploys").Save("today.svg")` | yes: svg, html, md, txt, ansi. No png |
-| Save everything that is printed | `UI.Record(() => { UI.Heading("Report"); UI.Table(servers); }).Save("report.html")` | yes, not with `await` |
+| Save everything that is printed | `UI.Record(() => { UI.Heading("Report"); UI.Table(servers); }).Save("report.html")` | yes, also with `await` |
 | Text or HTML for your own code | `string html = new Pane("Hello").ToHtml()` | yes, also `ToText`, `ToAnsi`, `ToSvg` |
-| Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | partly: not for programs with `await`, and time does not pass |
+| Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | partly: time does not pass |
 | Test what moves | `new MemoryScreen(60, 10).Run(() => UI.Progress("Copy", 4, t => t.Advance(4)))` | yes |
 
 ## Programs with commands

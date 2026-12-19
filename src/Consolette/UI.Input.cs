@@ -79,7 +79,6 @@ public static partial class UI
         if (Answers.AllOf<T>() is not { Length: > 0 } all) return null;
         Select<T> list = new Select<T>(question).Items(all);
         if (show is not null) list.Show(show);
-        else if (typeof(T).IsEnum && Values.Find(typeof(T)) is null) list.Show(value => Answers.Words(value!.ToString()!));
         return list.Selected(Math.Max(0, Array.IndexOf(all, start)));
     }
 
@@ -101,7 +100,7 @@ public static partial class UI
 
     /// <summary>Lets the user choose one of the values of an enum: <c>var level = UI.Select&lt;LogLevel&gt;("Level");</c>.</summary>
     public static TEnum Select<TEnum>(string question) where TEnum : struct, Enum =>
-        new Select<TEnum>(question).Items(Enum.GetValues<TEnum>().Distinct(), value => Words(value.ToString())).Ask();
+        new Select<TEnum>(question).Ask();
 
     /// <summary>Lets the user choose one item without blocking the thread.</summary>
     public static Task<T> SelectAsync<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
@@ -147,19 +146,4 @@ public static partial class UI
 
     private static TList Filled<TList, T, TResult>(ListPrompt<TList, T, TResult> list, IEnumerable<T> items, Func<T, string>? name)
         where TList : ListPrompt<TList, T, TResult> => name is null ? list.Items(items) : list.Items(items, name);
-
-    /// <summary>"InProgress" becomes "In progress". Short names such as "USB" stay.</summary>
-    private static string Words(string name)
-    {
-        var text = new System.Text.StringBuilder();
-        for (int i = 0; i < name.Length; i++)
-        {
-            bool starts = i > 0 && char.IsUpper(name[i]) && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
-            if (starts) text.Append(' ');
-            bool isWord = i + 1 < name.Length && char.IsLower(name[i + 1]);
-            text.Append(starts && isWord ? char.ToLowerInvariant(name[i]) : name[i] == '_' ? ' ' : name[i]);
-        }
-
-        return text.ToString();
-    }
 }

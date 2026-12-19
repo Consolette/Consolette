@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Consolette;
 
 /// <summary>
-/// A table on the whole window that the user moves in, sorts with s and filters with /. <see cref="Browse"/> only shows it,
+/// A table on the whole window that the user moves in, filters by typing and sorts with Ctrl+S. <see cref="Browse"/> only shows it,
 /// <c>Ask()</c> returns the row that the user takes with Enter. The short ways are <c>UI.Browse(servers)</c> and <c>UI.Pick(servers)</c>.
 /// <code>
 /// Server server = new DataGrid&lt;Server&gt;(servers)
@@ -65,7 +65,11 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     // Somebody who only looks at data is not asked anything, so there is no question mark.
     private protected override PromptStyle OwnLook => IsLooking ? base.OwnLook with { Mark = string.Empty } : base.OwnLook;
 
-    private protected override bool TakesWhileFiltering => !IsLooking;
+    private protected override bool ClosesWithQ => IsLooking || base.ClosesWithQ;
+
+    private protected override bool TakesWhileFiltering => !IsLooking || base.TakesWhileFiltering;
+
+    private protected override string? NothingToAsk() => IsLooking ? null : base.NothingToAsk();
 
     private protected override void Take()
     {
@@ -84,7 +88,7 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     {
         int row = Current;
         answer = row < 0 ? default : Data.Items[row];
-        problem = row >= 0 ? string.Empty : Data.Items.Length == 0 ? "There is nothing to choose" : "Press Esc to see all rows";
+        problem = row >= 0 ? string.Empty : Data.Items.Length == 0 ? NoData : "Press Esc to see all rows";
         return row >= 0;
     }
 

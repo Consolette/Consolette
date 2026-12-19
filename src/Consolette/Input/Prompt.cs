@@ -125,15 +125,27 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// a program that does not catch it ends quietly with exit code 130. Throws <see cref="InvalidOperationException"/>
     /// when nobody can answer: the input is a pipe without more lines and the question has no default.
     /// </summary>
-    public TResult Ask(CancellationToken cancellationToken = default) =>
-        TryAsk(out TResult? answer, cancellationToken) ? answer : throw PromptLoop.Quietly(LabelText);
+    public TResult Ask(CancellationToken cancellationToken = default)
+    {
+        string? empty = Emptiness();
+        if (empty is not null && !IsAnswered) throw new InvalidOperationException(empty);
+        return Run(empty, cancellationToken) ? _answer! : throw PromptLoop.Quietly(LabelText);
+    }
 
-    /// <summary>Asks and returns false when the user presses Esc.</summary>
+    /// <summary>Asks and returns false when the user presses Esc, and when a list has no items.</summary>
     public bool TryAsk([MaybeNullWhen(false)] out TResult answer, CancellationToken cancellationToken = default)
     {
-        bool answered = PromptLoop.Run(this, _reader, cancellationToken);
+        bool answered = Run(Emptiness(), cancellationToken);
         answer = answered ? _answer : default;
         return answered;
+    }
+
+    /// <summary>Asks, or leaves only a line when nobody can be asked for the reason in <paramref name="empty"/>.</summary>
+    private bool Run(string? empty, CancellationToken cancellationToken)
+    {
+        if (empty is null) return PromptLoop.Run(this, _reader, cancellationToken);
+        PromptLoop.Leave(this, _reader, empty);
+        return IsAnswered;
     }
 
     /// <summary>Asks without blocking the thread.</summary>
@@ -146,8 +158,15 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public TSelf Type(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        foreach (char c in text) ((IQuestion)this).Step(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false));
+        foreach (char c in text) StepNow(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false));
         return (TSelf)this;
+    }
+
+    /// <summary>One key without a loop that asks, so the code of the program for this key runs at once.</summary>
+    private void StepNow(ConsoleKeyInfo key)
+    {
+        ((IQuestion)this).Step(key);
+        TakeWork()?.Invoke();
     }
 
     /// <summary>Presses a key, as a user would do it. Enter answers and Esc cancels.</summary>
@@ -171,7 +190,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Gives a key of the user to a question on your own screen. Enter answers and Esc cancels; look at <see cref="IsAnswered"/> afterwards.</summary>
     public TSelf Press(ConsoleKeyInfo key)
     {
-        ((IQuestion)this).Step(key);
+        StepNow(key);
         return (TSelf)this;
     }
 
@@ -204,7 +223,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public void Blur() => _focused = false;
 
     /// <summary>Gives one key only to the field: Enter and Esc do not end the question here. See also <see cref="Press(ConsoleKeyInfo)"/>.</summary>
-    public void HandleKey(ConsoleKeyInfo key) => ((IQuestion)this).Handle(key);
+    public void HandleKey(ConsoleKeyInfo key)
+    {
+        ((IQuestion)this).Handle(key);
+        TakeWork()?.Invoke();
+    }
 
     /// <summary>The rows the question needs in this width.</summary>
     public int Rows(int width) => RowsFor(width).Count;
@@ -287,6 +310,32 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     /// <summary>Work that needs the terminal for itself, or null.</summary>
     private protected virtual Action? TakeOutside() => null;
+
+    /// <summary>True when the key belongs to the program. Then <see cref="TakeWork"/> has what to do.</summary>
+    private protected virtual bool UseOwn(ConsoleKeyInfo key) => false;
+
+    /// <summary>The code of the program for the key that was pressed, given out once, or null.</summary>
+    private protected virtual Action? TakeWork() => null;
+
+    /// <summary>Goes on with work beside the keys, such as loading items. <paramref name="now"/>: without waiting for more keys. True while it is not finished.</summary>
+    private protected virtual bool Proceed(bool now) => false;
+
+    /// <summary>Nobody waits for this work any more.</summary>
+    private protected virtual void StopWork()
+    {
+    }
+
+    /// <summary>Why nobody can be asked, for example a list without items, or null.</summary>
+    private protected virtual string? NothingToAsk() => null;
+
+    /// <summary>The same, and an answer that is good without anybody is taken: nothing of nothing.</summary>
+    private string? Emptiness()
+    {
+        if (NothingToAsk() is not { } why) return null;
+        ((IQuestion)this).Restart();
+        if (((IQuestion)this).Accept(finish: true)) _stage = PromptStage.Done;
+        return why;
+    }
 
     /// <summary>Enter answers. A form goes to its next field instead.</summary>
     private protected virtual void Enter() => ((IQuestion)this).Accept(finish: true);
@@ -467,6 +516,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     Action? IQuestion.TakeOutside() => TakeOutside();
 
+    Action? IQuestion.TakeWork() => TakeWork();
+
+    bool IQuestion.Proceed(bool now) => Proceed(now);
+
+    void IQuestion.StopWork() => StopWork();
+
     void IQuestion.Step(ConsoleKeyInfo key)
     {
         if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
@@ -491,7 +546,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     bool IQuestion.Handle(ConsoleKeyInfo key)
     {
         _problem = _refused ? _problem : string.Empty;
-        bool used = Use(key);
+        bool used = UseOwn(key) || Use(key);
         if (_refused && used)
         {
             _problem = ChecksWhileTyping ? Check(out _) ?? string.Empty : string.Empty;

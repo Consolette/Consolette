@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Consolette;
 
 /// <summary>
@@ -8,7 +6,7 @@ namespace Consolette;
 /// </summary>
 /// <param name="clock">Another clock, for tests. Without it the real time counts.</param>
 #pragma warning disable CA1001 // Its tasks end with it, there is nothing that must be given back.
-public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
+public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progress>
 #pragma warning restore CA1001
 {
     private const int LeastBar = 8;
@@ -132,46 +130,19 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
     public IEnumerable<T> Track<T>(IEnumerable<T> items, StyledLine label)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return Items(items, () => Add(label, CountOf(items)));
+        return Items(items, () => Inner(label, CountOf(items), this) ?? Add(label, CountOf(items)));
     }
 
     /// <summary>Goes through the items as they come and counts them in a task of their own.</summary>
     public IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, StyledLine label, double? total = null)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return Items(items, () => Add(label, total));
+        return Items(items, () => Inner(label, total, this) ?? Add(label, total));
     }
 
     /// <summary>A stream that shows in a task of its own how much of it is read. Give the total when the stream does not know it.</summary>
     public Stream TrackRead(Stream stream, StyledLine label, long? total = null) =>
         new TrackedStream(stream, () => Add(label, total ?? TrackedStream.LengthOf(stream)));
-
-    internal static double? CountOf<T>(IEnumerable<T> items) => items.TryGetNonEnumeratedCount(out int count) ? count : null;
-
-    internal static IEnumerable<T> Items<T>(IEnumerable<T> items, Func<ProgressTask> begin)
-    {
-        using ProgressTask task = begin();
-        foreach (T item in items)
-        {
-            yield return item;
-            task.Advance();
-        }
-
-        task.Complete();
-    }
-
-    internal static async IAsyncEnumerable<T> Items<T>(IAsyncEnumerable<T> items, Func<ProgressTask> begin,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        using ProgressTask task = begin();
-        await foreach (T item in items.WithCancellation(cancellationToken).ConfigureAwait(false))
-        {
-            yield return item;
-            task.Advance();
-        }
-
-        task.Complete();
-    }
 
     internal Progress Begin(UiOutput output)
     {
@@ -197,11 +168,16 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         // With one task it is clear what failed. With several the error speaks for itself, later.
         foreach (ProgressTask task in tasks) task.Close(error, only: tasks.Count == 1);
         _room = int.MaxValue;
+        StopKeys();
         if (_part is not null) _stage!.End(_part, width => _leavesNothing ? [] : RowsFor(width));
     }
 
     private sealed class Part(Progress progress) : LivePart
     {
+        internal override bool TakesKeys => progress.TakesKeys;
+
+        internal override void Press(ConsoleKeyInfo key) => progress.Press(key);
+
         internal override List<Row> Rows(int width, int height)
         {
             progress._room = height;
@@ -227,6 +203,9 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
 
     private readonly record struct Line(ProgressTask Task, ProgressTask.Moment Now, int Depth);
 
+    /// <summary>A picture that moves shows the last lines of the work, the last one shows all lines of a task that failed.</summary>
+    private bool IsStill => _ended || _part is null;
+
     private protected override bool IsAscii => (_columns.BarLook ?? _bar).Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)
@@ -242,25 +221,45 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
             ProgressTask.Moment sum = ProgressTask.Sum(tops, different: !columns.HasAmount);
             TimeSpan elapsed = sum.State.IsEnd() ? Clock.GetElapsedTime(_began, Math.Max(_began, sum.Ended)) : time;
             total = sum with { Elapsed = elapsed };
-            _total.Forecast.See(elapsed.TotalSeconds, sum.Value, sum.Max);
+            _total.Forecast.See(total.Value);
         }
 
         if (_hideDone) lines.RemoveAll(l => l.Now.State is WorkState.Done or WorkState.Skipped);
-        string more = WorkText.Crowd(ref lines, Math.Min(_most, _room) - (total is null ? 0 : 1), l => l.Now.State, l => l.Now.Ended);
+        Row keys = _room < 3 ? [] : KeysRow(width);
+        string more = WorkText.Crowd(ref lines, Math.Min(_most, _room - (keys.Count > 0 ? 1 : 0)) - (total is null ? 0 : 1), l => l.Now.State, l => l.Now.Ended);
 
         var all = new List<Line>(lines);
         if (total is { } last) all.Add(new Line(_total!, last, 0));
         List<Row> rows = Table(columns, all, width, theme, time);
         if (more.Length > 0) rows.Insert(lines.Count, RowKit.Of(more, theme.MutedStyle));
+        if (keys.Count > 0) rows.Add(keys);
+        PutLogs(rows, lines, width, theme);
         return rows;
+    }
+
+    /// <summary>Puts the output of the work below its tasks, as much as the window has room for.</summary>
+    private void PutLogs(List<Row> rows, List<Line> lines, int width, UiTheme theme)
+    {
+        int left = _room - rows.Count;
+        for (int i = lines.Count - 1; i >= 0; i--) // from below, so the places above stay right
+        {
+            Line line = lines[i];
+            if (line.Now.State is not (WorkState.Running or WorkState.Failed) || line.Task.Lines.IsEmpty || left <= 0) continue;
+            int indent = line.Depth * 2 + 2;
+            List<Row> log = IsStill && line.Now.State == WorkState.Failed ? line.Task.Lines.All(width - indent)
+                : line.Task.Lines.Tail(Math.Min(OutputLog.Few, left), width - indent, theme);
+            left -= log.Count;
+            rows.InsertRange(i + 1, log.Indented(indent));
+        }
     }
 
     private static void Collect(List<Line> lines, ProgressTask task, int depth)
     {
         ProgressTask.Moment now = task.Now();
-        if (now.State == WorkState.Running) task.Forecast.See(now.Elapsed.TotalSeconds, now.Value, now.Max);
+        if (now.State == WorkState.Running) task.Forecast.See(now);
         lines.Add(new Line(task, now, depth));
         foreach (ProgressTask part in task.Parts()) Collect(lines, part, depth + 1);
+        foreach (ProgressTask guest in task.Guests()) Collect(lines, guest, depth + 1);
     }
 
     private List<Row> Table(ProgressColumns columns, List<Line> lines, int width, UiTheme theme, TimeSpan time)
@@ -268,6 +267,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         List<ProgressColumns.Column> shown = [.. columns.All];
         if (shown.Count == 0) shown = ProgressColumns.Usual().All;
         if (!columns.HasNote) shown.Add(ProgressColumns.WarningNote); // what Warn says must never get lost
+        if (lines.Exists(line => line.Now.HasPieces)) shown.Insert(shown.FindLastIndex(column => column.Rank != 1) + 1, columns.Tally);
         if (_seenWidth != width) _seen.Clear();
         _seenWidth = width;
         if (UI.Plain) shown.RemoveAll(column => column.Kind == ProgressColumns.Kind.Bar);
@@ -276,7 +276,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         // In ASCII the full and the empty part of most looks would be the same sign.
         ProgressBarStyle look = theme.Glyphs == ThemeGlyphs.Ascii ? ProgressBarStyles.Ascii : columns.BarLook ?? _bar;
         // At the end nothing jumps any more, so the numbers move together and a warning has more room.
-        bool over = lines.TrueForAll(l => l.Now.State.IsEnd()) && lines.Exists(l => l.Now.Note.Length > 0 && Reason(l, theme) is null);
+        bool over = lines.TrueForAll(l => l.Now.State.IsEnd()) && lines.Exists(l => (l.Now.Note.Length > 0 || l.Now.HasPieces) && Reason(l, theme) is null);
         var cells = new Dictionary<ProgressColumns.Column, List<Row>>();
         var widths = new Dictionary<ProgressColumns.Column, int>();
         foreach (ProgressColumns.Column column in shown)
@@ -285,11 +285,13 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
             int widest = 0;
             foreach (Line line in lines)
             {
-                var cell = new ProgressColumns.Cell(line.Task, line.Now, theme, time, ReferenceEquals(line.Task, _total));
+                var cell = new ProgressColumns.Cell(line.Task, line.Now, theme, time, ReferenceEquals(line.Task, _total), width);
                 Row row = column.Kind switch
                 {
                     ProgressColumns.Kind.Sign => Sign(line.Now, spinner, time, theme, cell.IsSum),
                     ProgressColumns.Kind.Name => RowKit.Of(RowKit.Space(line.Depth * 2), default).Put(column.Draw(cell)),
+                    // Something small that runs inside of a task often counts nothing.
+                    ProgressColumns.Kind.Amount when line.Task.IsGuest && line.Now is { Max: null, Value: 0 } => [],
                     _ => column.Draw(cell),
                 };
                 own.Add(row);
@@ -322,7 +324,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
                 }
 
                 Row cell = column == bar
-                    ? new ProgressBar().Style(Look(look, lines[i].Now)).BarRow(widths[column], lines[i].Now.State == WorkState.Waiting ? 0 : lines[i].Now.Part, time, theme)
+                    ? BarOf(lines[i], look, widths[column], time, theme)
                     : cells[column][i];
                 row.Put(cell.Aligned(widths[column], column.Right ? TextAlignment.Right : TextAlignment.Left));
             }
@@ -331,6 +333,17 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         }
 
         return rows;
+    }
+
+    private static Row BarOf(Line line, ProgressBarStyle look, int columns, TimeSpan time, UiTheme theme)
+    {
+        ProgressTask.Moment now = line.Now;
+        // It has a name and maybe a text. A bar that only moves from side to side would say nothing more.
+        if (line.Task.IsGuest && now.Max is null) return [];
+        double? part = now.State == WorkState.Waiting ? 0 : now.Part;
+        if (look.Glides && LiveStage.Moment is not null && now.State == WorkState.Running && part is { } known) part = line.Task.Glide.At(known, time);
+        double all = now.Max is > 0 and { } max ? Math.Max(max, now.Value) : Math.Max(1, now.Value);
+        return new ProgressBar().Style(Look(look, now)).BarRow(columns, part, time, theme, now.Failed / all, now.Skipped / all);
     }
 
     private static int Gap(ProgressColumns.Column before) => before.Kind == ProgressColumns.Kind.Sign ? 1 : 2;
@@ -364,6 +377,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
         }
 
         Shorten(4);
+        if (Used() > width) shown.RemoveAll(c => c.Kind == ProgressColumns.Kind.Tally); // the sign still says that something failed
         while (Used() > width && shown.Count > 1) shown.Remove(shown.Find(c => c != name)!);
         Shorten(1);
         if (bar is not null) widths[bar] = Math.Max(1, width - Used() + LeastBar);
@@ -389,7 +403,7 @@ public sealed class Progress(TimeProvider? clock = null) : UiBlock<Progress>
     /// <summary>The color of a bar says how the task is.</summary>
     private static ProgressBarStyle Look(ProgressBarStyle look, ProgressTask.Moment now) => now switch
     {
-        { State: WorkState.Done } => look with { Paint = ChartPaint.Accent, Tone = Tone.Success },
+        { State: WorkState.Done } or { State: WorkState.Warning, Warned: false } => look with { Paint = ChartPaint.Accent, Tone = Tone.Success },
         { State: WorkState.Failed } => look with { Paint = ChartPaint.Accent, Tone = Tone.Error },
         { State: WorkState.Warning } or { Warned: true } => look with { Paint = ChartPaint.Accent, Tone = Tone.Warning },
         { State: not WorkState.Running } => look with { Paint = ChartPaint.Accent, Tone = Tone.Muted },

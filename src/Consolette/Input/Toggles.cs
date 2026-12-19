@@ -84,7 +84,7 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
         ? ToggleText.Picture(Short with { On = _look.Some, Buttons = false }, true, "on", "off", theme).Aligned(SwitchWidth, TextAlignment.Center)
         : ToggleText.Picture(Short, node.IsGroup ? State(node) == 2 : node.IsChosen, "on", "off", theme);
 
-    private protected override (string, string)[] KeyNames => [("Space", "switch"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
+    private protected override (string, string)[] KeyNames => [(IsFiltered ? "Tab" : "Space", "switch"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
     private protected override string Count
     {
@@ -106,13 +106,13 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Prepare();
-        if (key.KeyChar == ' ')
+        if (IsChoice(key))
         {
             if (Current is { } node) Take(node);
             return true;
         }
 
-        if (key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow && Current is { } one)
+        if (key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow && Current is { } one && !(Folds && one.IsGroup))
         {
             Set([one, .. Below(one)], key.Key == ConsoleKey.RightArrow);
             return true;

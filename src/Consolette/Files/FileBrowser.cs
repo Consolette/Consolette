@@ -141,7 +141,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     {
         IEnumerable<FileItem> items = Hidden || _showsPoints ? _items : _items.Where(item => !item.IsHidden);
         if (Kind != FileKind.Files && _folder!.Length > 0 && filter.Length == 0) items = items.Prepend(Here);
-        Replace(items, keepFilter: filter.Length > 0);
+        Fill(items, keepFilter: filter.Length > 0);
         if (_many) Mark();
     }
 
@@ -210,6 +210,9 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     public bool IsEnd(ConsoleKeyInfo key) =>
         (key.Key == ConsoleKey.Enter && !EnterOpens) || (_many && _chosen.Count > 0 && key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control);
 
+    /// <summary>True for a field of a form, where Tab goes to the next field.</summary>
+    public bool IsField { set => ((IQuestion)this).InForm = value; }
+
     /// <summary>One key for the list. <paramref name="answers"/> is true when the key has chosen the answer, for example a number.</summary>
     public bool Key(ConsoleKeyInfo key, out bool answers)
     {
@@ -232,7 +235,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         }
 
         if (!_many) return base.Use(key);
-        if (key.KeyChar == ' ')
+        if (IsChoice(key))
         {
             if (Current is not { } node || !CanCheck(node)) return false;
             Toggle([node]);
@@ -414,7 +417,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         bool opens = EnterOpens;
         // What does not fit is left out, so the keys that nobody can guess come first.
         var keys = new List<(string, string)>();
-        if (_many) keys.Add(("Space", "choose"));
+        if (_many) keys.Add((IsFiltered ? "Tab" : "Space", "choose"));
         keys.Add(("Enter", opens ? "open" : _many ? "done" : "choose"));
         if (opens && _chosen.Count > 0) keys.Add(("Ctrl+D", "done"));
         if (Rules.Parent(_folder!) is not null) keys.Add(("←", "up"));

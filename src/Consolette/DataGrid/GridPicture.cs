@@ -46,9 +46,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme) => ((IQuestion)this).Picture(width, height, string.Empty, -1);
 
-    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme,
-        field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,
-        body: (room, left) => UI.Plain ? PlainRowsOf(theme, room) : Body(theme, active, room, left));
+    private protected override PromptParts Inside(UiTheme theme, bool active)
+    {
+        _own.Check(TypingFilters);
+        return With(theme,
+            field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,
+            body: (room, left) => UI.Plain ? PlainRowsOf(theme, room) : Body(theme, active, room, left));
+    }
 
     private List<Row> Body(UiTheme theme, bool active, int room, int left)
     {
@@ -180,7 +184,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             RowMarks.Bar(lines.GetRange(first, places.Rows[^1] - first + 1), Math.Min(gutter + width + 1, room - 1), _top, shown, count, theme, IsAscii || theme.Glyphs == ThemeGlyphs.Ascii);
         }
 
-        if (count == 0) lines.Add(RowKit.Of(RowKit.Space(gutter) + (data.Items.Length == 0 ? "(no data)" : $"Nothing matches \"{data.FilterText.Trim()}\""), theme.MutedStyle));
+        if (count == 0) lines.Add(RowKit.Of(RowKit.Space(gutter) + (data.Items.Length == 0 ? _whenEmpty ?? "(no data)" : $"Nothing matches \"{data.FilterText.Trim()}\""), theme.MutedStyle));
         return lines.Count > free ? lines.GetRange(0, Math.Max(1, free)) : lines;
     }
 
@@ -459,6 +463,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (_filtering)
         {
             row.Put(FilterLine(theme, active, Math.Max(1, Math.Min(room, Math.Max(12, room / 3)))));
+            if (Count.Length > 0) Add(Count, string.Empty);
             Add(string.Create(CultureInfo.InvariantCulture, $"{count:N0} of {all:N0}"), string.Empty);
         }
         else
@@ -468,7 +473,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             else if (all > 0) Add(string.Create(CultureInfo.InvariantCulture, $"{_place + 1:N0} of {count:N0}"),
                 count == all ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" from {all:N0}"));
             if (_shownColumns < data.Columns.Count) Add(string.Create(CultureInfo.InvariantCulture, $"{_shownColumns} of {data.Columns.Count}"), " columns");
-            if (data.SortedBy >= 0) Add(string.Empty, "sorted by ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
+            // The arrow in the header says it too, and nobody can guess the keys of the program.
+            if (data.SortedBy >= 0 && (!_own.Any || room >= 110)) Add(string.Empty, "sorted by ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
             if (data.FilterText.Trim().Length > 0) Add(string.Empty, "filter: ", data.FilterText.Trim());
         }
 
@@ -497,18 +503,22 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             string column = Data.Columns[_column].Spec.Header.PlainText;
             if (_inHead) return [("Enter", "sort by " + column), ("←→", "column"), ("↓", "back")];
-            if (_filtering) return [("Enter", TakesWhileFiltering ? MainKeys[0].What : "done"), ("Esc", "show all"), ("↑↓", "move")];
-            List<(string, string)> keys = [.. MainKeys];
-            if (Data.FilterText.Length > 0) keys = [keys[0], ("Esc", "show all")];
+            if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
+            bool filtered = Data.FilterText.Length > 0;
+            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && (filtered || _filtering))), .. _own.Names];
+            if (filtered) keys.Add(("Esc", "show all"));
+            else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
+            if (_filtering) return [.. keys, ("↑↓", "move")];
             if (_shownColumns < Data.Columns.Count) keys.Add(("←→", "columns"));
-            return [.. keys, ("/", "filter"), ("s", "sort by " + column), ("?", "all keys")];
+            return TypingFilters ? [.. keys, ("type", "to filter"), ("Ctrl+S", "sort by " + column), ("?", "all keys")]
+                : [.. keys, ("/", "filter"), ("s", "sort by " + column), ("?", "all keys")];
         }
     }
 
     private IEnumerable<(string Key, string What)> AllKeys =>
     [
-        .. MainKeys, .. MoreKeys, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
-        ("s", "sort"), ("/", "filter"), ("d", "details"), ("Esc", "back"),
+        .. MainKeys, .. MoreKeys, .. _own.Names, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
+        TypingFilters ? ("Ctrl+S", "sort") : ("s", "sort"), TypingFilters ? ("type", "to filter") : ("/", "filter"), TypingFilters ? ("Ctrl+D", "details") : ("d", "details"), ("Esc", "back"),
     ];
 }
 

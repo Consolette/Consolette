@@ -108,6 +108,10 @@ public sealed partial class StyledLine : UiComponent
     /// <summary>A copy with other texts in the same colors.</summary>
     internal StyledLine Change(Func<string, string> change) => new([.. _pieces.Select(piece => piece with { Text = change(piece.Text) })]) { _oneRow = _oneRow, _highlight = _highlight };
 
+    /// <summary>The same text without line breaks, for a name that has one row.</summary>
+    internal StyledLine InOneRow() => !_pieces.Exists(piece => piece.Text.AsSpan().ContainsAny('\r', '\n')) ? this
+        : new([.. _pieces.Select(piece => new Markup.Piece(piece.Text.ReplaceLineEndings(" "), piece.Paint))]) { _oneRow = _oneRow, _highlight = _highlight };
+
     /// <summary>A copy with this text before or behind it.</summary>
     internal StyledLine With(string before, string after) =>
         new([new Markup.Piece(before, new Markup.Paint(Tone.Default, default, null)), .. _pieces, new Markup.Piece(after, new Markup.Paint(Tone.Default, default, null))]) { _oneRow = _oneRow };

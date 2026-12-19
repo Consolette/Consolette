@@ -30,6 +30,12 @@ public sealed record SelectStyle
     /// <summary>Every item has a number, and typing the number chooses it.</summary>
     public bool Numbers { get; init; }
 
+    /// <summary>The second text of every item stands in a row of its own below the name.</summary>
+    public bool TextBelow { get; init; }
+
+    /// <summary>The empty rows between two items.</summary>
+    public int Gap { get; init; }
+
     /// <summary>The look of the question above the list. Null: the one of all questions.</summary>
     public PromptStyle? Question { get; init; }
 
@@ -67,6 +73,12 @@ public static class SelectStyles
     /// <summary>The items stand beside each other, for a few short ones. A list that does not fit becomes rows.</summary>
     public static SelectStyle Inline { get; } = new() { Inline = true, Checks = ("✓", "·", "–") };
 
+    /// <summary>A lot of space: the name, the second text below it, an empty row, and a bar beside the item the user is on.</summary>
+    public static SelectStyle Cards { get; } = new() { Pointer = "▌ ", TextBelow = true, Gap = 1 };
+
+    /// <summary>The name and the second text below it, without empty rows, and a quiet background behind both.</summary>
+    public static SelectStyle Notes { get; } = new() { Pointer = "◆ ", TextBelow = true, Soft = true, Checks = ("✓", "·", "–") };
+
     /// <summary>ASCII characters only.</summary>
     public static SelectStyle Ascii { get; } = new()
     {
@@ -77,5 +89,5 @@ public static class SelectStyles
     };
 
     /// <summary>Every preset.</summary>
-    public static IReadOnlyList<SelectStyle> All { get; } = [Pointer, Bar, Filled, Soft, Radio, Numbered, Boxed, Inline, Ascii];
+    public static IReadOnlyList<SelectStyle> All { get; } = [Pointer, Bar, Filled, Soft, Radio, Numbered, Boxed, Inline, Cards, Notes, Ascii];
 }

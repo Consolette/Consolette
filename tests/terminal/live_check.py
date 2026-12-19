@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Checks what moves (UI.Progress, UI.Status, UI.Live, UI.Run) and what happens around it in a real pseudo-terminal.
+
+usage: python3 tests/terminal/live_check.py [--show]
+
+  1. "kill", a closed window and a crash leave a visible cursor and the same settings as before: in a question, in a full
+     screen, in a progress, and also after a question when the program goes on;
+  2. keys that are pressed while something moves do not break the picture, and the next question gets them;
+  3. text of other threads goes above an open question, whole and in its order;
+  4. text without a line end before a picture stays;
+  5. a program that catches its own output with Console.SetOut gets it, and nothing is on the screen;
+  6. a program in the background goes on while something moves;
+  7. the keys of a progress work, and the next question gets the ones after it;
+  8. another program shows its last lines, and all of them after an error; Ctrl+C ends it too;
+  9. half a download goes away at Ctrl+C; Markdown that arrives in pieces is whole at the end, also when it scrolls.
+Needs a finished Release build of src/Consolette. Works on macOS and Linux.
+"""
+import os, re, signal, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import input_check as ic
+from input_check import CTRL_C, ENTER, Tool
+
+ic.PROGRAM = '''using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Consolette;
+if (args.Contains("tty")) UI.Prompts.Input = PromptInput.Terminal;
+string id = $"pid {Environment.ProcessId}.";
+switch (args[0])
+{
+    case "ask": Console.Error.WriteLine(id); Console.WriteLine("got " + UI.Ask("Name")); break;
+    case "select": Console.WriteLine(id); Console.WriteLine("got " + UI.Select("Color", ["Red", "Green"])); break;
+    case "after": Console.WriteLine(id); UI.Ask("Name"); Console.WriteLine("goes on"); Thread.Sleep(20000); break;
+    case "bar": Console.WriteLine(id); UI.Progress("Work", 100, task => Slowly(task, 200)); break;
+    case "bars": UI.Progress("Work", 40, task => Slowly(task, 25)); break;
+    case "status": UI.Status("Working", () => Thread.Sleep(1200)); break;
+    case "next": UI.Progress("Work", 30, task => Slowly(task, 25)); Console.WriteLine("got " + UI.Ask("Name")); break;
+    case "crash": UI.Progress("Work", 100, task => { task.Advance(50); Thread.Sleep(400); new Thread(() => throw new InvalidOperationException("boom")).Start(); Thread.Sleep(5000); }); break;
+    case "screen": UI.FullScreen(screen => { screen.Show(id); screen.ReadKey(); }); break;
+    case "threads":
+        var writer = new Thread(() =>
+        {
+            for (int i = 1; i <= 6; i++)
+            {
+                Thread.Sleep(150);
+                if (i % 2 == 1) Console.WriteLine($"line {i}");
+                else UI.Ok($"line {i}");
+            }
+        });
+        writer.Start();
+        string name = UI.Ask("Name");
+        writer.Join();
+        Console.WriteLine("got " + name);
+        break;
+    case "rest-bar": Console.Write("Hello "); UI.Progress("Work", 10, task => Slowly(task, 10)); break;
+    case "rest-status": Console.Write("Hello "); UI.Status("Work", () => Thread.Sleep(200)); break;
+    case "rest-ask": Console.Write("Hello "); Console.WriteLine("got " + UI.Ask("Name")); break;
+    case "rest-table": Console.Write("Hello "); new Table("A", "B").Row(1, 2).Print(); break;
+    case "rest-say": Console.Write("Hello "); UI.Say("<b>you</>"); break;
+    case "caught":
+        TextWriter console = Console.Out;
+        var mine = new StringWriter();
+        Console.SetOut(mine);
+        UI.Ok("hidden");
+        UI.Progress("Work", 3, task => task.Advance(3));
+        Console.SetOut(console);
+        UI.Ok($"caught {mine.ToString().Contains("hidden") && mine.ToString().Contains("Work")} {mine.ToString().Contains((char)27)}");
+        break;
+    case "background": _ = setpgid(0, 0); UI.Progress("Work", 20, task => Slowly(task, 25)); break;
+    case "keys":
+        using (var stop = new CancellationTokenSource())
+        {
+            UI.Progress(p =>
+            {
+                ProgressTask task = p.Add("Work", 1000);
+                p.On("p", "pause", () => task.Pause()).On("s", "stop", stop.Cancel);
+                while (!stop.IsCancellationRequested) { Thread.Sleep(25); if (task.State == WorkState.Running) task.Advance(); }
+            });
+        }
+        Console.WriteLine("got " + UI.Ask("Name"));
+        break;
+    case "run": Console.WriteLine("code " + UI.Run("Listing", "sh", "-c", "for i in 1 2 3 4 5 6 7; do echo line $i; sleep 0.15; done; sleep 1; exit 3").Code); break;
+    case "run-long": UI.Run("Waiting", "sh", "-c", "echo begun $$.; sleep 30"); break;
+    case "download":
+        var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        _ = Task.Run(async () =>
+        {
+            using TcpClient client = await server.AcceptTcpClientAsync();
+            NetworkStream stream = client.GetStream();
+            await stream.WriteAsync("HTTP/1.1 200 OK\\r\\nContent-Length: 1000000\\r\\n\\r\\n"u8.ToArray());
+            while (true) { await stream.WriteAsync(new byte[10_000]); await Task.Delay(50); }
+        });
+        await UI.Download($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/tool.zip", args[1]);
+        break;
+    case "markdown": await UI.Markdown(Answer()); Console.WriteLine("the end"); break;
+}
+
+[DllImport("libc")] static extern int setpgid(int process, int group);
+
+static async IAsyncEnumerable<string> Answer()
+{
+    for (int i = 1; i <= 30; i++)
+    {
+        foreach (string word in $"Part **number {i}** of `30`\\n\\n".Split(' ')) { await Task.Delay(8); yield return word + (word.EndsWith((char)10) ? "" : " "); }
+    }
+}
+
+static void Slowly(ProgressTask task, int pause)
+{
+    while (task.State == WorkState.Running)
+    {
+        Thread.Sleep(pause);
+        task.Advance();
+    }
+}
+'''
+
+
+class LiveTool(Tool):
+    """A program whose number is on the screen, so that a signal goes to it and not to the shell around it."""
+
+    def wait(self, need=None, quiet=0.25, limit=1.5):
+        """What moves is never quiet, so this does not wait for the end of the movement as the other checks do."""
+        until = time.time() + limit
+        while need is not None and need not in "\n".join(self.lines()) and time.time() < until and self.process.poll() is None:
+            super().wait(quiet=0, limit=0.05)
+        super().wait(quiet=quiet, limit=limit if need is None else 0.3)
+
+    def kill(self, what):
+        shown = re.search(r"pid (\d+)\.", "\n".join(self.lines()) + self.raw.decode("utf-8", "ignore"))
+        os.kill(int(shown.group(1)), what)
+
+
+def cases(app):
+    def killed(mode, what, need, keys=(), args=(), code=None, **more):
+        t = LiveTool(app, mode, *args, need=need, **more)
+        t.keys(*keys)
+        t.kill(what)
+        t.end()
+        return t, [(t.process.returncode == (code or 128 + what), f"the exit code is {t.process.returncode}")]
+
+    def kill_in_a_question():
+        t, checks = killed("ask", signal.SIGTERM, "? Name", ["abc"])
+        return t.problems(*checks)
+
+    def closed_window_in_a_list():
+        t, checks = killed("select", signal.SIGHUP, "Green")
+        return t.problems(*checks)
+
+    def quit_signal_in_a_question():
+        t, checks = killed("ask", signal.SIGQUIT, "? Name", ["abc"], code=130)  # the same as Ctrl+C
+        return t.problems(*checks)
+
+    def kill_in_a_question_whose_answer_goes_into_a_pipe():
+        t, checks = killed("ask", signal.SIGTERM, "? Name", ["abc"], stdout=False)
+        return t.problems(*checks)
+
+    def kill_in_a_question_on_the_device():
+        t, checks = killed("ask", signal.SIGTERM, "? Name", ["abc"], args=["tty"], stdout=False, stdin="")
+        return t.problems(*checks)
+
+    def kill_after_a_question():
+        t, checks = killed("after", signal.SIGTERM, "? Name", ["abc", ENTER])
+        return t.problems(*checks, ("goes on" in t.lines(), "the program did not go on"))
+
+    def kill_in_a_progress():
+        t, checks = killed("bar", signal.SIGTERM, "Work")
+        return t.problems(*checks)
+
+    def closed_window_in_a_full_screen():
+        t, checks = killed("screen", signal.SIGHUP, "pid")
+        return t.problems(*checks, (not any("pid" in line for line in t.lines()), "the screen of the program stays"))
+
+    def crash_in_a_progress():
+        t = LiveTool(app, "crash", need="Work", rows=30, cols=100)
+        t.end()
+        return t.problems((t.process.returncode == 134, f"the exit code is {t.process.returncode}"), ("boom" in "".join(t.lines()), "the error is not shown"))
+
+    def enter_while_a_bar_moves():
+        t = LiveTool(app, "bars", need="Work")
+        t.send(ENTER + b"x" + ENTER + ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Work  ━+  100%  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
+
+    def enter_while_a_spinner_moves():
+        t = LiveTool(app, "status", need="Working")
+        t.send(b"abc" + ENTER + ENTER + ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Working  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
+
+    def keys_typed_ahead_belong_to_the_next_question():
+        t = LiveTool(app, "next", need="Work")
+        t.keys("Ann")
+        t.wait(need="? Name  Ann", limit=5)
+        t.keys(ENTER)
+        t.end()
+        return t.problems((t.lines()[1:] == ["✓ Name  Ann", "got Ann"], "the keys are lost"),)
+
+    def text_while_a_question_is_open():
+        t = LiveTool(app, "threads", need="line 3")
+        t.keys("An")
+        t.wait(need="line 6", limit=5)
+        shown = t.lines()
+        t.keys("n", ENTER)
+        t.end()
+        text = ["line 1", "✓ line 2", "line 3", "✓ line 4", "line 5", "✓ line 6"]
+        return t.problems((shown == text + ["? Name  An"], f"the question is not below the text: {shown}"), (t.lines() == text + ["✓ Name  Ann", "got Ann"], "lines are lost"))
+
+    def text_without_a_line_end():
+        bad, pictures = [], []
+        for mode, keys, first, second in (("bar", (), "Hello", "✓ Work"), ("status", (), "Hello", "✓ Work"), ("ask", ("Ann", ENTER), "Hello", "✓ Name  Ann"),
+                                          ("table", (), "Hello", "A  B"), ("say", (), "Hello you", None)):
+            t = LiveTool(app, "rest-" + mode, need="Hello")
+            t.keys(*keys)
+            t.end()
+            lines = t.lines()
+            ok = lines[0] == first and (second is None or lines[1].startswith(second))
+            problems, picture = t.problems((ok, f"{mode}: {lines[:3]}"))
+            bad += problems
+            pictures.append(picture)
+        return bad, "\n".join(pictures)
+
+    def output_that_the_program_catches():
+        t = LiveTool(app, "caught", need="caught")
+        t.end()
+        return t.problems((t.lines() == ["✓ caught yes no"], "it is on the screen, or the program did not get it"),)
+
+    def ctrl_c_while_a_bar_moves():
+        t = LiveTool(app, "bar", need="Work")
+        t.keys("x", CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"),)
+
+    def a_program_in_the_background():
+        t = LiveTool(app, "background", need="Work")
+        t.end()
+        return t.problems((t.process.returncode == 0 and t.lines()[-1].startswith("✓ Work"), f"it was stopped: {t.lines()}"),)
+
+    def keys_of_a_progress():
+        t = LiveTool(app, "keys", need="s stop")
+        t.keys("xp")
+        t.wait(need="paused", limit=5)
+        paused = "\n".join(t.lines())
+        t.keys("s")
+        t.wait(need="? Name", limit=5)
+        t.keys("Ann", ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems(("paused" in paused, "the first key does nothing"), (lines[1:] == ["✓ Name  Ann", "got Ann"], f"the question has not its keys: {lines}"))
+
+    def another_program_that_fails():
+        t = LiveTool(app, "run", need="line 7")
+        moving = t.lines()
+        t.end()
+        lines = t.lines()
+        return t.problems((moving[1:] == [f"  line {i}" for i in range(3, 8)], f"not its last lines: {moving}"),
+                          (re.fullmatch(r"✗ Listing  code 3  [\d.]+ s", lines[0]) and lines[1:] == [f"  line {i}" for i in range(1, 8)] + ["code 3"], "not its whole output"))
+
+    def ctrl_c_ends_the_other_program_too():
+        t = LiveTool(app, "run-long", need="begun")
+        other = int(re.search(r"begun (\d+)\.", "\n".join(t.lines())).group(1))
+        t.keys(CTRL_C)
+        t.end()
+        try:
+            os.kill(other, 0)
+            runs = True
+        except ProcessLookupError:
+            runs = False
+        return t.problems((not runs, "the other program still runs"),)
+
+    def ctrl_c_in_a_download():
+        with tempfile.TemporaryDirectory(prefix="consolette-download-") as folder:
+            t = LiveTool(app, "download", os.path.join(folder, "tool.zip"), need="%")
+            t.wait(limit=0.5)
+            before = os.listdir(folder)
+            t.keys(CTRL_C)
+            t.end()
+            after = os.listdir(folder)
+        return t.problems((before == ["tool.zip.part"], f"no file while it runs: {before}"), (after == [], f"half a file stays: {after}"))
+
+    def markdown_in_pieces():
+        t = LiveTool(app, "markdown", need="the end")
+        t.end()
+        parts = [f"Part number {i} of 30" for i in range(1, 31)]
+        return t.problems((t.lines() == parts[-9:] + ["the end"], f"not the end of the text: {t.lines()}"),)
+
+    helpers = {killed}
+    return [value for value in locals().values() if callable(value) and value not in helpers]
+
+
+ic.cases = cases
+if __name__ == "__main__":
+    ic.main()

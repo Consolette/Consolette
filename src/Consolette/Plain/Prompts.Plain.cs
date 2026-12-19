@@ -9,7 +9,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>More items than this are not read to anybody. The others are found with their names.</summary>
     private const int MostPlainItems = 40;
 
-    private protected override string HowTo => IsMulti ? "Type names or numbers with commas between them." : "Type a name or a number.";
+    private protected override string HowTo => (IsMulti ? "Type names or numbers with commas between them." : "Type a name or a number.") + (_makes is null ? "" : " A new name is possible too.");
 
     private List<Row> PlainList(UiTheme theme, int room)
     {
@@ -21,12 +21,12 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
             Row row = RowKit.Of(indent, default);
             if (node.IsGroup)
             {
-                rows.AddRange(TextLayout.Wrap(row.Put(node.Name).Put(":", theme.MutedStyle), room));
+                rows.AddRange(TextLayout.Wrap(row.Put(node.Name!).Put(":", theme.MutedStyle), room));
                 continue;
             }
 
-            if (++items > MostPlainItems) continue;
-            row.Put(node.Number.ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle).Put(node.Name);
+            if (node.IsNew || ++items > MostPlainItems) continue;
+            row.Put(node.Number.ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle).Put(node.Name!);
             if (HasKeys && node.Key != '\0') row.Put($", key {node.Key}", theme.MutedStyle);
             if (node.IsChosen) row.Put(", chosen", theme.SuccessStyle.WithBold(false));
             if (node.Reason is { } reason) row.Put(", not possible: " + reason, theme.WarningStyle.WithBold(false));
@@ -34,10 +34,15 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 
-        if (items == 0) rows.Add(RowKit.Of("nothing to choose", theme.MutedStyle));
+        if (items == 0) rows.AddRange(RowKit.Wrap(LoadProblem.Length > 0 ? "error: " + LoadProblem : Nothing.Trim('(', ')'), theme.MutedStyle, room));
         if (items > MostPlainItems) rows.Add(RowKit.Of($"... {items - MostPlainItems} more, type the beginning of a name", theme.MutedStyle));
         return rows;
     }
+}
+
+public sealed partial class Arrange<T>
+{
+    private protected override string HowTo => "Type names or numbers in the new order with commas between them. The others follow.";
 }
 
 public sealed partial class Form
@@ -162,7 +167,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 
-        if (visible.Length == 0) rows.Add(RowKit.Of("nothing to choose", theme.MutedStyle));
+        if (visible.Length == 0) rows.AddRange(RowKit.Wrap(_whenEmpty ?? "nothing to choose", theme.MutedStyle, room));
         if (visible.Length > MostPlainRows) rows.Add(RowKit.Of($"... {visible.Length - MostPlainRows} more, type the beginning of a name", theme.MutedStyle));
         return rows;
     }

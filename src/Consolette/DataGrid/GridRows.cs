@@ -10,6 +10,13 @@ namespace Consolette;
 internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T[] items, List<TableColumn<T>> columns)
 {
     private string[]? _texts;
+
+    /// <summary>The text that is searched. Null: the texts of all cells.</summary>
+    public Func<T, string>? SearchBy { get; init; }
+
+    /// <summary>The program decides itself which rows fit the typed text.</summary>
+    public Func<T, string, bool>? Fitting { get; init; }
+
     private int[]? _sorted;
 
     /// <summary>The numbers of the rows that are visible, in their order.</summary>
@@ -52,12 +59,15 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         FilterText = text;
         Words = now.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // One more letter can only take rows away, so the others are not looked at again.
-        bool narrower = before.Length > 0 && now.StartsWith(before, StringComparison.Ordinal);
+        bool narrower = Fitting is null && before.Length > 0 && now.StartsWith(before, StringComparison.Ordinal);
         Choose(narrower ? Visible : _sorted ?? Numbers(items.Length));
     }
 
     /// <summary>Reads the texts of all rows, so that the first letter of the filter is as fast as the others.</summary>
-    public void ReadTexts() => _ = Texts();
+    public void ReadTexts()
+    {
+        if (Fitting is null) Texts();
+    }
 
     /// <summary>The place of a row among the visible ones, or -1.</summary>
     public int PlaceOf(int row) => Array.IndexOf(Visible, row);
@@ -70,12 +80,13 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
             return;
         }
 
-        string[] texts = Texts();
+        string[] texts = Fitting is null ? Texts() : [];
+        string typed = FilterText.Trim();
         var found = new int[from.Length];
         int count = 0;
         foreach (int row in from)
         {
-            if (Fits(texts[row])) found[count++] = row;
+            if (Fitting is null ? Fits(texts[row]) : Fitting(items[row], typed)) found[count++] = row;
         }
 
         Visible = found[..count];
@@ -98,6 +109,12 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         var text = new StringBuilder();
         for (int i = 0; i < texts.Length; i++)
         {
+            if (SearchBy is not null)
+            {
+                texts[i] = Fuzzy.Fold(SearchBy(items[i]) ?? string.Empty);
+                continue;
+            }
+
             text.Clear();
             // The sign between the cells is never typed, so a word is only found inside one cell.
             foreach (TableColumn<T> column in columns) text.Append(TextOf(column, items[i])).Append('\n');
@@ -120,6 +137,19 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
             UiComponent or TableCell => column.Value(item) is { } value and not (UiComponent or TableCell) ? RowKit.CellText(value, column.Spec.Format) : string.Empty,
             _ => RowKit.CellText(shown, column.Spec.Format),
         };
+    }
+
+    /// <summary>True when a visible row goes on with a blank after these letters, so a typed blank belongs to the text.</summary>
+    public bool GoesOn(string start)
+    {
+        if (Fitting is not null) return false;
+        string[] texts = Texts();
+        foreach (int row in Visible)
+        {
+            if (texts[row].Contains(start, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
     }
 
     private static int[] Numbers(int count)

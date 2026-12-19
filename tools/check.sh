@@ -47,6 +47,8 @@ run files    python3 tests/terminal/files_check.py &
 run ask      python3 tests/terminal/ask_check.py &
 run layer    python3 tests/terminal/layer_check.py &
 run grid     python3 tests/terminal/grid_check.py &
+run list     python3 tests/terminal/list_check.py &
+run live     python3 tests/terminal/live_check.py &
 run features python3 tests/docs/check_features.py &
 run plays    python3 tests/docs/check_play.py &
 run play     python3 tests/terminal/play_check.py &
@@ -55,7 +57,7 @@ run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen input files grid layer ask features plays play shells; do
+for name in format tests terminal screen code resize print fullscreen input files grid list live layer ask features plays play shells; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

@@ -26,11 +26,11 @@ public sealed class ProgressListTests : IDisposable
                 task.Advance(10);
             }
 
-            s.Wait(0.05);
-            Film.Shows("⠸ Copy  ━━━━━━━━━━━━─────────────   50%  0:05 left", s);
+            s.Wait(0.2); // the bar has glided to its place
+            Film.Shows("⠴ Copy  ━━━━━━━━━━━━─────────────   50%  0:05 left", s);
             task.Advance(50);
         }));
-        Film.Shows("✓ Copy  ━━━━━━━━━━━━━━━━━━━━━━━━━  100%  5.1 s", screen);
+        Film.Shows("✓ Copy  ━━━━━━━━━━━━━━━━━━━━━━━━━  100%  5.2 s", screen);
         Film.IsGivenBack(screen);
     }
 
@@ -47,9 +47,9 @@ public sealed class ProgressListTests : IDisposable
             c.Fail("no room");
             d.Skip("no key");
             e.Warn("large").Done();
-            s.Wait(0.05);
+            s.Wait(0.2);
             Film.Shows("""
-                ⠸ Download  ━━━━━━──────────────────   25%  0:03 left
+                ⠴ Download  ━━━━━━──────────────────   25%  0:03 left
                 ✓ Unpack    ━━━━━━━━━━━━━━━━━━━━━━━━  100%  1.0 s
                 ✗ Upload    no room
                 – Sign      skipped: no key
@@ -255,12 +255,12 @@ public sealed class ProgressListTests : IDisposable
             });
         });
         Assert.Equal(42, await good!);
-        screen.Run(() => bad = UI.Progress(async (p, token) =>
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => screen.Run(() => bad = UI.Progress(async (p, token) =>
         {
             p.Add("Wait", 2);
             stop.Cancel();
             await Task.Delay(Timeout.Infinite, token);
-        }, stop.Token));
+        }, stop.Token)));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bad!);
         Assert.Contains("✓ Copy", screen.Text);
         Assert.Contains("– Wait", screen.Text);
@@ -328,7 +328,7 @@ public sealed class ProgressListTests : IDisposable
     {
         var pipe = MemoryScreen.Pipe();
         Task work = Task.CompletedTask;
-        pipe.Run(() => work = Count());
+        await pipe.Run(() => work = Count());
         await work;
         Film.Shows("▸ Import\n✓ Import: 3 in 0 ms", pipe);
 
@@ -419,6 +419,110 @@ public sealed class ProgressListTests : IDisposable
         progress.Add("Pack", 4).Done();
         Assert.All(Shown.Text(progress), c => Assert.True(c is < (char)128));
         Assert.Contains("25%", Shown.Text(progress.InPane("Work")));
+    }
+
+    [Fact]
+    public void Work_that_goes_on_does_not_count_the_old_part_as_speed()
+    {
+        MemoryScreen screen = Play(s => UI.Progress(p =>
+        {
+            ProgressTask task = p.Columns(c => c.Name().Bar().Speed("files").TimeLeft()).Add("Copy", 1000).Value(900);
+            for (int i = 0; i < 5; i++)
+            {
+                s.Wait(1);
+                task.Advance(10);
+            }
+
+            s.Wait(0.05);
+            Assert.Contains("10 files/s  0:05 left", s.Text);
+            task.Advance(50);
+        }), 60);
+        Assert.Contains("19.8 files/s", screen.Text); // 100 files in 5.05 seconds, not 1000
+    }
+
+    [Fact]
+    public void A_later_value_is_work_of_this_run()
+    {
+        MemoryScreen screen = Play(s => UI.Progress(p =>
+        {
+            ProgressTask task = p.Columns(c => c.Name().Bar().Speed()).Add("Copy", 100);
+            s.Wait(2);
+            task.Value(100);
+        }));
+        Assert.Contains("50 /s", screen.Text);
+    }
+
+    [Theory]
+    [InlineData(0.5, "2 files/s")]
+    [InlineData(2, "30 files/min")]
+    [InlineData(300, "12 files/h")]
+    public void Slow_work_has_a_speed_too(double seconds, string expected)
+    {
+        MemoryScreen screen = Play(s => UI.Progress(p =>
+        {
+            ProgressTask task = p.Columns(c => c.Name().Bar().Speed("files")).Add("Copy", 3);
+            for (int i = 0; i < 3; i++)
+            {
+                s.Wait(seconds);
+                task.Advance();
+            }
+        }));
+        Assert.EndsWith(expected, screen.Text);
+    }
+
+    [Fact]
+    public void More_than_there_is_to_do_is_shown_as_it_is()
+    {
+        Progress progress = new Progress().Columns(c => c.Name().Bar().Percent().Count("files"));
+        progress.Add("Copy", 10).Advance(12).Done();
+        Assert.Contains("100%  12 of 10 files", progress.ToText(60));
+        string attention = UI.Line().Warning("12 of").ToAnsi(10).TrimEnd('\n', '\r');
+        Assert.Contains(attention[..attention.IndexOf('1', StringComparison.Ordinal)], progress.ToAnsi(60)[^60..]);
+    }
+
+    [Fact]
+    public void Decimals_do_not_look_like_too_much()
+    {
+        ProgressTask task = new Progress().Add("Copy", 1);
+        for (int i = 0; i < 10; i++) task.Advance(0.1);
+        Assert.False(task.Now().IsTooMuch);
+        task.Complete();
+        Assert.Equal(WorkState.Done, task.State);
+    }
+
+    [Fact]
+    public void A_total_that_grows_is_not_done_in_between()
+    {
+        ProgressTask? task = null;
+        MemoryScreen screen = Play(s => UI.Progress(p =>
+        {
+            task = p.Add("Scan");
+            for (int folder = 1; folder <= 3; folder++)
+            {
+                task.AddMax(2);
+                s.Wait(0.5);
+                task.Advance(2);
+                s.Wait(0.5);
+                Assert.Equal(WorkState.Running, task.State);
+            }
+        }));
+        Assert.Equal(WorkState.Done, task!.State);
+        Assert.Contains("✓ Scan", screen.Text);
+        Assert.Contains("3.0 s", screen.Text);
+    }
+
+    [Fact]
+    public void Lines_in_a_name_or_a_note_stay_in_one_row()
+    {
+        MemoryScreen screen = Play(s => UI.Progress(p =>
+        {
+            p.Add("Copy\r\nall").Note("first\nsecond\n\n");
+            s.Wait(0.1);
+            Assert.Equal(1, Film.Count(s.Text, "\n") + 1);
+            Assert.Contains("Copy all", s.Text);
+            Assert.Contains("second", s.Text);
+        }));
+        Assert.DoesNotContain("first", screen.Text);
     }
 
     [Fact]

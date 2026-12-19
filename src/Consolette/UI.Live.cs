@@ -248,19 +248,20 @@ public static partial class UI
 
     /// <summary>
     /// Goes through a list and shows how far it is: <c>foreach (var file in UI.Track(files, "Copy"))</c>. When the
-    /// number of items is not known, it counts them.
+    /// number of items is not known, it counts them. A loop inside of another one stands below it and goes away at its end.
     /// </summary>
     public static IEnumerable<T> Track<T>(IEnumerable<T> items, string label = "Working")
     {
         ArgumentNullException.ThrowIfNull(items);
-        return Consolette.Progress.Items(items, () => Alone(label, Consolette.Progress.CountOf(items), CountColumns));
+        return Consolette.Progress.Items(items, () =>
+            Consolette.Progress.Inner(label, Consolette.Progress.CountOf(items)) ?? Alone(label, Consolette.Progress.CountOf(items), CountColumns));
     }
 
     /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track(rows, "Import"))</c>.</summary>
     public static IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, string label = "Working", double? total = null)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return Consolette.Progress.Items(items, () => Alone(label, total, CountColumns));
+        return Consolette.Progress.Items(items, () => Consolette.Progress.Inner(label, total) ?? Alone(label, total, CountColumns));
     }
 
     private static void CountColumns(ProgressColumns columns) => columns.Spinner().Name().Bar().Count().TimeLeft();
@@ -270,8 +271,16 @@ public static partial class UI
     /// Without the size it takes the length of the stream, if there is one.
     /// </summary>
     public static Stream TrackRead(this Stream stream, string label, long? total = null) =>
-        new TrackedStream(stream, () => Alone(label, total ?? TrackedStream.LengthOf(stream),
-            c => c.Spinner().Name().Bar().Percent().Bytes().Speed().TimeLeft()));
+        new TrackedStream(stream, () => Alone(label, total ?? TrackedStream.LengthOf(stream), ByteColumns));
+
+    /// <summary>
+    /// A stream that shows how much is written to it: <c>using Stream upload = target.TrackWrite("Upload", size);</c>. It is done when
+    /// the size is reached. When you do not know the size, it is done when you dispose it.
+    /// </summary>
+    public static Stream TrackWrite(this Stream stream, string label, long? total = null) =>
+        new TrackedWriteStream(stream, () => Alone(label, total, ByteColumns));
+
+    private static void ByteColumns(ProgressColumns columns) => columns.Spinner().Name().Bar().Percent().Bytes().Speed().TimeLeft();
 
     // ------------------------------------------------------------------ status
 

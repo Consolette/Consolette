@@ -10,6 +10,7 @@ public sealed class LiveStatus : IDisposable
     private readonly UiOutput _output = UI.Output;
     private readonly LiveStage? _stage;
     private readonly Lock _lock = new();
+    private readonly OutputLog _log = new();
     private Part? _part;
     private StyledLine _text;
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
@@ -37,6 +38,16 @@ public sealed class LiveStatus : IDisposable
             else if (_stage is null) WriteBegin(); // a pipe gets every text once
         }
 
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a line of output. The last ones stand below the text in a quiet color. They go away when the work is done; after
+    /// <see cref="Error"/> all of them are shown.
+    /// </summary>
+    public LiveStatus Log(string text)
+    {
+        _log.Add(text);
         return this;
     }
 
@@ -124,10 +135,12 @@ public sealed class LiveStatus : IDisposable
             StyledLine line = (text ?? _text).Copy();
             if (_showsTime && _part is not null) line.Muted("  " + WorkText.Took(Elapsed));
             UiComponent last = new StatusIndicator().Style(_signs).Show(line, level);
+            if (level == StatusLevel.Error && !_log.IsEmpty) last = new Stack(last, _log.Whole(indent: 2));
             if (_part is not null && _stage is not null) _stage.End(_part, last.RowsFor);
             else _output.Print(last, wide: true);
             _part = null;
             _said = true;
+            _log.Clear();
         }
     }
 
@@ -147,6 +160,7 @@ public sealed class LiveStatus : IDisposable
             List<Row> rows = width < indent + 4 ? [sign.Cut(width)] : TextLayout.Wrap(text, width - indent);
             if (width >= indent + 4)
                 rows = [.. rows.Select((row, i) => i == 0 ? new Row(sign).Put(" ", default).Put(row) : RowKit.Of(RowKit.Space(indent), default).Put(row))];
+            rows.AddRange(status._log.Tail(Math.Min(OutputLog.Few, height - rows.Count), width - indent, theme).Indented(indent));
             return status._spinner.Ascii || theme.Glyphs == ThemeGlyphs.Ascii ? rows.ConvertAll(RowKit.ToAscii) : rows;
         }
     }

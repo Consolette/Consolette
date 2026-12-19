@@ -195,7 +195,7 @@ internal static class RowKit
         decimal exact => ValueFormat.Number(exact),
         double number => Number(number),
         float number => Number(number),
-        Enum => value.ToString()!,
+        Enum name => EnumNames.Of(name),
         IFormattable number => number.ToString(null, UI.Culture),
         System.Collections.IEnumerable list => string.Join(", ", list.Cast<object?>().Select(Text)),
         _ => value.ToString() ?? "-",

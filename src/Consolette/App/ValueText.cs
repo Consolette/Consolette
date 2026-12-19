@@ -92,7 +92,8 @@ internal static class ValueText
         else if (type == typeof(DirectoryInfo)) value = trimmed.Length > 0 ? new DirectoryInfo(Home(text)) : null;
         else if (type.IsEnum)
         {
-            string? name = Enum.GetNames(type).FirstOrDefault(n => Kebab(n).Equals(trimmed, StringComparison.OrdinalIgnoreCase) || n.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+            string? name = Enum.GetNames(type).FirstOrDefault(n => Kebab(n).Equals(trimmed, StringComparison.OrdinalIgnoreCase) || n.Equals(trimmed, StringComparison.OrdinalIgnoreCase)
+                || EnumNames.Of((Enum)Enum.Parse(type, n)).Equals(trimmed, StringComparison.OrdinalIgnoreCase));
             value = name is null ? null : Enum.Parse(type, name);
         }
 

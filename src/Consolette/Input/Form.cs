@@ -148,6 +148,20 @@ public sealed partial class Form : Prompt<Form, FormAnswers>
 
     private protected override Action? TakeOutside() => FocusedField?.Inner.TakeOutside();
 
+    private protected override Action? TakeWork() => FocusedField?.Inner.TakeWork();
+
+    private protected override bool Proceed(bool now)
+    {
+        bool works = false;
+        foreach (Field field in _fields) works |= field.Input?.Inner.Proceed(now) == true;
+        return works;
+    }
+
+    private protected override void StopWork()
+    {
+        foreach (Field field in _fields) field.Input?.Inner.StopWork();
+    }
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (Stops == 0) return false;

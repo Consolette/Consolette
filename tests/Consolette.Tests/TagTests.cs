@@ -40,6 +40,7 @@ public class TagTests
     [Theory]
     [InlineData(@"C:\Foo Bar\Baz.mp4", "file:///C:/Foo%20Bar/Baz.mp4")]
     [InlineData("/home/u/my file.txt", "file:///home/u/my%20file.txt")]
+    [InlineData("/home/u/100% #1.txt", "file:///home/u/100%25%20%231.txt")]
     [InlineData("https://example.com/x", "https://example.com/x")]
     public void A_path_is_a_link_too(string path, string address) =>
         Assert.Contains(";" + address + "\e\\", UI.Line().Link("open", path).ToAnsi(), StringComparison.Ordinal);

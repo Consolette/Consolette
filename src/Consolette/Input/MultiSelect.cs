@@ -38,7 +38,10 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         return this;
     }
 
-    /// <summary>Starts with these items chosen.</summary>
+    /// <summary>
+    /// Starts with these items chosen. One that is closed with <see cref="ListPrompt{TSelf, T, TResult}.Disable"/> too is always chosen, and nobody can
+    /// switch it off.
+    /// </summary>
     public MultiSelect<T> Preselect(params IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -72,12 +75,13 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         if (_started) return;
         _started = true;
         if (_chosenAtStart is null) return;
-        foreach (Node node in All) node.IsChosen = !node.IsGroup && node.IsOpen && _chosenAtStart(node.Value);
+        ReadAll(); // a chosen item may be in a closed branch
+        foreach (Node node in All) node.IsChosen = node.HasValue && !node.IsGroup && _chosenAtStart(node.Value);
     }
 
     private protected override bool IsMulti => true;
 
-    private protected override (string, string)[] KeyNames => [("Space", "choose"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
+    private protected override (string, string)[] KeyNames => [(IsFiltered ? "Tab" : "Space", "choose"), ("Enter", Current is { IsNew: true } ? "add" : "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
     private protected override string Count
     {
@@ -101,7 +105,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
     {
         Prepare();
         _warning = string.Empty;
-        if (key.Key is ConsoleKey.Enter || key.KeyChar == ' ')
+        if (key.Key is ConsoleKey.Enter || IsChoice(key))
         {
             if (Current is { } node) Take(node);
             return true;
@@ -110,14 +114,27 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         if (key.Key == ConsoleKey.A && (key.Modifiers & ConsoleModifiers.Control) != 0)
         {
             // Only what is visible: filter first, then take all of it.
-            Set([.. Visible.Where(node => node.IsOpen)]);
+            Set([.. (IsFiltered ? Visible : All).Where(node => node.IsOpen)]);
             return true;
         }
 
         return base.Use(key);
     }
 
-    private protected override void Take(Node node) => Set([.. Below(node).Prepend(node).Where(one => one.IsOpen)]);
+    private protected override void Take(Node node)
+    {
+        if (node.IsNew)
+        {
+            if (Chosen().Count() >= _max) _warning = AtMost;
+            else Keep(node).IsChosen = true;
+            return;
+        }
+
+        ReadBelow(node);
+        Set([.. Below(node).Prepend(node).Where(one => one.IsOpen)]);
+    }
+
+    private string AtMost => string.Create(CultureInfo.InvariantCulture, $"at most {_max}");
 
     /// <summary>Chooses all of them, or none when all are chosen already.</summary>
     private void Set(List<Node> nodes)
@@ -128,7 +145,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         {
             if (on && !node.IsChosen && left-- <= 0)
             {
-                _warning = string.Create(CultureInfo.InvariantCulture, $"at most {_max}");
+                _warning = AtMost;
                 return;
             }
 
@@ -152,10 +169,10 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
     {
         Prepare();
         if (line.Trim().Length == 0) return null;
-        foreach (Node node in All) node.IsChosen = false;
+        foreach (Node node in All) node.IsChosen &= !node.IsOpen; // what is closed stays as it is
         foreach (string name in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (Find(name, out Node? node) is { } problem) return problem;
+            if (Find(name, out Node? node) is { } problem && node is not { IsChosen: true }) return problem;
             node!.IsChosen = true;
         }
 

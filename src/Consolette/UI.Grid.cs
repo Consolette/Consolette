@@ -6,7 +6,7 @@ namespace Consolette;
 public static partial class UI
 {
     /// <summary>
-    /// Shows a list as a table on the whole window: the user moves with the arrows, sorts with s, filters with / and closes it with q.
+    /// Shows a list as a table on the whole window: the user moves with the arrows, filters by typing, sorts with Ctrl+S and closes it with q or Esc.
     /// <c>UI.Browse(servers)</c>. In a pipe or a file it prints a normal table.
     /// </summary>
     public static void Browse<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items, string title = "") =>

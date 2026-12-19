@@ -141,12 +141,12 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     }
 
     /// <summary>Only the bar with its ends. Without a part it is a piece that moves with the time.</summary>
-    internal Row BarRow(int columns, double? part, TimeSpan time, UiTheme theme)
+    internal Row BarRow(int columns, double? part, TimeSpan time, UiTheme theme, double failed = 0, double skipped = 0)
     {
         int ends = columns >= 6 ? _style.Open.Length + _style.Close.Length : 0;
         var row = new Row();
         if (ends > 0) row.Put(_style.Open, theme.MutedStyle);
-        row.Put(part is { } known ? Bar(columns - ends, known, theme) : Moving(columns - ends, time, theme));
+        row.Put(part is { } known ? Bar(columns - ends, known, theme, failed, skipped) : Moving(columns - ends, time, theme));
         if (ends > 0) row.Put(_style.Close, theme.MutedStyle);
         return row;
     }
@@ -169,13 +169,23 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
             .Put(RowKit.Repeat(empty, columns - to), open);
     }
 
-    private Row Bar(int columns, double part, UiTheme theme)
+    private Row Bar(int columns, double part, UiTheme theme, double failed, double skipped)
     {
         string full = (_fill ?? _style.Fill).ToString();
         string ends = _fill is null ? _style.Ends : string.Empty;
         // Only a finished task shows a full bar, so the length is rounded down.
         double length = Math.Floor(part * columns * (ends.Length + 1) + 1e-9) / (ends.Length + 1);
         string done = BarChart.Fill(length, full, ends, part < 1 ? _style.Tip : string.Empty, atLeastOne: false);
+        (int left, int bad) = (0, 0);
+        if (failed > 0 || skipped > 0)
+        {
+            // Every piece that is not zero has at least one cell, and the good ones get the rest.
+            int cells = (int)length;
+            bad = Math.Min(Cells(failed), cells);
+            left = Math.Min(Cells(skipped), cells - bad);
+            done = RowKit.Repeat(full[0], cells - bad - left);
+        }
+
         Row row;
         if (_style.Paint == ChartPaint.Gradient && _fillStyle is null) row = RowKit.Paint(done, theme.Gradient, default, 0, columns);
         else
@@ -186,10 +196,20 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
             row = RowKit.Of(done, style);
         }
 
-        int free = columns - CharacterWidth.Width(done);
+        if (left + bad > 0)
+        {
+            // Without colors the pieces have signs of their own.
+            bool signs = PlainText.IsActive, ascii = _style.Ascii || theme.Glyphs == ThemeGlyphs.Ascii;
+            row.Put(RowKit.Repeat(signs ? '~' : full[0], left), theme.MutedStyle);
+            row.Put(RowKit.Repeat(!signs ? full[0] : ascii ? 'x' : '×', bad), UiStyle.Plain.Color(theme.Error));
+        }
+
+        int free = columns - CharacterWidth.Width(done) - left - bad;
         UiStyle open = _emptyStyle ?? (_style.Trough ? UiStyle.Plain.On(theme.Surface) : theme.BorderStyle);
         if (_style.Trough && _emptyStyle is null) row = row.On(theme.Surface);
         return row.Put(RowKit.Repeat(_empty ?? _style.Empty, free), open);
+
+        int Cells(double piece) => piece <= 0 ? 0 : Math.Max(1, (int)Math.Round(piece * columns));
     }
 
     /// <summary>Draws the bar into one row of the buffer.</summary>

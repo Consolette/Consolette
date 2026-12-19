@@ -40,6 +40,19 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     /// <summary>Adds a command without a key of its own.</summary>
     public Palette Add(string text, Action action) => Add(text, string.Empty, action);
 
+    /// <summary>
+    /// Adds a command for every item of a list: <c>.Add(themes, t => "Theme " + t.Name, t => UI.Theme = t)</c>. The last function gives the key of a
+    /// command.
+    /// </summary>
+    public Palette Add<T>(IEnumerable<T> items, Func<T, string> text, Action<T> run, Func<T, string>? keys = null)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(run);
+        foreach (T item in items) Add(text(item), keys?.Invoke(item) ?? string.Empty, () => run(item));
+        return this;
+    }
+
     /// <summary>Sets the keys that open the list. Without this it is Ctrl+P. <c>.OpenWith("Ctrl+K", ":")</c></summary>
     public Palette OpenWith(params string[] keys)
     {
@@ -98,11 +111,14 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
 
     private protected override bool ShowsField => true;
 
+    // A program that has no commands yet shows an empty list, not a line on top of its picture.
+    private protected override string? NothingToAsk() => null;
+
     private protected override string FieldHint => _hint;
 
     private protected override (string Key, string What)[] KeyNames => [("Enter", "run"), ("Esc", "close")];
 
-    private protected override void DefaultChanged(PaletteCommand value) => GoTo(All.FirstOrDefault(node => !node.IsGroup && node.Value == value));
+    private protected override void DefaultChanged(PaletteCommand value) => GoTo(value);
 
     private protected override void Take(Node node) => AnswersNow = true;
 
@@ -138,7 +154,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
         int room = Math.Max(1, width - (framed ? frame.Across : 0));
 
         // The size belongs to all commands and not to the ones that are found, so the frame stands still while somebody types.
-        int names = All.Select(node => node.Depth * 2 + node.Name.Columns()).DefaultIfEmpty(0).Max(), keys = All.Select(node => KeyWidth(node, look)).DefaultIfEmpty(0).Max();
+        int names = All.Select(node => node.Depth * 2 + node.Name!.Columns()).DefaultIfEmpty(0).Max(), keys = All.Select(node => KeyWidth(node, look)).DefaultIfEmpty(0).Max();
         int inner = look.Wide && onScreen ? room : Math.Min(room, Math.Max(LeastColumns, names + keys + 5));
         Row title = framed ? [.. parts.Question.Select(s => new TextSegment(s.Text, s.Style == theme.TextStyle.Bold() ? main.Bold() : s.Style))] : [];
 
@@ -183,7 +199,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     }
 
     private static int KeyWidth(Node node, PaletteStyle look) =>
-        node.IsGroup || node.Value.Keys.Length == 0 ? 0 : CharacterWidth.Width(node.Value.Keys) + (look.KeyCaps ? 2 : 0);
+        !node.HasValue || node.Value.Keys.Length == 0 ? 0 : CharacterWidth.Width(node.Value.Keys) + (look.KeyCaps ? 2 : 0);
 
     private List<Row> List(UiTheme theme, PaletteStyle look, int inner, int count)
     {
@@ -209,9 +225,9 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
         bool current = node == Current;
         UiStyle main = look.Tone.Style(theme).WithBold(false);
         bool closed = !node.IsGroup && !node.IsOpen;
-        Row name = node.IsGroup ? node.Name.OnStyle(theme.MutedStyle) : Highlighted(theme, node, current && look.Mark != PaletteMark.Filled, closed, main);
+        Row name = node.IsGroup ? node.Name!.OnStyle(theme.MutedStyle) : Highlighted(theme, node, current && look.Mark != PaletteMark.Filled, closed, main);
         int wide = KeyWidth(node, look), room = inner - 3 - (wide > 0 && inner >= 20 ? wide + 1 : 0);
-        Row row = RowKit.Of(RowKit.Space(node.Depth * 2), default).Put(name).Cut(Math.Max(1, room)).Pad(Math.Max(1, room));
+        Row row = RowKit.Of(RowKit.Space(node.Depth * 2), default).Put(FoldSign(node, theme.MutedStyle)).Put(name).Cut(Math.Max(1, room)).Pad(Math.Max(1, room));
         if (wide > 0 && inner >= 20) row.Put(" ", default).Put(look.KeyCaps ? RowKit.Of("[", theme.BorderStyle).Put(node.Value.Keys, theme.TextStyle).Put("]", theme.BorderStyle) : RowKit.Of(node.Value.Keys, theme.MutedStyle));
         if (!current) return RowKit.Of("  ", default).Put(row);
         return look.Mark switch

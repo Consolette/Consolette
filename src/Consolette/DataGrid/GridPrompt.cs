@@ -5,7 +5,7 @@ namespace Consolette;
 
 /// <summary>
 /// The base of <see cref="DataGrid{T}"/> and <see cref="MultiDataGrid{T}"/>: a table on the whole window that the user moves in,
-/// sorts and filters. Columns, formats and looks are the ones of a <see cref="Table"/>. Only the rows that are visible are
+/// sorts and filters by typing. Columns, formats and looks are the ones of a <see cref="Table"/>. Only the rows that are visible are
 /// measured and drawn, so a hundred thousand rows feel like ten.
 /// </summary>
 public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T, TResult>
@@ -23,7 +23,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private GridRows<T>? _rows;
     private int _place, _column, _nameColumn;
-    private bool _inHead, _filtering, _help, _showsDetails;
+    private bool _inHead, _filtering, _help, _showsDetails, _typingFilters = true;
+    private Func<T, string, bool>? _fits;
+    private Func<T, string>? _searchBy;
 
     private protected GridPrompt(IEnumerable<T> items, StyledLine? label, IInputReader? reader) : base(label, reader)
     {
@@ -77,7 +79,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     /// <summary>
     /// Shows more about the current row: any component, beside the table when there is room, else below it.
-    /// <c>.Details(s => new KeyValueList().Add("Owner", s.Owner))</c>. The key d hides it.
+    /// <c>.Details(s => new KeyValueList().Add("Owner", s.Owner))</c>. Ctrl+D hides it.
     /// </summary>
     public TSelf Details(Func<T, UiComponent?> show)
     {
@@ -102,6 +104,29 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     public TSelf Filter(string words)
     {
         _firstFilter = words ?? string.Empty;
+        return Changed();
+    }
+
+    /// <summary>
+    /// False: letters are commands: s sorts, d shows the details, / filters, q closes. Otherwise typing filters at once, as in every list.
+    /// </summary>
+    public TSelf Filter(bool on)
+    {
+        _typingFilters = on;
+        return (TSelf)this;
+    }
+
+    /// <summary>Decides itself which rows fit the typed text: <c>.Filter((server, typed) => server.Tags.Contains(typed))</c>.</summary>
+    public TSelf Filter(Func<T, string, bool> fits)
+    {
+        _fits = fits ?? throw new ArgumentNullException(nameof(fits));
+        return Changed();
+    }
+
+    /// <summary>Searches in this text and not in the texts of the columns: <c>.SearchBy(s => s.Name + " " + s.Owner)</c>.</summary>
+    public TSelf SearchBy(Func<T, string> text)
+    {
+        _searchBy = text ?? throw new ArgumentNullException(nameof(text));
         return Changed();
     }
 
@@ -135,7 +160,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     {
         T[] items = [.. _items];
         List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
-        var rows = new GridRows<T>(items, columns);
+        GridRows<T> rows = RowsOf(items, columns);
         // Many lists begin with a number that says nothing. The first text is the name of a row.
         _nameColumn = rows.Items.Length == 0 ? 0 : Math.Max(0, columns.FindIndex(column => column.Value(rows.Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
         _natural = null;
@@ -154,6 +179,8 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         _place = Math.Max(0, rows.PlaceOf(StartRow(rows.Items)));
         return rows;
     }
+
+    private GridRows<T> RowsOf(T[] items, List<TableColumn<T>> columns) => new(items, columns) { SearchBy = _searchBy, Fitting = _fits };
 
     /// <summary>The row where the cursor stands at first, or -1.</summary>
     private protected virtual int StartRow(T[] items) => -1;
@@ -176,8 +203,14 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// <summary>What Enter does on a row.</summary>
     private protected virtual void Take() => base.Enter();
 
+    /// <summary>True when letters filter at once, as in every list.</summary>
+    private protected bool TypingFilters => _typingFilters;
+
+    /// <summary>True when q closes the table as long as nothing is typed.</summary>
+    private protected virtual bool ClosesWithQ => !TypingFilters;
+
     /// <summary>True when Enter also takes the row while the user still types the filter.</summary>
-    private protected virtual bool TakesWhileFiltering => true;
+    private protected virtual bool TakesWhileFiltering => TypingFilters;
 
     private protected void ToggleDetails() => _showsDetails = !_showsDetails;
 
@@ -224,17 +257,51 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
             case ConsoleKey.DownArrow: Down(); return true;
             case ConsoleKey.PageUp: Go(_place - page); return true;
             case ConsoleKey.PageDown: Go(_place + page); return true;
-            case ConsoleKey.Home when !_filtering: Go(0); return true;
-            case ConsoleKey.End when !_filtering: Go(count - 1); return true;
-            case ConsoleKey.LeftArrow when !_filtering: _column = Math.Max(0, _column - 1); return true;
-            case ConsoleKey.RightArrow when !_filtering: _column = Math.Min(Data.Columns.Count - 1, _column + 1); return true;
+            case ConsoleKey.Home when !InText: Go(0); return true;
+            case ConsoleKey.End when !InText: Go(count - 1); return true;
+            case ConsoleKey.LeftArrow when !InText: _column = Math.Max(0, _column - 1); return true;
+            case ConsoleKey.RightArrow when !InText: _column = Math.Min(Data.Columns.Count - 1, _column + 1); return true;
         }
 
-        return _filtering ? Typed(key) : Command(key);
+        if (Chord(key)) return true;
+        return _filtering || (TypingFilters && BeginsText(key)) ? Typed(key) : Command(key);
+    }
+
+    /// <summary>The user writes the filter, so the arrows to the sides and Home and End move in this text.</summary>
+    private bool InText => _filtering && !_inHead;
+
+    /// <summary>The commands that work also while letters filter.</summary>
+    private protected virtual bool Chord(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.F1 && !InForm)
+        {
+            _help = true;
+            return true;
+        }
+
+        if (!TypingFilters || key.Modifiers != ConsoleModifiers.Control) return false;
+        switch (key.Key)
+        {
+            case ConsoleKey.S: Sort(); return true;
+            case ConsoleKey.D when !InForm: ToggleDetails(); return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>
+    /// True for a key that starts to type a filter. A blank, /, ? and in a table that is only shown q are commands as long as nothing is typed.
+    /// </summary>
+    private bool BeginsText(ConsoleKeyInfo key)
+    {
+        if (key.Key == ConsoleKey.Backspace) return Data.FilterText.Length > 0;
+        bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
+        if (key.KeyChar <= ' ' || key.KeyChar == '\x7f' || alt != control) return false;
+        return Data.FilterText.Length > 0 || !(key.KeyChar is '/' or '?' || (key.KeyChar == 'q' && ClosesWithQ));
     }
 
     private bool Typed(ConsoleKeyInfo key)
     {
+        if (!_filtering || _inHead) StartFilter();
         if (key.Key == ConsoleKey.Backspace && _editor.Text.Length == 0)
         {
             _filtering = false;
@@ -260,14 +327,15 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         {
             case '/': StartFilter(); break;
             case ' ': Space(); break;
+            case '?' when !InForm: _help = true; break;
+            case 'q' when !InForm && ClosesWithQ: Cancel(); break;
+            case not '\0' when TypingFilters: return false; // the other letters are typed
             case 's': Sort(); break;
             case 'j': Down(); break;
             case 'k': Up(); break;
             case 'g': Go(0); break;
             case 'G': Go(Data.Visible.Length - 1); break;
             case 'd' when !InForm: ToggleDetails(); break;
-            case '?' when !InForm: _help = true; break;
-            case 'q' when !InForm: Cancel(); break;
             default: return false;
         }
 
@@ -277,7 +345,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private void Up()
     {
         // The heads of the columns are above the first row.
-        if (_place == 0 && !InForm && !_filtering) _inHead = true;
+        if (_place == 0 && !InForm && (!_filtering || TypingFilters)) _inHead = true;
         else Go(_place - 1);
     }
 

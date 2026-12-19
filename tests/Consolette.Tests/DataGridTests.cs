@@ -53,7 +53,7 @@ public sealed class DataGridTests
           srv-10   Leeds        7.0        –  ✓
           srv-2    London      93.3     1480  ✗
           Ålesund  Wien        55.0        3  ✓
-        1 of 4    Enter take   Esc cancel   / filter   s sort by Name   ? all keys
+        1 of 4    Enter take   Esc cancel   type to filter   Ctrl+S sort by Name
         """, Grid(), 80);
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class DataGridTests
           □ srv-10   Leeds        7.0        –  ✓
           ■ srv-2    London      93.3     1480  ✗
           □ Ålesund  Wien        55.0        3  ✓
-        2 chosen  1 of 4    Space choose   Enter done   Esc cancel   / filter
+        2 chosen  1 of 4    Space choose   Enter done   Esc cancel   type to filter
         """, new MultiDataGrid<Server>(Servers, "Server").Preselect(s => s.Region == "London"), 80);
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class DataGridTests
               Name    Region    Load    Users    Online
               ───────────────────────────────────────────
               (no data)
-            Enter take   Esc cancel   / filter   s sort by Name
+            Enter take   Esc cancel   type to filter   ? all keys
             """, new DataGrid<Server>([]));
         Assert.Contains("  Nothing matches \"xyz\"\n0 of 4  filter: xyz    Enter take   Esc show all", Text(Grid().Filter("xyz")));
     }
@@ -161,7 +161,7 @@ public sealed class DataGridTests
               ───────
             ❯ one
               two
-            1 of 2    Enter take   Esc cancel   / filter   ? all keys
+            1 of 2    Enter take   Esc cancel   type to filter
             """, new DataGrid<string>(["one", "two"]));
         Assert.Contains("❯       7", Text(new DataGrid<int>([7, 12])));
         Assert.Contains("Value", Table.From(["one", "two"]).ToText()); // a table shows the texts too, not only how long they are
@@ -221,7 +221,7 @@ public sealed class DataGridTests
           Ålesund  Wien        55.0        3  ✓
 
 
-         2 of 4    Enter details   q close   / filter   s sort by Name   ? all keys
+         2 of 4    Enter details   q close   type to filter   Ctrl+S sort by Name
         """, () => UI.Browse(Servers, "Servers"), keys => keys.Down(), 80, 10);
 
     [Fact]
@@ -236,20 +236,20 @@ public sealed class DataGridTests
               srv-1    London      41.5       12  ✓        ┃
             ❯ srv-10   Leeds        7.0        –  ✓        ┃
               srv-2    London      93.3     1480  ✗        │
-             2 of 4    Enter take   Esc cancel   / filter
+             2 of 4    Enter take   Esc cancel   ? all keys
             """, 7);
         Is("""
             ? Server
               Name     Region      Load    Users  Online
               srv-1    London      41.5       12  ✓        ┃
             ❯ srv-10   Leeds        7.0        –  ✓        │
-             2 of 4    Enter take   Esc cancel   / filter
+             2 of 4    Enter take   Esc cancel   ? all keys
             """, 5);
         Is("""
             ? Server
               srv-1    London      41.5       12  ✓        ┃
             ❯ srv-10   Leeds        7.0        –  ✓        │
-             2 of 4    Enter take   Esc cancel   / filter
+             2 of 4    Enter take   Esc cancel   ? all keys
             """, 4);
         Is("""
             ? Server
@@ -266,7 +266,10 @@ public sealed class DataGridTests
             foreach (int height in new[] { 1, 2, 3, 5, 9, 30 })
             {
                 UI.Test(() => Assert.False(new MultiDataGrid<Server>(Many, "Server").Style(TableStyles.Rounded).Details(s => s.Name).TryAsk(out _)),
-                    keys => keys.Down(3).Right(3).Type("s").Type("/lon").Enter().Space().Type("d?").Up(2).Type("?").Press(ConsoleKey.End).Up(3).Escape().Escape().Escape(), width, height);
+                    keys => keys.Down(3).Right(3).Press(ConsoleKey.S, with: ConsoleModifiers.Control).Type("lon").Tab().Press(ConsoleKey.D, with: ConsoleModifiers.Control).Press(ConsoleKey.F1).Up(2)
+                        .Press(ConsoleKey.F1).Press(ConsoleKey.End).Up(3).Escape().Escape().Escape(), width, height);
+                UI.Test(() => new MultiDataGrid<Server>(Many, "Server").Filter(false).Style(TableStyles.Rounded).Details(s => s.Name).Ask(),
+                    keys => keys.Down(3).Right(3).Type("s").Type("/lon").Enter().Space().Type("d?").Up(2).Type("?").Press(ConsoleKey.End).Up(3).Escape().Enter(), width, height);
             }
         }
     }
@@ -335,18 +338,18 @@ public sealed class DataGridTests
     }
 
     [Fact]
-    public void S_sorts_up_then_down_then_not_at_all()
+    public void Control_s_sorts_up_then_down_then_not_at_all()
     {
         DataGrid<Server> grid = Grid();
-        grid.Type("s");
+        grid.Press(ConsoleKey.S, ConsoleModifiers.Control);
         Assert.Equal("Ålesund srv-1 srv-2 srv-10", Names(grid.VisibleItems)); // the numbers in a name count as numbers
-        grid.Type("s");
+        grid.Press(ConsoleKey.S, ConsoleModifiers.Control);
         Assert.Equal("srv-10 srv-2 srv-1 Ålesund", Names(grid.VisibleItems));
-        grid.Type("s");
+        grid.Press(ConsoleKey.S, ConsoleModifiers.Control);
         Assert.Equal("srv-1 srv-10 srv-2 Ålesund", Names(grid.VisibleItems));
-        grid.Press(ConsoleKey.RightArrow).Press(ConsoleKey.RightArrow).Press(ConsoleKey.RightArrow).Type("s");
+        grid.Press(ConsoleKey.RightArrow).Press(ConsoleKey.RightArrow).Press(ConsoleKey.RightArrow).Press(ConsoleKey.S, ConsoleModifiers.Control);
         Assert.Equal("Ålesund srv-1 srv-2 srv-10", Names(grid.VisibleItems)); // nobody knows the users of srv-10: it comes last
-        grid.Type("s");
+        grid.Press(ConsoleKey.S, ConsoleModifiers.Control);
         Assert.Equal("srv-2 srv-1 Ålesund srv-10", Names(grid.VisibleItems)); // here too
     }
 
@@ -398,8 +401,10 @@ public sealed class DataGridTests
     [Fact]
     public void Q_closes_and_is_a_letter_in_the_filter()
     {
-        UI.Test(() => UI.Browse(Servers), keys => keys.Type("/q").See("0 of 4").Enter().See("filter: q").Type("q"));
-        UI.Test(() => Assert.False(Grid().TryAsk(out _)), keys => keys.Type("q"));
+        UI.Test(() => UI.Browse(Servers), keys => keys.Type("/q").See("0 of 4").Escape().Type("q"));
+        UI.Test(() => new DataGrid<Server>(Servers).Filter(false).Browse(), keys => keys.Type("/q").See("0 of 4").Enter().See("filter: q").Type("q"));
+        UI.Test(() => Assert.False(Grid().Filter(false).TryAsk(out _)), keys => keys.Type("q"));
+        UI.Test(() => Assert.False(Grid().TryAsk(out _)), keys => keys.Type("q").See("0 of 4").Escape().See("1 of 4").Escape());
     }
 
     [Fact]
@@ -407,7 +412,7 @@ public sealed class DataGridTests
     {
         IReadOnlyList<Server> chosen = [];
         Recording shown = UI.Test(() => chosen = UI.PickMany(Servers, "Servers"), keys => keys
-            .Down().Space().Type("/lon").Enter().Press(ConsoleKey.A, with: ConsoleModifiers.Control).See("3 chosen").Escape().Press(ConsoleKey.End).Space().Enter());
+            .Down().Space().Type("/lon").Press(ConsoleKey.A, with: ConsoleModifiers.Control).See("3 chosen").Escape().Press(ConsoleKey.End).Space().Enter());
         Assert.Equal("srv-1 srv-10 srv-2 Ålesund", Names(chosen));
         Assert.Equal("✓ Servers  srv-1, srv-10, srv-2, Ålesund", shown.Text);
     }
@@ -433,7 +438,7 @@ public sealed class DataGridTests
         Assert.Contains("── srv-10 ────────────────────────────────────────\nsrv-10 stands in Leeds\n 2 of 4", narrow);
         string low = Window(() => new DataGrid<Server>(Servers).Details(About).Ask(), keys => keys.Down(), 50, 9);
         Assert.DoesNotContain("stands in", low);
-        Assert.DoesNotContain("stands in", Window(() => new DataGrid<Server>(Servers).Details(About).Ask(), keys => keys.Type("d"), 100, 12));
+        Assert.DoesNotContain("stands in", Window(() => new DataGrid<Server>(Servers).Details(About).Ask(), keys => keys.Press(ConsoleKey.D, with: ConsoleModifiers.Control), 100, 12));
     }
 
     [Fact]
@@ -538,7 +543,7 @@ public sealed class DataGridTests
     public void A_finished_table_can_be_browsed_too()
     {
         Table table = Table.FromCsv("Name,Size\nb,10\na,9\nc,100\n");
-        string text = Window(() => UI.Browse(table), keys => keys.Right().Type("s"), 40, 8);
+        string text = Window(() => UI.Browse(table), keys => keys.Right().Press(ConsoleKey.S, with: ConsoleModifiers.Control), 40, 8);
         Assert.Matches("(?s)▲ Size.*a +9.*b +10.*c +100", text);
         string toned = Window(() => UI.Browse(new Table("A", "B").Row("x", 1).Highlight(Tone.Error).Section("more").Row(new TableCell("both").Span(2)).Title("T")), _ => { }, 40, 8);
         Assert.StartsWith("T\n", toned);
@@ -598,12 +603,20 @@ public sealed class DataGridTests
     }
 
     [Fact]
-    public void Nothing_to_choose_from_can_only_be_cancelled()
+    public void Nobody_is_asked_when_there_is_nothing_to_choose_from()
     {
-        UI.Test(() => Assert.False(new DataGrid<Server>([]).TryAsk(out _)), keys => keys.See("(no data)").Enter().Down().Type("s").Escape());
+        Recording shown = UI.Test(() => Assert.False(new DataGrid<Server>([], "Server").WhenEmpty("No servers yet.").TryAsk(out _)));
+        Assert.Equal("✗ Server  No servers yet.", shown.Text);
+        UI.Test(() => Assert.Contains("\"Server\" has no rows", Assert.Throws<InvalidOperationException>(() => UI.Pick(Array.Empty<Server>(), "Server")).Message));
         IReadOnlyList<Server> chosen = [.. Servers];
-        UI.Test(() => chosen = UI.PickMany(Array.Empty<Server>()), keys => keys.Space().Enter());
+        UI.Test(() => chosen = UI.PickMany(Array.Empty<Server>()));
         Assert.Empty(chosen);
+
+        // Somebody who only looks sees the empty table, and a key of the program can bring new rows.
+        UI.Test(() => UI.Browse(Array.Empty<Server>()), keys => keys.See("(no data)").Enter().Down().Type("s").Escape().Escape());
+        Server? taken = null;
+        UI.Test(() => taken = new DataGrid<Server>([]).On("F5", "reload", grid => grid.Replace(Servers)).Ask(), keys => keys.See("(no data)").See("F5 reload").Press(ConsoleKey.F5).See("❯ srv-1").Enter());
+        Assert.Same(Servers[0], taken);
     }
 
     [Fact]
@@ -618,7 +631,7 @@ public sealed class DataGridTests
         for (int i = 0; i < 50; i++) grid.Press(ConsoleKey.PageDown).ToText();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"50 pages took {watch.Elapsed}");
         watch.Restart();
-        grid.Type("s").Type("/lon 99").ToText();
+        grid.Press(ConsoleKey.S, ConsoleModifiers.Control).Type("lon 99").ToText();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), $"sorting and filtering took {watch.Elapsed}");
         Assert.All(grid.VisibleItems, s => Assert.Equal("London", s.Region));
         Assert.Equal(grid.VisibleItems.OrderBy(s => s.Users).Select(s => s.Name), grid.VisibleItems.Select(s => s.Name));

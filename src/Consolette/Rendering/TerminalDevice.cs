@@ -59,13 +59,14 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     private readonly byte[] _before = new byte[256]; // larger than struct termios on every system
     private readonly KeyDecoder _keys = new();
     private readonly byte[] _buffer = new byte[1024];
+    private readonly LastMoment _end;
     private bool _raw, _closed, _gone;
 
     private UnixTerminal(int input, int output)
     {
         (_in, _out) = (input, output);
         Output = new DeviceOutput(Write, Size);
-        AppDomain.CurrentDomain.ProcessExit += Restore;
+        _end = new LastMoment(Restore);
     }
 
     public override UiOutput Output { get; }
@@ -179,8 +180,6 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
         }
     }
 
-    private void Restore(object? sender, EventArgs e) => Restore();
-
     private void Restore()
     {
         if (!_raw) return;
@@ -192,7 +191,7 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     {
         if (_closed) return;
         _closed = true;
-        AppDomain.CurrentDomain.ProcessExit -= Restore;
+        _end.Dispose();
         Restore();
         _ = close(_in);
         _ = close(_out);

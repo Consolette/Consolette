@@ -45,6 +45,7 @@ public static class TaskListExamples
                 .Retry(1)
                 .Add("Restart the server", () => { })
                 .Run(), still: 1),
+        .. WorkExamples.Steps,
         Example.Of("TaskList", "Steps at the same time", "A group is a step made of steps. With Together they run at the same time, here at most 3 of them.",
             () => new TaskList()
                 .Add("Build", WorkState.Done, 8.4, "12 projects")

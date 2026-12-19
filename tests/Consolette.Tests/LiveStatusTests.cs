@@ -75,7 +75,7 @@ public sealed class LiveStatusTests
     {
         var pipe = MemoryScreen.Pipe();
         Task<string>? work = null;
-        pipe.Run(() => work = UI.Status("Reading", async status =>
+        await pipe.Run(() => work = UI.Status("Reading", async status =>
         {
             await Task.Yield();
             status.Text("Reading more");

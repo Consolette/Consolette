@@ -15,6 +15,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected sealed class Node
     {
         public T Value = default!;
+        public bool HasValue;
         public bool IsGroup;
         public string GroupName = string.Empty;
         public Node? Parent;
@@ -22,10 +23,27 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         public int Depth;
         public int Number;
         public bool IsChosen;
+
+        /// <summary>The last row: it makes a new item from the typed text.</summary>
+        public bool IsNew;
+
+        /// <summary>The items below this one were read.</summary>
         public bool IsFilled;
 
+        /// <summary>In a list with closed branches: this one is open.</summary>
+        public bool IsUnfolded;
+
+        /// <summary>Something below this one fits the typed text.</summary>
+        public bool LeadsToFound;
+
+        /// <summary>Whether something is below an item that was not opened yet. Null: nobody has asked.</summary>
+        public bool? HasMore;
+
+        /// <summary>The number of items below the name of a group.</summary>
+        public int Size;
+
         // Filled when the list is shown.
-        public Row Name = [];
+        public Row? Name;
         public string Folded = string.Empty, Plain = string.Empty;
         public string FoldedDescription = string.Empty;
         public string Description = string.Empty;
@@ -33,7 +51,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         public char Key;
         public List<int>? Hits;
 
-        public bool IsOpen => !IsGroup && Reason is null;
+        /// <summary>True for an item that can be chosen.</summary>
+        public bool IsOpen => !IsGroup && !IsNew && Reason is null;
     }
 
     private readonly Node _root = new();
@@ -47,24 +66,30 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private Func<T, IEnumerable<T>>? _children;
     private Func<T, string>[] _groupBy = [];
     private Func<T, UiComponent?>? _preview;
+    private Action<T>? _moved;
+    private string? _whenEmpty;
     private SelectStyle? _look, _measured;
     private int? _pageSize;
-    private bool _wraps, _canFilter = true, _leavesOnly, _keysFromStart;
-    private bool _isBuilt;
+    private bool _wraps, _canFilter = true, _leavesOnly, _keysFromStart, _gotItems;
+    private bool _isBuilt, _textsAreRead;
+    private UiTheme? _theme; // the names have the colors of this one
+    private string _lookedFor = string.Empty;
+    private readonly Dictionary<(Node Into, string Name), Node> _groups = [];
     private List<Node> _all = [], _view = [];
     private Node? _at;
-    private int _top, _nameWidth, _describedWidth, _numberTyped;
+    private int _top, _numberTyped, _items;
 
     private protected ListPrompt(StyledLine? label, IInputReader? reader) : base(label, reader) => _into = _root;
 
     // ------------------------------------------------------------------ settings
 
-    /// <summary>Adds items.</summary>
+    /// <summary>Adds items. A list of an enum without items has all of its values.</summary>
     public TSelf Items(params IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        foreach (T item in items) _into.Children.Add(new Node { Value = item, Parent = _into });
-        return Changed();
+        foreach (T item in items) _into.Children.Add(NodeOf(item, _into));
+        _gotItems = true;
+        return Restructured();
     }
 
     /// <summary>Adds items and says which text to show for them.</summary>
@@ -105,7 +130,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
             _into = outside;
         }
 
-        return Changed();
+        _gotItems = true;
+        return Restructured();
     }
 
     /// <summary>Makes groups from the items themselves: <c>.Groups(x => x.Region)</c>. More than one makes groups in groups.</summary>
@@ -115,7 +141,10 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return Changed();
     }
 
-    /// <summary>Shows items below other items, for example the folders in a folder. Every one of them can be chosen.</summary>
+    /// <summary>
+    /// Shows items below other items, for example the folders in a folder. Every one of them can be chosen. With <see cref="Folded"/>
+    /// they are read when the user opens the item above them.
+    /// </summary>
     public TSelf Children(Func<T, IEnumerable<T>> children)
     {
         _children = children ?? throw new ArgumentNullException(nameof(children));
@@ -209,6 +238,23 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return (TSelf)this;
     }
 
+    /// <summary>Calls the program every time the user moves to another item, for example to show a theme at once: <c>.OnMove(t => UI.Theme = t)</c>.</summary>
+    public TSelf OnMove(Action<T> moved)
+    {
+        _moved = moved ?? throw new ArgumentNullException(nameof(moved));
+        return (TSelf)this;
+    }
+
+    /// <summary>
+    /// What a list without any items says: <c>.WhenEmpty("No servers yet. Create one with: shop add")</c>. Nobody is asked then:
+    /// <c>TryAsk</c> shows the text and returns false, and <c>Ask</c> throws an <see cref="InvalidOperationException"/> with it.
+    /// </summary>
+    public TSelf WhenEmpty(string text)
+    {
+        _whenEmpty = text ?? throw new ArgumentNullException(nameof(text));
+        return (TSelf)this;
+    }
+
     /// <summary>Applies a preset from <see cref="SelectStyles"/>.</summary>
     public TSelf Style(SelectStyle style)
     {
@@ -241,7 +287,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     {
         get
         {
-            return [.. Open().Select(node => node.Value)];
+            return Open().ConvertAll(node => node.Value);
         }
     }
 
@@ -275,7 +321,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         }
     }
 
-    private protected SelectStyle ListLook => _look ?? UI.Prompts.ListStyle;
+    private protected virtual SelectStyle ListLook => _look ?? UI.Prompts.ListStyle;
 
     /// <summary>True for a list with a visible field for the filter.</summary>
     private protected virtual bool ShowsField => false;
@@ -307,17 +353,20 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected virtual (int Names, int Beside) Share(int columns, int names, int beside) => (Math.Min(names, columns), beside);
 
     /// <summary>What stands in a list without items.</summary>
-    private protected virtual string Nothing => "(nothing to choose)";
+    private protected virtual string Nothing => _whenEmpty ?? "(nothing to choose)";
+
+    /// <summary>False when the program finds the items for a text itself. All of them are shown then, in their order.</summary>
+    private protected virtual bool FiltersItself => true;
 
     private protected bool IsFiltered => _filter.Text.Length > 0;
 
     /// <summary>Shows other items, with or without the text that was typed.</summary>
-    private protected void Replace(IEnumerable<T> items, bool keepFilter = false)
+    private protected void Fill(IEnumerable<T> items, bool keepFilter = false)
     {
         if (!keepFilter) _filter.Set(string.Empty);
         _root.Children.Clear();
-        _root.Children.AddRange(items.Select(item => new Node { Value = item, Parent = _root }));
-        (_isBuilt, _at) = (false, null);
+        foreach (T item in items) _root.Children.Add(NodeOf(item, _root));
+        (_isBuilt, _gotItems, _at) = (false, true, null);
         Build();
     }
 
@@ -347,15 +396,26 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return [.. _view.Where(node => !node.IsGroup)];
     }
 
+    /// <summary>The texts of all items are read again before the next picture.</summary>
     private protected TSelf Changed()
+    {
+        _textsAreRead = false;
+        return Restructured();
+    }
+
+    /// <summary>Items came, went or moved. The texts of the others stay.</summary>
+    private protected TSelf Restructured()
     {
         _isBuilt = false;
         return (TSelf)this;
     }
 
+    private static Node NodeOf(T item, Node into) => new() { Value = item, HasValue = true, Parent = into };
+
     private bool IsInline => ListLook.Inline && !ShowsField && !_all.Exists(node => node.IsGroup || node.Depth > 0);
 
-    private bool CanStand(Node node) => node.IsGroup ? IsMulti && Below(node).Any(child => child.IsOpen) : node.IsOpen;
+    /// <summary>True when the cursor can stand here. A branch that can be opened needs it, also when it cannot be chosen.</summary>
+    private bool CanStand(Node node) => node.IsNew || node.IsOpen || (Folds && HasBelow(node)) || (node.IsGroup && IsMulti && Below(node).Any(child => child.IsOpen));
 
     private protected static IEnumerable<Node> Below(Node node) => node.Children.SelectMany(child => Below(child).Prepend(child));
 
@@ -366,63 +426,87 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private void Build()
     {
         if (_isBuilt) return;
-        _isBuilt = true;
-        Node root = _root;
-        if (_groupBy.Length > 0) root = Grouped();
-        _all = [];
+        if (!_gotItems && Answers.AllOf<T>() is { } values)
+        {
+            _gotItems = true;
+            foreach (T value in values) _root.Children.Add(NodeOf(value, _root));
+        }
+
         UiTheme theme = ThemeManager.Current;
-        foreach (Node child in root.Children) Add(child, 0, []);
-        if (_at is not null && !_all.Contains(_at)) _at = null;
+        bool read = !_textsAreRead || !ReferenceEquals(theme, _theme);
+        (_textsAreRead, _theme) = (true, theme);
+        if (_folds && (IsFiltered || UI.Plain)) ReadAll();
+        _isBuilt = true;
+        Node root = _groupBy.Length > 0 ? Grouped() : _root;
+        _all = [];
+        _items = 0;
+        foreach (Node child in root.Children) _items += Add(child, 0);
+        if (_at is { IsNew: false } && !_all.Contains(_at)) _at = null;
         Refresh();
 
-        void Add(Node node, int depth, HashSet<T> above)
+        int Add(Node node, int depth)
         {
             node.Depth = depth;
             _all.Add(node);
-            if (node.IsGroup)
+            if (read || node.Name is null) ReadTexts(node, theme);
+            if (!_folds || node.IsUnfolded) ReadChildren(node);
+            if (node.HasValue && node.IsGroup != (_leavesOnly && HasBelow(node)))
             {
-                node.Name = RowKit.Of(RowKit.Clean(node.GroupName), theme.TextStyle.Bold());
-                node.Plain = node.GroupName;
-            }
-            else
-            {
-                StyledLine line = _name is not null ? _name(node.Value) : UI.Values.Of(node.Value)?.Look(node.Value!) as StyledLine ?? Answers.Text(node.Value);
-                node.Name = [.. line.Row(theme, theme.TextStyle).Select(s => new TextSegment(RowKit.Clean(s.Text.ReplaceLineEndings(" ")), s.Style))];
-                node.Plain = string.Concat(node.Name.Select(s => s.Text));
-                node.Description = _describe?.Invoke(node.Value)?.ReplaceLineEndings(" ") ?? string.Empty;
-                node.Reason = _reason?.Invoke(node.Value) is { Length: > 0 } reason ? reason : null;
-                node.Folded = Fuzzy.Fold(_searchBy is null ? node.Plain : _searchBy(node.Value));
-                node.FoldedDescription = _searchBy is null && node.Description.Length > 0 ? Fuzzy.Fold(node.Description) : string.Empty;
-                if (_children is not null && !node.IsFilled && above.Add(node.Value))
-                {
-                    node.IsFilled = true;
-                    node.Children.AddRange((_children(node.Value) ?? []).Select(child => new Node { Value = child, Parent = node }));
-                    if (_leavesOnly && node.Children.Count > 0) (node.IsGroup, node.GroupName) = (true, node.Plain);
-                    foreach (Node child in node.Children) Add(child, depth + 1, above);
-                    above.Remove(node.Value);
-                    return;
-                }
+                node.IsGroup = !node.IsGroup;
+                ReadTexts(node, theme);
             }
 
-            foreach (Node child in node.Children) Add(child, depth + 1, above);
+            int items = 0;
+            foreach (Node child in node.Children) items += Add(child, depth + 1);
+            node.Size = items;
+            return node.IsGroup ? items : items + 1;
         }
+    }
+
+    /// <summary>Asks the program for the texts of an item.</summary>
+    private void ReadTexts(Node node, UiTheme theme)
+    {
+        if (!node.HasValue)
+        {
+            node.Plain = node.GroupName;
+            node.Name = RowKit.Of(RowKit.Clean(node.GroupName), theme.TextStyle.Bold());
+            return;
+        }
+
+        StyledLine line = _name is not null ? _name(node.Value) : UI.Values.Of(node.Value)?.Look(node.Value!) as StyledLine ?? Answers.Text(node.Value);
+        Row name = line.Row(theme, theme.TextStyle);
+        for (int i = 0; i < name.Count; i++) name[i] = new TextSegment(RowKit.Clean(name[i].Text.ReplaceLineEndings(" ")), node.IsGroup ? name[i].Style.Bold() : name[i].Style);
+        node.Name = name;
+        node.Plain = name.Count == 1 ? name[0].Text : string.Concat(name.Select(s => s.Text));
+        node.Description = _describe?.Invoke(node.Value)?.ReplaceLineEndings(" ") ?? string.Empty;
+        node.Reason = _reason?.Invoke(node.Value) is { Length: > 0 } reason ? reason : null;
+        node.Folded = Fuzzy.Fold(_searchBy is null ? node.Plain : _searchBy(node.Value));
+        node.FoldedDescription = _searchBy is null && node.Description.Length > 0 ? Fuzzy.Fold(node.Description) : string.Empty;
     }
 
     /// <summary>Puts the items into the groups they name themselves. The groups come in the order of their first item.</summary>
     private Node Grouped()
     {
         var root = new Node();
+        foreach (Node group in _groups.Values) group.Children.Clear();
         foreach (Node node in _root.Children)
         {
             Node into = root;
-            if (!node.IsGroup)
+            if (node.HasValue)
             {
+                Node above = _root;
                 foreach (Func<T, string> by in _groupBy)
                 {
-                    string name = by(node.Value);
-                    Node? group = into.Children.Find(child => child.IsGroup && child.GroupName == name);
-                    if (group is null) into.Children.Add(group = new Node { IsGroup = true, GroupName = name, Parent = into });
-                    into = group;
+                    // The same group as before, so it stays open when the user has opened it.
+                    string name = by(node.Value) ?? string.Empty;
+                    if (!_groups.TryGetValue((above, name), out Node? group)) _groups[(above, name)] = group = new Node { IsGroup = true, GroupName = name };
+                    if (group.Children.Count == 0)
+                    {
+                        group.Parent = into;
+                        into.Children.Add(group);
+                    }
+
+                    into = above = group;
                 }
             }
 
@@ -447,10 +531,13 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private void Refresh()
     {
         string[] words = Fuzzy.Fold(_filter.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        foreach (Node node in _all) node.Hits = null;
-        if (words.Length == 0)
+        bool typed = _filter.Text != _lookedFor;
+        _lookedFor = _filter.Text;
+        foreach (Node node in _all) (node.Hits, node.LeadsToFound) = (null, false);
+        if (words.Length == 0 || !FiltersItself)
         {
-            _view = [.. _all];
+            if (typed && !FiltersItself) _at = null;
+            _view = _folds && !UI.Plain ? Unfolded() : [.. _all]; // nobody opens a branch in a list that is only read
         }
         else
         {
@@ -469,7 +556,11 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
                 var keep = new HashSet<Node>(found.Select(f => f.Node));
                 foreach (var (node, _) in found)
                 {
-                    for (Node? up = node.Parent; up is not null && up != _root; up = up.Parent) keep.Add(up);
+                    for (Node? up = node.Parent; up is not null && up != _root; up = up.Parent)
+                    {
+                        keep.Add(up);
+                        up.LeadsToFound = true;
+                    }
                 }
 
                 _view = [.. _all.Where(keep.Contains)];
@@ -479,37 +570,25 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
                 _view = [.. found.OrderBy(f => f.Points).Select(f => f.Node)];
             }
 
-            _at = best;
+            // The cursor goes to the best one when something was typed, and stays when the program has changed the list.
+            if (typed || _at is null) _at = best;
         }
 
+        if (NewRow(words) is { } made) _view.Add(made);
         _measured = null;
         int number = 0;
         var used = new HashSet<char>();
         foreach (Node node in _view)
         {
-            node.Number = node.IsGroup ? 0 : ++number;
+            node.Number = node.IsGroup || node.IsNew ? 0 : ++number;
             node.Key = '\0';
-            if (node.IsGroup) continue;
+            if (node.IsGroup || node.IsNew) continue;
             if (_key is not null) node.Key = _key(node.Value);
             else if (_keysFromStart) node.Key = node.Folded.FirstOrDefault(c => char.IsAsciiLetterOrDigit(c) && used.Add(c));
         }
 
-        if (_at is null || !_view.Contains(_at) || !CanStand(_at)) _at = _view.Find(node => !node.IsGroup && CanStand(node));
-        _top = 0;
-    }
-
-    /// <summary>The columns that the names and the second texts need in this look.</summary>
-    private void MeasureNames()
-    {
-        SelectStyle look = ListLook;
-        if (ReferenceEquals(_measured, look)) return;
-        _measured = look;
-        _nameWidth = _describedWidth = 0;
-        foreach (Node node in _view)
-        {
-            _nameWidth = Math.Max(_nameWidth, node.Depth * 2 + SignWidth(node) + node.Name.Columns());
-            _describedWidth = Math.Max(_describedWidth, CharacterWidth.Width(Second(node)));
-        }
+        if (_at is null || !_view.Contains(_at) || !CanStand(_at)) _at = _view.Find(node => (_folds || !node.IsGroup) && CanStand(node));
+        if (typed) _top = 0;
     }
 
     private static string Second(Node node) => node.Reason is { } reason ? $"({reason})" : node.Description;
@@ -521,6 +600,21 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Build();
+        Node? before = _at;
+        bool used = UseKey(key);
+        Moved(before);
+        return used;
+    }
+
+    /// <summary>Tells the program when the user is on another item now.</summary>
+    private void Moved(Node? before)
+    {
+        if (_moved is null || _at == before || _at is not { HasValue: true } node) return;
+        if (before is not { HasValue: true } || !EqualityComparer<T>.Default.Equals(before.Value, node.Value)) _moved(node.Value);
+    }
+
+    private bool UseKey(ConsoleKeyInfo key)
+    {
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         int number = _numberTyped;
         _numberTyped = 0;
@@ -528,12 +622,15 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         {
             case ConsoleKey.UpArrow: return Move(-1, _wraps);
             case ConsoleKey.DownArrow: return Move(1, _wraps);
+            case ConsoleKey.Enter when EnterOpens: return Unfold(_at!, !_at!.IsUnfolded);
+            case ConsoleKey.RightArrow when Folds: return OpenBranch();
+            case ConsoleKey.LeftArrow when Folds: return CloseBranch();
             case ConsoleKey.LeftArrow when IsInline: return Move(-1, _wraps);
             case ConsoleKey.RightArrow when IsInline: return Move(1, _wraps);
             case ConsoleKey.P when control: return Move(-1, _wraps);
             case ConsoleKey.N when control: return Move(1, _wraps);
-            case ConsoleKey.PageUp: return Move(-(_pageSize ?? RowsOfAPicture), false);
-            case ConsoleKey.PageDown: return Move(_pageSize ?? RowsOfAPicture, false);
+            case ConsoleKey.PageUp: return Move(-ItemsOfAPage, false);
+            case ConsoleKey.PageDown: return Move(ItemsOfAPage, false);
             case ConsoleKey.Home when !ShowsField || _filter.Text.Length == 0: return Move(-_view.Count, false);
             case ConsoleKey.End when !ShowsField || _filter.Text.Length == 0: return Move(_view.Count, false);
         }
@@ -551,6 +648,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
         if ((!_canFilter && !ShowsField) || HasKeys || (key.KeyChar == ' ' && _filter.Text.Length == 0)) return false;
         if (!ShowsField && key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Home or ConsoleKey.End) return false;
+        if (key.Key == ConsoleKey.Tab) return false;
         string before = _filter.Text;
         if (!_filter.Press(key)) return false;
         if (_filter.Text == before) return true;
@@ -560,7 +658,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
     private void FilterChanged()
     {
-        if (Load(_filter.Text) is { } items) Replace(items, keepFilter: true);
+        if (Load(_filter.Text) is { } items) Fill(items, keepFilter: true);
+        else if (_folds) Unread();
         else Refresh();
 
         Filtered();
@@ -595,9 +694,33 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         else Changed();
     }
 
+    /// <summary>
+    /// True for the key that chooses an item in a list with check marks: Tab, and Space as long as it cannot belong to the typed
+    /// text. "new" and a blank go on to "new york" when there is a New York.
+    /// </summary>
+    private protected bool IsChoice(ConsoleKeyInfo key) =>
+        (key.Key == ConsoleKey.Tab && key.Modifiers == 0 && !InForm) || (key.KeyChar == ' ' && (HasKeys || !TakesBlank()));
+
+    private bool TakesBlank()
+    {
+        string text = _filter.Text;
+        if (text.Length == 0 || text[^1] == ' ') return false;
+        Build();
+        if (_at is { IsNew: true }) return true;
+        string word = Fuzzy.Fold(text[(text.LastIndexOf(' ') + 1)..]), more = word + " ";
+        foreach (Node node in _view)
+        {
+            if (node.IsGroup || node.IsNew) continue;
+            if ((node.Folded.Contains(word, StringComparison.Ordinal) ? node.Folded : node.FoldedDescription).Contains(more, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Finds an item by its name, or by the start of it when only one fits, or by its number.</summary>
     private protected string? Find(string text, out Node? found)
     {
+        if (_folds) ReadAll();
         Build();
         text = text.Trim();
         List<Node> items = [.. _all.Where(node => !node.IsGroup)];
@@ -606,9 +729,16 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         {
             string start = Fuzzy.Fold(text);
             List<Node> some = items.FindAll(node => node.Folded.StartsWith(start, StringComparison.Ordinal));
-            if (some.Count == 1) found = some[0];
+            // The start of a name is enough, but not where a new name is possible.
+            if (some.Count == 1 && _makes is null) found = some[0];
             else if (HasKeys && text.Length == 1 && items.Find(node => char.ToUpperInvariant(node.Key) == char.ToUpperInvariant(text[0])) is { } own) found = own;
             else if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= items.Count) found = items[number - 1];
+        }
+
+        if (found is null && NewFrom(text) is { } made)
+        {
+            found = made;
+            return null;
         }
 
         if (found is null)
@@ -624,6 +754,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
                 return $"Nothing matches \"{text}\".";
             }
 
+            if (items.Count == 0) return Nothing;
             string names = string.Join(", ", items.Take(8).Select(node => node.Plain));
             return $"Please use one of these: {names}{(items.Count > 8 ? ", …" : string.Empty)}.";
         }
@@ -631,263 +762,53 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return found.Reason is { } reason ? $"\"{found.Plain}\" cannot be chosen: {reason}." : null;
     }
 
-    private protected void GoTo(Node? node) => _at = node ?? _at;
+    /// <summary>Brings the items into this order. The cursor stays on its item.</summary>
+    private protected void Reorder(List<Node> order)
+    {
+        _root.Children.Clear();
+        _root.Children.AddRange(order);
+        Restructured();
+        Build();
+    }
+
+    /// <summary>Takes the typed text away. The cursor stays on its item.</summary>
+    private protected void ShowAll()
+    {
+        if (!IsFiltered) return;
+        _filter.Set(string.Empty);
+        FilterChanged();
+    }
+
+    private protected void GoTo(Node? node)
+    {
+        _at = node ?? _at;
+        if (_folds) Reveal();
+    }
+
+    /// <summary>Goes to the item with this value, also when it is in a closed branch.</summary>
+    private protected void GoTo(T value)
+    {
+        Node? Find() => All.FirstOrDefault(node => node.HasValue && !node.IsGroup && EqualityComparer<T>.Default.Equals(node.Value, value));
+        Node? found = Find();
+        if (found is null && _folds && _children is not null)
+        {
+            ReadAll();
+            Restructured();
+            found = Find();
+        }
+
+        GoTo(found);
+    }
 
     internal bool TryCurrent([MaybeNullWhen(false)] out T value)
     {
         Build();
-        value = _at is { IsGroup: false, IsOpen: true } ? _at.Value : default;
-        return _at is { IsGroup: false, IsOpen: true };
+        bool found = _at is { IsOpen: true } or { IsNew: true };
+        value = !found ? default : _at!.IsNew ? Made(_at) : _at.Value;
+        return found;
     }
 
-    // ------------------------------------------------------------------ the picture
-
-    /// <summary>The names of the keys for the line below the list, without the ones for filtering.</summary>
-    private protected abstract (string Key, string What)[] KeyNames { get; }
-
-    /// <summary>What stands before the names of the keys, for example "3 of 12 chosen".</summary>
-    private protected virtual string Count => string.Empty;
-
-    private protected override PromptParts Inside(UiTheme theme, bool active)
-    {
-        Build();
-        MeasureNames();
-        bool field = ShowsField || _filter.Text.Length > 0;
-        (string, string)[] keys = KeyNames;
-        if (HasKeys) keys = [.. keys, ("letter", "choose at once")];
-        else if (_canFilter && !ShowsField) keys = [.. keys, ("type", "to filter")];
-        return With(theme,
-            field: field ? room => FilterRow(theme, active, room) : null,
-            body: (room, rows) => Body(theme, active, room, rows),
-            keys: room =>
-            {
-                (string, string) move = (IsInline && Inline(theme, ListLook, active, room) is not null ? "←→" : "↑↓", "move");
-                // What does not fit is left out, so the keys that nobody can guess come first.
-                return PromptLook.Keys(room, Count, theme, IsMulti ? [.. keys[..2], move, .. keys[2..]] : [move, .. keys]);
-            });
-    }
-
-    /// <summary>The field with what the user typed to find an item.</summary>
-    private protected Row FilterRow(UiTheme theme, bool active, int room) =>
-        _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), _filter.Text.Length == 0 ? FieldHint : string.Empty);
-
-    /// <summary>The first visible item when only this number of rows is there. The current one is always among them.</summary>
-    private protected int FirstOf(int count)
-    {
-        Scroll(_at is null ? 0 : _view.IndexOf(_at), count);
-        return _top;
-    }
-
-    private int SignWidth(Node node)
-    {
-        SelectStyle look = ListLook;
-        int width = 0;
-        if (SwitchWidth > 0) width += SwitchWidth + 3;
-        if (IsMulti && SwitchWidth == 0) width += CharacterWidth.Width(look.Checks.On) + 1;
-        else if (look.Radio is { } radio && !node.IsGroup) width += CharacterWidth.Width(radio.On) + 1;
-        if (look.Numbers && !node.IsGroup) width += Digits() + 2;
-        if (HasKeys && !node.IsGroup) width += 3;
-        return width;
-    }
-
-    private int Digits() => _all.Count(node => !node.IsGroup).ToString(CultureInfo.InvariantCulture).Length;
-
-    private List<Row> Body(UiTheme theme, bool active, int room, int left)
-    {
-        if (UI.Plain) return PlainList(theme, room);
-        if (_preview is null || _at is null || _at.IsGroup) return List(theme, active, room, left);
-        int page = Math.Min(left, _pageSize ?? RowsOfAPicture);
-        UiComponent? preview = _preview(_at.Value);
-        int first = ListLook.Pointer.Length + _nameWidth + 2 + (_describedWidth > 0 ? Math.Min(_describedWidth, 24) + 2 : 0);
-        int beside = room - first - 3;
-        if (preview is not null && beside < Math.Min(20, RowKit.Widest(preview.RowsFor(200))))
-        {
-            // Too narrow for two columns: the preview stands below, when there are rows for it.
-            List<Row> list = List(theme, active, room, left > 12 || left == int.MaxValue ? page : left);
-            int rest = left == int.MaxValue ? RowsOfAPicture : left - list.Count - 1;
-            return rest < 3 ? list : [.. list, [], .. preview.RowsFor(room).Take(rest)];
-        }
-
-        List<Row> rows = List(theme, active, preview is null ? room : first, left);
-        if (preview is null) return rows;
-        List<Row> picture = preview.RowsFor(beside);
-        int height = Math.Min(left, Math.Max(rows.Count, Math.Min(picture.Count, Math.Max(page, rows.Count))));
-        while (rows.Count < height) rows.Add([]);
-        for (int i = 0; i < height; i++)
-        {
-            rows[i] = rows[i].Cut(first).Pad(first).Put(" │ ", theme.BorderStyle).Put(i < picture.Count ? picture[i] : []);
-        }
-
-        return rows;
-    }
-
-    private List<Row> List(UiTheme theme, bool active, int room, int left)
-    {
-        if (_view.Count == 0)
-        {
-            string text = _filter.Text.Length > 0 ? $"Nothing matches \"{_filter.Text}\"" : Nothing;
-            return [RowKit.Of("  " + text, theme.MutedStyle)];
-        }
-
-        SelectStyle look = ListLook;
-        if (IsInline && Inline(theme, look, active, room) is { } line && line.Count <= Math.Min(left, 3)) return line;
-        int pointer = Math.Max(CharacterWidth.Width(look.Pointer), CharacterWidth.Width(look.Rest));
-        if (look.Filled) pointer = 1;
-        // The window height decides, but a list of a hundred items does not fill a big window completely.
-        int page = Math.Min(left, _pageSize ?? (left == int.MaxValue ? RowsOfAPicture : Math.Max(RowsOfAPicture, left / 2)));
-
-        // The second text stands beside the names when there is room for it, else below the current item. There it takes
-        // rows from the list, and then a list that seemed to fit may need the bar at the side after all.
-        int bar = _view.Count > page ? 2 : 0;
-        int inner, names, second, count;
-        bool beside;
-        List<Row> below;
-        while (true)
-        {
-            inner = Math.Max(1, room - pointer - (look.Filled ? 1 : 0) - bar);
-            (names, second) = Share(inner, _nameWidth, _describedWidth);
-            beside = second > 0 && inner - names - 2 >= Math.Min(second, 16);
-            below = [];
-            if (!beside && second > 0 && _at is not null && Beside(_at) is { Length: > 0 } about && inner > 4)
-            {
-                int indent = Math.Min(inner / 2, _at.Depth * 2 + SignWidth(_at) - (SwitchWidth > 0 ? SwitchWidth + 3 : 0));
-                below = [.. RowKit.Wrap(about, theme.MutedStyle, inner - indent).Take(2).Select(row => RowKit.Of(RowKit.Space(pointer + indent), default).Put(row))];
-                // The items are more important: at least two of them stay visible.
-                if (page - below.Count < Math.Min(2, _view.Count)) below = [];
-            }
-
-            count = Math.Max(1, Math.Min(page - below.Count, _view.Count));
-            if (bar > 0 || count == _view.Count) break;
-            bar = 2;
-        }
-
-        int at = _at is null ? 0 : _view.IndexOf(_at);
-        Scroll(at, count);
-
-        int width = pointer + names + (beside ? 2 + Math.Min(second, inner - names - 2) : 0) + (look.Filled ? 1 : 0);
-        var rows = new List<Row>();
-        for (int i = _top; i < Math.Min(_view.Count, _top + count); i++)
-        {
-            Node node = _view[i];
-            rows.Add(ItemRow(theme, look, node, node == _at, active, pointer, names, beside, width, room - bar));
-            if (node == _at) rows.AddRange(below);
-        }
-
-        if (bar > 0) RowMarks.Bar(rows, Math.Min(width + 1, room - 1), _top, count, _view.Count, theme);
-        return rows;
-    }
-
-    /// <summary>The items beside each other, or null when one of them is too wide.</summary>
-    private List<Row>? Inline(UiTheme theme, SelectStyle look, bool active, int room)
-    {
-        var rows = new List<Row> { new() };
-        foreach (Node node in _view)
-        {
-            Row item = Signs(theme, look, node, node == _at, active).Put(node == _at ? node.Name : Highlighted(theme, node, false, !node.IsOpen, default));
-            UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.MutedStyle;
-            Row cell = node == _at
-                ? RowKit.Of("▐", color).Put(item.OnStyle(RowKit.Filled(color.Foreground).Bold())).Put("▌", color)
-                : RowKit.Of(" ", default).Put(item).Put(" ", default);
-            if (cell.Columns() > room) return null;
-            if (rows[^1].Count > 0 && rows[^1].Columns() + 1 + cell.Columns() > room) rows.Add([]);
-            rows[^1].Put(rows[^1].Count > 0 ? " " : string.Empty, default).Put(cell);
-        }
-
-        return rows;
-    }
-
-    /// <summary>Moves the visible part only as much as needed, and shows the name of the group above its first item.</summary>
-    private void Scroll(int at, int count)
-    {
-        if (at < _top) _top = at;
-        if (at >= _top + count) _top = at - count + 1;
-        while (_top > 0 && _top == at && count > 1 && _view[_top - 1].IsGroup && at - _top < count - 1) _top--;
-        _top = Math.Clamp(_top, 0, Math.Max(0, _view.Count - count));
-    }
-
-    private Row ItemRow(UiTheme theme, SelectStyle look, Node node, bool current, bool active, int pointer, int names, bool beside, int width, int room)
-    {
-        UiStyle color = current ? active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle : theme.MutedStyle;
-        bool closed = !node.IsGroup && !node.IsOpen;
-        bool filled = look.Filled && current;
-        Row row = look.Filled ? RowKit.Of(filled ? "▐" : " ", color)
-            : RowKit.Of(current ? look.Pointer : look.Rest, current ? color.Bold() : theme.BorderStyle).Pad(pointer);
-
-        var text = new Row();
-        text.Put(RowKit.Space(node.Depth * 2), default);
-        text.Put(Signs(theme, look, node, current, active));
-        text.Put(Highlighted(theme, node, current, closed, color));
-        int side = SwitchWidth;
-        if (side > 0 && names > side + 2) text = text.Cut(names - side - 1).Pad(names - side).Put(Switch(node, theme));
-        text = text.Cut(names);
-        if (beside && Beside(node) is { Length: > 0 } second)
-        {
-            text.Pad(names + 2).Put(RowKit.Shorten(second, Math.Max(1, width - pointer - names - 2 - (look.Filled ? 1 : 0))), theme.MutedStyle);
-        }
-
-        if (filled)
-        {
-            UiStyle back = RowKit.Filled(color.Foreground);
-            return row.Put(text.Pad(width - 2).OnStyle(back)).Put("▌", color);
-        }
-
-        row.Put(text);
-        return look.Soft && current ? row.Pad(Math.Min(width + 1, room)).On(theme.Selection) : row;
-    }
-
-    /// <summary>Everything that stands before the name: a check mark, a round sign, a number, a key.</summary>
-    private Row Signs(UiTheme theme, SelectStyle look, Node node, bool current, bool active)
-    {
-        UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle;
-        var row = new Row();
-        if (IsMulti && SwitchWidth == 0)
-        {
-            var (on, off, some) = look.Checks;
-            int state = State(node);
-            if (!CanCheck(node)) row.Put(RowKit.Space(CharacterWidth.Width(on) + 1), default);
-            else row.Put((state == 2 ? on : state == 1 ? some : off) + " ", state > 0 ? theme.SuccessStyle.WithBold(false) : theme.MutedStyle);
-        }
-        else if (look.Radio is { } radio && !node.IsGroup)
-        {
-            row.Put((current ? radio.On : radio.Off) + " ", current ? color : theme.MutedStyle);
-        }
-
-        if (look.Numbers && !node.IsGroup) row.Put(node.Number.ToString(CultureInfo.InvariantCulture).PadLeft(Digits()) + ". ", current ? color : theme.MutedStyle);
-        if (HasKeys && !node.IsGroup) row.Put(node.Key == '\0' ? "   " : node.Key + "  ", current ? color.Bold() : theme.WarningStyle.WithBold(false));
-        return row;
-    }
-
-    /// <summary>The name with the letters that match the filter in another color.</summary>
-    private protected Row Highlighted(UiTheme theme, Node node, bool current, bool closed, UiStyle color)
-    {
-        Row name = closed ? node.Name.OnStyle(theme.MutedStyle)
-            : current ? [.. node.Name.Select(s => new TextSegment(s.Text, s.Style == theme.TextStyle ? color.Bold() : s.Style.Bold()))]
-            : node.Name;
-        if (_filter.Text.Length == 0 || node.IsGroup || _searchBy is not null || _fits is not null) return name;
-        if (node.Hits is null)
-        {
-            node.Hits = [];
-            _ = Fuzzy.Match(node.Folded, Fuzzy.Fold(_filter.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries), node.Hits);
-        }
-
-        if (node.Hits.Count == 0) return name;
-        var hits = new HashSet<int>(node.Hits);
-        UiStyle hit = RowMarks.Hit(theme);
-        return RowMarks.Paint(name, i => hits.Contains(i) ? hit : null);
-    }
-
-    /// <summary>2: chosen, 1: a group with some chosen items, 0: not chosen.</summary>
-    private protected static int State(Node node)
-    {
-        if (!node.IsGroup) return node.IsChosen ? 2 : 0;
-        int open = 0, chosen = 0;
-        foreach (Node child in Below(node))
-        {
-            if (child.IsGroup) continue;
-            if (child.IsChosen) chosen++;
-            if (child.IsOpen || child.IsChosen) open++;
-        }
-
-        return chosen == 0 ? 0 : chosen == open ? 2 : 1;
-    }
+    /// <summary>What is wrong when no item can be taken.</summary>
+    internal string WhyNothing() =>
+        _view.Exists(node => !node.IsGroup) ? "There is nothing that can be chosen" : IsFiltered ? "Press Backspace to see more items" : "There is nothing to choose";
 }

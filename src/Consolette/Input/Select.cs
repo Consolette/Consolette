@@ -23,9 +23,7 @@ public sealed class Select<T> : ListPrompt<Select<T>, T, T>
 
     private protected override (string, string)[] KeyNames => [("Enter", "choose"), ("Esc", "cancel")];
 
-    private protected override void DefaultChanged(T value) => Start(value);
-
-    private void Start(T value) => GoTo(All.FirstOrDefault(node => !node.IsGroup && EqualityComparer<T>.Default.Equals(node.Value, value)));
+    private protected override void DefaultChanged(T value) => GoTo(value);
 
     private protected override void Take(Node node) => AnswersNow = true;
 
@@ -44,13 +42,13 @@ public sealed class Select<T> : ListPrompt<Select<T>, T, T>
     private protected override void Clear()
     {
         base.Clear();
-        if (HasDefault) Start(DefaultValue);
+        if (HasDefault) GoTo(DefaultValue);
     }
 
     internal static bool One<TSelf>(ListPrompt<TSelf, T, T> list, [MaybeNullWhen(false)] out T answer, out string problem) where TSelf : ListPrompt<TSelf, T, T>
     {
         bool found = list.TryCurrent(out answer);
-        problem = found ? string.Empty : list.FilteredItems.Count == 0 ? "Press Backspace to see more items" : "There is nothing that can be chosen";
+        problem = found ? string.Empty : list.WhyNothing();
         return found;
     }
 }

@@ -57,9 +57,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
 
     private protected override void DefaultChanged(IReadOnlyList<T> value) => Preselect(value);
 
-    private protected override bool TakesWhileFiltering => false;
-
-    private protected override (string Key, string What)[] MainKeys => [("Space", "choose"), ("Enter", "done"), ("Esc", "cancel")];
+    private protected override (string Key, string What)[] MainKeys => [(IsTypingText ? "Tab" : "Space", "choose"), ("Enter", "done"), ("Esc", "cancel")];
 
     private protected override (string Key, string What)[] MoreKeys => [("Ctrl+A", "choose all visible rows")];
 
@@ -80,12 +78,22 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
         return base.Use(key);
     }
 
-    private protected override bool Command(ConsoleKeyInfo key)
+    private protected override bool Chord(ConsoleKeyInfo key)
     {
-        if (key.Key != ConsoleKey.A || (key.Modifiers & ConsoleModifiers.Control) == 0) return base.Command(key);
-        Set(Data.Visible); // only what is visible: filter first, then take all of it
+        if (key.Key == ConsoleKey.A && key.Modifiers == ConsoleModifiers.Control)
+        {
+            Set(Data.Visible); // only what is visible: filter first, then take all of it
+            return true;
+        }
+
+        // Tab always chooses. Space does too, as long as it cannot belong to the typed text.
+        if ((key.Key != ConsoleKey.Tab || key.Modifiers != 0 || InForm) && !(key.KeyChar == ' ' && IsTypingText && !TakesBlank())) return base.Chord(key);
+        Space();
         return true;
     }
+
+    private protected override void Renumber(Func<int, int> placeOf) =>
+        _chosen = _chosen is null ? null : [.. _chosen.Select(placeOf).Where(row => row >= 0)];
 
     private protected override void Space()
     {
