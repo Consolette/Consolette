@@ -17,143 +17,18 @@ internal static class TextLayout
     /// </summary>
     public static List<List<TextSegment>> Wrap(IEnumerable<TextSegment> runs, int width)
     {
-        width = Math.Max(1, width);
-        var rows = new List<List<TextSegment>>();
-        var row = new List<TextSegment>();
-        var spaces = new List<TextSegment>();
-        var word = new List<TextSegment>();
-        int column = 0;
-
-        void NewRow()
-        {
-            rows.Add(row);
-            row = [];
-            column = 0;
-        }
-
-        void PutSpaces()
-        {
-            foreach (TextSegment space in spaces)
-            {
-                int count = Math.Min(space.Text.Length, width - column);
-                if (count > 0) row.Add(new TextSegment(space.Text[..count], space.Style));
-                column += Math.Max(0, count);
-            }
-
-            spaces.Clear();
-        }
-
-        void PutWord()
-        {
-            if (word.Count == 0) return;
-            int wordWidth = WidthOf(word);
-            bool startOfLine = column == 0;
-            if (startOfLine || column + spaces.Sum(s => s.Text.Length) + wordWidth <= width)
-            {
-                PutSpaces();
-            }
-            else
-            {
-                spaces.Clear();
-                NewRow();
-            }
-
-            if (column + wordWidth <= width)
-            {
-                row.AddRange(word);
-                column += wordWidth;
-            }
-            else
-            {
-                // A web address in several rows can still be opened: every piece has the whole address.
-                string? address = AddressIn(word);
-                foreach (TextSegment segment in word)
-                    PutBroken(address is null || segment.Style.LinkId != 0 ? segment : segment with { Style = segment.Style.Link(address) });
-            }
-
-            word.Clear();
-        }
-
-        void PutBroken(TextSegment segment)
-        {
-            int start = 0, end = 0;
-            while (end < segment.Text.Length)
-            {
-                int length = CharacterWidth.NextCluster(segment.Text.AsSpan(end), out int columns);
-                if (column + columns > width && column > 0)
-                {
-                    if (end > start) row.Add(new TextSegment(segment.Text[start..end], segment.Style));
-                    start = end;
-                    NewRow();
-                }
-
-                if (columns > width)
-                {
-                    // A wide character in a single column.
-                    row.Add(new TextSegment("…", segment.Style));
-                    column += width;
-                    start = end += length;
-                    continue;
-                }
-
-                column += columns;
-                end += length;
-            }
-
-            if (end > start) row.Add(new TextSegment(segment.Text[start..end], segment.Style));
-        }
-
-        foreach (TextSegment run in runs)
-        {
-            string text = run.Text.Replace("\r\n", "\n");
-            int i = 0;
-            while (i < text.Length)
-            {
-                int start = i;
-                if (text[i] == '\n')
-                {
-                    PutWord();
-                    PutSpaces();
-                    NewRow();
-                    i++;
-                }
-                else if (text[i] == '\t')
-                {
-                    // A tab goes to the next column that can be divided by four.
-                    PutWord();
-                    spaces.Add(new TextSegment(RowKit.Space(4 - (column + spaces.Sum(s => s.Text.Length)) % 4), run.Style));
-                    i++;
-                }
-                else if (text[i] == ' ')
-                {
-                    PutWord();
-                    while (i < text.Length && text[i] == ' ') i++;
-                    spaces.Add(new TextSegment(text[start..i], run.Style));
-                }
-                else
-                {
-                    while (i < text.Length && text[i] is not (' ' or '\t' or '\n')) i++;
-                    word.Add(new TextSegment(text[start..i], run.Style));
-                }
-            }
-        }
-
-        PutWord();
-        PutSpaces();
-        rows.Add(row);
-        return rows;
-    }
-
-    /// <summary>The web address in a word, without the signs of the sentence around it, or null.</summary>
-    private static string? AddressIn(List<TextSegment> word)
-    {
-        string text = word.Count == 1 ? word[0].Text : string.Concat(word.Select(segment => segment.Text));
-        int start = text.IndexOf("http", StringComparison.OrdinalIgnoreCase);
-        return start >= 0 && LinkAddress.IsWeb(text.AsSpan(start)) ? text[start..].TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\'') : null;
+        var breaker = new TextBreaker(Math.Max(1, width));
+        foreach (TextSegment run in runs) breaker.Add(run);
+        return breaker.Finish();
     }
 
     /// <summary>The columns of a row.</summary>
-    public static int WidthOf(List<TextSegment> row) => row.Sum(s => CharacterWidth.Width(s.Text));
+    public static int WidthOf(List<TextSegment> row)
+    {
+        int width = 0;
+        foreach (TextSegment part in row) width += CharacterWidth.Width(part.Text);
+        return width;
+    }
 
     /// <summary>The size of wrapped rows.</summary>
     public static (int Width, int Height) SizeOf(List<List<TextSegment>> rows) => (rows.Max(WidthOf), rows.Count);

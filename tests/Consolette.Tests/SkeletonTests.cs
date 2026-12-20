@@ -40,6 +40,27 @@ public sealed class SkeletonTests
         Assert.True(pictures.Count > 3, $"{pictures.Count} pictures");
     }
 
+    [Theory]
+    [InlineData(12)]
+    [InlineData(40)]
+    [InlineData(140)]
+    public void The_light_is_seen_nearly_always(int columns)
+    {
+        int seen = 0;
+        var screen = new MemoryScreen(columns, 4);
+        screen.Run(() => UI.Live(live =>
+        {
+            live.Show(new Skeleton(1));
+            for (int i = 0; i < 32; i++)
+            {
+                screen.Wait(0.1);
+                string row = screen.Picture().ToAnsi(columns);
+                if (row.Split("38;").Length > 2) seen++; // more than one color
+            }
+        }));
+        Assert.True(seen >= 26, $"seen {seen} times of 32");
+    }
+
     [Fact]
     public void The_looks_are_different() => Shown.Presets<SkeletonStyle>(typeof(SkeletonStyles), style => new Skeleton(3).Style(style));
 }

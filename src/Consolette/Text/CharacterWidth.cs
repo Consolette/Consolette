@@ -35,15 +35,16 @@ public static class CharacterWidth
     ];
 
     /// <summary>Display width in terminal columns of a string, computed per grapheme cluster.</summary>
-    public static int Width(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return 0;
+    public static int Width(string text) => Width(text.AsSpan());
 
+    /// <summary>The width of a part of a text.</summary>
+    internal static int Width(ReadOnlySpan<char> text)
+    {
         // Fast path: one column for every character.
         if (IsSimple(text)) return text.Length;
 
         int total = 0;
-        for (int i = 0; i < text.Length; i += NextCluster(text.AsSpan(i), out int width), total += width)
+        for (int i = 0; i < text.Length; i += NextCluster(text[i..], out int width), total += width)
         {
         }
 

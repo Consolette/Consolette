@@ -38,15 +38,17 @@ public sealed partial class Skeleton : UiBlock<Skeleton>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        var paint = new Light(_style, theme);
-        var rows = new List<Row>();
         if (_like is not null)
         {
-            foreach (Row row in _like.RowsFor(width)) rows.Add(paint.Cover(row));
-            return rows;
+            var like = _like.RowsFor(width);
+            var light = new Light(_style, theme, like.Count == 0 ? 0 : like.Max(row => row.Columns()));
+            return [.. like.Select(light.Cover)];
         }
 
+        var rows = new List<Row>();
+
         int longest = Math.Min(width, 60);
+        var paint = new Light(_style, theme, longest);
         for (int i = 0; i < _rows; i++)
         {
             // The last row of a text ends early.
@@ -60,21 +62,23 @@ public sealed partial class Skeleton : UiBlock<Skeleton>
     /// <summary>The colors of the bars. The light is a wide band that goes from the left to the right.</summary>
     private sealed class Light
     {
-        private const int Wide = 14, Way = 100;
+        private const int Wide = 14;
         private static readonly TimeSpan Round = TimeSpan.FromSeconds(1.6);
 
         private readonly SkeletonStyle _style;
         private readonly UiTheme _theme;
         private readonly UiColor _quiet, _bright;
+        private readonly int _way;
         private readonly double _at = double.NaN;
 
-        public Light(SkeletonStyle style, UiTheme theme)
+        /// <summary>The light goes over the whole picture, so it is always seen somewhere. A very wide picture has several lights.</summary>
+        public Light(SkeletonStyle style, UiTheme theme, int width)
         {
-            (_style, _theme) = (style, theme);
+            (_style, _theme, _way) = (style, theme, Math.Clamp(width, 1, 100));
             UiColor page = Rendering.ScreenText.PageColor(theme);
             // The bars have to be seen on a terminal with 16 colors too, so they are not darker than its dark gray.
             (_quiet, _bright) = theme.Text.Kind == ColorKind.Rgb ? (page.Mix(theme.Text, 0.34), page.Mix(theme.Text, 0.6)) : (theme.Muted, theme.Text);
-            if (LiveStage.Moment is { } time) _at = time.TotalSeconds % Round.TotalSeconds / Round.TotalSeconds * (Way + 2 * Wide) - Wide;
+            if (LiveStage.Moment is { } time) _at = time.TotalSeconds % Round.TotalSeconds / Round.TotalSeconds * (_way + 2 * Wide) - Wide;
         }
 
         /// <summary>The row with bars instead of words. A single space between two words belongs to the bar.</summary>
@@ -117,7 +121,7 @@ public sealed partial class Skeleton : UiBlock<Skeleton>
             // Steps of two columns are fine enough, and the rows have fewer parts.
             column = column / 2 * 2;
             UiColor quiet = _style.Gradient ? _quiet.Mix(_theme.Gradient.At(column % 60 / 59.0), 0.45) : _quiet;
-            double far = Math.Abs(column % Way - _at) / Wide;
+            double far = Math.Abs(column % _way - _at) / Wide;
             return far < 1 ? quiet.Mix(_bright, Math.Round((1 - far) * 4) / 4) : quiet;
         }
     }
