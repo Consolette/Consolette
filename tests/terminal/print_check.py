@@ -212,6 +212,8 @@ MOVING = [
     ("A pipe that is not UTF-8", "latin", None, {"LC_ALL": "en_US.ISO8859-1"}, lambda t: t.split("\n") == LATIN, "ASCII signs instead of ?"),
     ("A terminal that is not UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.ISO8859-1"}, lambda r: lines_of(r) == LATIN and r.screen.raw.isascii(), "ASCII signs instead of broken ones"),
     ("A terminal with UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8"}, lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done", "lines and signs"),
+    ("A terminal without codes", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8", "TERM": "dumb", "COLORTERM": ""},
+     lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done" and b"\x1b" not in r.screen.raw, "with TERM=dumb codes would be seen as text"),
     ("A long cell in a wide pipe", "widecell", None, {"COLUMNS": "200"}, lambda t: len(t.split("\n")) == 3 and t.endswith("word  1"), "one row, so that grep finds it"),
     ("Environment.Exit while something moves", "exit", (24, 60), None, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
 ]

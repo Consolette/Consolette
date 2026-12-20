@@ -221,4 +221,76 @@ public sealed class GuideTests
         Assert.EndsWith("╰ Ready\n✓ Name  Ann", all.Text);
         Assert.Throws<InvalidOperationException>(() => new Guide("a").Say("b"));
     }
+
+    // HttpClient throws this when a server does not answer in time.
+    private static TaskCanceledException NoAnswer() => new("The server did not answer in 100 seconds");
+
+    [Fact]
+    public void Work_that_is_cancelled_is_an_error_and_not_Esc()
+    {
+        Recording all = UI.Test(() =>
+        {
+            Action<Guide> work = g =>
+            {
+                g.Say("Starting");
+                throw NoAnswer();
+            };
+            Assert.Throws<TaskCanceledException>(() => UI.Guide("Download", work));
+            UI.Say("after");
+        });
+        Assert.Equal("╭ Download\n│\n│ Starting\n│\n╰ The server did not answer in 100 seconds\nafter", all.Text);
+    }
+
+    [Fact]
+    public void Work_that_waits_and_is_cancelled_is_an_error_too()
+    {
+        Recording all = UI.Test(() => Assert.Throws<TaskCanceledException>(() => UI.Guide("Download", async g =>
+        {
+            await Task.Yield();
+            throw NoAnswer();
+        }).GetAwaiter().GetResult()));
+        Assert.Equal("╭ Download\n│\n╰ The server did not answer in 100 seconds", all.Text);
+    }
+
+    [Fact]
+    public void A_question_whose_time_is_over_is_not_Esc()
+    {
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        UI.Test(() =>
+        {
+            Action<Guide> work = g => new TextBox("Name").Ask(stop.Token);
+            Assert.Throws<OperationCanceledException>(() => UI.Guide("Setup", work));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Esc_and_Ctrl_C_end_work_that_waits(bool ctrlC)
+    {
+        Recording all = UI.Test(() => Assert.False(UI.Guide("Setup", async g =>
+        {
+            await Task.Yield();
+            await new TextBox("Name").AskAsync();
+            Assert.Fail("the program goes on");
+        }).GetAwaiter().GetResult()), keys =>
+        {
+            if (ctrlC) keys.Press(ConsoleKey.C, with: ConsoleModifiers.Control);
+            else keys.Escape();
+        });
+        Assert.EndsWith("╰ Cancelled", all.Text);
+    }
+
+    [Fact]
+    public void Ctrl_C_in_a_pager_ends_the_guide()
+    {
+        string text = string.Join('\n', Enumerable.Range(1, 60));
+        Recording all = UI.Test(() =>
+        {
+            Action<Guide> work = _ => new Pager(text).Show();
+            Assert.False(UI.Guide("Read", work));
+        }, keys => keys.Press(ConsoleKey.C, with: ConsoleModifiers.Control));
+        Assert.EndsWith("╰ Cancelled", all.Text);
+    }
 }

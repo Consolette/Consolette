@@ -52,6 +52,7 @@ internal static class ChartCommands
         Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })));
         // One line of numbers in the pipe: "3 7 4 9".
         if (data.Headers.Count == 1 && data.Rows.Count == 1) data = Data.Of(["Value"], DataCommands.Numbers(data.Rows[0][0] ?? "").Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) }));
+        if (data.StartsWithData()) data = data.WithoutHeader();
         var numeric = Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric).ToList();
         if (numeric.Count == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         // The first column that is not a number names the places from left to right.
@@ -64,8 +65,8 @@ internal static class ChartCommands
         }
 
         var chart = new LineChart();
-        foreach (int c in numeric) chart.Add(numeric.Count > 1 ? data.Headers[c] : "", data.Rows.Select(row => Data.TryNumber(row.ElementAtOrDefault(c) ?? "", out double n) ? n : (double?)null));
-        if (names >= 0) chart.Labels(data.Rows.Select(row => row.ElementAtOrDefault(names) ?? ""));
+        foreach (int c in numeric) chart.Add(numeric.Count > 1 ? data.Headers[c] : "", data.Rows.Select(row => Data.TryNumber(row[c] ?? "", out double n) ? n : (double?)null));
+        if (names >= 0) chart.Labels(data.Rows.Select(row => row[names] ?? ""));
         if (title is not null) chart.Title(UI.Markup(title));
         if (unit is not null) chart.Unit(unit);
         if (height is not null) chart.Height(height.Value);
@@ -91,11 +92,11 @@ internal static class ChartCommands
     private static void Heat(string[] words, Source source, string? title, HeatmapStyle? style)
     {
         Data data = source.DataOf(words, rows => Data.Parse(string.Join('\n', rows), source.From == "auto" ? "csv" : source.From));
-        if (data.Headers.Any(h => Day(h) is not null)) data = data.WithoutHeader(); // "2026-12-01,4" in the first line
+        if (data.Headers.Count > 0 && Day(data.Headers[0]) is not null) data = data.WithoutHeader(); // "2026-12-01,4" in the first line
         if (data.Headers.Count < 2) throw new UiAppException("A row needs a name and at least one number: Mon,3,9,7", 2);
-        double? Value(string?[] row, int column) => Data.TryNumber(row.ElementAtOrDefault(column) ?? "", out double n) ? n : null;
+        double? Value(string?[] row, int column) => Data.TryNumber(row[column] ?? "", out double n) ? n : null;
         Heatmap map;
-        if (data.Headers.Count == 2 && data.Rows.All(r => Day(r[0]) is not null))
+        if (data.Headers.Count == 2 && data.Rows.Count > 0 && data.Rows.All(r => Day(r[0]) is not null))
         {
             Dictionary<DateOnly, double> days = data.Rows.GroupBy(r => Day(r[0])!.Value).ToDictionary(g => g.Key, g => g.Sum(r => Value(r, 1) ?? 0));
             DateOnly last = days.Keys.Max(), first = days.Keys.Min();

@@ -62,21 +62,13 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        List<(string Label, double Value, UiColor? Color)> items = _items;
-        if (_top > 0)
-        {
-            items = [.. _items.OrderByDescending(i => i.Value)];
-            if (items.Count > _top + 1) items = [.. items.Take(_top), (_others, items.Skip(_top).Sum(i => Math.Max(0, i.Value)), theme.Muted)];
-        }
-
-        double total = items.Sum(item => Math.Max(0, item.Value));
-        if (items.Count == 0 || !double.IsFinite(total)) return [];
-        if (total == 0) total = 1; // the names with 0% say more than nothing
+        (List<(string Label, double Value, UiColor? Color)> items, double total) = Shown(theme.Muted);
+        if (items.Count == 0) return [];
         if (_style.OneBar) return OneBar(items, total, width, theme);
 
         int decimals = ChartNumbers.Decimals(items.Select(item => item.Value));
-        string[] numbers = [.. items.Select(item => _style.ShowValues
-            ? $" {Number(item.Value, decimals)} ({ValueFormat.Percent(item.Value, total, 1)})" : "")];
+        string[] numbers = [.. items.Select(item => !_style.ShowValues ? ""
+            : double.IsFinite(item.Value) ? $" {Number(item.Value, decimals)} ({ValueFormat.Percent(item.Value, total, 1)})" : " –")];
         int number = numbers.Max(n => n.Length);
         int label = Math.Min(items.Max(item => CharacterWidth.Width(item.Label)), Math.Max(1, width / 3));
         // In a very narrow window the bar is more useful than the numbers.
@@ -89,17 +81,31 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
         return [.. items.Select((item, i) =>
         {
             UiStyle bar = UiStyle.Plain.WithForeground(item.Color ?? _style.BarColor ?? theme.Accent).WithDim(_style.Dim);
-            int length = (int)Math.Round(Math.Max(0, item.Value) / total * room);
+            int length = (int)Math.Round(ChartNumbers.Part(item.Value) / total * room);
             return RowKit.Of(RowKit.Shorten(item.Label, label), labelStyle).Pad(label + 1)
                 .Put(RowKit.Repeat(glyph, length), bar).Put(numbers[i], valueStyle);
         })];
+    }
+
+    /// <summary>The parts that are drawn, and their sum. A value that is no number, such as 0/0, is no part of it.</summary>
+    private (List<(string Label, double Value, UiColor? Color)> Parts, double Total) Shown(UiColor? others)
+    {
+        List<(string Label, double Value, UiColor? Color)> parts = _items;
+        if (_top > 0)
+        {
+            parts = [.. _items.OrderByDescending(part => ChartNumbers.Part(part.Value))];
+            if (parts.Count > _top + 1) parts = [.. parts.Take(_top), (_others, parts.Skip(_top).Sum(part => ChartNumbers.Part(part.Value)), others)];
+        }
+
+        double total = parts.Sum(part => ChartNumbers.Part(part.Value));
+        return (parts, total > 0 ? Math.Min(total, double.MaxValue) : 1); // the names with 0% say more than nothing
     }
 
     /// <summary>One bar that is divided into the parts, and a row of names below it.</summary>
     private List<Row> OneBar(List<(string Label, double Value, UiColor? Color)> items, double total, int width, UiTheme theme)
     {
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
-        int visible = items.Count(i => i.Value > 0), used = 0, seen = 0;
+        int visible = items.Count(i => ChartNumbers.Part(i.Value) > 0), used = 0, seen = 0;
         double before = 0;
         var bar = new Row();
         var names = new List<(Row, string)>();
@@ -111,14 +117,14 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
             // Without colors every part has its own raster. On a screen with colors the parts are solid.
             UiStyle style = UiStyle.Plain.Color(color);
             if (!ascii && _glyph is null) style = style.On(color);
-            string name = !_style.ShowValues ? label : $"{label} {ValueFormat.Percent(value, total, 1)}";
+            string name = !_style.ShowValues ? label : $"{label} {(double.IsFinite(value) ? ValueFormat.Percent(value, total, 1) : "–")}";
             names.Add((RowKit.Of(glyph.ToString(), style), name));
-            if (value <= 0) continue;
+            if (ChartNumbers.Part(value) == 0) continue;
 
             // Also a very small part gets a cell, as long as there is one for each.
             before += value;
             seen++;
-            int end = (int)Math.Round(before / total * width);
+            int end = Math.Min(width, (int)Math.Round(before / total * width));
             if (width >= visible) end = Math.Clamp(end, used + 1, width - (visible - seen));
             bar.Put(RowKit.Repeat(glyph, end - used), style);
             used = Math.Max(used, end);

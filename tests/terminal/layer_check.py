@@ -25,6 +25,11 @@ static class LayerProgram
         switch (args[0])
         {
             case "dialog": Console.WriteLine("got " + UI.Dialog("Delete 3 files?", "They cannot be restored.")); break;
+            case "branches":
+                var branches = new Dialog("Which branch?");
+                for (int i = 1; i <= 20; i++) branches.Button($"{i:00} branch");
+                Console.WriteLine("got " + branches.Ask());
+                break;
             case "timed":
                 UI.FullScreen(screen =>
                 {
@@ -54,7 +59,7 @@ static class LayerProgram
                 break;
             case "palette":
                 string last = "nothing";
-                var palette = new Palette().Add("Open file", "o", () => last = "opened").Add("Save", "Ctrl+S", () => last = "saved").Add("Close", () => last = "closed");
+                var palette = new Palette().Add("Open file", "o", () => last = "opened").Add("Save", "Ctrl+S", () => last = "saved").Add("Next", "Alt+.", () => last = "next").Add("Close", () => last = "closed");
                 UI.FullScreen(() => Below("last " + last), key => palette.Run(key) || key.Key != ConsoleKey.Q);
                 Console.WriteLine("line after");
                 break;
@@ -111,6 +116,22 @@ def cases(app):
         t.keys("y")
         t.end()
         return t.problems((any("Yes" in row for row in shown) and any("No" in row for row in shown), f"a button is not visible: {shown}"), (t.lines()[-1] == "got True", "wrong answer"))
+
+    def dialog_with_many_buttons_in_a_low_window():
+        t = Window(app, "branches", rows=9, cols=40, need="❯ 01 branch")
+        first = t.lines()
+        t.keys(*[DOWN] * 13)
+        moved = t.lines()
+        t.resize(5, 40)
+        low = t.lines()
+        t.resize(30, 40)
+        high = t.lines()
+        t.keys(ENTER)
+        t.end()
+        has = lambda rows, text: sum(text in row for row in rows) == 1
+        return t.problems((has(first, "Which branch?") and has(first, "❯ 01 branch"), f"wrong at the start: {first}"), (has(moved, "Which branch?") and has(moved, "❯ 14 branch"), f"the button of Enter is not visible: {moved}"),
+                          (has(low, "❯ 14 branch"), f"the button of Enter is not visible in a lower window: {low}"), (has(high, "  01 branch") and has(high, "❯ 14 branch") and has(high, "  20 branch"), f"not all buttons in a high window: {high}"),
+                          (t.lines()[-1] == "got 14 branch", "wrong answer"))
 
     def dialog_follows_the_window():
         t = Window(app, "dialog", need="Esc no")
@@ -192,11 +213,14 @@ def cases(app):
         ran = t.rows()
         t.keys("o")
         direct = t.rows()
+        t.keys(b"\x1b.")
+        sign = t.rows()
         t.keys(b"\x10", ESC, "q")
         t.end()
         has = lambda rows, text: any(text in row for row in rows)
         return t.problems((has(opened, "Commands") and has(opened, "Open file"), f"Ctrl+P does not open it: {opened}"), (has(small, "Open file") and max(map(len, small)) <= 30, f"wrong in a small window: {small}"),
                           (has(ran, "last saved") and not has(ran, "Commands"), f"the command did not run: {ran}"), (has(direct, "last opened"), f"the key of the command does not work: {direct}"),
+                          (has(sign, "last next"), f"Alt with a sign does not work: {sign}"),
                           (t.lines() == ["line before", "line after"], "the terminal is not as before"))
 
     def guide_from_the_beginning_to_the_end():

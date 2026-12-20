@@ -78,15 +78,17 @@ internal static class Markup
             }
 
             char c = text[i];
+            int stop = next < count ? values![next].Start : text.Length; // where the next value begins
             // ":rocket:" is a picture. It never goes over a value that was put into the text.
-            if (c == ':' && UI.Emoji && Emoji.At(text, i, next < count ? values![next].Start : text.Length, emoji) is { } found)
+            if (c == ':' && UI.Emoji && Emoji.At(text, i, stop, emoji) is { } found)
             {
                 plain.Append(found.Picture);
                 emoji = i += found.Length;
                 continue;
             }
 
-            if (c == '\\' && i + 1 < text.Length && (text[i + 1] is '<' or '\\' || (UI.Emoji && Emoji.At(text, i + 1, text.Length) is not null)))
+            // "\\<" is a "<". The first sign of a value has no such meaning.
+            if (c == '\\' && i + 1 < stop && (text[i + 1] is '<' or '\\' || (UI.Emoji && Emoji.At(text, i + 1, stop) is not null)))
             {
                 plain.Append(text[i + 1]);
                 i += 2;

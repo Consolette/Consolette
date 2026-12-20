@@ -26,7 +26,18 @@ public sealed class Pager : UiBlock<Pager>
     private string _word = string.Empty;
     private int _at = -1, _from; // the match the user is on, and the row where the search began
 
-    /// <summary>A pager for any component. A text works too: <c>new Pager(text)</c>.</summary>
+    /// <summary>A pager for a text. The color codes of a log are shown as colors.</summary>
+    public Pager(string text) : this(Read(text))
+    {
+    }
+
+    private static UiComponent Read(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Contains('\x1b') ? new AnsiText(text) : new StyledLine(text);
+    }
+
+    /// <summary>A pager for any component.</summary>
     public Pager(UiComponent content)
     {
         _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -247,7 +258,7 @@ public sealed class Pager : UiBlock<Pager>
         if (here.Row < _top || here.Row >= _top + _page) _top = here.Row - _page / 3;
         if (_wraps || _text is not { } text) return;
         int column = CharacterWidth.Width(string.Concat(text.Rows[here.Row].Select(part => part.Text))[..here.Start]);
-        if (column < _side || column + here.Length > _side + _room) _side = Math.Max(0, column - _room / 3);
+        if (column < _side || column + _word.Length > _side + _room) _side = Math.Max(0, column - _room / 3);
     }
 
     // ------------------------------------------------------------------ the picture
@@ -375,10 +386,10 @@ public sealed class Pager : UiBlock<Pager>
     private ILookup<int, (PagerMatch Match, int Index)> Visible(int shown)
     {
         var here = new List<(int Row, PagerMatch Match, int Index)>();
-        for (int i = FirstFrom(_top - 1); i < _found.Count && _found[i].Row < _top + shown; i++)
+        // Every row of a match takes at least one letter of the word, so it does not begin higher than this.
+        for (int i = FirstFrom(_top - _word.Length); i < _found.Count && _found[i].Row < _top + shown; i++)
         {
-            here.Add((_found[i].Row, _found[i], i));
-            if (_found[i].NextRow >= 0) here.Add((_found[i].NextRow, _found[i], i));
+            for (int row = _found[i].Row; row <= _found[i].LastRow; row++) here.Add((row, _found[i], i));
         }
 
         return here.ToLookup(found => found.Row, found => (found.Match, found.Index));
@@ -404,8 +415,7 @@ public sealed class Pager : UiBlock<Pager>
         UiStyle hit = RowMarks.Hit(theme), here = RowKit.Filled(Tone.Warning.Color(theme)).Bold();
         foreach (var (match, index) in matches)
         {
-            (int start, int length) = match.Row == number ? (match.Start, match.Length) : (0, match.NextLength);
-            row = RowMarks.Paint(row, i => i >= start && i < start + length ? index == _at ? here : hit : null);
+            row = RowMarks.Paint(row, i => match.Has(number, i) ? index == _at ? here : hit : null);
         }
 
         return row;

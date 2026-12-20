@@ -184,4 +184,44 @@ public sealed class PaletteTests
         Assert.Throws<ArgumentNullException>(() => new Palette().Add("a", null!));
         Assert.Throws<ArgumentNullException>(() => UI.Palette(null!));
     }
+
+    [Fact]
+    public void Signs_work_together_with_Alt_and_Ctrl()
+    {
+        Palette palette = new Palette().OpenWith("Alt+-").Add("Next", "Alt+.", () => _log.Add("next")).Add("Larger", "Ctrl++", () => _log.Add("larger")).Add("Umlaut", "Alt+Ö", () => _log.Add("ö"));
+        UI.Test(() =>
+        {
+            Assert.True(palette.Run(Key('.', ConsoleKey.OemPeriod, ConsoleModifiers.Alt)));
+            Assert.True(palette.Run(Key('.', ConsoleKey.None, ConsoleModifiers.Alt))); // the keys of a terminal that is read directly
+            Assert.True(palette.Run(Key('+', ConsoleKey.OemPlus, ConsoleModifiers.Control | ConsoleModifiers.Shift)));
+            Assert.True(palette.Run(Key('\0', ConsoleKey.OemPlus, ConsoleModifiers.Control))); // Windows gives no character with Ctrl
+            Assert.True(palette.Run(Key('ö', ConsoleKey.Oem3, ConsoleModifiers.Alt)));
+            Assert.False(palette.Run(Key('.', ConsoleKey.OemPeriod)));
+            Assert.False(palette.Run(Key('.', ConsoleKey.OemPeriod, ConsoleModifiers.Alt | ConsoleModifiers.Control)));
+            Assert.False(palette.Run(Key(',', ConsoleKey.OemComma, ConsoleModifiers.Alt)));
+            Assert.True(palette.Run(Key('-', ConsoleKey.OemMinus, ConsoleModifiers.Alt)));
+        }, keys => keys.See("Commands").Escape());
+        Assert.Equal(["next", "next", "larger", "larger", "ö"], _log);
+    }
+
+    [Theory]
+    [InlineData("Ctrl+Pos1")]
+    [InlineData("Strg-S")]
+    [InlineData("Hyper+a")]
+    [InlineData("F25")]
+    [InlineData("gg")]
+    public void A_key_that_nobody_can_press_is_told_at_once(string key)
+    {
+        Assert.Contains(key, Assert.Throws<ArgumentException>(() => new Palette().Add("x", key, () => { })).Message);
+        Assert.Contains(key, Assert.Throws<ArgumentException>(() => new Palette().OpenWith("Ctrl+K", key)).Message);
+        Assert.Contains(key, Assert.Throws<ArgumentException>(() => new PaletteCommand("x", key, () => { })).Message);
+        Assert.Contains(key, Assert.Throws<ArgumentException>(() => new PaletteCommand("x", "", () => { }) with { Keys = key }).Message);
+    }
+
+    [Fact]
+    public void All_ways_to_write_a_key_are_known()
+    {
+        foreach (string key in new[] { "o", "?", "ž", " ", "+", "Ctrl+S", "ctrl+s", "Ctrl++", "Alt+Enter", "Alt+.", "Shift+Tab", "Ctrl+Alt+Del", "Ctrl + K", "F5", "F24", "Esc", "↑", "PgUp", "" })
+            Assert.Equal(key, new PaletteCommand("x", key, () => { }).Keys);
+    }
 }

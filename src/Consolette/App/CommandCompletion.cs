@@ -11,7 +11,10 @@ internal static class CommandCompletion
     /// <summary>The first word when a shell asks: <c>shop "[complete]" zsh shop add --co</c>.</summary>
     public const string Question = "[complete]";
 
+    // Not a word, but a request to the shell: it completes paths itself.
     private const string Files = ":files", Folders = ":folders";
+
+    private static bool IsPath(string word) => word is Files or Folders;
 
     private static readonly string[] Shells = ["zsh", "bash", "fish", "powershell"];
 
@@ -44,12 +47,18 @@ internal static class CommandCompletion
         {
             string breaks = environment("UI_BREAKS") ?? "=:";
             int cut = current.LastIndexOfAny([.. breaks.Where(c => c is '=' or ':')]) + 1;
-            found = [.. found.Select(f => (f.Word[0] == ':' ? f.Word : (prefix + f.Word)[Math.Min(cut, (prefix + f.Word).Length)..], f.Help))];
-            prefix = string.Empty;
+            var left = new List<(string, string)>();
+            foreach (var (word, help) in found)
+            {
+                if (IsPath(word)) left.Add((word, help));
+                else if (prefix.Length + word.Length > cut) left.Add(((prefix + word)[cut..], help)); // else the whole word is there already
+            }
+
+            (found, prefix) = (left, string.Empty);
         }
 
         var answer = new StringBuilder();
-        foreach (var (word, help) in found) answer.Append(word[0] == ':' ? word : prefix + word).Append('\t').Append(help.ReplaceLineEndings(" ").Replace('\t', ' ')).Append('\n');
+        foreach (var (word, help) in found) answer.Append(IsPath(word) ? word : prefix + word).Append('\t').Append(help.ReplaceLineEndings(" ").Replace('\t', ' ')).Append('\n');
         return answer.ToString();
     }
 

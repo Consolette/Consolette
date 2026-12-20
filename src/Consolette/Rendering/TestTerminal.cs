@@ -19,8 +19,7 @@ public sealed class TestTerminal
     private int _width;
     private int _height;
     private bool _wrapNext; // the last column is written: the next character starts a new row
-    private bool _onAltScreen;
-    private string _savedMainText = string.Empty;
+    private (ScreenBuffer Screen, int Row, int Column)? _main; // the normal screen, while a full screen is shown
 
     /// <summary>A write that happened with a non-default style.</summary>
     public readonly record struct StyleEvent(int Row, int Col, UiStyle Style);
@@ -100,14 +99,15 @@ public sealed class TestTerminal
         {
             int used = _width;
             while (used > 0 && _screen.ReadCell(used - 1, y) is { IsContinuation: false, Rune.Value: 0 or ' ' }) used--;
-            if (y == _cursorRow)
+            if (y == _cursorRow && used <= width) cursorRow = rows.Count;
+            for (int start = 0, end; start == 0 || start < used; start = end)
             {
-                cursorRow = rows.Count + (used > width ? _cursorCol / width : 0);
-                if (used > width) cursorCol = _cursorCol % width;
+                // A wide character that does not fit goes to the next row with both halves.
+                end = start + width;
+                while (end > start + 1 && _screen.ReadCell(end, y).IsContinuation) end--;
+                if (y == _cursorRow && used > width && _cursorCol >= start && _cursorCol < end) (cursorRow, cursorCol) = (rows.Count, _cursorCol - start);
+                rows.Add([.. Enumerable.Range(start, width).Select(x => x < end ? _screen.ReadCell(x, y) : default)]);
             }
-
-            for (int start = 0; start == 0 || start < used; start += width)
-                rows.Add([.. Enumerable.Range(start, width).Select(x => _screen.ReadCell(x, y))]);
         }
 
         while (rows.Count > height && rows.Count - 1 > cursorRow && rows[^1].All(c => c.Rune.Value is 0 or ' ')) rows.RemoveAt(rows.Count - 1);
@@ -137,22 +137,24 @@ public sealed class TestTerminal
         Array.Clear(cells, cells.Length - _width, _width);
     }
 
-    private void RestoreScreen(string text)
+    /// <summary>Shows an empty screen, and later the normal one again as it was.</summary>
+    private void Switch(bool full)
     {
-        _screen.Clear();
-        _cursorCol = 0;
-        _cursorRow = 0;
-        string[] lines = text.Split('\n');
-        for (int r = 0; r < lines.Length && r < _height; r++)
+        if (full)
         {
-            for (int c = 0; c < lines[r].Length && c < _width; c++)
-            {
-                _screen.WriteCell(c, r, new Rune(lines[r][c]), _activeStyle);
-            }
+            _main ??= (_screen, _cursorRow, _cursorCol);
+            _screen = ScreenBuffer.Create(_width, _height);
+            (_cursorRow, _cursorCol) = (0, 0);
+        }
+        else if (_main is { } main)
+        {
+            _screen = ScreenBuffer.Create(_width, _height);
+            _screen.Copy(main.Screen, 0, 0); // the window can have another size now
+            (_cursorRow, _cursorCol) = (Math.Min(main.Row, _height - 1), Math.Min(main.Column, _width - 1));
+            _main = null;
         }
 
-        _cursorRow = Math.Min(lines.Length, _height) - 1;
-        if (_cursorRow < 0) _cursorRow = 0;
+        _wrapNext = false;
     }
 
     /// <summary>The rows up to the last one that shows something, with their colors.</summary>
@@ -188,123 +190,73 @@ public sealed class TestTerminal
     public IReadOnlyList<StyleEvent> StyledWrites => _styleEvents;
 
     /// <summary>Feeds raw bytes (as the library would emit them) into this terminal.</summary>
-    public void Write(ReadOnlySpan<byte> data) => Parse(data);
+    public void Write(ReadOnlySpan<byte> data) => Write(Encoding.UTF8.GetString(data));
 
     /// <summary>Feeds a string into this terminal.</summary>
-    public void Write(string text) => Parse(Encoding.UTF8.GetBytes(text));
-
-    private void Parse(ReadOnlySpan<byte> data)
+    public void Write(string text)
     {
-        int i = 0;
-        while (i < data.Length)
+        ArgumentNullException.ThrowIfNull(text);
+        for (int i = 0; i < text.Length;)
         {
-            if (data[i] == 0x1b)
+            ReadOnlySpan<char> rest = text.AsSpan(i);
+            int length = 1;
+            switch (rest[0])
             {
-                if (i + 1 < data.Length && data[i + 1] == (byte)'[')
-                {
-                    int end = i + 2;
-                    bool isPrivate = end < data.Length && data[end] == (byte)'?';
-                    if (isPrivate) end++;
-                    while (end < data.Length && (data[end] is < (byte)'@' or > (byte)'~')) end++;
-                    if (end < data.Length)
-                    {
-                        ParseCsi(data[(i + 2)..end], data[end], isPrivate);
-                        i = end + 1;
-                        continue;
-                    }
-
-                    break; // truncated sequence
-                }
-
-                if (i + 1 < data.Length && data[i + 1] == (byte)']')
-                {
-                    // A command with a text, for example a link: it ends with BEL or ESC \.
-                    int start = i + 2;
-                    while (i < data.Length && data[i] != 7 && !(data[i] == 0x1b && i + 1 < data.Length && data[i + 1] == (byte)'\\')) i++;
-                    string command = Encoding.UTF8.GetString(data[Math.Min(start, i)..i]);
-                    if (command.StartsWith("9;4;", StringComparison.Ordinal))
-                        TabProgress = command[4..].StartsWith('0') ? null : command[4..];
-                    i += i < data.Length && data[i] == 7 ? 1 : 2;
-                    continue;
-                }
-
-                i += 2; // other two-character escapes: skip
-                continue;
+                case '\x1b':
+                    length = EscapeCodes.Length(rest, out bool complete);
+                    if (complete) Act(rest[..length]);
+                    break;
+                case '\r':
+                    _cursorCol = 0;
+                    _wrapNext = false;
+                    break;
+                case '\n':
+                    LineFeed();
+                    break;
+                case '\b':
+                    _cursorCol = Math.Max(0, _cursorCol - 1);
+                    _wrapNext = false;
+                    break;
+                case '\t':
+                    _cursorCol = Math.Min(_width - 1, (_cursorCol / 8 + 1) * 8);
+                    break;
+                case >= ' ': // other control characters show nothing
+                    length = CharacterWidth.NextCluster(rest, out int columns);
+                    Place(text.Substring(i, length), columns);
+                    break;
             }
 
-            // Control characters.
-            if (data[i] == (byte)'\r')
-            {
-                _cursorCol = 0;
-                _wrapNext = false;
-                i++;
-                continue;
-            }
-
-            if (data[i] == (byte)'\n')
-            {
-                LineFeed();
-                i++;
-                continue;
-            }
-
-            if (data[i] == (byte)'\b')
-            {
-                _cursorCol = Math.Max(0, _cursorCol - 1);
-                i++;
-                continue;
-            }
-
-            // Everything up to the next control character is text.
-            int length = data[i..].IndexOfAnyInRange((byte)0, (byte)0x1f);
-            if (length < 0) length = data.Length - i;
-            string text = Encoding.UTF8.GetString(data.Slice(i, length));
-            for (int at = 0; at < text.Length;)
-            {
-                int used = CharacterWidth.NextCluster(text.AsSpan(at), out int columns);
-                Place(text.Substring(at, used), columns);
-                at += used;
-            }
-
-            i += Math.Max(1, length); // other control characters show nothing
+            i += length;
         }
     }
 
-    private readonly record struct ParsedCsi(int Param1, int Param2, char Final);
-
-    private void ParseCsi(ReadOnlySpan<byte> params_, byte finalByte, bool isPrivate = false)
+    private void Act(ReadOnlySpan<char> code)
     {
-        char final = (char)finalByte;
-        string paramText = Encoding.ASCII.GetString(params_);
+        if (code.StartsWith("\x1b["))
+        {
+            bool isPrivate = code[2] == '?';
+            ParseCsi(code[2..^1].ToString(), code[^1], isPrivate);
+        }
+        else if (code.StartsWith("\x1b]9;4;"))
+        {
+            string progress = code[6..].TrimEnd("\a\x1b\\").ToString();
+            TabProgress = progress.StartsWith('0') ? null : progress;
+        }
+    }
 
+    private void ParseCsi(string paramText, char final, bool isPrivate)
+    {
         if (isPrivate)
         {
             switch (final)
             {
                 case 'h': // DEC private mode set
                     if (paramText.Contains("25")) CursorVisible = true;
-                    if (paramText.Contains("1049"))
-                    {
-                        if (!_onAltScreen)
-                        {
-                            _savedMainText = GetScreenText();
-                            _onAltScreen = true;
-                        }
-
-                        _screen.Clear();
-                        _cursorRow = 0;
-                        _cursorCol = 0;
-                    }
-
+                    if (paramText.Contains("1049")) Switch(full: true);
                     break;
                 case 'l': // DEC private mode reset
                     if (paramText.Contains("25")) CursorVisible = false;
-                    if (paramText.Contains("1049") && _onAltScreen)
-                    {
-                        _onAltScreen = false;
-                        RestoreScreen(_savedMainText);
-                    }
-
+                    if (paramText.Contains("1049")) Switch(full: false);
                     break;
                 default:
                     break; // other private modes: ignore
@@ -337,27 +289,35 @@ public sealed class TestTerminal
                 _cursorCol = Math.Max(0, _cursorCol - ParseSingle(paramText, 1));
                 break;
             case 'J':
-                if (ParseSingle(paramText, 0) is 2) _screen.Clear();
-                else _screen.Cells.AsSpan(Math.Min(_cursorRow * _width + _cursorCol, _screen.Cells.Length)).Clear();
+            {
+                int part = ParseSingle(paramText, 0);
+                for (int row = part == 0 ? _cursorRow + 1 : 0; row < (part == 1 ? _cursorRow : _height); row++) _screen.Erase(0, row, _width);
+                (int from, int to) = Erased(part);
+                _screen.Erase(from, _cursorRow, to - from);
                 break;
+            }
             case 'K':
-                EraseLine();
+            {
+                (int from, int to) = Erased(ParseSingle(paramText, 0));
+                _screen.FillRun(from, _cursorRow, to - from, new Rune(' '), UiStyle.Plain.On(_activeStyle.Background));
+                break;
+            }
+            case 'G':
+                _cursorCol = Math.Min(_width, ParseSingle(paramText, 1)) - 1;
+                break;
+            case 'd':
+                _cursorRow = Math.Min(_height, ParseSingle(paramText, 1)) - 1;
                 break;
             case 'm':
-                ApplySgr(paramText);
+                _activeStyle = EscapeCodes.Apply(_activeStyle, $"\x1b[{paramText}m");
                 break;
             default:
                 break; // unhandled: ignore
         }
     }
 
-    private void EraseLine()
-    {
-        for (int col = _cursorCol; col < _width; col++)
-        {
-            _screen.WriteCell(col, _cursorRow, new Rune(' '), UiStyle.Plain.On(_activeStyle.Background));
-        }
-    }
+    /// <summary>The columns that a code erases in the row of the cursor: 0 from the cursor on, 1 up to the cursor, else all.</summary>
+    private (int From, int To) Erased(int part) => (part == 0 ? _cursorCol : 0, part == 1 ? _cursorCol + 1 : _width);
 
     private void Place(string character, int columns)
     {
@@ -389,73 +349,13 @@ public sealed class TestTerminal
     private static int ParseSingle(string text, int fallback) =>
         int.TryParse(text, out int v) && v > 0 ? v : fallback;
 
-    private void ApplySgr(string paramText) => _activeStyle = Sgr(paramText, _activeStyle);
-
-    /// <summary>The style after a code such as <c>1;38;5;208</c>.</summary>
-    internal static UiStyle Sgr(string paramText, UiStyle style)
-    {
-        var parts = paramText.Split(';', StringSplitOptions.None);
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (!int.TryParse(parts[i], out int code)) continue;
-            switch (code)
-            {
-                case 0: style = UiStyle.Plain; break;
-                case 1: style = style.WithBold(); break;
-                case 2: style = style.WithDim(); break;
-                case 3: style = style.WithItalic(); break;
-                case 4: style = style.WithUnderline(); break;
-                case 5: style = style.WithBlink(); break;
-                case 7: style = style.WithReverse(); break;
-                case 9: style = style.WithStrike(); break;
-                case 53: style = style.WithOverline(); break;
-                case 22: style = style.WithBold(false).WithDim(false); break;
-                case 23: style = style.WithItalic(false); break;
-                case 24: style = style.WithUnderline(false); break;
-                case 27: style = style.WithReverse(false); break;
-                case 39: style = style.WithForeground(UiColor.None); break;
-                case 49: style = style.WithBackground(UiColor.None); break;
-                case 38 when i + 2 < parts.Length && int.TryParse(parts[i + 1], out int kind38) && kind38 == 5
-                              && int.TryParse(parts[i + 2], out int idx256):
-                    style = style.WithForeground(UiColor.Ansi256((byte)idx256));
-                    i += 2;
-                    break;
-                case 48 when i + 2 < parts.Length && int.TryParse(parts[i + 1], out int kind48) && kind48 == 5
-                              && int.TryParse(parts[i + 2], out int idx256b):
-                    style = style.WithBackground(UiColor.Ansi256((byte)idx256b));
-                    i += 2;
-                    break;
-                case 38 when i + 4 < parts.Length && int.TryParse(parts[i + 1], out int kind38b) && kind38b == 2
-                              && int.TryParse(parts[i + 2], out int r) && int.TryParse(parts[i + 3], out int g)
-                              && int.TryParse(parts[i + 4], out int b2):
-                    style = style.WithForeground(UiColor.Rgb((byte)r, (byte)g, (byte)b2));
-                    i += 4;
-                    break;
-                case 48 when i + 4 < parts.Length && int.TryParse(parts[i + 1], out int kind48b) && kind48b == 2
-                              && int.TryParse(parts[i + 2], out int r2) && int.TryParse(parts[i + 3], out int g2)
-                              && int.TryParse(parts[i + 4], out int b3):
-                    style = style.WithBackground(UiColor.Rgb((byte)r2, (byte)g2, (byte)b3));
-                    i += 4;
-                    break;
-                default:
-                    if (code is >= 30 and <= 37) style = style.WithForeground(UiColor.Ansi16((byte)(code - 30)));
-                    else if (code is >= 90 and <= 97) style = style.WithForeground(UiColor.Ansi16((byte)(code - 90 + 8)));
-                    else if (code is >= 40 and <= 47) style = style.WithBackground(UiColor.Ansi16((byte)(code - 40)));
-                    else if (code is >= 100 and <= 107) style = style.WithBackground(UiColor.Ansi16((byte)(code - 100 + 8)));
-                    break;
-            }
-        }
-
-        return style;
-    }
-
     private sealed class Output(TestTerminal terminal) : ITerminalOutput
     {
         public long BytesWritten { get; private set; }
 
         public void Write(ReadOnlySpan<byte> data)
         {
-            terminal.Parse(data);
+            terminal.Write(data);
             BytesWritten += data.Length;
         }
 

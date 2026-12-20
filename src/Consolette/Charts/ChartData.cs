@@ -50,6 +50,9 @@ internal static class ChartNumbers
         return ValueFormat.Together(decimals, largest);
     }
 
+    /// <summary>A value as a part of a whole: nothing for a negative one, and for one that is no number.</summary>
+    public static double Part(double value) => value > 0 && double.IsFinite(value) ? value : 0;
+
     /// <summary>A number in the format of the user, or with the decimals of its chart.</summary>
     public static string Text(double value, string? format, int decimals) =>
         format is not null ? RowKit.Text(value, format) : ValueFormat.Aligned(value, decimals, grouped: true);

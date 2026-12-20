@@ -176,6 +176,24 @@ public class AppTests
     }
 
     [Fact]
+    public async Task A_command_that_was_stopped_is_quiet_and_a_server_that_does_not_answer_is_an_error()
+    {
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        Assert.Equal(130, await UI.App("t", "Test").Do(async (CancellationToken stopped) => await Task.Delay(1000, stopped)).RunAsync([], stop.Token));
+        Assert.Equal((130, ""), Ended(() => throw new OperationCanceledException()));
+
+        (int code, string errors) = Ended(() => throw new TaskCanceledException("The server did not answer.", new TimeoutException()));
+        Assert.Equal(1, code);
+        Assert.Contains("The server did not answer.", errors, StringComparison.Ordinal);
+        (code, errors) = Ended(() => stop.Token.ThrowIfCancellationRequested()); // a time of the program itself
+        Assert.Equal(1, code);
+        Assert.NotEqual("", errors);
+
+        static (int, string) Ended(Action work) => UI.App("t", "Test").Do(work).Test("") is var result ? (result.ExitCode, result.Errors) : default;
+    }
+
+    [Fact]
     public async Task Async_commands_can_be_cancelled()
     {
         using var stop = new CancellationTokenSource(50);

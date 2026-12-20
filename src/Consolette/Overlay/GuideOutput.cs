@@ -48,6 +48,8 @@ internal sealed class GuideOutput : UiOutput
 
     public override bool IsInteractive => Below.IsInteractive;
 
+    internal override bool TakesCodes => Below.TakesCodes;
+
     public override ColorMode Colors => Below.Colors;
 
     public override TimeProvider Clock => Below.Clock;

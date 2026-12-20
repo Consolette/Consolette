@@ -170,7 +170,10 @@ internal sealed class Parameter<T> : Parameter
         string shown;
         if (_join is not null)
         {
-            value = _join([.. words.Select(w => One(w ?? string.Empty))]);
+            object?[] values = [.. words.Select(w => One(w ?? string.Empty))];
+            // An own parser gives the whole value for one word: a list with one item or with more.
+            if (_parse is not null) values = [.. values.OfType<System.Collections.IEnumerable>().SelectMany(list => list.Cast<object?>())];
+            value = _join(values);
             shown = string.Join(", ", words);
         }
         else

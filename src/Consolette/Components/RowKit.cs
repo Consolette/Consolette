@@ -227,33 +227,11 @@ internal static class RowKit
         var clean = new System.Text.StringBuilder(text.Length).Append(text, 0, at);
         while (at < text.Length)
         {
-            if (text[at] == '\x1b') at = CodeEnd(text, at);
+            if (text[at] == '\x1b') at += EscapeCodes.Length(text.AsSpan(at), out _);
             else clean.Append(text[at++]);
         }
 
         return clean.ToString();
-    }
-
-    /// <summary>Where the text goes on behind the code that begins here.</summary>
-    private static int CodeEnd(string text, int at)
-    {
-        char kind = at + 1 < text.Length ? text[at + 1] : '\0';
-        int end = at + 2;
-        switch (kind)
-        {
-            case '[': // colors, moves of the cursor
-                while (end < text.Length && text[end] is < '\x40' or > '\x7e') end++;
-                return Math.Min(text.Length, end + 1);
-            case ']' or 'P' or '_' or '^': // titles, links, pictures: they end with a bell or with ESC \
-                while (end < text.Length && text[end] is not ('\a' or '\x1b')) end++;
-                return Math.Min(text.Length, end + (end < text.Length && text[end] == '\x1b' ? 2 : 1));
-            case '(' or ')': // a set of characters
-                return Math.Min(text.Length, end + 1);
-            case '7' or '8' or '=' or '>':
-                return end;
-            default:
-                return at + 1;
-        }
     }
 
     /// <summary>

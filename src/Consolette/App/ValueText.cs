@@ -100,6 +100,32 @@ internal static class ValueText
         return value is not null;
     }
 
+    /// <summary>A number of times from the environment: "3", but also "yes" and "no".</summary>
+    public static bool TryCount(string text, out int count)
+    {
+        text = text.Trim();
+        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out count)) return true;
+        if (YesNo(text) is not bool yes) return false;
+        count = yes ? 1 : 0;
+        return true;
+    }
+
+    /// <summary>True for a value from <paramref name="least"/> to <paramref name="most"/>. Of a list every item must be there: <c>Between([1], [5])</c>.</summary>
+    public static bool IsBetween<T>(T value, T least, T most)
+    {
+        if (value is not Array items || least is not Array from || most is not Array to)
+            return Comparer<T>.Default.Compare(value, least) >= 0 && Comparer<T>.Default.Compare(value, most) <= 0;
+
+        System.Collections.Comparer order = System.Collections.Comparer.DefaultInvariant;
+        foreach (object? item in items)
+        {
+            foreach (object? low in from) if (order.Compare(item, low) < 0) return false;
+            foreach (object? high in to) if (order.Compare(item, high) > 0) return false;
+        }
+
+        return true;
+    }
+
     /// <summary>The value as somebody would type it.</summary>
     public static string Write(object? value) => value switch
     {

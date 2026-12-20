@@ -287,9 +287,10 @@ public static class UiThemes
         UiColor text, UiColor muted, UiColor accent, UiColor secondary, UiColor success, UiColor warning, UiColor error, UiColor info,
         UiColor[] series, UiColor[] gradient)
     {
+        // A soft text color would turn every other color into itself before it helps.
+        UiColor strong = UiTheme.Contrast(text, background) >= 7 ? text : light ? UiColor.Rgb(0, 0, 0) : UiColor.Rgb(255, 255, 255);
         UiColor Readable(UiColor color, double least = 4.5)
         {
-            UiColor strong = text;
             for (int step = 0; step < 24 && UiTheme.Contrast(color, background) < least; step++) color = color.Mix(strong, 0.08);
             return color;
         }
@@ -302,7 +303,7 @@ public static class UiThemes
             Surface = surface,
             Selection = selection,
             Border = Readable(border, 1.9),
-            Text = Readable(text, 7),
+            Text = text,
             Muted = Readable(muted),
             Accent = Readable(accent),
             Secondary = Readable(secondary),

@@ -42,6 +42,7 @@ internal static class LiveCommands
         if (wait == command.Length > 0) throw new UiAppException("Give a command after \"--\", or --wait.", 2);
         var said = new StringBuilder();
         int code = 1;
+        NextProgram? next = NextProgram.Find();
         UI.WriteTo(Screen, () =>
         {
             using LiveStatus status = UI.Status(text);
@@ -53,11 +54,13 @@ internal static class LiveCommands
                 if (moves) status.Text(line.Length > 0 ? UI.Line(text).Muted("  " + line) : UI.Line(text));
             }
 
-            code = wait ? WaitForPipe(Now) : Start(command, said, Now);
-            if (code == 0) status.Ok(text);
+            code = wait ? WaitForPipe(Now) : Start(command, said, Now, next);
+            if (code == 0 || next is { HasEnded: true }) status.Ok(text);
             else status.Error(UI.Line(text).Muted($"  code {code}"));
         });
 
+        // "… | head -1" has what it wants. That the command could not write any more is no mistake.
+        if (next is { HasEnded: true }) return NextProgram.EndedCode;
         string output = wait ? log is not null && File.Exists(log) ? File.ReadAllText(log) : "" : said.ToString();
         if ((code != 0 || show) && output.Trim().Length > 0) Console.Error.WriteLine(output.TrimEnd());
         return code;
@@ -78,13 +81,12 @@ internal static class LiveCommands
         return int.TryParse(last, out int code) ? code : 0;
     }
 
-    private static int Start(string[] command, StringBuilder said, Action<string> now)
+    private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next)
     {
-        bool passes = Console.IsOutputRedirected && !UI.Output.IsInteractive; // x=$(cui spin … -- command)
         var start = new ProcessStartInfo(Programs.Find(command[0])) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (string word in command.Skip(1)) start.ArgumentList.Add(word);
         using Process process = Run(start, command[0]);
-        Task output = passes ? Pass(process.StandardOutput.BaseStream) : Task.Run(() => Read(process.StandardOutput));
+        Task output = next is not null ? Pass(process.StandardOutput) : Task.Run(() => Read(process.StandardOutput));
         Task errors = Task.Run(() => Read(process.StandardError));
         process.WaitForExit();
         Task.WaitAll(output, errors);
@@ -99,10 +101,10 @@ internal static class LiveCommands
             }
         }
 
-        static async Task Pass(Stream from)
+        async Task Pass(StreamReader from)
         {
-            await using Stream to = Console.OpenStandardOutput();
-            await from.CopyToAsync(to);
+            await next.CopyAsync(from.BaseStream).ConfigureAwait(false);
+            from.Close(); // when nobody reads any more, the command learns it the same way
         }
     }
 
@@ -125,13 +127,12 @@ internal static class LiveCommands
 
     // ------------------------------------------------------------------ progress
 
-    private static void Progress(string text, double? total, bool values, ProgressBarStyle? style)
+    private static int Progress(string text, double? total, bool values, ProgressBarStyle? style)
     {
         if (!Console.IsInputRedirected) throw new UiAppException("The steps come through a pipe: one line for each step.", 2);
         if (total <= 0) throw new UiAppException("--total must be more than 0.", 2);
-        bool passes = Console.IsOutputRedirected && !UI.Output.IsInteractive;
         using var reader = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-        using var next = new StreamWriter(passes ? Console.OpenStandardOutput() : Stream.Null, new UTF8Encoding(false)) { AutoFlush = true };
+        NextProgram? next = NextProgram.Find();
         UI.WriteTo(Screen, () => UI.Progress(progress =>
         {
             if (style is not null) progress.Style(style);
@@ -144,7 +145,7 @@ internal static class LiveCommands
             ProgressTask task = progress.Add(text, total ?? (values ? 100 : null));
             while (reader.ReadLine() is { } line)
             {
-                next.WriteLine(line);
+                if (next?.Write(line) == false) break;
                 if (!values) task.Note(task.Progress + 1 == task.Total ? "" : Clean(line)).Advance();
                 else if (Data.TryNumber(line.Trim().TrimEnd('%'), out double value)) task.Value(value);
             }
@@ -152,6 +153,7 @@ internal static class LiveCommands
             // With a known end and fewer lines, the bar says itself that it stopped before.
             if (task.Total is null) task.Note("").Done();
         }));
+        return next is { HasEnded: true } ? NextProgram.EndedCode : 0;
     }
 }
 

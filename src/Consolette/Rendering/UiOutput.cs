@@ -36,8 +36,12 @@ public abstract class UiOutput
 
     /// <summary>The same output with other colors, for example <see cref="ColorMode.TrueColor"/> for a pipe.</summary>
     public UiOutput WithColors(ColorMode colors) => new RecoloredOutput(this, colors);
+
     /// <summary>The clock for moving pictures and for the times in a log.</summary>
     public virtual TimeProvider Clock => TimeProvider.System;
+
+    /// <summary>True for a terminal that understands codes. The shell window of some editors shows them as text.</summary>
+    internal virtual bool TakesCodes => IsInteractive;
 
     /// <summary>The place that draws moving pictures. Null: nothing moves here, for example in a pipe.</summary>
     internal virtual LiveStage? Stage => null;
@@ -58,10 +62,10 @@ public abstract class UiOutput
 
     internal abstract void WriteBytes(ReadOnlySpan<byte> bytes);
 
-    /// <summary>Writes control codes. Only a terminal gets them.</summary>
+    /// <summary>Writes control codes. Only a terminal that understands them gets them.</summary>
     internal void WriteCodes(string codes)
     {
-        if (!IsInteractive || codes.Length == 0) return;
+        if (!TakesCodes || codes.Length == 0) return;
         try
         {
             WriteBytes(Encoding.UTF8.GetBytes(codes));
@@ -86,7 +90,7 @@ public abstract class UiOutput
             return 1;
         }
 
-        ScreenBuffer frame = PictureSheet.Draw(this, () => PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? short.MaxValue : Width)), out byte[]? pixels);
+        ScreenBuffer frame = PictureSheet.Draw(this, () => PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? int.MaxValue : Width)), out byte[]? pixels);
         if (frame.Height > 0) WriteFrame(frame, after: pixels);
         return frame.Height;
     }
@@ -104,9 +108,10 @@ public abstract class UiOutput
     /// </summary>
     internal virtual void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
     {
-        if (!IsInteractive)
+        if (!TakesCodes)
         {
-            foreach (string line in ScreenText.Ansi(frame, Colors).Split('\n')) WriteLine(line);
+            // One write for all rows, so nothing of another thread comes between them.
+            WriteLine(ScreenText.Ansi(frame, Colors).Replace("\n", Environment.NewLine));
             return;
         }
 
@@ -128,6 +133,8 @@ public abstract class UiOutput
     {
         private static readonly LiveStage Moving = new(drawsByItself: true); // both streams are the same window
         private Stream? _stream;
+
+        internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
 
         internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving : null;
 
@@ -180,7 +187,13 @@ public sealed class UiRecorder : UiOutput
     }
 
     /// <summary>Everything that was written so far.</summary>
-    public string Text => _text.ToString().ReplaceLineEndings("\n");
+    public string Text
+    {
+        get
+        {
+            lock (_text) return _text.ToString().Replace("\r\n", "\n");
+        }
+    }
 
     /// <inheritdoc/>
     public override bool IsInteractive => false;

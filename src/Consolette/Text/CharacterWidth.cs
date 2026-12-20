@@ -68,7 +68,7 @@ public static class CharacterWidth
         foreach (Rune rune in text[..length].EnumerateRunes())
         {
             sum += Width(rune);
-            picture |= rune.Value is 0xFE0F or 0x20E3 or (>= 0x1F1E6 and <= 0x1F1FF) or (>= 0x1F3FB and <= 0x1F3FF)
+            picture |= rune.Value is 0xFE0F or 0x20E3 or (>= 0x1F1E6 and <= 0x1F1FF) or (>= 0x1F3FB and <= 0x1F3FF) or (>= 0xE0020 and <= 0xE007F)
                 || (rune.Value == 0x200D && first.Value >= 0x2000);
         }
 
@@ -136,7 +136,7 @@ public static class CharacterWidth
 
         if (cp == 0) return 1;
         if (cp < 32 || (cp >= 0x7F && cp < 0xA0)) return 0; // control characters
-        if (IsZeroWidth(cp)) return 0;
+        if (IsZeroWidth(cp) || cp is 0x200C or 0x200D) return 0;
         if (IsWide(cp)) return 2;
         return 1;
     }
@@ -216,27 +216,19 @@ public static class CharacterWidth
     private static bool IsZeroWidth(int cp)
     {
         if (cp is 0x00AD or 0x200B or 0x200E or 0x200F) return true;
-        // ZWJ and ZWNJ are Cf (Format) but must stay visible to cluster logic.
+        // The joiners take no column either, but the cluster logic has to see them.
         if (cp is 0x200D or 0x200C) return false;
         if (cp is >= 0xFE00 and <= 0xFE0F) return true;      // variation selectors
         if (cp is >= 0xFE20 and <= 0xFE2F) return true;      // combining half marks
         if (cp is >= 0x1160 and <= 0x11FF) return true;      // Hangul vowels and final consonants join the first letter
-        if (cp is >= 0xE0100 and <= 0xE01EF) return true;    // variation selectors supplement
 
-        // Combining marks (Mn/Me) from the built-in Unicode tables — no ICU needed.
-        if (cp <= 0xFFFF)
-        {
-            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory((char)cp);
-            return category is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format;
-        }
-
-        return false;
+        // Combining marks (Mn/Me) and signs without a picture (Cf) from the built-in Unicode tables — no ICU needed.
+        return CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format;
     }
 
     private static bool IsExtender(int cp)
     {
         if (IsZeroWidth(cp)) return true;
-        if (cp is >= 0xE0020 and <= 0xE007F) return true;   // variation selectors supplement
         if (cp is >= 0x1F3FB and <= 0x1F3FF) return true;   // skin tone modifiers
         if (cp is >= 0x1F1E6 and <= 0x1F1FF) return true;   // regional indicators
         if (cp is 0x20E3 or 0x200D or 0x200C) return true;  // keycap, ZWJ, ZWNJ

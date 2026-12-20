@@ -54,18 +54,9 @@ public sealed class Recording : UiComponent
     /// <inheritdoc/>
     public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
     {
-        int columns = Math.Min(Math.Min(Width, width), buffer.Width - x), rows = Math.Min(Math.Min(Height, height), buffer.Height - y);
-        for (int row = 0; row < rows; row++)
-        {
-            for (int column = 0; column < columns; column++)
-            {
-                Cell cell = _picture.ReadCell(column, row);
-                // Half of a wide character at the edge is left out.
-                if (column == columns - 1 && column + 1 < Width && _picture.ReadCell(column + 1, row).IsContinuation) continue;
-                if (!cell.IsEmpty) buffer.Put(x + column, y + row, cell);
-            }
-        }
-
+        ArgumentNullException.ThrowIfNull(buffer);
+        int rows = Math.Min(Math.Min(Height, height), buffer.Height - y);
+        buffer.Copy(_picture, x, y, 0, rows, width);
         return Math.Max(0, rows);
     }
 }

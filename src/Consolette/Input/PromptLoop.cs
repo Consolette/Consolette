@@ -10,6 +10,7 @@ internal static class PromptLoop
     private const string Moving = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
     private static readonly Lock Gate = new();
+    private static readonly CancellationTokenSource Left = new(); // nobody cancels it: its token is the mark of our own exceptions
     private static Exception? _quiet;
     private static bool _hooked;
 
@@ -366,13 +367,16 @@ internal static class PromptLoop
         if (question.Stage != PromptStage.Done) throw new InvalidOperationException($"The answer to \"{question.Name}\" is not possible. {problem}".TrimEnd());
     }
 
+    /// <summary>True when the user left a question with Esc or Ctrl+C. Work that took too long throws the same kind of exception.</summary>
+    public static bool IsFromUser(OperationCanceledException error) => error.CancellationToken == Left.Token;
+
     /// <summary>
     /// The exception for Esc and Ctrl+C. A program can catch it. When it does not, it ends the way people expect from
     /// Ctrl+C, with exit code 130 and without a page of error text.
     /// </summary>
     public static OperationCanceledException Quietly(string question)
     {
-        var exception = new OperationCanceledException($"The question \"{question}\" was cancelled.");
+        var exception = new OperationCanceledException($"The question \"{question}\" was cancelled.", Left.Token);
         lock (Gate)
         {
             _quiet = exception;

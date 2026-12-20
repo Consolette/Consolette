@@ -70,7 +70,7 @@ public sealed class Guide
                 Finish();
                 return true;
             }
-            catch (OperationCanceledException) when (!IsClosed(below))
+            catch (OperationCanceledException error) when (PromptLoop.IsFromUser(error) && !IsClosed(below))
             {
                 Cancel();
                 return false;
@@ -92,7 +92,7 @@ public sealed class Guide
             {
                 work();
             }
-            catch (OperationCanceledException) when (!IsClosed(below))
+            catch (OperationCanceledException error) when (PromptLoop.IsFromUser(error) && !IsClosed(below))
             {
                 Cancel();
                 good = false;

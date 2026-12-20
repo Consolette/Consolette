@@ -163,7 +163,7 @@ public readonly struct UiColor : IEquatable<UiColor>
             ColorKind.None => None,
             ColorKind.Ansi16 => this,
             ColorKind.Ansi256 => this,
-            ColorKind.Rgb => new UiColor(ColorKind.Ansi256, (byte)(16 + Ansi256Cube(R, G, B))),
+            ColorKind.Rgb => new UiColor(ColorKind.Ansi256, (byte)NearestAnsi256(R, G, B)),
             _ => None,
         };
     }
@@ -294,7 +294,20 @@ public readonly struct UiColor : IEquatable<UiColor>
     /// <summary>The color "brown".</summary>
     public static UiColor Brown => NamedColors["brown"];
 
-    // 6x6x6 color cube, indices 16-232 of the xterm palette.
+    /// <summary>The closest color of the cube (16-231) or, when it is closer, of the 24 grays (232-255).</summary>
+    private static int NearestAnsi256(byte r, byte g, byte b)
+    {
+        int cube = 16 + Ansi256Cube(r, g, b), gray = 232 + Math.Min((Math.Max(r + g + b, 24) - 9) / 30, 23);
+        return Distance(gray) < Distance(cube) ? gray : cube;
+
+        int Distance(int index)
+        {
+            var (pr, pg, pb) = RgbOf(index);
+            return (r - pr) * (r - pr) + (g - pg) * (g - pg) + (b - pb) * (b - pb);
+        }
+    }
+
+    // 6x6x6 color cube, indices 16-231 of the xterm palette.
     private static int Ansi256Cube(byte r, byte g, byte b)
     {
         // xterm 6x6x6 cube levels are 0, 95, 135, 175, 215, 255.

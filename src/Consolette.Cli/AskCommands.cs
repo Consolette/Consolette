@@ -36,7 +36,7 @@ internal static class AskCommands
             {
                 string text = Source.Piped(File) ?? throw new UiAppException("There is nothing to choose from. Send lines through a pipe, or give words.", 2);
                 all = From == "lines"
-                    ? [.. text.ReplaceLineEndings("\n").Split('\n').Where(l => l.Trim().Length > 0).Select((line, i) => new Choice(i + 1, UI.Ansi(line).ToText(short.MaxValue).Trim(), "", line))]
+                    ? [.. Source.Lines(text).Split('\n').Where(l => l.Trim().Length > 0).Select((line, i) => new Choice(i + 1, UI.Ansi(line).ToText(short.MaxValue).Trim(), "", line))]
                     : Rows(Data.Parse(text, From));
             }
 
@@ -46,6 +46,7 @@ internal static class AskCommands
 
         private List<Choice> Rows(Data data)
         {
+            if (data.Rows.Count == 0) return []; // only the names of the columns, or nothing
             int take = Take is null ? 0 : data.Column(Take);
             Data shown = Columns is null ? data : data.Pick(Columns);
             int[] widths = [.. Enumerable.Range(0, shown.Headers.Count).Select(c => shown.Rows.Max(r => (r[c] ?? "").Length))];

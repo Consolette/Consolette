@@ -33,6 +33,7 @@ switch (args[0])
         Got(sent.Text("name") + "|" + sent.Get<string>("notes"));
         break;
     case "pick": Console.WriteLine(new FilePicker("File").StartIn(args[1]).Ask()); break;
+    case "default": Console.WriteLine(string.Join(";", new MultiFilePicker("Files").Default(["photos/cat.png", "b.txt"]).StartIn(args[1]).Ask())); break;
     case "many": Console.WriteLine(string.Join(";", new FilePicker("Files").StartIn(args[1]).Many().Ask())); break;
 }
 '''
@@ -244,6 +245,19 @@ def cases(app):
             t.keys(END, " ", "photos/", END, " ", ENTER)
             t.end()
             return t.problems((t.lines() == ["✓ Files  b.txt, cat.png", *wrapped(f"{folder}/b.txt;{folder}/photos/cat.png", 100)], "wrong files"),)
+        return with_folder(run)
+
+    def files_that_are_chosen_already():
+        def run(folder):
+            t = FileTool(app, "default", folder, need="Files", cols=100)
+            shown = t.lines()
+            t.keys(ENTER)
+            t.end()
+            piped = FileTool(app, "default", folder, stdin="\n", stdout=False, stderr=False, need=None)
+            piped.end()
+            both = f"{folder}/photos/cat.png;{folder}/b.txt"
+            return t.problems((any(r.startswith("❯ ■ cat.png") for r in shown) and any("2 chosen" in r for r in shown), f"the default is not chosen: {shown}"),
+                              (t.lines() == ["✓ Files  cat.png, b.txt", *wrapped(both, 100)], "wrong files"), (piped.out == both + "\n", f"wrong files in a pipe: {piped.out} {piped.error}"))
         return with_folder(run)
 
     def wrapped(line, width):

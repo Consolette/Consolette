@@ -8,12 +8,22 @@ internal sealed record PixelData(int Width, int Height, byte[] Rgba)
 {
     private const long MostPixels = 100_000_000; // 400 MB: a larger size is a broken file
 
-    /// <summary>Makes room for a picture, or says that the size cannot be right.</summary>
-    public static PixelData Create(long width, long height)
+    /// <summary>
+    /// The size of a picture, or a message that it cannot be right. The room for the pixels is made later, when the file has really enough
+    /// bytes for them: a small broken file must not take all the memory.
+    /// </summary>
+    public static (int Width, int Height) Size(long width, long height)
     {
         if (width < 1 || height < 1) throw new InvalidDataException($"The picture file is broken: its size is {width} × {height}.");
         if (width * height > MostPixels) throw new InvalidDataException($"The picture is too large: {width} × {height} pixels.");
-        return new PixelData((int)width, (int)height, new byte[width * height * 4]);
+        return ((int)width, (int)height);
+    }
+
+    /// <summary>Makes the room for the pixels.</summary>
+    public static PixelData Create(int width, int height)
+    {
+        Size(width, height);
+        return new PixelData(width, height, new byte[(long)width * height * 4]);
     }
 
     public void Set(int x, int y, byte r, byte g, byte b, byte a = 255)
@@ -47,6 +57,9 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
 {
     public static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+    /// <summary>Packed data gets at most about this many times larger: 258 bytes in 2 bits.</summary>
+    private const long MostPacking = 1032;
+
     private const int Gray = 0, Color = 2, Palette = 3, GrayAlpha = 4, ColorAlpha = 6;
 
     private readonly ReadOnlySpan<byte> _file = file;
@@ -55,8 +68,7 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
 
     public PixelData Read()
     {
-        PixelData? picture = null;
-        int bits = 0, kind = 0;
+        int width = 0, height = 0, bits = 0, kind = 0;
         bool interlaced = false, ended = false;
         byte[] palette = [], clear = [];
         using var data = new MemoryStream();
@@ -69,7 +81,7 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
             ReadOnlySpan<byte> name = _file.Slice(at + 4, 4), body = _file.Slice(at + 8, (int)length);
             if (Crc(_file.Slice(at + 4, (int)length + 4)) != BinaryPrimitives.ReadUInt32BigEndian(_file[(at + 8 + (int)length)..]))
                 throw Broken("a part of it is damaged");
-            if (picture is null && !name.SequenceEqual("IHDR"u8)) throw Broken("the header is missing");
+            if (width == 0 && !name.SequenceEqual("IHDR"u8)) throw Broken("the header is missing");
 
             if (name.SequenceEqual("IHDR"u8))
             {
@@ -83,7 +95,7 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
                     _ => false,
                 };
                 if (!known || body[10] != 0 || body[11] != 0 || body[12] > 1) throw Broken("the header has unknown values");
-                picture = PixelData.Create(BinaryPrimitives.ReadUInt32BigEndian(body), BinaryPrimitives.ReadUInt32BigEndian(body[4..]));
+                (width, height) = PixelData.Size(BinaryPrimitives.ReadUInt32BigEndian(body), BinaryPrimitives.ReadUInt32BigEndian(body[4..]));
             }
             else if (name.SequenceEqual("PLTE"u8)) palette = body.ToArray();
             else if (name.SequenceEqual("tRNS"u8)) clear = body.ToArray();
@@ -92,9 +104,11 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
             at += (int)length + 12;
         }
 
-        if (picture is null) throw Broken("the header is missing");
+        if (width == 0) throw Broken("the header is missing");
         if (data.Length == 0) throw Broken("the pixels are missing");
         if (kind == Palette && palette.Length < 3) throw Broken("the colors are missing");
+        if ((long)width * height * Samples(kind) * bits / 8 > (data.Length + 1) * MostPacking) throw Broken("some of the pixels are missing");
+        PixelData picture = PixelData.Create(width, height);
         data.Position = 0;
         try
         {
@@ -117,9 +131,12 @@ internal readonly ref struct PngFile(ReadOnlySpan<byte> file)
     private static readonly (int X, int Y, int StepX, int StepY)[] Passes =
         [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
 
+    /// <summary>The numbers for one pixel.</summary>
+    private static int Samples(int kind) => kind switch { Color => 3, GrayAlpha => 2, ColorAlpha => 4, _ => 1 };
+
     private static void Unpack(Stream pixels, PixelData picture, int bits, int kind, bool interlaced, byte[] palette, byte[] clear)
     {
-        int samples = kind switch { Color => 3, GrayAlpha => 2, ColorAlpha => 4, _ => 1 };
+        int samples = Samples(kind);
         int back = Math.Max(1, samples * bits / 8); // the bytes of one pixel: filters look that far to the left
         foreach ((int startX, int startY, int stepX, int stepY) in interlaced ? Passes : [(0, 0, 1, 1)])
         {
@@ -227,6 +244,7 @@ internal static class BmpFile
         int start = BinaryPrimitives.ReadInt32LittleEndian(file[10..]), header = BinaryPrimitives.ReadInt32LittleEndian(file[14..]);
         bool old = header == 12;
         if (!old && (header < 40 || file.Length < 14 + 40)) throw Broken("the header is too short");
+        if (header > file.Length - 14) throw Broken("it ends too early");
         long width = old ? BinaryPrimitives.ReadUInt16LittleEndian(file[18..]) : BinaryPrimitives.ReadInt32LittleEndian(file[18..]);
         long height = old ? BinaryPrimitives.ReadUInt16LittleEndian(file[20..]) : BinaryPrimitives.ReadInt32LittleEndian(file[22..]);
         int bits = BinaryPrimitives.ReadUInt16LittleEndian(file[(old ? 24 : 28)..]), packing = old ? 0 : BinaryPrimitives.ReadInt32LittleEndian(file[30..]);
@@ -234,7 +252,9 @@ internal static class BmpFile
         if (bits is not (1 or 4 or 8 or 16 or 24 or 32)) throw Broken($"{bits} bits for a pixel are unknown");
 
         bool topDown = height < 0; // normally the last row comes first
-        PixelData picture = PixelData.Create(width, Math.Abs(height));
+        (int columns, int rows) = PixelData.Size(width, Math.Abs(height));
+        long line = (columns * (long)bits + 31) / 32 * 4;
+        if (start < 0 || start + line * rows > file.Length) throw Broken("some of the pixels are missing");
 
         // Which bits of a pixel are red, green, blue and alpha.
         uint red = bits == 16 ? 0x7C00u : 0xFF0000, green = bits == 16 ? 0x3E0u : 0xFF00, blue = bits == 16 ? 0x1Fu : 0xFF, alpha = 0;
@@ -247,8 +267,7 @@ internal static class BmpFile
             if (header == 40) colors += packing == 6 ? 16 : 12;
         }
 
-        long line = (picture.Width * (long)bits + 31) / 32 * 4;
-        if (start < 0 || start + line * picture.Height > file.Length) throw Broken("some of the pixels are missing");
+        PixelData picture = PixelData.Create(columns, rows);
         int entry = old ? 3 : 4;
         for (int y = 0; y < picture.Height; y++)
         {

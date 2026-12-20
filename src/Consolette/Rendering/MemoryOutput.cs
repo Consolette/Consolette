@@ -61,14 +61,17 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 
     internal override void WriteRaw(ReadOnlySpan<byte> bytes)
     {
-        var text = new char[_utf8.GetCharCount(bytes, flush: false)];
-        lock (_gate) Read(new string(text, 0, _utf8.GetChars(bytes, text, flush: false)));
+        lock (_gate)
+        {
+            var text = new char[_utf8.GetCharCount(bytes, flush: false)];
+            Read(new string(text, 0, _utf8.GetChars(bytes, text, flush: false)));
+        }
     }
 
     internal override void WriteText(string text)
     {
         // A program that ends its lines with \n alone means a new line, as every terminal shows it.
-        WriteBytes(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));
+        WriteBytes(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n").Replace("\n", "\r\n")));
     }
 
     private void Read(string text)
@@ -79,13 +82,14 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
             char c = text[i];
             if (c == '\x1b')
             {
-                int length = Code(text.AsSpan(i));
-                if (length == 0)
+                int length = EscapeCodes.Length(text.AsSpan(i), out bool complete);
+                if (!complete)
                 {
                     _rest = text[i..];
                     return;
                 }
 
+                Code(text.AsSpan(i, length));
                 i += length;
                 continue;
             }
@@ -95,7 +99,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
             {
                 case '\r': _column = 0; break;
                 case '\n': NextRow(); break;
-                case '\b': _column = Math.Max(0, _column - 1); break;
+                case '\b': _column = Math.Max(0, Math.Min(_column, _width - 1) - 1); break;
                 case '\t': _column = Math.Min(_width - 1, (_column / 8 + 1) * 8); break;
                 case >= ' ' and not '\x7f':
                     int used = CharacterWidth.NextCluster(text.AsSpan(--i), out int columns);
@@ -135,41 +139,21 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
             NextRow();
         }
 
-        // One row as a buffer: it knows what happens when half of a wide character is written over.
-        Cell[] row = Row(_row);
-        var line = ScreenBuffer.Create(_width, 1);
-        row.CopyTo(line.Cells.AsSpan());
-        line.WriteText(_column, 0, character, _style);
-        line.Cells.AsSpan(0, _width).CopyTo(row);
+        Line(_row).WriteText(_column, 0, character, _style);
         _column += columns; // stays behind the last column until the next character comes
     }
 
-    /// <summary>Reads one code and returns its length, or 0 when its end is missing.</summary>
-    private int Code(ReadOnlySpan<char> text)
+    /// <summary>One row as a buffer: it knows what happens when half of a wide character is written over.</summary>
+    private ScreenBuffer Line(int row) => ScreenBuffer.Over(Row(row));
+
+    private void Code(ReadOnlySpan<char> code)
     {
-        if (text.Length < 2) return 0;
-        if (text[1] == ']')
-        {
-            int end = text.IndexOf('\a'), other = text.IndexOf("\x1b\\");
-            if (end < 0 && other < 0) return 0;
-            bool bell = end >= 0 && (other < 0 || end < other);
-            ReadOnlySpan<char> command = text[2..(bell ? end : other)];
-            if (command.StartsWith("8;") && command[2..].IndexOf(';') is >= 0 and var from)
-            {
-                string address = command[(from + 3)..].ToString();
-                _style = address.Length > 0 ? _style.Link(address) : _style.WithoutLink;
-            }
-
-            return bell ? end + 1 : other + 2;
-        }
-
-        if (text[1] != '[') return text[1] is '(' or ')' ? Math.Min(3, text.Length) : 2;
-        int stop = 2;
-        while (stop < text.Length && text[stop] is < '@' or > '~') stop++;
-        if (stop == text.Length) return 0;
-        Act(text[2..stop].ToString(), text[stop]);
-        return stop + 1;
+        if (code.StartsWith("\x1b[") && code[^1] != 'm') Act(code[2..^1].ToString(), code[^1]);
+        else _style = EscapeCodes.Apply(_style, code); // a color never moves the cursor
     }
+
+    /// <summary>Makes a part of a row empty: 0 from the cursor on, 1 up to the cursor, else all of it.</summary>
+    private void Erase(int part) => Line(_row).Erase(part == 0 ? _column : 0, 0, part == 0 ? _width - _column : part == 1 ? _column + 1 : _width);
 
     private void Act(string values, char what)
     {
@@ -194,18 +178,12 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
                 _row = Math.Min(bottom, _top + count - 1);
                 _column = Math.Clamp((numbers.Length > 1 ? numbers[1] : 1) - 1, 0, _width - 1);
                 break;
-            case 'K':
-                Row(_row).AsSpan(first == 0 ? _column : 0, first == 0 ? _width - _column : first == 1 ? _column + 1 : _width).Clear();
-                break;
+            case 'K': Erase(first); break;
             case 'J':
-                if (first == 0) Row(_row).AsSpan(_column).Clear();
+                if (first is 0 or 1) Erase(first);
+                for (int row = _top; first == 1 && row < _row; row++) Row(row).AsSpan().Clear();
                 int from = first == 0 ? _row + 1 : _top;
                 if (first is 0 or 2 && from < _rows.Count) _rows.RemoveRange(from, _rows.Count - from);
-                break;
-            case 'm':
-                string? link = _style.LinkAddress;
-                _style = TestTerminal.Sgr(values, _style.WithoutLink);
-                if (link is not null) _style = _style.Link(link);
                 break;
         }
     }

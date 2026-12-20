@@ -79,4 +79,38 @@ public class CharacterWidthTests
     {
         foreach (System.Text.Rune sign in signs.EnumerateRunes()) Assert.True(CharacterWidth.Width(sign) == width, $"{sign} U+{sign.Value:X4}");
     }
+
+    [Theory]
+    [InlineData("می\u200cخواهم", 7)] // the sign between two letters that do not join
+    [InlineData("\u200c", 0)]
+    [InlineData("\u200d", 0)]
+    [InlineData("🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", 2)] // the flag of England
+    [InlineData("👩‍💻", 2)]
+    [InlineData("𑀓\U00011038", 1)] // a mark behind the first plane
+    public void Signs_without_a_picture_take_no_column(string text, int width)
+    {
+        Assert.Equal(width, CharacterWidth.Width(text));
+        var buffer = Rendering.ScreenBuffer.Create();
+        buffer.WriteText(0, 0, text, default);
+        buffer.WriteText(width, 0, "|", default);
+        if (width > 0) Assert.Equal(text + "|", Rendering.ScreenText.Plain(buffer));
+    }
+
+    /// <summary>What is measured is what is drawn, whatever a character is made of.</summary>
+    [Theory]
+    [InlineData("स्त्री")]
+    [InlineData("क्षि")]
+    [InlineData("กำ")]
+    [InlineData("ᄀ가")]
+    [InlineData("각")]
+    [InlineData("e\u0301")]
+    [InlineData("🇭🇷")]
+    [InlineData("1️⃣")]
+    public void A_character_is_as_wide_as_the_place_it_takes(string text)
+    {
+        var buffer = Rendering.ScreenBuffer.Create();
+        buffer.WriteText(0, 0, text + "|", default);
+        Assert.Equal('|', buffer.ReadCell(CharacterWidth.Width(text), 0).Rune.Value);
+        Assert.Equal(CharacterWidth.Width(text) + 1, buffer.Width);
+    }
 }

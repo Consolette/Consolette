@@ -7,7 +7,11 @@ namespace Consolette;
 /// <param name="Text">What it does, for example "Open file".</param>
 /// <param name="Keys">The keys that run it without the list, for example "o" or "Ctrl+S". Empty: none.</param>
 /// <param name="Action">What to do.</param>
-public sealed record PaletteCommand(string Text, string Keys, Action Action);
+public sealed record PaletteCommand(string Text, string Keys, Action Action)
+{
+    /// <summary>The keys that run it without the list. A key that nobody can press throws <see cref="ArgumentException"/>.</summary>
+    public string Keys { get; init => field = KeyText.Checked(value, nameof(Keys)); } = KeyText.Checked(Keys, nameof(Keys));
+}
 
 /// <summary>
 /// All commands of a program in one list to search, like in an editor:
@@ -29,12 +33,15 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     /// <summary>Creates the list.</summary>
     public Palette(StyledLine? title = null, IInputReader? reader = null) : base(title ?? "Commands", reader) => Show(command => command.Text);
 
-    /// <summary>Adds a command. Its key works also while the list is closed, see <see cref="Run(ConsoleKeyInfo)"/>.</summary>
+    /// <summary>
+    /// Adds a command. Its key works also while the list is closed, see <see cref="Run(ConsoleKeyInfo)"/>: "o", "Ctrl+S", "Alt+Enter" or
+    /// "F5". Most terminals send Ctrl only together with letters.
+    /// </summary>
     public Palette Add(string text, string keys, Action action)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ArgumentNullException.ThrowIfNull(action);
-        return Items(new PaletteCommand(text, keys ?? string.Empty, action));
+        return Items(new PaletteCommand(text, KeyText.Checked(keys, nameof(keys)), action));
     }
 
     /// <summary>Adds a command without a key of its own.</summary>
@@ -56,7 +63,8 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     /// <summary>Sets the keys that open the list. Without this it is Ctrl+P. <c>.OpenWith("Ctrl+K", ":")</c></summary>
     public Palette OpenWith(params string[] keys)
     {
-        _keys = keys ?? throw new ArgumentNullException(nameof(keys));
+        ArgumentNullException.ThrowIfNull(keys);
+        _keys = [.. keys.Select(key => KeyText.Checked(key, nameof(keys)))];
         return this;
     }
 

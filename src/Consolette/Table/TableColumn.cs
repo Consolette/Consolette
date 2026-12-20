@@ -19,6 +19,14 @@ internal sealed class ColumnSpec
     public Tone Tone;
     public string? Format;
     public int? Decimals; // known before, when most rows are not here
+
+    /// <summary>The same column with another header.</summary>
+    public ColumnSpec With(StyledLine header)
+    {
+        var copy = (ColumnSpec)MemberwiseClone();
+        copy.Header = header;
+        return copy;
+    }
 }
 
 /// <summary>The settings of a column, by chaining: <c>c => c.Right().Width(10).Format("0.0")</c>.</summary>
@@ -240,13 +248,16 @@ public sealed class TableCell
     }
 
     /// <summary>True when the text would break a table in Markdown.</summary>
-    internal bool NeedsEscape => Block is null or StyledLine && (Block is StyledLine line ? line.PlainText : Text).AsSpan().IndexOfAny('|', '\n', '\r') >= 0;
+    internal bool NeedsEscape => BreaksMarkdown(Block switch { null => Text, StyledLine line => line.PlainText, _ => Block.ToText(WidestBlock) });
 
-    /// <summary>The same cell for a table in Markdown.</summary>
+    /// <summary>True for a text with "|" or a line break.</summary>
+    internal static bool BreaksMarkdown(string text) => text.AsSpan().IndexOfAny('|', '\n', '\r') >= 0;
+
+    /// <summary>The same cell for a table in Markdown. A component becomes a text, and a wide cell a normal one.</summary>
     internal TableCell Escaped() =>
-        new(Block is StyledLine line ? line.Change(Escape) : Escape(Text)) { Columns = Columns, Alignment = Alignment ?? (IsNumber ? TextAlignment.Right : null), Meaning = Meaning, Own = Own };
+        new(Block switch { null => Escape(Text), StyledLine line => line.Change(Escape), _ => Escape(Block.ToText(WidestBlock)) }) { Alignment = Alignment ?? (IsNumber ? TextAlignment.Right : null), Meaning = Meaning, Own = Own };
 
-    private static string Escape(string text) => text.Replace("|", "\\|").ReplaceLineEndings("<br>");
+    internal static string Escape(string text) => text.Replace("|", "\\|").ReplaceLineEndings("<br>");
 
     internal static TableCell From(object? content, string? format = null) => content as TableCell ?? new TableCell(content, format);
 

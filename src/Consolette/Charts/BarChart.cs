@@ -56,9 +56,9 @@ public sealed partial class BarChart : ValueChart<BarChart>
         double range = high - low;
         if (items.Count == 0) return [];
 
-        double total = _percent ? items.Sum(i => Math.Max(0, i.Value)) : 0;
+        double total = _percent ? items.Sum(i => ChartNumbers.Part(i.Value)) : 0;
         string[] numbers = [.. items.Select(i => !_style.ShowValues ? string.Empty
-            : total > 0 ? $"{Number(i.Value)} ({ValueFormat.Percent(i.Value, total, 0)})" : Number(i.Value))];
+            : total > 0 && double.IsFinite(i.Value) ? $"{Number(i.Value)} ({ValueFormat.Percent(i.Value, total, 0)})" : Number(i.Value))];
         int number = numbers.Max(CharacterWidth.Width);
         int label = Math.Min(items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
         if (width - label - 2 - number < 6) number = 0; // in a very narrow window the bar says more than the number
@@ -70,6 +70,9 @@ public sealed partial class BarChart : ValueChart<BarChart>
 
         UiStyle labelStyle = _style.LabelColor is { } l ? l : theme.TextStyle;
         UiStyle valueStyle = _style.ValueColor is { } v ? v : theme.MutedStyle;
+        double largest = 1e-12; // for the color of every bar
+        foreach (ChartItem item in items)
+            if (double.IsFinite(item.Value)) largest = Math.Max(largest, Math.Abs(item.Value));
         var rows = new List<Row>();
         for (int i = 0; i < items.Count; i++)
         {
@@ -82,7 +85,7 @@ public sealed partial class BarChart : ValueChart<BarChart>
             if (left > 0)
             {
                 int free = left - (value.Length > 0 && item.Value < 0 ? CharacterWidth.Width(value) + 1 : 0);
-                Row bar = item.Value < 0 ? Bar(items, item, i, size, Math.Max(1, free), theme, true) : [];
+                Row bar = item.Value < 0 ? Bar(item, i, size, largest, Math.Max(1, free), theme, true) : [];
                 string text = item.Value < 0 && value.Length > 0 ? value + " " : string.Empty;
                 row.Put(RowKit.Space(left - bar.Columns() - CharacterWidth.Width(text)), default).Put(text, valueStyle).Put(bar);
                 row.Put("│", theme.BorderStyle);
@@ -90,7 +93,7 @@ public sealed partial class BarChart : ValueChart<BarChart>
 
             if (item.Value >= 0 || left == 0)
             {
-                Row bar = Bar(items, item, i, Math.Max(0, item.Value) == 0 ? 0 : size, right, theme, false);
+                Row bar = Bar(item, i, Math.Max(0, item.Value) == 0 ? 0 : size, largest, right, theme, false);
                 if (_style.Inside && value.Length > 0 && bar.Columns() >= CharacterWidth.Width(value) + 2) row.Put(Inside(bar, value));
                 else row.Put(bar).Put(value.Length > 0 ? " " + value : string.Empty, valueStyle);
             }
@@ -106,9 +109,9 @@ public sealed partial class BarChart : ValueChart<BarChart>
     private List<Row> Label(string text, int width, UiStyle style) =>
         Wraps ? RowKit.Wrap(text, style, width) : [RowKit.Of(RowKit.Shorten(text, width), style)];
 
-    private Row Bar(List<ChartItem> items, ChartItem item, int index, double size, int room, UiTheme theme, bool toTheLeft)
+    private Row Bar(ChartItem item, int index, double size, double largest, int room, UiTheme theme, bool toTheLeft)
     {
-        double share = Limit is > 0 || size == 0 ? size : Math.Abs(item.Value) / Math.Max(1e-12, items.Max(i => Math.Abs(i.Value)));
+        double share = Limit is > 0 || size == 0 ? size : Math.Abs(item.Value) / largest;
         string full = _glyph?.ToString() ?? _style.Bar;
         string text = Fill(size * room, full, toTheLeft ? string.Empty : _style.Ends, toTheLeft ? string.Empty : _style.Tip, size > 0);
         Row bar;

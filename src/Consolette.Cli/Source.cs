@@ -28,11 +28,17 @@ internal sealed record Source(string? File, string From, string? Columns, string
         return reader.ReadToEnd();
     }
 
+    /// <summary>
+    /// The text with "\n" at the end of every line but the last. Other signs that can end a line stay as they are, because
+    /// inside of a value they are only signs.
+    /// </summary>
+    public static string Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').TrimEnd('\n');
+
     /// <summary>The words, or without words what comes through the pipe. "\\n" in a word is a new line.</summary>
     public static string TextOf(string[] words, string? file, string what = "a text")
     {
         if (words.Length > 0 && words is not ["-"]) return string.Join(' ', words).Replace("\\n", "\n", StringComparison.Ordinal);
-        return (Piped(file) ?? throw new UiAppException($"Nothing to show. Give {what}, or send it through a pipe.", 2)).ReplaceLineEndings("\n").TrimEnd('\n');
+        return Lines(Piped(file) ?? throw new UiAppException($"Nothing to show. Give {what}, or send it through a pipe.", 2));
     }
 
     /// <summary>The rows and columns, sorted, picked and limited.</summary>

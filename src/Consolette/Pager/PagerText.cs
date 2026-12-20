@@ -1,7 +1,15 @@
 namespace Consolette;
 
-/// <summary>One place that was found. It has two parts when a line break is in the middle of it.</summary>
-internal readonly record struct PagerMatch(int Row, int Start, int Length, int NextRow, int NextLength);
+/// <summary>One place that was found: from a letter of a row up to a letter of the same row or, after a line break, of a later one.</summary>
+/// <param name="Row">The first row.</param>
+/// <param name="Start">The first letter in the first row.</param>
+/// <param name="LastRow">The last row.</param>
+/// <param name="End">The place behind the last letter in the last row.</param>
+internal readonly record struct PagerMatch(int Row, int Start, int LastRow, int End)
+{
+    /// <summary>True when this letter belongs to the match.</summary>
+    public bool Has(int row, int letter) => (row > Row || (row == Row && letter >= Start)) && (row < LastRow || (row == LastRow && letter < End));
+}
 
 /// <summary>The content of a pager as rows for one width, with the number of the line that every row belongs to.</summary>
 internal sealed class PagerText
@@ -10,13 +18,18 @@ internal sealed class PagerText
     private const int Widest = 1000;
 
     private readonly string[] _folded;
+    private readonly List<Row> _source; // the lines before they were broken into rows
 
-    private PagerText(List<Row> rows, int[]? lines, List<Row>? head = null)
+    private PagerText(List<Row> rows, List<Row>? head = null) : this(rows, rows, null, head)
     {
-        (Rows, Lines, Head) = (rows, lines, head ?? []);
+    }
+
+    private PagerText(List<Row> source, List<Row> rows, int[]? lines, List<Row>? head = null)
+    {
+        (_source, Rows, Lines, Head) = (source, rows, lines, head ?? []);
         Columns = Math.Max(RowKit.Widest(rows), RowKit.Widest(Head));
         LineCount = lines is null ? rows.Count : lines.Length == 0 ? 0 : lines[^1];
-        _folded = new string[rows.Count];
+        _folded = new string[source.Count];
     }
 
     public List<Row> Rows { get; }
@@ -39,6 +52,7 @@ internal sealed class PagerText
     public int RowOf(int line)
     {
         int row = Lines is null ? line - 1 : Array.BinarySearch(Lines, line);
+        if (Lines is not null && row < 0) row = ~row; // the place where the line would be, so behind the end it is the end
         while (Lines is not null && row > 0 && Lines[row - 1] == line) row--;
         return Math.Clamp(row, 0, Math.Max(0, Rows.Count - 1));
     }
@@ -50,11 +64,11 @@ internal sealed class PagerText
             width = wraps ? width : Math.Max(width, Widest);
             List<Row> made = content.RowsFor(width);
             int head = Math.Min(content.HeadRows(width), made.Count);
-            return new PagerText(made.GetRange(head, made.Count - head), null, made.GetRange(0, head));
+            return new PagerText(made.GetRange(head, made.Count - head), made.GetRange(0, head));
         }
 
         List<Row> all = Split(text);
-        if (!wraps) return new PagerText(all, null);
+        if (!wraps) return new PagerText(all);
         var rows = new List<Row>(all.Count);
         var lines = new List<int>(all.Count);
         for (int i = 0; i < all.Count; i++)
@@ -64,7 +78,7 @@ internal sealed class PagerText
             while (lines.Count < rows.Count) lines.Add(i + 1);
         }
 
-        return new PagerText(rows, [.. lines]);
+        return new PagerText(all, rows, [.. lines]);
     }
 
     /// <summary>The text with its styles, or null for a component that is more than a text.</summary>
@@ -132,32 +146,45 @@ internal sealed class PagerText
     // ------------------------------------------------------------------ searching
 
     /// <summary>
-    /// Every place where the text stands. Upper case and accents do not matter. A text that goes over the end of a row is found
-    /// too, because the reader does not see that there is only a line break.
+    /// Every place where the text stands. Upper case and accents do not matter. The search goes through the lines and not through the
+    /// rows, so a text that goes over the end of a row is found too: the reader does not see that there is only a line break.
     /// </summary>
     public List<PagerMatch> Find(string text)
     {
         var found = new List<PagerMatch>();
         string word = Fuzzy.Fold(text);
         if (word.Trim().Length == 0) return found;
-        for (int row = 0; row < Rows.Count; row++)
+        for (int first = 0, next; first < Rows.Count; first = next)
         {
-            string here = Folded(row);
-            for (int at = here.IndexOf(word, StringComparison.Ordinal); at >= 0; at = here.IndexOf(word, at + word.Length, StringComparison.Ordinal))
-                found.Add(new PagerMatch(row, at, word.Length, -1, 0));
-
-            if (row + 1 >= Rows.Count || StartsLine(row + 1)) continue;
-            string next = Folded(row + 1);
-            for (int space = word.IndexOf(' '); space >= 0; space = word.IndexOf(' ', space + 1))
+            for (next = first + 1; next < Rows.Count && !StartsLine(next);) next++;
+            string line = Folded(LineOf(first) - 1);
+            (int Row, int Start) at = (first, 0); // where the row begins in the line
+            for (int start = line.IndexOf(word, StringComparison.Ordinal); start >= 0; start = line.IndexOf(word, start + word.Length, StringComparison.Ordinal))
             {
-                if (space > 0 && space + 1 < word.Length && here.EndsWith(word[..space], StringComparison.Ordinal) && next.StartsWith(word[(space + 1)..], StringComparison.Ordinal))
-                    found.Add(new PagerMatch(row, here.Length - space, space, row + 1, word.Length - space - 1));
+                at = RowAt(start, at, next, line);
+                var end = RowAt(start + word.Length - 1, at, next, line);
+                found.Add(new PagerMatch(at.Row, start - at.Start, end.Row, start + word.Length - end.Start));
             }
         }
 
         return found;
     }
 
-    private string Folded(int row) =>
-        _folded[row] ??= Fuzzy.Fold((Rows[row] is [var only] ? only.Text : string.Concat(Rows[row].Select(part => part.Text))).TrimEnd());
+    /// <summary>The row with this letter of the line. It is this row or one below it. The spaces at a line break are in no row.</summary>
+    private (int Row, int Start) RowAt(int letter, (int Row, int Start) at, int next, string line)
+    {
+        while (at.Row + 1 < next)
+        {
+            int end = at.Start;
+            foreach (TextSegment part in Rows[at.Row]) end += part.Text.Length;
+            while (end < line.Length && line[end] == ' ') end++;
+            if (letter < end) break;
+            at = (at.Row + 1, end);
+        }
+
+        return at;
+    }
+
+    private string Folded(int line) =>
+        _folded[line] ??= Fuzzy.Fold((_source[line] is [var only] ? only.Text : string.Concat(_source[line].Select(part => part.Text))).TrimEnd());
 }

@@ -73,7 +73,7 @@ public sealed partial class QrCode : UiBlock<QrCode>
 {
     private readonly string _text;
     private QrMatrix? _matrix;
-    private QrLevel _level = QrLevel.Medium;
+    private QrLevel? _level;
     private QrStyle _style = QrStyles.HalfBlocks;
     private StyledLine? _caption;
     private int _quiet = 4;
@@ -81,7 +81,10 @@ public sealed partial class QrCode : UiBlock<QrCode>
     /// <summary>A code for an address or another text of up to 2953 bytes.</summary>
     public QrCode(string text) => _text = text ?? throw new ArgumentNullException(nameof(text));
 
-    /// <summary>How much of the code can be dirty or covered. If a better level needs no more room, it is used.</summary>
+    /// <summary>
+    /// How much of the code can be dirty or covered. If a better level needs no more room, it is used. Without this it is
+    /// <see cref="QrLevel.Medium"/>, and <see cref="QrLevel.Low"/> for a text that is too long for it.
+    /// </summary>
     public QrCode Level(QrLevel level)
     {
         (_level, _matrix) = (level, null);

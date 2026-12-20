@@ -106,4 +106,19 @@ public sealed class ThemeTests
             Assert.Equal(UiThemes.Ember.Accent, terminal.GetStyle(0, 0).Foreground);
         }
     }
+
+    [Fact]
+    public void Every_text_of_a_theme_has_enough_contrast()
+    {
+        var weak = new List<string>();
+        foreach (UiTheme theme in UiThemes.All)
+        {
+            if (theme.Text.Kind != ColorKind.Rgb) continue; // the terminal has its own basic colors
+            UiColor page = ScreenText.PageColor(theme);
+            foreach ((string name, UiColor color) in new[] { ("text", theme.Text), ("muted", theme.Muted), ("accent", theme.Accent), ("secondary", theme.Secondary), ("success", theme.Success), ("warning", theme.Warning), ("error", theme.Error), ("info", theme.Info) })
+                if (UiTheme.Contrast(color, page) < 4.5) weak.Add($"{theme.Name} {name} {UiTheme.Contrast(color, page):0.00}");
+        }
+
+        Assert.True(weak.Count == 0, string.Join("\n", weak));
+    }
 }

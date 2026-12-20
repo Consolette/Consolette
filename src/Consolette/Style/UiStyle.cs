@@ -64,7 +64,10 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Returns a copy with text and background color swapped.</summary>
     public UiStyle Reverse() => SetFlag(StyleFlags.Reverse, true);
 
-    /// <summary>Returns a copy that opens this address or this file on a click, in terminals that support links.</summary>
+    /// <summary>
+    /// Returns a copy that opens this address or this file on a click, in terminals that support links. A program can have
+    /// 65,535 different addresses; a text with a later one has no link.
+    /// </summary>
     public UiStyle Link(string? address) => new(_foreground, _background, _flags, StyleLinks.IdOf(address));
 
     /// <summary>The address that a click opens, or null.</summary>
@@ -182,7 +185,8 @@ internal static class StyleLinks
 {
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, ushort> Ids = [];
-    private static string[] _addresses = [string.Empty];
+    private static volatile string[] _addresses = new string[64]; // others read it without the lock
+    private static int _count = 1; // 0 is no link
 
     public static ushort IdOf(string? address)
     {
@@ -191,10 +195,17 @@ internal static class StyleLinks
         {
             if (Ids.TryGetValue(address, out ushort id)) return id;
             if (LinkAddress.Of(address) is not { } clean) return 0;
+            if (_count > ushort.MaxValue) return Ids.GetValueOrDefault(clean); // the text stays, without a new link
             if (clean != address) return Ids[address] = IdOf(clean);
-            if (_addresses.Length > ushort.MaxValue) return 0; // 65,535 different links: the text stays, without a link
-            id = (ushort)_addresses.Length;
-            _addresses = [.. _addresses, address];
+            if (_count == _addresses.Length)
+            {
+                string[] more = new string[_count * 2];
+                _addresses.CopyTo(more, 0);
+                _addresses = more;
+            }
+
+            id = (ushort)_count++;
+            _addresses[id] = address;
             Ids[address] = id;
             return id;
         }

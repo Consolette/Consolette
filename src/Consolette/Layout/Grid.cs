@@ -28,7 +28,8 @@ public sealed class Grid : UiBlock<Grid>
     public Grid Cells(int perRow, params IEnumerable<UiComponent> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
-        foreach (UiComponent[] row in cells.Chunk(Math.Max(1, perRow)))
+        perRow = Math.Max(1, perRow); // a number that is counted from a narrow window can be 0
+        foreach (UiComponent[] row in cells.Chunk(perRow))
         {
             // The last row can be short. Its last cell must not grow over the empty places.
             Row(row.Length == perRow || _rows.Count == 0 ? row : [.. row, .. Enumerable.Repeat<UiComponent>("", perRow - row.Length)]);

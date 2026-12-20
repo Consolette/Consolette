@@ -352,4 +352,15 @@ public sealed class QrCodeTests
             return text.ToString();
         }
     }
+
+    [Fact]
+    public void A_very_long_text_gets_the_level_with_the_most_room()
+    {
+        // As much as the description says, without a setting.
+        Assert.Equal(185, new QrCode(new string('x', 2953)).Measure(400).Width);
+        Assert.Equal(new QrCode(new string('x', 2400)).Level(QrLevel.Low).ToText(400), new QrCode(new string('x', 2400)).ToText(400));
+        Assert.Contains("2953", Assert.Throws<ArgumentException>(() => new QrCode(new string('x', 2954)).ToText(400)).Message);
+        // A level that the program chose is never made worse.
+        Assert.Contains("QrLevel.Low", Assert.Throws<ArgumentException>(() => new QrCode(new string('x', 2400)).Level(QrLevel.Medium).ToText(400)).Message);
+    }
 }

@@ -94,37 +94,39 @@ public sealed class Gauge : ValueChart<Gauge>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        if (Items.Count == 0) return RowKit.NoData(theme);
+        List<ChartItem> items = Shown();
+        if (items.Count == 0) return RowKit.NoData(theme);
         GaugeStyle look = _style;
         // Braille has no ASCII form, so a theme without line characters shows a bar.
         if (theme.Glyphs == ThemeGlyphs.Ascii && look.Shape is GaugeShape.Bar or GaugeShape.Arc or GaugeShape.Needle) look = GaugeStyles.Ascii;
         switch (look.Shape)
         {
             case GaugeShape.Meter when width >= 16:
-                return Meters(width, theme);
+                return Meters(items, width, theme);
             case GaugeShape.Arc or GaugeShape.Needle:
                 int rows = _height > 0 ? _height : 6;
                 rows = Math.Min(rows, width / 4);
-                if (rows >= 3) return Beside(width, rows * 4, item => Round(item, rows, look.Shape == GaugeShape.Needle, theme));
+                if (rows >= 3) return Beside(items, width, rows * 4, item => Round(item, rows, look.Shape == GaugeShape.Needle, theme));
                 break;
             case GaugeShape.Thermometer:
                 string[] ends = ChartAxis.Texts([_low, High], null, string.Empty);
-                int size = Math.Max(Items.Max(i => Math.Max(CharacterWidth.Width(i.Label), CharacterWidth.Width(Text(i)))), 6 + ends.Max(e => e.Length));
-                if (size <= width || width >= 5) return Beside(width, Math.Min(size, width), item => Standing(item, _height > 0 ? _height : 6, Math.Min(size, width), theme));
+                int size = Math.Max(items.Max(i => Math.Max(CharacterWidth.Width(i.Label), CharacterWidth.Width(Text(i)))), 6 + ends.Max(e => e.Length));
+                bool named = items.Exists(i => i.Label.Length > 0);
+                if (size <= width || width >= 5) return Beside(items, width, Math.Min(size, width), item => Standing(item, _height > 0 ? _height : 6, Math.Min(size, width), named, theme));
                 break;
         }
 
-        return Bars(width, look.Shape == GaugeShape.Bar ? look : GaugeStyles.Segments, theme);
+        return Bars(items, width, look.Shape == GaugeShape.Bar ? look : GaugeStyles.Segments, theme);
     }
 
     // ------------------------------------------------------------------ in one row
 
-    private List<Row> Bars(int width, GaugeStyle look, UiTheme theme)
+    private List<Row> Bars(List<ChartItem> items, int width, GaugeStyle look, UiTheme theme)
     {
-        string[] numbers = [.. Items.Select(Text)];
+        string[] numbers = [.. items.Select(Text)];
         // Room for the largest number, so nothing moves when the value changes.
         int number = look.Inside ? 0 : numbers.Append(Number(High)).Append(Number(_low)).Max(CharacterWidth.Width) + 1;
-        int label = Items.Max(i => CharacterWidth.Width(i.Label));
+        int label = items.Max(i => CharacterWidth.Width(i.Label));
         if (label > 0) label = Math.Min(label, Math.Max(1, width / 3)) + 1;
         int edges = look.Open.Length + look.Close.Length;
         if (width - label - number - edges < 5) number = 0; // in a very narrow window the bar says more than the number
@@ -132,9 +134,9 @@ public sealed class Gauge : ValueChart<Gauge>
         if (room < 1) (label, room) = (0, Math.Max(1, Math.Min(look.Longest, width - edges)));
 
         var rows = new List<Row>();
-        for (int i = 0; i < Items.Count; i++)
+        for (int i = 0; i < items.Count; i++)
         {
-            ChartItem item = Items[i];
+            ChartItem item = items[i];
             Row row = label > 0 ? RowKit.Of(RowKit.Shorten(item.Label, label - 1), theme.TextStyle).Pad(label) : [];
             row.Put(look.Open, theme.BorderStyle);
             Bar(row, item, numbers[i], room, look, theme);
@@ -186,16 +188,16 @@ public sealed class Gauge : ValueChart<Gauge>
 
     // ------------------------------------------------------------------ with a scale
 
-    private List<Row> Meters(int width, UiTheme theme)
+    private List<Row> Meters(List<ChartItem> items, int width, UiTheme theme)
     {
         var rows = new List<Row>();
         (string on, string off) = theme.Glyphs == ThemeGlyphs.Ascii ? ("#", "-") : ("▆", "▁");
         int size = Math.Min(width, 61);
         double low = _low, high = High;
         var marks = ChartLabels.Fit(ChartPositions.Number, low, high, [], size, 0);
-        for (int i = 0; i < Items.Count; i++)
+        for (int i = 0; i < items.Count; i++)
         {
-            ChartItem item = Items[i];
+            ChartItem item = items[i];
             double part = Part(item.Value);
             string text = Text(item);
             if (i > 0) rows.Add([]);
@@ -297,7 +299,7 @@ public sealed class Gauge : ValueChart<Gauge>
 
     // ------------------------------------------------------------------ standing
 
-    private List<Row> Standing(ChartItem item, int rows, int width, UiTheme theme)
+    private List<Row> Standing(ChartItem item, int rows, int width, bool named, UiTheme theme)
     {
         double part = Part(item.Value);
         UiStyle glass = theme.BorderStyle;
@@ -322,25 +324,26 @@ public sealed class Gauge : ValueChart<Gauge>
         picture.Add(RowKit.Of("│", glass).Put("███", color).Put("│", glass));
         picture.Add(RowKit.Of("╰───╯", glass));
         picture.Add(RowKit.Of(RowKit.Shorten(Text(item), width), UiStyle.Plain.Color(color).Bold()));
-        if (Items.Any(i => i.Label.Length > 0)) picture.Add(RowKit.Of(RowKit.Shorten(item.Label, width), theme.TextStyle));
+        if (named) picture.Add(RowKit.Of(RowKit.Shorten(item.Label, width), theme.TextStyle));
         return picture;
     }
 
-    /// <summary>Puts pictures of the same size beside each other, as many as fit, and the rest below.</summary>
-    private List<Row> Beside(int width, int size, Func<ChartItem, List<Row>> draw)
+    /// <summary>Puts pictures of the same width beside each other, as many as fit, and the rest below.</summary>
+    private static List<Row> Beside(List<ChartItem> items, int width, int size, Func<ChartItem, List<Row>> draw)
     {
         int columns = Math.Max(1, (width + Gap) / (size + Gap));
         var rows = new List<Row>();
-        for (int i = 0; i < Items.Count; i += columns)
+        for (int i = 0; i < items.Count; i += columns)
         {
             if (i > 0) rows.Add([]);
-            List<Row>[] line = [.. Items.Skip(i).Take(columns).Select(draw)];
-            for (int y = 0; y < line[0].Count; y++)
+            List<Row>[] line = [.. items.Skip(i).Take(columns).Select(draw)];
+            int height = line.Max(picture => picture.Count); // a picture without a name has one row less
+            for (int y = 0; y < height; y++)
             {
                 var row = new Row();
                 for (int k = 0; k < line.Length; k++)
                 {
-                    row.Pad(k * (size + Gap)).Put(line[k][y]);
+                    if (y < line[k].Count) row.Pad(k * (size + Gap)).Put(line[k][y]);
                 }
 
                 rows.Add(row);

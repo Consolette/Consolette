@@ -37,6 +37,7 @@ public sealed partial class Table : UiComponent
     private TableStyle _style = TableStyles.Airy;
     private int _maxWidth = int.MaxValue, _maxRows = int.MaxValue;
     private bool _expand, _header = true, _numbered, _keepColumns;
+    private int _hidden; // rows that a list has, but not this table
     private int[]? _natural; // the widest cell of every column; null after a change
     private int _naturalLimit, _changes;
     private readonly Lock _gate = new(); // a table can be changed by several threads while it is shown; an entry itself never changes
@@ -160,7 +161,11 @@ public sealed partial class Table : UiComponent
     public Table Remove(int row) => Change(() => _rows.RemoveAt(Place(row)));
 
     /// <summary>Removes all rows. The columns stay.</summary>
-    public Table Clear() => Change(_rows.Clear);
+    public Table Clear() => Change(() =>
+    {
+        _rows.Clear();
+        _hidden = 0;
+    });
 
     /// <summary>Adds a last row for sums.</summary>
     public Table Footer(params object?[] cells)
@@ -254,6 +259,9 @@ public sealed partial class Table : UiComponent
         return Changed();
     }
 
+    /// <summary>Tells how many rows were left out before.</summary>
+    internal void Hide(int rows) => _hidden = rows;
+
     /// <summary>Stays a table in the narrowest window. Without it a very narrow table turns into a list.</summary>
     public Table KeepColumns(bool keep = true)
     {
@@ -297,9 +305,15 @@ public sealed partial class Table : UiComponent
         });
     }
 
-    internal override ScreenBuffer Draw(int width)
+    // A whole picture for a file, a pipe or a text. There a table in Markdown is as wide as it needs to be: a row of it
+    // must stay one line, or it is no table in the document.
+    internal override ScreenBuffer Draw(int width) => Paint(new Plan(this, Math.Max(1, width), IsMarkdown && (PlainText.IsActive || !UI.Output.IsInteractive)));
+
+    // Inside of another component it never leaves its place.
+    internal override List<Row> RowsFor(int width) => RowKit.FromBuffer(Paint(Arrange(Math.Max(1, width))));
+
+    private static ScreenBuffer Paint(Plan plan)
     {
-        Plan plan = Arrange(Math.Max(1, width));
         var buffer = ScreenBuffer.Create(Math.Max(1, plan.Width), plan.Height);
         plan.Paint(buffer, 0, 0);
         return buffer;
@@ -325,16 +339,16 @@ public sealed partial class Table : UiComponent
         List<Entry> rows;
         TableCell[]? footer;
         int[]? natural;
-        int hidden = 0, changes;
+        int hidden, changes;
         lock (_gate)
         {
-            (columns, rows, footer, changes) = ([.. AllColumns()], [.. _rows], _footer, _changes);
+            (columns, rows, footer, hidden, changes) = ([.. AllColumns()], [.. _rows], _footer, _hidden, _changes);
             natural = _numbered || _naturalLimit != widest ? null : _natural;
         }
 
         if (_maxRows < int.MaxValue && rows.Count(row => row.Kind == RowKind.Data) is var all && all > _maxRows)
         {
-            hidden = all - _maxRows;
+            hidden += all - _maxRows;
             int left = _maxRows;
             rows = [.. rows.TakeWhile(row => row.Kind != RowKind.Data ? left > 0 : left-- > 0)];
         }
@@ -348,8 +362,10 @@ public sealed partial class Table : UiComponent
             if (footer is not null) footer = [new TableCell(string.Empty), .. footer];
         }
 
-        if (_style.Markdown && !UI.Plain)
+        if (IsMarkdown)
         {
+            if (HasHeader && columns.Exists(column => TableCell.BreaksMarkdown(column.Header.PlainText)))
+                columns = columns.ConvertAll(column => column.With(column.Header.Change(TableCell.Escape)));
             rows = [.. rows.Select(Escaped)];
             if (footer is not null) footer = Escaped(new Entry { Cells = footer }).Cells;
         }

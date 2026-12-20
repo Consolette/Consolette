@@ -53,4 +53,33 @@ public class UiColorTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => UiColor.Ansi16(16));
     }
+
+    [Theory]
+    [InlineData("#303030", 236)]
+    [InlineData("#1a1f33", 235)] // was a strong navy
+    [InlineData("#2b3252", 237)]
+    [InlineData("#32302f", 236)]
+    [InlineData("#5f5f5f", 59)] // the same gray is in both parts of the palette
+    [InlineData("#000000", 16)]
+    [InlineData("#ffffff", 231)]
+    [InlineData("#ff8700", 208)]
+    public void Rgb_becomes_the_closest_of_256_colors(string color, int index) =>
+        Assert.Equal(UiColor.Ansi256((byte)index), UiColor.FromHex(color).Adapt(ColorMode.Ansi256));
+
+    [Fact]
+    public void No_color_of_the_palette_is_closer()
+    {
+        static int Distance(UiColor one, UiColor other)
+        {
+            var ((r, g, b), (r2, g2, b2)) = (one.ToRgb(), other.ToRgb());
+            return (r - r2) * (r - r2) + (g - g2) * (g - g2) + (b - b2) * (b - b2);
+        }
+
+        UiColor[] palette = [.. Enumerable.Range(16, 240).Select(i => UiColor.Ansi256((byte)i))];
+        for (int i = 0; i < 4096; i++)
+        {
+            UiColor color = UiColor.Rgb((byte)((i >> 8) * 17), (byte)((i >> 4 & 15) * 17), (byte)((i & 15) * 17));
+            Assert.Equal(palette.Min(p => Distance(p, color)), Distance(color.Adapt(ColorMode.Ansi256), color));
+        }
+    }
 }

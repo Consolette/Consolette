@@ -1,6 +1,6 @@
 namespace Consolette;
 
-/// <summary>Keys as people write them: "o", "?", "Ctrl+P", "Alt+Enter", "F5", "Shift+Tab", "Del".</summary>
+/// <summary>Keys as people write them: "o", "?", "Ctrl+P", "Alt+Enter", "Alt+.", "F5", "Shift+Tab", "Del".</summary>
 internal static class KeyText
 {
     /// <summary>True when the user pressed this key.</summary>
@@ -10,14 +10,30 @@ internal static class KeyText
         const ConsoleModifiers Both = ConsoleModifiers.Control | ConsoleModifiers.Alt;
         // One character is what is typed. Shift belongs to it: "?" and "G" work on every keyboard.
         if (name.Length == 1) return key.KeyChar == name[0] && (key.Modifiers & Both) is 0 or Both;
-        return Read(name) is var (wanted, modifiers) && key.Key == wanted && key.Modifiers == modifiers;
+        if (!TryRead(name, out ConsoleModifiers modifiers, out string rest)) return false;
+        if (Key(rest) is { } wanted) return key.Key == wanted && key.Modifiers == modifiers;
+
+        // A sign such as "+" or "ö" can need Shift on one keyboard and not on another one.
+        if ((key.Modifiers | ConsoleModifiers.Shift) != (modifiers | ConsoleModifiers.Shift)) return false;
+        return char.ToUpperInvariant(key.KeyChar) == char.ToUpperInvariant(rest[0]) || (key.KeyChar == '\0' && SignKey(rest[0]) == key.Key);
     }
 
-    /// <summary>The key with this name, or null when there is none.</summary>
-    public static (ConsoleKey Key, ConsoleModifiers Modifiers)? Read(string name)
+    /// <summary>Returns the name, or throws when nobody can press such a key. Then the mistake is seen at once, and not in a list of keys that do nothing.</summary>
+    public static string Checked(string? name, string parameter)
     {
-        ConsoleModifiers modifiers = 0;
-        string rest = name;
+        if (string.IsNullOrEmpty(name)) return string.Empty;
+        return name.Length == 1 || TryRead(name, out _, out _) ? name
+            : throw new ArgumentException($"The key \"{name}\" is not known. Keys are written like o, Ctrl+S, Alt+Enter, Shift+Tab, F5 or Del.", parameter);
+    }
+
+    /// <summary>The key with this name, or null when there is none, or when it is a sign that has another place on every keyboard.</summary>
+    public static (ConsoleKey Key, ConsoleModifiers Modifiers)? Read(string name) =>
+        TryRead(name, out ConsoleModifiers modifiers, out string rest) && Key(rest) is { } key ? (key, modifiers) : null;
+
+    /// <summary>Takes "Ctrl+Alt+Del" apart. The rest is the name of a key or one character.</summary>
+    private static bool TryRead(string name, out ConsoleModifiers modifiers, out string rest)
+    {
+        (modifiers, rest) = (0, name);
         while (rest.IndexOf('+') is > 0 and var plus && plus < rest.Length - 1)
         {
             ConsoleModifiers? modifier = rest[..plus].Trim().ToLowerInvariant() switch
@@ -27,13 +43,23 @@ internal static class KeyText
                 "shift" => ConsoleModifiers.Shift,
                 _ => null,
             };
-            if (modifier is not { } one) return null;
+            if (modifier is not { } one) return false;
             modifiers |= one;
             rest = rest[(plus + 1)..].Trim();
         }
 
-        return Key(rest) is { } key ? (key, modifiers) : null;
+        return rest.Length == 1 || Key(rest) is not null;
     }
+
+    /// <summary>The keys that have these signs on every keyboard. Windows gives no character when Ctrl is held.</summary>
+    private static ConsoleKey? SignKey(char sign) => sign switch
+    {
+        '+' => ConsoleKey.OemPlus,
+        '-' => ConsoleKey.OemMinus,
+        ',' => ConsoleKey.OemComma,
+        '.' => ConsoleKey.OemPeriod,
+        _ => null,
+    };
 
     private static ConsoleKey? Key(string name)
     {

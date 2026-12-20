@@ -149,9 +149,8 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         if (_group is not null) items = [.. items.GroupBy(_group).SelectMany(group => group)]; // the limit counts what stands on the screen
         if (items.Count > _maxRows)
         {
-            int hidden = items.Count - _maxRows;
+            table.Hide(items.Count - _maxRows);
             items = items[.._maxRows];
-            table.Caption($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
         }
 
         void Add(T item)
@@ -219,6 +218,8 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
     internal override ScreenBuffer Draw(int width) => Build().Draw(width);
 
+    internal override List<Row> RowsFor(int width) => Build().RowsFor(width);
+
     internal override bool IsWide => Build().IsWide;
 
     internal override int HeadRows(int width) => Build().HeadRows(width);
@@ -249,11 +250,25 @@ public sealed partial class Table
 
     private static readonly char[] Separators = [',', ';', '\t', '|'];
 
+    /// <summary>The separator that stands most often in the names of the columns, outside of quotes.</summary>
+    private static char MostUsed(string text)
+    {
+        var counts = new int[Separators.Length];
+        bool quoted = false;
+        foreach (char c in text)
+        {
+            if (c == '"') quoted = !quoted;
+            else if (c == '\n' && !quoted) break;
+            else if (!quoted && Array.IndexOf(Separators, c) is >= 0 and int at) counts[at]++;
+        }
+
+        return Separators[Array.IndexOf(counts, counts.Max())];
+    }
+
     /// <summary>Reads CSV: fields in quotes can hold separators, quotes and new lines.</summary>
     internal static List<string[]> ReadCsv(string text, char? separator)
     {
-        string first = text.Split('\n', 2)[0];
-        char split = separator ?? Separators.MaxBy(mark => first.Count(c => c == mark));
+        char split = separator ?? MostUsed(text);
         var records = new List<string[]>();
         var record = new List<string>();
         var field = new StringBuilder();

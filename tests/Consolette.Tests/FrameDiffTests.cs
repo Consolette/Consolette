@@ -237,4 +237,22 @@ public class FrameDiffTests
             new FrameDiff().Compute(ScreenBuffer.Create(320, height), next, ColorMode.None);
         }
     }
+
+    [Fact]
+    public void A_link_ends_where_its_text_ends()
+    {
+        var screen = new MemoryScreen(30, 6);
+        screen.Run(() => UI.Live(area =>
+        {
+            area.Show(UI.Ansi("xxxxxxxxxxxxxxx\nyyyyyyyyyyyyyyy"));
+            screen.Wait(0.1);
+            area.Show(UI.Ansi("\e]8;;https://a.example\e\\docs\e]8;;\e\\\nplain text"));
+            screen.Wait(0.1);
+        }));
+        int text = screen.Codes.LastIndexOf("plain text", StringComparison.Ordinal);
+        string before = screen.Codes[..text];
+        Assert.Equal("docs", screen.Text.Split('\n')[0]);
+        Assert.Contains("https://a.example", before);
+        Assert.EndsWith("]8;;\e\\", before[..(before.LastIndexOf("]8;", StringComparison.Ordinal) + 6)]); // the last code of a link is an end
+    }
 }

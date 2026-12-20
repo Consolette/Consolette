@@ -364,4 +364,151 @@ public sealed class FilePickerTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    // ---------- the default ----------
+
+    private static IReadOnlyList<string> Enter(MultiFilePicker picker)
+    {
+        IReadOnlyList<string> answer = [];
+        UI.Test(() => answer = picker.Ask(), keys => keys.Enter());
+        return answer;
+    }
+
+    private static string Enter(FilePicker picker)
+    {
+        string answer = "";
+        UI.Test(() => answer = picker.Ask(), keys => keys.Enter());
+        return answer;
+    }
+
+    [Fact]
+    public void Enter_gives_all_files_of_the_default()
+    {
+        MultiFilePicker Three() => new MultiFilePicker("Which?").From("a", "b", "c");
+        Assert.Equal(["b", "c"], Enter(Three().Default(["b", "c"])));
+        Assert.Equal(["c", "a"], Enter(Three().Default(["c", "a"])));
+        Assert.Contains("2 chosen", Shown.Text(Three().Default(["b", "c"]), 90));
+        Assert.Equal(["photos/2025/snow.jpg", "photos/cat.png"], Enter(Picker().Many().Default(["2025/snow.jpg", "cat.png"])));
+
+        // The user can take one away, and a picker can be used again.
+        MultiFilePicker picker = Three().Default(["b", "c"]);
+        UI.Test(() => Assert.Equal(["c"], picker.Ask()), keys => keys.Space().Enter());
+        Assert.Equal(["b", "c"], Enter(picker));
+    }
+
+    [Fact]
+    public void An_empty_default_means_no_files()
+    {
+        MultiFilePicker None() => new MultiFilePicker("Which?").From("a", "b/c").Default([]);
+        Assert.Empty(Enter(None()));
+        PipeTests.With("\n", () => Assert.Empty(None().Ask()));
+        UI.Test(() => Assert.Empty(new Form("Send").Question("files", None()).Text("to", "To").Ask().Get<IReadOnlyList<string>>("files")),
+            keys => keys.Press(ConsoleKey.Tab).Type("Ann").Enter().Enter());
+        // It is only for a user who presses nothing else.
+        UI.Test(() => Assert.Equal(["a"], None().Ask()), keys => keys.Down().Enter());
+        UI.Test(() => Assert.Equal(["b/c"], None().Ask()), keys => keys.Right().Enter());
+    }
+
+    [Fact]
+    public void A_default_that_is_gone_is_told_and_the_others_stay()
+    {
+        MultiFilePicker picker = new MultiFilePicker("Which?").From("a", "b", "c").Default(["c", "x"]);
+        Assert.Contains("There is no file \"x\"", Shown.Text(picker, 90));
+        Assert.Equal(["c"], Enter(picker));
+        Assert.Contains("! x: there is no such file", Shown.Text(new FilePicker("Which?").From("a", "b").Default("x"), 90));
+    }
+
+    [Fact]
+    public void A_default_in_another_folder_works_in_a_pipe_too() => PipeTests.With("\n\n", () =>
+    {
+        Assert.Equal("photos/2025/snow.jpg", Picker().Default("2025/snow.jpg").Ask());
+        Assert.Equal(["photos/2025/snow.jpg", "photos/cat.png"], Picker().Many().Default(["2025/snow.jpg", "cat.png"]).Ask());
+    });
+
+    [Fact]
+    public void The_start_and_the_default_can_come_in_any_order()
+    {
+        FilePicker Files() => new FilePicker("Which?").From("d/a.txt", "d/b.txt", "d/c.txt", "e.txt");
+        Assert.Equal("d/b.txt", Enter(Files().StartIn("d").Default("b.txt")));
+        Assert.Equal("d/b.txt", Enter(Files().Default("b.txt").StartIn("d")));
+        Assert.Equal("d/b.txt", Enter(Files().Default("/d/b.txt").StartIn("d")));
+        Assert.Equal("d/b.txt", Enter(Files().Default("b.txt").StartIn("d/a.txt")));
+        Assert.Equal("d/a.txt", Enter(Files().StartIn("d/a.txt")));
+    }
+
+    /// <summary>A disk that does not see a difference between "a" and "A", like the ones of macOS and Windows.</summary>
+    private sealed class SoftDisk(params string[] names) : FileSource
+    {
+        public override PathRules Rules => PathRules.Unix;
+        public override string Start => "/Docs";
+
+        public override List<FileItem>? Read(string folder, out string problem)
+        {
+            problem = "no";
+            return folder == "/" ? [new FileItem("Docs") { IsFolder = true }, new FileItem("Aaa") { IsFolder = true }]
+                : Same(folder, "/Docs") ? [.. names.Select(name => new FileItem(name))] : null;
+        }
+
+        public override FileItem? Find(string path) => Same(path, "/") || Same(path, "/Docs") ? new FileItem(path) { IsFolder = true }
+            : names.Any(name => Same(path, "/Docs/" + name)) ? new FileItem(Rules.NameOf(path)) : null;
+
+        private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("README.md", "/Docs/README.md")]
+    [InlineData("readme.md", "/Docs/README.md")]
+    [InlineData("b.txt", "/Docs/b.txt")]
+    [InlineData("B.txt", "/Docs/B.txt")]
+    public void The_name_is_found_the_way_the_disk_finds_it(string name, string expected)
+    {
+        var browser = new FileBrowser { Files = new SoftDisk("a.txt", "B.txt", "b.txt", "README.md"), StartAt = name };
+        Assert.True(browser.TryOne(out string path, out _));
+        Assert.Equal(expected, path);
+
+        browser = new FileBrowser { Files = new SoftDisk("a.txt", "B.txt", "b.txt", "README.md"), Many = true, StartWith = [name, "a.txt"] };
+        Assert.True(browser.TryMany(out IReadOnlyList<string> paths, out _));
+        Assert.Equal([expected, "/Docs/a.txt"], paths);
+    }
+
+    [Fact]
+    public void On_the_way_up_the_cursor_finds_a_folder_that_was_typed_with_other_letters()
+    {
+        var browser = new FileBrowser { Files = new SoftDisk("a.txt"), StartIn = "/docs" };
+        browser.Key(new ConsoleKeyInfo('\0', ConsoleKey.LeftArrow, false, false, false), out _);
+        Assert.Contains("❯ Docs/", new Pane(Shown.Text(browser)).ToText(60));
+    }
+
+    [Fact]
+    public void A_name_with_other_capital_letters_on_the_real_disk()
+    {
+        string root = Directory.CreateTempSubdirectory("picker-").FullName;
+        try
+        {
+            foreach (string name in new[] { "a.txt", "b.txt", "c.txt" }) File.WriteAllText(Path.Combine(root, name), name);
+            if (!File.Exists(Path.Combine(root, "C.TXT"))) return; // this disk sees the difference
+            Assert.Equal(Path.Combine(root, "c.txt"), Enter(new FilePicker("Which?").Default(Path.Combine(root, "C.TXT"))));
+            Assert.Equal(Path.Combine(root, "c.txt"), Enter(new FilePicker("Which?").StartIn(Path.Combine(root, "C.TXT"))));
+            Assert.Equal([Path.Combine(root, "c.txt"), Path.Combine(root, "b.txt")], Enter(new MultiFilePicker("Which?").StartIn(root).Default(["C.TXT", "b.txt"])));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_broken_picture_beside_the_list_is_no_problem()
+    {
+        string root = Directory.CreateTempSubdirectory("picker-").FullName;
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root, "broken.bmp"), PictureTests.BmpWithHeader(int.MaxValue));
+            Assert.Contains("BMP", Shown.Text(new FilePicker("Which?").StartIn(root).Preview(), 90));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

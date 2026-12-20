@@ -116,13 +116,13 @@ public sealed class {this} : UiCommandBase<{this}>
     public {this} Check(Func<T{n}, bool> ok, string message)
     {{
         if (_p{n}.Compute is null) _p{n}.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p{n})), message));
+        else Definition.Need(v => ok(v.Get(_p{n})), message);
         return this;
     }}
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public {this} Between(T{n} least, T{n} most) =>
-        Check(x => Comparer<T{n}>.Default.Compare(x, least) >= 0 && Comparer<T{n}>.Default.Compare(x, most) <= 0, $"must be from {{ValueText.Write(least)}} to {{ValueText.Write(most)}}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {{ValueText.Write(least)}} to {{ValueText.Write(most)}}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public {this} ParseWith(Func<string, T{n}> parse)
@@ -151,7 +151,7 @@ public sealed class {this} : UiCommandBase<{this}>
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public {this} Need({f_bool} ok, string message)
     {{
-        Definition.Needs.Add((v => ok({values}), message));
+        Definition.Need(v => ok({values}), message);
         return this;
     }}
 """)

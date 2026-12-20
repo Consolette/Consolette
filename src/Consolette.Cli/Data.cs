@@ -9,17 +9,20 @@ internal sealed class Data
 {
     public List<string> Headers { get; private init; } = [];
 
-    /// <summary>The cells as text. A missing value is null.</summary>
+    /// <summary>The cells as text, one for every header. A missing value is null.</summary>
     public List<string?[]> Rows { get; private init; } = [];
+
+    /// <summary>What the text was, one of the <see cref="Formats"/>.</summary>
+    public string Format { get; private set; } = "";
 
     public static string[] Formats { get; } = ["auto", "json", "csv", "tsv", "columns", "lines"];
 
     /// <summary>Reads a text in one of the <see cref="Formats"/>. "auto" looks at the text.</summary>
     public static Data Parse(string text, string format = "auto")
     {
-        text = text.TrimStart('\ufeff').ReplaceLineEndings("\n").TrimEnd('\n');
+        text = Source.Lines(text.TrimStart('\ufeff'));
         if (format == "auto") format = Guess(text);
-        return format switch
+        Data data = format switch
         {
             "json" => FromJson(text),
             "csv" => FromRecords(Csv(text, CsvMark(text) ?? ',')),
@@ -27,6 +30,8 @@ internal sealed class Data
             "columns" => FromRecords(Aligned(text)),
             _ => new Data { Headers = ["Value"], Rows = [.. text.Split('\n').Where(line => line.Length > 0).Select(line => new string?[] { line })] },
         };
+        data.Format = format;
+        return data;
     }
 
     /// <summary>What kind of text this is.</summary>
@@ -61,11 +66,7 @@ internal sealed class Data
             string[] names = part.Split(':', 2);
             return (At: Column(names[0]), Name: names.Length > 1 ? names[1] : null);
         }).ToList();
-        return new Data
-        {
-            Headers = [.. picked.Select(p => p.Name ?? Headers[p.At])],
-            Rows = [.. Rows.Select(row => picked.Select(p => p.At < row.Length ? row[p.At] : null).ToArray())],
-        };
+        return With([.. picked.Select(p => p.Name ?? Headers[p.At])], Rows.Select(row => picked.Select(p => row[p.At]).ToArray()));
     }
 
     /// <summary>Sorted by a column, numbers as numbers. "-cpu" starts with the largest.</summary>
@@ -73,23 +74,35 @@ internal sealed class Data
     {
         bool down = column.StartsWith('-');
         int at = Column(down ? column[1..] : column);
-        string Cell(string?[] row) => at < row.Length ? row[at] ?? "" : "";
+        string Cell(string?[] row) => row[at] ?? "";
         IOrderedEnumerable<string?[]> sorted = IsNumeric(at)
             ? (down ? Rows.OrderByDescending(r => ToNumber(Cell(r))) : Rows.OrderBy(r => ToNumber(Cell(r))))
             : (down ? Rows.OrderByDescending(Cell, StringComparer.OrdinalIgnoreCase) : Rows.OrderBy(Cell, StringComparer.OrdinalIgnoreCase));
-        return new Data { Headers = Headers, Rows = [.. sorted] };
+        return With(Headers, sorted);
     }
 
     public static Data Of(string[] headers, IEnumerable<string?[]> rows) => new() { Headers = [.. headers], Rows = [.. rows] };
 
-    /// <summary>The first line is data too; the columns get numbers as names.</summary>
-    public Data WithoutHeader() => new()
-    {
-        Headers = [.. Headers.Select((_, i) => $"{i + 1}")],
-        Rows = [[.. Headers], .. Rows],
-    };
+    private Data With(List<string> headers, IEnumerable<string?[]> rows) => new() { Headers = headers, Rows = [.. rows], Format = Format };
 
-    public Data Take(int rows) => new() { Headers = Headers, Rows = [.. Rows.Take(rows)] };
+    /// <summary>The first line is data too; the columns get numbers as names.</summary>
+    public Data WithoutHeader() => With([.. Headers.Select((_, i) => $"{i + 1}")], [[.. Headers], .. Rows]);
+
+    /// <summary>
+    /// True when the first line has no names but data: a number is no name. Only a year is one, as long as the numbers below
+    /// it are no years: "name,2025". In JSON the names are always names.
+    /// </summary>
+    public bool StartsWithData()
+    {
+        if (Format == "json") return false;
+        for (int c = 0; c < Headers.Count; c++)
+            if (TryNumber(Headers[c], out _) && !(IsYear(Headers[c]) && !Rows.TrueForAll(row => IsYear(row[c])))) return true;
+        return false;
+    }
+
+    private static bool IsYear(string? text) => text?.Trim() is { Length: 4 } four && int.TryParse(four, NumberStyles.None, CultureInfo.InvariantCulture, out int year) && year is >= 1900 and < 2100;
+
+    public Data Take(int rows) => With(Headers, Rows.Take(rows));
 
     /// <summary>The place of a column by its name or its number (1 is the first).</summary>
     public int Column(string name)
@@ -105,13 +118,16 @@ internal sealed class Data
         bool any = false;
         foreach (string?[] row in Rows)
         {
-            if (column >= row.Length || string.IsNullOrWhiteSpace(row[column]) || row[column] is "-" or "–") continue;
-            if (!TryNumber(Bare(row[column]!), out _)) return false;
+            if (string.IsNullOrWhiteSpace(row[column]) || row[column] is "-" or "–") continue;
+            if (!IsNumber(row[column]!)) return false;
             any = true;
         }
 
         return any;
     }
+
+    /// <summary>True for "41", "41.5%" and "12Gi".</summary>
+    public static bool IsNumber(string cell) => TryNumber(Bare(cell), out _);
 
     /// <summary>The number in a cell: "41.5", "41.5%" and "12Gi" work, everything else is 0.</summary>
     public static double ToNumber(string? cell)
@@ -137,7 +153,7 @@ internal sealed class Data
     /// <summary>The sum of a column, with as many decimals as its numbers have.</summary>
     public string Sum(int column)
     {
-        string[] cells = [.. Rows.Where(row => column < row.Length && row[column] is not null).Select(row => row[column]!.Trim())];
+        string[] cells = [.. Rows.Where(row => row[column] is not null).Select(row => row[column]!.Trim())];
         int decimals = cells.Select(c => c.IndexOf('.') is >= 0 and int dot ? c[(dot + 1)..].TakeWhile(char.IsAsciiDigit).Count() : 0).DefaultIfEmpty(0).Max();
         return cells.Sum(ToNumber).ToString("F" + Math.Min(decimals, 6), CultureInfo.InvariantCulture);
     }
@@ -152,13 +168,14 @@ internal sealed class Data
         return cell.Length > 1 && "KMGTPkmgtp".Contains(cell[^1]) && char.IsAsciiDigit(cell[^2]) ? cell[..^1] : cell;
     }
 
-    private static Data FromRecords(List<string[]> records) => records.Count == 0
-        ? new Data()
-        : new Data
-        {
-            Headers = [.. Enumerable.Range(0, records.Max(r => r.Length)).Select(i => i < records[0].Length ? records[0][i] : string.Empty)],
-            Rows = [.. records.Skip(1).Select(r => (string?[])r)],
-        };
+    // Every row gets a cell for every column, so nobody has to look how long a row is.
+    private static Data FromRecords(List<string[]> records)
+    {
+        if (records.Count == 0) return new Data();
+        int columns = records.Max(r => r.Length);
+        string[] Full(string[] record) => record.Length == columns ? record : [.. record, .. Enumerable.Repeat(string.Empty, columns - record.Length)];
+        return new Data { Headers = [.. Full(records[0])], Rows = [.. records.Skip(1).Select(Full)] };
+    }
 
     // ------------------------------------------------------------------ CSV
 
@@ -167,12 +184,15 @@ internal sealed class Data
     {
         string[] lines = [.. text.Split('\n').Where(l => l.Length > 0).Take(20)];
         if (lines.Length == 0) return null;
+        bool cut = text.Length > 20_000;
+        string sample = cut ? string.Join('\n', lines) : text;
         foreach (char mark in "\t,;|")
         {
-            int first = Csv(lines[0], mark).FirstOrDefault()?.Length ?? 0;
+            // A quoted field can go over several lines, so records are counted and not lines.
+            List<string[]> records = Csv(sample, mark);
+            if (cut && records.Count > 1) records.RemoveAt(records.Count - 1); // its end may be missing
+            int first = records.Count > 0 ? records[0].Length : 0;
             if (first < 2) continue;
-            // A quoted field can go over several lines, so count over the whole text.
-            List<string[]> records = Csv(text.Length > 20_000 ? string.Join('\n', lines) : text, mark);
             if (lines.Length == 1 ? mark == '\t' || !lines[0].Contains(mark + " ", StringComparison.Ordinal) : records.Take(20).All(r => r.Length == first)) return mark;
         }
 

@@ -87,6 +87,8 @@ git log --format=%as | sort | uniq -c | awk '{print $2","$1}' | cui heatmap --ti
 `cui chart` compares, `cui line` shows how something changes, and `cui heatmap` makes a year out of
 days and numbers.
 
+The first column gives the names, also when they are numbers: `cui chart 2024=7 2025=9`.
+
 ## Code, JSON and changes
 
 ```sh
@@ -127,6 +129,9 @@ for file in *.png; do convert "$file" "${file%.png}.webp"; echo "$file"; done | 
 
 `cui spin` ends with the exit code of the command. When the output is not a terminal, for example in
 a build on a server, there is no animation, only one line for the start and one for the end.
+
+Both pass the output on to the next command of a pipe. When that one stops reading, as `head` does, they
+stop too, with the exit code 141.
 
 ## Messages for scripts
 

@@ -33,12 +33,13 @@ public sealed class FilePicker : FilePrompt<FilePicker, string>
 
     private protected override Row Describe(string answer, UiTheme theme) => PathInColor(answer, theme);
 
-    private protected override string? ReadLine(string line) => line.Trim().Length == 0 && HasDefault ? Browser.Give(DefaultValue) : Browser.Give(line);
+    private protected override string? ReadLine(string line) => line.Trim().Length == 0 && HasDefault ? Browser.GiveDefault(DefaultValue) : Browser.Give(line);
 }
 
 /// <summary>
 /// Asks for some files: <c>new MultiFilePicker("Attach what?").Ask()</c>. Space chooses a file, also in more than one folder. When
-/// nothing is chosen, Enter takes the file under the cursor. The short way is <c>UI.PickFiles()</c>.
+/// nothing is chosen, Enter takes the file under the cursor. The files of <c>Default</c> are chosen at the beginning, and
+/// <c>Default([])</c> means that Enter alone gives no files. The short way is <c>UI.PickFiles()</c>.
 /// </summary>
 public sealed class MultiFilePicker : FilePrompt<MultiFilePicker, IReadOnlyList<string>>
 {
@@ -56,10 +57,7 @@ public sealed class MultiFilePicker : FilePrompt<MultiFilePicker, IReadOnlyList<
 
     internal void TakeOver(FilePicker one) => Continue(one, path => [path], paths => paths);
 
-    private protected override void DefaultChanged(IReadOnlyList<string> value)
-    {
-        if (value is [var first, ..]) Browser.StartAt = first;
-    }
+    private protected override void DefaultChanged(IReadOnlyList<string> value) => Browser.StartWith = value ?? [];
 
     private protected override bool TryRead(out IReadOnlyList<string> answer, out string problem) => Browser.TryMany(out answer, out problem);
 
@@ -75,7 +73,7 @@ public sealed class MultiFilePicker : FilePrompt<MultiFilePicker, IReadOnlyList<
     /// <summary>In a pipe the paths stand in one line with commas between them.</summary>
     private protected override string? ReadLine(string line)
     {
-        if (line.Trim().Length == 0 && HasDefault) return DefaultValue.Select(Browser.Give).FirstOrDefault(problem => problem is not null);
+        if (line.Trim().Length == 0 && HasDefault) return DefaultValue.Select(Browser.GiveDefault).FirstOrDefault(problem => problem is not null);
         if (!line.Contains(',') || Browser.Exists(line)) return Browser.Give(line);
         return line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Browser.Give).FirstOrDefault(problem => problem is not null);
     }

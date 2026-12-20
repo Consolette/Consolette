@@ -45,7 +45,9 @@ main() {
     *":$dir:"*) ;;
     *) echo "Add this folder to your PATH:  export PATH=\"$dir:\$PATH\"" ;;
   esac
-  case ${SHELL##*/} in
+  # In a container SHELL is often not set, and "set -u" would end the script here.
+  shell=${SHELL:-sh}
+  case ${shell##*/} in
     zsh) echo "Tab completion and functions, in ~/.zshrc:  eval \"\$(cui init zsh)\"" ;;
     fish) echo "Tab completion and functions, in ~/.config/fish/config.fish:  cui init fish | source" ;;
     *) echo "Tab completion and functions, in ~/.bashrc:  eval \"\$(cui init bash)\"" ;;

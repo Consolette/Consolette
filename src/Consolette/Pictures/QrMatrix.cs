@@ -22,6 +22,7 @@ public enum QrLevel
 /// <summary>The modules of a QR code, made as ISO/IEC 18004 says: versions 1 to 40, numbers, capital letters and bytes (UTF-8).</summary>
 internal sealed class QrMatrix
 {
+    private const int LargestVersion = 40;
     private const string Capitals = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
     // For every level and version: the bytes for repair in one block, and the number of blocks.
@@ -58,18 +59,25 @@ internal sealed class QrMatrix
     /// <summary>True for a dark module. Outside of the code everything is light.</summary>
     public bool this[int x, int y] => (uint)x < (uint)Size && (uint)y < (uint)Size && _dark[x, y];
 
-    /// <summary>Makes the smallest code for a text. If a better level needs no more room, it is used.</summary>
-    public static QrMatrix Encode(string text, QrLevel level)
+    /// <summary>Makes the smallest code for a text. If a better level needs no more room, it is used. Null: as good as the room allows.</summary>
+    public static QrMatrix Encode(string text, QrLevel? wanted)
     {
         int mode = text.Length > 0 && text.All(char.IsAsciiDigit) ? 1 : text.Length > 0 && text.All(c => Capitals.Contains(c)) ? 2 : 4;
         byte[] bytes = mode == 4 ? Encoding.UTF8.GetBytes(text) : [];
         int count = mode == 4 ? bytes.Length : text.Length;
         int bits = mode switch { 1 => count / 3 * 10 + (count % 3) switch { 0 => 0, 1 => 4, _ => 7 }, 2 => count / 2 * 11 + count % 2 * 6, _ => count * 8 };
 
-        int version = 1;
-        while (version <= 40 && 4 + CountBits(mode, version) + bits > 8 * DataBytes(version, level)) version++;
-        if (version > 40)
-            throw new ArgumentException($"The text is too long for a QR code: {(mode == 4 ? $"{count} bytes" : $"{count} characters")} with the level {level}. Use a shorter text or QrLevel.Low.", nameof(text));
+        QrLevel level = wanted ?? QrLevel.Medium;
+        int version = SmallestVersion(mode, bits, level);
+        if (version > LargestVersion && wanted is null) version = SmallestVersion(mode, bits, level = QrLevel.Low);
+        if (version > LargestVersion)
+        {
+            string size = mode == 4 ? $"{count} bytes" : $"{count} characters", why = level == QrLevel.Low
+                ? $"The most is {mode switch { 1 => 7089, 2 => 4296, _ => 2953 }}, with QrLevel.Low."
+                : "Use a shorter text or QrLevel.Low.";
+            throw new ArgumentException($"The text is too long for a QR code: {size} with the level {level}. {why}", nameof(text));
+        }
+
         while (level < QrLevel.Highest && 4 + CountBits(mode, version) + bits <= 8 * DataBytes(version, level + 1)) level++;
 
         var data = new Bits();
@@ -101,6 +109,14 @@ internal sealed class QrMatrix
         code.DrawData(Protect(data.Fill(DataBytes(version, level)), version, level));
         code.ChooseMask();
         return code;
+    }
+
+    /// <summary>The first version with enough room, or one more than there are.</summary>
+    private static int SmallestVersion(int mode, int bits, QrLevel level)
+    {
+        int version = 1;
+        while (version <= LargestVersion && 4 + CountBits(mode, version) + bits > 8 * DataBytes(version, level)) version++;
+        return version;
     }
 
     private static int CountBits(int mode, int version)

@@ -177,7 +177,10 @@ internal sealed class CommandLine(CommandDefinition root)
             }
 
             if (words.Count < parameter.AtLeast) throw new UsageError($"{parameter.Label} needs at least {parameter.AtLeast}.");
-            values.Set(parameter, parameter.Kind == ParameterKind.Count ? words.Count : parameter.Read(words));
+            values.Set(parameter, parameter.Kind != ParameterKind.Count ? parameter.Read(words)
+                : Given.ContainsKey(parameter) ? words.Count
+                : ValueText.TryCount(words[0]!, out int count) ? count
+                : throw new UsageError($"{parameter.Label} needs {ValueText.Expected(typeof(int))}, not \"{words[0]}\"."));
         }
 
         // Ask only when the rest is right, so nobody answers for nothing.
@@ -186,8 +189,8 @@ internal sealed class CommandLine(CommandDefinition root)
         string[] names = [.. missing.Select(p => p.IsNamed ? $"{p.Label} <{p.ValueName}>" : p.Label)];
         if (names.Length > 0) throw new UsageError(names.Length == 1 ? $"{names[0]} is missing." : $"These are missing: {string.Join(", ", names)}");
         foreach (Parameter parameter in asked) values.Set(parameter, ask ? MissingValues.Ask(parameter) : parameter.Fallback);
-        foreach (var (ok, message) in Command.Chain.SelectMany(c => c.Needs))
-            if (!ok(values)) throw new UsageError(message);
+        foreach (CommandRule rule in Command.Chain.SelectMany(c => c == Command ? c.Rules : c.Rules.Where(r => !r.UsesArguments)))
+            if (!rule.Ok(values)) throw new UsageError(rule.Message);
         return values;
     }
 
@@ -197,8 +200,15 @@ internal sealed class CommandLine(CommandDefinition root)
         var pairs = new Parameter<IReadOnlyDictionary<string, string>>(ParameterKind.Option, name, help, new Dictionary<string, string>(), typeof(string), all =>
         {
             var result = new Dictionary<string, string>();
-            foreach (string word in all.Cast<string>())
+            foreach (object? one in all)
             {
+                if (one is KeyValuePair<string, string> pair) // from an own parser
+                {
+                    result[pair.Key] = pair.Value;
+                    continue;
+                }
+
+                string word = (string)one!;
                 int at = word.IndexOf('=');
                 if (at <= 0) throw new UsageError($"--{name.Split('|')[0]} needs a name and a value: name=value, not \"{word}\".");
                 result[word[..at]] = word[(at + 1)..]; // the value may have more "="

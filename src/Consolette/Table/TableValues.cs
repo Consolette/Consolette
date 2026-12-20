@@ -81,7 +81,23 @@ public sealed partial class Table
     /// <summary>A header needs at least one name.</summary>
     private bool HasHeader => _header && _columns.Count > 0;
 
-    /// <summary>The cells for a table in Markdown, where "|" and a line break would end the cell.</summary>
-    private static Entry Escaped(Entry row) => row.Kind == RowKind.Line || !Array.Exists(row.Cells, cell => cell.NeedsEscape) ? row
-        : new Entry { Kind = row.Kind, Tone = row.Tone, Cells = Array.ConvertAll(row.Cells, cell => cell.NeedsEscape ? cell.Escaped() : cell) };
+    /// <summary>With <see cref="UI.Plain"/> it is a table for a person, like every other one.</summary>
+    private bool IsMarkdown => _style.Markdown && !UI.Plain;
+
+    /// <summary>
+    /// A row for a table in Markdown, where "|" and a line break would end the cell. There every row has the same cells: a
+    /// section is a row with only a name, and behind a wide cell stand empty ones.
+    /// </summary>
+    private static Entry Escaped(Entry row)
+    {
+        if (row.Kind == RowKind.Line || (row.Kind == RowKind.Data && !Array.Exists(row.Cells, cell => cell.Columns > 1 || cell.NeedsEscape))) return row;
+        var cells = new List<TableCell>();
+        foreach (TableCell cell in row.Cells)
+        {
+            cells.Add(cell.Columns > 1 || cell.NeedsEscape ? cell.Escaped() : cell);
+            for (int i = 1; i < cell.Columns; i++) cells.Add(new TableCell(string.Empty));
+        }
+
+        return new Entry { Tone = row.Tone, Cells = [.. cells] };
+    }
 }

@@ -160,6 +160,7 @@ public sealed class FrameDiff
 
             if (ErasesLineEnds && next.IsEmpty && RestIsEmpty(newCells, i, (row + 1) * width))
             {
+                if (openLink != 0) WriteUtf8(StyleLinks.CodeOf(openLink = 0)); // the next text can have this style too, but not the link
                 WriteUtf8(emittedStyle is { IsEmpty: true } ? "\x1b[K" : "\x1b[0m\x1b[K");
                 emittedStyle = UiStyle.Plain;
                 _lastWrittenRow = row;
@@ -189,7 +190,7 @@ public sealed class FrameDiff
             Ensure(4);
             _virtualCol = col + 1;
             // The cursor is behind a wide character after it, also when its second half did not change.
-            if (_virtualCol < width && newCells[i + 1].IsContinuation) _virtualCol++;
+            while (_virtualCol < width && newCells[i + _virtualCol - col].IsContinuation) _virtualCol++;
             if (next.Cluster != 0)
             {
                 // Terminals do not agree how wide such a character is: put the cursor where it belongs.
@@ -200,7 +201,7 @@ public sealed class FrameDiff
             _length += WriteRune(next.Rune.Value == 0 ? new Rune(' ') : next.Rune);
         }
 
-        if (openLink != 0) WriteUtf8("\x1b]8;;\x1b\\");
+        if (openLink != 0) WriteUtf8(StyleLinks.CodeOf(0));
         if (_lastWrittenRow >= 0)
         {
             Ensure(StyleSequence.Reset.Utf8.Length);

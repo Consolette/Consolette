@@ -40,7 +40,7 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public List<Func<CommandValues, ValueTask>> Before { get; } = [];
 
-    public List<(Func<CommandValues, bool> Ok, string Message)> Needs { get; } = [];
+    public List<CommandRule> Rules { get; } = [];
 
     // Only the first command, the app itself, uses these.
     public string? Version { get; set; }
@@ -68,6 +68,9 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public CommandDefinition? Find(string name) => Commands.Find(c => c.Names.Contains(name, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>Adds a rule for the values so far.</summary>
+    public void Need(Func<CommandValues, bool> ok, string message) => Rules.Add(new CommandRule(ok, message, Arguments.Any()));
+
     public void Add(Parameter parameter)
     {
         foreach (Parameter other in Parameters)
@@ -87,3 +90,6 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
         Parameters.Add(parameter);
     }
 }
+
+/// <summary>What the values of a command must fulfill. A rule that looks at arguments counts only when the command itself runs: a command below has other arguments.</summary>
+internal readonly record struct CommandRule(Func<CommandValues, bool> Ok, string Message, bool UsesArguments);

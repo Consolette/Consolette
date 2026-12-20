@@ -454,4 +454,58 @@ public sealed class PictureTests
 
         return file;
     }
+
+    /// <summary>A BMP file with 8 bits for a pixel that says this about the size of its header.</summary>
+    internal static byte[] BmpWithHeader(int size)
+    {
+        byte[] file = Bmp(8, false, false, [.. Enumerable.Repeat(UiColor.Rgb(1, 2, 3), 256)]);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(14), size);
+        return file;
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(int.MaxValue - 13)]
+    [InlineData(5000)]
+    [InlineData(39)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void A_wrong_header_size_is_a_broken_file(int size) =>
+        Assert.Contains("BMP file is broken", Assert.Throws<InvalidDataException>(() => Picture.From(BmpWithHeader(size))).Message);
+
+    [Theory]
+    [InlineData("png", 10_000, 10_000, 8)]
+    [InlineData("png", 100_000_000, 1, 16)]
+    [InlineData("png interlaced", 10_000, 10_000, 8)]
+    [InlineData("bmp", 10_000, 10_000, 24)]
+    [InlineData("bmp", int.MaxValue, int.MaxValue, 32)]
+    public void A_small_file_does_not_get_a_lot_of_memory(string kind, int width, int height, int bits)
+    {
+        byte[] file = kind == "bmp" ? Bmp(bits, false, false, []) : Png(2, bits, kind != "png", (_, _) => [1, 2, 3], null, null);
+        if (kind == "bmp")
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(18), width);
+            BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(22), height);
+        }
+        else
+        {
+            BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(16), width);
+            BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(20), height);
+            BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(29), Crc(file.AsSpan(12, 17)));
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Throws<InvalidDataException>(() => Picture.From(file));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1_000_000);
+    }
+
+    [Fact]
+    public void A_large_picture_in_one_color_is_a_small_file()
+    {
+        // Nearly the best that packing can do: it must not be taken for a broken file.
+        byte[] file = Png(0, 1, false, (_, _) => [1], null, null, rows: 60_000);
+        BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(20), 60_000);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(29), Crc(file.AsSpan(12, 17)));
+        Assert.Equal((W, 60_000), Picture.From(file).Pixels);
+    }
 }

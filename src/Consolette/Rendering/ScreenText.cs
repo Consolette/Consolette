@@ -69,7 +69,7 @@ public static partial class ScreenText
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(theme);
         int rows = buffer.Height;
-        while (rows > 0 && PlainRow(buffer, rows - 1).Length == 0) rows--;
+        while (rows > 0 && End(buffer, rows - 1) == 0) rows--;
 
         string page = Hex(PageColor(theme), theme);
         var html = new StringBuilder($"<pre class=\"term\" style=\"--term-bg:{page};background:{page};color:{Hex(theme.Text, theme)};\">");

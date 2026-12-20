@@ -121,6 +121,8 @@ public sealed class GridSplitTests
         Shown.Is("", new Grid());
         Shown.Is("a", new Grid().Row().Row("a"));
         Shown.Is("one    two\nthree", new Grid().Cells(2, "one", "two", "three"));
+        Shown.Is("one\ntwo\nthree", new Grid().Cells(0, "one", "two", "three")); // a number that was counted from a narrow window
+        Shown.Is("one\ntwo\nthree", new Grid().Cells(-2, "one", "two", "three"));
         Assert.Throws<FormatException>(() => new Grid().Columns("wide"));
     }
 

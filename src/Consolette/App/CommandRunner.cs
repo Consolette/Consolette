@@ -35,7 +35,7 @@ internal sealed class CommandRunner(CommandDefinition root)
             });
             code = e.ExitCode;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException e) when (IsQuiet(e))
         {
             code = Cancelled;
         }
@@ -80,9 +80,23 @@ internal sealed class CommandRunner(CommandDefinition root)
         CommandValues values = line.Resolve(Environment.GetEnvironmentVariable);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(outside);
         using var signals = command.HandlesCancel && errors is not UiRecorder ? new Signals(cancel) : null;
-        foreach (var before in command.Chain.SelectMany(c => c.Before)) await before(values).ConfigureAwait(false);
-        return await command.Handler(values, cancel.Token).ConfigureAwait(false);
+        try
+        {
+            foreach (var before in command.Chain.SelectMany(c => c.Before)) await before(values).ConfigureAwait(false);
+            return await command.Handler(values, cancel.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            return Cancelled;
+        }
     }
+
+    /// <summary>
+    /// True when somebody wanted the end: Esc in a question, or a program that throws this exception by itself. A server
+    /// that does not answer in time throws the same kind of exception, and that is an error the user must see.
+    /// </summary>
+    private static bool IsQuiet(OperationCanceledException error) =>
+        PromptLoop.IsFromUser(error) || (!error.CancellationToken.CanBeCanceled && error.InnerException is not TimeoutException);
 
     private static IEnumerable<Parameter> Everything(CommandDefinition command) => command.Parameters.Concat(command.Commands.SelectMany(Everything));
 

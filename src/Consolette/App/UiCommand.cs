@@ -181,13 +181,13 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiCommand<T1> Check(Func<T1, bool> ok, string message)
     {
         if (_p1.Compute is null) _p1.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p1)), message));
+        else Definition.Need(v => ok(v.Get(_p1)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1> Between(T1 least, T1 most) =>
-        Check(x => Comparer<T1>.Default.Compare(x, least) >= 0 && Comparer<T1>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1> ParseWith(Func<string, T1> parse)
@@ -216,7 +216,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1> Need(Func<T1, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1)), message));
+        Definition.Need(v => ok(v.Get(_p1)), message);
         return this;
     }
 
@@ -334,13 +334,13 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiCommand<T1, T2> Check(Func<T2, bool> ok, string message)
     {
         if (_p2.Compute is null) _p2.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p2)), message));
+        else Definition.Need(v => ok(v.Get(_p2)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2> Between(T2 least, T2 most) =>
-        Check(x => Comparer<T2>.Default.Compare(x, least) >= 0 && Comparer<T2>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2> ParseWith(Func<string, T2> parse)
@@ -369,7 +369,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2> Need(Func<T1, T2, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2)), message);
         return this;
     }
 
@@ -488,13 +488,13 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiCommand<T1, T2, T3> Check(Func<T3, bool> ok, string message)
     {
         if (_p3.Compute is null) _p3.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p3)), message));
+        else Definition.Need(v => ok(v.Get(_p3)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3> Between(T3 least, T3 most) =>
-        Check(x => Comparer<T3>.Default.Compare(x, least) >= 0 && Comparer<T3>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3> ParseWith(Func<string, T3> parse)
@@ -523,7 +523,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3> Need(Func<T1, T2, T3, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3)), message);
         return this;
     }
 
@@ -643,13 +643,13 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiCommand<T1, T2, T3, T4> Check(Func<T4, bool> ok, string message)
     {
         if (_p4.Compute is null) _p4.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p4)), message));
+        else Definition.Need(v => ok(v.Get(_p4)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3, T4> Between(T4 least, T4 most) =>
-        Check(x => Comparer<T4>.Default.Compare(x, least) >= 0 && Comparer<T4>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4> ParseWith(Func<string, T4> parse)
@@ -678,7 +678,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3, T4> Need(Func<T1, T2, T3, T4, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)), message);
         return this;
     }
 
@@ -799,13 +799,13 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiCommand<T1, T2, T3, T4, T5> Check(Func<T5, bool> ok, string message)
     {
         if (_p5.Compute is null) _p5.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p5)), message));
+        else Definition.Need(v => ok(v.Get(_p5)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3, T4, T5> Between(T5 least, T5 most) =>
-        Check(x => Comparer<T5>.Default.Compare(x, least) >= 0 && Comparer<T5>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5> ParseWith(Func<string, T5> parse)
@@ -834,7 +834,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3, T4, T5> Need(Func<T1, T2, T3, T4, T5, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)), message);
         return this;
     }
 
@@ -956,13 +956,13 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiCommand<T1, T2, T3, T4, T5, T6> Check(Func<T6, bool> ok, string message)
     {
         if (_p6.Compute is null) _p6.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p6)), message));
+        else Definition.Need(v => ok(v.Get(_p6)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6> Between(T6 least, T6 most) =>
-        Check(x => Comparer<T6>.Default.Compare(x, least) >= 0 && Comparer<T6>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6> ParseWith(Func<string, T6> parse)
@@ -991,7 +991,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6> Need(Func<T1, T2, T3, T4, T5, T6, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)), message);
         return this;
     }
 
@@ -1114,13 +1114,13 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Check(Func<T7, bool> ok, string message)
     {
         if (_p7.Compute is null) _p7.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p7)), message));
+        else Definition.Need(v => ok(v.Get(_p7)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Between(T7 least, T7 most) =>
-        Check(x => Comparer<T7>.Default.Compare(x, least) >= 0 && Comparer<T7>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> ParseWith(Func<string, T7> parse)
@@ -1149,7 +1149,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Need(Func<T1, T2, T3, T4, T5, T6, T7, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)), message);
         return this;
     }
 
@@ -1213,13 +1213,13 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Check(Func<T8, bool> ok, string message)
     {
         if (_p8.Compute is null) _p8.Check(ok, message);
-        else Definition.Needs.Add((v => ok(v.Get(_p8)), message));
+        else Definition.Need(v => ok(v.Get(_p8)), message);
         return this;
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Between(T8 least, T8 most) =>
-        Check(x => Comparer<T8>.Default.Compare(x, least) >= 0 && Comparer<T8>.Default.Compare(x, most) <= 0, $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> ParseWith(Func<string, T8> parse)
@@ -1248,7 +1248,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Need(Func<T1, T2, T3, T4, T5, T6, T7, T8, bool> ok, string message)
     {
-        Definition.Needs.Add((v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)), message));
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)), message);
         return this;
     }
 

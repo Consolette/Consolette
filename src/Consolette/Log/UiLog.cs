@@ -165,7 +165,7 @@ public sealed class UiLog
 
         int category = CharacterWidth.Width(_category);
         if (category > _settings.Widest) _settings.Widest = category;
-        bool wide = !output.IsInteractive; // a file has no width, so an entry stays in one row
+        bool wide = !output.IsInteractive; // a file has no width, so a long line stays in one row
         output.Print(new LogLines(UI.Plain && _settings.Style.Shape != LogShape.Fields ? LogStyles.Columns : _settings.Style, entry, _settings.Widest, wide), wide);
     }
 

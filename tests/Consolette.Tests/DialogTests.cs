@@ -258,4 +258,82 @@ public sealed class DialogTests
         Assert.Throws<ArgumentException>(() => new Dialog("a").Show(new Form().Text("a", "A")).Show(new Form().Text("b", "B")));
         Assert.Throws<ArgumentNullException>(() => new Dialog("a").Style(null!));
     }
+
+    private static Dialog Branches(int count, DialogStyle? style = null)
+    {
+        Dialog dialog = new Dialog("Which branch?").Style(style ?? DialogStyles.Window);
+        for (int i = 1; i <= count; i++) dialog.Button($"{i:00} branch");
+        return dialog;
+    }
+
+    [Theory]
+    [InlineData(10, 3)]
+    [InlineData(16, 6)]
+    [InlineData(40, 10)]
+    [InlineData(60, 16)]
+    [InlineData(6, 1)]
+    public void The_button_of_Enter_is_always_on_the_screen(int width, int height)
+    {
+        foreach (DialogStyle style in DialogStyles.All)
+        {
+            foreach (int down in new[] { 0, 1, 9, 19 })
+            {
+                string name = $"{down + 1:00} branch", answer = "", seen = "";
+                UI.Test(() => UI.FullScreen(_ => answer = Branches(20, style).Ask()), keys => keys.Down(down).Look(x => seen = x.Text).Enter(), width, height);
+                Assert.Equal(name, answer);
+                Assert.Contains(name[..2], seen);
+            }
+        }
+    }
+
+    [Fact]
+    public void Many_buttons_scroll_and_the_question_stays()
+    {
+        var looks = new List<string>();
+        void Look(Recording window) => looks.Add(window.Text);
+        UI.Test(() => Branches(12, DialogStyles.Choices).Ask(), keys => keys.Look(Look).Down(6).Look(Look).Press(ConsoleKey.RightArrow, 5).Look(Look).Enter(), 40, 10);
+        Assert.All(looks, look => Assert.Contains("Which branch?", look));
+        Assert.All(looks, look => Assert.InRange(look.Split('\n').Length, 1, 10));
+        Assert.Contains("❯ 01 branch", looks[0]);
+        Assert.DoesNotContain("12 branch", looks[0]);
+        Assert.Contains("❯ 07 branch", looks[1]);
+        Assert.Contains("❯ 12 branch", looks[2]);
+        Assert.DoesNotContain("01 branch", looks[2]);
+    }
+
+    [Fact]
+    public void A_long_text_and_many_buttons_share_a_low_window()
+    {
+        var looks = new List<string>();
+        void Look(Recording window) => looks.Add(window.Text);
+        string text = string.Join('\n', Enumerable.Range(1, 20).Select(i => $"line {i}"));
+        UI.Test(() => Assert.Equal("03 branch", Branches(12).Show(text).Ask()), keys => keys.Look(Look).Down(2).Look(Look).Press(ConsoleKey.RightArrow, 2).Look(Look).Enter(), 40, 14);
+        Assert.Contains("│  line 1  ", looks[0]);
+        Assert.Contains("↓ 16 more", looks[0]);
+        Assert.Contains("❯ 01 branch", looks[0]);
+        Assert.DoesNotContain("│  line 2  ", looks[1]);
+        Assert.Contains("│  line 3  ", looks[1]);
+        Assert.Contains("❯ 03 branch", looks[2]);
+        Assert.Contains("│  line 3  ", looks[2]);
+    }
+
+    [Fact]
+    public void In_a_low_window_the_beginning_of_the_question_stays()
+    {
+        string seen = "";
+        UI.Test(() => new Dialog("Save the changes?").Show("notes.md was changed.").Button("Save").Button("Discard").Button("Compare").Button("Cancel").Ask(),
+            keys => keys.Look(x => seen = x.Text).Enter(), 10, 3);
+        Assert.StartsWith("Save the", seen);
+        Assert.Contains("❯ Save", seen);
+    }
+
+    [Fact]
+    public void A_form_with_many_buttons_shows_the_field_with_the_cursor()
+    {
+        UI.Test(() =>
+        {
+            Dialog dialog = Branches(12).Show(new Form().Text("name", "Name").Text("user", "User").Text("mail", "Mail"));
+            Assert.Equal("02 branch", dialog.Ask());
+        }, keys => keys.See("Name").Type("a").Enter().Type("b").Enter().See("Mail").Type("c").Enter().See("❯ 01 branch").Down().See("❯ 02 branch").Enter(), 40, 10);
+    }
 }

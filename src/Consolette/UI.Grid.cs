@@ -40,7 +40,7 @@ public static partial class UI
         string question = "", CancellationToken cancellationToken = default) => new MultiDataGrid<T>(items, question).AskAsync(cancellationToken);
 
     /// <summary>
-    /// Shows something long on the whole window, a text or any component: <c>UI.Pager(File.ReadAllText("app.log"))</c>. The user scrolls with
+    /// Shows any long component on the whole window: <c>UI.Pager(new Markdown(File.ReadAllText("manual.md")))</c>. The user scrolls with
     /// the arrows and Space, searches with / and closes it with q. When everything fits into the window, and in a pipe or a file, it is
     /// simply printed.
     /// </summary>

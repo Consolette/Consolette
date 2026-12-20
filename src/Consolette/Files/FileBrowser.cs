@@ -31,10 +31,12 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
 
     private FileSource _files = DiskFiles.Shared;
     private string? _folder, _startIn, _startAt, _given;
+    private string _base = string.Empty; // names in the default begin here, also when the first folder is another one
+    private IReadOnlyList<string>? _startWith;
     private string _note = string.Empty;
     private string[] _patterns = [];
     private List<FileItem> _items = [];
-    private bool _showsPoints, _many;
+    private bool _showsPoints, _many, _touched;
     private int _detailRoom;
 
     // ------------------------------------------------------------------ settings
@@ -49,9 +51,20 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
 
     public bool Many { get => _many; set => (_many, _folder) = (value, null); }
 
-    public string StartIn { set => (_startIn, _startAt, _folder) = (value, null, null); }
+    public string StartIn { set => (_startIn, _folder) = (value, null); }
 
+    /// <summary>The path under the cursor at the beginning.</summary>
     public string StartAt { set => (_startAt, _folder) = (value, null); }
+
+    /// <summary>The paths that are chosen at the beginning. The cursor stands on the first one. None: Enter alone means no files.</summary>
+    public IReadOnlyList<string> StartWith
+    {
+        set
+        {
+            _startWith = value;
+            StartAt = value is [var first, ..] ? first : string.Empty;
+        }
+    }
 
     /// <summary>"*.png", ".png" or the whole name of a file.</summary>
     public string[] Patterns
@@ -79,10 +92,11 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         Show(NameInColor);
         Disable(item => item.Closed);
         string start = Rules.Full(_files.Start, _startIn ?? string.Empty, _files.Home), name = string.Empty;
-        if (_startAt is not null) start = Rules.Full(start, _startAt, _files.Home);
+        _base = _files.Find(start) is { IsFolder: false } ? Rules.Parent(start) ?? start : start;
+        if (_startAt is { Length: > 0 }) start = Rules.Full(_base, _startAt, _files.Home);
         FileItem? found = _files.Find(start);
         // A folder that does not exist any more: the nearest one that does, and a word about it.
-        string note = found is null ? $"{Rules.NameOf(start)}: there is no such folder" : string.Empty;
+        string note = found is null ? $"{Rules.NameOf(start)}: there is no such {(_startAt is { Length: > 0 } ? What : "folder")}" : string.Empty;
         if (found is not { IsFolder: true } || _startAt is { Length: > 0 }) (start, name) = (Rules.Parent(start) ?? start, Rules.NameOf(start));
         while (!GoTo(start, name))
         {
@@ -97,6 +111,49 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         }
 
         _note = note;
+        if (_many && !_touched) ChooseDefault();
+    }
+
+    private void ChooseDefault()
+    {
+        _chosen.Clear();
+        _isChosen.Clear();
+        (string Folder, List<FileItem> Items)? read = null;
+        foreach (string path in _startWith ?? [])
+        {
+            string full = Rules.Full(_base, path, _files.Home);
+            if (Problem(full, Rules.NameOf(full)) is { } problem)
+            {
+                _note = problem;
+                continue;
+            }
+
+            string folder = Rules.Parent(full) ?? full;
+            if (read?.Folder != folder) read = (folder, _files.Read(folder, out _) ?? []);
+            Choose(Named(folder, Rules.NameOf(full), read.Value.Items) is { } item ? Rules.Join(folder, item.Name) : full, true);
+        }
+
+        Mark();
+    }
+
+    /// <summary>
+    /// The item with this name. Many disks find "readme.md" also when the name is "README.md", or when it writes an accent in another way.
+    /// So when the disk knows the name and the list does not, the one that only looks different is meant.
+    /// </summary>
+    private FileItem? Named(string folder, string name, List<FileItem> items) => items.Find(item => item.Name == name)
+        ?? (_files.Find(Rules.Join(folder, name)) is null ? null : items.Find(item => string.Equals(Composed(item.Name), Composed(name), StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>The name with every accent in the same character as its letter.</summary>
+    private static string Composed(string name)
+    {
+        try
+        {
+            return name.Normalize();
+        }
+        catch (ArgumentException)
+        {
+            return name; // Windows allows names with half a character
+        }
     }
 
     private bool GoTo(string folder, string name = "")
@@ -112,7 +169,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         (_folder, _items, _showsPoints, _note) = (folder, Sorted(folder, items), name.StartsWith('.'), string.Empty);
         _facts.Clear();
         Fill(string.Empty);
-        if (name.Length > 0) GoTo(All.FirstOrDefault(node => node.Value.Name == name && node.IsOpen && !ReferenceEquals(node.Value, Here)));
+        if (name.Length > 0 && Named(folder, name, _items) is { } item) GoTo(All.FirstOrDefault(node => node.IsOpen && ReferenceEquals(node.Value, item)));
         return true;
     }
 
@@ -203,9 +260,12 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         get
         {
             Open();
-            return IsPlace || (Kind == FileKind.Files && Current?.Value.IsFolder == true);
+            return IsPlace || (Kind == FileKind.Files && Current?.Value.IsFolder == true && !TakesNothing);
         }
     }
+
+    /// <summary>The default is no file at all, and the user has pressed nothing else.</summary>
+    private bool TakesNothing => _many && !_touched && _startWith is { Count: 0 };
 
     public bool IsEnd(ConsoleKeyInfo key) =>
         (key.Key == ConsoleKey.Enter && !EnterOpens) || (_many && _chosen.Count > 0 && key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control);
@@ -218,6 +278,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     {
         Open();
         bool used = Use(key);
+        _touched |= used;
         (answers, AnswersNow) = (AnswersNow, false);
         return used;
     }
@@ -295,6 +356,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     /// <summary>All chosen paths in the order in which they were chosen. Without any it is the one under the cursor.</summary>
     public bool TryMany(out IReadOnlyList<string> paths, out string problem)
     {
+        Open();
         problem = string.Empty;
         if (_chosen.Count > 0)
         {
@@ -302,6 +364,8 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
             return true;
         }
 
+        paths = [];
+        if (TakesNothing) return true;
         bool found = TryOne(out string path, out problem);
         paths = found ? [path] : [];
         return found;
@@ -311,15 +375,36 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     public string? Give(string text)
     {
         Open();
+        return Give(text, _folder!);
+    }
+
+    /// <summary>Takes a path of the default.</summary>
+    public string? GiveDefault(string path)
+    {
+        Open();
+        return Give(path, _base);
+    }
+
+    private string? Give(string text, string folder)
+    {
         text = text.Trim();
-        string path = Rules.Full(_folder!, text, _files.Home);
-        if (text.Length == 0 || _files.Find(path) is not { } item) return $"There is no {(Kind == FileKind.Folders ? "folder" : "file")} \"{text}\".";
-        if (item.IsFolder && Kind == FileKind.Files) return $"\"{text}\" is a folder, not a file.";
-        if (!item.IsFolder && Kind == FileKind.Folders) return $"\"{text}\" is a file, not a folder.";
-        if (!item.IsFolder && !Fits(item.Name)) return $"Only {Wanted} can be chosen.";
+        string path = Rules.Full(folder, text, _files.Home);
+        if (text.Length == 0) return $"There is no {What} \"\".";
+        if (Problem(path, text) is { } problem) return problem;
         _given = path;
         if (_many) Choose(path, true);
         return null;
+    }
+
+    private string What => Kind == FileKind.Folders ? "folder" : "file";
+
+    /// <summary>Why this path cannot be chosen, or null. The name is how the message calls it.</summary>
+    private string? Problem(string path, string name)
+    {
+        if (_files.Find(path) is not { } item) return $"There is no {What} \"{name}\".";
+        if (item.IsFolder && Kind == FileKind.Files) return $"\"{name}\" is a folder, not a file.";
+        if (!item.IsFolder && Kind == FileKind.Folders) return $"\"{name}\" is a file, not a folder.";
+        return item.IsFolder || Fits(item.Name) ? null : $"Only {Wanted} can be chosen.";
     }
 
     public bool Exists(string text) => _files.Find(Rules.Full(Folder, text.Trim(), _files.Home)) is not null;
@@ -329,7 +414,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         _chosen.Clear();
         _isChosen.Clear();
         _places.Clear();
-        (_folder, _given, _note) = (null, null, string.Empty);
+        (_folder, _given, _note, _touched) = (null, null, string.Empty, false);
     }
 
     private string Wanted => string.Join(" or ", _patterns);

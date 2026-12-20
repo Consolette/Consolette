@@ -182,7 +182,8 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     /// <summary>The scale of the colors. Values around zero get two colors, one for each side.</summary>
     private readonly record struct Scale(double Low, double High, bool BothSides)
     {
-        public double Place(double value) => High > Low ? Math.Clamp((value / 2 - Low / 2) / (High / 2 - Low / 2), 0, 1) : 1;
+        // When all values are the same, they are all the largest one. But nothing at all stays quiet.
+        public double Place(double value) => High > Low ? Math.Clamp((value / 2 - Low / 2) / (High / 2 - Low / 2), 0, 1) : High == 0 ? 0 : 1;
 
         /// <summary>How far a value is from the quiet end: from 0 to 1.</summary>
         public double Strength(double value) => BothSides ? Math.Abs(Place(value) - 0.5) * 2 : Place(value);

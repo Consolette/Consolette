@@ -161,7 +161,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         _form!.GoToEnd(last);
     }
 
-    /// <summary>Up and down: a long text scrolls, then they go to another row of buttons or back into the form.</summary>
+    /// <summary>Up and down: a long text scrolls, else they go to another row of buttons or back into the form.</summary>
     private bool Turn(ConsoleKey key)
     {
         int page = key switch { ConsoleKey.PageUp or ConsoleKey.PageDown => 8, ConsoleKey.Home or ConsoleKey.End => Math.Max(1, _hidden), _ => 1 };
@@ -319,10 +319,20 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             : parts.Help.Count > 0 ? TextLayout.Wrap(parts.Help, room) : [];
         List<Row> buttons = ButtonRows(theme, active && !_inForm, room, look, limit);
 
-        // What is left belongs to the content. In a low window the empty rows go first.
-        int least = Math.Max(1, Math.Min(3, _content.Count));
-        int used = head.Count + problem.Count + buttons.Count + (framed ? frame.Down + (inLine && look.Frame.TitleBand ? 1 : 0) : 0);
-        List<Row> content = _content.Count == 0 ? [] : parts.Body!(room, limit == int.MaxValue ? limit : Math.Max(least, limit - used));
+        // In a low window the empty rows go first. Then many buttons scroll, the content gets what is left, and the end of the title goes.
+        int used = problem.Count + (framed ? frame.Down + (inLine && look.Frame.TitleBand ? 1 : 0) : 0);
+        int both = limit - used - head.Count; // for the content and the buttons
+        if (Lined && buttons.Count > 1 && limit < int.MaxValue)
+        {
+            int top = _top, wanted = _content.Count == 0 ? 0 : Content(theme, active, room, int.MaxValue).Count;
+            _top = top; // without a limit nothing scrolls
+            if (buttons.Count + wanted > both) buttons = Near(buttons, Math.Max(1, both - Math.Min(wanted, both / 2)), room, theme);
+        }
+
+        used += buttons.Count;
+        if (head.Count > Math.Max(1, limit - used)) head = head.GetRange(0, Math.Max(1, limit - used));
+        used += head.Count;
+        List<Row> content = Fits() ? parts.Body!(room, limit == int.MaxValue ? limit : Math.Max(1, limit - used)) : [];
         int free = limit == int.MaxValue ? 9 : limit - used - content.Count;
         bool gapAbove = free >= 3, gapBelow = free >= 2, gapEnd = free >= 1;
 
@@ -347,6 +357,24 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (!OnScreen && KeysShown && rows.Count < limit && KeyRow(width - 2, theme) is { Count: > 0 } keys) rows.Add(RowKit.Of("  ", default).Put(keys));
         if (rows.Count > limit) rows.RemoveRange(0, rows.Count - limit); // the buttons are at the end
         return rows;
+
+        // A form always shows its field with the cursor, because the keys go to it.
+        bool Fits()
+        {
+            if (_content.Count > 0 && (_form is not null || limit > used)) return true;
+            _hidden = 0; // nothing that could scroll
+            return false;
+        }
+    }
+
+    /// <summary>The buttons around the current one when there is no room for all of them, with a bar that says so.</summary>
+    private List<Row> Near(List<Row> buttons, int most, int room, UiTheme theme)
+    {
+        if (buttons.Count <= most) return buttons;
+        int first = Math.Clamp(At - most / 2, 0, buttons.Count - most), wide = RowKit.Widest(buttons);
+        List<Row> near = buttons.GetRange(first, most);
+        if (most > 1 && wide + 2 <= room) RowMarks.Bar(near, wide + 1, first, most, buttons.Count, theme, IsAscii);
+        return near;
     }
 
     /// <summary>On a picture the buttons say enough, and a line below the frame would hide more of it.</summary>
@@ -356,7 +384,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     {
         if (_inForm) return PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", "next"), ("Esc", Buttons[Way].Text.ToLowerInvariant()));
         (string, string) enter = ("Enter", Buttons[At].Text.ToLowerInvariant()), escape = ("Esc", Buttons[Way].Text.ToLowerInvariant());
-        (string, string) move = (Lined ? "↑↓" : "←→", "move");
+        (string, string) move = (Lined && _hidden == 0 ? "↑↓" : "←→", "move"); // a long text needs the others for itself
         return Buttons.Count == 1 ? PromptLook.Keys(room, string.Empty, theme, enter)
             : At == Way ? PromptLook.Keys(room, string.Empty, theme, move, enter) : PromptLook.Keys(room, string.Empty, theme, move, enter, escape);
     }

@@ -42,4 +42,13 @@ public class StyleSequenceTests
         var seq = StyleSequence.For(style, ColorMode.Ansi16);
         Assert.StartsWith("\x1b[0;1;31m", seq.Sequence);
     }
+
+    [Fact]
+    public void A_new_link_does_not_copy_all_the_others()
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 8_000; i++) Assert.Equal($"https://many.example/{i}", UiStyle.Plain.Link($"https://many.example/{i}").LinkAddress);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(bytes < 8_000 * 1_000, $"{bytes / 8_000} bytes for a link");
+    }
 }

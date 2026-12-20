@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 
 namespace Consolette;
@@ -100,8 +101,9 @@ public sealed record LogStyle
             // Names stand below each other, but one long name must not push all texts to the right.
             bool column = Mark is LogMark.Word or LogMark.Pill && Around.Close.Length == 0 && !narrow;
             int room = column ? Math.Min(categoryWidth, 16) : 0;
-            head.Put(entry.Category + (column ? string.Empty : ":"), theme.AccentStyle.WithBold(false));
-            head.Put(RowKit.Space(Math.Max(room - CharacterWidth.Width(entry.Category), 0) + (column ? 2 : 1)), default);
+            string category = RowKit.OneRow(entry.Category);
+            head.Put(category + (column ? string.Empty : ":"), theme.AccentStyle.WithBold(false));
+            head.Put(RowKit.Space(Math.Max(room - CharacterWidth.Width(category), 0) + (column ? 2 : 1)), default);
             if (column && head.Columns() <= width * 2 / 5) indent = head.Columns();
         }
 
@@ -111,12 +113,13 @@ public sealed record LogStyle
             LogKind.Error => theme.ErrorStyle,
             _ => theme.TextStyle,
         });
+        if (text.Count > 0) text[^1] = text[^1] with { Text = text[^1].Text.TrimEnd('\r', '\n') }; // the end of the last line is no row of its own
         // The head and the text wrap together, so a long name of a part never leaves a small column for the text.
         Row all = new Row(head).Put(text);
         if (Shape == LogShape.Line)
         {
             foreach ((string name, object? value) in entry.Values)
-                all.Put("  ", default).Put(name + "=", theme.MutedStyle).Put(ValueText(value), theme.InfoStyle);
+                all.Put("  ", default).Put(RowKit.OneRow(name) + "=", theme.MutedStyle).Put(ValueText(value), theme.InfoStyle);
         }
 
         if (width > 0 && indent > width * 2 / 5) indent = Math.Min(2, width / 3);
@@ -125,12 +128,12 @@ public sealed record LogStyle
 
         if (Shape == LogShape.Details)
         {
-            int names = entry.Values.Select(v => CharacterWidth.Width(v.Name)).DefaultIfEmpty(0).Max();
+            string[] titles = Array.ConvertAll(entry.Values, v => RowKit.OneRow(v.Name));
+            int names = titles.Select(CharacterWidth.Width).DefaultIfEmpty(0).Max();
             for (int i = 0; i < entry.Values.Length; i++)
             {
-                (string name, object? value) = entry.Values[i];
                 Row row = new Row(below).Put(i == entry.Values.Length - 1 ? "└ " : "├ ", theme.BorderStyle)
-                    .Put(RowKit.Of(name, theme.MutedStyle).Pad(names + 2)).Put(RowKit.Clean(RowKit.Text(value)), theme.InfoStyle);
+                    .Put(RowKit.Of(titles[i], theme.MutedStyle).Pad(names + 2)).Put(RowKit.OneRow(RowKit.Text(entry.Values[i].Value)), theme.InfoStyle);
                 rows.Add(width > 0 ? row.Cut(width) : row);
             }
         }
@@ -143,11 +146,11 @@ public sealed record LogStyle
         return rows;
     }
 
-    /// <summary>Wraps a row. The following rows begin with <paramref name="below"/>.</summary>
+    /// <summary>Wraps a row. The following rows begin with <paramref name="below"/>. With a width of 0 only a line break begins one.</summary>
     private static List<Row> Hang(Row all, Row below, int width, string right, UiTheme theme)
     {
+        if (width <= 0) width = int.MaxValue;
         int indent = below.Columns(), room = width - indent;
-        if (width <= 0) return [all];
         // The first row is as long as the others: the time on the right side keeps its column free.
         int rightWidth = right.Length > 0 && room >= right.Length + 20 ? right.Length + 2 : 0;
         if (all.Columns() <= width - rightWidth && !all.Any(s => s.Text.Contains('\n')))
@@ -189,19 +192,21 @@ public sealed record LogStyle
 
     // ------------------------------------------------------------------ name=value
 
+    private static readonly SearchValues<char> Special = SearchValues.Create(" \"=\r\n\t");
+
     /// <summary>A value that can be read again: in quotes when it has spaces or signs that would end it.</summary>
     private static string ValueText(object? value)
     {
         string text = RowKit.Clean(value is null ? "null" : RowKit.Text(value));
-        return text.Length > 0 && text.IndexOfAny([' ', '"', '=', '\n', '\t']) < 0
-            ? text : "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
+        return text.Length > 0 && !text.AsSpan().ContainsAny(Special)
+            ? text : "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r\n", "\n").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"";
     }
 
     private List<Row> Fields(LogEntry entry, int kind, int width, UiStyle color, UiTheme theme)
     {
         var row = new Row();
         void Put(string name, string value, UiStyle style) =>
-            row.Put(row.Count > 0 ? " " : string.Empty, default).Put(name + "=", theme.MutedStyle).Put(value, style);
+            row.Put(row.Count > 0 ? " " : string.Empty, default).Put(RowKit.OneRow(name) + "=", theme.MutedStyle).Put(value, style);
 
         if (Time.Length > 0) Put("time", entry.Time.ToString(Time, CultureInfo.InvariantCulture), theme.TextStyle);
         Put("level", Words[kind], color);
@@ -209,7 +214,7 @@ public sealed record LogStyle
         Put("text", ValueText(entry.Text.PlainText), entry.Kind == LogKind.Error ? theme.ErrorStyle : theme.TextStyle);
         foreach ((string name, object? value) in entry.Values) Put(name, ValueText(value), theme.InfoStyle);
         if (entry.Error is { } error) Put("error", ValueText($"{error.GetType().Name}: {error.Message}"), theme.ErrorStyle);
-        return width > 0 ? Hang(row, [], width, string.Empty, theme) : [row];
+        return Hang(row, [], width, string.Empty, theme);
     }
 }
 

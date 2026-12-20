@@ -405,4 +405,13 @@ public sealed class ExportTests
         Assert.Contains("✓ Ready for Leeds", screen.Text);
         Assert.DoesNotContain("Working", screen.Text);
     }
+
+    [Fact]
+    public void A_page_keeps_the_last_rows_that_have_only_a_background()
+    {
+        Recording bar = UI.Record(() => Console.Write("title\n\e[41m     \e[0m\n"));
+        Assert.Contains("title\n<span", bar.ToHtml());
+        Assert.Contains(">     </span></pre>", bar.ToHtml());
+        Assert.DoesNotContain("\n", UI.Record(() => Console.Write("title\n\n\n")).ToHtml());
+    }
 }

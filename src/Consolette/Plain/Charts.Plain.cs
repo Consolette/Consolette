@@ -13,10 +13,10 @@ public abstract partial class ValueChart<TSelf>
     {
         List<ChartItem> items = Shown();
         if (items.Count == 0) return RowKit.NoData(theme);
-        double sum = items.Where(item => double.IsFinite(item.Value)).Sum(item => item.Value);
+        double sum = items.Sum(item => ChartNumbers.Part(item.Value));
         return [.. items.SelectMany(item => PlainLooks.Line(item.Label, item.Parts is { } parts
             ? string.Join(", ", parts.Select((value, i) => $"{(i < series.Length ? series[i] : string.Empty)} {Text(value)}".TrimStart()))
-            : percent && sum > 0 ? $"{Text(item.Value)} ({ValueFormat.Percent(item.Value, sum, 0)})" : Text(item.Value), width, theme))];
+            : percent && sum > 0 && double.IsFinite(item.Value) ? $"{Text(item.Value)} ({ValueFormat.Percent(item.Value, sum, 0)})" : Text(item.Value), width, theme))];
 
         string Text(double value) => double.IsFinite(value) ? Number(value) : "no value";
     }
@@ -31,14 +31,11 @@ public sealed partial class ShareChart
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        List<(string Label, double Value, UiColor? Color)> parts = _top == 0 ? _items : [.. _items.OrderByDescending(item => item.Value)];
-        if (_top > 0 && parts.Count > _top + 1) parts = [.. parts.Take(_top), (_others, parts.Skip(_top).Sum(item => Math.Max(0, item.Value)), null)];
-        double sum = parts.Sum(part => Math.Max(0, part.Value));
-        if (parts.Count == 0 || !double.IsFinite(sum)) return RowKit.NoData(theme);
-        if (sum == 0) sum = 1;
+        (List<(string Label, double Value, UiColor? Color)> parts, double total) = Shown(null);
+        if (parts.Count == 0) return RowKit.NoData(theme);
         int decimals = ChartNumbers.Decimals(parts.Select(part => part.Value));
         return [.. parts.SelectMany(part => PlainLooks.Line(part.Label,
-            $"{Number(part.Value, decimals)} ({ValueFormat.Percent(part.Value, sum, 1)})", width, theme))];
+            double.IsFinite(part.Value) ? $"{Number(part.Value, decimals)} ({ValueFormat.Percent(part.Value, total, 1)})" : "no value", width, theme))];
     }
 }
 

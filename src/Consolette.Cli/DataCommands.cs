@@ -137,29 +137,48 @@ internal static class DataCommands
     /// <summary>Names and numbers: the first column with numbers and the first one with texts.</summary>
     private static List<(string Name, double Value)> Values(string[] words, Source source)
     {
-        Data data = source.DataOf(words, Pairs);
+        Data data = source.DataOf(words, PairsWithNumbers);
         if (data.Headers.Count == 1)
         {
             // Lines like "api 41", "41 api" (uniq -c, du) or only numbers.
-            return [.. data.Rows.Select((row, i) =>
-            {
-                string line = row[0]!.Trim();
-                string[] parts = line.Split((char[])[' ', '\t', '='], 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (parts.Length == 1) return ($"{i + 1}", Need(line));
-                if (Data.TryNumber(parts[0], out double first)) return (parts[1], first);
-                int at = line.LastIndexOfAny([' ', '\t', '=']);
-                return (line[..at].Trim(), Need(line[(at + 1)..]));
-            })];
+            return [.. data.Rows.Index().Where(row => !string.IsNullOrWhiteSpace(row.Item[0])).Select(row => OfLine(row.Item[0]!.Trim(), row.Index + 1))];
         }
 
         // Data without names of columns, for example the output of "du": the first line is data too.
-        if (data.Headers.Any(h => Data.TryNumber(h, out _))) data = data.WithoutHeader();
+        bool named = !data.StartsWithData();
+        if (!named) data = data.WithoutHeader();
         int[] numeric = [.. Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric)];
         if (numeric.Length == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         int name = Enumerable.Range(0, data.Headers.Count).Except(numeric).DefaultIfEmpty(-1).First();
-        int value = source.Columns is not null && numeric.Length > 1 && name < 0 ? numeric[1] : numeric[0];
-        if (name < 0 && numeric.Length > 1) name = numeric.First(c => c != value);
-        return [.. data.Rows.Select((row, i) => (name < 0 ? $"{i + 1}" : row.ElementAtOrDefault(name) ?? "", Data.ToNumber(row.ElementAtOrDefault(value))))];
+        int value = numeric[0];
+        if (name < 0 && numeric.Length > 1)
+        {
+            // Two columns with numbers: the first one names the bars, "2025,41". Only "du" writes the number before the name.
+            bool numberFirst = !named && data.Format == "tsv" && source.Columns is null;
+            (name, value) = numberFirst ? (numeric[1], numeric[0]) : (numeric[0], numeric[1]);
+        }
+
+        return [.. data.Rows.Select((row, i) => (name < 0 ? $"{i + 1}" : row[name] ?? "", Data.ToNumber(row[value])))];
+    }
+
+    // In "2025=41" the number stands behind, also when the name looks like one.
+    private static Data PairsWithNumbers(string[] words)
+    {
+        Data pairs = Pairs(words);
+        return pairs.IsNumeric(1) ? pairs : throw new UiAppException($"\"{pairs.Rows.Select(row => row[1]!).FirstOrDefault(value => value.Length > 0 && !Data.IsNumber(value))}\" is not a number.", 2);
+    }
+
+    // "api 41", "api=41", "41 api", or only a number.
+    private static (string Name, double Value) OfLine(string line, int number)
+    {
+        char[] marks = [' ', '\t', '='];
+        string[] parts = line.Split(marks, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length < 2) return ($"{number}", Need(line));
+        // Before "=" stands always the name, also when it is a number.
+        bool pair = line[parts[0].Length..].TrimStart().StartsWith('=');
+        if (!pair && Data.TryNumber(parts[0], out double first)) return (parts[1], first);
+        int at = line.LastIndexOfAny(marks);
+        return (line[..at].TrimEnd(marks), Need(line[(at + 1)..]));
     }
 
     internal static double Need(string text) =>

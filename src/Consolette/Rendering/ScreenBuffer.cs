@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Consolette.Rendering;
@@ -26,6 +27,11 @@ public sealed class ScreenBuffer
         _height = height;
         _cells = new Cell[width * height];
     }
+
+    private ScreenBuffer(Cell[] row) => (_cells, _width, _height) = (row, row.Length, 1);
+
+    /// <summary>A buffer of one row that writes into these cells.</summary>
+    internal static ScreenBuffer Over(Cell[] row) => new(row);
 
     /// <summary>Width in terminal columns.</summary>
     public int Width => _width;
@@ -82,7 +88,35 @@ public sealed class ScreenBuffer
         }
 
         if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return;
-        _cells[row * _width + column] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
+        Cell[] cells = _cells;
+        int at = row * _width + column;
+        if (cells[at].IsContinuation && !isContinuation) Blank(row, column); // a second half belongs to the character before it
+        if (column + 1 < _width && cells[at + 1].IsContinuation) Blank(row, column + 1);
+        cells[at] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
+    }
+
+    /// <summary>
+    /// The cells from one column to another, to be written over. A wide character that would keep only one half outside of
+    /// them becomes blank.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private Span<Cell> Range(int row, int from, int to)
+    {
+        int start = row * _width;
+        Cell[] cells = _cells;
+        if (cells[start + from].IsContinuation) Blank(row, from);
+        if (to < _width && cells[start + to].IsContinuation) Blank(row, to);
+        return cells.AsSpan(start + from, to - from);
+    }
+
+    /// <summary>Takes the wide character at this column away. Its background stays.</summary>
+    private void Blank(int row, int column)
+    {
+        Span<Cell> cells = _cells.AsSpan(row * _width, _width);
+        int first = column, end = column + 1;
+        while (first > 0 && cells[first].IsContinuation) first--;
+        while (end < cells.Length && cells[end].IsContinuation) end++;
+        for (int i = first; i < end; i++) cells[i] = new Cell { Rune = new Rune(' '), Style = cells[i].Style };
     }
 
     /// <summary>
@@ -122,13 +156,11 @@ public sealed class ScreenBuffer
         if (width <= 0 || (uint)row >= (uint)_height) return;
         int x0 = Math.Max(0, column);
         int x1 = Math.Min(_width, column + width);
-        int rowOffset = row * _width;
-        Cell cell = new() { Rune = rune, Style = style, IsContinuation = false };
-        for (int x = x0; x < x1; x++)
-        {
-            _cells[rowOffset + x] = cell;
-        }
+        if (x0 < x1) Range(row, x0, x1).Fill(new Cell { Rune = rune, Style = style });
     }
+
+    /// <summary>Makes cells of a row empty again.</summary>
+    internal void Erase(int column, int row, int width) => FillRun(column, row, width, default, default);
 
     /// <summary>
     /// Writes text at (column, row), clipping at the right edge.
@@ -160,7 +192,7 @@ public sealed class ScreenBuffer
             int start = Math.Max(0, -column);
             int limit = Math.Min(text.Length, _width - column);
             if (limit <= start) return;
-            Span<Cell> cells = _cells.AsSpan(row * _width + column + start, limit - start);
+            Span<Cell> cells = Range(row, column + start, column + limit);
             var cell = new Cell { Style = style };
             for (int i = 0; i < cells.Length; i++)
             {
@@ -178,38 +210,45 @@ public sealed class ScreenBuffer
             if (c == '\t')
             {
                 int next = (col / 8 + 1) * 8;
-                while (col < next) WriteCell(col++, row, new Rune(' '), style);
+                if (growable) GrowIfNeeded(next, row + 1);
+                FillRun(col, row, next - col, new Rune(' '), style);
+                col = next;
                 i++;
                 continue;
             }
 
-            if (c == '\x1b' && i + 1 < text.Length && text[i + 1] == '[')
+            if (c == '\x1b')
             {
-                // Skip a CSI sequence (ESC [ parameters final-byte) so that raw escape
-                // codes inside user data never corrupt the grid.
-                i += 2;
-                while (i < text.Length && text[i] is < '\x40' or > '\x7e') i++;
-                i++;
+                // Raw codes inside user data never corrupt the grid.
+                i += EscapeCodes.Length(text.AsSpan(i), out _);
                 continue;
             }
 
             int length = CharacterWidth.NextCluster(text.AsSpan(i), out int width);
             if (width > 0)
             {
-                if (width == 2 && col + 1 >= _width) break; // no room for a wide character: drop it
-                Rune.DecodeFromUtf16(text.AsSpan(i), out Rune first, out int used);
-                WriteCell(col, row, first, style);
-                if (length > used && (uint)col < (uint)_width && (uint)row < (uint)_height)
-                    _cells[row * _width + col].Cluster = Clusters.Number(text.Substring(i, length));
-                col++;
-                if (width == 2) WriteCell(col++, row, new Rune(' '), style, isContinuation: true);
+                if (growable) GrowIfNeeded(col + width, row + 1);
+                else if (col + width > _width) break; // half of a wide character is never drawn
+                WriteCluster(col, row, text.AsSpan(i, length), width, style);
+                col += width;
             }
 
             i += length;
         }
     }
 
-    /// <summary>Copies a cell as it is, with all its code points.</summary>
+    /// <summary>Writes one character with all its marks. The cells behind the first one belong to it.</summary>
+    private void WriteCluster(int column, int row, ReadOnlySpan<char> text, int width, UiStyle style)
+    {
+        if (column < 0) FillRun(column, row, width, new Rune(' '), style); // only a part of it can be seen
+        if (column < 0 || column >= _width || (uint)row >= (uint)_height) return;
+        Rune.DecodeFromUtf16(text, out Rune first, out int used);
+        Span<Cell> cells = Range(row, column, column + width);
+        cells[0] = new Cell { Rune = first, Style = style, Cluster = text.Length > used ? Clusters.Number(text.ToString()) : (ushort)0 };
+        for (int i = 1; i < cells.Length; i++) cells[i] = new Cell { Rune = new Rune(' '), Style = style, IsContinuation = true };
+    }
+
+    /// <summary>Copies a cell as it is, with all its code points. Both halves of a wide character have to be copied.</summary>
     internal void Put(int column, int row, in Cell cell)
     {
         if ((uint)column < (uint)_width && (uint)row < (uint)_height) _cells[row * _width + column] = cell;
@@ -222,14 +261,27 @@ public sealed class ScreenBuffer
     public void Copy(ScreenBuffer source, int column, int row, int firstRow = 0, int rows = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(source);
+        Copy(source, column, row, firstRow, rows, source.Width);
+    }
+
+    /// <summary>The same with only the first columns of the rows. Half of a wide character at an edge is left out.</summary>
+    internal void Copy(ScreenBuffer source, int column, int row, int firstRow, int rows, int columns)
+    {
         firstRow = Math.Max(0, firstRow);
-        rows = Math.Min(rows, source.Height - firstRow);
-        for (int y = 0; y < rows; y++)
+        rows = Math.Min(rows, Math.Min(source.Height - firstRow, _height - row));
+        int start = Math.Max(0, -column), limit = Math.Min(Math.Min(columns, source.Width), _width - column);
+        for (int y = Math.Max(0, -row); y < rows; y++)
         {
-            for (int x = 0; x < source.Width; x++)
+            ReadOnlySpan<Cell> cells = source._cells.AsSpan((firstRow + y) * source._width, source._width);
+            int x = start, end = limit;
+            while (x < end && cells[x].IsContinuation) x++;
+            while (end > x && end < cells.Length && cells[end].IsContinuation) end--;
+            while (x < end)
             {
-                Cell cell = source.ReadCell(x, firstRow + y);
-                if (!cell.IsEmpty) Put(column + x, row + y, cell);
+                int from = x;
+                while (x < end && !cells[x].IsEmpty) x++;
+                if (x > from) cells[from..x].CopyTo(Range(row + y, column + from, column + x));
+                else x++;
             }
         }
     }
@@ -240,42 +292,10 @@ public sealed class ScreenBuffer
     /// </summary>
     public void Fill(int column, int row, int width, int height, Rune rune, UiStyle style)
     {
-        // Fast path for blank fills (backgrounds, padding, rules of spaces):
-        // clip once, then write cells straight into the array.
-        if (rune.Value == 0)
-        {
-            int fx0 = Math.Max(0, column);
-            int fy0 = Math.Max(0, row);
-            int fx1 = Math.Min(_width, column + width);
-            int fy1 = Math.Min(_height, row + height);
-            Cell blank = new() { Rune = new Rune(' '), Style = style, IsContinuation = false };
-            for (int y = fy0; y < fy1; y++)
-            {
-                int rowOffset = y * _width;
-                for (int x = fx0; x < fx1; x++)
-                {
-                    _cells[rowOffset + x] = blank;
-                }
-            }
-
-            return;
-        }
-
-        int x0 = Math.Max(0, column);
-        int y0 = Math.Max(0, row);
-        int x1 = Math.Min(_width, column + width);
+        int x0 = Math.Max(0, column), x1 = Math.Min(_width, column + width);
         int y1 = Math.Min(_height, row + height);
-
-        Cell fillCell = rune.Value == 0
-            ? new Cell { Rune = new Rune(' '), Style = style, IsContinuation = false }
-            : new Cell { Rune = rune, Style = style, IsContinuation = false };
-        for (int y = y0; y < y1; y++)
-        {
-            int rowOffset = y * _width;
-            for (int x = x0; x < x1; x++)
-            {
-                _cells[rowOffset + x] = fillCell;
-            }
-        }
+        if (x0 >= x1) return;
+        var cell = new Cell { Rune = rune.Value == 0 ? new Rune(' ') : rune, Style = style };
+        for (int y = Math.Max(0, row); y < y1; y++) Range(y, x0, x1).Fill(cell);
     }
 }

@@ -7,7 +7,7 @@ Every shell runs with an empty home folder, so nothing of the user is read or ch
 is not installed is skipped, unless --need names it: then it is a failure (GitHub installs all four).
 The shells are checked at the same time. Exit code 0 = all checks passed.
 """
-import argparse, concurrent.futures, os, pty, re, select, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, hashlib, os, pty, re, select, shutil, signal, subprocess, sys, tempfile, time
 import fcntl, struct, termios
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "terminal"))
@@ -279,6 +279,78 @@ def pwsh():
         shutil.rmtree(home, ignore_errors=True)
 
 
+def ends(line, limit=20):
+    """Runs a line in sh without a terminal. Returns its output and code, or None when it did not end by itself."""
+    env = dict(os.environ, PATH=os.path.dirname(CUI) + ":" + os.environ["PATH"])
+    process = subprocess.Popen(["sh", "-c", line], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=True)
+    try:
+        out, _ = process.communicate(timeout=limit)
+        return out, process.returncode
+    except subprocess.TimeoutExpired:
+        return None
+    finally:
+        try:  # what still runs in the pipe would run for ever
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+
+
+def pipes():
+    """What passes lines on ends when nobody reads them any more, as every command of a pipe does."""
+    # "wait" sees the end of cui itself: the pipe of the check stays open as long as something runs.
+    got = ends("yes | cui progress Work | head -2")
+    check("pipe: progress ends when nobody reads its lines", got == ("y\ny\n", 0), str(got))
+    got = ends("cui spin Work -- yes | head -2")
+    check("pipe: spin ends when nobody reads the output", got == ("y\ny\n", 0), str(got))
+    got = ends("seq 1 20000 | cui progress Work | tail -1")
+    check("pipe: progress passes every line on", got == ("20000\n", 0), str(got))
+    # A pipe can be set so that it does not wait for its reader. Nothing may be lost then.
+    got = ends("{ python3 -c 'import os; os.set_blocking(1, False)'; seq 1 50000 | cui progress Work; } | { sleep 1; tail -1; }")
+    check("pipe: progress waits for a slow reader", got == ("50000\n", 0), str(got))
+    got = ends("f=$(mktemp); { echo one; seq 1 3 | cui progress Work; cui spin Work -- echo two; echo three; } > $f; cat $f; rm $f")
+    check("pipe: lines go into a file in their order", got == ("one\n1\n2\n3\ntwo\nthree\n", 0), str(got))
+
+
+def install():
+    """The script that installs cui, with a small program instead of the real one."""
+    home = os.path.realpath(tempfile.mkdtemp(prefix="cui-install-"))
+    try:
+        source = os.path.join(home, "from")
+        os.makedirs(source)
+        with open(f"{source}/cui", "w") as file:
+            file.write('#!/bin/sh\n[ "$1" = --version ] && echo 1.2.3 || echo "ok: $2"\n')
+        os.chmod(f"{source}/cui", 0o755)
+        system = "osx" if sys.platform == "darwin" else "linux"
+        sums = ""
+        for name in (f"cui-{system}-arm64.tar.gz", f"cui-{system}-x64.tar.gz"):
+            subprocess.run(["tar", "-czf", f"{source}/{name}", "-C", source, "cui"], check=True)
+            with open(f"{source}/{name}", "rb") as file:
+                sums += f"{hashlib.sha256(file.read()).hexdigest()}  {name}\n"
+        with open(f"{source}/checksums.txt", "w") as file:
+            file.write(sums)
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "install.sh")
+
+        def run(sh, **more):
+            env = {"PATH": os.environ["PATH"], "HOME": home, "CUI_FROM": "file://" + source, **more}
+            r = subprocess.run([sh, script], capture_output=True, text=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
+            return r.returncode, r.stdout + r.stderr
+
+        for sh in filter(shutil.which, ("sh", "dash", "bash")):
+            # In a container there is no SHELL: "RUN curl … | sh" must not stop there.
+            code, got = run(sh)
+            check(f"install with {sh}: works without SHELL", code == 0 and f"ok: cui 1.2.3 is in {home}/.local/bin" in got, f"{code} {got}")
+            for shell, file in (("/bin/zsh", ".zshrc"), ("/usr/bin/fish", "config.fish"), ("/bin/bash", ".bashrc")):
+                code, got = run(sh, SHELL=shell, CUI_DIR=f"{home}/own folder")
+                check(f"install with {sh}: says what to do in {shell}", code == 0 and file in got and os.path.exists(f"{home}/own folder/cui"), f"{code} {got}")
+        with open(f"{source}/checksums.txt", "w") as file:
+            file.write(re.sub("[0-9a-f]{64}", "0" * 64, sums))
+        code, got = run("sh", CUI_DIR=f"{home}/other")
+        check("install: a wrong checksum installs nothing", code == 1 and "damaged" in got and not os.path.exists(f"{home}/other/cui"), f"{code} {got}")
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def guarded(name, work):
     try:
         work()
@@ -286,7 +358,7 @@ def guarded(name, work):
         check(f"{name}: the check itself", False, repr(error))
 
 
-todo = []
+todo = [("pipe", pipes), ("install", install)]
 for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]:
     if shutil.which(name):
         todo.append((name, work))

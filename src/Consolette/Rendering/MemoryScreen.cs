@@ -38,7 +38,7 @@ public sealed class MemoryScreen : UiOutput
     {
         get
         {
-            lock (_terminal) return (IsInteractive ? _terminal.GetScreenText() : _codes.ToString()).ReplaceLineEndings("\n").TrimEnd();
+            lock (_terminal) return (IsInteractive ? _terminal.GetScreenText() : _codes.ToString()).Replace("\r\n", "\n").TrimEnd();
         }
     }
 

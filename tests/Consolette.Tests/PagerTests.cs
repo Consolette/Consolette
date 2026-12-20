@@ -212,4 +212,97 @@ public sealed class PagerTests
         // The limit is wide, because the computer of a test can be busy.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"it took {watch.Elapsed}");
     }
+
+    [Fact]
+    public void Color_codes_of_a_log_are_colors_and_not_letters()
+    {
+        string log = string.Join('\n', Enumerable.Range(1, 60).Select(i => $"\e[32m12:00:01\e[0m \e[1;31mERROR\e[0m payment {i} failed, \e[36mretry\e[0m"));
+        string text = "";
+        UI.Test(() => UI.Pager(log), keys => keys.Look(x => text = x.Text).Type("/error payment").Enter().See("1 of 60").Type("q"), 60, 6);
+        Assert.StartsWith("12:00:01 ERROR payment 1 failed, retry", text);
+        Assert.Contains("\n12:00:01 ERROR payment 2 failed, retry", text);
+
+        Pager pager = new(log);
+        var buffer = ScreenBuffer.Create(50, 6);
+        pager.RenderComponent(buffer, 0, 0, 50, 6);
+        Assert.Equal(UiColor.Ansi16(2), buffer.ReadCell(0, 0).Style.Foreground);
+        Assert.Equal(UiColor.Ansi16(1), buffer.ReadCell(9, 0).Style.Foreground);
+    }
+
+    [Fact]
+    public void Color_codes_do_not_come_back_when_the_text_moves_sideways()
+    {
+        string log = string.Join('\n', Enumerable.Range(1, 60).Select(i => $"\e[38;2;255;100;0mERROR\e[0m something {i} " + new string('x', 80)));
+        string seen = "";
+        UI.Test(() => new Pager(log).Wrap(false).Show(), keys => keys.Right().Look(x => seen = x.Text).Type("q"), 40, 6);
+        Assert.StartsWith("mething 1 xx", seen);
+    }
+
+    [Theory]
+    [InlineData("日本語のとても長い文章がここにあります。検索したい言葉は東京駅です。", "東京駅")]
+    [InlineData("sha256 9f8e7d6c5b4a392817066554433221100ffeeddccbbaa99887766554436f5e4d3c2b1a0998", "6f5e4d3c2b1a0998")]
+    [InlineData("see https://example.com/a/very/long/way/to/the/needle/in/the/haystack/of/paths for more", "needle")]
+    [InlineData("one two  three   four", "two  three   four")]
+    [InlineData("          behind many spaces", "  behind many")]
+    public void A_word_is_found_wherever_the_row_ends(string line, string word)
+    {
+        for (int width = 2; width <= 90; width++)
+        {
+            PagerText text = PagerText.Of(line + "\nend", width, wraps: true);
+            PagerMatch match = Assert.Single(text.Find(word));
+            Assert.Equal(word.Replace(" ", ""), Marked(text, match).Replace(" ", ""));
+        }
+    }
+
+    [Fact]
+    public void Only_what_stands_in_the_text_is_found()
+    {
+        PagerText text = PagerText.Of("ab cd\nef", 2, wraps: true);
+        Assert.Equal(3, text.Rows.Count);
+        Assert.Empty(text.Find("abcd")); // there is a space
+        Assert.Empty(text.Find("cdef")); // there is a new line
+        Assert.Single(text.Find("ab cd"));
+        Assert.Single(text.Find("b c"));
+        Assert.Equal([0, 0, 1], PagerText.Of("aaaa aa", 4, wraps: true).Find("aa").Select(match => match.Row));
+    }
+
+    [Fact]
+    public void A_match_over_several_rows_is_marked_in_all_of_them()
+    {
+        Pager pager = new Pager("0123456789abcdefghijklmnopqrstuvwxyz").Search("89abcdefghijklmn").Style(PagerStyles.Band with { ScrollBar = false });
+        var buffer = ScreenBuffer.Create(6, 8);
+        pager.RenderComponent(buffer, 0, 0, 6, 8);
+        UiColor plain = buffer.ReadCell(0, 0).Style.Background;
+        string marks = string.Concat(Enumerable.Range(0, 36).Select(i => buffer.ReadCell(i % 6, i / 6).Style.Background == plain ? '.' : '#'));
+        Assert.Equal("........################............", marks);
+    }
+
+    /// <summary>The text that a match marks.</summary>
+    private static string Marked(PagerText text, PagerMatch match)
+    {
+        var marked = new System.Text.StringBuilder();
+        for (int row = 0; row < text.Rows.Count; row++)
+        {
+            string all = string.Concat(text.Rows[row].Select(part => part.Text));
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (match.Has(row, i)) marked.Append(all[i]);
+            }
+        }
+
+        return marked.ToString();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_line_behind_the_end_starts_at_the_end(bool wraps)
+    {
+        string text = string.Join('\n', Enumerable.Range(1, 100).Select(i => $"Line {i}"));
+        string seen = "";
+        UI.Test(() => new Pager(text).Wrap(wraps).StartAt(500).Show(), keys => keys.Look(x => seen = x.Text).Type("q"), 60, 6);
+        Assert.StartsWith("Line 96 ", seen);
+        Assert.Contains("96–100 of 100", seen);
+        Assert.StartsWith("Line 1 ", Shown.Text(new Pager(text).Wrap(wraps).StartAt(-3)));
+    }
 }
