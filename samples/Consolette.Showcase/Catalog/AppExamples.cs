@@ -78,7 +78,24 @@ public static class AppExamples
                 UiAppResult result = app.Test("deploy --traget production");
                 UI.Say(result.Errors);
                 """),
+        Example.Of("App", "Its own shell", "Started without arguments the program asks for one command after the other. Tab, colors, a history and help work at once.",
+            () => UI.Test(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter(), width: 60),
+            code: """
+                UI.App("shop", "Manages a small shop")
+                    .Command("add", "Adds an item", c => c
+                        .Argument<string>("name", "Its name")
+                        .Do(name => UI.Ok($"{name} is in the shop")))
+                    .Command("list", "Shows all items", c => c
+                        .Do(() => UI.Say("1 pear")))
+                    .Shell("shop> ")
+                    .Run(args);
+                """),
     ];
+
+    private static UiCommandBase Shop() => UI.App("shop", "Manages a small shop")
+        .Command("add", "Adds an item", c => c.Argument<string>("name", "Its name").Do(name => UI.Ok($"{name} is in the shop")))
+        .Command("list", "Shows all items", c => c.Do(() => UI.Say("1 pear")))
+        .Shell("shop> ");
 
     private static UiCommandBase Notes() => UI.App("notes", "Keeps short notes")
         .Option<string?>("theme", "Colors", null).OneOf("nord", "paper")

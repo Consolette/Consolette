@@ -724,7 +724,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         Build();
         text = text.Trim();
         List<Node> items = [.. _all.Where(node => !node.IsGroup)];
-        found = items.Find(node => node.Plain == text) ?? items.Find(node => string.Equals(node.Plain, text, StringComparison.OrdinalIgnoreCase));
+        found = items.Find(node => node.Plain == text) ?? items.Find(node => string.Equals(node.Plain, text, StringComparison.OrdinalIgnoreCase))
+            ?? items.Find(node => node.HasValue && node.Value is Enum value && string.Equals(value.ToString(), text, StringComparison.OrdinalIgnoreCase)); // "ReadOnly" is shown as "Read only"
         if (found is null && text.Length > 0)
         {
             string start = Fuzzy.Fold(text);

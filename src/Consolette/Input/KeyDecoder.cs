@@ -9,6 +9,9 @@ namespace Consolette;
 /// </summary>
 internal sealed class KeyDecoder
 {
+    /// <summary>Asks the terminal to tell Shift+Enter from Enter, and takes it back.</summary>
+    public const string TellAll = "\e[>1u", TellLess = "\e[<u";
+
     private readonly Queue<ConsoleKeyInfo> _keys = new();
     private readonly List<byte> _bytes = [];
     private long _last;
@@ -16,6 +19,9 @@ internal sealed class KeyDecoder
     public bool HasKey => _keys.Count > 0;
 
     public ConsoleKeyInfo Next() => _keys.Dequeue();
+
+    /// <summary>Puts a key behind the others that is a key already.</summary>
+    public void Add(ConsoleKeyInfo key) => _keys.Enqueue(key);
 
     public void Add(ReadOnlySpan<byte> bytes)
     {
@@ -55,9 +61,12 @@ internal sealed class KeyDecoder
             return 1;
         }
 
-        if (_bytes[1] is (byte)'[' or (byte)'O') return Sequence(more);
+        if (_bytes[1] is (byte)'[' or (byte)'O') return Sequence(0, more);
         if (_bytes[1] == 0x1b)
         {
+            // Some terminals send Esc before the code of an arrow for Alt.
+            if (_bytes.Count == 2 && more) return 0;
+            if (_bytes.Count > 2 && _bytes[2] is (byte)'[' or (byte)'O') return Sequence(1, more);
             Put(ConsoleKey.Escape, '\x1b');
             return 1;
         }
@@ -73,12 +82,15 @@ internal sealed class KeyDecoder
         ConsoleModifiers held = alt ? ConsoleModifiers.Alt : 0;
         switch (b)
         {
-            case 0x0d or 0x0a: Put(ConsoleKey.Enter, '\r', held); return 1;
+            case 0x0d: Put(ConsoleKey.Enter, '\r', held); return 1;
+            // Ctrl+J, named like .NET does it. A question for one line takes it as Enter too.
+            case 0x0a: Put(ConsoleKey.Enter, '\n', held | ConsoleModifiers.Control); return 1;
             case 0x09: Put(ConsoleKey.Tab, '\t', held); return 1;
             case 0x7f or 0x08: Put(ConsoleKey.Backspace, '\b', held); return 1;
             case 0x00: Put(ConsoleKey.Spacebar, '\0', held | ConsoleModifiers.Control); return 1;
             case < 0x1b: Put(ConsoleKey.A + (b - 1), (char)b, held | ConsoleModifiers.Control); return 1;
-            case < 0x20: return 1;
+            // Ctrl with \ ] ^ and _, named like .NET does it.
+            case < 0x20: Put(ConsoleKey.D4 + (b - 0x1c), (char)b, held | ConsoleModifiers.Control); return 1;
             case < 0x80: Put(KeyOf((char)b), (char)b, held | (b is >= (byte)'A' and <= (byte)'Z' ? ConsoleModifiers.Shift : 0)); return 1;
         }
 
@@ -93,51 +105,121 @@ internal sealed class KeyDecoder
         return length;
     }
 
-    /// <summary>ESC [ numbers letter, or ESC O letter: arrows and the keys around them.</summary>
-    private int Sequence(bool more)
+    /// <summary>The place of the last byte of a code that begins at <paramref name="start"/> with ESC [ or ESC O, or the number of bytes when it is not there yet.</summary>
+    private static int EndOf(List<byte> code, int start)
     {
-        int end = 2;
-        while (end < _bytes.Count && _bytes[end] is >= 0x20 and < 0x40) end++;
+        int end = start + 2;
+        // The console of Linux sends ESC [ [ A for F1.
+        if (end < code.Count && code[start + 1] == '[' && code[end] == '[') return Math.Min(end + 1, code.Count);
+        while (end < code.Count && code[end] is >= 0x20 and < 0x40) end++;
+        return end;
+    }
+
+    /// <summary>True when nothing is missing in a code that begins with ESC [ or ESC O.</summary>
+    public static bool IsWhole(List<byte> code) => EndOf(code, 0) < code.Count;
+
+    /// <summary>
+    /// ESC [ numbers letter, or ESC O letter: arrows and the keys around them. Returns the number of bytes. A code without a meaning gives no key.
+    /// </summary>
+    /// <param name="start">1 when one more Esc stands before it, which means Alt.</param>
+    /// <param name="more">More bytes can come.</param>
+    private int Sequence(int start, bool more)
+    {
+        int end = EndOf(_bytes, start);
         if (end >= _bytes.Count) return more ? 0 : _bytes.Count;
 
-        int[] numbers = [.. Encoding.ASCII.GetString([.. _bytes.GetRange(2, end - 2)]).Split(';').Select(n => int.TryParse(n, out int value) ? value : 0)];
-        int held = numbers.Length > 1 ? Math.Max(0, numbers[1] - 1) : 0;
-        ConsoleModifiers modifiers = ((held & 1) != 0 ? ConsoleModifiers.Shift : 0) | ((held & 2) != 0 ? ConsoleModifiers.Alt : 0)
-            | ((held & 4) != 0 ? ConsoleModifiers.Control : 0);
-        if (_bytes[end] == '~' && numbers[0] is 200 or 201)
+        bool bracket = _bytes[start + 1] == '[';
+        char last = (char)_bytes[end];
+        string text = Encoding.ASCII.GetString([.. _bytes.GetRange(start + 2, end - start - 2)]);
+        // A code with a sign in front is a message of the terminal, for example of the mouse, and not a key.
+        if (text.Length > 0 && text[0] is '<' or '=' or '>' or '?') return end + 1;
+        if (text == "[")
         {
-            // The marks around a pasted text, letter by letter as .NET gives them. PasteReader reads them.
-            foreach (char c in $"\x1b[{numbers[0]}~") Put(KeyOf(c), c);
+            if (last is >= 'A' and <= 'E') Put(ConsoleKey.F1 + (last - 'A'), '\0');
             return end + 1;
         }
 
-        ConsoleKey key = (char)_bytes[end] switch
+        int[] numbers = [.. text.Split(';').Select(n => int.TryParse(n.Split(':')[0], out int value) ? value : 0)];
+        int held = numbers.Length > 1 ? Math.Max(0, numbers[1] - 1) : 0;
+        ConsoleModifiers modifiers = ((held & 1) != 0 ? ConsoleModifiers.Shift : 0) | ((held & 2) != 0 || start > 0 ? ConsoleModifiers.Alt : 0)
+            | ((held & 4) != 0 ? ConsoleModifiers.Control : 0);
+        switch (last)
         {
-            'A' => ConsoleKey.UpArrow,
-            'B' => ConsoleKey.DownArrow,
-            'C' => ConsoleKey.RightArrow,
-            'D' => ConsoleKey.LeftArrow,
-            'H' => ConsoleKey.Home,
-            'F' => ConsoleKey.End,
-            'Z' => ConsoleKey.Tab,
-            'M' => ConsoleKey.Enter,
-            'S' => ConsoleKey.F4,
-            '~' => numbers[0] switch
-            {
-                1 or 7 => ConsoleKey.Home,
-                2 => ConsoleKey.Insert,
-                3 => ConsoleKey.Delete,
-                4 or 8 => ConsoleKey.End,
-                5 => ConsoleKey.PageUp,
-                6 => ConsoleKey.PageDown,
-                14 => ConsoleKey.F4,
-                _ => ConsoleKey.None,
-            },
-            _ => ConsoleKey.None,
-        };
-        if (key == ConsoleKey.Tab) modifiers |= ConsoleModifiers.Shift;
-        if (key != ConsoleKey.None) Put(key, key == ConsoleKey.Tab ? '\t' : key == ConsoleKey.Enter ? '\r' : '\0', modifiers);
+            case '~' when numbers[0] is 200 or 201:
+                // The marks around a pasted text, letter by letter as .NET gives them. PasteReader reads them.
+                foreach (char c in $"\x1b[{numbers[0]}~") Put(KeyOf(c), c);
+                break;
+            // Any key with its number in Unicode: ESC [ 13 ; 2 u is Shift+Enter, and in the older way ESC [ 27 ; 2 ; 13 ~.
+            case 'u' when bracket: Typed(numbers[0], modifiers); break;
+            case '~' when numbers is [27, _, var number]: Typed(number, modifiers); break;
+            // The block of numbers at the right side of the keyboard.
+            case >= 'j' and <= 'y' when !bracket: Typed("*+,-./0123456789"[last - 'j'], modifiers); break;
+            case 'M' when !bracket: Put(ConsoleKey.Enter, '\r', modifiers); break;
+            case 'Z': Put(ConsoleKey.Tab, '\t', modifiers | ConsoleModifiers.Shift); break;
+            // ESC [ 1 ; 5 R is not F3 but the place of the cursor.
+            case >= 'P' and <= 'S' when !bracket || (last != 'R' && numbers[0] == 1): Put(ConsoleKey.F1 + (last - 'P'), '\0', modifiers); break;
+            default:
+                if (Named(last, numbers[0]) is { } key) Put(key, '\0', modifiers);
+                break;
+        }
+
         return end + 1;
+    }
+
+    private static ConsoleKey? Named(char last, int number) => last switch
+    {
+        'A' => ConsoleKey.UpArrow,
+        'B' => ConsoleKey.DownArrow,
+        'C' => ConsoleKey.RightArrow,
+        'D' => ConsoleKey.LeftArrow,
+        'H' => ConsoleKey.Home,
+        'F' => ConsoleKey.End,
+        '~' => number switch
+        {
+            1 or 7 => ConsoleKey.Home,
+            2 => ConsoleKey.Insert,
+            3 => ConsoleKey.Delete,
+            4 or 8 => ConsoleKey.End,
+            5 => ConsoleKey.PageUp,
+            6 => ConsoleKey.PageDown,
+            >= 11 and <= 15 => ConsoleKey.F1 + (number - 11),
+            >= 17 and <= 21 => ConsoleKey.F6 + (number - 17),
+            23 or 24 => ConsoleKey.F11 + (number - 23),
+            _ => null,
+        },
+        _ => null,
+    };
+
+    /// <summary>A key that types something, with everything that is held.</summary>
+    private void Typed(int unicode, ConsoleModifiers held)
+    {
+        if (unicode is < 1 or > 0xffff || char.IsSurrogate((char)unicode)) return;
+        var c = (char)unicode;
+        bool control = (held & ConsoleModifiers.Control) != 0;
+        if ((held & ConsoleModifiers.Shift) != 0) c = char.ToUpperInvariant(c);
+        switch (c)
+        {
+            case '\r': Put(ConsoleKey.Enter, '\r', held); return;
+            case '\t': Put(ConsoleKey.Tab, '\t', held); return;
+            case '\x1b': Put(ConsoleKey.Escape, '\x1b', held); return;
+            case '\b' or '\x7f': Put(ConsoleKey.Backspace, '\b', held); return;
+            case >= '\ue000' and <= '\uf8ff': Numbered(unicode - 57399, held); return;
+            case < ' ': return;
+        }
+
+        if (!control) Put(KeyOf(c), c, held);
+        else if (c is '-' or '/' or '_') Put(ConsoleKey.D7, '\x1f', held); // Ctrl+_ in every way to type it
+        else Put(KeyOf(c), char.ToUpperInvariant(c) is >= '@' and <= '_' and var letter ? (char)(letter & 0x1f) : '\0', held);
+    }
+
+    /// <summary>The keys at the right side of the keyboard, which have numbers of their own there. Shift alone and the like type nothing.</summary>
+    private void Numbered(int number, ConsoleModifiers held)
+    {
+        const string signs = "0123456789./*-+";
+        if (number is >= 0 and < 15) Typed(signs[number], held);
+        else if (number == 15) Put(ConsoleKey.Enter, '\r', held);
+        else if (number is >= 18 and <= 27) Put(((ReadOnlySpan<ConsoleKey>)[ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.UpArrow, ConsoleKey.DownArrow,
+            ConsoleKey.PageUp, ConsoleKey.PageDown, ConsoleKey.Home, ConsoleKey.End, ConsoleKey.Insert, ConsoleKey.Delete])[number - 18], '\0', held);
     }
 
     private void Put(ConsoleKey key, char character, ConsoleModifiers held = 0) => _keys.Enqueue(new ConsoleKeyInfo(character, key,

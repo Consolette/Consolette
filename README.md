@@ -297,6 +297,7 @@ string region = UI.Select("Region", ["London", "Durham", "Leeds"]);
 IReadOnlyList<string> extras = UI.SelectMany("Extras", ["Tests", "Docs", "Samples"]);
 string city = UI.Search("City", ["London", "Durham", "Leeds", "Bolton", "Bury"]);
 string notes = UI.AskText("Release notes");             // several lines, Ctrl+D is the end
+string message = new TextArea("You").EnterSends().Ask(); // a chat: Enter sends, Ctrl+J is a new line
 string picture = UI.PickFile("Which picture?", "*.png"); // also UI.PickFiles and UI.PickFolder
 ```
 
@@ -368,12 +369,45 @@ FormAnswers user = new Form("New user")
 UI.Ok($"{user.Text("name")} is {user.Number("age")}");
 ```
 
+`Page` makes several pages out of it, and `When` shows a field or a page only when it is needed. A list can depend on
+an answer too. Every page is checked before the next one, and Shift+Tab goes back:
+
+```csharp
+FormAnswers project = new Form("New project")
+    .Page("Basics").Text("name", "Name").Confirm("docker", "Use Docker?")
+    .Page("Docker").When(a => a.Yes("docker")).Text("image", "Image").Number("port", "Port", x => x.Default(8080))
+    .Page("Place").Select("city", "City", a => a.Yes("docker") ? new[] { "London", "Leeds" } : ["Durham"])
+    .Ask();
+```
+
+A class or a record of your own needs no names in quotes. The types choose the questions, the names of the properties
+are the labels, and `[Required]`, `[Range]` and `[Display]` are used:
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+User user = UI.Fill<User>("New user");
+user = UI.Fill(user, "Profile");                       // starts with the values of the object
+user = new Form<User>(user, "Age").Number(u => u.Age).Select(u => u.Day).Ask();
+
+public sealed record User([Required] string Name, [Range(18, 99)] int Age, DayOfWeek Day);
+```
+
+Before something that cannot be undone, for a new password, and at the end of a program:
+
+```csharp
+if (UI.Confirm("Delete the database?", mustType: "prod")) UI.Ok("Deleted");
+string secret = new PasswordBox("New password").Twice().Peek().Ask();   // Ctrl+T shows it
+if (UI.WaitForKey("Restarting, a key stops it", TimeSpan.FromSeconds(10))) return;
+```
+
 - Typing filters every list, in the names and in the descriptions; letters may be left out. `.SearchBy(…)` and
   `.Filter((item, typed) => …)` change what is searched.
 - Esc and Ctrl+C cancel: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)` returns false on Esc.
 - `yes | tool` works: every question reads one line of the pipe.
 - `name=$(tool)` works too: the question is drawn on the terminal, only your own output goes into the pipe.
-- Without a terminal the default is taken. A question without a default gives a clear error.
+- Without a terminal the default is taken. When a pipe is empty and somebody sits at the terminal, a question without a
+  default is asked there; else it gives a clear error.
 - `UI.Prompts` sets the style of all questions and where the keys come from.
 
 ### Your own types
@@ -625,6 +659,9 @@ More about a command: shop add --help
 With `.Ask()` behind an argument or option, a person who forgets it is asked: a list for fixed words, yes or no
 for a flag, else a line of text with the same rules. In a pipe and on a build server it stays an error.
 
+`.Shell("shop> ")` before `.Run(args)` gives the program its own shell: without arguments it asks for one command after
+the other, with suggestions, colors, `help` and a history that stays.
+
 ### In your shell
 
 `cui` brings the same tables, charts and questions to zsh, bash, fish and PowerShell. It is one small
@@ -715,6 +752,14 @@ dotnet run --project samples/Consolette.Showcase -c Release -- --site site
 ```
 
 Then open `site/index.html`. On GitHub the workflow `pages.yml` tests and publishes the website after every green build of `main`, as soon as Pages is switched on (Settings, Pages, Source: GitHub Actions). `docs/SHELLS.md` and every file in `docs/pages` become pages of it.
+
+There every component has a button "Try it", and the page "Playground" has all of them: the library runs in the browser, and the address keeps what you changed. For this the website needs one program more and a web server:
+
+```bash
+dotnet publish samples/Consolette.Web -c Release -o artifacts/program
+dotnet run --project samples/Consolette.Showcase -c Release -- --site site --program artifacts/program
+python3 -m http.server --directory site --bind 127.0.0.1
+```
 
 ## Speed
 

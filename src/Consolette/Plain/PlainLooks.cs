@@ -55,14 +55,14 @@ internal static class PlainLooks
     {
         if (name.Count == 0 || value.Count == 0) return [.. name, .. value];
         char last = name[^1].Text.Length > 0 ? name[^1].Text[^1] : ' ';
-        return new Row(name).Put(last is ' ' ? string.Empty : last is '?' or ':' or '.' or '!' ? " " : ": ", name[^1].Style).Put(value);
+        return new Row(name).Put(last is ' ' ? string.Empty : last is '?' or ':' or '.' or '!' or '>' ? " " : ": ", name[^1].Style).Put(value);
     }
 
-    /// <summary>True for a text that is a question itself, such as "Go on? (Yes or No)", so it needs no colon.</summary>
+    /// <summary>True for a text that is a question itself, such as "Go on? (Yes or No)", or a prompt such as "shop>", so it needs no colon.</summary>
     public static bool IsAsked(Row question)
     {
         string text = string.Concat(question.Select(part => part.Text));
-        return text.EndsWith('?') || text.Contains("? (", StringComparison.Ordinal);
+        return text.EndsWith('?') || text.EndsWith('>') || text.Contains("? (", StringComparison.Ordinal);
     }
 
     /// <summary>"name: 12", a long name wraps.</summary>

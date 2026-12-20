@@ -218,4 +218,33 @@ public sealed class PlainTests : IDisposable
         UI.Plain = true;
         Assert.Equal(plain, Shown.Text(bar));
     }
+
+    [Fact]
+    public void Suggestions_patterns_and_a_chat_say_how_to_answer()
+    {
+        Shown.Is("""
+            Command: ad
+            For example add, list.
+            """, new TextBox("Command").Suggest(("add", "Adds an item"), ("list", "Shows all items")).Type("ad"));
+        Shown.Is("""
+            Phone: +353 12
+            Like +353 12 345 6789.
+            """, new TextBox("Phone").Pattern("+353 ## ### ####").Type("12"));
+        Shown.Is("""
+            You
+              Hello
+            """, new TextArea("You").EnterSends().Type("Hello"));
+        Shown.Is("""
+            When: 2027
+            4 letters
+            """, new TextBox("When").Preview(x => $"{x.Length} letters").Type("2027"));
+    }
+
+    [Fact]
+    public void The_shell_of_a_program_has_no_signs()
+    {
+        UiCommandBase app = UI.App("shop", "Manages a small shop").Command("list", "Shows all items", c => c.Do(() => UI.Say("nothing"))).Shell();
+        string text = UI.Test(() => app.Run([]), keys => keys.Type("list").Enter().Type("exit").Enter()).Text;
+        Assert.EndsWith("shop> list\nnothing\nshop> exit", text);
+    }
 }

@@ -66,6 +66,21 @@ internal sealed class PromptTerminal : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// The terminal for a question that found no line in the pipe, for example in <c>tool &lt; /dev/null</c>. Null when nobody sits at one:
+    /// in a scheduled job, on a build server and in the background.
+    /// </summary>
+    public static PromptTerminal? OpenAfterPipe()
+    {
+        if (UI.Plain || UI.Prompts.Input != PromptInput.Auto || TerminalDetection.IsInputInteractive() || Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return null;
+        using (TerminalDevice? device = TerminalDevice.TryOpen())
+        {
+            if (device is not { IsInFront: true }) return null;
+        }
+
+        return Open(null, pipeIsData: true);
+    }
+
     /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
     public static UiOutput ForLines() => UI.Output switch
     {

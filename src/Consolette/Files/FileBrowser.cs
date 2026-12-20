@@ -122,7 +122,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         foreach (string path in _startWith ?? [])
         {
             string full = Rules.Full(_base, path, _files.Home);
-            if (Problem(full, Rules.NameOf(full)) is { } problem)
+            if (ProblemWith(full, Rules.NameOf(full)) is { } problem)
             {
                 _note = problem;
                 continue;
@@ -390,7 +390,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         text = text.Trim();
         string path = Rules.Full(folder, text, _files.Home);
         if (text.Length == 0) return $"There is no {What} \"\".";
-        if (Problem(path, text) is { } problem) return problem;
+        if (ProblemWith(path, text) is { } problem) return problem;
         _given = path;
         if (_many) Choose(path, true);
         return null;
@@ -399,7 +399,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     private string What => Kind == FileKind.Folders ? "folder" : "file";
 
     /// <summary>Why this path cannot be chosen, or null. The name is how the message calls it.</summary>
-    private string? Problem(string path, string name)
+    private string? ProblemWith(string path, string name)
     {
         if (_files.Find(path) is not { } item) return $"There is no {What} \"{name}\".";
         if (item.IsFolder && Kind == FileKind.Files) return $"\"{name}\" is a folder, not a file.";

@@ -50,6 +50,8 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
                 key = Console.ReadKey(intercept: true);
             }
 
+            // Windows gives whole keys. Everywhere else a key is a code of the terminal, and .NET does not know all of them.
+            if (!OperatingSystem.IsWindows()) key = KeyCodes.Whole(key, static () => Console.KeyAvailable, static () => Console.ReadKey(intercept: true));
             return true;
         }
 

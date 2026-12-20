@@ -104,6 +104,9 @@ internal sealed class PromptParts
     /// <summary>A quiet explanation.</summary>
     public Row Help { get; init; } = [];
 
+    /// <summary>What hangs below the field while the user types, in a width and at most so many rows. It takes the place of the help.</summary>
+    public Func<int, int, List<Row>>? Below { get; init; }
+
     /// <summary>What is wrong with the answer.</summary>
     public string Problem { get; init; } = string.Empty;
 
@@ -152,9 +155,16 @@ internal static class PromptLook
         var after = new List<Row>();
         if (parts.Busy.Length > 0) after.AddRange(Indented(RowKit.Wrap(parts.Busy, theme.MutedStyle, Math.Max(1, room - indent)), indent));
         else if (parts.Problem.Length > 0) after.AddRange(Problem(parts.Problem, look, room, theme));
+        else if (Hanging() is { Count: > 0 } below) after.AddRange(below);
         else if (parts.Body is null) after.AddRange(help);
         if (parts.Body is not null) top.AddRange(help);
         if (!bare && parts.Keys?.Invoke(Math.Max(1, room - indent)) is { Count: > 0 } keys) end.AddRange(Indented([keys], indent));
+
+        List<Row> Hanging()
+        {
+            int left = limit == int.MaxValue ? limit : limit - top.Count - (framed ? 2 : 0);
+            return parts.Below is null || left < 1 ? [] : Indented(parts.Below(Math.Max(1, room - indent), left), indent);
+        }
 
         // 3. The items get the rows that are left. The names of the keys go first when the window is too low.
         int others = top.Count + after.Count + end.Count + (framed ? 2 : 0);

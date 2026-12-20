@@ -35,7 +35,7 @@
     const label = document.getElementById('padname');
     if (label) label.textContent = name;
     all('[data-use]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.use === name); b.textContent = b.dataset.use === name ? 'In use' : 'Use ' + b.dataset.use; });
-    all('.example, .thumb, .text, main').forEach(paint);
+    all('.example, .thumb, .text, .stage, main').forEach(paint);
     if (keep) try { localStorage.setItem('consolette-theme', name); } catch { }
   }
 
@@ -152,6 +152,76 @@
     change(!calm.matches);
   }
 
+  // ---------------------------------------------------------------- the menu
+  // The menu is a list on a wide page and closed on a narrow one.
+  const menu = document.querySelector('.menu'), narrow = matchMedia('(max-width: 860px)');
+  const fold = () => { menu.open = !narrow.matches; };
+  if (menu) { fold(); narrow.addEventListener('change', fold); }
+  // Only the menu may move here: scrollIntoView would also move the page away from the part in its address.
+  const here = menu?.querySelector('[aria-current]');
+  if (here && !narrow.matches) menu.scrollTop = here.offsetTop - menu.clientHeight / 2;
+
+  // ---------------------------------------------------------------- trying out
+  // The program that runs the components comes with play.js, and only when somebody wants it. From a disk a browser does not load it.
+  const section = document.getElementById('try'), living = document.querySelector('[data-living]');
+  if ((section || living) && 'WebAssembly' in window && 'DecompressionStream' in window && location.protocol.startsWith('http')) {
+    const site = { slug, setTheme, theme: () => theme, first: names[0], closed: () => { starter.closest('.start').hidden = false; starter.focus(); } };
+    const starter = document.querySelector('[data-start]'), playable = all('[data-play]');
+    all('[data-living-only]').forEach(e => { e.hidden = false; });
+    all('[data-no-living]').forEach(e => { e.hidden = true; });
+
+    // "#try?Style=Rounded" on the page of a component, "#table?Style=Rounded" in the playground.
+    const place = () => location.hash.slice(1).split('?')[0];
+    const wanted = () => section && (place() === 'try' || playable.some(link => slug(link.dataset.play) === place()));
+    const begin = byHand => {
+      all('.start').forEach(e => { e.hidden = true; });
+      import('./play.js').then(play => play.open(section, site, byHand));
+    };
+    playable.forEach(link => { link.dataset.page = link.getAttribute('href'); link.href = '#' + slug(link.dataset.play); });
+    playable.forEach(link => link.addEventListener('click', () => { if (narrow.matches) menu.open = false; }));
+    starter?.addEventListener('click', () => { history.replaceState(null, '', '#try'); begin(true); });
+    addEventListener('hashchange', () => { if (wanted()) begin(false); });
+    if (wanted()) begin(false);
+
+    // The living example: the first key or click brings the program, the keys that come before it is there are kept.
+    if (living) {
+      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: matchMedia('(hover: none)').matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
+      const stage = Object.assign(document.createElement('div'), { className: 'stage' });
+      living.before(stage);
+      stage.append(living, hint);
+      living.tabIndex = 0;
+      living.role = 'application';
+      living.ariaLabel = 'A question to try out';
+      const wake = ev => {
+        if (ev.type === 'keydown') {
+          if (ev.key === 'Tab' || ev.key === 'Shift' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          keys.push(ev);
+        }
+        if (hint.dataset.loading) return;
+        hint.dataset.loading = '';
+        hint.textContent = 'Loading the library …';
+        import('./play.js').then(play => play.wake(living, site, keys)).then(() => { living.removeEventListener('keydown', wake); living.removeEventListener('click', wake); },
+          () => { hint.textContent = 'This could not be loaded. Is there a connection?'; delete hint.dataset.loading; });
+      };
+      living.addEventListener('keydown', wake);
+      living.addEventListener('click', wake);
+    }
+  }
+
+  // The list of the playground shows what fits to the words.
+  const filter = document.getElementById('filter');
+  filter?.addEventListener('input', () => {
+    const words = filter.value.trim().toLowerCase().split(/\s+/);
+    for (const link of all('[data-play]')) link.hidden = !words.every(w => `${link.dataset.play} ${link.dataset.blurb}`.toLowerCase().includes(w));
+    for (const group of all('.menu nav div')) if (group.querySelector('[data-play]')) group.hidden = !group.querySelector('[data-play]:not([hidden])');
+  });
+  filter?.addEventListener('keydown', ev => {
+    const first = document.querySelector('[data-play]:not([hidden])');
+    if (ev.key === 'Enter' && first) first.click();
+  });
+
   // ---------------------------------------------------------------- buttons
   async function copy(button) {
     const code = button.parentElement.querySelector('pre').textContent;
@@ -174,14 +244,6 @@
     if (button.matches('.copybtn')) copy(button);
     if (button.dataset.use) setTheme(button.dataset.use);
   });
-
-  // The menu is a list on a wide page and closed on a narrow one.
-  const menu = document.querySelector('.menu'), narrow = matchMedia('(max-width: 860px)');
-  const fold = () => { menu.open = !narrow.matches; };
-  if (menu) { fold(); narrow.addEventListener('change', fold); }
-  // Only the menu may move here: scrollIntoView would also move the page away from the part in its address.
-  const here = menu?.querySelector('[aria-current]');
-  if (here && !narrow.matches) menu.scrollTop = here.offsetTop - menu.clientHeight / 2;
 
   // ---------------------------------------------------------------- search
   // The list of all pages comes with the first use, as a script, so it also works from a disk.

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -452,7 +453,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     {
         // The line stays where it is, only the number becomes a field.
         Row row = picture.OneRow(room);
-        Row typed = _typed.Show(Math.Max(1, Math.Min(room, Math.Max(TextWidth, _typed.Text.Length + 1))), active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true));
+        Row typed = _typed.Show(Math.Max(1, Math.Min(room, Math.Max(TextWidth, _typed.Text.Length + 1))), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme));
         int line = row.Columns() - TextWidth;
         return line <= 0 ? typed : row.Take(0, line).Put(typed);
     }
@@ -465,7 +466,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         if (IsSpan && look.Shape == SliderShape.Gauge) look = look with { Shape = look.Gauge.Shape == GaugeShape.Bar ? SliderShape.Bar : SliderShape.Line, Bar = ProgressBarStyles.Solid };
         SliderPicture picture = Picture(look, theme, active);
         Row Field(int room) => _typed.Text.Length > 0 ? TypedRow(theme, active, room, picture) : picture.OneRow(room);
-        Row ValueField(int room) => _typed.Text.Length > 0 ? _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true)) : RowKit.Of(RowKit.Shorten(Text, room), picture.Strong);
+        Row ValueField(int room) => _typed.Text.Length > 0 ? _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme)) : RowKit.Of(RowKit.Shorten(Text, room), picture.Strong);
 
         Func<int, Row> keys = room => IsSpan
             ? PromptLook.Keys(room, string.Empty, theme, ("←→", "change"), (InForm ? "Space" : "Tab", "other end"), ("Enter", "take"), ("Shift+←→", "faster"), ("0-9", "type"))

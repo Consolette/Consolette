@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -327,7 +328,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         string rest = Suggested(_typed.Text) is { } name ? name[_typed.Text.Length..] : string.Empty;
         bool known = Find(_typed.Text) is not null;
         Row row = room < 8 ? [] : RowKit.Of(known ? ColorLook.Ascii ? "## " : "██ " : "   ", known ? Color : default(UiStyle));
-        return row.Put(_typed.Show(Math.Max(1, room - row.Columns()), active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), rest));
+        return row.Put(_typed.Show(Math.Max(1, room - row.Columns()), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), rest));
     }
 
     private protected override PromptParts Inside(UiTheme theme, bool active)

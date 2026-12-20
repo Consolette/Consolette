@@ -46,14 +46,19 @@ internal static partial class SiteText
     [GeneratedRegex(@"[^a-z0-9]+")]
     private static partial Regex NotInAddress();
 
-    [GeneratedRegex("""
-        (?<c>//[^\n]*|/\*.*?\*/)
-        |(?<s>\$*\"\"\".*?\"\"\"|\$?@?"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')
-        |(?<k>\b(?:using|new|var|foreach|for|in|if|else|while|return|await|async|static|public|sealed|record|class|with|string|int|double|bool|decimal|char|object|true|false|null|switch|is|not|and|or|throw|try|catch|finally|void|namespace|params|out|ref|this)\b)
-        |(?<n>\b\d[\d_]*(?:\.\d+)?[dfmL]?\b)
-        |(?<m>(?<=\.)[A-Z]\w*(?=\s*(?:<[\w,\s?]+>)?\())
-        |(?<t>(?<![.\w])[A-Z]\w*)
-        """, RegexOptions.IgnorePatternWhitespace | RegexOptions.Singleline)]
+    /// <summary>
+    /// The words of C# that get a color. play.js uses the same text for the code that changes in the browser, so there is no blank and no
+    /// comment in it.
+    /// </summary>
+    internal const string CSharpWords =
+        """"(?<c>//[^\n]*|/\*.*?\*/)""""
+        + """"|(?<s>\$*\"\"\".*?\"\"\"|\$?@?"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')""""
+        + """"|(?<k>\b(?:using|new|var|foreach|for|in|if|else|while|return|await|async|static|public|sealed|record|class|with|string|int|double|bool|decimal|char|object|true|false|null|switch|is|not|and|or|throw|try|catch|finally|void|namespace|params|out|ref|this)\b)""""
+        + """"|(?<n>\b\d[\d_]*(?:\.\d+)?[dfmL]?\b)""""
+        + """"|(?<m>(?<=\.)[A-Z]\w*(?=\s*(?:<[\w,\s?]+>)?\())""""
+        + """"|(?<t>(?<![.\w])[A-Z]\w*)"""";
+
+    [GeneratedRegex(CSharpWords, RegexOptions.Singleline)]
     private static partial Regex CSharp();
 
     [GeneratedRegex("""

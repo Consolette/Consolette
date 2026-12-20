@@ -14,8 +14,9 @@ public static class SiteGenerator
     /// <param name="outputDirectory">The folder. It is created when it does not exist.</param>
     /// <param name="baseUrl">The address of the site on the web, for the site map and for the page "not found". Optional.</param>
     /// <param name="texts">Markdown files that become pages: name and text. Null takes the files of the repository.</param>
-    public static void Generate(string outputDirectory, string? baseUrl = null, IReadOnlyList<(string Name, string Text)>? texts = null) =>
-        new SiteWriter(outputDirectory, Catalog.Entries, baseUrl, texts ?? Texts()).Write();
+    /// <param name="program">The folder with the published samples/Consolette.Web. Without it nothing can be tried out on the site.</param>
+    public static void Generate(string outputDirectory, string? baseUrl = null, IReadOnlyList<(string Name, string Text)>? texts = null, string? program = null) =>
+        new SiteWriter(outputDirectory, Catalog.Entries, baseUrl, texts ?? Texts(), program).Write();
 
     /// <summary>The page of a component.</summary>
     public static string FileOf(string component) => SiteText.Slug(component) + ".html";
@@ -55,9 +56,10 @@ internal sealed partial class SiteWriter
     /// <summary>A page that comes from a Markdown file.</summary>
     private sealed record TextPage(string File, SiteMarkdown.Page Page);
 
-    public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts)
+    public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts, string? program = null)
     {
         _directory = directory;
+        _program = program is null ? null : FindProgram(program);
         if (!string.IsNullOrWhiteSpace(baseUrl))
         {
             _baseUrl = Uri.TryCreate(baseUrl.TrimEnd('/') + "/", UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https"
@@ -65,7 +67,7 @@ internal sealed partial class SiteWriter
                 : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
         }
 
-        var taken = new HashSet<string> { "index.html", "getting-started.html", "gallery.html", "404.html" };
+        var taken = new HashSet<string> { "index.html", "getting-started.html", "gallery.html", PlaygroundFile, "404.html" };
         string Free(string name)
         {
             string file = name + ".html";
@@ -91,6 +93,12 @@ internal sealed partial class SiteWriter
         foreach (TextPage text in _texts) MarkdownPage(text);
         foreach (Topic topic in _topics) TopicPage(topic);
         GalleryPage();
+        if (HasProgram)
+        {
+            PlaygroundPage();
+            CopyProgram();
+        }
+
         NotFoundPage();
 
         // The colors are complete only after the last picture.
@@ -111,7 +119,7 @@ internal sealed partial class SiteWriter
 
     // ------------------------------------------------------------------ the frame of every page
 
-    private enum Kind { Home, Page, NotFound }
+    private enum Kind { Home, Page, Play, NotFound }
 
     private void Page(string file, string title, string description, string body, Kind kind = Kind.Page, string head = "")
     {
@@ -141,7 +149,7 @@ internal sealed partial class SiteWriter
             <link rel="stylesheet" id="theme" href="themes/{SiteText.Slug(ThemeNames.All[0].Name)}.css">
             <script>{HeadScript}</script>
             {head}</head>
-            <body class="{(kind == Kind.Home ? "home" : "inside")}">
+            <body class="{kind switch { Kind.Home => "home", Kind.Play => "inside wide", _ => "inside" }}">
             <a class="skip" href="{(kind == Kind.NotFound ? file : "")}#content">Skip to the content</a>
             <header class="top">
             <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><span class="pad" aria-hidden="true"></span>{Title}</a>
@@ -177,7 +185,7 @@ internal sealed partial class SiteWriter
         + "<path fill='#9d8cff' d='M3 3h10v2.4H3z'/><path fill='#5eead4' d='M3 6.8h6v2.4H3z'/><path fill='#fbbf24' d='M3 10.6h8V13H3z'/></svg>");
 
     private static string ThemePicker { get; } =
-        "<label class=\"pick\"><span>Theme</span><select id=\"themepick\">"
+        "<label class=\"pick\"><span>Theme</span><select id=\"themepick\" aria-label=\"Theme\">"
         + string.Concat(ThemeNames.All.GroupBy(t => t.Theme.IsLight).Select(g => $"<optgroup label=\"{(g.Key ? "Light" : "Dark")}\">"
             + string.Concat(g.Select(t => $"<option value=\"{SiteText.Escape(t.Name)}\">{SiteText.Escape(t.Name)}</option>")) + "</optgroup>"))
         + "</select></label>";
@@ -191,14 +199,17 @@ internal sealed partial class SiteWriter
         html.Append("<div>").Append(Link("getting-started.html", "Getting started"));
         if (kind == Kind.Home) html.Append("<a href=\"#components\">Components</a>");
         html.Append(Link("gallery.html", "Gallery"));
+        // "#try" says that somebody wants to play: the page begins at once.
+        if (HasProgram) html.Append(Link(PlaygroundFile, "Playground").Replace(PlaygroundFile, PlaygroundFile + "#try", StringComparison.Ordinal));
         foreach (TextPage text in _texts) html.Append(Link(text.File, text.Page.Title));
         // The home page has a list of all components in its text, so its menu stays short.
         if (kind == Kind.Home)
             foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) html.Append(Link(topic.File, topic.Name));
         html.Append("</div>");
+        if (kind == Kind.Play) html.Append(PlayFilter);
         if (kind != Kind.Home)
             foreach (var group in _topics.GroupBy(t => t.Group))
-                html.Append($"<div><h2>{SiteText.Escape(group.Key)}</h2>").AppendJoin("", group.Select(t => Link(t.File, t.Name))).Append("</div>");
+                html.Append($"<div><h2>{SiteText.Escape(group.Key)}</h2>").AppendJoin("", group.Select(t => kind == Kind.Play ? PlayLink(t) : Link(t.File, t.Name))).Append("</div>");
         return html.Append("</nav></details>").ToString();
     }
 

@@ -212,7 +212,11 @@ public sealed class PromptTests
     public void Suggestions_are_taken_with_tab_or_the_right_arrow()
     {
         TextBox box = new TextBox("Branch").Suggest("main", "feature/login", "feature/logout").Type("fea");
-        Shown.Is("? Branch  feature/login", box);
+        Shown.Is("""
+            ? Branch  feature/login
+                feature/login
+                feature/logout
+            """, box);
         Assert.Equal("fea", box.Text);
         Assert.Equal("feature/logout", box.Press(ConsoleKey.DownArrow).Press(ConsoleKey.Tab).Text);
         Assert.Equal("main", new TextBox().Suggest("main").Type("M").Press(ConsoleKey.RightArrow).Text);

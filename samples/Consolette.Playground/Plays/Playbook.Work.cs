@@ -18,7 +18,7 @@ public static partial class Playbook
                 {
                     time.Sleep(k.Number("Milliseconds")); // your work
                     video.Advance(300_000);
-                    sound.Advance(120_000);
+                    sound.Advance(80_000);
                     if (k.On("An error")) if (i == 14) sound.Fail("the server closed the connection");
                 }
             }))

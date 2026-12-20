@@ -1,12 +1,16 @@
 // Writes the website into a folder: --site <dir>, "site" when no folder is given.
 // --base-url <address> adds the site map and the addresses for search engines.
+// --program <folder> adds the program with which people try the components out. It comes from:
+//   dotnet publish samples/Consolette.Web -c Release -o <folder>
 int siteIdx = Array.IndexOf(args, "--site");
 if (siteIdx >= 0)
 {
     string dir = siteIdx + 1 < args.Length && !args[siteIdx + 1].StartsWith('-') ? args[siteIdx + 1] : "site";
-    Consolette.Showcase.Catalog.SiteGenerator.Generate(dir, args.SkipWhile(a => a != "--base-url").ElementAtOrDefault(1));
+    Consolette.Showcase.Catalog.SiteGenerator.Generate(dir, After("--base-url"), program: After("--program"));
     Console.WriteLine($"Site written to {Path.GetFullPath(dir)}");
     return 0;
+
+    string? After(string option) => args.SkipWhile(a => a != option).ElementAtOrDefault(1);
 }
 
 // Draws the pictures of README.md: --pictures docs/images.

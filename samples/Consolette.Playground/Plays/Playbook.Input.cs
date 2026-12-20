@@ -12,7 +12,9 @@ public static partial class Playbook
             .Text("Default", "", (q, text) => q.Default(text))
             .Text("Placeholder", "", (q, text) => q.Placeholder(text))
             .Text("Help", "", (q, text) => q.Help(text))
-            .Toggle("Suggestions", q => q.Suggest("billing", "shop", "shop-mobile", "website"))
+            .Toggle("Suggestions", q => q.Suggest(("billing", "Invoices"), ("shop", "The web shop"), ("shop-mobile", "The app"), ("website", "The blog")))
+            .Toggle("Line below", q => q.Preview(x => $"{x.Length} letters"))
+            .Toggle("Phone number", q => q.Pattern("+353 ## ### ####"))
             .Toggle("Three or more", q => q.Validate(x => x.Length >= 3, "At least 3 letters"))
             .Number("Longest text", 5, 80, (q, letters) => q.MaxLength(letters), step: 5)
             .Toggle("Keys", q => q.ShowKeys(false), on: true),
@@ -22,6 +24,8 @@ public static partial class Playbook
             .Text("Question", "Password")
             .Toggle("Stars", q => q.Mask('*'))
             .Toggle("Show nothing", q => q.ShowNothing())
+            .Toggle("Type it twice", q => q.Twice())
+            .Toggle("Ctrl+T shows it", q => q.Peek())
             .Toggle("Eight or more", q => q.Validate(x => x.Length >= 8, "At least 8 letters"))
             .Text("Help", "", (q, text) => q.Help(text)),
 
@@ -76,6 +80,7 @@ public static partial class Playbook
             .Toggle("Yes with Enter", q => q.Default(true))
             .Text("Word for yes", "Yes", (q, word) => q.Yes(word))
             .Text("Word for no", "No", (q, word) => q.No(word))
+            .Toggle("Type a word", q => q.MustType("prod"))
             .Text("Help", "", (q, text) => q.Help(text)),
 
         Play.Ask("TextArea", "string notes", k => new TextArea(k.Text("Question")).StartWith("Faster export\n\n- Orders open in half the time"))
@@ -84,6 +89,8 @@ public static partial class Playbook
             .Toggle("With a text", q => q.StartWith(""), on: true)
             .Text("Placeholder", "", (q, text) => q.Placeholder(text))
             .Toggle("Line numbers", q => q.LineNumbers())
+            .Toggle("Enter sends", q => q.EnterSends())
+            .Toggle("Markdown colors", q => q.Language("markdown"))
             .Number("Longest text", 20, 400, (q, letters) => q.MaxLength(letters), step: 20)
             .Toggle("Must be there", q => q.Required())
             .OnlyHere(q => q.EditIn("")), // Ctrl+O opens the editor of the user
@@ -154,6 +161,8 @@ public static partial class Playbook
             .Toggle("A day", f => f.Date("start", "First day", x => x.Today(new DateOnly(2027, 1, 11))))
             .Toggle("Stars", f => f.Rating("stars", "Rating"))
             .Toggle("A tip", f => f.Show(Callout.Tip("Tab goes to the next field.")))
+            .Toggle("For managers", f => f.Text("team", "Team").When(a => a.Text("role") == "Manager"))
+            .Toggle("A second page", f => f.Page("Address").Text("street", "Street").Text("city", "City"))
             .Text("Button", "Submit", (f, text) => f.Submit(text)),
 
         Play.Ask("Dialog", "string button", k => new Dialog(k.Text("Title")).Show(k.Text("Text")).Button("Save").Button("Discard", Tone.Error).Button("Cancel"))

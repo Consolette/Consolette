@@ -55,6 +55,9 @@ internal interface IQuestion
     /// <summary>One key of the user while the question is asked: Enter answers, Esc cancels.</summary>
     void Step(ConsoleKeyInfo key);
 
+    /// <summary>Ctrl+C. Returns true when the question goes on, for example with an empty line.</summary>
+    bool Interrupted();
+
     /// <summary>True for the key that answers. It is Enter for most questions; a text with several lines needs Enter itself.</summary>
     bool Ends(ConsoleKeyInfo key);
 
@@ -63,6 +66,9 @@ internal interface IQuestion
 
     /// <summary>True for a text with several lines: a paste is one text, and a pipe gives all of its lines.</summary>
     bool TakesLines { get; }
+
+    /// <summary>True when Shift+Enter is another key than Enter. A terminal has to be told that.</summary>
+    bool TellsShiftEnter { get; }
 
     /// <summary>Work that needs the terminal for itself, for example the editor of the user. It is given out once.</summary>
     Action? TakeOutside();
@@ -97,14 +103,23 @@ internal interface IQuestion
     /// <summary>Takes the default. False when there is none.</summary>
     bool TakeDefault(bool orCurrent);
 
+    /// <summary>What is wrong with the answer, or an empty text.</summary>
+    string Problem { get; }
+
     /// <summary>Takes one line of a pipe as the answer. Returns what is wrong with it, or null.</summary>
     string? TakeLine(string line);
 
     /// <summary>For forms: asks each question for its own line.</summary>
     IReadOnlyList<IQuestion> Parts { get; }
 
+    /// <summary>What stands above this part when the parts are asked one after the other, or null: the title of its page.</summary>
+    string? HeadingOf(IQuestion part);
+
     /// <summary>What is typed must not be seen.</summary>
     bool IsSecret { get; }
+
+    /// <summary>Keys that were pressed before the question was there do not count.</summary>
+    bool IsCareful { get; }
 
     /// <summary>The rows in a window of this size.</summary>
     List<Row> Picture(int width, int rows, string busy, int secondsLeft);
@@ -137,6 +152,9 @@ internal interface IQuestion
 
     /// <summary>The answer that was accepted last.</summary>
     object? Answer { get; }
+
+    /// <summary>What is typed or chosen now when it is a good answer, else null. For the conditions of a form.</summary>
+    object? Now { get; }
 
     /// <summary>The accepted answer as a short text in color.</summary>
     Row ShowAnswer(UiTheme theme);

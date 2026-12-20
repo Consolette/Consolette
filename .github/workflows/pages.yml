@@ -73,7 +73,9 @@ jobs:
           ADDRESS: ${{ steps.pages.outputs.address }}
         run: |
           dotnet build samples/Consolette.Showcase -c Release /p:TreatWarningsAsErrors=true
-          dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --base-url "$ADDRESS"
+          # The program with which visitors try the components out.
+          dotnet publish samples/Consolette.Web -c Release -o "$RUNNER_TEMP/program" /p:TreatWarningsAsErrors=true
+          dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --base-url "$ADDRESS" --program "$RUNNER_TEMP/program"
       - name: Test the website in Chrome
         id: browser
         # A red test here stops the publishing and writes a warning. The website that is online stays as it is.

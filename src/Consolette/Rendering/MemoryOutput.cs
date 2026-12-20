@@ -10,6 +10,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 {
     private readonly Lock _gate = new();
     private readonly LiveStage _stage = new(drawsByItself: false);
+    private readonly LeapClock _clock = new();
     private readonly int _width = Math.Max(1, width), _height = Math.Max(1, height);
     private readonly Decoder _utf8 = Encoding.UTF8.GetDecoder();
     private List<Cell[]> _rows = [];
@@ -22,13 +23,20 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 
     public override ColorMode Colors => ColorMode.TrueColor;
 
+    public override TimeProvider Clock => _clock;
+
     public override (int Width, int Height) Size => (_width, _height);
 
     // Moving pictures are drawn before every key of the test, so the result never depends on the speed of the computer.
     internal override LiveStage? Stage => interactive && !UI.Plain ? _stage : null;
 
+    internal override bool HasCursor => false;
+
     /// <summary>Draws what moves, as it is now.</summary>
     public void Tick() => _stage.Tick();
+
+    /// <summary>Lets this time pass at once.</summary>
+    public void Leap(TimeSpan time) => _clock.Leap(time);
 
     /// <summary>The last picture of a program that used the whole screen.</summary>
     public Recording? FullScreen { get; private set; }
@@ -186,6 +194,18 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
                 if (first is 0 or 2 && from < _rows.Count) _rows.RemoveRange(from, _rows.Count - from);
                 break;
         }
+    }
+
+    /// <summary>The clock of the computer, but a test can jump over the time that it does not want to wait for.</summary>
+    private sealed class LeapClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long GetTimestamp() => base.GetTimestamp() + (long)(Interlocked.Read(ref _ticks) * (TimestampFrequency / (double)TimeSpan.TicksPerSecond));
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow().AddTicks(Interlocked.Read(ref _ticks));
+
+        public void Leap(TimeSpan time) => Interlocked.Add(ref _ticks, time.Ticks);
     }
 
     private void Switch(bool full)

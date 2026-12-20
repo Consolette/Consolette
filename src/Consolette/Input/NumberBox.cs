@@ -43,6 +43,13 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     private T _step = T.One;
     private string _unit = string.Empty;
 
+    /// <summary>For a property like <c>int?</c>: nothing typed is an answer too.</summary>
+    internal bool MayBeEmpty { get; set; }
+
+    private bool IsNothing => MayBeEmpty && !HasDefault && string.IsNullOrWhiteSpace(Text);
+
+    private protected override object? Boxed(T answer) => IsNothing ? null : answer;
+
     private protected NumberPrompt(StyledLine? label, IInputReader? reader) : base(label, reader) => Editor.Allows = MayType;
 
     /// <summary>The number that is typed now, inside the range. 0 when nothing is typed.</summary>
@@ -110,6 +117,12 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected override bool TryRead(out T answer, out string problem)
     {
+        if (IsNothing)
+        {
+            (answer, problem) = (T.Zero, string.Empty);
+            return true;
+        }
+
         bool empty = string.IsNullOrWhiteSpace(Text);
         T? number = empty && HasDefault ? DefaultValue : Read(Text);
         answer = number ?? T.Zero;
@@ -125,7 +138,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(T answer, UiTheme theme) =>
+    private protected override Row Describe(T answer, UiTheme theme) => IsNothing ? RowKit.Of("(empty)", theme.MutedStyle) :
         RowKit.Of(Written(answer), theme.AccentStyle.WithBold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
 
     private static string Written(T value) => value.ToString(null, CultureInfo.InvariantCulture);
@@ -149,7 +162,8 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
         T before = Value;
         // From nothing the first step goes to the nearest number of the range.
         T after = Read(Text) is null && !HasDefault && Inside(T.Zero) != T.Zero ? Inside(T.Zero) : Add(before, by, up);
-        Editor.Set(Written(after));
+        string text = Written(after);
+        Editor.Replace(text, text.Length, joins: true);
         return true;
     }
 

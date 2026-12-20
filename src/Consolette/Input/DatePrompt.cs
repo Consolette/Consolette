@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -290,7 +291,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         if (IsTyping)
         {
             string seen = TypedProblem is null ? "  " + TextOf(Day) : string.Empty;
-            return _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), seen);
+            return _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), seen);
         }
 
         bool line = DayLook.Shape == DatePickerShape.Line && room >= 12;

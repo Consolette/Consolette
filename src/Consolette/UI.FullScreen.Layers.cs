@@ -52,6 +52,7 @@ public sealed partial class UiScreen
         {
             Layer layer = _layers[i];
             OverlayStyle look = i == _layers.Count - 1 ? layer.Style : layer.Style with { Dims = false, Veil = null };
+            Caret.Forget(frame); // the keys go to what lies on top
             Layers.Put(frame, layer.Rows, layer.Spot, look, ThemeManager.Current, sides: layer.Wide ? 0 : 2, above: layer.Wide || frame.Height < 12 ? 0 : 1);
         }
     }

@@ -21,8 +21,8 @@ public static partial class UI
     /// when nobody can answer: the input is a pipe without more lines and there is no default.
     /// </summary>
     [OverloadResolutionPriority(1)] // a text with a default is still a plain text question
-    public static string Ask(string question, string? defaultValue = null, string? placeholder = null, Func<string, string?>? validate = null) =>
-        Question(question, defaultValue, placeholder, validate).Ask();
+    public static string Ask(string question, string? defaultValue = null, string? placeholder = null, Func<string, string?>? validate = null,
+        CancellationToken cancellationToken = default) => Question(question, defaultValue, placeholder, validate).Ask(cancellationToken);
 
     /// <summary>Asks for a text without blocking the thread.</summary>
     [OverloadResolutionPriority(1)]
@@ -33,11 +33,12 @@ public static partial class UI
     /// Asks for a number, a date, a time, a GUID or any other type that can be read from a text:
     /// <c>int port = UI.Ask&lt;int&gt;("Port");</c>. A text that does not fit gets a friendly message.
     /// </summary>
-    public static T Ask<T>(string question) where T : IParsable<T> => new TextBox<T>(question).Ask();
+    public static T Ask<T>(string question, CancellationToken cancellationToken = default) where T : IParsable<T> =>
+        new TextBox<T>(question).Ask(cancellationToken);
 
     /// <summary>Asks for a value: <c>UI.Ask("Port", 8080)</c>. Enter takes the default.</summary>
-    public static T Ask<T>(string question, T defaultValue, Func<T, string?>? validate = null) where T : IParsable<T> =>
-        Checked(new TextBox<T>(question).Default(defaultValue), validate).Ask();
+    public static T Ask<T>(string question, T defaultValue, Func<T, string?>? validate = null, CancellationToken cancellationToken = default)
+        where T : IParsable<T> => Checked(new TextBox<T>(question).Default(defaultValue), validate).Ask(cancellationToken);
 
     /// <summary>Asks for a value without blocking the thread.</summary>
     public static Task<T> AskAsync<T>(string question, CancellationToken cancellationToken = default) where T : IParsable<T> =>
@@ -52,13 +53,16 @@ public static partial class UI
     /// other type is read with <paramref name="read"/> or with <c>UI.Values.For&lt;T&gt;().Read(…)</c>.
     /// </summary>
     [OverloadResolutionPriority(-1)] // types that can read themselves use the methods above
-    public static T Ask<T>(string question, Func<string, T>? read = null, Func<T, string>? show = null) =>
-        read is null && List<T>(question, show) is { } list ? list.Ask() : Own(question, read, show).Ask();
+    public static T Ask<T>(string question, Func<string, T>? read = null, Func<T, string>? show = null, CancellationToken cancellationToken = default) =>
+        read is null && List<T>(question, show) is { } list ? list.Ask(cancellationToken) : Own(question, read, show).Ask(cancellationToken);
 
     /// <summary>Asks for a value of your own type. Enter takes the default.</summary>
     [OverloadResolutionPriority(-1)]
-    public static T Ask<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null) =>
-        read is null && List(question, show, defaultValue) is { } list ? list.Ask() : Own(question, read, show).Default(defaultValue).Ask();
+    public static T Ask<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null,
+        CancellationToken cancellationToken = default) =>
+        read is null && List(question, show, defaultValue) is { } list
+            ? list.Ask(cancellationToken)
+            : Own(question, read, show).Default(defaultValue).Ask(cancellationToken);
 
     /// <summary>Asks for a value of your own type without blocking the thread.</summary>
     [OverloadResolutionPriority(-1)]
@@ -91,16 +95,20 @@ public static partial class UI
     }
 
     /// <summary>Asks for a password. It is never shown.</summary>
-    public static string AskPassword(string question = "Password", Func<string, string?>? validate = null) =>
-        Checked(new PasswordBox(question), validate).Ask();
+    public static string AskPassword(string question = "Password", Func<string, string?>? validate = null, CancellationToken cancellationToken = default) =>
+        Checked(new PasswordBox(question), validate).Ask(cancellationToken);
+
+    /// <summary>Asks for a password without blocking the thread.</summary>
+    public static Task<string> AskPasswordAsync(string question = "Password", Func<string, string?>? validate = null, CancellationToken cancellationToken = default) =>
+        Checked(new PasswordBox(question), validate).AskAsync(cancellationToken);
 
     /// <summary>Lets the user choose one item: <c>UI.Select("Server", servers, x => x.Name)</c>. Typing filters the list.</summary>
     public static T Select<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
         Filled(new Select<T>(question), items, name).Ask(cancellationToken);
 
     /// <summary>Lets the user choose one of the values of an enum: <c>var level = UI.Select&lt;LogLevel&gt;("Level");</c>.</summary>
-    public static TEnum Select<TEnum>(string question) where TEnum : struct, Enum =>
-        new Select<TEnum>(question).Ask();
+    public static TEnum Select<TEnum>(string question, CancellationToken cancellationToken = default) where TEnum : struct, Enum =>
+        new Select<TEnum>(question).Ask(cancellationToken);
 
     /// <summary>Lets the user choose one item without blocking the thread.</summary>
     public static Task<T> SelectAsync<T>(string question, IEnumerable<T> items, Func<T, string>? name = null, CancellationToken cancellationToken = default) =>
@@ -125,7 +133,8 @@ public static partial class UI
     /// <summary>
     /// Asks a yes/no question: <c>if (UI.Confirm("Deploy now?")) ...</c>. Enter takes the default, or no when there is none.
     /// </summary>
-    public static bool Confirm(string question, bool? defaultToYes = null) => YesNo(question, defaultToYes).Ask();
+    public static bool Confirm(string question, bool? defaultToYes = null, CancellationToken cancellationToken = default) =>
+        YesNo(question, defaultToYes).Ask(cancellationToken);
 
     /// <summary>Asks a yes/no question without blocking the thread.</summary>
     public static Task<bool> ConfirmAsync(string question, bool? defaultToYes = null, CancellationToken cancellationToken = default) =>

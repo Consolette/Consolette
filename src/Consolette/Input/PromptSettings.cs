@@ -5,6 +5,7 @@ public enum PromptInput
 {
     /// <summary>
     /// The keyboard when the input of the program is a terminal. When it is a pipe, every question takes one line of it.
+    /// A question that finds no line any more and has no default is asked on the terminal, when somebody sits at one.
     /// </summary>
     Auto,
 

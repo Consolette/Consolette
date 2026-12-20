@@ -56,6 +56,14 @@ public static partial class TerminalDetection
         (int.TryParse(Env("VTE_VERSION"), out int vte) && vte >= 5000);
 
     /// <summary>
+    /// Whether the terminal can say that Shift was held with Enter. Only those where nobody has to switch it on first, because the question
+    /// shows the key. The other ones could take the code for it as text.
+    /// </summary>
+    internal static bool TellsShiftEnter() =>
+        Env("TMUX") is null && Env("STY") is null && (Env("TERM_PROGRAM") is "iTerm.app" or "ghostty" || Env("KITTY_WINDOW_ID") is not null ||
+        IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("alacritty"));
+
+    /// <summary>
     /// Whether the terminal can take a text for the clipboard. The ones that are known to ignore it are not asked;
     /// the others can still refuse, and nobody hears of that.
     /// </summary>

@@ -42,6 +42,38 @@ public sealed class LiveStageTests
     }
 
     [Fact]
+    public void A_picture_that_comes_too_late_does_not_hide_the_cursor_again()
+    {
+        var screen = new MemoryScreen(20, 4);
+        using var drawing = new ManualResetEventSlim();
+        using var goOn = new ManualResetEventSlim();
+        bool slow = false;
+        screen.Run(() =>
+        {
+            using LiveArea live = UI.Live(new Drawn(() =>
+            {
+                if (!slow) return "one";
+                drawing.Set();
+                goOn.Wait();
+                return "two";
+            }));
+            screen.Wait(0.2);
+            Assert.False(screen.CursorVisible);
+            slow = true;
+            var late = new Thread(screen.Stage!.Tick);
+            late.Start();
+            drawing.Wait();
+            screen.Stage.Rescue(); // the program ends while another thread makes a picture
+            Assert.True(screen.CursorVisible);
+            goOn.Set();
+            late.Join();
+            Assert.True(screen.CursorVisible);
+            Assert.Equal("one", screen.Text.TrimEnd());
+            slow = false;
+        });
+    }
+
+    [Fact]
     public void It_can_be_ended_twice()
     {
         var screen = new MemoryScreen(20, 4);

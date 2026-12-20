@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -466,7 +467,7 @@ public sealed class Pager : UiBlock<Pager>
         int most = _keys && room >= 30 ? room - 11 : room; // everybody has to see how to close it
         if (_typing)
         {
-            row.Put("/", theme.AccentStyle).Put(_editor.Show(Math.Clamp(room / 3, 4, 40), true, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true),
+            row.Put("/", theme.AccentStyle).Put(_editor.Show(Math.Clamp(room / 3, 4, 40), true, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
                 _editor.Text.Length == 0 ? "text to look for" : string.Empty));
         }
         else if (text.Rows.Count > 0)

@@ -167,6 +167,18 @@ public sealed class UiKeys : IInputReader
         return true;
     }
 
+    /// <summary>
+    /// Nobody presses a key any more, so the time limit of a question is over at once and the test does not wait for it. False when there
+    /// still is a key.
+    /// </summary>
+    internal bool LetTimePass(TimeSpan left)
+    {
+        LookNow();
+        if (_steps.Count > 0) return false;
+        _screen.Leap(left);
+        return true;
+    }
+
     /// <summary>Does the looks that stand before the next key.</summary>
     internal void LookNow()
     {

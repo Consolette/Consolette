@@ -1,7 +1,7 @@
 namespace Consolette;
 
 /// <summary>Asks for a secret text: <c>new PasswordBox("Password").Ask()</c>. The answer is never shown, also not its length afterwards.</summary>
-public sealed class PasswordBox : TextPrompt<PasswordBox, string>
+public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
 {
     private string _mask = "•";
     private string? _required;
@@ -35,7 +35,7 @@ public sealed class PasswordBox : TextPrompt<PasswordBox, string>
         return this;
     }
 
-    private protected override string? MaskText => _mask;
+    private protected override string? MaskText => _isShown ? null : _mask;
 
     private protected override bool IsSecret => true;
 
@@ -43,8 +43,9 @@ public sealed class PasswordBox : TextPrompt<PasswordBox, string>
 
     private protected override bool TryRead(out string answer, out string problem)
     {
-        answer = Text.Length == 0 && HasDefault ? DefaultValue : Text;
+        answer = Text.Length == 0 && _first is null && HasDefault ? DefaultValue : Text;
         problem = answer.Length == 0 && _required is not null ? _required : string.Empty;
+        if (problem.Length == 0) problem = NotTwice();
         return problem.Length == 0;
     }
 

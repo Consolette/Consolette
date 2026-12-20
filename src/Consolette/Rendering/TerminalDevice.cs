@@ -30,6 +30,9 @@ internal abstract class TerminalDevice : IDisposable
         }
     }
 
+    /// <summary>False for a program in the background ("tool &amp;"): the system stops it when it wants a key.</summary>
+    public virtual bool IsInFront => true;
+
     /// <summary>Runs something that needs the terminal with the settings it had before.</summary>
     public abstract void Lend(Action work);
 
@@ -81,6 +84,8 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
             return this;
         }
     }
+
+    public override bool IsInFront => tcgetpgrp(_in) == getpgrp();
 
     public static UnixTerminal? Open()
     {

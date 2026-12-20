@@ -41,7 +41,7 @@ internal sealed class LiveStage(bool drawsByItself)
     private const int FrameMs = 50;
 
     /// <summary>Terminals that know these codes show everything between them at once. Others ignore them.</summary>
-    private const string TogetherBegin = "\x1b[?2026h", TogetherEnd = "\x1b[?2026l";
+    internal const string TogetherBegin = "\x1b[?2026h", TogetherEnd = "\x1b[?2026l";
 
     private static readonly TimeSpan PromptRest = TimeSpan.FromMilliseconds(200), SignalRest = TimeSpan.FromMilliseconds(500);
 
@@ -61,7 +61,7 @@ internal sealed class LiveStage(bool drawsByItself)
     private int _pauses, _questions;
     private bool _hidden, _cursorHidden, _broken;
     private long _promptAt, _silentSince;
-    private bool _silent;
+    private volatile bool _silent;
     private long _started;
     private TabState _tab;
     private UiOutput _target = UiOutput.Console;
@@ -373,13 +373,16 @@ internal sealed class LiveStage(bool drawsByItself)
 
     private void Loop(ManualResetEventSlim run)
     {
-        int wait = FrameMs / 2;
+        int wait = FrameMs / 2, last = 0;
         while (!run.Wait(wait))
         {
             long before = Environment.TickCount64;
             Tick();
-            // A picture that takes long to make is drawn less often, so that most of the time is left for the work.
-            wait = Math.Max(FrameMs, (int)(Environment.TickCount64 - before) * 4);
+            // Pictures that take long to make are drawn less often, so that most of the time is left for the work. One slow
+            // picture says nothing: the first one always is, and a busy computer makes one slow now and then.
+            int took = (int)(Environment.TickCount64 - before);
+            wait = Math.Max(FrameMs, Math.Min(took, last) * 4);
+            last = took;
         }
 
         run.Dispose();
@@ -402,6 +405,7 @@ internal sealed class LiveStage(bool drawsByItself)
     {
         (int width, int height) = Size();
         ScreenBuffer frame = Frame(Compose(width, height), width);
+        if (_silent) return; // the program ends, and the terminal was given back while this picture was made
         bool text;
         lock (_queueGate) text = _queue.Count > 0 && !_painter.IsEmpty;
         if (text) _painter.Put(TogetherBegin);
@@ -514,13 +518,15 @@ internal sealed class LiveStage(bool drawsByItself)
     /// </summary>
     public void Rescue()
     {
-        bool entered = Monitor.TryEnter(_gate, 300);
+        bool entered = Monitor.TryEnter(_gate, 1000);
         try
         {
             if (_parts.Count == 0 || _pauses > 0) return;
             if (!entered)
             {
+                (_silentSince, _silent) = (Clock.GetTimestamp(), true);
                 _target.WriteRaw(Encoding.ASCII.GetBytes("\x1b[?25h" + default(TabState).Codes));
+                (_cursorHidden, _tab) = (false, default);
                 return;
             }
 

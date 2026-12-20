@@ -54,6 +54,15 @@ public sealed class MemoryScreen : UiOutput
     /// <summary>False while the program hides the cursor.</summary>
     public bool CursorVisible => _terminal.CursorVisible;
 
+    /// <summary>The place of the cursor, counted from 0. In a question it stands where the user types.</summary>
+    public (int Column, int Row) Cursor
+    {
+        get
+        {
+            lock (_terminal) return (_terminal.CursorColumn, _terminal.CursorRow);
+        }
+    }
+
     /// <summary>What the tab of the terminal shows, for example "1;40" for 40 percent. Null is nothing.</summary>
     public string? TabProgress => _terminal.TabProgress;
 

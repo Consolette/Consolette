@@ -36,7 +36,7 @@ internal sealed partial class SiteWriter
     {
         if (_ids.TryGetValue(topic, out Dictionary<object, string>? ids)) return ids;
         _ids[topic] = ids = [];
-        var taken = new HashSet<string> { "content", "search", "found", "theme", "themepick" };
+        var taken = new HashSet<string> { "content", "search", "found", "theme", "themepick", "try" };
         void Take(object owner, string name)
         {
             string id = SiteText.Slug(name);
@@ -58,6 +58,7 @@ internal sealed partial class SiteWriter
         Index(topic.Name, topic.File, topic.Group, topic.Blurb);
 
         var body = new StringBuilder($"<h1>{SiteText.Escape(topic.Name)}</h1><p class=\"lead\">{SiteText.Escape(topic.Blurb)}</p>");
+        if (HasProgram && CanTry(topic)) body.Append(TryIt(topic.Name));
         if (themePage) body.Append("<p>Press a button to use the theme for all pictures of this website. The program itself takes it with <code>ThemeManager.Current</code>.</p>");
         var list = new StringBuilder();
         var toc = new StringBuilder();
@@ -116,7 +117,8 @@ internal sealed partial class SiteWriter
 
     /// <param name="heading">The tag of the name: h2 or h3.</param>
     /// <param name="tile">In a grid: the code is closed and the text is short.</param>
-    private string ExampleHtml(Example example, string id, string heading, bool tile)
+    /// <param name="living">The component that takes the place of the picture when somebody presses a key.</param>
+    private string ExampleHtml(Example example, string id, string heading, bool tile, string? living = null)
     {
         SitePicture picture = Drawn(example);
         string? own = OwnTheme(example);
@@ -125,7 +127,7 @@ internal sealed partial class SiteWriter
         if (!tile && !string.IsNullOrWhiteSpace(example.Description)) html.Append($"<p class=\"desc\">{SiteText.Escape(example.Description)}</p>");
         if (tile && own is not null && own != "Custom") html.Append($"<button type=\"button\" class=\"use\" data-use=\"{SiteText.Escape(own)}\">Use {SiteText.Escape(own)}</button>");
         if (picture.Frames > 1) html.Append(PlayButton(picture));
-        html.Append("</div>").Append(Screen(picture));
+        html.Append("</div>").Append(Screen(picture, living));
         if (!string.IsNullOrWhiteSpace(example.Code)) html.Append(CodeHtml(example.Code, open: !tile));
         return html.Append("</div>\n").ToString();
     }
@@ -146,9 +148,10 @@ internal sealed partial class SiteWriter
         $"<details class=\"code\"{(open ? " open" : "")}><summary>Code</summary><div class=\"codebox\">{SiteMarkdown.CopyButton}{SiteText.Code(code)}</div></details>";
 
     /// <summary>The picture in its box. The box shows the drawing that fits its width.</summary>
-    private static string Screen(SitePicture picture)
+    private static string Screen(SitePicture picture, string? living = null)
     {
-        var html = new StringBuilder($"<div class=\"screen{(picture.Cuts.Count > 1 ? " two" : "")}\"{ColorsOf(picture)}>");
+        string data = living is null ? "" : $" data-living=\"{SiteText.Escape(living)}\"";
+        var html = new StringBuilder($"<div class=\"screen{(picture.Cuts.Count > 1 ? " two" : "")}\"{ColorsOf(picture)}{data}>");
         for (int i = 0; i < picture.Cuts.Count; i++)
             foreach (string box in picture.Cuts[i].Html)
                 html.Append($"<div class=\"theme-combo{(i > 0 ? " slim" : "")}\"{box}");

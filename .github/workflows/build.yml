@@ -40,10 +40,13 @@ jobs:
           # drive the real showcase through a pty and compare the
           # final screen at five window sizes. Exits nonzero on any FAIL.
           python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
+      - name: The program of the website (WebAssembly)
+        if: runner.os == 'Linux'
+        run: dotnet publish samples/Consolette.Web -c Release -o "$RUNNER_TEMP/program" /p:TreatWarningsAsErrors=true
       - name: Code in README and website
         if: runner.os == 'Linux'
         run: |
-          dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site"
+          dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --program "$RUNNER_TEMP/program"
           python3 tests/docs/check_code.py "$RUNNER_TEMP/site"
       - name: Resize checks (pty)
         if: runner.os == 'Linux'
@@ -57,6 +60,9 @@ jobs:
       - name: Question checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/input_check.py
+      - name: Typing (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/typing_check.py
       - name: Checks of long texts and files (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/files_check.py

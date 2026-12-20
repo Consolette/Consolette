@@ -80,7 +80,7 @@ public sealed partial class UiScreen : IDisposable
     private ScreenBuffer? _shown;
     private IInputReader? _reader;
     private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
-    private bool _open, _covered, _dirty = true;
+    private bool _open, _covered, _typing, _dirty = true; // typing: the cursor stands in a field of the picture
     private int _interrupts, _opened, _seen;
 
     internal UiScreen(UiOutput output, IInputReader? reader = null)
@@ -263,13 +263,15 @@ public sealed partial class UiScreen : IDisposable
             (_page, _used) = (page, used);
             if (!_open || _covered || _outer is { _open: false }) return;
             ScreenBuffer frame = WithToasts(page);
+            (int Column, int Row)? cursor = _output.HasCursor ? Caret.Take(frame) : null;
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
             bool all = IsOutdated || _shown!.Width != frame.Width || _shown.Height != frame.Height;
             _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
             (_shown, _dirty, _seen) = (frame, false, _outer?._opened ?? 0);
             if (_diff.Length == 0 && !all) return;
-            byte[] start = System.Text.Encoding.ASCII.GetBytes(all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H");
-            byte[] end = System.Text.Encoding.ASCII.GetBytes($"\x1b[{Math.Min(used + 1, frame.Height)};1H"); // a question comes below the picture
+            byte[] start = System.Text.Encoding.ASCII.GetBytes((_typing ? Caret.Hide : string.Empty) + (all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H"));
+            byte[] end = System.Text.Encoding.ASCII.GetBytes(cursor is { } at ? $"\e[{at.Row + 1};{at.Column + 1}H{Caret.Show}" : Below(frame));
+            _typing = cursor is not null;
             byte[] picture = [.. start, .. _diff.Bytes, .. end];
             try
             {
@@ -279,6 +281,20 @@ public sealed partial class UiScreen : IDisposable
             {
                 End(); // the terminal is gone
             }
+        }
+    }
+
+    /// <summary>The first row below the picture. A question without a place of its own comes there.</summary>
+    private string Below(ScreenBuffer frame) => $"\e[{Math.Min(_used + 1, frame.Height)};1H";
+
+    /// <summary>Something else is written now, so the cursor leaves the field.</summary>
+    private void LeaveField()
+    {
+        lock (_gate)
+        {
+            if (!_typing || _shown is null) return;
+            _typing = false;
+            _output.WriteCodes(Caret.Hide + Below(_shown));
         }
     }
 
@@ -308,6 +324,8 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
+            if (_typing && IsInside) _output.WriteCodes(Caret.Hide);
+            _typing = false;
             if (!_plain) Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
@@ -375,15 +393,19 @@ public sealed partial class UiScreen : IDisposable
 
         public override (int Width, int Height) Size => below.Size;
 
+        internal override bool HasCursor => below.HasCursor;
+
         internal override void WriteText(string text)
         {
             screen._dirty = true;
+            screen.LeaveField();
             below.WriteText(text);
         }
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {
             screen._dirty = true;
+            screen.LeaveField();
             below.WriteBytes(bytes);
         }
     }

@@ -24,7 +24,7 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     }
 
     [Flags]
-    internal enum StyleFlags : byte
+    internal enum StyleFlags : ushort
     {
         None = 0,
         Bold = 1,
@@ -35,6 +35,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
         Reverse = 32,
         Strike = 64,
         Blink = 128,
+
+        /// <summary>Not a look but a mark: the user types here, see <see cref="Rendering.Caret"/>.</summary>
+        Caret = 256,
     }
 
     /// <summary>A color alone is a style: <c>UiStyle warm = UiColor.Orange;</c></summary>
@@ -115,6 +118,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Whether text blinks.</summary>
     public bool IsBlink => (_flags & StyleFlags.Blink) != 0;
 
+    /// <summary>Whether the cursor of the user stands here.</summary>
+    internal bool IsCaret => (_flags & StyleFlags.Caret) != 0;
+
     /// <summary>Returns a copy with a new foreground color.</summary>
     public UiStyle WithForeground(UiColor color) => new(color, _background, _flags, _link);
 
@@ -144,6 +150,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
 
     /// <summary>Returns a copy with blinking turned on or off.</summary>
     public UiStyle WithBlink(bool blink = true) => SetFlag(StyleFlags.Blink, blink);
+
+    /// <summary>Returns a copy with or without the mark for the cursor of the user.</summary>
+    internal UiStyle WithCaret(bool caret) => SetFlag(StyleFlags.Caret, caret);
 
     private UiStyle SetFlag(StyleFlags flag, bool on) =>
         new(_foreground, _background, on ? _flags | flag : _flags & ~flag, _link);

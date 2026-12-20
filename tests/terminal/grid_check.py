@@ -121,8 +121,14 @@ def cases(app):
         return t.problems(("srv-1 " in t.out and "srv-300" in t.out and t.out.endswith("end\n"), "not all rows are in the file"), ("\x1b" not in t.out and "❯" not in t.out, "it is not a normal table"),
                           (t.lines() == [], "something is on the terminal"))
 
-    def no_answer_in_the_pipe():
-        t = Tool(app, "pick", stdin="", need="Cannot", rows=40)
+    def an_empty_pipe_asks_on_the_terminal():
+        t = Tool(app, "pick", stdin="", need="srv-1 ", env={"CI": ""})
+        t.keys(DOWN, ENTER)
+        t.end()
+        return t.problems((any("srv-2" in line for line in t.lines()), "the row that was chosen is not there"), (b"Cannot read" not in t.raw, "an error"))
+
+    def no_answer_on_a_build_server():
+        t = Tool(app, "pick", stdin="", need="Cannot", rows=40, env={"CI": "true"})
         t.end(limit=10)
         return t.problems(("Cannot read a prompt" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
 

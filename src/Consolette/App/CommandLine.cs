@@ -224,9 +224,15 @@ internal sealed class CommandLine(CommandDefinition root)
     /// <summary>Splits a line into words like a shell: spaces, 'quotes', "quotes" and backslashes.</summary>
     /// <param name="line">The line.</param>
     /// <param name="keepLast">Also give an empty word when the line ends with a space, for Tab.</param>
-    public static string[] Split(string line, bool keepLast = false)
+    public static string[] Split(string line, bool keepLast = false) => Split(line, keepLast, out _);
+
+    /// <summary>Splits a line that somebody still types. The last word is the one at its end, also when it is empty, and begins at <paramref name="start"/>.</summary>
+    public static string[] Split(string line, out int start) => Split(line, keepLast: true, out start);
+
+    private static string[] Split(string line, bool keepLast, out int start)
     {
         ArgumentNullException.ThrowIfNull(line);
+        start = 0;
         var words = new List<string>();
         var word = new StringBuilder();
         bool any = false;
@@ -234,6 +240,7 @@ internal sealed class CommandLine(CommandDefinition root)
         for (int i = 0; i < line.Length; i++)
         {
             char c = line[i];
+            if (quote == '\0' && !any && word.Length == 0) start = i;
             if (quote != '\0')
             {
                 if (c == quote) quote = '\0';
@@ -259,6 +266,7 @@ internal sealed class CommandLine(CommandDefinition root)
             else word.Append(c);
         }
 
+        if (!any && word.Length == 0) start = line.Length;
         if (any || word.Length > 0 || keepLast) words.Add(word.ToString());
         return [.. words];
     }

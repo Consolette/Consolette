@@ -31,6 +31,12 @@ public sealed record ConfirmStyle
     /// <summary>The color of the answer no.</summary>
     public Tone NoTone { get; init; } = Tone.Accent;
 
+    /// <summary>
+    /// For something that cannot be undone: yes is never marked at the start, also not with <c>Default(true)</c>, and keys that were pressed
+    /// before the question was there do not count.
+    /// </summary>
+    public bool Careful { get; init; }
+
     /// <summary>The look of the question. Null: the one of all questions.</summary>
     public PromptStyle? Question { get; init; }
 
@@ -59,12 +65,13 @@ public static class ConfirmStyles
     /// <summary>Two buttons in a frame.</summary>
     public static ConfirmStyle Boxed { get; } = new() { Shape = ConfirmShape.Buttons, Question = PromptStyles.Boxed };
 
-    /// <summary>For something that cannot be undone: a frame and a red yes.</summary>
+    /// <summary>For something that cannot be undone: a frame, a red yes, and no is marked at the start.</summary>
     public static ConfirmStyle Danger { get; } = new()
     {
         Shape = ConfirmShape.Buttons,
         YesTone = Tone.Error,
         NoTone = Tone.Default,
+        Careful = true,
         Question = PromptStyles.Boxed with { Tone = Tone.Error, Frame = PaneStyles.Heavy },
     };
 
@@ -79,11 +86,11 @@ public static class ConfirmStyles
 /// Asks a yes/no question: <c>new Confirm("Deploy now?").Default(true).Ask()</c>. The keys y and n answer at once,
 /// the arrows move and Enter takes the marked answer. The short way is <c>UI.Confirm("Deploy now?")</c>.
 /// </summary>
-public sealed class Confirm : Prompt<Confirm, bool>
+public sealed partial class Confirm : Prompt<Confirm, bool>
 {
     private ConfirmStyle? _look;
     private string _yes = "Yes", _no = "No";
-    private bool _value;
+    private bool? _moved; // null: nobody has moved the mark yet
 
     /// <summary>Creates the question.</summary>
     public Confirm(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
@@ -119,42 +126,56 @@ public sealed class Confirm : Prompt<Confirm, bool>
         return this;
     }
 
-    private ConfirmStyle Shape => _look ?? (InForm && UI.Prompts.ConfirmStyle.Shape == ConfirmShape.Letters && !UI.Prompts.ConfirmStyle.Ascii ? ConfirmStyles.Toggle : UI.Prompts.ConfirmStyle);
+    /// <summary>The marked answer.</summary>
+    private bool Value => _moved ?? (HasDefault && DefaultValue);
+
+    // In a look for danger "yes" is never the answer of a user who only presses Enter.
+    private protected override bool HasDefault => base.HasDefault && _word is null && !(DefaultValue && Shape.Careful);
+
+    private protected override bool IsCareful => Shape.Careful;
+
+    private ConfirmStyle Shape => _look ?? (_word is not null ? WordLook : null) ?? (InForm && UI.Prompts.ConfirmStyle.Shape == ConfirmShape.Letters && !UI.Prompts.ConfirmStyle.Ascii ? ConfirmStyles.Toggle : UI.Prompts.ConfirmStyle);
 
     private protected override PromptStyle OwnLook => Shape.Question ?? base.OwnLook;
 
     private protected override bool IsAscii => Shape.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override void DefaultChanged(bool value) => _moved = null;
 
-    private protected override void DefaultChanged(bool value) => _value = value;
-
-    private protected override void Clear() => (_value, Result) = (HasDefault && DefaultValue, null);
+    private protected override void Clear()
+    {
+        (_moved, Result) = (null, null);
+        _typed?.Set(string.Empty);
+    }
 
     private protected override bool TryRead(out bool answer, out string problem)
     {
-        (answer, problem) = (_value, string.Empty);
+        if (_typed is not null) return TryReadWord(out answer, out problem);
+        (answer, problem) = (Value, string.Empty);
         return true;
     }
+
+    private protected override void Finished(bool answer) => Result = answer;
 
     private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).WithBold(false));
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
+        if (_typed is not null) return _typed.Press(key);
         if (key.Key == ConsoleKey.Enter)
         {
-            Result = _value;
+            Result = Value;
             return true;
         }
 
         if (key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar || (!InForm && key.Key is ConsoleKey.Tab or ConsoleKey.UpArrow or ConsoleKey.DownArrow))
         {
-            _value = !_value;
+            _moved = !Value;
             return true;
         }
 
         if (Letter(key.KeyChar) is not { } yes) return false;
-        (_value, Result, AnswersNow) = (yes, yes, true);
+        (_moved, Result, AnswersNow) = (yes, yes, true);
         return true;
     }
 
@@ -169,19 +190,21 @@ public sealed class Confirm : Prompt<Confirm, bool>
     private protected override string? ReadLine(string line)
     {
         line = line.Trim();
+        if (_typed is not null) return ReadWord(line);
         if (line.Length == 0 && HasDefault) return null;
         bool? yes = Answers.YesOrNo(line) ?? (string.Equals(line, _yes, StringComparison.OrdinalIgnoreCase) ? true
             : string.Equals(line, _no, StringComparison.OrdinalIgnoreCase) ? false
             : line.Length == 1 ? Letter(line[0]) : null);
-        _value = yes ?? _value;
+        _moved = yes ?? _moved;
         return yes is null ? "Please answer yes or no." : null;
     }
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
+        if (_typed is not null) return WordParts(theme, active);
         if (UI.Plain)
         {
-            Row choice = RowKit.Of(HasDefault ? $"({_yes} or {_no}, Enter is {(_value ? _yes : _no)})" : $"({_yes} or {_no})", theme.MutedStyle);
+            Row choice = RowKit.Of(HasDefault ? $"({_yes} or {_no}, Enter is {(Value ? _yes : _no)})" : $"({_yes} or {_no})", theme.MutedStyle);
             return With(theme, field: _ => choice, fieldRoom: choice.Columns(), gap: " ");
         }
 
@@ -190,7 +213,7 @@ public sealed class Confirm : Prompt<Confirm, bool>
         Row answers = shape switch
         {
             ConfirmShape.Letters => Letters(theme),
-            ConfirmShape.Buttons => PromptLook.Button(_yes, _value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(_no, !_value, theme, Shape.NoTone)),
+            ConfirmShape.Buttons => PromptLook.Button(_yes, Value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(_no, !Value, theme, Shape.NoTone)),
             ConfirmShape.Toggle => Toggle(theme),
             _ => Radio(true, theme).Put("   ", default).Put(Radio(false, theme)),
         };
@@ -208,27 +231,27 @@ public sealed class Confirm : Prompt<Confirm, bool>
     {
         char yes = char.ToLowerInvariant(_yes[0]), no = char.ToLowerInvariant(_no[0]);
         return RowKit.Of("[", theme.MutedStyle)
-            .Put(_value ? char.ToUpperInvariant(yes).ToString() : yes.ToString(), _value ? Color(true, theme).Bold() : theme.MutedStyle)
+            .Put(Value ? char.ToUpperInvariant(yes).ToString() : yes.ToString(), Value ? Color(true, theme).Bold() : theme.MutedStyle)
             .Put("/", theme.MutedStyle)
-            .Put(_value ? no.ToString() : char.ToUpperInvariant(no).ToString(), _value ? theme.MutedStyle : Color(false, theme).Bold())
+            .Put(Value ? no.ToString() : char.ToUpperInvariant(no).ToString(), Value ? theme.MutedStyle : Color(false, theme).Bold())
             .Put("]", theme.MutedStyle);
     }
 
-    private Row Toggle(UiTheme theme) => RowKit.Of(_no, _value ? theme.MutedStyle : theme.TextStyle.Bold())
+    private Row Toggle(UiTheme theme) => RowKit.Of(_no, Value ? theme.MutedStyle : theme.TextStyle.Bold())
         .Put(" ", default)
-        .Put(_value ? "━━●" : "●──", _value ? Color(true, theme) : theme.MutedStyle)
+        .Put(Value ? "━━●" : "●──", Value ? Color(true, theme) : theme.MutedStyle)
         .Put(" ", default)
-        .Put(_yes, _value ? Color(true, theme).Bold() : theme.MutedStyle);
+        .Put(_yes, Value ? Color(true, theme).Bold() : theme.MutedStyle);
 
     private Row Radio(bool yes, UiTheme theme)
     {
-        bool on = yes == _value;
+        bool on = yes == Value;
         return RowKit.Of(on ? "◉ " : "○ ", on ? Color(yes, theme) : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
     }
 
     private Row Line(bool yes, UiTheme theme, bool active)
     {
-        bool on = yes == _value;
+        bool on = yes == Value;
         return RowKit.Of(on ? "❯ " : "  ", active ? Color(yes, theme).Bold() : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
     }
 }

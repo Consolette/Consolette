@@ -47,7 +47,16 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public Func<int, int>? After { get; set; }
 
+    /// <summary>What stands before the line of the own shell. Null: there is no shell.</summary>
+    public string? Shell { get; set; }
+
     public Func<Exception, int?>? OnError { get; set; }
+
+    /// <summary>This command and everything below it.</summary>
+    public IEnumerable<CommandDefinition> All => Commands.SelectMany(c => c.All).Prepend(this);
+
+    /// <summary>True for a word that is the program itself and none of its commands.</summary>
+    public bool IsNamed(string word) => word == Name && Find(word) is null;
 
     public CommandDefinition Root => Parent?.Root ?? this;
 

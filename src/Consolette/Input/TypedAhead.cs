@@ -21,6 +21,12 @@ internal static class TypedAhead
         }
     }
 
+    /// <summary>Gives back a key that was read too early.</summary>
+    public static void Add(ConsoleKeyInfo key)
+    {
+        lock (Keys) Keys.Add(key);
+    }
+
     public static bool TryTake(out ConsoleKeyInfo key)
     {
         lock (Keys)

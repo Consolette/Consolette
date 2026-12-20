@@ -7,8 +7,10 @@ Chrome is started ONCE per run: every start shows an icon in the macOS Dock. All
 load as frames of one harness page, at desktop and at phone width, a few at a time.
 Every picture is in the page once and takes its colors from CSS variables, so the contrast is
 measured for every kind of text after each of the themes was chosen like a visitor does it.
+A site that was made with --program also gets the checks of play_check.py, with a second start of Chrome.
 """
 import glob, html, json, os, re, shutil, subprocess, sys, tempfile
+import play_check
 
 CHROME = next((c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome"), shutil.which("chromium")] if c and os.path.exists(c)), None)
@@ -235,6 +237,10 @@ def main():
                     print(f"[FAIL] {name}: {label} ({detail})"); failed += 1
         dark = sum(1 for job in answers if job.get("dark"))
         print(f"site check: {len(glob.glob(os.path.join(site, '*.html')))} pages, {len(jobs) - dark} times light and {dark} times dark")
+    if os.path.exists(os.path.join(source, "play", "dotnet.js")):
+        failed += play_check.run(CHROME, source)
+    else:
+        print("site check: this site was made without --program, so there is nothing to try out")
     print("site check:", "PASS" if not failed else f"{failed} FAILED")
     sys.exit(1 if failed else 0)
 

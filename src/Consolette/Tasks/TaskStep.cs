@@ -180,7 +180,7 @@ public sealed class TaskStep
                 bool good = true;
                 if (Parts is not null) good = await Parts.RunSteps(lines, token).ConfigureAwait(false);
                 // On a thread of the pool, so that steps that run at the same time never wait for each other.
-                else if (_work is not null) await Task.Run(() => _work(this), CancellationToken.None).ConfigureAwait(false);
+                else if (_work is not null) await OnPool(() => _work(this)).ConfigureAwait(false);
                 if (!good) End(WorkState.Failed, string.Empty);
                 else if (State == WorkState.Running) End(_warned ? WorkState.Warning : WorkState.Done, attempt > 1 ? AfterTries(attempt) : null);
             }
@@ -209,6 +209,9 @@ public sealed class TaskStep
             lock (_lock) (_state, _text, _isOwnText) = (WorkState.Running, $"try {attempt + 1} of {Tries}" + (reason.Length > 0 ? ": " + reason : ""), true);
         }
     }
+
+    /// <summary>A browser has one thread only, there the work runs on it.</summary>
+    private static Task OnPool(Func<Task> work) => OperatingSystem.IsBrowser() ? work() : Task.Run(work, CancellationToken.None);
 
     /// <summary>The error of an old try does not count any more, but it is good to know that there was one.</summary>
     private string AfterTries(int tries)
@@ -253,7 +256,7 @@ public sealed class TaskStep
         lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, "taking back", true, _list.Clock.GetTimestamp());
         try
         {
-            await Task.Run(Undo).ConfigureAwait(false);
+            await OnPool(Undo).ConfigureAwait(false);
             End(WorkState.Stopped, "taken back");
         }
         catch (Exception error)

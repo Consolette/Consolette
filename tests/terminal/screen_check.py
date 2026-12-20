@@ -64,14 +64,14 @@ class Screen:
 
     def feed(self, data):
         data = self.pending + data
-        m = re.search(rb"(\x1b(\[[?>=\d;]*|\][^\x07\x1b]*\x1b?)?|[\xc0-\xff][\x80-\xbf]{0,2})$", data)
+        m = re.search(rb"(\x1b(\[[?>=<\d;]*|\][^\x07\x1b]*\x1b?)?|[\xc0-\xff][\x80-\xbf]{0,2})$", data)
         cut = m.start() if m and not (m.group(0)[0] >= 0xC0 and len(m.group(0)) == (2 if m.group(0)[0] < 0xE0 else 3 if m.group(0)[0] < 0xF0 else 4)) else len(data)
         self.pending, text = data[cut:], data[:cut].decode("utf-8", "ignore")
         i = 0
         while i < len(text):
             c = text[i]
             if c == "\x1b":
-                m = re.compile(r"\x1b\[([?>=]?)([\d;]*)([ -/]*)([@-~])").match(text, i)
+                m = re.compile(r"\x1b\[([?>=<]?)([\d;]*)([ -/]*)([@-~])").match(text, i)
                 if m:
                     self.csi(m.group(1), m.group(2), m.group(4))
                     i = m.end()

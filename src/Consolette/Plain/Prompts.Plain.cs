@@ -45,21 +45,34 @@ public sealed partial class Arrange<T>
     private protected override string HowTo => "Type names or numbers in the new order with commas between them. The others follow.";
 }
 
-public sealed partial class Form
+public abstract partial class FormPrompt<TSelf, TResult>
 {
+    private protected override string? HeadingOf(IQuestion question)
+    {
+        if (!_hasPages) return null;
+        List<FormPage> pages = VisiblePages();
+        int at = pages.FindIndex(page => page.Fields.Find(field => field.IsAsked)?.Question == question);
+        return at < 0 ? null : Place(pages, at);
+    }
+
+    private static string Place(List<FormPage> pages, int at) => string.Create(CultureInfo.InvariantCulture, $"Page {at + 1} of {pages.Count}: {pages[at].Title.PlainText}");
+
     /// <summary>"Name: Ann" for every field, with its mistake below it.</summary>
     private List<Row> PlainBody(UiTheme theme, int room)
     {
         var rows = new List<Row>();
-        foreach (Field field in _fields)
+        List<FormPage> pages = VisiblePages();
+        if (_hasPages && pages.Count > 0) rows.AddRange(RowKit.Wrap(Place(pages, pages.IndexOf(_page!)), theme.TextStyle.Bold(), room));
+        foreach (Field field in _page!.Fields)
         {
+            if (field.IsHidden) continue;
             if (field.Shown is { } shown)
             {
                 rows.AddRange(shown.RowsFor(room));
                 continue;
             }
 
-            IQuestion question = field.Input!.Inner;
+            IQuestion question = field.Question;
             rows.AddRange(TextLayout.Wrap(PlainLooks.Pair(question.Label(theme), question.Summary(theme)), room));
             if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap("error: " + problem, theme.ErrorStyle.WithBold(false), room));
         }
@@ -75,7 +88,7 @@ public abstract partial class FilePrompt<TSelf, TResult>
 
 public sealed partial class TextArea
 {
-    private protected override string HowTo => OperatingSystem.IsWindows() ? "Ctrl+Z and Enter end the text." : "Ctrl+D ends the text.";
+    private protected override string HowTo => _enterSends ? string.Empty : OperatingSystem.IsWindows() ? "Ctrl+Z and Enter end the text." : "Ctrl+D ends the text.";
 }
 
 public sealed partial class Toggles

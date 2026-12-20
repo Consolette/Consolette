@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -57,7 +58,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
     /// <summary>The field with what the user typed to find an item.</summary>
     private protected Row FilterRow(UiTheme theme, bool active, int room) =>
-        _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true), _filter.Text.Length == 0 ? FieldHint : string.Empty);
+        _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), _filter.Text.Length == 0 ? FieldHint : string.Empty);
 
     /// <summary>The first visible item when only this number of rows is there. The current one is always among them.</summary>
     private protected int FirstOf(int count)

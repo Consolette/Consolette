@@ -11,7 +11,9 @@ usage: python3 tests/terminal/input_check.py [--show]
   5. pasted text, accents, emoji, arrows, Home, End and Ctrl keys arrive correctly from both ways of reading keys;
   6. a list and a form use the height of the window; the time limit takes the default; TERM=dumb works with lines;
   7. a calendar, a slider, a switch, stars and colors work with keys, in a low window, without colors and from a pipe;
-  8. a question that a program made itself, with a drawing of several rows, leaves one line too.
+  8. a question that a program made itself, with a drawing of several rows, leaves one line too;
+  9. an empty pipe asks on the terminal when somebody sits there, and never on a build server;
+  10. pages of a form with the way back, a password that is shown, a careful yes, and the wait for a key.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
@@ -55,6 +57,19 @@ switch (args[0])
     case "slow":
         Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(500); return x == "ann" ? "This name is taken" : null; }).Ask());
         break;
+    case "pages":
+        FormAnswers shop = new Form("Shop").Page("Basics").Text("name", "Name").Confirm("docker", "Docker?")
+            .Page("Docker").When(a => a.Yes("docker")).Text("image", "Image").Page("Place").Text("street", "Street").Ask();
+        Console.WriteLine("got " + string.Join(" ", shop.Select(answer => answer.Value)));
+        break;
+    case "drop":
+        Console.WriteLine("Ready");
+        Thread.Sleep(1500);
+        Console.WriteLine("got " + UI.Confirm("Delete all?", mustType: "yes"));
+        break;
+    case "secret": Console.WriteLine("got " + new PasswordBox("New password").Twice().Peek().Ask().Length); break;
+    case "key": Console.WriteLine("got " + UI.WaitForKey()); break;
+    case "count": Console.WriteLine("got " + UI.WaitForKey("Restarting", TimeSpan.FromSeconds(2))); break;
     case "own": Console.WriteLine("got " + new Dice().Ask()); break;
     case "catch":
         try { UI.Ask("Name"); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
@@ -234,10 +249,84 @@ def cases(app):
         return t.problems((t.out == "got Ann 34 True Green\n", "the pipe has more than the answer"), (t.error.splitlines()[:1] == ["✓ Name  Ann"], "the answered questions are not in stderr"),
                           ("\x1b" not in t.error, "control codes in a pipe"))
 
-    def no_answer_in_the_pipe():
-        t = Tool(app, "ask", stdin="", need="Cannot", rows=40)
+    def an_empty_pipe_asks_on_the_terminal():
+        t = Tool(app, "ask", stdin="", env={"CI": ""})
+        t.keys("Ann", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  Ann", "got Ann"], "not only one line is left"))
+
+    def half_a_form_in_the_pipe():
+        t = Tool(app, "form", stdin="Ann\n", need="cancel", cols=80, env={"CI": ""})
+        was = t.lines()
+        t.keys(TAB, "34", ENTER, ENTER, ENTER, ENTER)
+        t.end()
+        return t.problems((any("Ann" in line for line in was), "the answer of the pipe is lost"), (t.lines()[-1] == "got Ann 34 Developer False", "wrong answers"))
+
+    def no_answer_on_a_build_server():
+        t = Tool(app, "ask", stdin="", need="Cannot", rows=40, env={"CI": "true"})
         t.end(limit=10)
         return t.problems(("Cannot read a prompt" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
+
+    def pages_with_a_way_back():
+        t = Tool(app, "pages", need="cancel", cols=80)
+        t.keys("shop", ENTER, "y", ENTER)
+        second = t.lines()
+        t.keys(b"\x1b[Z")
+        first = t.lines()
+        t.keys(TAB, ENTER, "nginx", ENTER, "Quay", ENTER, ENTER)
+        t.end()
+        return t.problems((any("● Docker" in line for line in second), "no second page"), (any("shop" in line for line in first), "no way back"),
+                          (t.lines() == ["✓ Shop  shop, Yes, nginx, Quay", "got shop True nginx Quay"], "not only one line is left"))
+
+    def early_keys_do_not_delete():
+        t = Tool(app, "drop", need="Ready")
+        t.keys("yes", ENTER)
+        t.wait(need="cancel", limit=10)
+        still = any("Delete all?" in line for line in t.lines()) and not any("got" in line for line in t.lines())
+        t.keys("yes", ENTER)
+        t.end()
+        return t.problems((still, "keys from before the question answered it"), (t.lines()[-1] == "got True", "the typed word does not work"))
+
+    def a_password_is_shown_and_hidden():
+        t = Tool(app, "secret", need="password")
+        t.keys("abc")
+        hidden = "abc" not in "".join(t.lines())
+        t.keys(b"\x14")
+        shown = "abc" in "".join(t.lines())
+        t.keys(ENTER, "abc", ENTER)
+        t.end()
+        return t.problems((hidden, "the password can be seen"), (shown, "Ctrl+T does not show it"), (t.lines() == ["✓ New password  ••••••••", "got 3"], "not only one line is left"))
+
+    def a_new_password_on_a_simple_terminal():
+        t = Tool(app, "secret", need="password", env={"TERM": "dumb", "COLORTERM": ""})
+        t.keys("abc\n", "abd\n", "abc\n", "abc\n")
+        t.end()
+        shown = "\n".join(t.lines())
+        return t.problems((shown.count("•  again") == 2, "it does not ask for the second one"), ("not the same" in shown, "it does not compare them"),
+                          ("got 3" in shown, "no answer"), ("abc" not in shown, "the password can be seen"))
+
+    def wait_for_a_key_on_a_simple_terminal():
+        t = Tool(app, "count", need="Restarting", env={"TERM": "dumb", "COLORTERM": ""})
+        t.keys("x")
+        t.end()
+        return t.problems((t.lines() == ["Restarting (2 seconds)", "got True"], "not one simple line"))
+
+    def wait_for_a_key():
+        t = Tool(app, "key", need="Press any key")
+        t.keys(ESC)
+        t.end()
+        return t.problems((t.lines() == ["got True"], "the text is still there"))
+
+    def wait_until_the_time_is_over():
+        t = Tool(app, "count", need="Restarting")
+        bar = "━" in "".join(t.lines())
+        t.end()
+        return t.problems((bar, "no bar"), (t.lines() == ["got False"], "the text is still there"))
+
+    def nobody_waits_in_a_pipe():
+        t = Tool(app, "key", stdin="", need="got")
+        t.end()
+        return t.problems((t.lines() == ["got False"], "it waits or writes something"))
 
     def ctrl_c():
         t = Tool(app, "ask")

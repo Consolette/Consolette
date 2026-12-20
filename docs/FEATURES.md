@@ -248,18 +248,37 @@ public static class MyUi
 
 ## Questions
 
+`Member` is a class of the program:
+
+```csharp
+public sealed class Member
+{
+    public string Name { get; set; } = "";
+    public int Age { get; set; } = 18;
+    public DayOfWeek Training { get; set; }
+}
+```
+
 | What | How | State |
 |---|---|---|
 | A text | `string name = UI.Ask("Name")` | yes, with all usual keys for editing |
 | Default, hint, check | `UI.Ask("Name", "Ann", validate: x => x.Length < 2 ? "Too short" : null)` | yes |
 | Numbers, dates and other types | `int port = UI.Ask("Port", 8080)` | yes |
 | Limits, steps and a unit | `new NumberBox<decimal>("Price").Range(0, 100).Step(0.5m).Unit("€").Ask()` | yes |
-| Suggestions and older answers | `new TextBox("City").Suggest(names).History(new List<string>()).Ask()` | yes |
+| Suggestions and older answers | `new TextBox("City").Suggest(names).History(new List<string>()).Ask()` | yes, as a list, for the word at the cursor too |
+| Suggestions with a text beside them | `new TextBox("Command").Suggest(("add", "Adds an item"), ("list", "Shows all items")).Ask()` | yes, your own objects too: `Suggest(items, x => x.Name, x => x.Help)` |
+| Older answers after the end of the program | `new TextBox("Query").History("shop").Ask()` | yes, the last 500 in the folder of the user, Ctrl+R searches |
+| Code in colors while typing | `new TextBox("Query").Language("sql").Ask()` | yes, `TextArea` too |
+| A line below the field | `new TextBox("Name").Preview(x => $"{x.Length} letters").Ask()` | yes, any component |
+| Take back what was typed | `new TextBox("Title").Ask()` | yes, in every text: Ctrl+_ or Alt+Z, on Windows also Ctrl+Z; Alt+Shift+Z does it again |
 | Only certain answers | `new TextBox("City").OneOf(names).Ask()` | yes |
-| A pattern such as 9999-99 | – | no |
+| A pattern such as 9999-99 | `new TextBox("Phone").Pattern("+353 ## ### ####").Ask()` | yes, # is a digit, ? a letter, * both |
 | A check that takes time | `new TextBox("User").ValidateAsync(async x => { await Task.Delay(1); return null; }).Ask()` | yes |
 | Password | `UI.AskPassword()` | yes |
+| A new password | `string secret = new PasswordBox("New password").Twice().Peek().Ask()` | yes, Ctrl+T shows it |
 | Yes or no | `UI.Confirm("Deploy now?", defaultToYes: true)` | yes, one key is enough |
+| Before something that cannot be undone | `UI.Confirm("Delete the database?", mustType: "prod")` | yes, keys from before the question do not count |
+| Press any key, with a time limit | `UI.WaitForKey("Restarting, a key stops it", TimeSpan.FromSeconds(10))` | yes, in a pipe it goes on at once |
 | One of a list, typing filters | `UI.Select("City", names, "Leeds")` | yes, the last text is where it starts |
 | The values of an enum | `UI.Select("Day", DayOfWeek.Friday)` | yes, also `UI.SelectMany<DayOfWeek>("Days")` |
 | A text for an empty list | `new Select<string>("City").Items(names).WhenEmpty("No cities yet.").TryAsk(out _)` | yes, nobody is asked then |
@@ -280,13 +299,19 @@ public static class MyUi
 | Stars | `int stars = UI.Rate("How was it?")` | yes |
 | A color | `UiColor color = UI.PickColor("Accent")` | yes |
 | A file or a folder | `string file = UI.PickFile("Picture", "*.png")` | yes, with a preview; `UI.PickFiles` and `UI.PickFolder` |
-| A long text | `new TextArea("Notes").Ask()` | partly: no undo and no selection |
-| Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | partly: every field is always shown, no pages |
+| A long text | `new TextArea("Notes").Ask()` | partly: undo works, but there is no selection |
+| A chat | `new TextArea("You").EnterSends().Ask()` | yes, Ctrl+J, Alt+Enter or Shift+Enter starts a new line |
+| Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | yes |
+| Pages, and a way back | `new Form("App").Page("Basics").Text("name", "Name").Page("Place").Text("city", "City").Ask()` | yes, each page is checked before the next one |
+| A field only when it is needed | `new Form("App").Toggle("web", "Web?").Text("host", "Host").When(a => a.Yes("web")).Ask()` | yes, pages too |
+| A list that depends on an answer | `new Form("Trip").Select("city", "City", names).Select("part", "Part", a => a.Text("city").Split('a')).Ask()` | yes |
+| Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]` and `[Display]` are used |
+| Change an object, only some properties | `new Form<Member>(new Member(), "Profile").Text(m => m.Name).Select(m => m.Training).Ask()` | yes, a record comes back as a new one |
 | Your own question | `new Dice().Default(3).Validate(n => n < 6, "Too high").Ask()` | yes, three methods, `Dice` is shown above |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
 | Cancel without an exception | `if (new TextBox("Name").TryAsk(out string? answer)) UI.Ok(answer)` | yes |
-| Without blocking, with a stop signal | `await UI.AskAsync("Name", cancellationToken: CancellationToken.None)` | yes, except for `UI.AskPassword` |
-| Answers from a pipe | `echo Ann \| shop` | yes, one line for each question |
+| Without blocking, with a stop signal | `await UI.AskAsync("Name", cancellationToken: CancellationToken.None)` | yes |
+| Answers from a pipe | `echo Ann \| shop` | yes, one line for each question; what is missing is asked on the terminal |
 
 ## The whole window
 
@@ -326,6 +351,7 @@ public static class MyUi
 | Commands in commands | `UI.App("a", "A").Command("user", "Users", u => u.Command("list", "All", c => c.Do(() => UI.Ok("Ann")))).Run(["user", "list"])` | yes |
 | Help, version, "Did you mean" | `UI.App("a", "A").Version("1.2").Do(() => { }).Run(["--help"])` | yes |
 | Tab completion | `Console.WriteLine(UI.App("a", "A").Do(() => { }).CompletionScript("zsh"))` | yes: zsh, bash, fish, PowerShell |
+| Its own shell | `UI.App("a", "A").Command("list", "All", c => c.Do(() => UI.Ok("Ann"))).Shell("a> ").Run([])` | yes, with suggestions, colors, history and help |
 | Exit codes, errors, Ctrl+C | `UI.App("a", "A").OnError(e => 3).Do(() => 0).Run([])` | yes |
 | Test a command line | `UI.App("a", "A").Do(() => UI.Ok("done")).Test("").Output.Contains("done")` | yes |
 | A description for other programs | – | no |

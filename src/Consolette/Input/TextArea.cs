@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -14,7 +15,8 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     private string _note = string.Empty;
     private string? _required, _editor;
-    private bool _numbers, _wantsEditor, _asksBack;
+    private bool _numbers, _wantsEditor, _asksBack, _enterSends;
+    private AnswerHistory? _history;
     private int _top, _page = 5, _goal = -1;
     private WrappedText _wrapped = new(string.Empty, WidthOfAPicture);
 
@@ -50,6 +52,40 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         return this;
     }
 
+    /// <summary>Shows the text in the colors of a language while it is typed: <c>.Language("json")</c>. <see cref="CodeLanguages.All"/> has the names.</summary>
+    public TextArea Language(string name)
+    {
+        Colors = new TypedColors(name);
+        return this;
+    }
+
+    /// <summary>
+    /// For a chat: Enter sends the text, and the field begins with one row and grows. Shift+Enter, Alt+Enter and Ctrl+J start a new line.
+    /// Not every terminal can tell Shift+Enter from Enter, Ctrl+J works in all of them.
+    /// </summary>
+    public TextArea EnterSends(bool sends = true)
+    {
+        _enterSends = sends;
+        return this;
+    }
+
+    /// <summary>In the first row the arrow up brings back the older answers. The new answer is added to the end of the list.</summary>
+    public TextArea History(IList<string> answers)
+    {
+        _history = new AnswerHistory(answers);
+        return this;
+    }
+
+    /// <summary>
+    /// Keeps the last 500 answers under this name, also after the end of the program. In the first row the arrow up brings them back. Only the
+    /// user can read them. The path of a file works too.
+    /// </summary>
+    public TextArea History(string name)
+    {
+        _history = new AnswerHistory(name);
+        return this;
+    }
+
     // ------------------------------------------------------------------ keys
 
     private string EditorCommand => _editor ?? ExternalEditor.Command;
@@ -57,11 +93,17 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     // Ctrl+J and a new line that is pasted without marks arrive as Ctrl+Enter on Linux and macOS. They must not end the text.
     private protected override bool Ends(ConsoleKeyInfo key) =>
         (key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control)
-        || (key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Alt | ConsoleModifiers.Control)) != 0 && (key.KeyChar != '\n' || OperatingSystem.IsWindows()));
+        || (_enterSends ? Sends(key) : key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Alt | ConsoleModifiers.Control)) != 0 && (key.KeyChar != '\n' || OperatingSystem.IsWindows()));
 
-    private protected override string? EnterDoes => "new line";
+    /// <summary>The old window of Windows gives a pasted text as keys, so there an Enter between other keys is a new line.</summary>
+    private static bool Sends(ConsoleKeyInfo key) =>
+        key is { Key: ConsoleKey.Enter, Modifiers: 0, KeyChar: not '\n' } && !(OperatingSystem.IsWindows() && (KeyBurst.Begins || KeyBurst.GoesOn));
+
+    private protected override string? EnterDoes => _enterSends ? null : "new line";
 
     private protected override bool TakesLines => true;
+
+    private protected override bool TellsShiftEnter => _enterSends;
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
@@ -86,12 +128,17 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
                 return _wantsEditor = EditorCommand.Length > 0;
             case ConsoleKey.Home when control: return MoveTo(0);
             case ConsoleKey.End when control: return MoveTo(Text.Length);
-            case ConsoleKey.Enter: return Editor.Insert('\n');
+            case ConsoleKey.Enter:
+            case ConsoleKey.J when control: return Editor.Insert('\n');
             // In a form Tab goes to the next field.
             case ConsoleKey.Tab: return !InForm && key.Modifiers == 0 && Editor.Insert('\t');
             case ConsoleKey.None when key.KeyChar is '\n' or '\t': return Editor.Insert(key.KeyChar);
-            default: return Editor.Press(key);
         }
+
+        string before = Text;
+        bool used = Editor.Press(key);
+        if (Text != before) _history?.Leave();
+        return used;
     }
 
     private bool MoveTo(int place)
@@ -109,9 +156,21 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (_goal < 0) _goal = column;
         int to = Math.Clamp(row + by, 0, rows.Rows.Count - 1);
         // In a form the arrows leave the text at its first and last row. Alone they go to the start or the end of it.
-        if (to == row) return !InForm && MoveTo(by < 0 ? 0 : Text.Length);
+        if (to == row) return !InForm && (TurnHistory(Math.Sign(by)) || MoveTo(by < 0 ? 0 : Text.Length));
         return MoveTo(rows.Place(to, _goal));
     }
+
+    private bool TurnHistory(int by)
+    {
+        if (_history?.Turn(by, Text) is not { } text) return false;
+        text = Clean(text);
+        // Up goes on to the older one at once, so the cursor stays in the first row then.
+        Editor.Replace(text, by < 0 && text.IndexOf('\n') is >= 0 and var end ? end : text.Length, joins: true);
+        _goal = -1;
+        return true;
+    }
+
+    private protected override void Finished(string answer) => _history?.Add(answer);
 
     private WrappedText Wrapped(int width)
     {
@@ -135,7 +194,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         {
             string text = Text;
             if (ExternalEditor.Edit(EditorCommand, ref text) is { } problem) _note = problem;
-            else if (text != Text) Editor.Set(text);
+            else if (text != Text) Editor.Replace(text, text.Length);
         };
     }
 
@@ -169,6 +228,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private protected override void Clear()
     {
         base.Clear();
+        _history?.Leave();
         (_top, _goal, _note, _asksBack, _wantsEditor) = (0, -1, string.Empty, false, false);
     }
 
@@ -177,8 +237,9 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, typed: true, body: (room, rows) => Area(theme, active, room, rows), keys: room =>
     {
         // The key that ends the text is the one that nobody can guess, so it stays also in a very narrow window.
-        if (room < 11) return RowKit.Of("Ctrl+D", theme.TextStyle);
-        (string, string)[] keys = [("Ctrl+D", "done"), ("Enter", "new line"), ("Esc", "cancel")];
+        if (room < 11) return RowKit.Of(_enterSends ? "Enter" : "Ctrl+D", theme.TextStyle);
+        (string, string)[] keys = _enterSends ? [("Enter", "send"), (IsAsked && TerminalDetection.TellsShiftEnter() ? "Shift+Enter" : "Ctrl+J", "new line"), ("Esc", "cancel")]
+            : [("Ctrl+D", "done"), ("Enter", "new line"), ("Esc", "cancel")];
         // The editor of this computer is not in a picture: that looks the same everywhere.
         if (_editor is { Length: > 0 } || (IsAsked && EditorCommand.Length > 0)) keys = [.. keys, ("Ctrl+O", "editor")];
         return PromptLook.Keys(room, string.Empty, theme, keys);
@@ -221,7 +282,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         {
             for (int i = _top; i < _top + count; i++)
             {
-                Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, theme.TextStyle.WithReverse(true));
+                Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, Caret.Style(theme), Colors?.Of(Text, theme));
                 if (numbers > 0)
                 {
                     string number = text.Rows[i].Line is > 0 and var n ? n.ToString(CultureInfo.InvariantCulture) : string.Empty;
@@ -233,7 +294,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         }
 
         // An empty text already looks like a place for more than one line. A picture is as wide as its text needs.
-        while (rows.Count < Math.Min(3, page)) rows.Add([]);
+        while (rows.Count < Math.Min(_enterSends ? 1 : 3, page)) rows.Add([]);
         int wide = IsAsked ? most + numbers : Math.Min(most + numbers, Math.Max(WidthOfAPicture, RowKit.Widest(rows) + (scrolls ? 2 : 0)));
         if (scrolls) RowMarks.Bar(rows, wide - 1, _top, count, text.Rows.Count, theme);
         rows[0].Pad(wide);
@@ -249,7 +310,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         string text = Given.Example.Length > 0 ? Given.Example : HasDefault ? DefaultValue.ReplaceLineEndings("\n") : string.Empty;
         var rows = new WrappedText(text, width);
-        return [.. rows.Rows.Select((_, i) => rows.Show(i, active ? 0 : -1, theme.MutedStyle, theme.TextStyle.WithReverse(true)))];
+        return [.. rows.Rows.Select((_, i) => rows.Show(i, active ? 0 : -1, theme.MutedStyle, Caret.Style(theme)))];
     }
 
     private Row Counter(UiTheme theme, int width)

@@ -19,7 +19,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private TimeSpan? _patience;
     private TResult? _default, _answer;
     private bool? _focused, _showKeys;
-    private bool _refused, _leavesNothing;
+    private bool _refused, _leavesNothing, _hasDefault;
     private string _problem = string.Empty, _busy = string.Empty;
     private int _limit = int.MaxValue, _seconds = -1;
     private PromptStage _stage;
@@ -59,7 +59,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Sets the answer for a user who only presses Enter, and for a program that runs without a terminal.</summary>
     public TSelf Default(TResult value)
     {
-        (_default, HasDefault) = (value, true);
+        (_default, _hasDefault) = (value, true);
         DefaultChanged(value);
         return (TSelf)this;
     }
@@ -249,7 +249,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     // ------------------------------------------------------------------ what every kind of question says about itself
 
     /// <summary>True when <see cref="Default"/> was called.</summary>
-    private protected bool HasDefault { get; private set; }
+    private protected virtual bool HasDefault => _hasDefault;
 
     private protected TResult DefaultValue => _default!;
 
@@ -308,6 +308,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>True for a text with several lines.</summary>
     private protected virtual bool TakesLines => false;
 
+    /// <summary>True when Shift+Enter is another key than Enter.</summary>
+    private protected virtual bool TellsShiftEnter => false;
+
     /// <summary>Work that needs the terminal for itself, or null.</summary>
     private protected virtual Action? TakeOutside() => null;
 
@@ -345,6 +348,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Esc cancels. Returns true when it did something else, for example closed a filter or pressed the last button of a dialog.</summary>
     private protected virtual bool Escaped() => false;
 
+    /// <summary>Ctrl+C ends the question. Returns true when it goes on.</summary>
+    private protected virtual bool Interrupted() => false;
+
     /// <summary>Ends the question without an answer.</summary>
     private protected void Cancel() => _stage = PromptStage.Cancelled;
 
@@ -356,7 +362,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     private protected virtual IReadOnlyList<IQuestion> Questions => [];
 
+    private protected virtual string? HeadingOf(IQuestion question) => null;
+
     private protected virtual bool IsSecret => false;
+
+    private protected virtual bool IsCareful => false;
 
     private protected virtual Task<string?>? CheckSlowly(TResult answer, CancellationToken cancellationToken) => _slowCheck?.Invoke(answer, cancellationToken);
 
@@ -364,6 +374,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected virtual bool TakeSlowProblem(string problem) => false;
 
     private protected virtual bool HasSlowCheck => _slowCheck is not null;
+
+    /// <summary>The answer for a form. Null for a number that may stay empty and is empty.</summary>
+    private protected virtual object? Boxed(TResult? answer) => answer;
+
+    /// <summary>Puts another object in the place of the answer, for example the one of the program that was filled.</summary>
+    private protected void Becomes(TResult answer) => _answer = answer;
 
     /// <summary>Called once for every answered question. The place for a history.</summary>
     private protected virtual void Finished(TResult answer)
@@ -392,13 +408,13 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     /// <summary>The parts with everything that is the same for all questions.</summary>
     private protected PromptParts With(UiTheme theme, Func<int, Row>? field = null, bool typed = false, int fieldRoom = 14, string? gap = null,
-        Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null, int openRows = 6)
+        Func<int, int, List<Row>>? body = null, Func<int, Row>? keys = null, int openRows = 6, Func<int, int, List<Row>>? below = null)
     {
         Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
         bool words = UI.Plain && IsDrawn;
         string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Hint;
         if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
-        if (question.Count > 0 && _seconds >= 0) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
+        if (question.Count > 0 && _seconds >= 0 && ShowsSeconds) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
         return new PromptParts
         {
             Question = question,
@@ -407,6 +423,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
             FieldRoom = fieldRoom,
             Gap = gap,
             Body = words ? null : body,
+            Below = below,
             OpenRows = openRows,
             Keys = UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle) : KeysShown && !UI.Plain ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
@@ -438,6 +455,14 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>True while the question is asked in a window. False for a picture of it.</summary>
     private protected bool IsAsked { get; private set; }
 
+    /// <summary>The seconds that are left, or -1 without <see cref="Timeout"/>.</summary>
+    private protected int SecondsLeft => _seconds;
+
+    /// <summary>What is wrong with the answer, or an empty text.</summary>
+    private protected string Problem => _problem;
+
+    private protected virtual bool ShowsSeconds => true;
+
     private Row PlainLabel(UiTheme theme) => IsBare ? [] : _label!.Row(theme, theme.TextStyle);
 
     private List<Row> Limited(int width, int rows)
@@ -465,7 +490,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         return null;
     }
 
-    private void Refuse(string problem) => (_refused, _problem, _stage) = (true, problem, PromptStage.Open);
+    private protected void Refuse(string problem) => (_refused, _problem, _stage) = (true, problem, PromptStage.Open);
 
     // ------------------------------------------------------------------ for the ask loop and for forms
 
@@ -481,9 +506,17 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     IReadOnlyList<IQuestion> IQuestion.Parts => Questions;
 
+    string IQuestion.Problem => _problem;
+
+    string? IQuestion.HeadingOf(IQuestion part) => HeadingOf(part);
+
     bool IQuestion.IsSecret => IsSecret;
 
-    object? IQuestion.Answer => _answer;
+    bool IQuestion.IsCareful => IsCareful;
+
+    object? IQuestion.Answer => Boxed(_answer);
+
+    object? IQuestion.Now => TryRead(out TResult? answer, out _) ? Boxed(answer) : null;
 
     bool IQuestion.InForm { get => InForm; set => InForm = value; }
 
@@ -508,11 +541,15 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
     }
 
+    bool IQuestion.Interrupted() => Interrupted();
+
     bool IQuestion.Ends(ConsoleKeyInfo key) => Ends(key);
 
     string? IQuestion.EnterDoes => EnterDoes;
 
     bool IQuestion.TakesLines => TakesLines;
+
+    bool IQuestion.TellsShiftEnter => TellsShiftEnter;
 
     Action? IQuestion.TakeOutside() => TakeOutside();
 

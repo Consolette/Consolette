@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Net;
 using System.Text;
+using Consolette.Playground;
 using Consolette.Rendering;
 
 namespace Consolette.Showcase.Catalog.Site;
@@ -143,7 +143,7 @@ internal sealed class PictureBook
                 openIsFlat = flat;
             }
 
-            Characters(html, part[0].Text);
+            HtmlCells.Append(html, part[0].Text);
         }
 
         Close(html, open);
@@ -179,39 +179,6 @@ internal sealed class PictureBook
             yield return part;
         }
     }
-
-    /// <summary>
-    /// Escapes the text and gives characters that many fonts take from another font their own cell,
-    /// so the columns stay straight.
-    /// </summary>
-    private static void Characters(StringBuilder html, string text)
-    {
-        int start = 0;
-        while (start < text.Length)
-        {
-            int end = start;
-            while (end < text.Length && IsInEveryFont(text[end]) && (end + 1 == text.Length || IsInEveryFont(text[end + 1]))) end++;
-            if (end > start)
-            {
-                html.Append(Escape(text[start..end]));
-                start = end;
-                continue;
-            }
-
-            int length = StringInfo.GetNextTextElementLength(text, start);
-            string element = text.Substring(start, length);
-            html.Append(CharacterWidth.Width(element) switch
-            {
-                1 when length == 1 && IsInEveryFont(element[0]) => Escape(element),
-                > 1 => $"<i class=\"w\">{Escape(element)}</i>",
-                _ => $"<i>{Escape(element)}</i>",
-            });
-            start += length;
-        }
-    }
-
-    /// <summary>Letters, signs, lines and blocks: every font for terminals has them.</summary>
-    private static bool IsInEveryFont(char c) => c < 0x300 || c is >= '\u0370' and < '\u0530' or >= '\u2010' and <= '\u2026' or '€' or >= '\u2500' and <= '\u259f';
 
     // ------------------------------------------------------------------ colors
 
@@ -379,8 +346,6 @@ internal sealed class PictureBook
             return buffer;
         }
     }
-
-    private static string Escape(string text) => SiteText.Escape(text);
 }
 
 /// <summary>One drawing of a picture. It is good for windows from <paramref name="Smallest"/> columns to <paramref name="Largest"/>.</summary>

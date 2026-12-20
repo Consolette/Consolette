@@ -1,0 +1,92 @@
+namespace Consolette;
+
+/// <summary>
+/// Says how fast the keys arrive. Nobody types several keys between two pictures, so they are one paste, and undo takes all of it back.
+/// </summary>
+internal static class KeyBurst
+{
+    /// <summary>This key begins a paste.</summary>
+    [ThreadStatic] public static bool Begins;
+
+    /// <summary>This key belongs to the paste of the key before it.</summary>
+    [ThreadStatic] public static bool GoesOn;
+
+    /// <summary>Tells about the key that was read now. <paramref name="more"/>: the next one waits already.</summary>
+    public static void Next(bool more) => (Begins, GoesOn) = (more && !Begins && !GoesOn, Begins || GoesOn);
+
+    /// <summary>All keys were read. The next one is typed.</summary>
+    public static void End() => (Begins, GoesOn) = (false, false);
+}
+
+// Undo and redo: one step for each word, each paste and each cut.
+internal sealed partial class LineEditor
+{
+    /// <summary>Nobody takes back more steps. Every step keeps the whole text, so a very long one has fewer of them.</summary>
+    private const int MostSteps = 200, MostLetters = 10_000_000;
+
+    private readonly record struct Moment(string Text, int Cursor);
+
+    /// <summary>What the last edit did. The next one of the same kind belongs to the same step.</summary>
+    private enum Edit
+    {
+        None,
+        Type,
+        Erase,
+        Cut,
+        Replace,
+    }
+
+    private readonly List<Moment> _undo = [], _redo = [];
+    private Edit _last;
+
+    /// <summary>Keeps the text as it is now, when the next edit begins a new step.</summary>
+    private void Remember(Edit edit, bool joins)
+    {
+        if (joins && edit == _last) return;
+        _last = edit;
+        if (_undo.Count == MostSteps || (long)_undo.Count * Length > MostLetters) _undo.RemoveAt(0);
+        _undo.Add(new Moment(Text, Cursor));
+        _redo.Clear();
+    }
+
+    /// <summary>A typed letter begins a new step at the start of a word. A paste is one step.</summary>
+    private void RememberTyping(char c)
+    {
+        if (_last == Edit.Type && (KeyBurst.GoesOn || (!KeyBurst.Begins && (char.IsWhiteSpace(c) || !char.IsWhiteSpace(CharBefore))))) return;
+        Remember(Edit.Type, joins: false);
+    }
+
+    /// <summary>Puts another text here, as one step. <paramref name="joins"/>: it belongs to the replacement before it.</summary>
+    public void Replace(string text, int cursor, bool joins = false)
+    {
+        Remember(Edit.Replace, joins);
+        _typed.Clear();
+        _text = text;
+        _cursor = Math.Clamp(cursor, 0, text.Length);
+    }
+
+    private bool Undo() => Back(_undo, _redo);
+
+    private bool Redo() => Back(_redo, _undo);
+
+    private bool Back(List<Moment> from, List<Moment> to)
+    {
+        _last = Edit.None;
+        if (from.Count == 0) return false;
+        to.Add(new Moment(Text, Cursor));
+        (_text, _cursor) = from[^1];
+        from.RemoveAt(from.Count - 1);
+        return true;
+    }
+
+    /// <summary>
+    /// Ctrl+_ as in a shell (.NET names it Ctrl+7 on macOS and Linux) and Alt+Z take back, Alt+Shift+Z does it again. Ctrl+Z stops a program on macOS and Linux, so it arrives
+    /// only on Windows. Null: another key.
+    /// </summary>
+    private bool? TakeBack(ConsoleKeyInfo key, bool alt, bool control)
+    {
+        if (key.KeyChar == '\x1f' || (key.Key == ConsoleKey.D7 && control && !alt)) return Undo();
+        if (key.Key != ConsoleKey.Z || alt == control) return null;
+        return (key.Modifiers & ConsoleModifiers.Shift) != 0 || key.KeyChar == 'Z' ? Redo() : Undo();
+    }
+}

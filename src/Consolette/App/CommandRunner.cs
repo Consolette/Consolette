@@ -6,7 +6,8 @@ namespace Consolette;
 /// <summary>Runs a command line: reads it, shows help or errors, calls the command.</summary>
 internal sealed class CommandRunner(CommandDefinition root)
 {
-    private const int Cancelled = 130;
+    /// <summary>The exit code after Ctrl+C, as in every shell.</summary>
+    public const int Cancelled = 130;
 
     public async Task<int> RunAsync(string[] args, UiOutput errors, CancellationToken outside)
     {
@@ -17,7 +18,9 @@ internal sealed class CommandRunner(CommandDefinition root)
             return 0;
         }
 
-        foreach (Parameter parameter in Everything(root)) parameter.Validate();
+        foreach (Parameter parameter in root.All.SelectMany(command => command.Parameters)) parameter.Validate();
+        // A test of one command line has no keys, so nothing can be asked there.
+        if (args.Length == 0 && root.Shell is not null && (UI.TestKeys is not null || errors is not UiRecorder)) return await new CommandShell(root, this).RunAsync(errors, outside).ConfigureAwait(false);
         var line = new CommandLine(root);
         int code;
         try
@@ -97,8 +100,6 @@ internal sealed class CommandRunner(CommandDefinition root)
     /// </summary>
     private static bool IsQuiet(OperationCanceledException error) =>
         PromptLoop.IsFromUser(error) || (!error.CancellationToken.CanBeCanceled && error.InnerException is not TimeoutException);
-
-    private static IEnumerable<Parameter> Everything(CommandDefinition command) => command.Parameters.Concat(command.Commands.SelectMany(Everything));
 
     /// <summary>The first Ctrl+C (or a stop from the system) asks the command to end. The second one ends the program.</summary>
     private sealed class Signals : IDisposable

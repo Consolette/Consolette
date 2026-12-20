@@ -24,10 +24,33 @@ public sealed class TextBox : WordPrompt<TextBox, string>
         return this;
     }
 
+    /// <summary>Shows the text in the colors of a language while it is typed: <c>.Language("sql")</c>. <see cref="CodeLanguages.All"/> has the names.</summary>
+    public TextBox Language(string name)
+    {
+        Colors = new TypedColors(name);
+        return this;
+    }
+
+    /// <summary>
+    /// The text has a fixed form: # is a digit, ? a letter and * both. The user types only these, the field shows the rest:
+    /// <c>.Pattern("+353 ## ### ####")</c>. A \ before one of the three signs makes it a normal one.
+    /// </summary>
+    public TextBox Pattern(string pattern)
+    {
+        Shape = new TypedPattern(pattern);
+        Editor.Allows = Shape.Allows;
+        return StartWith(Given.Start);
+    }
+
+    private protected override string Clean(string text) => Shape?.Typed(text) ?? text;
+
+    private protected override string HowTo => Shape is null ? base.HowTo : $"Like {Shape.Example}.";
+
     private protected override bool TryParse(string text, out string answer, out string problem)
     {
         answer = text;
-        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? _required : string.Empty;
+        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? _required
+            : text.Length > 0 && Shape is { } shape && !shape.IsWhole(Editor.Text) ? $"Please type all of it, like {shape.Example}" : string.Empty;
         return problem.Length == 0;
     }
 

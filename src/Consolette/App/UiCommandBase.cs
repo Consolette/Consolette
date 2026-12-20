@@ -213,6 +213,18 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
 
     // ------------------------------------------------------------------ the whole program
 
+    /// <summary>
+    /// Gives the program its own shell: started without arguments it asks for one command after the other, with suggestions, colors and a history that
+    /// stays. An error does not end it. Ctrl+C takes the line away, "exit" or Ctrl+D ends it. In a pipe every line is a command:
+    /// <c>return UI.App("shop", "Manages a small shop").Command(…).Shell("shop> ").Run(args);</c>
+    /// </summary>
+    /// <param name="prompt">What stands before the line. Without it, it is the name of the program.</param>
+    public TSelf Shell(string? prompt = null)
+    {
+        Definition.Root.Shell = string.IsNullOrWhiteSpace(prompt) ? Definition.Root.Name + ">" : prompt;
+        return Self;
+    }
+
     /// <summary>Runs after every command. Gets the exit code and gives back the one to use.</summary>
     public TSelf After(Func<int, int> work)
     {

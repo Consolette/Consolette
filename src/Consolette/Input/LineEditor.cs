@@ -6,7 +6,7 @@ namespace Consolette;
 /// A text with a cursor and every key that people know from their shell. All prompts with a text use it: one line, or
 /// several with <see cref="Lines"/>. The cursor never stands inside an emoji and never between a letter and its accent.
 /// </summary>
-internal sealed class LineEditor
+internal sealed partial class LineEditor
 {
     /// <summary>One visible character: its text, its columns, where it starts in the string and how it looks.</summary>
     private readonly record struct Item(string Text, int Width, int Start, bool Quiet);
@@ -53,8 +53,12 @@ internal sealed class LineEditor
     /// <summary>The number of <c>char</c>s in the text.</summary>
     public int Length => _text.Length + _typed.Length;
 
+    /// <summary>Starts with this text. Nothing can be taken back.</summary>
     public void Set(string text)
     {
+        _undo.Clear();
+        _redo.Clear();
+        _last = Edit.None;
         _typed.Clear();
         _text = text ?? string.Empty;
         _cursor = _text.Length;
@@ -81,6 +85,7 @@ internal sealed class LineEditor
         // AltGr is Alt and Control together and types characters such as @ and €.
         if (key.KeyChar >= ' ' && key.KeyChar != '\x7f' && alt == control) return Insert(key.KeyChar);
 
+        if (TakeBack(key, alt, control) is { } done) return done;
         (string text, int cursor) = (Text, Cursor);
         switch (key.Key)
         {
@@ -101,7 +106,7 @@ internal sealed class LineEditor
             case ConsoleKey.U when control: Remove(Math.Min(LineStart, Lines && Cursor > 0 ? Cursor - 1 : Cursor), Cursor, keep: true); break;
             case ConsoleKey.K when control: Remove(Cursor, Math.Min(Text.Length, Math.Max(LineEnd, Cursor + 1)), keep: true); break;
             case ConsoleKey.W when control: Remove(WordLeft(), Cursor, keep: true); break;
-            case ConsoleKey.Y when control: foreach (char c in _cut) Insert(c); break;
+            case ConsoleKey.Y when control: Paste(_cut); break;
             // Terminals of macOS send these for Option and an arrow.
             case ConsoleKey.B when alt: Cursor = WordLeft(); break;
             case ConsoleKey.F when alt: Cursor = WordRight(); break;
@@ -109,7 +114,9 @@ internal sealed class LineEditor
             default: return false;
         }
 
-        return Cursor != cursor || !ReferenceEquals(Text, text);
+        bool same = ReferenceEquals(Text, text);
+        if (same) _last = Edit.None; // after a move the next letter begins a new step
+        return Cursor != cursor || !same;
     }
 
     /// <summary>Puts one character at the cursor. Returns false when there is no room for it.</summary>
@@ -117,19 +124,34 @@ internal sealed class LineEditor
     {
         // An emoji arrives as two halves. A half alone must never stay in the text.
         bool second = char.IsLowSurrogate(c), first = char.IsHighSurrogate(c);
-        if (second ? !char.IsHighSurrogate(Before) : Length + (first ? 2 : 1) > MaxLength) return false;
+        if (second ? !char.IsHighSurrogate(CharBefore) : Length + (first ? 2 : 1) > MaxLength) return false;
         if (Allows is { } allows && !allows(c, Text, Cursor)) return false;
+        RememberTyping(c);
         _typed.Append(c);
         _cursor++;
         return true;
     }
 
+    private void Paste(string text)
+    {
+        if (text.Length == 0) return;
+        _last = Edit.None;
+        foreach (char c in text)
+        {
+            Insert(c);
+            KeyBurst.GoesOn = true;
+        }
+
+        KeyBurst.End();
+    }
+
     /// <summary>The character before the cursor.</summary>
-    private char Before => _typed.Length > 0 ? _typed[^1] : _cursor > 0 ? _text[_cursor - 1] : '\0';
+    private char CharBefore => _typed.Length > 0 ? _typed[^1] : _cursor > 0 ? _text[_cursor - 1] : '\0';
 
     private void Remove(int from, int to, bool keep = false)
     {
         if (to <= from) return;
+        Remember(keep ? Edit.Cut : Edit.Erase, joins: !keep);
         if (keep) _cut = Text[from..to];
         _text = Text.Remove(from, to - from);
         _cursor = from;
@@ -181,8 +203,9 @@ internal sealed class LineEditor
     /// visible part.
     /// </summary>
     /// <param name="after">Quiet text behind the typed one: a placeholder or a suggestion. The cursor stands on it.</param>
+    /// <param name="colors">The color of every <c>char</c>, for code.</param>
     /// <param name="mask">Shows this instead of every character. Empty: shows nothing at all.</param>
-    public Row Show(int room, bool active, UiStyle normal, UiStyle quiet, UiStyle cursor, string after = "", string? mask = null)
+    public Row Show(int room, bool active, UiStyle normal, UiStyle quiet, UiStyle cursor, string after = "", string? mask = null, UiStyle[]? colors = null)
     {
         room = Math.Max(1, room);
         Flush();
@@ -220,7 +243,7 @@ internal sealed class LineEditor
         UiStyle style = normal;
         for (int i = first; i <= last; i++)
         {
-            UiStyle own = i == at ? cursor : items[i].Quiet ? quiet : normal;
+            UiStyle own = i == at ? cursor : items[i].Quiet ? quiet : colors is null || items[i].Start >= colors.Length ? normal : colors[items[i].Start];
             if (own != style && text.Length > 0)
             {
                 row.Put(text.ToString(), style);

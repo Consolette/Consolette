@@ -49,6 +49,9 @@ public abstract class UiOutput
     /// <summary>The columns at the left side that belong to a <see cref="Guide"/>. They are not a part of <see cref="Size"/>.</summary>
     internal virtual int Inset => 0;
 
+    /// <summary>True for a terminal, which has a cursor of its own. A recording needs the cursor in the picture.</summary>
+    internal virtual bool HasCursor => IsInteractive;
+
     /// <summary>Puts the line of a guide before the rows of a moving picture.</summary>
     internal virtual List<Row> Dress(List<Row> rows) => rows;
 

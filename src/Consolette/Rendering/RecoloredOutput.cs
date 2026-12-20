@@ -11,6 +11,8 @@ internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutp
 
     public override (int Width, int Height) Size => inner.Size;
 
+    internal override bool HasCursor => inner.HasCursor;
+
     internal override void WriteText(string text) => inner.WriteText(text);
 
     public override TimeProvider Clock => inner.Clock;

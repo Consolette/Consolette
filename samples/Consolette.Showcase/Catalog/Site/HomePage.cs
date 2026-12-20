@@ -141,6 +141,7 @@ internal sealed partial class SiteWriter
         body.Append("<section class=\"install\"><h2>Add it to your project</h2><p>.NET 10 is needed. There is no NuGet package yet, so add the project from the repository:</p><div class=\"codebox\">")
             .Append(SiteMarkdown.CopyButton).Append(SiteText.Code("dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></section>");
         body.Append("<section class=\"pairs\">");
+        if (HasProgram) body.Append(ExampleHtml(Living, SiteText.Slug(Living.Name), "h2", tile: false, living: "Select"));
         foreach (Example pair in Pairs) body.Append(ExampleHtml(pair, SiteText.Slug(pair.Name), "h2", tile: false));
         body.Append(SampleDataHtml()).Append("</section>");
         body.Append("<section class=\"parts\"><h2 id=\"components\"><a href=\"#components\">Components</a></h2>");

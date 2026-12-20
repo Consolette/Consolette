@@ -123,16 +123,29 @@ internal sealed class WrappedText
     }
 
     /// <summary>One row in color, with the cursor when it stands in it. It is at most one column wider than <see cref="Width"/>.</summary>
-    public Row Show(int row, int cursor, UiStyle normal, UiStyle atCursor)
+    /// <param name="row">The number of the row.</param>
+    /// <param name="cursor">The place of the cursor in the text, or -1.</param>
+    /// <param name="normal">The look of the text.</param>
+    /// <param name="atCursor">The look of the character under the cursor.</param>
+    /// <param name="colors">The color of every <c>char</c>, for code.</param>
+    public Row Show(int row, int cursor, UiStyle normal, UiStyle atCursor, UiStyle[]? colors = null)
     {
         Piece piece = _rows[row];
         bool here = cursor >= piece.Start && (cursor < piece.End || (cursor == piece.End && (row + 1 == _rows.Count || _rows[row + 1].Start > piece.End)));
         var shown = new Row();
         var text = new System.Text.StringBuilder();
         int column = 0;
+        UiStyle style = normal;
         for (int i = piece.Start; i < piece.End;)
         {
             int length = Next(i, column, out int columns);
+            if (colors is not null && i < colors.Length && colors[i] != style)
+            {
+                shown.Put(text.ToString(), style);
+                text.Clear();
+                style = colors[i];
+            }
+
             if (_text[i] is ' ' or '\t')
             {
                 // Blanks that hang over the end are not shown. A cursor on them stands behind the row.
@@ -142,9 +155,9 @@ internal sealed class WrappedText
 
             if (here && i == cursor)
             {
-                shown.Put(text.ToString(), normal);
+                shown.Put(text.ToString(), style);
                 text.Clear();
-                shown.Put(_text[i] == '\t' ? " " : _text.Substring(i, length), atCursor).Put(_text[i] == '\t' ? RowKit.Space(columns - 1) : string.Empty, normal);
+                shown.Put(_text[i] == '\t' ? " " : _text.Substring(i, length), atCursor).Put(_text[i] == '\t' ? RowKit.Space(columns - 1) : string.Empty, style);
                 here = false;
             }
             else if (_text[i] == '\t') text.Append(' ', columns);
@@ -154,7 +167,7 @@ internal sealed class WrappedText
             i += length;
         }
 
-        shown.Put(text.ToString(), normal);
+        shown.Put(text.ToString(), style);
         return here ? shown.Put(" ", atCursor) : shown;
     }
 }

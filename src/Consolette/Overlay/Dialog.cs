@@ -14,7 +14,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private readonly List<Choice> _buttons = [];
     private readonly List<UiComponent> _content = [];
-    private Form? _form;
+    private IInnerForm? _form;
     private string? _way;
     private DialogStyle? _look;
     private bool _inForm, _moved;
@@ -32,7 +32,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (content is IFormInput question)
         {
             if (_form is not null) throw new ArgumentException("A dialog can have one form. Put all questions into it.", nameof(content));
-            _form = question as Form ?? new Form().AddField(question);
+            _form = question as IInnerForm ?? new Form().AddField(question);
             _form.IsInDialog = true;
             _inForm = true;
         }
@@ -220,7 +220,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private protected override void Finished(string answer)
     {
         if (_form is null || Find(answer) == Way) return;
-        IQuestion form = _form;
+        IQuestion form = _form.Inner;
         form.Accept(finish: true);
         if (form.IsSlow) form.EndCheck(null); // the dialog has done this check already
     }
@@ -228,6 +228,8 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private protected override bool ChecksWhileTyping => false;
 
     private protected override IReadOnlyList<IQuestion> Questions => _form is null ? [] : ((IQuestion)_form).Parts;
+
+    private protected override string? HeadingOf(IQuestion question) => _form?.Inner.HeadingOf(question);
 
     // The button that leaves the dialog does not wait for a slow check.
     private protected override bool HasSlowCheck => base.HasSlowCheck || (_form is not null && At != Way && ((IQuestion)_form).IsSlow);

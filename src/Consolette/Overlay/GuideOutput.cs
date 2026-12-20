@@ -56,6 +56,8 @@ internal sealed class GuideOutput : UiOutput
 
     internal override LiveStage? Stage => Below.Stage;
 
+    internal override bool HasCursor => Below.HasCursor;
+
     public override (int Width, int Height) Size => (Math.Max(1, Below.Width - Inset), Below.Size.Height);
 
     internal override int Inset => (Below.Width < 12 || UI.Plain ? 0 : Style.Numbers ? 4 : 2) + Below.Inset;

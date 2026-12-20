@@ -39,7 +39,7 @@ internal static class CommandHelp
             StyledLine more = UI.Line();
             if (commands.Count > 0) more.Muted("More about a command: ").Text($"{command.Name} {commands[0].Name} --help");
             else more.Muted("Tab completion: ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)");
-            page.Add(more);
+            page.Add(command.Shell is null ? more : new Stack().Add(more).Add(UI.Line().Muted("Many commands in a row: ").Text(command.Name)));
         }
 
         return page;

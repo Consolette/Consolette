@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -494,7 +495,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     private Row FilterLine(UiTheme theme, bool active, int room) =>
-        RowKit.Of("/", theme.AccentStyle).Put(_editor.Show(Math.Max(1, room - 1), active, theme.TextStyle, theme.MutedStyle, theme.TextStyle.WithReverse(true),
+        RowKit.Of("/", theme.AccentStyle).Put(_editor.Show(Math.Max(1, room - 1), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
             _editor.Text.Length == 0 ? "words to look for" : string.Empty));
 
     private IEnumerable<(string Key, string What)> LineKeys

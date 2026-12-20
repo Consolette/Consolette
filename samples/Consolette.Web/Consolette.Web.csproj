@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!--
+    The playground as a program for the browser. The website loads it when somebody presses "Try it". It is not in Consolette.slnx,
+    because only the website needs it. samples/Consolette.Showcase puts the published folder into the site with its option "program".
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Consolette.Web</RootNamespace>
+    <AssemblyName>Consolette.Web</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- As small as possible. No workload is needed, the runtime comes ready-made. -->
+  <PropertyGroup>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <WasmBuildNative>false</WasmBuildNative>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+    <DebugType>none</DebugType>
+    <!-- The site generator packs the files itself, so every web server gives them out small. -->
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Consolette.Playground/Consolette.Playground.csproj" />
+  </ItemGroup>
+
+</Project>
