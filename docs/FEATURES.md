@@ -61,7 +61,8 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | What happened when | `new Timeline().Add("08:00", "Start").Add("09:30", "Deploy", Tone.Success).Print()` | yes |
 | Where you are in a process | `new Steps("Cart", "Address", "Payment").Current("Address").Print()` | yes |
 | Tabs | `new TabBar().Add("Sales", "12 orders").Add("Stock", "3 items").Print()` | yes |
-| The keys of a program | `new KeyHelp(("↑↓", "move"), ("Enter", "open"), ("q", "quit")).Print()` | partly: you write the list, it is not made from the keys that your code reads |
+| The keys of a program | `new KeyHelp(("↑↓", "move"), ("Enter", "open"), ("q", "quit")).Print()` | yes; in a window the list is made from the keys that work: `UI.FullScreen(draw, keys => …)` |
+| Short facts at both ends of a line | `new StatusBar("main").Left("READY", Tone.Success).Right("12:45").Print()` | yes, in a narrow window the parts in the middle go first |
 | Calendar with marked days | `new Calendar(2026, 12).Mark(24, Tone.Success, "Holiday").Print()` | yes, also several months, week numbers, ranges, other languages |
 | Days from a list | `Calendar.From(servers, s => s.Since, s => s.Name).Style(CalendarStyles.Planner).Print()` | yes |
 | List with points or numbers | `UI.Markdown("- London\n- Leeds\n  - Old town")` | partly: only as Markdown, there is no component for a list |
@@ -119,6 +120,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Side by side | `new Columns(new Pane("left"), new Pane("right")).Print()` | yes, below each other in a narrow window |
 | Many short texts in even columns | `new Columns(names).Auto().Print()` | yes, as many columns as fit |
 | Below each other | `new Stack("one", new Pane("two")).Gap(1).Print()` | yes |
+| As many columns as fit | `new Grid().Cells(servers, s => s.Name).Print()` | yes, from the top to the bottom as `ls` does it |
 | Rows and columns | `new Grid().Columns(12, "*").Row("Name", "api-1").Row("Zone", "Leeds").Print()` | yes |
 | Parts of a window with names | `new Split("title", "main").Area("title", a => a.Size(1)).Show("title", "Shop").Height(6).Print()` | yes, parts can hide and show again |
 | Middle, right, space around | `new Place("Ready").Center().Middle().Height(5).Print()` | yes |
@@ -320,10 +322,14 @@ public sealed class Member
 | A picture until q is pressed | `UI.FullScreen(() => new Pane("Hello").Expand())` | yes, follows the size of the window |
 | Draw again every second | `UI.FullScreen(() => new Pane("Hello"), every: TimeSpan.FromSeconds(1))` | yes |
 | Your own keys | `UI.FullScreen(s => { do s.Show("Press x"); while (s.ReadKey().Key != ConsoleKey.X); })` | yes |
-| With `await` | – | no: `UI.FullScreen(async s => …)` compiles, but the window closes at the first `await` |
-| Mouse | – | no |
+| Keys with names | `UI.FullScreen(() => "Hello", keys => keys.On("r", "reload", () => UI.Toast("Loaded")))` | yes: said once, they work, stand in the last line, `?` shows all and Ctrl+P finds them |
+| Several parts that work | `UI.FullScreen(new Stack(new Select<string>("Page").Items(["a", "b"]), new TextBox("Name")))` | yes, Tab goes from one to the next; your own parts too, with `IKeyTaker` |
+| Scroll something in an area | `new Split("log").Show("log", UI.Line("a long text").Scroll()).Print()` | yes, every component |
+| With `await` | `await UI.FullScreen(async s => { s.Show("Loading"); await Task.Delay(9, s.Stopped); s.Show("Ready"); await s.ReadKeyAsync(); })` | yes, and every thread can ask for a new picture with `Refresh` |
+| Mouse | – | partly: the wheel scrolls, there are no clicks |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
-| Read a long text | `UI.Pager(new Markdown("# Manual"), "Manual")` | yes, with search |
+| Read a long text | `UI.Pager(new Markdown("# Manual"), "Manual")` | yes, with search, and `o` shows the headings of a Markdown text |
+| Read a text that grows | `new Pager().Follow().Add("Started").Show()` | yes, it says how many new lines there are; `await UI.Pager(lines)` takes an `IAsyncEnumerable<string>` |
 | A question on top of the picture | `UI.Dialog("Delete it?", "This cannot be undone.", tone: Tone.Error)` | yes, dialogs on dialogs too |
 | A short message in the corner | `UI.Toast("Saved")` | yes |
 | A list of all commands | `UI.Palette(p => p.Add("Save", "Ctrl+S", () => { }))` | yes, typing filters; on a full screen Ctrl+P opens it |

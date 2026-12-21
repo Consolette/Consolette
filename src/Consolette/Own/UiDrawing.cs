@@ -46,6 +46,7 @@ public abstract class UiDrawing : UiComponent
     internal sealed override List<Row> RowsFor(int width)
     {
         UiTheme theme = ThemeManager.Current;
+        UiScreen.Meet(this);
         width = Math.Max(1, width);
         if (UI.Plain && Words is { Length: > 0 } words) return RowKit.Wrap(words, theme.TextStyle, width);
         var pen = new Pen(width, theme);

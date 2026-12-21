@@ -90,10 +90,18 @@ internal class PromptRegion(UiOutput? output = null)
     public virtual void WriteCodes(string codes) => Write(() => Output.WriteCodes(codes));
 
     /// <summary>Begins a question: what others write until <see cref="Close"/> goes above it.</summary>
-    public void Open() => Output.Stage?.BeginQuestion(Output);
+    public void Open()
+    {
+        Output.Stage?.BeginQuestion(Output);
+        if (KeepsLine) UiScreen.Of(Output)?.AskBelow(begins: true);
+    }
 
     /// <summary>The question is answered, or another program uses the terminal for a while.</summary>
-    public void Close() => Output.Stage?.EndQuestion();
+    public void Close()
+    {
+        Output.Stage?.EndQuestion();
+        if (KeepsLine) UiScreen.Of(Output)?.AskBelow(begins: false);
+    }
 
     /// <summary>True when others wrote something. It is shown with the next picture of the question.</summary>
     public bool HasTextAbove => Output.Stage is { HasText: true };

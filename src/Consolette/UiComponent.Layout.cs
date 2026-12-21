@@ -14,6 +14,7 @@ public abstract partial class UiComponent
     /// </summary>
     internal virtual List<Row> Fill(int width, int height)
     {
+        UiScreen.Meet(this);
         var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, height));
         int used = RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
         List<Row> rows = RowKit.FromBuffer(buffer);

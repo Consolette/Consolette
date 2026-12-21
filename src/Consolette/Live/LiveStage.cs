@@ -35,7 +35,7 @@ internal abstract class LivePart
 /// work never waits for the terminal.
 /// </summary>
 #pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for the whole program.
-internal sealed class LiveStage(bool drawsByItself)
+internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
 #pragma warning restore CA1001
 {
     private const int FrameMs = 50;

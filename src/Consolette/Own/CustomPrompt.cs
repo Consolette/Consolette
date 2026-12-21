@@ -23,7 +23,7 @@ namespace Consolette;
 /// Everything else is there: <c>Label</c>, <c>Help</c>, <c>Default</c>, <c>Validate</c>, <c>Timeout</c>, <c>AskAsync</c>, all looks of
 /// <see cref="PromptStyles"/>, <see cref="Form.Question"/>, pipes, <c>UI.Test</c> and the line that stays after the answer.
 /// </summary>
-public abstract class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
+public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
 {
     private bool _began, _used, _hasStart = true;
 

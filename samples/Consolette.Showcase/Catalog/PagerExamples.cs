@@ -19,10 +19,30 @@ public static class PagerExamples
                 .Style(PagerStyles.Lines)
                 .Title("server.log")
                 .StartAtEnd()),
+        Shown("A text that grows", "It stays at the end. When the user goes up it stands still and counts the new lines, and End follows again. Every thread can add lines.",
+            () => new Pager()
+                .Title("server.log")
+                .Follow()
+                .Add("10:41:07 INFO  GET /products/137 took 21 ms")
+                .Add("10:41:08 WARN  GET /products/174 took 812 ms")),
+        Example.Of("Pager", "Lines that come later", "The lines of an IAsyncEnumerable, for example of a server or a program. Closing the window stops the source.",
+            () => new Pager().Title("build").Follow().Add("step 1").Add("step 2").Add("step 3"),
+            code: """
+                await UI.Pager(Steps(), "build");
+
+                static async IAsyncEnumerable<string> Steps()
+                {
+                    for (int i = 1; i <= 3; i++)
+                    {
+                        await Task.Delay(300);
+                        yield return $"step {i}";
+                    }
+                }
+                """),
         Example.Of("Pager", "A long table", "Any component can be shown. The header of a table stays, and the arrows left and right show the columns that do not fit.",
             () => new Pager(Table.From(sales)).Title("Sales"),
             code: "UI.Pager(Table.From(sales), \"Sales\");"),
-        Shown("A text to read", "Lines that are too long are hard to read, so the text stands on a page in the middle.",
+        Shown("A text to read", "Lines that are too long are hard to read, so the text stands on a page in the middle. The key o shows the headings, ] and [ go to the next and the last one.",
             () => new Pager(new Markdown(readme)).Style(PagerStyles.Page)),
         Shown("Long lines", "Without wrapping every line is one row. The key w changes it.",
             () => new Pager(serverLog)

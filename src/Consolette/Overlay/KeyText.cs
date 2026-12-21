@@ -3,14 +3,14 @@ namespace Consolette;
 /// <summary>Keys as people write them: "o", "?", "Ctrl+P", "Alt+Enter", "Alt+.", "F5", "Shift+Tab", "Del".</summary>
 internal static class KeyText
 {
-    /// <summary>True when the user pressed this key.</summary>
+    /// <summary>True when the user pressed this key, or one of several with a blank between them: "F5 r".</summary>
     public static bool Matches(string name, ConsoleKeyInfo key)
     {
         if (string.IsNullOrEmpty(name)) return false;
         const ConsoleModifiers Both = ConsoleModifiers.Control | ConsoleModifiers.Alt;
         // One character is what is typed. Shift belongs to it: "?" and "G" work on every keyboard.
         if (name.Length == 1) return key.KeyChar == name[0] && (key.Modifiers & Both) is 0 or Both;
-        if (!TryRead(name, out ConsoleModifiers modifiers, out string rest)) return false;
+        if (!TryRead(name, out ConsoleModifiers modifiers, out string rest)) return name.Contains(' ') && name.Split(' ').Any(one => Matches(one, key));
         if (Key(rest) is { } wanted) return key.Key == wanted && key.Modifiers == modifiers;
 
         // A sign such as "+" or "ö" can need Shift on one keyboard and not on another one.
@@ -22,9 +22,14 @@ internal static class KeyText
     public static string Checked(string? name, string parameter)
     {
         if (string.IsNullOrEmpty(name)) return string.Empty;
-        return name.Length == 1 || TryRead(name, out _, out _) ? name
-            : throw new ArgumentException($"The key \"{name}\" is not known. Keys are written like o, Ctrl+S, Alt+Enter, Shift+Tab, F5 or Del.", parameter);
+        return IsKey(name) || (name.Contains(' ') && name.Split(' ').All(IsKey)) ? name : throw Unknown(name, parameter);
     }
+
+    private static bool IsKey(string name) => name.Length == 1 || (name.Length > 1 && TryRead(name, out _, out _));
+
+    /// <summary>The error for a name that is not a key.</summary>
+    public static ArgumentException Unknown(string name, string parameter) =>
+        new($"The key \"{name}\" is not known. Keys are written like o, Ctrl+S, Alt+Enter, Shift+Tab, F5 or Del.", parameter);
 
     /// <summary>The key with this name, or null when there is none, or when it is a sign that has another place on every keyboard.</summary>
     public static (ConsoleKey Key, ConsoleModifiers Modifiers)? Read(string name) =>

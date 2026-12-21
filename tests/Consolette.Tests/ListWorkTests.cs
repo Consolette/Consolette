@@ -197,7 +197,7 @@ public sealed class ListWorkTests
     [Fact]
     public void A_wrong_key_says_what_is_right()
     {
-        Assert.Contains("not the name of a key", Assert.Throws<ArgumentException>(() => List().On("Cmd+D", "delete", (_, _) => { })).Message);
+        Assert.Contains("The key \"Cmd+D\" is not known", Assert.Throws<ArgumentException>(() => List().On("Cmd+D", "delete", (_, _) => { })).Message);
         foreach (string taken in new[] { "Enter", "Esc", "Tab", "Space", "Up", "Ctrl+C", "Ctrl+M" })
             Assert.Contains("needs " + taken, Assert.Throws<ArgumentException>(() => List().On(taken, "delete", (_, _) => { })).Message);
         Assert.Contains("Ctrl+D", Assert.Throws<InvalidOperationException>(() => List().On("d", "delete", (_, _) => { }).ToText()).Message);

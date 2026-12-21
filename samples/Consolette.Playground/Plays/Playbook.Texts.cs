@@ -66,6 +66,12 @@ public static partial class Playbook
             .Text("Title", "", (h, title) => h.Title(title))
             .Number("Width", 20, 100, (h, columns) => h.Width(columns), step: 5),
 
+        Play.Of("StatusBar", k => new StatusBar().Left(k.Text("State"), k.Pick<Tone>("Tone")).Left("main").Left("3 files").Right("UTF-8").Right("Ln 12, Col 4").Right("12:45"))
+            .Choice("Style", Looks<StatusBarStyle>(typeof(StatusBarStyles)), (b, style) => b.Style(style))
+            .Text("State", "READY")
+            .Choice("Tone", Tones, "Success")
+            .Number("Width", 10, 100, (b, columns) => b.Width(columns), step: 5),
+
         Play.Of("Badge", k => new Badge(k.Text("Label"), k.Text("Value"), k.Pick<Tone>("Tone")).Add("coverage", "87%", Tone.Warning).Add("bugs", "2", Tone.Error))
             .Choice("Style", Looks<BadgeStyle>(typeof(BadgeStyles)), (b, style) => b.Style(style))
             .Text("Label", "build")

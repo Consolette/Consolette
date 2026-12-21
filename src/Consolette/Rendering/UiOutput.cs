@@ -85,7 +85,7 @@ public abstract class UiOutput
     /// Writes a component or a text at the current position. Returns the number of rows. <paramref name="wide"/>: takes
     /// all columns it needs, for the lines of a log in a file.
     /// </summary>
-    internal int Print(UiComponent component, bool wide = false)
+    internal virtual int Print(UiComponent component, bool wide = false)
     {
         if (component is StyledLine line && !IsInteractive && Colors == ColorMode.None)
         {

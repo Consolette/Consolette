@@ -511,6 +511,18 @@ q quit
 
 `UI.FullScreen(() => screen)` shows it in the whole window until you press `q`. The terminal is restored afterwards, also after an error or Ctrl+C. For rows and columns without lines there is `Grid`.
 
+Lists, fields, tables and long texts work in it, and Tab goes from one to the next. Say a key once: it works, it stands in the last line, `?` shows all keys and Ctrl+P finds them by name.
+
+```csharp
+var window = Split.Columns("menu", "log").Area("menu", a => a.Size(16));
+window["menu"].Show(new Select<string>("Show").Items(["Orders", "Stock"]).OnAnswer(page => UI.Toast(page)));
+window["log"].Show(UI.Line(File.ReadAllText("app.log")).Scroll());
+
+UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
+```
+
+With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading …"); … })`, and `await UI.Pager(lines)` shows lines while they come.
+
 ### On top of the screen
 
 Dialogs, short messages and a list of all commands lie on the picture and give it back. The same calls work without a full screen: then a dialog is a normal question and a message is one line.

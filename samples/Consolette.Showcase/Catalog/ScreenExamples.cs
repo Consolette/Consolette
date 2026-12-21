@@ -29,6 +29,8 @@ public static class GridExamples
                 .Row(BarChart.From(servers, s => s.Name, s => s.Cpu).InPane("Load").Span(2), new Pane("6 servers\n1 is off").Title("London"))),
         Example.Of("Grid", "From a list", "Cells fills row after row.",
             () => new Grid().Cells(3, [.. servers.Select(s => new StatCard(s.Name, s.Cpu))]).Gap(4, 1)),
+        Example.Of("Grid", "As many columns as fit", "Without a number the items go from the top to the bottom, as the names of files do.",
+            () => new Grid().Cells(servers.SelectMany(s => new[] { s.Name, s.Region }).Distinct())),
         .. Presets.Examples<GridStyle>("Grid", typeof(GridStyles),
             style => new Grid()
                 .Row("api-1", "London", "41.5 %")
@@ -119,6 +121,43 @@ public static class FullScreenExamples
                     });
                 """,
         },
+        new()
+        {
+            Component = "FullScreen", Name = "Parts that work", Description = "Lists, fields, tables and texts get their keys by themselves. Tab goes from one to the next, and the one with the keys has the main color.",
+            Build = _ => Parts(keys => keys.Down()),
+            Steps = _ => [Parts(_ => { }), Parts(keys => keys.Down()), Parts(keys => keys.Down().Tab().Down(4)), Parts(keys => keys.Down().Tab().Type("/error"))],
+            Code = """
+                var screen = Split.Columns("servers", "log").Area("servers", a => a.Size(16));
+                screen["servers"].Title("Servers").Show(new Select<Server>().Items(servers, s => s.Name));
+                screen["log"].Title("Log").Show(UI.Line(serverLog).Scroll());
+                UI.FullScreen(() => screen, keys => keys.On("r", "reload", () => { }));
+                """,
+        },
+        new()
+        {
+            Component = "FullScreen", Name = "Keys with names", Description = "Say a key once: it works, it stands in the last line, ? shows all keys, and Ctrl+P finds them by name.",
+            Build = _ => Named(keys => keys.Type("+")),
+            Steps = _ => [Named(_ => { }), Named(keys => keys.Type("+")), Named(keys => keys.Type("+?")), Named(keys => keys.Type("+").Press(ConsoleKey.P, with: ConsoleModifiers.Control))],
+            Code = """
+                int orders = 1420;
+                UI.FullScreen(
+                    () => new Pane(new StatCard("Orders", orders)).Title("Shop"),
+                    keys => keys
+                        .On("+", "add one", () => orders++)
+                        .On("Ctrl+R", "load again", async () => { await Task.Delay(500); orders = 1420; }));
+                """,
+        },
+        Example.Of("FullScreen", "Work that waits", "With \"await\" the picture follows the window while your code waits. Every thread can call Refresh.",
+            () => new Pane("Loading …").Title("Orders").Height(5).Expand(),
+            code: """
+                await UI.FullScreen(async screen =>
+                {
+                    screen.Show(new Pane("Loading …").Title("Orders"));
+                    await Task.Delay(1000, screen.Stopped);
+                    screen.Show(new Pane("1,420 orders").Title("Orders"));
+                    await screen.ReadKeyAsync();
+                });
+                """),
         Example.Of("FullScreen", "Your own loop", "Show, ReadKey, change one area, show again. The layout follows the size of the window by itself.",
             () => new Split("head", "main", "foot")
                 .Area("head", head => head.Size(1))
@@ -157,6 +196,44 @@ public static class FullScreenExamples
                 });
                 """),
     ];
+
+    /// <summary>The window after these keys, as a user sees it.</summary>
+    private static UiComponent Window(Func<UiComponent> draw, Action<ScreenKeys> names, Action<UiKeys> keys)
+    {
+        UiComponent? shown = null;
+        Action close = () => { };
+        UI.Test(() =>
+        {
+            UI.FullScreen(draw, own =>
+            {
+                names(own);
+                close = own.Close;
+            });
+        }, pressed =>
+        {
+            keys(pressed);
+            pressed.Look(window =>
+            {
+                shown = window;
+                close();
+            }).Escape();
+        }, 64, 13);
+        return shown!;
+    }
+
+    private static UiComponent Parts(Action<UiKeys> keys)
+    {
+        var screen = Split.Columns("servers", "log").Area("servers", a => a.Size(16));
+        screen["servers"].Title("Servers").Show(new Select<Server>().Items(servers, s => s.Name));
+        screen["log"].Title("Log").Show(UI.Line(serverLog).Scroll());
+        return Window(() => screen, names => names.On("r", "reload", () => { }), keys);
+    }
+
+    private static UiComponent Named(Action<UiKeys> keys)
+    {
+        int orders = 1420;
+        return Window(() => new Pane(new StatCard("Orders", orders)).Title("Shop"), names => names.On("+", "add one", () => orders++).On("Ctrl+R", "load again", () => orders = 1420), keys);
+    }
 
     private static UiComponent Clock(int second) => new Pane($"10:41:{second}").Title("Clock").Height(6).Expand();
 

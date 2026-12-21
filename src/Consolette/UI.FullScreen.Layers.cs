@@ -2,7 +2,7 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-// What lies on top of a full screen picture: questions, short messages, and the parts of the picture that take keys.
+// What lies on top of a full screen picture: questions and short messages.
 public sealed partial class UiScreen
 {
     /// <summary>A question that lies on the picture.</summary>
@@ -18,10 +18,7 @@ public sealed partial class UiScreen
         public bool Wide => wide;
     }
 
-    [ThreadStatic] private static List<IKeyTaker>? _found;
-
-    private readonly List<Layer> _layers = [];
-    private List<IKeyTaker> _takers = [];
+    private volatile Layer[] _layers = []; // a new array for every change, because another thread can draw at the same time
     private ToastPile? _toasts;
     private ITimer? _clock;
     private ScreenBuffer? _page; // the picture with the questions, without the short messages
@@ -35,23 +32,26 @@ public sealed partial class UiScreen
     /// <summary>Draws the picture again with this layer on it.</summary>
     internal void Lay(Layer layer)
     {
-        if (!_layers.Contains(layer)) _layers.Add(layer);
+        if (!_layers.Contains(layer)) _layers = [.. _layers, layer];
         Draw();
     }
 
     /// <summary>Takes the layer away. The picture looks as before.</summary>
     internal void Lift(Layer layer)
     {
-        if (_layers.Remove(layer) && !IsCtrlC) Draw();
+        if (!_layers.Contains(layer)) return;
+        _layers = [.. _layers.Where(other => other != layer)];
+        if (!IsCtrlC) Draw();
     }
 
     private void LayOver(ScreenBuffer frame)
     {
         // Only the last question dims the picture, else what is below three of them would be invisible.
-        for (int i = 0; i < _layers.Count; i++)
+        Layer[] layers = _layers;
+        for (int i = 0; i < layers.Length; i++)
         {
-            Layer layer = _layers[i];
-            OverlayStyle look = i == _layers.Count - 1 ? layer.Style : layer.Style with { Dims = false, Veil = null };
+            Layer layer = layers[i];
+            OverlayStyle look = i == layers.Length - 1 ? layer.Style : layer.Style with { Dims = false, Veil = null };
             Caret.Forget(frame); // the keys go to what lies on top
             Layers.Put(frame, layer.Rows, layer.Spot, look, ThemeManager.Current, sides: layer.Wide ? 0 : 2, above: layer.Wide || frame.Height < 12 ? 0 : 1);
         }
@@ -82,11 +82,11 @@ public sealed partial class UiScreen
             _clock ??= _output.Clock.CreateTimer(_ => Tick(), null, ToastPile.Beat, ToastPile.Beat);
         }
 
-        Refresh();
+        Repaint();
     }
 
     /// <summary>Draws the last picture again, without asking the program for a new one.</summary>
-    private void Refresh()
+    private void Repaint()
     {
         lock (_gate)
         {
@@ -110,7 +110,7 @@ public sealed partial class UiScreen
             if (!changed) return;
             try
             {
-                Refresh();
+                Repaint();
             }
             catch (OperationCanceledException)
             {
@@ -136,58 +136,4 @@ public sealed partial class UiScreen
             (_clock, _toasts) = (null, null);
         }
     }
-
-    // ------------------------------------------------------------------ parts of the picture that take keys
-
-    /// <summary>
-    /// Gives a key to the part of the picture that can use it: a <see cref="Section"/> or an <see cref="Accordion"/>, wherever it stands.
-    /// Tab goes to the next one. Returns false when the key means nothing there, so the program can use it.
-    /// </summary>
-    public bool Use(ConsoleKeyInfo key)
-    {
-        int at = _takers.FindIndex(part => part.HasFocus);
-        if (at < 0) return false;
-        if (_takers[at].TakeKey(key)) return true;
-        if (key.Key != ConsoleKey.Tab || _takers.Count < 2) return false;
-        int step = (key.Modifiers & ConsoleModifiers.Shift) != 0 ? -1 : 1;
-        _takers[at].HasFocus = false;
-        _takers[(at + step + _takers.Count) % _takers.Count].HasFocus = true;
-        return true;
-    }
-
-    /// <summary>A part says that it is in the picture that is drawn now. This works in every pane, stack and column.</summary>
-    internal static void Meet(IKeyTaker part)
-    {
-        if (_found is { } found && !found.Contains(part)) found.Add(part);
-    }
-
-    private List<Row> Fill(UiComponent component, int width, int height)
-    {
-        List<IKeyTaker>? before = _found;
-        List<IKeyTaker> found = _found = [];
-        try
-        {
-            List<Row> rows = component.Fill(width, height);
-            foreach (IKeyTaker part in _takers.Except(found)) part.HasFocus = false;
-            // The part with the keys is drawn last, because it gets the free rows. The order for Tab must not change with that.
-            _takers = [.. _takers.Where(found.Contains), .. found.Except(_takers)];
-            if (_takers.Count == 0 || _takers.Exists(part => part.HasFocus)) return rows;
-            _takers[0].HasFocus = true;
-            return component.Fill(width, height); // now it shows where the user is
-        }
-        finally
-        {
-            _found = before;
-        }
-    }
-}
-
-/// <summary>A part of a picture that the user can work with.</summary>
-internal interface IKeyTaker
-{
-    /// <summary>The keys go to this part, and it shows that.</summary>
-    bool HasFocus { get; set; }
-
-    /// <summary>Uses one key. Returns false when the key means nothing here.</summary>
-    bool TakeKey(ConsoleKeyInfo key);
 }

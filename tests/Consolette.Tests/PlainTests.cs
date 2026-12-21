@@ -208,6 +208,20 @@ public sealed class PlainTests : IDisposable
     }
 
     [Fact]
+    public void A_window_with_parts_says_its_keys_in_words()
+    {
+        var list = new Select<string>("Pages").Items(["one", "two"]);
+        int saves = 0;
+        Recording shown = UI.Test(() => { UI.FullScreen(() => new Stack(list, new StatusBar("READY", "main").Right("12:45")), keys => keys.On("Ctrl+S", "save", () => saves++)); },
+            keys => keys.Down().Press(ConsoleKey.S, with: ConsoleModifiers.Control).Type("?q"), 70, 60);
+        Assert.Equal(1, saves);
+        Assert.Contains("READY, main, 12:45", shown.Text);
+        Assert.Contains("Ctrl+S: save", shown.Text);
+        Assert.Contains("find a command", shown.Text);
+        Assert.DoesNotContain("│", shown.Text);
+    }
+
+    [Fact]
     public void The_theme_and_the_looks_come_back()
     {
         var bar = new BarChart().Add("a", 1);

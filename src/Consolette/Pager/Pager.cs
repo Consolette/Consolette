@@ -10,7 +10,7 @@ namespace Consolette;
 /// new Pager(File.ReadAllText("app.log")).Title("app.log").Style(PagerStyles.Numbered).Search("error").Show();
 /// </code>
 /// </summary>
-public sealed class Pager : UiBlock<Pager>
+public sealed partial class Pager : UiBlock<Pager>
 {
     private const int RowsOfAPicture = 10, Sideways = 8;
 
@@ -19,7 +19,7 @@ public sealed class Pager : UiBlock<Pager>
     private PagerStyle _style = PagerStyles.Band;
     private bool _wraps, _typing, _help, _keys = true;
     private int _top, _side, _startLine = 1, _page = RowsOfAPicture;
-    private bool _startsAtEnd, _isPlaced;
+    private bool _startsAtEnd, _isPlaced, _isInArea;
 
     private PagerText? _text;
     private (int Width, bool Wraps, UiTheme? Theme) _madeFor;
@@ -112,7 +112,7 @@ public sealed class Pager : UiBlock<Pager>
         if (terminal is null || Fits(terminal.Output.Size))
         {
             if (TitleText.Length > 0) UI.Print(new StyledLine(string.Empty).Styled(TitleText, UI.Theme.HeadingStyle));
-            UI.Print(_content);
+            PrintAll();
             return;
         }
 
@@ -148,6 +148,7 @@ public sealed class Pager : UiBlock<Pager>
 
     private bool Fits((int Width, int Height) window)
     {
+        if (_lines is not null) return false; // more lines can come
         if (PagerText.HasMoreLines(_content, window.Height)) return false;
         PagerText text = PagerText.Of(_content, Math.Max(1, window.Width), _wraps);
         int title = TitleText.Length > 0 ? 1 : 0;
@@ -158,7 +159,18 @@ public sealed class Pager : UiBlock<Pager>
     /// Gives a key of the user to a pager on your own screen. Returns false when the user wants to close it. Ctrl+C throws
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    public bool HandleKey(ConsoleKeyInfo key)
+    public bool HandleKey(ConsoleKeyInfo key) => Press(key) ?? true;
+
+    /// <summary>True for a key that did something, false for one that closes the pager, null for one that means nothing here.</summary>
+    private bool? Press(ConsoleKeyInfo key)
+    {
+        int before = _top;
+        bool? used = Use(key);
+        if (_top < before) _sticks = false; // who goes up wants to read, and not to follow
+        return used;
+    }
+
+    private bool? Use(ConsoleKeyInfo key)
     {
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (control && key.Key == ConsoleKey.C) throw PromptLoop.Quietly(TitleText);
@@ -168,6 +180,7 @@ public sealed class Pager : UiBlock<Pager>
             return true;
         }
 
+        if (_outline is not null) return ChooseHeading(key);
         switch (key.Key)
         {
             case ConsoleKey.UpArrow: _top--; return true;
@@ -181,6 +194,8 @@ public sealed class Pager : UiBlock<Pager>
             Typed(key);
             return true;
         }
+
+        if (key.KeyChar is ']' or '[' or 'o' && Headings.Count > 0) return ToHeading(key.KeyChar);
 
         switch (key.Key)
         {
@@ -210,6 +225,7 @@ public sealed class Pager : UiBlock<Pager>
             case 'N': GoToMatch(_at - 1); break;
             case '?': _help = true; break;
             case 'q': return false;
+            default: return null;
         }
 
         return true;
@@ -273,22 +289,30 @@ public sealed class Pager : UiBlock<Pager>
     // A pager fills the window or the area it stands in. Without one it is a picture of its first rows.
     internal override bool WantsHeight => true;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => Picture(width, int.MaxValue, theme);
+    // Some layouts of a window ask for the natural height first. The place of the reader does not change by that.
+    private protected override List<Row> Layout(int width, UiTheme theme) =>
+        (_isInArea && UiScreen.Drawing is not null ? (Pager)MemberwiseClone() : this).Picture(width, int.MaxValue, theme);
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => Picture(width, height, theme);
+    private protected override List<Row> Layout(int width, int height, UiTheme theme)
+    {
+        _isInArea = true;
+        return Picture(width, height, theme);
+    }
 
     private List<Row> Picture(int width, int height, UiTheme theme)
     {
         bool still = height == int.MaxValue;
+        _isOld = _rereads;
         Row title = TitleRow(theme, _style.Tone.Style(theme).Bold());
         bool framed = _style.Frame is not null && width >= 20 && height >= 6;
         int page = _style.PageWidth > 0 ? Math.Min(_style.PageWidth, width < 40 ? width : width - 8) : width, margin = (width - page) / 2;
 
         List<Row> head = framed || height < 3 ? [] : Head(title, page, height, theme);
-        List<Row> below = _help && !still ? Help(page, height, theme) : [];
-        int last = height >= 2 ? 1 : 0;
+        List<Row> below = _help && !still ? Help(page, height, theme, Headings.Count > 0) : [];
+        int last = height >= 2 && (_style.Line != PagerLine.None || _typing || _word.Length > 0) ? 1 : 0;
         int free = still ? int.MaxValue : Math.Max(1, height - head.Count - below.Count - last - (framed ? 2 : 0));
         List<Row> rows = Text(framed ? page - 4 : page, free, still, theme);
+        if (_outline is not null && !still) rows = Outline(framed ? page - 4 : page, free);
         if (framed)
         {
             rows = RowKit.Frame([.. rows.Select(row => row.Pad(page - 4))], page, _style.Frame!, _style.Tone.Style(theme).WithBold(false), theme, title.Cut(page - 6));
@@ -326,11 +350,13 @@ public sealed class Pager : UiBlock<Pager>
             text = Load(width - bar - digits - 3, theme);
         }
 
+        FollowEnd();
         int count = text.Rows.Count, head = still || free >= text.Head.Count + 3 ? text.Head.Count : 0;
         _room = Math.Max(1, width - bar - (digits > 0 ? digits + 3 : 0));
         _page = still ? Math.Min(RowsOfAPicture, Math.Max(1, count)) : free - head;
         if (!_isPlaced) Place(text);
         _top = Math.Clamp(_top, 0, Math.Max(0, count - _page));
+        if (_follows && _top >= count - _page) (_sticks, _seen) = (true, text.LineCount);
         _side = Math.Clamp(_side, 0, Math.Max(0, text.Columns - _room));
 
         int shown = Math.Min(_page, count - _top);
@@ -370,14 +396,16 @@ public sealed class Pager : UiBlock<Pager>
     private PagerText Load(int width, UiTheme theme)
     {
         width = Math.Max(1, width);
-        if (_text is not null && _madeFor == (width, _wraps, theme)) return _text;
+        if (_text is not null && _madeFor == (width, _wraps, theme) && !_isOld) return _lines is null ? _text : WithNewLines(_text, width);
         // The reader stays at the same line when the window gets another width.
         int line = _text is { Rows.Count: > 0 } before ? before.LineOf(Math.Clamp(_top, 0, before.Rows.Count - 1)) : 0;
         double part = _text is { Rows.Count: > 0 } old ? _top / (double)old.Rows.Count : 0;
         bool isNew = !_isPlaced || _text is not { Rows.Count: > 0 };
-        (_text, _madeFor) = (PagerText.Of(_content, width, _wraps), (width, _wraps, theme));
+        bool sameWidth = _madeFor == (width, _wraps, theme);
+        _isOld = false;
+        (_text, _madeFor) = (_lines is null ? PagerText.Of(_content, width, _wraps) : WithNewLines(PagerText.Growing(_wraps), width), (width, _wraps, theme));
         if (isNew) return _text;
-        _top = _content is StyledLine or AnsiText ? _text.RowOf(line) : (int)(part * _text.Rows.Count);
+        _top = sameWidth ? _top : _lines is not null || _content is StyledLine or AnsiText ? _text.RowOf(line) : (int)(part * _text.Rows.Count);
         int at = _at;
         _found = _text.Find(_word);
         _at = Math.Min(at, _found.Count - 1);
@@ -440,7 +468,7 @@ public sealed class Pager : UiBlock<Pager>
             case PagerLine.Progress when !_typing && _word.Length == 0:
             {
                 string text = Percent(part);
-                bool keys = _keys && page >= 40;
+                bool keys = NamesKeys && page >= 40;
                 int room = page - (keys ? 16 : 6), done = (int)Math.Round(room * part);
                 if (room < 4) return RowKit.Of(text, theme.MutedStyle).Cut(width);
                 Row line = RowKit.Of(RowKit.Space(margin), default).Put(RowKit.Repeat('━', done), _style.Tone.Style(theme).WithBold(false))
@@ -464,7 +492,7 @@ public sealed class Pager : UiBlock<Pager>
         room = Math.Max(1, room);
         PagerText text = _text!;
         var row = new Row();
-        int most = _keys && room >= 30 ? room - 11 : room; // everybody has to see how to close it
+        int most = NamesKeys && room >= 30 ? room - 11 : room; // everybody has to see how to close it
         if (_typing)
         {
             row.Put("/", theme.AccentStyle).Put(_editor.Show(Math.Clamp(room / 3, 4, 40), true, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
@@ -475,7 +503,8 @@ public sealed class Pager : UiBlock<Pager>
             int last = Math.Min(text.Rows.Count, _top + _page) - 1;
             Add(string.Create(CultureInfo.InvariantCulture, $"{text.LineOf(_top):N0}–{text.LineOf(last):N0}"),
                 string.Create(CultureInfo.InvariantCulture, $" of {text.LineCount:N0}"), theme.TextStyle);
-            Add(string.Empty, Percent(part), default);
+            if (NewLines is > 0 and var more) Add(more == 1 ? "1 new line" : string.Create(CultureInfo.InvariantCulture, $"{more:N0} new lines"), string.Empty, theme.AccentStyle);
+            else Add(string.Empty, _sticks && _follows ? "following" : Percent(part), default);
             if (text.Columns > _room) Add(string.Empty, string.Create(CultureInfo.InvariantCulture, $"columns {_side + 1}–{Math.Min(text.Columns, _side + _room)} of {text.Columns}"), default);
             if (_word.Length > 0) Add($"\"{_word}\"", string.Empty, theme.AccentStyle.WithBold(false));
         }
@@ -483,7 +512,7 @@ public sealed class Pager : UiBlock<Pager>
         if (_word.Length > 0) Add(_found.Count == 0 ? "not found" : string.Create(CultureInfo.InvariantCulture, $"{_at + 1:N0} of {_found.Count:N0}"), string.Empty,
             _found.Count == 0 ? theme.WarningStyle.WithBold(false) : theme.TextStyle);
         int used = row.Columns() + (row.Count > 0 ? 4 : 0), left = room - used;
-        if (!_keys || left < 7 || PromptLook.Keys(left, string.Empty, theme, [.. LineKeys(text, left)]) is not { Count: > 0 } keys) return row.Cut(room);
+        if (!NamesKeys || left < 7 || PromptLook.Keys(left, string.Empty, theme, [.. LineKeys(text, left)]) is not { Count: > 0 } keys) return row.Cut(room);
         return row.Pad(used).Put(keys);
 
         void Add(string strong, string quiet, UiStyle style)
@@ -496,19 +525,22 @@ public sealed class Pager : UiBlock<Pager>
 
     private IEnumerable<(string Key, string What)> LineKeys(PagerText text, int room)
     {
-        if (_typing) return [("Enter", "go there"), ("Esc", "back")];
+        if (_typing || _outline is not null) return [("Enter", "go there"), ("Esc", "back")];
         if (text.Rows.Count == 0) return [("q", "close")];
-        List<(string, string)> keys = _word.Length > 0 ? [("n", "next"), ("N", "previous"), ("Esc", "end search")] : [_top > 0 && _top + _page >= text.Rows.Count ? ("Home", "start") : ("Space", "next page")];
+        List<(string, string)> keys = _word.Length > 0 ? [("n", "next"), ("N", "previous"), ("Esc", "end search")] : [_follows && !_sticks ? ("End", "follow") : _top > 0 && _top + _page >= text.Rows.Count ? ("Home", "start") : ("Space", "next page")];
         if (_word.Length == 0 && room < 28) return [("q", "close"), .. keys]; // how to close it is the most important one
         if (text.Columns > _room) keys.Add(("←→", "sideways"));
         if (_word.Length == 0) keys.Add(("/", "search"));
+        if (Headings.Count > 1) keys.Add(("o", "headings"));
         return [.. keys, ("q", "close"), ("?", "all keys")];
     }
 
-    private static List<Row> Help(int width, int height, UiTheme theme)
+    private static List<Row> Help(int width, int height, UiTheme theme, bool headings)
     {
-        List<Row> keys = new KeyHelp(("↑↓", "one line"), ("Space b", "one page"), ("d u", "half a page"), ("Home End", "start, end"), ("←→", "sideways"),
-            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), ("q", "close")).ShowAll().RowsFor(width);
+        KeyHelp names = new(("↑↓", "one line"), ("Space b", "one page"), ("d u", "half a page"), ("Home End", "start, end"), ("←→", "sideways"),
+            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), ("q", "close"));
+        if (headings) names.Add("o", "headings").Add("] [", "next, previous heading");
+        List<Row> keys = names.ShowAll().RowsFor(width);
         Row line = RowKit.Of("── ", theme.BorderStyle).Put("Keys", theme.HeadingStyle).Put(" ", default);
         return [.. new List<Row> { line.Put(RowKit.Repeat('─', width - line.Columns()), theme.BorderStyle) }.Concat(keys).Take(Math.Max(0, height - 3))];
     }

@@ -1,0 +1,195 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+// A window that runs by itself: the program gives the picture and says what its keys do.
+public static partial class UI
+{
+    /// <summary>
+    /// Shows a picture in the whole window with keys of your own, each one said once: it works, it stands in the last line, ? shows all keys and
+    /// Ctrl+P finds them by name.
+    /// <code>
+    /// UI.FullScreen(() => Page(), keys => keys.On("r", "reload", Reload).On("Ctrl+S", "save", Save));
+    /// </code>
+    /// Lists, fields, tables and all other parts in the picture work, and Tab goes from one to the next. q and Esc close the window. Returns
+    /// false after Ctrl+C.
+    /// </summary>
+    public static bool FullScreen(Func<UiComponent> draw, Action<ScreenKeys> keys, TimeSpan? every = null)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        ArgumentNullException.ThrowIfNull(keys);
+        return FullScreen(screen => screen.Run(draw, keys, every));
+    }
+
+    /// <summary>
+    /// Shows one component in the whole window, for example a <see cref="Split"/> with lists and texts that work:
+    /// <c>UI.FullScreen(layout, keys => keys.On("r", "reload", Reload))</c>. Its parts can change at any time. Without keys of your own there is no
+    /// line with their names.
+    /// </summary>
+    public static bool FullScreen(UiComponent content, Action<ScreenKeys>? keys = null, TimeSpan? every = null)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return FullScreen(screen => screen.Run(() => content, keys, every));
+    }
+}
+
+public sealed partial class UiScreen
+{
+    private ScreenKeys? _keys;
+    private Layer? _allKeys;
+
+    /// <summary>
+    /// Shows a picture with working parts until the user closes it with q or Esc, for example after something was loaded:
+    /// <c>screen.Run(() => Page(data), keys => keys.On("r", "reload", Reload))</c>. See
+    /// <see cref="UI.FullScreen(Func{UiComponent}, Action{ScreenKeys}, TimeSpan?)"/>.
+    /// </summary>
+    public void Run(Func<UiComponent> draw, Action<ScreenKeys>? keys = null, TimeSpan? every = null)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        var known = new ScreenKeys();
+        if (keys is null) known.ShowKeys(false);
+        else keys(known);
+        (ScreenKeys? before, bool handedOut) = (_keys, _handsOut);
+        (_keys, _handsOut) = (known, true);
+        try
+        {
+            while (!known.IsClosed)
+            {
+                Show(() => new KeyLine(draw(), this, known));
+                TimeSpan? wait = known.IsBusy ? TimeSpan.FromMilliseconds(80) : every;
+                if ((wait is { } time ? ReadKey(time) : ReadKey()) is { } key) Press(key, known);
+                known.Settle();
+            }
+
+            known.Finish();
+        }
+        finally
+        {
+            (_keys, _handsOut) = (before, handedOut);
+        }
+    }
+
+    /// <summary>The same with a function that gets every key that no part of the picture has used.</summary>
+    internal void Run(Func<UiComponent> draw, Func<ConsoleKeyInfo, bool>? key, TimeSpan? every)
+    {
+        if (key is null)
+        {
+            Run(draw, (Action<ScreenKeys>?)null, every);
+            return;
+        }
+
+        _handsOut = true;
+        do Show(draw);
+        while ((every is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || key(pressed));
+    }
+
+    /// <summary>
+    /// Who gets the key: Ctrl and Alt and the F keys belong to the program, and letters too as long as nobody writes a text. The arrows, Enter, Esc and
+    /// Tab belong to the part with the focus, and the program gets them when they mean nothing there.
+    /// </summary>
+    private void Press(ConsoleKeyInfo key, ScreenKeys keys)
+    {
+        if (_allKeys is { } open)
+        {
+            _allKeys = null;
+            Lift(open);
+            return;
+        }
+
+        bool typing = Focused() is { IsTyping: true }, sign = key.KeyChar > ' ' && key.KeyChar != '\x7f' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0;
+        bool first = typing ? !sign && IsChord(key) : sign || IsChord(key);
+        if (first && Command(key, keys)) return;
+        if (Use(key) || first || (typing && sign)) return;
+        Command(key, keys);
+    }
+
+    private static bool IsChord(ConsoleKeyInfo key) =>
+        (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0 || key.Key is >= ConsoleKey.F1 and <= ConsoleKey.F24;
+
+    /// <summary>A key of the program, or one that every window has.</summary>
+    private bool Command(ConsoleKeyInfo key, ScreenKeys keys)
+    {
+        if (keys.Run(key)) return true;
+        if (key.Key == ConsoleKey.Escape || KeyText.Matches("q", key)) keys.Close();
+        else if (keys.IsShown && (key.Key == ConsoleKey.F1 || KeyText.Matches("?", key))) ShowAllKeys(keys);
+        else if (keys.Any && KeyText.Matches("Ctrl+P", key)) keys.AsPalette().Run();
+        else return false;
+        return true;
+    }
+
+    private void ShowAllKeys(ScreenKeys keys)
+    {
+        var names = new KeyHelp([.. keys.Names(), .. OfPart(keys), .. General(keys, all: true)]);
+        List<Row> rows = new Pane(names.ShowAll()).Title("Keys").Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
+        if (_plain) _output.Print(names);
+        else Lay(_allKeys = new Layer(OverlayStyles.Focus, Spot.Center, false) { Rows = rows });
+    }
+
+    /// <summary>The keys of the active part, without the ones that the program uses for something else.</summary>
+    private IEnumerable<(string Key, string Text)> OfPart(ScreenKeys keys) => Focused()?.Keys.Where(key => !keys.Uses(key.Key)) ?? [];
+
+    /// <summary>The keys that every window has. The shortest way out is the last one, at the right side.</summary>
+    internal IEnumerable<(string Key, string Text)> General(ScreenKeys keys, bool all)
+    {
+        IKeyTaker? here = Focused();
+        bool typing = here is { IsTyping: true };
+        if (_several && !Takes("Tab")) yield return ("Tab", "next part");
+        if (all && keys.Any) yield return ("Ctrl+P", "find a command");
+        if (typing || !keys.Uses("?")) yield return (typing ? "F1" : "?", "all keys");
+        if (!typing && !keys.Uses("q")) yield return ("q", "close");
+        else if (!keys.Uses("Esc") && !Takes("Esc")) yield return ("Esc", "close");
+
+        bool Takes(string name) => here?.Keys.Any(key => key.Key == name) == true;
+    }
+
+    /// <summary>A picture with the names of the keys in its last line. The line is only for a window, a pipe gets the picture alone.</summary>
+    private sealed class KeyLine(UiComponent content, UiScreen screen, ScreenKeys keys) : UiComponent
+    {
+        private const int LeastHeight = 3;
+
+        public override (int Width, int Height) Measure(int availableWidth) => content.Measure(availableWidth);
+
+        public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) => content.RenderComponent(buffer, x, y, width, height);
+
+        internal override List<Row> RowsFor(int width) => content.RowsFor(width);
+
+        internal override ScreenBuffer Draw(int width)
+        {
+            if (!screen._plain || !keys.IsShown) return content.Draw(width);
+            return new Stack(content, Help([.. keys.Names(), .. screen.OfPart(keys), .. screen.General(keys, all: false)])).Draw(width);
+        }
+
+        internal override List<Row> Fill(int width, int height)
+        {
+            if (!keys.IsShown || height < LeastHeight) return content.Fill(width, height);
+            UiTheme theme = ThemeManager.Current;
+            List<Row> rows = content.Fill(width, height - 1);
+            Areas.Limit(rows, width, height - 1, theme);
+            rows = Areas.Down(rows, height - 1, TextAlignment.Left);
+            rows.Add(Line(width, theme));
+            return rows;
+        }
+
+        /// <summary>The keys of the program and of the active part at the left side, the ones that every window has at the right.</summary>
+        private Row Line(int width, UiTheme theme)
+        {
+            bool band = keys.Look.Band;
+            int room = Math.Max(1, width - 2);
+            (string, string)[] own = [.. keys.Names()], mine = [.. own, .. screen.OfPart(keys)], general = [.. screen.General(keys, all: false)];
+            // In a narrow window the names of the program are more important than the ones that are the same everywhere.
+            int most = own.Length == 0 ? room : Math.Max(room / 2, room - Widest(own) - 3);
+            while (general.Length > 1 && Widest(general) > most) general = general[1..];
+            Row right = Widest(general) <= most || mine.Length == 0 ? One(general, room) : [];
+            int left = room - (right.Count > 0 ? right.Columns() + 3 : 0);
+            Row line = RowKit.Of(" ", default).Put(mine.Length > 0 && left >= 4 ? One(mine, left) : []);
+            line = line.Pad(width - 1 - right.Columns()).Put(right).Cut(width);
+            return band ? line.Pad(width).On(theme.Surface) : line;
+        }
+
+        private KeyHelp Help((string, string)[] names) => new KeyHelp(names).Style(keys.Look.Band ? keys.Look with { Band = false } : keys.Look);
+
+        private Row One((string, string)[] names, int width) => Help(names).RowsFor(width) is [var row, ..] ? row : [];
+
+        private int Widest((string, string)[] names) => RowKit.Widest(Help(names).RowsFor(short.MaxValue));
+    }
+}

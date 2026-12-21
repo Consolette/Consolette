@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -305,13 +304,15 @@ public sealed class FilePickerTests
     [Fact]
     public void A_very_large_folder_stays_fast()
     {
-        FilePicker picker = new FilePicker("Which?").From(Enumerable.Range(0, 50_000).Select(i => new FileItem($"file{i}.txt", i, Day)));
-        var time = Stopwatch.StartNew();
-        picker.ToText(80);
-        picker.Type("99").ToText(80);
-        picker.Press(ConsoleKey.DownArrow).ToText(80);
-        Assert.True(time.Elapsed < TimeSpan.FromSeconds(5), $"{time.Elapsed}");
-        Assert.Contains("❯ file199.txt", Shown.Text(picker));
+        FileItem[] files = [.. Enumerable.Range(0, 50_000).Select(i => new FileItem($"file{i}.txt", i, Day))];
+        Speed.AssertFast(2000, () =>
+        {
+            FilePicker picker = new FilePicker("Which?").From(files);
+            picker.ToText(80);
+            picker.Type("99").ToText(80);
+            picker.Press(ConsoleKey.DownArrow).ToText(80);
+            Assert.Contains("❯ file199.txt", Shown.Text(picker));
+        });
     }
 
     // ---------- real folders ----------

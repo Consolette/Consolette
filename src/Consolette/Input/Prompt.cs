@@ -401,7 +401,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected bool KeysShown => KeysWanted && !IsBare;
 
     /// <summary>True when the program did not switch the names of the keys off.</summary>
-    private protected bool KeysWanted => _showKeys ?? UI.Prompts.ShowKeys;
+    private protected bool KeysWanted => (_showKeys ?? UI.Prompts.ShowKeys) && !UiScreen.NamesKeys;
 
     /// <summary>True when one line with the answer stays on the screen.</summary>
     private protected virtual bool LeavesLine => !_leavesNothing;
@@ -440,6 +440,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         Room = width;
+        IsAmongOthers = UiScreen.ShowsFocus;
         return _stage switch
         {
             PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],

@@ -71,6 +71,8 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override bool Use(ConsoleKeyInfo key) => Editor.Press(key);
 
+    private protected override bool IsTyping => true;
+
     private protected override string? ReadLine(string line)
     {
         Editor.Set(Clean(line));

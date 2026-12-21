@@ -211,7 +211,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     /// <summary>The problem with a typed text, or null when nothing is typed or it is a day.</summary>
     private protected string? TypedProblem => _typed.Text.Length > 0 && !DateText.TryDay(_typed.Text, _before, Now, out _) ? DateText.Wanted : null;
 
-    private protected bool IsTyping => _typed.Text.Length > 0;
+    private protected override bool IsTyping => _typed.Text.Length > 0;
 
     private protected string TextOf(DateOnly day, int width = int.MaxValue) =>
         _format is { } format ? day.ToString(format, _culture ?? CultureInfo.InvariantCulture) : Page(day).DayText(day, width);

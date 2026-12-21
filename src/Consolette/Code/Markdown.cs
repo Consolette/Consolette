@@ -66,6 +66,7 @@ public sealed partial class Markdown : UiBlock<Markdown>
 
         if (blocks.Count == 0) return title.Count > 0 && frame is null ? [title] : RowKit.NoData(theme);
         List<Row> rows = painter.Blocks(blocks, frame is null ? width : width - 4, theme.TextStyle, top: true);
+        Keep(painter.Headings, rows.Count, title, frame is not null);
         if (frame is null) return title.Count > 0 && _style.Frame is not null ? [title, .. rows] : rows;
         return RowKit.Frame(rows, Math.Min(width, Math.Max(RowKit.Widest(rows) + 4, title.Columns() + 6)), frame, null, theme, title);
     }
@@ -99,6 +100,9 @@ public sealed partial class Markdown : UiBlock<Markdown>
 
         /// <summary>A line has at least so many columns.</summary>
         public int LeastLine { get; init; } = 24;
+
+        /// <summary>The headings of the text and their rows.</summary>
+        public List<MarkdownPlace> Headings { get; } = [];
 
         public Painter(MarkdownStyle style, UiTheme theme, bool addresses, MarkdownPictures? pictures, List<TextBlock> blocks)
         {
@@ -176,6 +180,7 @@ public sealed partial class Markdown : UiBlock<Markdown>
                 bool near = tight || (i > 0 && block.Kind == BlockKind.Note && blocks[i - 1].Kind == BlockKind.Note);
                 if (i > 0 && !near) rows.Add([]);
                 bool heading = block.Kind == BlockKind.Heading;
+                if (heading && top) Headings.Add(new MarkdownPlace(rows.Count, block.Level, string.Concat(block.Text.Select(span => span.Text))));
                 List<Row> own = Block(block, indented && !heading ? width - 2 : width, under, level);
                 if (block.Kind == BlockKind.Rule) lines.Add(rows.Count);
                 if (heading && block.Level == 1 && _style.Heading == MarkdownHeading.Centered) middle.AddRange(Enumerable.Range(rows.Count, own.Count));

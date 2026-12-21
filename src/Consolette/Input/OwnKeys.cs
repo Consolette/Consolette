@@ -19,7 +19,7 @@ internal sealed class OwnKeys<TList, T>
         if (onList is null && onItem is null) throw new ArgumentNullException(nameof(onItem));
         if (name.Length > 1)
         {
-            if (KeyText.Read(name) is not { } key) throw new ArgumentException($"\"{name}\" is not the name of a key. Examples: \"Ctrl+D\", \"Alt+R\", \"Delete\", \"F5\".", nameof(name));
+            if (KeyText.Read(name) is not { } key) throw KeyText.Unknown(name, nameof(name));
             if (IsTaken(key.Key, key.Modifiers)) throw new ArgumentException($"The list needs {name} for itself. Use a key such as \"Ctrl+D\", \"Alt+R\", \"Delete\" or \"F5\".", nameof(name));
         }
 

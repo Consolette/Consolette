@@ -152,9 +152,10 @@ public sealed class Pane : UiBlock<Pane>
             Footer = _footer?.Row(theme, theme.MutedStyle) ?? [],
             FooterAlignment = _footerAlignment ?? _titleAlignment ?? _style.TitleAlignment,
         };
-        int columns = Math.Max(1, width - frame.Across);
+        int columns = Math.Max(1, width - frame.Across), mark = UiScreen.FocusMark;
         List<Row> rows = height > frame.Down ? _content.Fill(columns, height - frame.Down) : _content.RowsFor(columns);
         if (note) Areas.Limit(rows, columns, height - frame.Down, theme);
+        if (UiScreen.HasFocusSince(mark) && _borderStyle is null && _style is { BorderTone: null, Gradient: false }) frame.Border = theme.AccentStyle.WithBold(false);
         if (!whole) width = Math.Clamp(Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth), 1, width);
         return frame.Around(rows, width, height, _least);
     }
@@ -178,7 +179,7 @@ public sealed class Pane : UiBlock<Pane>
 /// <summary>Draws a frame around rows. Panes, columns, cards and callouts use it.</summary>
 internal sealed class Frame(PaneStyle look, UiTheme theme)
 {
-    public UiStyle? Border { get; init; }
+    public UiStyle? Border { get; set; }
     public int Sides { get; init; } = 1;
     public int Rows { get; init; }
     public Row Title { get; init; } = [];

@@ -1,0 +1,186 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+// The parts of the picture that take keys. They say that they are there while they are drawn, so it does not matter where they stand.
+public sealed partial class UiScreen
+{
+    /// <summary>What is found while one picture is drawn.</summary>
+    private sealed class Meeting(UiScreen screen, bool all, bool several, bool namesKeys)
+    {
+        public List<IKeyTaker> Parts { get; } = [];
+
+        /// <summary>False in a program with its own loop that never calls <see cref="Use"/>: a question in it is only a picture.</summary>
+        public bool All => all;
+
+        public UiScreen Screen => screen;
+
+        public bool Several => several;
+
+        public bool NamesKeys => namesKeys;
+    }
+
+    [ThreadStatic] private static Meeting? _meeting;
+    [ThreadStatic] private static int _active;
+
+    private List<IKeyTaker> _takers = [];
+    private IKeyTaker? _focus;
+    private bool _handsOut, _several;
+    private volatile int _handing; // the thread that gives a key to a part, or 0
+
+    /// <summary>Every component says that it is in the picture that is drawn now. So a part is found in every pane, stack and column.</summary>
+    internal static void Meet(UiComponent component)
+    {
+        if (_meeting is not { } now || component is not IKeyTaker part || !(now.All || component is not IQuestion)) return;
+        if (!now.Parts.Contains(part)) now.Parts.Add(part);
+        if (now.Several && part.HasFocus) _active++;
+    }
+
+    /// <summary>The window that is drawn now, or null outside of one.</summary>
+    internal static UiScreen? Drawing => _meeting?.Screen;
+
+    /// <summary>True while the last line of the window names the keys, so the parts do not do it too.</summary>
+    internal static bool NamesKeys => _meeting is { NamesKeys: true };
+
+    /// <summary>True when there are several parts, so everybody has to see which one gets the keys.</summary>
+    internal static bool ShowsFocus => _meeting is { Several: true };
+
+    // ------------------------------------------------------------------ for frames around the parts
+
+    /// <summary>A mark for <see cref="HasFocusSince"/>.</summary>
+    internal static int FocusMark => _active;
+
+    /// <summary>True when the part with the keys was drawn since then. Only the innermost frame hears it.</summary>
+    internal static bool HasFocusSince(int mark)
+    {
+        if (_active == mark) return false;
+        _active = mark;
+        return true;
+    }
+
+    /// <summary>The number of parts that were found so far.</summary>
+    internal static int Met => _meeting?.Parts.Count ?? 0;
+
+    /// <summary>Tab goes from the top to the bottom, also when something at the top is drawn last: the parts from this number on go to another place.</summary>
+    internal static void Reorder(int from, int to)
+    {
+        if (_meeting is not { } now || to >= from || from >= now.Parts.Count) return;
+        List<IKeyTaker> late = now.Parts.GetRange(from, now.Parts.Count - from);
+        now.Parts.RemoveRange(from, late.Count);
+        now.Parts.InsertRange(to, late);
+    }
+
+    // ------------------------------------------------------------------ the focus
+
+    /// <summary>
+    /// Gives a key to the part of the picture that has the focus: a list, a text field, a <see cref="Pager"/>, a <see cref="Section"/>, a part of your
+    /// own. Tab goes to the next one. Returns false when the key means nothing there, so the program can use it.
+    /// </summary>
+    public bool Use(ConsoleKeyInfo key)
+    {
+        if (!_handsOut)
+        {
+            _handsOut = true;
+            if (_draw is not null) Draw(); // the questions in the picture work from now on
+        }
+
+        if (Focused() is not { } here) return false;
+        if (Hand(here, key)) return true;
+        if (key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || _takers.Count < 2) return false;
+        int step = key.Modifiers == ConsoleModifiers.Shift ? -1 : 1;
+        here.HasFocus = false;
+        _focus = _takers[(_takers.IndexOf(here) + step + _takers.Count) % _takers.Count];
+        _focus.HasFocus = true;
+        return true;
+    }
+
+    /// <summary>While a part changes by a key no other thread draws it. Their pictures come right after it.</summary>
+    private bool Hand(IKeyTaker part, ConsoleKeyInfo key)
+    {
+        int before = _handing;
+        _handing = Environment.CurrentManagedThreadId;
+        _drawing.Enter(); // somebody can be in the middle of a picture
+        _drawing.Exit();
+        try
+        {
+            return part.TakeKey(key);
+        }
+        finally
+        {
+            _handing = before;
+        }
+    }
+
+    /// <summary>Gives the focus to this part, for example after Enter in a menu: <c>screen.Focus(text)</c>.</summary>
+    public void Focus(IKeyTaker part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        part.HasFocus = true; // the next picture takes it from the other one
+        Wake();
+    }
+
+    /// <summary>The part with the focus. The program can give it to another one, also between two pictures.</summary>
+    private IKeyTaker? Focused()
+    {
+        IKeyTaker? here = null;
+        foreach (IKeyTaker part in _takers)
+        {
+            if (part.HasFocus && (here is null || here == _focus)) here = part;
+        }
+
+        return here;
+    }
+
+    /// <summary>Draws and finds the parts. When the focus has changed by that, it is drawn again, because everybody has to see where it is.</summary>
+    private T WithParts<T>(Func<T> draw)
+    {
+        (Meeting? meeting, int active) = (_meeting, _active);
+        try
+        {
+            T picture = Meeting();
+            return Settle() ? Meeting() : picture;
+        }
+        finally
+        {
+            (_meeting, _active) = (meeting, active);
+        }
+
+        T Meeting()
+        {
+            (_meeting, _active) = (new Meeting(this, _handsOut, _several, _keys is { IsShown: true }), 0);
+            return draw();
+        }
+    }
+
+    /// <summary>Exactly one of the parts has the focus. Returns true when another picture is needed.</summary>
+    private bool Settle()
+    {
+        List<IKeyTaker> found = _meeting!.Parts, before = _takers;
+        bool changed = found.Count > 1 != _several;
+        int place = _focus is null ? 0 : Math.Max(0, before.IndexOf(_focus));
+        foreach (IKeyTaker part in before)
+        {
+            if (part.HasFocus && !found.Contains(part)) part.HasFocus = false;
+        }
+
+        (_takers, _several) = (found, found.Count > 1);
+        // What stands now in the place of the old one is its successor.
+        _focus = Focused() ?? (found.Count == 0 ? null : found[Math.Min(place, found.Count - 1)]);
+        foreach (IKeyTaker part in found)
+        {
+            if (part.HasFocus == (part == _focus) && before.Contains(part)) continue;
+            part.HasFocus = part == _focus;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    /// <summary>Goes on with what the questions in the picture load beside the keys. True while it is not finished.</summary>
+    private bool Load()
+    {
+        bool works = false;
+        foreach (IKeyTaker part in _takers) works |= part is IQuestion { Stage: PromptStage.Open } question && question.Proceed(now: false);
+        return works;
+    }
+}

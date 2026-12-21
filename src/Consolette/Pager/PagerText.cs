@@ -17,19 +17,13 @@ internal sealed class PagerText
     /// <summary>Rows that may be as wide as they want are not wider than this, because a line or a chart would take every width.</summary>
     private const int Widest = 1000;
 
-    private readonly string[] _folded;
-    private readonly List<Row> _source; // the lines before they were broken into rows
+    private readonly List<string?> _folded = [];
+    private readonly List<Row> _source; // the lines before they were broken into rows; the same list as the rows when nothing is broken
 
-    private PagerText(List<Row> rows, List<Row>? head = null) : this(rows, rows, null, head)
-    {
-    }
-
-    private PagerText(List<Row> source, List<Row> rows, int[]? lines, List<Row>? head = null)
+    private PagerText(List<Row> source, List<Row> rows, List<int>? lines, List<Row>? head = null)
     {
         (_source, Rows, Lines, Head) = (source, rows, lines, head ?? []);
         Columns = Math.Max(RowKit.Widest(rows), RowKit.Widest(Head));
-        LineCount = lines is null ? rows.Count : lines.Length == 0 ? 0 : lines[^1];
-        _folded = new string[source.Count];
     }
 
     public List<Row> Rows { get; }
@@ -38,11 +32,11 @@ internal sealed class PagerText
     public List<Row> Head { get; }
 
     /// <summary>For a text: the number of the line of every row, a long line has several rows. Null: every row is a line.</summary>
-    private int[]? Lines { get; }
+    private List<int>? Lines { get; }
 
-    public int Columns { get; }
+    public int Columns { get; private set; }
 
-    public int LineCount { get; }
+    public int LineCount => Lines is null ? Rows.Count : Lines.Count == 0 ? 0 : Lines[^1];
 
     public int LineOf(int row) => Lines is null ? row + 1 : Lines[row];
 
@@ -51,7 +45,7 @@ internal sealed class PagerText
 
     public int RowOf(int line)
     {
-        int row = Lines is null ? line - 1 : Array.BinarySearch(Lines, line);
+        int row = Lines is null ? line - 1 : Lines.BinarySearch(line);
         if (Lines is not null && row < 0) row = ~row; // the place where the line would be, so behind the end it is the end
         while (Lines is not null && row > 0 && Lines[row - 1] == line) row--;
         return Math.Clamp(row, 0, Math.Max(0, Rows.Count - 1));
@@ -64,21 +58,42 @@ internal sealed class PagerText
             width = wraps ? width : Math.Max(width, Widest);
             List<Row> made = content.RowsFor(width);
             int head = Math.Min(content.HeadRows(width), made.Count);
-            return new PagerText(made.GetRange(head, made.Count - head), made.GetRange(0, head));
+            List<Row> body = made.GetRange(head, made.Count - head);
+            return new PagerText(body, body, null, made.GetRange(0, head));
         }
 
         List<Row> all = Split(text);
-        if (!wraps) return new PagerText(all);
-        var rows = new List<Row>(all.Count);
-        var lines = new List<int>(all.Count);
-        for (int i = 0; i < all.Count; i++)
-        {
-            if (all[i].Columns() <= width) rows.Add(all[i]);
-            else rows.AddRange(TextLayout.Wrap(all[i], width));
-            while (lines.Count < rows.Count) lines.Add(i + 1);
-        }
+        if (!wraps) return new PagerText(all, all, null);
+        var wrapped = new PagerText(new List<Row>(all.Count), new List<Row>(all.Count), new List<int>(all.Count));
+        foreach (Row line in all) wrapped.Add(line, width);
+        return wrapped;
+    }
 
-        return new PagerText(all, rows, [.. lines]);
+    /// <summary>A text that gets its lines one after the other.</summary>
+    public static PagerText Growing(bool wraps)
+    {
+        List<Row> source = [];
+        return new PagerText(source, wraps ? [] : source, wraps ? [] : null);
+    }
+
+    /// <summary>The number of lines of the program that are in a growing text.</summary>
+    public int Taken { get; set; }
+
+    /// <summary>Adds one line at the end. It can have the color codes of a terminal.</summary>
+    public void Add(string line, int width)
+    {
+        foreach (Row row in Split(new AnsiText(line.Length == 0 ? " " : line).Runs)) Add(row, width);
+    }
+
+    private void Add(Row line, int width)
+    {
+        int columns = line.Columns(), number = LineCount + 1;
+        _source.Add(line);
+        Columns = Math.Max(Columns, Lines is null ? columns : Math.Min(columns, width));
+        if (Lines is null) return; // the lines are the rows
+        if (columns <= width) Rows.Add(line);
+        else Rows.AddRange(TextLayout.Wrap(line, width));
+        while (Lines.Count < Rows.Count) Lines.Add(number);
     }
 
     /// <summary>The text with its styles, or null for a component that is more than a text.</summary>
@@ -149,12 +164,12 @@ internal sealed class PagerText
     /// Every place where the text stands. Upper case and accents do not matter. The search goes through the lines and not through the
     /// rows, so a text that goes over the end of a row is found too: the reader does not see that there is only a line break.
     /// </summary>
-    public List<PagerMatch> Find(string text)
+    public List<PagerMatch> Find(string text, int from = 0)
     {
         var found = new List<PagerMatch>();
         string word = Fuzzy.Fold(text);
         if (word.Trim().Length == 0) return found;
-        for (int first = 0, next; first < Rows.Count; first = next)
+        for (int first = Math.Max(0, from), next; first < Rows.Count; first = next)
         {
             for (next = first + 1; next < Rows.Count && !StartsLine(next);) next++;
             string line = Folded(LineOf(first) - 1);
@@ -185,6 +200,9 @@ internal sealed class PagerText
         return at;
     }
 
-    private string Folded(int line) =>
-        _folded[line] ??= Fuzzy.Fold((_source[line] is [var only] ? only.Text : string.Concat(_source[line].Select(part => part.Text))).TrimEnd());
+    private string Folded(int line)
+    {
+        while (_folded.Count < _source.Count) _folded.Add(null);
+        return _folded[line] ??= Fuzzy.Fold((_source[line] is [var only] ? only.Text : string.Concat(_source[line].Select(part => part.Text))).TrimEnd());
+    }
 }

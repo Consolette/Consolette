@@ -176,8 +176,8 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     /// </summary>
     private bool Tab(int by)
     {
-        // In a form Tab goes to the next field, so there it takes the best one and does not go through the list.
-        if (InForm) return by > 0 && !_list.IsWalking && _list.Ghost.Length > 0 && TakeBest();
+        // In a form and beside other parts Tab goes to the next one, so there it takes the best one and does not go through the list.
+        if (InForm || IsAmongOthers) return by > 0 && !_list.IsWalking && _list.Ghost.Length > 0 && TakeBest();
         if (_list.IsEmpty)
         {
             if (!HasSuggestions && !IsSearching) return false;

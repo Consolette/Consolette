@@ -322,11 +322,13 @@ public sealed class ExportTests
         });
         Assert.Equal(0, after);
         Assert.Equal("╭─────╮\n│ one │\n╰─────╯", shown.Text);
-        Assert.Throws<FormatException>(() => UI.Test(() => UI.FullScreen(screen =>
+        Assert.Throws<FormatException>(() => UI.Test(() => UI.FullScreen(Fails)));
+        static void Fails(UiScreen screen)
         {
             screen.Show("x");
             throw new FormatException();
-        })));
+        }
+
         // The program goes on writing to the normal output.
         Assert.Equal("ok", UI.Record(() =>
         {

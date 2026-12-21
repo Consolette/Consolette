@@ -212,7 +212,14 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
             return true;
         }
 
-        if (_isInDialog && (next < 0 || next >= Places)) return key.Key == ConsoleKey.Tab && next > 0 && GoOn();
+        // Beside other parts of a dialog or a window, Tab leaves the form at its ends.
+        if ((_isInDialog || IsAmongOthers) && (next < 0 || next >= Places))
+        {
+            if (key.Key == ConsoleKey.Tab && next > 0 && GoOn()) return true;
+            _wasLeft = true;
+            return false;
+        }
+
         Go(key.Key != ConsoleKey.Tab ? Math.Clamp(next, 0, Places - 1) : (next + Places) % Places);
         return true;
     }

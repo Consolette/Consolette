@@ -11,6 +11,9 @@ public enum PagerLine
 
     /// <summary>A line that gets longer the further the user reads.</summary>
     Progress,
+
+    /// <summary>Only the text, for a part of a window. The line is there while the user looks for something.</summary>
+    None,
 }
 
 /// <summary>
@@ -65,9 +68,12 @@ public static class PagerStyles
     /// <summary>A card on the quiet color of the theme.</summary>
     public static PagerStyle Card { get; } = new() { Frame = PaneStyles.Card, Line = PagerLine.Rule, Tone = Tone.Info };
 
+    /// <summary>Only the text and a scroll bar, for a part of a window.</summary>
+    public static PagerStyle Bare { get; } = new() { Line = PagerLine.None, ScrollBar = true };
+
     /// <summary>ASCII characters only.</summary>
     public static PagerStyle Ascii { get; } = new() { Line = PagerLine.Rule, Numbers = true, ScrollBar = true, Ascii = true };
 
     /// <summary>Every preset.</summary>
-    public static IReadOnlyList<PagerStyle> All { get; } = [Band, Lines, Framed, Numbered, Page, Progress, Card, Ascii];
+    public static IReadOnlyList<PagerStyle> All { get; } = [Band, Lines, Framed, Numbered, Page, Progress, Card, Bare, Ascii];
 }

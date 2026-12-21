@@ -15,6 +15,8 @@ using Consolette;
 Console.WriteLine("line before");
 var layout = Split.Rows("head", "main", "foot").Area("head", a => a.Size(1)).Area("foot", a => a.Size(1)).Area("main", a => a.Columns("menu", "body"));
 int count = 0; string last = "-";
+if (args[0] == "parts") return await Parts();
+if (args[0] == "log") { await UI.Pager(Lines(), "Log"); Console.WriteLine("line after True"); return 0; }
 UiComponent Draw()
 {
     layout.Show("head", $"width {UI.Output.Width}").Show("menu", new Stack("one", "two")).Show("body", $"key {count} {last}").Show("foot", "bottom line");
@@ -39,19 +41,50 @@ bool normal = args[0] == "every"
                 case ConsoleKey.E: Environment.Exit(3); break;
                 case ConsoleKey.A: last = "asked " + UI.Ask("Your name?"); break;
                 case ConsoleKey.B: while (true) Thread.Sleep(50);
+                case ConsoleKey.P:
+                    Console.WriteLine("from the console"); Console.Error.WriteLine("from the error stream"); Console.Write("half a line");
+                    UI.Ok("from the library"); UI.Log.Info("from the log");
+                    if (key.Modifiers != 0) throw new InvalidOperationException("boom after the text");
+                    break;
             }
         }
     });
 try { Console.WriteLine("line after " + normal); }
 catch (IOException) { return 7; } // the terminal is gone, but the library gave the program its way back
 return 0;
+
+// A window that waits, with a list, a text and keys of the program.
+async Task<int> Parts()
+{
+    int loads = 0;
+    string page = "first";
+    var text = new Stack(Enumerable.Range(1, 80).Select(i => $"row {i}.")).Scroll();
+    var pages = new Select<string>("Pages").Items(["first", "second", "third"]).OnMove(to => page = to);
+    var parts = Split.Columns("list", "text").Area("list", a => a.Size(14).Show(pages)).Show("text", text);
+    bool ok = await UI.FullScreen(async screen =>
+    {
+        screen.Show(() => new Stack($"loading at {UI.Output.Width}", "bottom line"));
+        await Task.Delay(3500, screen.Stopped);
+        screen.Run(() => parts, keys => keys.On("r", "reload " + loads, async () => { await Task.Delay(300); loads++; }).On("x", "bottom line", () => { }));
+    });
+    try { Console.WriteLine($"line after {ok}, {loads} loads, {page}"); }
+    catch (IOException) { return 7; }
+    return 0;
+}
+
+async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop = default)
+{
+    yield return "bottom line";
+    for (int i = 1; i <= 40; i++) yield return $"entry {i}.";
+    for (int i = 41; ; i++) { await Task.Delay(50, stop); yield return $"entry {i}."; }
+}
 '''
 
 
 def check(job):
     name, app = job
     # The message of an exception has long lines and must not scroll away.
-    r = rc.Run([*app, next((m for m in ("every", "still") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
+    r = rc.Run([*app, next((m for m in ("every", "still", "parts", "log") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
     lines, count = r.lines, lambda t: sum(t in l for l in r.lines())
     if name.startswith("window closed"):
         if "question" in name:
@@ -73,7 +106,10 @@ def check(job):
         if not ok():
             problems.append(why)
 
-    expect(filled, "the layout does not fill the window")
+    if name.startswith("parts"):
+        expect(lambda: count("loading at 60") == 1, "the first picture is not there")
+    elif name != "log":
+        expect(filled, "the layout does not fill the window")
     expect(lambda: r.screen.alt is not None and not r.screen.visible, "not on the other screen, or the cursor is visible")
     code = 0
     if name == "keys and sizes":
@@ -83,10 +119,59 @@ def check(job):
             r.resize(rows, cols)
             expect(lambda: filled() and count(f"width {cols}") == 1, f"wrong picture in {cols}x{rows}")
         r.keys("q")
+    elif name == "parts":
+        r.resize(10, 50)
+        expect(lambda: count("loading at 50") == 1, "while the work waits the picture does not follow the size", 2)
+        r.resize(14, 60)
+        names = lambda: "r reload" in lines()[-1] and lines()[-1].endswith("q close")
+        expect(lambda: names() and count("row 1.") == 1, "the parts are not there after the work")
+        r.keys("<Down>")
+        expect(lambda: count("❯ second") == 1 and count("row 1.") == 1, "the list does not get the arrows")
+        r.keys("<Tab>")
+        r.keys("<Down><Down><Down>")
+        expect(lambda: count("row 4.") == 1 and count("row 3.") == 0 and count("❯ second") == 1, "the text does not scroll after Tab")
+        r.resize(5, 24)
+        expect(lambda: len(lines()) == 5 and "close" in lines()[-1], "wrong picture in a small window")
+        r.resize(1, 8)
+        r.wait(quiet=0.2, limit=1)
+        r.resize(14, 60)
+        expect(lambda: names() and count("❯ second") == 1, "the picture is not complete after a tiny window")
+        r.process.send_signal(signal.SIGTSTP)
+        expect(lambda: r.screen.alt is None and r.screen.visible, "the normal screen is not back while the program is stopped")
+        r.process.send_signal(signal.SIGCONT)
+        expect(lambda: r.screen.alt is not None and names() and count("❯ second") == 1, "the picture is not back after fg")
+        r.keys("r")
+        r.wait(quiet=0.5, limit=1.5)
+        r.keys("q")
+    elif name == "parts, ctrl+c":
+        r.process.send_signal(signal.SIGINT)
+    elif name == "parts, ctrl+c in a list":
+        expect(lambda: count("row 1.") == 1, "the parts are not there after the work")
+        r.process.send_signal(signal.SIGINT)
+    elif name == "log":
+        newest = lambda: max([int(l.split("entry ")[1].split(".")[0]) for l in lines() if "entry " in l] or [0])
+        expect(lambda: newest() > 45, "the text does not follow its end")
+        r.keys("\x1b[A\x1b[A")
+        expect(lambda: count("new lines") == 1, "no note about new lines")
+        still = newest()
+        r.wait(quiet=0.4, limit=0.6)
+        if newest() != still:
+            problems.append("the text moves although the user reads further up")
+        r.keys("\x1b[F")
+        expect(lambda: count("following") == 1 and newest() > still + 3, "End does not follow again")
+        r.keys("q")
     elif name == "every":
         first = "\n".join(lines())
         expect(lambda: "\n".join(lines()) != first, "the picture does not change by itself")
         r.keys("q")
+    elif name.startswith("printed"):
+        r.keys("P" if "exception" in name else "p")
+        if "exception" in name:
+            code = -signal.SIGABRT
+            expect(lambda: count("boom after the text") >= 1, "the message of the exception is not on the normal screen")
+        else:
+            expect(lambda: filled() and count("key 1 P") == 1 and not any("from the" in l for l in lines()), "the printed text destroys the picture")
+            r.keys("q")
     elif name == "question":
         r.keys("a")
         expect(lambda: count("Your name?") == 1, "the question is not visible")
@@ -127,11 +212,18 @@ def check(job):
     r.wait(quiet=0.3, limit=1)
     if code is not None and r.process.returncode not in (code, 128 - code if code < 0 else code):
         problems.append(f"exit code {r.process.returncode} instead of {code}")
-    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "ctrl+z and back": "line after True"}
+    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True",
+            "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
     expect(lambda: r.screen.visible, "the cursor is not visible", 1)
     expect(lambda: count("line before") == 1, "the normal screen was not given back", 1)
     expect(lambda: count("bottom line") == 0, "a part of the picture is left", 1)
+    if name.startswith("printed"):
+        for text in ("from the console", "from the error stream", "half a line", "from the library", "from the log"):
+            expect(lambda: count(text) == 1, f"'{text}' is lost", 1)
+        order = [i for i, l in enumerate(r.lines()) for t in ("line before", "from the console", "from the library", "from the log", "line after") if t in l]
+        if order != sorted(order) or len(set(order)) < len(order):
+            problems.append("the printed text is not in its order, or two texts share a line")
     if name in ends:
         expect(lambda: count(ends[name]) == 1, f"'{ends[name]}' is missing", 1)
     if name not in ("ctrl+c twice, busy",) and mode() != (termios.ECHO | termios.ICANON):
@@ -173,8 +265,8 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back",
-             "window closed", "window closed, still", "window closed, every", "window closed, question"]
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log",
+             "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):
             print(("FAIL " if problems else "PASS ") + name)

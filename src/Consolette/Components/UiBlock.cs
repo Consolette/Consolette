@@ -75,6 +75,7 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         width = Math.Clamp(width, 1, _maxWidth);
         UiTheme theme = ThemeManager.Current;
+        UiScreen.Meet(this);
         if (UI.Plain) return PlainForm(width, theme);
         List<Row> title = TitleText.Length > 0 && !DrawsTitle ? TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width) : [];
         List<Row> rows = height > 0 ? Layout(width, Math.Max(1, height - title.Count), theme) : Layout(width, theme);

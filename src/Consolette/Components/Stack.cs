@@ -48,16 +48,28 @@ public sealed class Stack : UiBlock<Stack>
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
-        // The components that can grow share what the others leave.
-        List<Row>[] parts = [.. _items.Select(item => item.WantsHeight ? [] : item.RowsFor(width))];
-        int open = _items.Count(item => item.WantsHeight);
+        // The components that can grow share what the others leave. They are drawn last, but Tab goes from the top to the bottom.
+        var parts = new List<Row>[_items.Count];
+        int[] above = new int[_items.Count];
+        int open = 0;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            above[i] = UiScreen.Met;
+            bool grows = _items[i].WantsHeight;
+            if (grows) open++;
+            parts[i] = grows ? [] : _items[i].RowsFor(width);
+        }
+
         int free = height - parts.Sum(p => p.Count) - _gap * Math.Max(0, _items.Count - 1);
         for (int i = 0; i < parts.Length; i++)
         {
             if (!_items[i].WantsHeight) continue;
-            int rows = Math.Max(1, free / open--);
+            int rows = Math.Max(1, free / open--), before = UiScreen.Met;
             parts[i] = _items[i].Fill(width, rows);
             free -= rows;
+            int found = UiScreen.Met - before;
+            UiScreen.Reorder(before, above[i]);
+            for (int next = i + 1; next < above.Length; next++) above[next] += found;
         }
 
         return Join(parts, width);

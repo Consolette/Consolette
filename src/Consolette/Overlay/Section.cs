@@ -70,9 +70,9 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
 
     internal override bool WantsHeight => _folds.HasFocus;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(this, width, 0, theme);
+    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme);
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(this, width, height, theme);
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme);
 
     internal Row NameRow(UiTheme theme, UiStyle style) => _name.Row(theme, style);
 
@@ -149,9 +149,9 @@ public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
 
     internal override bool WantsHeight => _folds.HasFocus;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(this, width, 0, theme);
+    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme);
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(this, width, height, theme);
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme);
 }
 
 /// <summary>Draws one or more sections and moves through them. The keys and the scrolling are here only once.</summary>
@@ -219,9 +219,8 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
 
     // ------------------------------------------------------------------ the picture
 
-    public List<Row> Draw(IKeyTaker owner, int width, int height, UiTheme theme)
+    public List<Row> Draw(int width, int height, UiTheme theme)
     {
-        UiScreen.Meet(owner);
         var rows = new List<Row>();
         var titles = new List<int>(); // the row of every title
         SectionShape shape = Style.Shape;

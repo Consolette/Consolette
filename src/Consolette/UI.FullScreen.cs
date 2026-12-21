@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Consolette.Rendering;
 
@@ -43,6 +44,11 @@ public static partial class UI
             Redirected.Value = before;
         }
 
+        return Finish(screen);
+    }
+
+    private static bool Finish(UiScreen screen)
+    {
         bool stopped = screen.IsCtrlC;
         screen.Dispose();
         screen.PrintLast();
@@ -52,18 +58,14 @@ public static partial class UI
     /// <summary>
     /// Shows a picture in the whole window and draws it again after every key, after a new size of the window and, with
     /// <paramref name="every"/>, again and again. <paramref name="key"/> gets the keys and returns false to end; without it q, Esc and
-    /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c> A <see cref="Section"/> and an
-    /// <see cref="Accordion"/> in the picture get their keys first.
+    /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c> Lists, fields, tables and all other parts in the
+    /// picture that can use a key (<see cref="IKeyTaker"/>) get it first, and Tab goes from one to the next.
     /// </summary>
+    [OverloadResolutionPriority(1)] // a function that only throws fits to the keys with names too
     public static bool FullScreen(Func<UiComponent> draw, Func<ConsoleKeyInfo, bool>? key = null, TimeSpan? every = null)
     {
         ArgumentNullException.ThrowIfNull(draw);
-        key ??= pressed => pressed.Key is not (ConsoleKey.Q or ConsoleKey.Escape);
-        return FullScreen(screen =>
-        {
-            do screen.Show(draw);
-            while ((every is { } pause ? screen.ReadKey(pause) : screen.ReadKey()) is not { } pressed || screen.Use(pressed) || key(pressed));
-        });
+        return FullScreen(screen => screen.Run(draw, key, every));
     }
 }
 
@@ -81,6 +83,7 @@ public sealed partial class UiScreen : IDisposable
     private IInputReader? _reader;
     private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
     private bool _open, _covered, _typing, _dirty = true; // typing: the cursor stands in a field of the picture
+    private volatile bool _stale; // somebody wants a new picture
     private int _interrupts, _opened, _seen;
 
     internal UiScreen(UiOutput output, IInputReader? reader = null)
@@ -103,14 +106,15 @@ public sealed partial class UiScreen : IDisposable
         {
             _session = TerminalSession.Begin();
             Stopped = _session.CtrlC;
+            if (!_plain) _console = new CaughtConsole(this);
             Console.CancelKeyPress += Interrupted;
             AppDomain.CurrentDomain.ProcessExit += Leave; // Environment.Exit
             AppDomain.CurrentDomain.UnhandledException += Leave; // in another thread
-            Watch(PosixSignal.SIGTERM, Close); // "kill"
+            Watch(PosixSignal.SIGTERM, GiveBack); // "kill"
             if (!OperatingSystem.IsWindows())
             {
-                Watch(PosixSignal.SIGQUIT, Close);
-                Watch(PosixSignal.SIGHUP, Close);
+                Watch(PosixSignal.SIGQUIT, GiveBack);
+                Watch(PosixSignal.SIGHUP, GiveBack);
                 Watch(PosixSignal.SIGTSTP, Close); // Ctrl+Z shows the shell again …
                 Watch(PosixSignal.SIGCONT, Open); // … and "fg" comes back
             }
@@ -138,7 +142,7 @@ public sealed partial class UiScreen : IDisposable
 
     /// <summary>True when the picture has to be drawn again: another size, or something else was written over it.</summary>
     internal bool IsOutdated =>
-        _dirty || _shown is null || (_shown.Width, _shown.Height) != (Width, Height) || (_outer is not null && _outer._opened != _seen);
+        _dirty || _stale || _shown is null || (_shown.Width, _shown.Height) != (Width, Height) || (_outer is not null && _outer._opened != _seen);
 
     /// <summary>True when the work was ended on purpose.</summary>
     internal bool HasEnded { get; private set; }
@@ -174,14 +178,22 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Waits for a key, but not longer than this. Returns null when no key was pressed.</summary>
     public ConsoleKeyInfo? ReadKey(TimeSpan timeout) => Next(timeout);
 
-    private ConsoleKeyInfo? Next(TimeSpan? timeout)
+    private ConsoleKeyInfo? Next(TimeSpan? timeout) =>
+        ReaderFor(timeout) is IKeySource console && !WaitFor(console, timeout) ? null : Take();
+
+    private IInputReader ReaderFor(TimeSpan? timeout)
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
         _reader ??= UI.TestKeys ?? (IInputReader)Keyboard();
         if (_plain && timeout is null && _draw is not null) Draw(); // nothing changes any more until a key comes
-        if (_reader is IKeySource console && !WaitFor(console, timeout)) return null;
+        return _reader;
+    }
+
+    /// <summary>Takes the key that is there.</summary>
+    private ConsoleKeyInfo Take()
+    {
         if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
-        _pressed = _reader.TryReadKey(out ConsoleKeyInfo key, Stopped);
+        _pressed = _reader!.TryReadKey(out ConsoleKeyInfo key, Stopped);
         if (_pressed) return key;
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
@@ -201,16 +213,20 @@ public sealed partial class UiScreen : IDisposable
 
     private bool WaitFor(IKeySource? keys, TimeSpan? timeout)
     {
-        long start = Environment.TickCount64;
-        while (true)
+        var wait = new Waiting(timeout);
+        Interlocked.Increment(ref _waits);
+        try
         {
-            ThrowIfStopped();
-            if (keys?.PeekKey() == true) return true;
-            if (_draw is not null && !_plain && IsOutdated) Draw();
-            _output.Stage?.PromptWaits();
-            double left = timeout is { } time ? time.TotalMilliseconds - (Environment.TickCount64 - start) : 16;
-            if (left <= 0) return false;
-            Thread.Sleep((int)Math.Ceiling(Math.Min(16, left)));
+            while (true)
+            {
+                if (Looks(keys, wait)) return true;
+                if (wait.Left <= 0) return false;
+                Thread.Sleep((int)Math.Ceiling(Math.Min(Pause, wait.Left)));
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _waits);
         }
     }
 
@@ -232,7 +248,7 @@ public sealed partial class UiScreen : IDisposable
     private void Speak()
     {
         UiComponent picture = _draw!();
-        string text = picture.ToText(Width);
+        string text = WithParts(() => picture.ToText(Width));
         _pressed = false;
         if (text == _spoken) return;
         if (_spoken is not null) _output.WriteLine();
@@ -240,7 +256,7 @@ public sealed partial class UiScreen : IDisposable
         _output.Print(picture);
     }
 
-    private void Draw()
+    private void DrawNow()
     {
         if (_plain)
         {
@@ -250,7 +266,7 @@ public sealed partial class UiScreen : IDisposable
 
         var frame = ScreenBuffer.Create(Width, Height);
         int used = 0;
-        if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, Fill(_draw(), frame.Width, frame.Height), frame.Height), frame.Height);
+        if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => _draw().Fill(frame.Width, frame.Height)), frame.Height), frame.Height);
         LayOver(frame);
         Write(frame, used);
     }
@@ -307,6 +323,12 @@ public sealed partial class UiScreen : IDisposable
         else write();
     }
 
+    /// <summary>
+    /// The wheel of the mouse sends the arrow keys, so everything scrolls with it and text can still be marked. The terminal remembers what
+    /// it did before (s) and goes back to it (r), because in some of them the wheel always does this.
+    /// </summary>
+    private const string WheelOn = "\x1b[?1007s\x1b[?1007h", WheelOff = "\x1b[?1007r";
+
     private void Open()
     {
         lock (_gate)
@@ -314,7 +336,7 @@ public sealed partial class UiScreen : IDisposable
             if (_open) return;
             (_open, _dirty) = (true, true);
             _opened++;
-            if (!_plain && !IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l"));
+            if (!_plain && !IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn));
         }
     }
 
@@ -326,16 +348,31 @@ public sealed partial class UiScreen : IDisposable
             _open = false;
             if (_typing && IsInside) _output.WriteCodes(Caret.Hide);
             _typing = false;
-            if (!_plain) Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[0m\x1b[?1049l\x1b[?25h"));
+            if (!_plain) Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
 
-    private void Leave(object? sender, EventArgs e) => Close();
+    /// <summary>The program ends. What it has printed in the meantime comes on the normal screen.</summary>
+    private void GiveBack()
+    {
+        _console?.FlushRest();
+        Close();
+        try
+        {
+            WriteTexts();
+        }
+        catch (IOException)
+        {
+            // The terminal is gone.
+        }
+    }
+
+    private void Leave(object? sender, EventArgs e) => GiveBack();
 
     private void Interrupted(object? sender, ConsoleCancelEventArgs e)
     {
         if (++_interrupts < 2) return; // the session has cancelled the token
-        Close();
+        GiveBack();
         e.Cancel = false; // the work does not listen: the second Ctrl+C ends the program
     }
 
@@ -344,10 +381,11 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Gives the window back.</summary>
     public void Dispose()
     {
-        Close();
+        GiveBack();
         _outer?._covered = false;
         Console.CancelKeyPress -= Interrupted;
         EndToasts();
+        EndWatch();
         if (_session is null) return;
         AppDomain.CurrentDomain.ProcessExit -= Leave;
         AppDomain.CurrentDomain.UnhandledException -= Leave;
@@ -376,7 +414,7 @@ public sealed partial class UiScreen : IDisposable
     }
 
     /// <summary>Notes that something else was written, so the next picture is drawn completely.</summary>
-    internal sealed class Output(UiOutput below, UiScreen screen) : UiOutput
+    internal sealed partial class Output(UiOutput below, UiScreen screen) : UiOutput
     {
         public UiOutput Below => below;
 
@@ -394,13 +432,6 @@ public sealed partial class UiScreen : IDisposable
         public override (int Width, int Height) Size => below.Size;
 
         internal override bool HasCursor => below.HasCursor;
-
-        internal override void WriteText(string text)
-        {
-            screen._dirty = true;
-            screen.LeaveField();
-            below.WriteText(text);
-        }
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {

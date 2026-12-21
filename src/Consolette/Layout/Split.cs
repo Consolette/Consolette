@@ -168,6 +168,8 @@ public sealed partial class Split : UiBlock<Split>
         int used = Arrange(_root, edge, edge, width - 2 * edge, Math.Max(0, height - 2 * edge), height == 0, places, width) + 2 * edge;
         var buffer = ScreenBuffer.Create(width, Math.Max(1, used));
         if (HasLines) DrawLines(buffer, places, edge, theme);
+        int mark = UiScreen.FocusMark;
+        SplitArea? active = null;
         foreach (Place place in places)
         {
             List<Row> rows = Content(place, width, theme);
@@ -178,7 +180,14 @@ public sealed partial class Split : UiBlock<Split>
             }
 
             TextLayout.Draw(buffer, place.X, place.Y, [.. rows.Take(place.Height).Select(row => row.Cut(place.Width))], place.Height);
-            if (HasLines && TitleInLine(place)) DrawTitle(buffer, place, theme);
+            if (!HasLines || !UiScreen.HasFocusSince(mark)) continue;
+            active = place.Area;
+            Light(buffer, place, theme);
+        }
+
+        foreach (Place place in places)
+        {
+            if (TitleInLine(place)) DrawTitle(buffer, place, theme, TitleStyle(place.Area == active, theme));
         }
 
         // When every area has a fixed size, the rest of the height stays empty.
@@ -187,9 +196,12 @@ public sealed partial class Split : UiBlock<Split>
 
     private bool TitleInLine(Place place) => HasLines && place.Area.Head is not null && place.Y > 0 && place.Width > 6;
 
-    private static void DrawTitle(ScreenBuffer buffer, Place place, UiTheme theme)
+    /// <summary>The title of the area with the keys is stronger than the others.</summary>
+    private static UiStyle TitleStyle(bool active, UiTheme theme) => active || !UiScreen.ShowsFocus ? theme.HeadingStyle : theme.MutedStyle.Bold();
+
+    private static void DrawTitle(ScreenBuffer buffer, Place place, UiTheme theme, UiStyle style)
     {
-        Row title = new Row().Put(" ", default).Put(place.Area.Head!.Row(theme, theme.HeadingStyle).Cut(place.Width - 4)).Put(" ", default);
+        Row title = new Row().Put(" ", default).Put(place.Area.Head!.Row(theme, style).Cut(place.Width - 4)).Put(" ", default);
         TextLayout.Draw(buffer, place.X + 1, place.Y - 1, [title], 1);
     }
 
@@ -198,19 +210,22 @@ public sealed partial class Split : UiBlock<Split>
     {
         SplitArea area = place.Area;
         int height = place.Height;
-        Row title = area.Head is null || TitleInLine(place) ? [] : area.Head.Row(theme, theme.HeadingStyle);
+        bool titled = area.Head is not null && !TitleInLine(place);
+        int mark = UiScreen.FocusMark;
         if (_style.Boxes && place.Width > 4 && height is 0 or > 2)
         {
             List<Row> inside = Inside(area, place.Width - 4, height == 0 ? 0 : height - 2, theme);
-            return new Frame(PaneStyles.Rounded, theme) { Title = title }.Around(inside, place.Width, height);
+            bool active = UiScreen.HasFocusSince(mark);
+            Row name = titled ? area.Head!.Row(theme, TitleStyle(active, theme)) : [];
+            return new Frame(PaneStyles.Rounded, theme) { Title = name, Border = active ? theme.AccentStyle.WithBold(false) : null }.Around(inside, place.Width, height);
         }
 
         int left = 0, right = 0;
         if (_style.Filled && place.Width > 8) left = right = 2;
         else if (HasLines && place.Width > 4) (left, right) = (place.X > 0 ? 1 : 0, place.X + place.Width < whole ? 1 : 0);
-        int above = title.Count > 0 && height != 1 ? 1 : 0;
+        int above = titled && height != 1 ? 1 : 0;
         List<Row> rows = Inside(area, place.Width - left - right, height == 0 ? 0 : height - above, theme);
-        if (above > 0) rows.Insert(0, title);
+        if (above > 0) rows.Insert(0, area.Head!.Row(theme, TitleStyle(UiScreen.FocusMark != mark, theme)));
         return left == 0 ? rows : [.. rows.Select(row => new Row().Put(RowKit.Space(left), default).Put(row.Cut(place.Width - left - right)))];
     }
 
@@ -259,6 +274,30 @@ public sealed partial class Split : UiBlock<Split>
                     : _style.Tone is { } tone ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
                 buffer.WriteCell(x, y, Glyph(ways), color);
             }
+        }
+    }
+
+    /// <summary>The lines around the area with the keys get the main color of the theme.</summary>
+    private static void Light(ScreenBuffer buffer, Place place, UiTheme theme)
+    {
+        UiStyle color = theme.AccentStyle.WithBold(false);
+        int left = place.X - 1, right = place.X + place.Width, top = place.Y - 1, bottom = place.Y + place.Height;
+        for (int x = left; x <= right; x++)
+        {
+            Paint(x, top);
+            Paint(x, bottom);
+        }
+
+        for (int y = place.Y; y < bottom; y++)
+        {
+            Paint(left, y);
+            Paint(right, y);
+        }
+
+        void Paint(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= buffer.Width || y >= buffer.Height) return;
+            buffer.WriteCell(x, y, buffer.ReadCell(x, y).Rune, color);
         }
     }
 

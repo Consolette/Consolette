@@ -5,7 +5,7 @@ namespace Consolette;
 /// A column is as wide as it needs, or as <see cref="Columns(GridColumn[])"/> says. When a row has fewer cells than
 /// there are columns, its last cell goes over the rest. In a narrow window everything stands in one column.
 /// </summary>
-public sealed class Grid : UiBlock<Grid>
+public sealed partial class Grid : UiBlock<Grid>
 {
     private const int Readable = 10; // a column that is narrower than this and than its content is hard to read
     private const int ReadableShare = 15; // these mostly hold cards, whose titles must be readable
@@ -71,6 +71,7 @@ public sealed class Grid : UiBlock<Grid>
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
+        if (_flow is { Count: > 0 } flow) return InRows(flow, width).Layout(width, height, theme);
         if (_rows.Count == 0) return [];
         int count = Math.Max(_columns.Length, _rows.Max(row => row.Sum(Wide)));
         int inside = 2 * _style.Inside, gap = Between(_gap ?? _style.Gap);

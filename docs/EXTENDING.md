@@ -7,6 +7,7 @@ Everything in this library can be extended from your program: components, questi
 | a component made of other components | `UiPart`, one method: `Build` |
 | a component that draws its own characters | `UiDrawing`, one method: `Draw(Pen pen)` |
 | a question of your own | `CustomPrompt<T>`, three methods: `Key`, `Draw`, `Check` |
+| a part of a window that takes keys | `IKeyTaker` on one of the first two: `HasFocus` and `TakeKey` |
 | another look | a preset with `with { … }` |
 | your own colors | `UiTheme.From("#ff8800")`, or a JSON file |
 | a method that starts with `UI.` | `extension(UI)` |
@@ -114,6 +115,43 @@ public sealed class PinBox() : CustomPrompt<string>("PIN")
 In a form it is one field more: `new Form("New card").Text("name", "Name").Question("pin", new PinBox())`.
 
 What you can add when you need it: `Start(value)` puts the question at its default, `Show(answer)` is the text of an answer, `Keys` are the names of the keys below the question, `Words` says how to answer in plain mode, and `AnswerNow()` answers without Enter.
+
+## A part that takes keys
+
+Lists, fields, tables and texts work in a window by themselves. Your own component does it too when it says what a key means. Tab goes from one part to the next, and the last line of the window shows the names of your keys.
+
+```csharp
+using Consolette;
+
+var small = new Counter("small");
+var large = new Counter("large");
+UI.FullScreen(new Stack(small, large));
+
+public sealed class Counter(string name) : UiPart, IKeyTaker
+{
+    private int _count;
+
+    public bool HasFocus { get; set; }
+
+    public bool TakeKey(ConsoleKeyInfo key)
+    {
+        if (key.KeyChar != '+') return false; // the key means nothing here
+        _count++;
+        return true;
+    }
+
+    public IEnumerable<(string Key, string Text)> Keys => [("+", "one more")];
+
+    protected override UiComponent Build() => UI.Line($"{(HasFocus ? "▸" : " ")} {name} {_count}");
+}
+```
+
+```text
+  small 0
+  large 0
+```
+
+That is the picture for a pipe. In a window a ▸ stands before the part with the keys. A key that you do not use goes on to the program. When your part takes text, let `IsTyping` say so: then a letter is a letter, also when it is a key of the program. Keep the part in a variable, because `UI.FullScreen(() => …)` asks for the picture again and again.
 
 ## Looks
 

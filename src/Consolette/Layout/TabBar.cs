@@ -13,7 +13,7 @@ namespace Consolette;
 ///     .Print();
 /// </code>
 /// </summary>
-public sealed partial class TabBar : UiBlock<TabBar>
+public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
 {
     private readonly List<(string Name, UiComponent? Content)> _tabs = [];
     private int _selected;
@@ -101,11 +101,31 @@ public sealed partial class TabBar : UiBlock<TabBar>
 
     private protected override bool IsAscii => _style.Ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    // The content of the open tab gets the height of the window or the area.
+    internal override bool WantsHeight => _tabs.Count > 0 && _tabs[_selected].Content is { WantsHeight: true };
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Picture(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => Picture(width, height, theme);
+
+    private bool _hasFocus;
+
+    bool IKeyTaker.HasFocus
+    {
+        get => _hasFocus;
+        set => _hasFocus = value;
+    }
+
+    bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => key.Modifiers == 0 && _tabs.Count > 1 && HandleKey(key);
+
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys => _tabs.Count > 1 ? [("←→", "tab")] : [];
+
+    private List<Row> Picture(int width, int height, UiTheme theme)
     {
         if (_tabs.Count == 0) return [];
         bool folder = _style.Shape == TabShape.Folder;
-        UiColor color = _style.Tone.Color(theme);
+        // Among other parts of a window it is quiet until the keys go to it.
+        UiColor color = UiScreen.ShowsFocus && !_hasFocus ? theme.MutedStyle.Foreground : _style.Tone.Color(theme);
         UiStyle line = _lineStyle ?? (_style.LineTone == Tone.Muted ? theme.BorderStyle : _style.LineTone.Style(theme));
         UiStyle normal = _tabStyle ?? theme.MutedStyle;
         UiStyle open = _selectedStyle ?? (_style.Shape == TabShape.Filled ? RowKit.Filled(color).Bold() : UiStyle.Plain.Color(color).Bold());
@@ -166,7 +186,7 @@ public sealed partial class TabBar : UiBlock<TabBar>
         if (content is not null)
         {
             if (!folder && _style.Under == '\0') rows.Add([]);
-            rows.AddRange(content.RowsFor(width));
+            rows.AddRange(height > 0 ? content.Fill(width, Math.Max(1, height - rows.Count)) : content.RowsFor(width));
         }
 
         return rows;

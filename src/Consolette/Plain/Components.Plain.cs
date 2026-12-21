@@ -194,20 +194,19 @@ public sealed partial class Canvas
 
 public sealed partial class Section
 {
-    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(this, width, theme);
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(width, theme);
 }
 
 public sealed partial class Accordion
 {
-    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(this, width, theme);
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => _folds.Say(width, theme);
 }
 
 internal sealed partial class Folds
 {
     /// <summary>"Network, closed", and an open one has its content below the title.</summary>
-    public List<Row> Say(IKeyTaker owner, int width, UiTheme theme)
+    public List<Row> Say(int width, UiTheme theme)
     {
-        UiScreen.Meet(owner);
         int indent = width < 12 ? 0 : 2;
         var rows = new List<Row>();
         foreach (Section section in sections)

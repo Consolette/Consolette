@@ -31,6 +31,7 @@ public abstract partial class UiComponent
     internal virtual ScreenBuffer Draw(int width)
     {
         width = Math.Max(1, width);
+        UiScreen.Meet(this);
         (int columns, int rows) = Measure(width);
         var buffer = ScreenBuffer.Create(Math.Clamp(columns, 1, width), Math.Max(0, rows));
         if (buffer.Height > 0) RenderComponent(buffer, 0, 0, width, buffer.Height);

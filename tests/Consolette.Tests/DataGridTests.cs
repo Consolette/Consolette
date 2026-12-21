@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Consolette.Rendering;
 using Xunit;
 
@@ -626,13 +625,16 @@ public sealed class DataGridTests
         Server[] big = [.. Enumerable.Range(0, 100_000).Select(i => new Server($"srv-{i}", i % 9 == 0 ? "London" : "Leeds", random.NextDouble() * 100, i, true))];
         var grid = new DataGrid<Server>(big);
         grid.ToText();
-        // Drawing must not depend on the number of rows. The limits are wide, because the computer of a test can be busy.
-        var watch = Stopwatch.StartNew();
-        for (int i = 0; i < 50; i++) grid.Press(ConsoleKey.PageDown).ToText();
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"50 pages took {watch.Elapsed}");
-        watch.Restart();
-        grid.Press(ConsoleKey.S, ConsoleModifiers.Control).Type("lon 99").ToText();
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), $"sorting and filtering took {watch.Elapsed}");
+        // Drawing must not depend on the number of rows.
+        Speed.AssertFast(1000, () =>
+        {
+            for (int i = 0; i < 50; i++) grid.Press(ConsoleKey.PageDown).ToText();
+        });
+        Speed.AssertFast(3000, () =>
+        {
+            grid = new DataGrid<Server>(big);
+            grid.Press(ConsoleKey.S, ConsoleModifiers.Control).Type("lon 99").ToText();
+        });
         Assert.All(grid.VisibleItems, s => Assert.Equal("London", s.Region));
         Assert.Equal(grid.VisibleItems.OrderBy(s => s.Users).Select(s => s.Name), grid.VisibleItems.Select(s => s.Name));
     }

@@ -1,0 +1,33 @@
+namespace Consolette;
+
+// A pager as a part of a window with others.
+public sealed partial class Pager : IKeyTaker
+{
+    private bool? _hasFocus; // null: nobody gives a focus, so it is active
+
+    /// <summary>Its own last line names the keys only while they work, and only when the window does not do it.</summary>
+    private bool NamesKeys => _keys && _hasFocus != false && !UiScreen.NamesKeys;
+
+    bool IKeyTaker.HasFocus
+    {
+        get => _hasFocus == true;
+        set => _hasFocus = value;
+    }
+
+    bool IKeyTaker.IsTyping => _typing || _outline is not null;
+
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys
+    {
+        get
+        {
+            if (_typing || _outline is not null) return [("Enter", "go there"), ("Esc", "back")];
+            if (_word.Length > 0) return [("n", "next"), ("N", "previous"), ("Esc", "end search")];
+            if (_follows && !_sticks) return [("End", "follow"), ("/", "search")];
+            return Headings.Count > 1 ? [("/", "search"), ("o", "headings")] : [("/", "search")];
+        }
+    }
+
+    // Enter goes one line down only in a pager of its own. Here the program may want it.
+    bool IKeyTaker.TakeKey(ConsoleKeyInfo key) =>
+        (key.Key != ConsoleKey.Enter || _typing || _outline is not null) && !(key.Key == ConsoleKey.C && key.Modifiers == ConsoleModifiers.Control) && Press(key) == true;
+}

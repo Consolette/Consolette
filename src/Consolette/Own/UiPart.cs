@@ -25,6 +25,13 @@ public abstract class UiPart : UiComponent
     /// </summary>
     protected abstract UiComponent Build();
 
+    /// <summary>The content for a picture, and not only for a question about its size.</summary>
+    private UiComponent Shown(int width)
+    {
+        UiScreen.Meet(this);
+        return Content(width);
+    }
+
     private UiComponent Content(int width)
     {
         // A part that contains itself ends with an error that says where, and not with the whole program.
@@ -41,13 +48,13 @@ public abstract class UiPart : UiComponent
 
     /// <summary>Draws the content into the rectangle and returns the rows used.</summary>
     public sealed override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
-        width < 1 || height < 1 ? 0 : Content(width).RenderComponent(buffer, x, y, width, height);
+        width < 1 || height < 1 ? 0 : Shown(width).RenderComponent(buffer, x, y, width, height);
 
-    internal sealed override List<Row> RowsFor(int width) => Content(width).RowsFor(width);
+    internal sealed override List<Row> RowsFor(int width) => Shown(width).RowsFor(width);
 
-    internal sealed override ScreenBuffer Draw(int width) => Content(width).Draw(width);
+    internal sealed override ScreenBuffer Draw(int width) => Shown(width).Draw(width);
 
-    internal sealed override List<Row> Fill(int width, int height) => Content(width).Fill(width, height);
+    internal sealed override List<Row> Fill(int width, int height) => Shown(width).Fill(width, height);
 
     internal sealed override bool WantsHeight => Content(Width).WantsHeight;
 

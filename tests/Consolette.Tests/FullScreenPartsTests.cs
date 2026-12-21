@@ -1,0 +1,416 @@
+using Consolette.Rendering;
+using Xunit;
+
+namespace Consolette.Tests;
+
+/// <summary>Lists, fields, texts and own parts that work in a window, and the keys of the program.</summary>
+public sealed class FullScreenPartsTests
+{
+    private static readonly string Long = string.Join('\n', Enumerable.Range(1, 50).Select(i => $"row {i}"));
+
+    private static string Row(Recording window, int row) => window.Text.Split('\n')[row];
+
+    private static string Last(Recording window) => window.Text.Split('\n')[^1];
+
+    private static void Test(Func<UiComponent> draw, Action<UiKeys> keys, Action<ScreenKeys>? names = null, int width = 60, int height = 12) =>
+        UI.Test(() => { UI.FullScreen(draw, names ?? (_ => { })); }, keys, width, height);
+
+    /// <summary>A part of a program: it counts.</summary>
+    private sealed class Counter(string name) : UiPart, IKeyTaker
+    {
+        public int Count { get; private set; }
+
+        public bool HasFocus { get; set; }
+
+        public IEnumerable<(string Key, string Text)> Keys => [("+", "count " + name)];
+
+        public bool TakeKey(ConsoleKeyInfo key)
+        {
+            if (key.KeyChar != '+') return false;
+            Count++;
+            return true;
+        }
+
+        protected override UiComponent Build() => $"{(HasFocus ? ">" : " ")}{name} {Count}";
+    }
+
+    // ------------------------------------------------------------------ Tab and the focus
+
+    [Fact]
+    public void Tab_goes_from_part_to_part_and_back()
+    {
+        Counter a = new("a"), b = new("b"), c = new("c");
+        Test(() => new Stack(a, new Pane(b), c.Beside(new Rule())), keys => keys
+            .See(">a 0").Type("+").See(">a 1").See(" b 0")
+            .Tab().Type("++").See(">b 2").See(" a 1")
+            .Tab().Type("+").See(">c 1")
+            .Tab().See(">a 1") // around
+            .Press(ConsoleKey.Tab, with: ConsoleModifiers.Shift).See(">c 1")
+            .Type("q"));
+        Assert.Equal((1, 2, 1), (a.Count, b.Count, c.Count));
+    }
+
+    [Fact]
+    public void Tab_goes_from_the_top_to_the_bottom_also_when_a_part_fills_the_height()
+    {
+        Counter below = new("below");
+        Pager text = ((UiComponent)Long).Scroll();
+        var list = new Select<string>("List").Items(["one", "two"]);
+        Test(() => new Stack(list, text, below), keys => keys
+            .Down().See("❯ two").Tab().Down().See("row 2 ").Look(w => Assert.DoesNotContain("row 1 ", w.Text))
+            .Tab().See(">below").Type("q"));
+    }
+
+    [Fact]
+    public void The_program_can_move_the_focus()
+    {
+        Counter a = new("a"), b = new("b");
+        UI.Test(() =>
+        {
+            UI.FullScreen(screen => screen.Run(() => new Stack(a, b), keys => keys.On("g", "go", () => screen.Focus(b)).On("h", "home", () => a.HasFocus = true)));
+        }, keys => keys.See(">a").Type("g").See(">b").See(" a").Type("h").See(">a").See(" b").Type("q"));
+    }
+
+    [Fact]
+    public void The_place_of_a_part_that_is_gone_goes_to_the_next_one()
+    {
+        Counter a = new("a"), b = new("b"), c = new("c");
+        bool shows = true;
+        Test(() => shows ? new Stack(a, b, c) : new Stack(a, c), keys => keys.Tab().See(">b").Type("x").See(">c").See(" a").Type("q"),
+            names => names.On("x", "hide", () => shows = false));
+        Assert.False(b.HasFocus);
+    }
+
+    [Fact]
+    public void One_part_alone_leaves_Tab_to_the_program()
+    {
+        int tabs = 0;
+        Test(() => new Counter("a"), keys => keys.Tab(2).Look(w => Assert.DoesNotContain("next part", w.Text)).Type("q"), names => names.On("Tab", "turn", () => tabs++));
+        Assert.Equal(2, tabs);
+    }
+
+    [Fact]
+    public void Everybody_sees_which_pane_has_the_keys()
+    {
+        Counter a = new("a"), b = new("b");
+        UiStyle accent = UI.Theme.AccentStyle.WithBold(false), line = UI.Theme.BorderStyle;
+        Assert.NotEqual(accent, line);
+        Test(() => new Pane(new Pane(a), new Pane(b)), keys => keys
+            .Look(w => Assert.Equal((line, accent, line), Colors(w)))
+            .Tab().Look(w => Assert.Equal((line, line, accent), Colors(w)))
+            .Type("q"), height: 14);
+
+        static (UiStyle Outer, UiStyle First, UiStyle Second) Colors(Recording w) => (Color(w, 0, 0), Color(w, 2, 1), Color(w, 2, 4));
+
+        static UiStyle Color(Recording w, int column, int row)
+        {
+            var buffer = ScreenBuffer.Create(w.Width, w.Height);
+            w.RenderComponent(buffer, 0, 0, w.Width, w.Height);
+            Cell cell = buffer.ReadCell(column, row);
+            Assert.Equal("╭", cell.Text);
+            return cell.Style;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_split_marks_the_area_with_the_keys(bool boxes)
+    {
+        Counter a = new("a"), b = new("b");
+        var split = Split.Columns("left", "right").Show("left", a).Show("right", b).Style(boxes ? SplitStyles.Boxes : SplitStyles.Lines);
+        split["left"].Title("Left");
+        split["right"].Title("Right");
+        string first = string.Empty;
+        Test(() => split, keys => keys.Look(w => first = w.ToAnsi()).Tab().Look(w =>
+        {
+            Assert.NotEqual(first, w.ToAnsi());
+            Assert.Equal(1, w.Text.Split('\n').Count(row => row.Contains("Left") && row.Contains("Right")));
+        }).Type("q"));
+    }
+
+    // ------------------------------------------------------------------ questions as parts
+
+    [Fact]
+    public void A_list_answers_again_and_again()
+    {
+        var chosen = new List<string>();
+        var list = new Select<string>("Pages").Items(["one", "two", "three"]).OnAnswer(chosen.Add);
+        Test(() => list, keys => keys.Enter().Down().Enter().See("❯ two").See("Pages").Type("thr").See("three").Look(w => Assert.DoesNotContain("one", w.Text))
+            .Enter().Escape().See("one").Escape());
+        Assert.Equal(["one", "two", "three"], chosen);
+    }
+
+    [Fact]
+    public void A_list_scrolls_in_its_area()
+    {
+        var list = new Select<int>("Numbers").Items(Enumerable.Range(1, 100));
+        Test(() => new Split("top", "list").Area("top", a => a.Size(1).Show("title")).Show("list", list), keys => keys
+            .Down(40).See("❯ 41").See("title").Look(w => Assert.Equal(10, w.Height)).Press(ConsoleKey.End).See("❯ 100").Press(ConsoleKey.Escape), height: 10);
+    }
+
+    [Fact]
+    public void Letters_go_into_a_text_and_not_to_the_program()
+    {
+        int reloads = 0, saves = 0;
+        var name = new TextBox("Name");
+        Test(() => new Stack(new Counter("a"), name), keys => keys
+            .Type("r").Tab().Type("rq?").See("Name  rq?").Look(w => Assert.Contains("F1 all keys", Last(w)))
+            .Press(ConsoleKey.S, with: ConsoleModifiers.Control).See("Name  rq?")
+            .Press(ConsoleKey.F1).See("Keys").Escape().Tab().Type("q"),
+            names => names.On("r", "reload", () => reloads++).On("Ctrl+S", "save", () => saves++), width: 90);
+        Assert.Equal((1, 1), (reloads, saves));
+    }
+
+    [Fact]
+    public void A_wrong_answer_gets_its_message_and_stays()
+    {
+        var answers = new List<int>();
+        var number = new NumberBox<int>("Port").Range(1, 100).OnAnswer(answers.Add);
+        Test(() => number, keys => keys.Type("500").Enter().Look(w => Assert.True(w.Text.Split('\n').Length > 1)).Backspace().Enter().Escape());
+        Assert.Equal([50], answers);
+    }
+
+    [Fact]
+    public void Tab_goes_through_a_form_and_then_on()
+    {
+        var form = new Form("Person").Text("name", "Name").Text("town", "Town");
+        var after = new Counter("after");
+        Test(() => new Stack(form, after), keys => keys.Type("Ann").Tab().Type("Durham").Tab().See("▸      ▐ Submit ▌").Tab().See(">after").Tab().Type("!").Look(w =>
+        {
+            Assert.Contains("Ann!", w.Text);
+            Assert.Contains("Durham", w.Text);
+        }).Escape(), height: 16);
+    }
+
+    [Fact]
+    public void A_table_is_a_part_too()
+    {
+        var chosen = new List<string>();
+        var grid = new DataGrid<(string Name, int Size)>([("alpha", 1), ("beta", 2), ("gamma", 3)]).Column("Name", x => x.Name).Column("Size", x => x.Size).OnAnswer(x => chosen.Add(x.Name));
+        var screen = new Split("grid", "count").Area("count", a => a.Size(1).Show(new Counter("a"))).Show("grid", grid);
+        Test(() => screen, keys => keys
+            .Down().Enter().Type("/gam").Look(w => Assert.DoesNotContain("alpha", w.Text)).Enter().Escape().See("alpha").Tab().Type("+").See(">a 1").Type("q"), width: 80, height: 14);
+        Assert.Equal(["beta", "gamma"], chosen); // Enter takes the first match
+    }
+
+    private sealed class Server
+    {
+        public string Name { get; set; } = "web";
+
+        public bool Fast { get; set; }
+    }
+
+    public static TheoryData<string> Kinds => [.. Questions.Keys];
+
+    private static readonly Dictionary<string, Func<Action, UiComponent>> Questions = new()
+    {
+        ["text"] = done => new TextBox("Name").Suggest("Ann").OnAnswer(_ => done()),
+        ["password"] = done => new PasswordBox("Word").OnAnswer(_ => done()),
+        ["class"] = done => new Form<Server>("Server").OnAnswer(_ => done()),
+        ["area"] = done => new TextArea("Note").OnAnswer(_ => done()),
+        ["number"] = done => new NumberBox("Port").OnAnswer(_ => done()),
+        ["yes or no"] = done => new Confirm("Go?").OnAnswer(_ => done()),
+        ["toggle"] = done => new Toggle("Fast").OnAnswer(_ => done()),
+        ["toggles"] = done => new Toggles("Parts").Add("a").Add("b").OnAnswer(_ => done()),
+        ["one"] = done => new Select<string>("One").Items(["a", "b"]).OnAnswer(_ => done()),
+        ["several"] = done => new MultiSelect<string>("Several").Items(["a", "b"]).OnAnswer(_ => done()),
+        ["search"] = done => new SearchBox<string>("Search").Items(["a", "b"]).OnAnswer(_ => done()),
+        ["order"] = done => new Arrange<string>("Order").Items(["a", "b"]).OnAnswer(_ => done()),
+        ["slider"] = done => new Slider("Volume").OnAnswer(_ => done()),
+        ["range"] = done => new RangeSlider("Range").OnAnswer(_ => done()),
+        ["stars"] = done => new Rating("Stars").OnAnswer(_ => done()),
+        ["day"] = done => new DatePicker("Day").Default(new DateOnly(2026, 5, 1)).OnAnswer(_ => done()),
+        ["days"] = done => new DateSpanPicker("Days").OnAnswer(_ => done()),
+        ["time"] = done => new TimePicker("Time").OnAnswer(_ => done()),
+        ["day and time"] = done => new DateTimePicker("When").OnAnswer(_ => done()),
+        ["color"] = done => new ColorPicker("Color").OnAnswer(_ => done()),
+        ["file"] = done => new FilePicker("File").OnAnswer(_ => done()),
+        ["rows"] = done => new MultiDataGrid<string>(["a", "b"], "Rows").Column("Name", x => x).OnAnswer(_ => done()),
+    };
+
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Every_question_works_in_a_window_and_stays_there(string kind)
+    {
+        int answers = 0;
+        UiComponent question = Questions[kind](() => answers++);
+        var other = new Counter("other");
+        foreach ((int width, int height) in new[] { (60, 20), (24, 8), (5, 3) })
+        {
+            answers = 0;
+            Test(() => new Stack(other, question), keys =>
+            {
+                keys.Tab().Look(_ => Assert.True(((IKeyTaker)question).HasFocus)).Down().Right().Space().Type("1").Enter().Enter();
+                foreach (ConsoleKey key in new[] { ConsoleKey.Home, ConsoleKey.End, ConsoleKey.PageDown, ConsoleKey.PageUp, ConsoleKey.LeftArrow, ConsoleKey.UpArrow, ConsoleKey.Backspace, ConsoleKey.Delete })
+                    keys.Press(key);
+                if (kind == "area") keys.Press(ConsoleKey.D, with: ConsoleModifiers.Control); // Enter is a new line there
+                keys.Enter().Tab().Look(_ => Assert.True(other.HasFocus)).Type("+").Press(ConsoleKey.F12);
+            }, names => names.On("F12", "leave", names.Close), width, height);
+            Assert.True(answers > 0 || kind == "file", $"{kind} did not answer");
+        }
+
+        Assert.Equal(3, other.Count);
+    }
+
+    [Fact]
+    public void A_new_password_is_asked_twice_in_a_window_too()
+    {
+        var words = new List<string>();
+        var other = new Counter("other");
+        PasswordBox word = new PasswordBox("New word").Twice().OnAnswer(words.Add);
+        Test(() => new Stack(word, other), keys => keys.Type("one").Enter().Type("two").Enter().Look(_ => Assert.Empty(words))
+            .Type("one").Enter().Type("one").Enter().Press(ConsoleKey.F12), names => names.On("F12", "leave", names.Close));
+        Assert.Equal(["one"], words);
+    }
+
+    [Fact]
+    public void Tab_takes_the_suggestion_first_and_then_goes_on()
+    {
+        var name = new TextBox("Name").Suggest("Ann", "Anton");
+        var other = new Counter("other");
+        Test(() => new Stack(name, other), keys => keys.Type("A").Tab().See("Ann").Look(_ => Assert.False(other.HasFocus)).Tab().Look(_ => Assert.True(other.HasFocus)).Press(ConsoleKey.F12),
+            names => names.On("F12", "leave", names.Close));
+    }
+
+    [Fact]
+    public void A_long_text_names_the_key_that_ends_it()
+    {
+        var note = new TextArea("Note").OnAnswer(_ => { });
+        Test(() => note, keys => keys.Look(w => Assert.Contains("Ctrl+D done", w.Text)).Look(w => Assert.DoesNotContain("Enter choose", w.Text)).Press(ConsoleKey.F12), names => names.On("F12", "leave", names.Close), 80, 12);
+    }
+
+    [Fact]
+    public void A_form_says_when_enter_sends_it()
+    {
+        Form form = new Form("Person").Text("name", "Name").OnAnswer(_ => { });
+        Test(() => form, keys => keys.See("Enter next").Type("Ann").Tab().See("Enter send").Press(ConsoleKey.F12), names => names.On("F12", "leave", names.Close), 90, 14);
+    }
+
+    [Fact]
+    public void Without_a_window_that_works_a_question_is_only_a_picture()
+    {
+        var list = new Select<string>("Pages").Items(["one", "two"]);
+        UI.Test(() =>
+        {
+            UI.FullScreen(screen =>
+            {
+                screen.Show(() => list);
+                Assert.Equal(ConsoleKey.DownArrow, screen.ReadKey().Key);
+            });
+        }, keys => keys.See("❯ one").Down());
+        Assert.False(list.IsFocused);
+    }
+
+    // ------------------------------------------------------------------ tabs and texts
+
+    [Fact]
+    public void Tabs_change_and_their_content_fills_the_window()
+    {
+        var tabs = new TabBar().Add("Log", ((UiComponent)Long).Scroll()).Add("Info", new Counter("info"));
+        Test(() => tabs, keys => keys.See("row 1 ").See("row 9").Tab().Down(3).See("row 12").Look(w => Assert.DoesNotContain("row 1 ", w.Text))
+            .Tab().Right().See("info 0").Tab().Type("+").See(">info 1").Type("q"));
+    }
+
+    [Fact]
+    public void Every_component_scrolls_and_its_content_can_change()
+    {
+        int rows = 30;
+        Pager text = new Live(() => new Stack(Enumerable.Range(1, rows).Select(i => $"line {i}"))).Scroll();
+        Test(() => new Pane(text).Title("Text"), keys => keys
+            .See("line 9").Look(w => Assert.DoesNotContain("line 10", w.Text)).Press(ConsoleKey.End).See("line 30").Type("m").See("line 25").Press(ConsoleKey.End).See("line 31")
+            .Type("/line 7").See("line 7").Escape().Type("q"), names => names.On("m", "more", () => rows++));
+    }
+
+    /// <summary>A part whose content changes.</summary>
+    private sealed class Live(Func<UiComponent> content) : UiPart
+    {
+        protected override UiComponent Build() => content();
+    }
+
+    // ------------------------------------------------------------------ the keys of the program
+
+    [Fact]
+    public void A_key_is_said_once_and_stands_everywhere()
+    {
+        int reloads = 0;
+        bool changed = false;
+        Test(() => $"page {reloads}", keys => keys
+            .Look(w => Assert.Matches("^ r F5 reload +[?] all keys   q close$", Last(w)))
+            .Type("r").See("page 1").Press(ConsoleKey.F5).See("page 2")
+            .Look(w => Assert.Contains("Ctrl+S save", Last(w)))
+            .Type("?").See("Ctrl+P").See("find a command").Escape().Look(w => Assert.DoesNotContain("find a command", w.Text))
+            .Press(ConsoleKey.P, with: ConsoleModifiers.Control).See("Reload").Type("rel").Enter().See("page 3")
+            .Type("q"),
+            names => names.On("r F5", "reload", () => (reloads, changed) = (reloads + 1, true)).On("Ctrl+S", "save", () => { }, when: () => changed));
+    }
+
+    [Fact]
+    public void The_program_can_use_the_keys_that_every_window_has()
+    {
+        int asked = 0;
+        Test(() => "page", keys => keys.Look(w => Assert.Matches("^ q ask +[?] all keys   Esc close$", Last(w))).Type("q").Escape(), names => names.On("q", "ask", () => asked++));
+        Assert.Equal(1, asked);
+        Test(() => "page", keys => keys.Type("x"), names => names.On("x", "leave", names.Close));
+    }
+
+    [Theory]
+    [InlineData(60, 12)]
+    [InlineData(30, 5)]
+    [InlineData(12, 3)]
+    [InlineData(6, 2)]
+    [InlineData(1, 1)]
+    public void It_fits_into_every_window(int width, int height)
+    {
+        Counter a = new("a"), b = new("b");
+        Test(() => new Stack(new Pane(a), new Pane(b), ((UiComponent)Long).Scroll()), keys => keys.Look(w =>
+        {
+            Assert.InRange(w.Text.Split('\n').Length, 1, height);
+            Assert.All(w.Text.Split('\n'), row => Assert.InRange(row.Length, 0, width));
+            if (width >= 30 && height >= 3) Assert.Contains("close", Last(w));
+        }).Tab().Type("?").Escape().Type("q"), names => names.On("r", "reload", () => { }).On("s", "save", () => { }), width, height);
+    }
+
+    [Fact]
+    public void Wrong_names_are_an_error()
+    {
+        Assert.Contains("The key \"Hyper+S\" is not known", Assert.Throws<ArgumentException>(() => UI.Record(() => { UI.FullScreen(() => "x", keys => keys.On("Hyper+S", "save", () => { })); })).Message);
+        Assert.Throws<ArgumentException>(() => UI.Record(() => { UI.FullScreen(() => "x", keys => keys.On(" ", "save", () => { })); }));
+    }
+
+    [Fact]
+    public void Every_look_of_the_line_shows_the_keys()
+    {
+        foreach (KeyHelpStyle style in KeyHelpStyles.All)
+            Test(() => "page", keys => keys.Look(w => Assert.Matches("reload.*close", Last(w))).Type("q"), names => names.On("r", "reload", () => { }).Style(style));
+        Test(() => "page", keys => keys.Look(w => Assert.Equal("page", w.Text)).Type("r").Type("q"), names => names.On("r", "reload", () => { }).ShowKeys(false));
+    }
+
+    [Fact]
+    public void Work_that_waits_shows_a_sign_and_its_errors_come_out()
+    {
+        var gate = new TaskCompletionSource();
+        int done = 0;
+        Test(() => $"done {done}", keys => keys.Type("r").Look(w => Assert.Matches("r [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] reload", Last(w))).Type("r").Look(_ => gate.SetResult()).Type("x").See("done 1").Type("q"),
+            names => names.On("r", "reload", async () =>
+            {
+                await gate.Task;
+                done++;
+            }).On("x", "nothing", () => SpinWait.SpinUntil(() => done == 1, 5000)));
+        Assert.Equal(1, done); // the second r did not start it again
+
+        bool failed = false;
+        Assert.Throws<FormatException>(() => Test(() => "page", keys => keys.Type("rx"), names => names.On("r", "reload", async () =>
+        {
+            await Task.Yield();
+            failed = true;
+            throw new FormatException();
+        }).On("x", "wait", () => SpinWait.SpinUntil(() => failed && !SpinWait.SpinUntil(() => false, 50), 5000))));
+    }
+
+    [Fact]
+    public void In_a_pipe_it_is_the_picture_alone()
+    {
+        Assert.Equal("page\n", UI.Capture(() => { UI.FullScreen(() => "page", keys => keys.On("r", "reload", () => { })); }));
+    }
+}

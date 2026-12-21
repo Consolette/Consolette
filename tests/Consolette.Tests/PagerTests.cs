@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Consolette.Rendering;
 using Xunit;
 
@@ -207,10 +206,7 @@ public sealed class PagerTests
     public void A_long_file_opens_and_moves_at_once()
     {
         string text = Log(100_000);
-        var watch = Stopwatch.StartNew();
-        UI.Test(() => UI.Pager(text), keys => keys.Press(ConsoleKey.Spacebar, 5).Type("G/error 9").Enter().Type("nnn").Type("q"));
-        // The limit is wide, because the computer of a test can be busy.
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"it took {watch.Elapsed}");
+        Speed.AssertFast(3000, () => UI.Test(() => UI.Pager(text), keys => keys.Press(ConsoleKey.Spacebar, 5).Type("G/error 9").Enter().Type("nnn").Type("q")));
     }
 
     [Fact]

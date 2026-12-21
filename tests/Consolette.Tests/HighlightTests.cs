@@ -77,10 +77,11 @@ public sealed class HighlightTests
         foreach (string part in (string[])["1", "a", "\"", "'", "/", "a/", "1.", "1:", "a@", "a=", "-", "ab-", "\\", "http://", "'a ", "\\\"", "a.-", "1:1::", "a/ ", "1.1.1-", "/-", "#/", ",1", "+/a%", "v1+"])
         {
             string text = string.Concat(Enumerable.Repeat(part, 200_000 / part.Length)) + "_";
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            found.Clear();
-            ValueScanner.Scan(text, found);
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"{part}: {watch.ElapsedMilliseconds} ms");
+            Speed.AssertFast(1000, () =>
+            {
+                found.Clear();
+                ValueScanner.Scan(text, found);
+            });
         }
     }
 

@@ -20,6 +20,7 @@ public static class Catalog
         new(Texts, "Banner", "Big letters for a name or an important word.", BannerExamples.All),
         new(Texts, "Quote", "Words of somebody else, with the author.", QuoteExamples.All),
         new(Texts, "KeyHelp", "One line that says which keys work.", KeyHelpExamples.All),
+        new(Texts, "StatusBar", "One line with short facts at both ends, for a window.", StatusBarExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
         new(Texts, "Chips", "Tags and filters beside each other, in as many rows as they need.", ChipsExamples.All),
         new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
