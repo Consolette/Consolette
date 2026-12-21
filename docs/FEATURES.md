@@ -65,7 +65,8 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Short facts at both ends of a line | `new StatusBar("main").Left("READY", Tone.Success).Right("12:45").Print()` | yes, in a narrow window the parts in the middle go first |
 | Calendar with marked days | `new Calendar(2026, 12).Mark(24, Tone.Success, "Holiday").Print()` | yes, also several months, week numbers, ranges, other languages |
 | Days from a list | `Calendar.From(servers, s => s.Since, s => s.Name).Style(CalendarStyles.Planner).Print()` | yes |
-| List with points or numbers | `UI.Markdown("- London\n- Leeds\n  - Old town")` | partly: only as Markdown, there is no component for a list |
+| List with points or numbers | `UI.List("London", "Leeds")` | yes, 10 looks: points, numbers, letters, checks and more |
+| Lists in lists, of your own types | `new BulletList().Add("London", l => l.Add("Old town")).Add("Leeds", done: true).Style(BulletListStyles.Checks).Print()` | yes, `BulletList.From(tasks, t => t.Name, done: t => t.IsDone)` too |
 
 ## Tables
 
@@ -189,7 +190,8 @@ public static class MyUi
 | Pictures in Markdown | `new Markdown("![Our logo](logo.png)").Pictures(".").Print()` | partly: PNG and BMP files in a folder, never from the web |
 | Table of contents | `new Markdown("# Shop\n## Start\n## End").Contents().Print()` | yes, as a tree |
 | Bytes | `new HexView(new byte[40]).Mark(4, 2, "size").Print()` | yes, with marks, and equal rows are one |
-| Errors | `UI.Error(error)` | yes, your own lines first and all inner errors |
+| Errors | `UI.Error(error)` | yes, your own lines first and all inner errors; lines that repeat are counted |
+| Every error that nobody catches | `UI.CatchErrors(e => e.Hide("Shop.Generated"))` | yes, exit code 1, and the terminal is given back |
 | Errors with the code around the line | `new ExceptionView(error).Code().Print()` | yes, when the source is there |
 | Paths that become shorter | `new TextPath("/Users/ann/projects/shop/src/Order.cs").Width(24).Print()` | yes |
 | Colored output of another program | `UI.Ansi("\e[31mred\e[0m").InPane("git").Print()` | yes |
@@ -243,10 +245,10 @@ public static class MyUi
 | Lines with time, level and values | `UI.Log.Info("Server started", ("port", 5000))` | yes |
 | Errors, categories, fixed values | `UI.Log.From("Orders").With("id", 7).Error("Not paid", error)` | yes |
 | Lowest level, other looks | `UI.Log.Copy().Level(LogKind.Warning).Style(LogStyles.Pills).Warn("Slow")` | yes |
-| Lines for programs | `UI.Log.Copy().Style(LogStyles.Fields).Info("Paid", ("id", 7))` | partly: `name=value`, no JSON |
+| Lines for programs | `UI.Log.Copy().Style(LogStyles.Json).Info("Paid", ("id", 7))` | yes, JSON, or `name=value` with `LogStyles.Fields` |
 | Inside another component | `new LogView(5).Add(LogKind.Info, "Started").InPane("Log").Print()` | yes |
-| Logging of .NET (`ILogger`) | – | no |
-| Into a file | – | no |
+| Logging of .NET (`ILogger`) | – | yes, with the project `src/Consolette.Logging`: `builder.Logging.AddConsolette()` |
+| Into a file | `UI.Log.Copy().AlsoTo("app.log").Info("Saved")` | yes, text or JSON lines; files are not split by day or size |
 
 ## Questions
 
@@ -342,6 +344,7 @@ public sealed class Member
 |---|---|---|
 | Save a component | `new Pane("12 deploys").Save("today.svg")` | yes: svg, html, md, txt, ansi. No png |
 | Save everything that is printed | `UI.Record(() => { UI.Heading("Report"); UI.Table(servers); }).Save("report.html")` | yes, also with `await` |
+| A film that plays by itself | `UI.Film(() => UI.Ok("Saved")).Save("saved.svg")` | yes: svg without a script, or cast; with typed keys. No gif |
 | Text or HTML for your own code | `string html = new Pane("Hello").ToHtml()` | yes, also `ToText`, `ToAnsi`, `ToSvg` |
 | Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | partly: time does not pass |
 | Test what moves | `new MemoryScreen(60, 10).Run(() => UI.Progress("Copy", 4, t => t.Advance(4)))` | yes |
@@ -378,7 +381,8 @@ public sealed class Member
 | A message of the system | `UI.Notify("1,204 files are safe", "Backup")` | yes, in terminals that can do it |
 | From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
-| Write into a stream or a writer of your own | – | no |
+| Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |
+| A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |
 | macOS and Linux | – | yes, tested in real terminals |
 | Windows | – | partly: the tests run there, but no one has looked at it in a real window |
 | One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, about 4 MB for a small program |

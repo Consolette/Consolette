@@ -4,9 +4,9 @@ namespace Consolette.Rendering;
 
 /// <summary>
 /// A terminal in memory. It understands what this library and most programs write, and keeps the rows that scrolled out
-/// of the window. <see cref="UI.Record"/> and <see cref="UI.Test"/> use it.
+/// of the window. <see cref="UI.Record"/> and <see cref="UI.Test"/> use it. With a camera it is for <see cref="UI.Film"/>, and time passes.
 /// </summary>
-internal sealed class MemoryOutput(int width, int height, bool interactive) : UiOutput
+internal sealed class MemoryOutput(int width, int height, bool interactive, FilmCamera? camera = null) : UiOutput
 {
     private readonly Lock _gate = new();
     private readonly LiveStage _stage = new(drawsByItself: false);
@@ -23,7 +23,22 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 
     public override ColorMode Colors => ColorMode.TrueColor;
 
-    public override TimeProvider Clock => _clock;
+    public override TimeProvider Clock => camera?.Clock ?? _clock;
+
+    /// <summary>True for a test, where no time passes.</summary>
+    public bool IsTest => camera is null;
+
+    /// <summary>A test does not wait for a time. In a film it passes.</summary>
+    public void Pass(TimeSpan time) => camera?.Pass(this, time);
+
+    /// <summary>A picture for the film.</summary>
+    public void Look()
+    {
+        lock (_gate) camera?.Take(() => Picture(_top));
+    }
+
+    /// <summary>The program gets this key next.</summary>
+    public void BeforeKey(ConsoleKeyInfo key) => camera?.BeforeKey(this, key);
 
     public override (int Width, int Height) Size => (_width, _height);
 
@@ -69,10 +84,12 @@ internal sealed class MemoryOutput(int width, int height, bool interactive) : Ui
 
     internal override void WriteRaw(ReadOnlySpan<byte> bytes)
     {
+        var text = new char[_utf8.GetCharCount(bytes, flush: false)];
         lock (_gate)
         {
-            var text = new char[_utf8.GetCharCount(bytes, flush: false)];
-            Read(new string(text, 0, _utf8.GetChars(bytes, text, flush: false)));
+            var codes = new string(text, 0, _utf8.GetChars(bytes, text, flush: false));
+            camera?.Write(codes, () => Picture(_top));
+            Read(codes);
         }
     }
 

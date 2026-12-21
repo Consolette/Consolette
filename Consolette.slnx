@@ -6,6 +6,7 @@
   <Folder Name="/src/">
     <Project Path="src/Consolette/Consolette.csproj" />
     <Project Path="src/Consolette.Cli/Consolette.Cli.csproj" />
+    <Project Path="src/Consolette.Logging/Consolette.Logging.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Consolette.Cli.Tests/Consolette.Cli.Tests.csproj" />

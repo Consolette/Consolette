@@ -94,7 +94,7 @@ public sealed partial class UiScreen : IDisposable
         if (!_interactive) return;
 
         _outer = (output as Output)?.Screen;
-        bool memory = output is MemoryOutput or MemoryScreen; // it has nothing to do with the terminal of the program
+        bool memory = output is MemoryOutput or MemoryScreen or RemoteTerminal; // it has nothing to do with the terminal of the program
         IsInside = _outer is not null || (!memory && TerminalSession.IsActive);
         if (IsInside)
         {
@@ -184,7 +184,7 @@ public sealed partial class UiScreen : IDisposable
     private IInputReader ReaderFor(TimeSpan? timeout)
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
-        _reader ??= UI.TestKeys ?? (IInputReader)Keyboard();
+        _reader ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(_output)?.Keys ?? Keyboard();
         if (_plain && timeout is null && _draw is not null) Draw(); // nothing changes any more until a key comes
         return _reader;
     }
@@ -194,6 +194,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
         _pressed = _reader!.TryReadKey(out ConsoleKeyInfo key, Stopped);
+        if (_pressed && _reader is StreamKeys && key is { Key: ConsoleKey.C, Modifiers: ConsoleModifiers.Control }) End(); // no system between them and us
         if (_pressed) return key;
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
@@ -208,7 +209,8 @@ public sealed partial class UiScreen : IDisposable
     public void Wait(TimeSpan time)
     {
         if (!_interactive) End();
-        if (_output is not MemoryOutput) WaitFor(null, time);
+        if (_output is MemoryOutput memory) memory.Pass(time);
+        else WaitFor(null, time);
     }
 
     private bool WaitFor(IKeySource? keys, TimeSpan? timeout)

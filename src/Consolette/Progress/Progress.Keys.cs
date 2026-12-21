@@ -21,7 +21,7 @@ public sealed partial class Progress
         lock (_lock)
         {
             _actions = [.. _actions.Where(known => known.Key != key), new KeyAction(key, text ?? string.Empty, action)];
-            if (_part is not null && !_ended && _stage!.DrawsByItself) _watch ??= new KeyWatch(_stage);
+            if (_part is not null && !_ended && _stage!.HasKeys) _watch ??= new KeyWatch(_stage);
         }
 
         return this;

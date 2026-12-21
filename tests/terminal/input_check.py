@@ -102,6 +102,11 @@ class Row(int at) : UiDrawing
 '''
 
 
+def slowness(start):
+    """How many times slower the computer is now than a quiet one. The start of a program shows it: a busy computer answers a key late, too."""
+    return min(10.0, max(1.0, start / 0.4))
+
+
 class Tool:
     """A program with this terminal as its controlling one. Streams that are not the terminal are pipes."""
 
@@ -125,7 +130,9 @@ class Tool:
             self.process.stdin.write(stdin.encode())
             self.process.stdin.close()
             self.process.stdin = None
-        self.screen, self.raw, self.need = Screen(), b"", need
+        self.screen, self.raw, self.need, began = Screen(), b"", need, time.time()
+        self.wait(need=need, quiet=0, limit=20)
+        self.slow = slowness(time.time() - began)
         self.wait(need=need, limit=10)
 
     def wait(self, need=None, quiet=0.25, limit=1.5):
@@ -134,7 +141,7 @@ class Tool:
     def keys(self, *keys):
         for key in keys:
             self.send(key if isinstance(key, bytes) else key.encode())
-            self.wait(quiet=0.15, limit=0.8)
+            self.wait(quiet=0.15 * self.slow, limit=0.8 * self.slow)
 
     def send(self, data):
         """Writes and reads at the same time, like a terminal. Else a long paste and a long answer wait for each other."""

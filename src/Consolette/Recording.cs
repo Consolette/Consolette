@@ -15,6 +15,8 @@ public sealed class Recording : UiComponent
 
     internal Recording(ScreenBuffer picture) => _picture = picture;
 
+    internal ScreenBuffer Picture => _picture;
+
     /// <summary>The columns of the recorded window.</summary>
     public int Width => _picture.Width;
 
@@ -62,7 +64,7 @@ public sealed class Recording : UiComponent
 }
 
 /// <summary>
-/// The keys that a test presses: <c>keys => keys.Type("Ann").Enter().Down(2).Enter()</c>. The program gets the next one each time
+/// The keys that a test or a film presses: <c>keys => keys.Type("Ann").Enter().Down(2).Enter()</c>. The program gets the next one each time
 /// it waits for a key.
 /// </summary>
 public sealed class UiKeys : IInputReader
@@ -143,6 +145,9 @@ public sealed class UiKeys : IInputReader
     /// <summary>Presses the arrow to the right.</summary>
     public UiKeys Right(int times = 1) => Press(ConsoleKey.RightArrow, times);
 
+    /// <summary>Waits before the next key, so that the viewer of a <see cref="Film"/> can read. A test does not wait.</summary>
+    public UiKeys Wait(double seconds) => Look(_ => _screen.Pass(TimeSpan.FromSeconds(Math.Max(0, seconds))));
+
     /// <summary>Looks at the window at this moment, for a check between two keys.</summary>
     public UiKeys Look(Action<Recording> look)
     {
@@ -157,13 +162,16 @@ public sealed class UiKeys : IInputReader
         if (!window.Contains(text)) throw new InvalidOperationException($"\"{text}\" is not on the screen.{Shown(window)}");
     });
 
+    private string Name => _screen.IsTest ? "the test" : "the film";
+
     /// <summary>The next key for the program.</summary>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         LookNow();
-        if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but the test has no more keys.{Shown(_screen.Window())}"));
+        if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but {Name} has no more keys.{Shown(_screen.Window())}"));
         key = _steps.Dequeue().Key;
+        _screen.BeforeKey(key);
         return true;
     }
 
@@ -212,7 +220,7 @@ public sealed class UiKeys : IInputReader
     {
         LookNow();
         if (_steps.Count > 0)
-            throw new InvalidOperationException($"The program ended, but the test has {_steps.Count} more {(_steps.Count == 1 ? "key" : "keys")} for it.{Shown(_screen.All())}");
+            throw new InvalidOperationException($"The program ended, but {Name} has {_steps.Count} more {(_steps.Count == 1 ? "key" : "keys")} for it.{Shown(_screen.All())}");
     }
 
     private static string Shown(Recording window) => $" The screen shows:\n\n{(window.Height == 0 ? "(nothing)" : window.Text)}\n";

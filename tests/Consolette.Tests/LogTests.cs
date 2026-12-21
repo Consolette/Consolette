@@ -82,6 +82,29 @@ public sealed class LogTests
             """, screen);
     }
 
+    private sealed class Traced(string message, string trace) : Exception(message)
+    {
+        public override string StackTrace => trace;
+    }
+
+    [Fact]
+    public void An_error_shows_the_places_of_the_program()
+    {
+        var error = new Traced("no answer", "   at System.Net.Socket.Send()\n   at Program.<>c.<<Main>$>b__0_0(Int32 port) in /src/shop/Program.cs:line 8\n   at Program.<Main>$(String[] args) in /src/shop/Program.cs:line 3");
+        Film.Shows("""
+            i Started
+            ✗ Not sent
+              Traced: no answer
+              at Program.Main lambda(int port) in Program.cs:8
+              at Program.Main(string[] args) in Program.cs:3
+              … 1 more
+            """, Play((log, _) =>
+        {
+            log.Style(LogStyles.Signs).Info("Started");
+            log.Error("Not sent", error);
+        }));
+    }
+
     [Fact]
     public void A_file_gets_one_row_for_a_line_however_long_it_is()
     {

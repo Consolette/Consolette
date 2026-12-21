@@ -87,6 +87,16 @@ public static partial class Playbook
             .Number("Rows", 1, 4, (c, rows) => c.MaxRows(rows))
             .Number("Width", 10, 100, (c, columns) => c.Width(columns), step: 5),
 
+        Play.Of("BulletList", k => new BulletList().Add("Fruit", fruit => fruit.Add("Apple").Add("Pear", done: true)).Add(k.Text("Item")).Add("Tea", done: k.On("Tea is here")).Add("Bread"))
+            .Choice("Style", Looks<BulletListStyle>(typeof(BulletListStyles)), (l, style) => l.Style(style))
+            .Text("Item", "Coffee")
+            .Toggle("Tea is here")
+            .Text("Marks", "", (l, marks) => l.Marks(marks))
+            .Number("First number", 1, 20, (l, number) => l.Start(number))
+            .Number("Gap", 0, 3, (l, rows) => l.Gap(rows))
+            .Text("Title", "", (l, title) => l.Title(title))
+            .Number("Width", 10, 100, (l, columns) => l.Width(columns), step: 5),
+
         Play.Of("Emoji", k => UI.Markup(k.Text("Text")))
             .Text("Text", ":rocket: Version 2.4.1 is online :tada:")
             .Toggle("Values in color", t => t.Highlight()),

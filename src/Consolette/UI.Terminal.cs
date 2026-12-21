@@ -80,6 +80,6 @@ public static partial class UI
 
     /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>
     private static UiOutput? Person() =>
-        Output.IsInteractive ? Output : Output is MemoryOutput or UiRecorder ? null
+        Output.IsInteractive ? Output : Output is MemoryOutput or UiRecorder or WriterOutput ? null
         : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : null;
 }

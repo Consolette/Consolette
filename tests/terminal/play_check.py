@@ -129,15 +129,14 @@ def copy():
 
 def moves():
     t = App("progress")
-    first = t.text()
-    end = time.time() + 5
-    while t.text() == first and time.time() < end:
-        t.wait(quiet=0.05, limit=0.2)
-    if t.text() == first:
-        t.problem.append("the picture does not move by itself")
-    t.see("✓ video.mp4", "✓ sound.wav", seconds=10)
-    t.keys(ENTER)
-    t.see("video.mp4", without=("✓ video.mp4",), seconds=2)
+    t.see("✓ video.mp4", "✓ sound.wav", seconds=20)  # without a key it goes on to its end
+    before = t.text()
+    t.wait(quiet=0.5, limit=1)
+    if t.text() != before:
+        t.problem.append("it does not stand still at its end")
+    t.send(ENTER)  # not "keys": they wait until nothing moves any more
+    t.see("video.mp4", without=("✓ video.mp4", "✓ sound.wav"))
+    t.see("✓ video.mp4", "✓ sound.wav", seconds=20)
     return t.leave("q")
 
 

@@ -49,7 +49,10 @@ class Run:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=sc.ENV, start_new_session=True)
         os.close(slave)
-        self.screen = Screen()
+        self.screen, self.slow, began = Screen(), 1.0, time.time()
+        if need is not None:
+            pump(self.master, self.screen, quiet=0, limit=20, need=need)
+            self.slow = min(10.0, max(1.0, (time.time() - began) / 0.4))  # a busy computer answers a key late, too
         self.wait(limit=limit, need=need)
 
     @staticmethod
@@ -70,7 +73,7 @@ class Run:
     def keys(self, text):
         for part in re.findall(r"<\w+>|[^<]+", text):
             os.write(self.master, KEYS.get(part, part.encode()))
-            self.wait(quiet=0.2, limit=0.8)
+            self.wait(quiet=0.2 * self.slow, limit=0.8 * self.slow)
 
     def resize(self, rows, cols):
         s, old_cols = self.screen, sc.COLS
@@ -92,7 +95,7 @@ class Run:
             os.killpg(self.process.pid, signal.SIGWINCH)
         except (ProcessLookupError, PermissionError):
             pass
-        self.wait(limit=1.2)
+        self.wait(quiet=0.3 * self.slow, limit=1.2 * self.slow)
 
     def lines(self):
         return ["".join(r).rstrip() for r in self.screen.g]

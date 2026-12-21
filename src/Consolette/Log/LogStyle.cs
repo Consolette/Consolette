@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using System.Text;
 
 namespace Consolette;
 
@@ -33,6 +34,9 @@ public enum LogShape
 
     /// <summary>Everything as name=value, for programs that read the log.</summary>
     Fields,
+
+    /// <summary>Every line is JSON. Numbers stay numbers, and an error has its type, its message and its places.</summary>
+    Json,
 }
 
 /// <summary>The look of a <see cref="UiLog"/>. Take a preset from <see cref="LogStyles"/> or change one with <c>with</c>.</summary>
@@ -78,6 +82,12 @@ public sealed record LogStyle
         int kind = Math.Clamp((int)entry.Kind, 0, Words.Length - 1);
         UiStyle color = ToneOf(entry.Kind).Style(theme).WithBold(false);
         if (Shape == LogShape.Fields) return Fields(entry, kind, width, color, theme);
+        if (Shape == LogShape.Json)
+        {
+            Row line = JsonLine.Of(entry, Words[kind], Time, StackLines > 0, color, theme);
+            return width > 0 ? JsonLine.Wrapped(line, width) : [line];
+        }
+
 
         bool narrow = width is > 0 and < 40;
         string time = Time.Length == 0 || narrow ? string.Empty : entry.Time.ToString(Time, CultureInfo.InvariantCulture);
@@ -146,6 +156,20 @@ public sealed record LogStyle
         return rows;
     }
 
+    /// <summary>An entry as text for a file. What does not fit into one row is indented, so that every line at the left side is an entry.</summary>
+    internal string Text(LogEntry entry, int categoryWidth)
+    {
+        var text = new StringBuilder();
+        foreach (Row row in Rows(entry, 0, categoryWidth, ThemeManager.Current))
+        {
+            string line = RowKit.Clean(string.Concat(row.Select(part => part.Text))).TrimEnd().ReplaceLineEndings("\n    ");
+            if (text.Length > 0) text.Append("\n    ").Append(line.AsSpan().TrimStart());
+            else text.Append(line);
+        }
+
+        return text.ToString();
+    }
+
     /// <summary>Wraps a row. The following rows begin with <paramref name="below"/>. With a width of 0 only a line break begins one.</summary>
     private static List<Row> Hang(Row all, Row below, int width, string right, UiTheme theme)
     {
@@ -176,17 +200,26 @@ public sealed record LogStyle
                 .Put(one.GetType().Name, theme.ErrorStyle).Put(": ", theme.MutedStyle).Put(RowKit.Clean(one.Message), theme.TextStyle));
         }
 
-        string[] places = [.. (error.StackTrace ?? string.Empty).Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("at ", StringComparison.Ordinal))];
-        foreach (string place in places.Take(StackLines))
+        if (StackLines <= 0) return rows;
+        // The lines of the program say more than the ones of .NET. When there are none, the first ones help.
+        int shown = 0, all = 0;
+        List<StackGroup> trace = StackGroup.Read(error.StackTrace);
+        bool own = trace.Exists(group => group.Lines.Exists(line => line.IsOwn));
+        foreach (StackGroup group in trace)
         {
-            // Only the name of the file: the way to it is long and the same in every line.
-            int at = place.LastIndexOf(" in ", StringComparison.Ordinal);
-            string file = at < 0 ? string.Empty : place[(at + 4)..].Replace(":line ", ":");
-            rows.Add(RowKit.Of(at < 0 ? place : place[..at], theme.MutedStyle)
-                .Put(at < 0 ? string.Empty : " in ", theme.MutedStyle).Put(file[(file.LastIndexOfAny(['/', '\\']) + 1)..], theme.InfoStyle));
+            all += group.Lines.Count * (group.Again + 1);
+            foreach (StackLine line in group.Lines)
+            {
+                if (shown >= StackLines || (own && !line.IsOwn)) continue;
+                shown++;
+                // Only the name of the file: the way to it is long and the same in every line.
+                string file = line.File[(line.File.LastIndexOfAny(['/', '\\']) + 1)..];
+                rows.Add(RowKit.Of(line.Type.Length == 0 ? line.Raw : $"at {line.FullName}({line.ShortParameters()})", theme.MutedStyle));
+                if (file.Length > 0) rows[^1].Put(" in ", theme.MutedStyle).Put(line.Line > 0 ? $"{file}:{line.Line}" : file, theme.InfoStyle);
+            }
         }
 
-        if (StackLines > 0 && places.Length > StackLines) rows.Add(RowKit.Of($"… {places.Length - StackLines} more", theme.MutedStyle));
+        if (all > shown) rows.Add(RowKit.Of($"… {(all - shown).ToString("N0", UI.Culture)} more", theme.MutedStyle));
         return rows;
     }
 
@@ -213,6 +246,7 @@ public sealed record LogStyle
         if (entry.Category.Length > 0) Put("from", ValueText(entry.Category), theme.AccentStyle.WithBold(false));
         Put("text", ValueText(entry.Text.PlainText), entry.Kind == LogKind.Error ? theme.ErrorStyle : theme.TextStyle);
         foreach ((string name, object? value) in entry.Values) Put(name, ValueText(value), theme.InfoStyle);
+        foreach ((string name, object? value) in entry.Data) Put(name, ValueText(value), theme.InfoStyle);
         if (entry.Error is { } error) Put("error", ValueText($"{error.GetType().Name}: {error.Message}"), theme.ErrorStyle);
         return Hang(row, [], width, string.Empty, theme);
     }
@@ -242,9 +276,12 @@ public static class LogStyles
     /// <summary>Everything as name=value, for programs that read the log.</summary>
     public static LogStyle Fields { get; } = new() { Shape = LogShape.Fields, Time = "yyyy-MM-ddTHH:mm:ss", StackLines = 0 };
 
+    /// <summary>Every line is JSON, for programs that collect logs. A pipe gets each entry in one row, however long it is.</summary>
+    public static LogStyle Json { get; } = new() { Shape = LogShape.Json, Time = "yyyy-MM-ddTHH:mm:ss.fffK" };
+
     /// <summary>ASCII characters only.</summary>
     public static LogStyle Ascii { get; } = new() { Around = ("[", "]"), Ascii = true };
 
     /// <summary>Every preset, in a stable order for galleries and tests.</summary>
-    public static IReadOnlyList<LogStyle> All { get; } = [Columns, Signs, Pills, Side, Short, Details, Fields, Ascii];
+    public static IReadOnlyList<LogStyle> All { get; } = [Columns, Signs, Pills, Side, Short, Details, Fields, Json, Ascii];
 }

@@ -8,26 +8,30 @@ namespace Consolette;
 /// </summary>
 internal readonly record struct StackLine(string Raw, string Space, string Type, string Method, string Parameters, string File, int Line)
 {
-    /// <summary>True for a line of <see cref="UI.App"/>, between the program and its command.</summary>
-    public bool IsRunner { get; init; }
+    /// <summary>True for a line that nobody wrote: one of <see cref="UI.App"/> between the program and its command, or of the compiler around "await".</summary>
+    public bool IsRunner { get; private init; }
+
+    /// <summary>True for a line of this library.</summary>
+    public bool IsLibrary { get; private init; }
 
     /// <summary>True for a line of .NET itself.</summary>
     public bool IsFramework { get; private init; }
 
-    /// <summary>Reads all lines. What cannot be understood is kept as it is.</summary>
-    public static List<StackLine> Read(string? trace)
-    {
-        var lines = new List<StackLine>();
-        foreach (string line in CodeText.Lines(CodeText.Clean(trace)))
-        {
-            string text = line.Trim();
-            if (text.Length > 0 && !text.StartsWith("---", StringComparison.Ordinal)) lines.Add(Parse(text));
-        }
+    /// <summary>True for a line of the program.</summary>
+    public bool IsOwn => !IsFramework && !IsLibrary && !IsRunner;
 
-        return lines;
+    /// <summary>The namespace, the type and the method: "Shop.Cart.Pay". A constructor is "new Cart".</summary>
+    public string FullName
+    {
+        get
+        {
+            if (Type.Length == 0 || Method.StartsWith("new ", StringComparison.Ordinal)) return Method;
+            return Space.Length > 0 ? $"{Space}.{Type}.{Method}" : $"{Type}.{Method}";
+        }
     }
 
-    private static StackLine Parse(string raw)
+    /// <summary>Reads one line. What cannot be understood is kept as it is.</summary>
+    public static StackLine Parse(string raw)
     {
         // "at Shop.Checkout.Pay(Order order) in /src/Checkout.cs:line 42"
         string text = raw.StartsWith("at ", StringComparison.Ordinal) ? raw[3..] : raw;
@@ -38,8 +42,11 @@ internal readonly record struct StackLine(string Raw, string Space, string Type,
         (string space, string type, string method) = Names(text[..open]);
         return new StackLine(raw, space, type, method, text[(open + 1)..close], file, number)
         {
-            IsRunner = space == nameof(Consolette) && (type.StartsWith(nameof(CommandRunner), StringComparison.Ordinal) || type.StartsWith(nameof(UiCommand), StringComparison.Ordinal)),
-            IsFramework = Is(space, "System") || Is(space, "Microsoft") || Is(space, "Internal") || (space.Length == 0 && type.StartsWith("Interop", StringComparison.Ordinal)),
+            IsRunner = text[..open].EndsWith(".<Main>", StringComparison.Ordinal)
+                || (space == nameof(Consolette) && (type.StartsWith(nameof(CommandRunner), StringComparison.Ordinal) || type.StartsWith(nameof(UiCommand), StringComparison.Ordinal))),
+            IsLibrary = space is nameof(Consolette) or "Consolette.Rendering",
+            IsFramework = Is(space, "System") || Is(space, "Microsoft") || Is(space, "Internal") || (space.Length == 0 && type.StartsWith("Interop", StringComparison.Ordinal))
+                || (type.Length == 0 && method.StartsWith("lambda_method", StringComparison.Ordinal)), // made by .NET while the program runs
         };
 
         static bool Is(string space, string name) => space == name || (space.StartsWith(name, StringComparison.Ordinal) && space[name.Length] == '.');
@@ -96,7 +103,7 @@ internal readonly record struct StackLine(string Raw, string Space, string Type,
         string outer = string.Empty;
         while (parts.Count > 0 && parts[^1].StartsWith('<'))
         {
-            outer = Between(parts[^1]);
+            if (Source(parts[^1]) is { Length: > 0 } inside) outer = inside; // "<>c" has no name
             parts.RemoveAt(parts.Count - 1);
         }
 
@@ -109,15 +116,32 @@ internal readonly record struct StackLine(string Raw, string Space, string Type,
     {
         if (method is ".ctor" or ".cctor") return type.Length > 0 ? "new " + Generic(type) : method;
         if (method == "MoveNext" && outer.Length > 0) return outer;
-        if (!method.StartsWith('<')) return Generic(method);
-        string inside = Between(method);
-        int local = method.IndexOf("g__", StringComparison.Ordinal);
-        if (local < 0) return method.Contains("b__", StringComparison.Ordinal) ? inside + " lambda" : inside;
-        int end = method.IndexOf('|', local);
-        return end < 0 ? inside : method[(local + 3)..end]; // a function inside of a method has its own name
+        return Generic(Source(method));
     }
 
-    private static string Between(string name) => name.IndexOf('>') is > 0 and var end ? name[1..end] : string.Empty;
+    /// <summary>
+    /// The name in the source of a name of the compiler: "&lt;Pay&gt;b__0" is "Pay lambda", "&lt;Pay&gt;g__Check|0_1" is "Check" and
+    /// "&lt;Pay&gt;d__4" is "Pay". A program without a Main method has names in names: "&lt;&lt;Main&gt;$&gt;b__0_2".
+    /// </summary>
+    private static string Source(string name)
+    {
+        if (!name.StartsWith('<')) return name;
+        int depth = 0, end = 0;
+        while (end < name.Length)
+        {
+            if (name[end] == '<') depth++;
+            else if (name[end] == '>' && --depth == 0) break;
+            end++;
+        }
+
+        if (end >= name.Length) return name;
+        string around = Source(name[1..end]);
+        ReadOnlySpan<char> kind = name.AsSpan(end + 1);
+        if (kind.StartsWith("b__")) return around + " lambda";
+        if (!kind.StartsWith("g__")) return around;
+        int bar = kind.IndexOf('|');
+        return bar < 0 ? around : kind[3..bar].ToString(); // a function inside of a method has its own name
+    }
 
     /// <summary>"List`1" is "List", "Read[T]" is "Read&lt;T&gt;".</summary>
     private static string Generic(string name)

@@ -43,6 +43,26 @@ public static class LogExamples
             {
                 Quiet().Error("The settings were not read", new FileNotFoundException("Could not find the file '/no/such/file'."));
             }, still: 1, moves: false),
+        Movie.Example("Log", "Also into a file", "The file gets every line, also the ones that the screen does not show. With the ending .jsonl every line is JSON.",
+            """
+            UI.Log.AlsoTo("shop.log").AlsoTo("shop.jsonl", LogKind.Warning).Level(LogKind.Warning);
+            UI.Log.Info("Server started", ("port", 5000)); // only in shop.log
+            UI.Log.Warn("The bank answers slowly", ("seconds", 12.4));
+            UI.Rule("shop.log");
+            Console.Write(File.ReadAllText("shop.log"));
+            UI.Rule("shop.jsonl");
+            Console.Write(File.ReadAllText("shop.jsonl"));
+            """,
+            _ =>
+            {
+                Quiet().Warn("The bank answers slowly", ("seconds", 12.4));
+                UI.Rule("shop.log");
+                UiLog file = Quiet().Style(LogStyles.Columns with { Time = "yyyy-MM-dd HH:mm:ss.fff" });
+                file.Info("Server started", ("port", 5000));
+                file.Warn("The bank answers slowly", ("seconds", 12.4));
+                UI.Rule("shop.jsonl");
+                Quiet().Style(LogStyles.Json).Warn("The bank answers slowly", ("seconds", 12.4));
+            }, still: 1, moves: false),
         Movie.Example("Log", "Colors in a text", "In a text with values, tags give colors. The values are never read as tags.",
             """
             string name = "Ann";

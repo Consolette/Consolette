@@ -23,6 +23,7 @@ public static class Catalog
         new(Texts, "StatusBar", "One line with short facts at both ends, for a window.", StatusBarExamples.All),
         new(Texts, "Badge", "Short facts as small labels.", BadgeExamples.All),
         new(Texts, "Chips", "Tags and filters beside each other, in as many rows as they need.", ChipsExamples.All),
+        new(Texts, "BulletList", "Points, numbers, letters or check marks, also lists in lists.", BulletListExamples.All),
         new(Texts, "Emoji", "Small pictures by their names.", EmojiExamples.All),
         new(Texts, "Markdown", "Texts with headings, lists, tables and code, for example a README.", MarkdownExamples.All),
         new(Texts, "Toast", "Short messages in a corner that go by themselves.", ToastExamples.All),

@@ -34,8 +34,8 @@ internal abstract class LivePart
 /// bottom of the output. Other text goes above it. A thread of its own draws at most 20 pictures per second, so the
 /// work never waits for the terminal.
 /// </summary>
-#pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for the whole program.
-internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
+#pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for a terminal.
+internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITextCatcher
 #pragma warning restore CA1001
 {
     private const int FrameMs = 50;
@@ -90,7 +90,7 @@ internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
             (_tab, _hidden, _cursorHidden, _broken, _silent) = (default, _questions > 0, false, false, false);
             if (!drawsByItself) return;
 
-            QuietKeys.Begin();
+            if (isConsole) QuietKeys.Begin();
             var run = _run = new ManualResetEventSlim();
             new Thread(() => Loop(run)) { IsBackground = true, Name = "Consolette pictures" }.Start();
         }
@@ -103,7 +103,7 @@ internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
         _target = output;
         _painter = new FramePainter(output.Colors).Put(UiOutput.FreshLine(output.Width + output.Inset));
         lock (_queueGate) _active = true;
-        if (drawsByItself) _guard = new ConsoleGuard(this);
+        if (drawsByItself && isConsole) _guard = new ConsoleGuard(this);
         Send();
     }
 
@@ -328,8 +328,8 @@ internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
         }
     }
 
-    /// <summary>It draws with a thread of its own, so it stands in a real terminal with real keys.</summary>
-    public bool DrawsByItself => drawsByItself;
+    /// <summary>It stands in the real terminal of this program with real keys.</summary>
+    public bool HasKeys => drawsByItself && isConsole;
 
     /// <summary>True when the keys belong to the pictures and not to a question or to another program.</summary>
     public bool WantsKeys
@@ -468,7 +468,7 @@ internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
         lock (_gate)
         {
             if (_parts.Count == 0) return false;
-            _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput);
+            _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput { IsTest: true });
             _toasts.Add(toast);
             return true;
         }
@@ -552,7 +552,7 @@ internal sealed class LiveStage(bool drawsByItself) : ITextCatcher
         {
             _painter.Forget();
             _silent = false;
-            if (_parts.Count > 0 && drawsByItself) QuietKeys.Begin(); // it may have been in the background until now
+            if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
         }
     }
 }

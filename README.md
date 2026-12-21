@@ -55,6 +55,8 @@ Release 2.0
 Connected to db-prod in 23 ms
 ```
 
+A list needs one line too: `UI.List("Milk", "Bread")`. With `BulletList` it has numbers, checks or lists in it.
+
 ### A table with your own columns
 
 ![Three tables: rounded with stripes, one with a simple head, and one in groups with totals](docs/images/tables.svg)
@@ -190,6 +192,8 @@ config  +1 -1
 1 + port = 9090
 ```
 
+`UI.CatchErrors()` at the start of a program shows every error that nobody catches in this way, and gives the terminal back.
+
 `UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, `UI.Dump(value)` any object, and `UI.Hex(bytes)` bytes.
 
 ### Progress
@@ -281,6 +285,10 @@ new TaskList()
 UI.Log.Info("Server started", ("port", 5000));
 UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
 ```
+
+`UI.Log.AlsoTo("app.log")` writes every line into a file too, and into a file that ends with `.jsonl` as JSON. `UI.Log.Style(LogStyles.Json)` is for a program that collects the output.
+
+With the project `src/Consolette.Logging`, `builder.Logging.AddConsolette()` shows the lines of every `ILogger` in the same way, above everything that moves.
 
 ### Questions
 
@@ -617,6 +625,16 @@ UI.Record(() =>
 
 UI.Ok("Saved");
 ```
+
+A film shows how a program moves. It plays by itself in a README like this one, without a script:
+
+```csharp
+UI.Film(
+    () => UI.Ok($"Hello {UI.Ask("Your name?")}"),
+    keys => keys.Type("Ann").Enter()).Save("hello.svg");
+```
+
+`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions.
 
 ### Test your program
 

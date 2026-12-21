@@ -160,4 +160,14 @@ public static class SampleData
            at System.Net.Http.HttpClient.SendAsync(HttpRequestMessage request)
            at Shop.Payments.Bank.Send(Payment payment) in /home/ann/shop/src/Payments/Bank.cs:line 88
         """));
+
+    // A folder that is in itself, found by a method that calls itself.
+    public static readonly PaymentException deep = new("The folders go on without an end.", string.Join('\n',
+    [
+        .. Enumerable.Repeat("""
+               at Shop.Files.Scanner.Read(Folder folder) in /home/ann/shop/src/Files/Scanner.cs:line 27
+               at Shop.Files.Scanner.ReadAll(IEnumerable`1 folders) in /home/ann/shop/src/Files/Scanner.cs:line 35
+            """, 4218),
+        "   at Shop.Program.Main(String[] args) in /home/ann/shop/src/Program.cs:line 12",
+    ]));
 }

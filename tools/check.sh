@@ -43,6 +43,7 @@ run code     sh -c 'dotnet publish samples/Consolette.Web -c Release -o "$1/prog
 run resize   python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 run print    python3 tests/terminal/print_check.py &
 run fullscreen python3 tests/terminal/fullscreen_check.py &
+run crash    python3 tests/terminal/crash_check.py &
 run input    python3 tests/terminal/input_check.py &
 run typing   python3 tests/terminal/typing_check.py &
 run files    python3 tests/terminal/files_check.py &
@@ -59,7 +60,7 @@ run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen input typing files grid list live layer ask features plays play shells; do
+for name in format tests terminal screen code resize print fullscreen crash input typing files grid list live layer ask features plays play shells; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

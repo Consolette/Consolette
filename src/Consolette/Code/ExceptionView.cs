@@ -9,7 +9,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     private const int MostErrors = 30;
 
     private readonly Exception _error;
-    private readonly Dictionary<Exception, List<StackLine>> _traces = new(ReferenceEqualityComparer.Instance); // read once, not for every picture
+    private readonly List<string> _hidden = [];
+    private readonly Dictionary<Exception, List<StackGroup>> _traces = new(ReferenceEqualityComparer.Instance); // read once, not for every picture
     private readonly Dictionary<string, string?> _files = [];
     private ExceptionStyle _style { get => UI.Plain ? ExceptionStyles.Clean : field; set; } = ExceptionStyles.Clean;
     private bool _full;
@@ -18,7 +19,7 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     /// <summary>Shows an error with everything that caused it.</summary>
     public ExceptionView(Exception error) => _error = error ?? throw new ArgumentNullException(nameof(error));
 
-    /// <summary>Shows every line, whole paths and the names with their namespaces.</summary>
+    /// <summary>Shows every line, whole paths and the names with their namespaces. Lines that repeat are still shown only once.</summary>
     public ExceptionView Full(bool full = true)
     {
         _full = full;
@@ -32,6 +33,19 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     public ExceptionView Code(int linesAround = 2)
     {
         _around = Math.Max(0, linesAround);
+        return this;
+    }
+
+    /// <summary>
+    /// Folds the lines of these namespaces or types too, as it is with .NET itself: <c>.Hide("Dapper", "Shop.Generated")</c>.
+    /// </summary>
+    public ExceptionView Hide(params ReadOnlySpan<string> namespaces)
+    {
+        foreach (string name in namespaces)
+        {
+            if (name?.TrimEnd('.', '*') is { Length: > 0 } start) _hidden.Add(start);
+        }
+
         return this;
     }
 
@@ -67,16 +81,17 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
 
     // ------------------------------------------------------------------ parts
 
-    /// <summary>The lines of the stack trace. .NET builds its text anew every time, so it is kept.</summary>
-    private List<StackLine> Trace(Exception error)
+    /// <summary>The stack trace. .NET builds its text anew every time, so it is kept.</summary>
+    private List<StackGroup> Trace(Exception error)
     {
         lock (_traces)
         {
-            if (!_traces.TryGetValue(error, out List<StackLine>? lines)) _traces[error] = lines = StackLine.Read(error.StackTrace);
-            // How UI.App came to the command says nothing about the error.
-            return _full ? lines : [.. lines.Where(line => !line.IsRunner)];
+            if (!_traces.TryGetValue(error, out List<StackGroup>? groups)) _traces[error] = groups = StackGroup.Read(error.StackTrace);
+            return groups;
         }
     }
+
+    private StackPlaces Chooser(UiTheme theme) => new(CodeText.Dots(theme, _style.Ascii), _full, _hidden);
 
     /// <summary>The text of a source file, or null when it cannot be read.</summary>
     private string? Read(string file)
@@ -116,8 +131,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
         CodePaint paint = CodePaint.For(theme);
         UiStyle red = theme.ErrorStyle;
         var rows = new List<Row>();
-        List<StackLine> lines = Trace(error);
-        if (_style.Steps) rows.AddRange(Steps(lines, width, theme, paint));
+        List<StackGroup> trace = Trace(error);
+        if (_style.Steps) rows.AddRange(Steps(trace, width, theme, paint));
 
         // The message, with the type before, behind or below it.
         string type = TypeOf(error);
@@ -129,16 +144,16 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
 
         string indent = RowKit.Space(lead.Length);
         int room = Math.Max(1, width - indent.Length);
-        if (_around >= 0 && Source(lines, room, theme) is { } source)
+        if (_around >= 0 && Source(trace, room, theme) is { } source)
         {
             rows.Add([]);
             rows.AddRange(source.Select(row => RowKit.Of(indent, default).Put(row)));
         }
 
-        if (!_style.Steps && lines.Count > 0)
+        if (!_style.Steps && Places(trace, room, theme, paint) is { Count: > 0 } places)
         {
             rows.Add([]);
-            rows.AddRange(Places(lines, room, theme, paint).Select(row => RowKit.Of(indent, default).Put(row)));
+            rows.AddRange(places.Select(row => RowKit.Of(indent, default).Put(row)));
         }
 
         if (_full && error.Data.Count > 0)
@@ -170,23 +185,13 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     // ------------------------------------------------------------------ the lines of the stack trace
 
     /// <summary>The places in the code. Lines of .NET between your own ones become one row that counts them.</summary>
-    private List<Row> Places(List<StackLine> lines, int width, UiTheme theme, CodePaint paint)
+    private List<Row> Places(List<StackGroup> trace, int width, UiTheme theme, CodePaint paint)
     {
+        StackPlaces chooser = Chooser(theme);
         var shown = new List<(Row Method, Row Place)>();
-        int hidden = 0, kept = lines.Any(line => !line.IsFramework) ? 0 : 3; // without own lines the first ones help
-        foreach (StackLine line in lines)
-        {
-            if (line.IsFramework && !_full && kept-- <= 0)
-            {
-                hidden++;
-                continue;
-            }
-
-            Fold();
-            shown.Add((Method(line, theme, paint, width), Place(line, theme)));
-        }
-
-        Fold();
+        foreach ((StackLine line, string? note, _) in chooser.Choose(trace))
+            shown.Add(note is not null ? (RowKit.Of(note, theme.MutedStyle).Cut(width), []) : (Method(line, chooser.IsQuiet(line), theme, paint, width), Place(line, chooser.IsQuiet(line), theme)));
+        if (shown.Count == 0) return [];
 
         // Method on the left, file on the right. When this is too wide, the file moves below the method.
         int left = shown.Max(row => row.Place.Count == 0 ? 0 : row.Method.Columns()), right = shown.Max(row => row.Place.Columns());
@@ -204,18 +209,11 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
         }
 
         return rows;
-
-        void Fold()
-        {
-            if (hidden > 0) shown.Add((RowKit.Of($"{CodeText.Dots(theme, _style.Ascii)} {hidden} {(shown.Count > 0 ? "more" : "of .NET")}", theme.MutedStyle), []));
-            hidden = 0;
-        }
     }
 
-    private Row Method(StackLine line, UiTheme theme, CodePaint paint, int width)
+    private Row Method(StackLine line, bool quiet, UiTheme theme, CodePaint paint, int width)
     {
         if (line.Type.Length == 0 && line.Parameters.Length == 0 && line.File.Length == 0) return RowKit.Of(line.Method, theme.MutedStyle).Cut(width);
-        bool quiet = line.IsFramework;
         UiStyle type = quiet ? theme.MutedStyle : paint[CodePart.Type], method = quiet ? theme.MutedStyle : paint[CodePart.Function].Bold(), rest = theme.MutedStyle;
         var row = new Row();
         if (_full && line.Space.Length > 0) row.Put(line.Space + ".", rest);
@@ -230,10 +228,10 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     /// The file and the line. A click opens the file. Nobody looks here if the file exists: a stack trace can name a slow
     /// network drive, and drawing must never wait for one.
     /// </summary>
-    private Row Place(StackLine line, UiTheme theme)
+    private Row Place(StackLine line, bool quiet, UiTheme theme)
     {
         if (line.File.Length == 0) return [];
-        UiStyle style = line.IsFramework ? theme.MutedStyle : theme.InfoStyle;
+        UiStyle style = quiet ? theme.MutedStyle : theme.InfoStyle;
         if (Path.IsPathFullyQualified(line.File) && !line.File.StartsWith("/_/", StringComparison.Ordinal) && Uri.TryCreate(line.File, UriKind.Absolute, out Uri? address)) style = style.Link(address.AbsoluteUri);
         string file = _full ? line.File : ShortPath(line.File);
         return RowKit.Of(line.Line > 0 ? $"{file}:{line.Line}" : file, style);
@@ -250,50 +248,60 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     }
 
     /// <summary>The code around the first own line whose file can be read, or null.</summary>
-    private List<Row>? Source(List<StackLine> lines, int width, UiTheme theme)
+    private List<Row>? Source(List<StackGroup> trace, int width, UiTheme theme)
     {
-        foreach (StackLine line in lines)
+        StackPlaces chooser = Chooser(theme);
+        foreach (StackGroup group in trace)
         {
-            if (line.IsFramework || line.File.Length == 0 || line.Line < 1) continue;
-            if (Read(line.File) is not { } text) continue;
-            return new CodeBlock(text, Path.GetFileName(line.File)).Style(CodeStyles.Numbered with { Ascii = _style.Ascii })
-                .Only(line.Line - _around, line.Line + _around).Highlight(line.Line).RowsFor(width);
+            foreach (StackLine line in group.Lines)
+            {
+                if (line.File.Length == 0 || line.Line < 1 || chooser.IsQuiet(line)) continue;
+                if (Read(line.File) is not { } text) continue;
+                return new CodeBlock(text, Path.GetFileName(line.File)).Style(CodeStyles.Numbered with { Ascii = _style.Ascii })
+                    .Only(line.Line - _around, line.Line + _around).Highlight(line.Line).RowsFor(width);
+            }
         }
 
         return null;
     }
 
     /// <summary>The way of the program from the first call down to the error, one step below the other.</summary>
-    private List<Row> Steps(List<StackLine> lines, int width, UiTheme theme, CodePaint paint)
+    private List<Row> Steps(List<StackGroup> trace, int width, UiTheme theme, CodePaint paint)
     {
+        StackPlaces chooser = Chooser(theme);
         var rows = new List<Row>();
-        int hidden = 0;
-        foreach (StackLine line in Enumerable.Reverse(lines))
+        foreach ((StackLine line, string? note, _) in chooser.Choose(trace, fromStart: true))
         {
-            if (line.IsFramework && !_full)
+            if (note is not null)
             {
-                hidden++;
+                rows.Add(RowKit.Of("┊ ", theme.BorderStyle).Put(note, theme.MutedStyle).Cut(width));
+                rows.Add(RowKit.Of("│", theme.BorderStyle));
                 continue;
             }
 
-            Fold();
-            Row place = Place(line, theme), method = Method(line, theme, paint, Math.Max(1, width - 2));
+            Row place = Place(line, chooser.IsQuiet(line), theme), method = Method(line, chooser.IsQuiet(line), theme, paint, Math.Max(1, width - 2));
             bool beside = method.Columns() + place.Columns() + 4 <= width;
             rows.Add(RowKit.Of("○ ", theme.AccentStyle).Put(method).Put(beside && place.Count > 0 ? "  " : "", default).Put(beside ? place : []));
             if (!beside && place.Count > 0) rows.Add(RowKit.Of("│ ", theme.BorderStyle).Put(place));
             rows.Add(RowKit.Of("│", theme.BorderStyle));
         }
 
-        Fold();
         return rows;
+    }
 
-        void Fold()
+    /// <summary>The first own line that has a file.</summary>
+    private StackLine? Origin(Exception error, UiTheme theme)
+    {
+        StackPlaces chooser = Chooser(theme);
+        foreach (StackGroup group in Trace(error))
         {
-            if (hidden == 0) return;
-            rows.Add(RowKit.Of("┊ ", theme.BorderStyle).Put($"{CodeText.Dots(theme, _style.Ascii)} {hidden} of .NET", theme.MutedStyle));
-            rows.Add(RowKit.Of("│", theme.BorderStyle));
-            hidden = 0;
+            foreach (StackLine line in group.Lines)
+            {
+                if (line.File.Length > 0 && !chooser.IsQuiet(line)) return line;
+            }
         }
+
+        return null;
     }
 
     /// <summary>One row for every error: message, type and place.</summary>
@@ -310,8 +318,7 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
             if (left-- <= 0) return;
             string indent = level == 0 ? "✗ " : RowKit.Space(Math.Min(level * 2, width / 3)) + "╰ ";
             Row row = RowKit.Of(Message(one), level == 0 ? theme.ErrorStyle.Bold() : theme.ErrorStyle).Put("  ", default).Put(TypeOf(one), paint[CodePart.Type]);
-            StackLine place = Trace(one).FirstOrDefault(line => !line.IsFramework && line.File.Length > 0);
-            if (place.File is { Length: > 0 }) row.Put("  ", default).Put(Place(place, theme));
+            if (Origin(one, theme) is { } place) row.Put("  ", default).Put(Place(place, quiet: false, theme));
             List<Row> parts = TextLayout.Wrap(row, Math.Max(1, width - indent.Length));
             for (int i = 0; i < parts.Count; i++)
                 rows.Add(RowKit.Of(i == 0 ? indent : RowKit.Space(indent.Length), level == 0 ? theme.ErrorStyle.Bold() : theme.BorderStyle).Put(parts[i]));

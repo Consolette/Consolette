@@ -57,6 +57,9 @@ jobs:
       - name: Full screen checks (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/fullscreen_check.py
+      - name: Errors that nobody catches (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/crash_check.py
       - name: Question checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/input_check.py

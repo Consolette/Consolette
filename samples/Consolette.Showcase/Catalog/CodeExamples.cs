@@ -135,6 +135,15 @@ public static class ExceptionViewExamples
                 """),
         Example.Of("ExceptionView", "Everything", "Full shows the lines of .NET, namespaces and whole paths.",
             () => new ExceptionView(failure).Full().Style(ExceptionStyles.Pane).Width(64)),
+        Example.Of("ExceptionView", "A method that calls itself", "Lines that repeat are shown once, also when there are 100,000 of them.",
+            () => new ExceptionView(deep)),
+        Example.Of("ExceptionView", "Every crash of a program", "One line at the start: an error that nobody catches is shown like this, and the program ends with exit code 1.",
+            () => new ExceptionView(failure).Hide("Shop.Payments.Bank"),
+            code: """
+                UI.CatchErrors(error => error.Hide("Shop.Payments.Bank")); // the first line of your program
+
+                throw failure;
+                """),
         Example.Of("ExceptionView", "Several errors at once", "An error of many tasks shows every one of them.",
             () => new ExceptionView(new AggregateException(new TimeoutException("db-1 does not answer."), new IOException("The disk is full.")))),
         Example.Of("ExceptionView", "In a log", "One row for every error.",

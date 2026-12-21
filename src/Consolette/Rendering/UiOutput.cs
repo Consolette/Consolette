@@ -22,6 +22,39 @@ public abstract class UiOutput
     /// <summary>Collects the output instead of showing it.</summary>
     public static UiRecorder Record(int width = 80, ColorMode colors = ColorMode.None) => new(width, colors);
 
+    /// <summary>
+    /// Writes into a writer of your own, for example the text of a mail or a file: <c>UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))</c>.
+    /// It is like a pipe: nothing moves, and there are colors only when you ask for them.
+    /// </summary>
+    public static UiOutput To(TextWriter writer, int width = 80, ColorMode colors = ColorMode.None)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        return new WriterOutput(writer, width, colors);
+    }
+
+    /// <summary>Writes UTF-8 into a stream, for example a file. The stream stays open.</summary>
+    public static UiOutput To(Stream stream, int width = 80, ColorMode colors = ColorMode.None)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return new WriterOutput(stream, width, colors);
+    }
+
+    /// <summary>
+    /// A terminal at the other end of a connection, for example of ssh or a web page: <c>UI.WriteTo(UiOutput.Terminal(stream, stream), Program)</c>.
+    /// Everything works there, also questions, what moves and a full screen, and several connections at once do not mix. The connection itself
+    /// is your part: the bytes of the keys come as the terminal sends them.
+    /// </summary>
+    /// <param name="output">Gets the text and the codes.</param>
+    /// <param name="keys">Has the bytes of the keys. It can be the same stream.</param>
+    /// <param name="size">The size of the window at this moment. Without it the window has 80 columns and 24 rows.</param>
+    /// <param name="colors">The colors that the terminal can show.</param>
+    public static UiOutput Terminal(Stream output, Stream keys, Func<(int Width, int Height)>? size = null, ColorMode colors = ColorMode.TrueColor)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(keys);
+        return new RemoteTerminal(output, keys, size, colors);
+    }
+
     /// <summary>True for a terminal, where pictures can be drawn again at the same place.</summary>
     public abstract bool IsInteractive { get; }
 

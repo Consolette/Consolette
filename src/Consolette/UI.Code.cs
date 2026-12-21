@@ -22,7 +22,7 @@ public static partial class UI
     public static int Markdown(string text) => Print(new Markdown(text));
 
     /// <summary>Writes an error: the message, your own lines of code, and what caused it.</summary>
-    public static int Error(Exception error) => Print(new ExceptionView(error));
+    public static int Error(Exception error) => Print(ErrorView(error));
 
     /// <summary>
     /// Writes any value with everything in it, and gives it back: <c>var total = UI.Dump(order).Total;</c>.

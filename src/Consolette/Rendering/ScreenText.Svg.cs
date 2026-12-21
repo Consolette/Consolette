@@ -9,6 +9,7 @@ namespace Consolette.Rendering;
 public static partial class ScreenText
 {
     private const int CellWidth = 9, CellHeight = 18, FontSize = 15, Baseline = 13, Edge = 18, Bar = 34;
+    private const string Font = "font-family=\"Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace\"";
 
     /// <summary>
     /// A picture of a terminal window as SVG. With a title it has a title bar. Links to web pages stay links, and every text
@@ -18,20 +19,32 @@ public static partial class ScreenText
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(theme);
-        int rows = buffer.Height, top = title is null ? 0 : Bar;
+        int rows = buffer.Height;
         while (rows > 0 && End(buffer, rows - 1) == 0) rows--;
 
-        int width = buffer.Width * CellWidth + 2 * Edge, height = rows * CellHeight + 2 * Edge + top;
-        string page = Hex(PageColor(theme), theme), line = Hex(theme.Border, theme), text = Hex(theme.Text, theme);
         var shapes = new SvgShapes();
         var words = new StringBuilder();
         for (int row = 0; row < rows; row++) SvgRow(buffer, row, theme, shapes, words);
 
+        StringBuilder svg = SvgWindow(buffer.Width, rows, theme, title);
+        shapes.AppendTo(svg);
+        if (words.Length > 0) svg.Append($"<g {Words(theme)}>\n").Append(words).Append("</g>\n");
+        return svg.Append("</g>\n</svg>\n").ToString();
+    }
+
+    /// <summary>What all words of a picture have in common.</summary>
+    private static string Words(UiTheme theme) => $"{Font} font-size=\"{FontSize}\" fill=\"{Hex(theme.Text, theme)}\" xml:space=\"preserve\"";
+
+    /// <summary>The window around a picture, up to the group that everything in it goes into. <paramref name="look"/> are rules of CSS.</summary>
+    private static StringBuilder SvgWindow(int columns, int rows, UiTheme theme, string? title, string look = "")
+    {
+        int top = title is null ? 0 : Bar, width = columns * CellWidth + 2 * Edge, height = rows * CellHeight + 2 * Edge + top;
+        string page = Hex(PageColor(theme), theme), line = Hex(theme.Border, theme);
         var svg = new StringBuilder(4096);
         svg.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\" role=\"img\">\n");
         svg.Append($"<title>{Xml(string.IsNullOrEmpty(title) ? "Output of a console program" : title)}</title>\n");
+        if (look.Length > 0) svg.Append("<style>\n").Append(look).Append("</style>\n");
         svg.Append($"<rect x=\".5\" y=\".5\" width=\"{width - 1}\" height=\"{height - 1}\" rx=\"9\" fill=\"{page}\" stroke=\"{line}\" stroke-opacity=\".6\"/>\n");
-        const string Font = "font-family=\"Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace\"";
         if (title is not null)
         {
             svg.Append($"<path d=\"M1 {Bar - .5:0.#}H{width - 1}\" stroke=\"{line}\" stroke-opacity=\".6\"/>\n".Replace(',', '.'));
@@ -41,10 +54,7 @@ public static partial class ScreenText
             svg.Append($"\n<text x=\"{width / 2}\" y=\"{Bar / 2 + 5}\" text-anchor=\"middle\" {Font} font-size=\"13\" fill=\"{Hex(theme.Muted, theme)}\">{Xml(shown)}</text>\n");
         }
 
-        svg.Append($"<g transform=\"translate({Edge} {Edge + top})\">\n");
-        shapes.AppendTo(svg);
-        if (words.Length > 0) svg.Append($"<g {Font} font-size=\"{FontSize}\" fill=\"{text}\" xml:space=\"preserve\">\n").Append(words).Append("</g>\n");
-        return svg.Append("</g>\n</svg>\n").ToString();
+        return svg.Append($"<g transform=\"translate({Edge} {Edge + top})\">\n");
     }
 
     private static void SvgRow(ScreenBuffer buffer, int row, UiTheme theme, SvgShapes shapes, StringBuilder words)

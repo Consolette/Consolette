@@ -77,7 +77,7 @@ public sealed partial class UiScreen
 
         lock (_gate)
         {
-            _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput);
+            _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
             _toasts.Add(toast);
             _clock ??= _output.Clock.CreateTimer(_ => Tick(), null, ToastPile.Beat, ToastPile.Beat);
         }

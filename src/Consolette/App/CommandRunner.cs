@@ -48,7 +48,7 @@ internal sealed class CommandRunner(CommandDefinition root)
         }
         catch (Exception e)
         {
-            UI.WriteTo(errors, () => UI.Error(e));
+            UI.WriteTo(errors, () => UI.Print(UI.ErrorView(e)));
             code = 1;
         }
 

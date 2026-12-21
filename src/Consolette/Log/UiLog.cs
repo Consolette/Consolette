@@ -21,7 +21,11 @@ public enum LogKind
 
 /// <summary>One line of a log.</summary>
 internal sealed record LogEntry(
-    DateTimeOffset Time, LogKind Kind, string Category, StyledLine Text, (string Name, object? Value)[] Values, Exception? Error);
+    DateTimeOffset Time, LogKind Kind, string Category, StyledLine Text, (string Name, object? Value)[] Values, Exception? Error)
+{
+    /// <summary>More values, that only a line for programs has.</summary>
+    public (string Name, object? Value)[] Data { get; init; } = [];
+}
 
 /// <summary>
 /// A small log for the console: <c>UI.Log.Warn("Disk is almost full", ("free", "2 GB"))</c>. A plain text is written
@@ -39,18 +43,19 @@ public sealed class UiLog
 
         public volatile LogKind Least = LogKind.Debug;
         public volatile LogView? View;
+        public volatile LogFile[] Files = [];
         public volatile HighlightRules? Highlight;
         public volatile int Widest = 8; // the longest category so far, so that the texts stand below each other
     }
 
     private readonly Settings _settings;
     private readonly string _category = string.Empty;
-    private readonly (string Name, object? Value)[] _values = [];
+    private readonly (string Name, object? Value)[] _values = [], _data = [];
 
     internal UiLog(LogView? view = null) => _settings = new Settings { View = view };
 
-    private UiLog(Settings settings, string category, (string Name, object? Value)[] values) =>
-        (_settings, _category, _values) = (settings, category, values);
+    private UiLog(Settings settings, string category, (string Name, object? Value)[] values, (string Name, object? Value)[] data) =>
+        (_settings, _category, _values, _data) = (settings, category, values, data);
 
     // ------------------------------------------------------------------ settings
 
@@ -82,17 +87,50 @@ public sealed class UiLog
         return this;
     }
 
+    /// <summary>
+    /// Writes every line at the end of a file too: <c>UI.Log.AlsoTo("app.log")</c>. The file gets all kinds of lines, also the ones that
+    /// <see cref="Level"/> hides on the screen, or the ones from <paramref name="least"/> on. A file that ends with .json or .jsonl gets a
+    /// line of JSON for every entry, every other one gets text. A folder that is missing is made.
+    /// </summary>
+    public UiLog AlsoTo(string file, LogKind least = LogKind.Debug, LogStyle? style = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(file);
+        var added = new LogFile(file, least, style);
+        lock (_settings)
+        {
+            // The same file again only changes how it is written.
+            _settings.Files = [.. _settings.Files.Where(other => other.FilePath != added.FilePath), added];
+        }
+
+        return this;
+    }
+
     /// <summary>True when a line of this kind is written. Ask before you collect something expensive for it.</summary>
-    public bool Shows(LogKind kind) => kind >= _settings.Least;
+    public bool Shows(LogKind kind)
+    {
+        if (kind >= _settings.Least) return true;
+        foreach (LogFile file in _settings.Files)
+        {
+            if (kind >= file.Least) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>A log for one part of the program. Its name stands in every line.</summary>
-    public UiLog From(string category) => new(_settings, category ?? string.Empty, _values);
+    public UiLog From(string category) => new(_settings, category ?? string.Empty, _values, _data);
 
     /// <summary>A log that adds this value to every line, for example the number of an order.</summary>
-    public UiLog With(string name, object? value) => new(_settings, _category, [.. _values, (name, value)]);
+    public UiLog With(string name, object? value) => new(_settings, _category, [.. _values, (name, value)], _data);
+
+    /// <summary>
+    /// A log that adds these values only to the lines that programs read, JSON and name=value: <c>UI.Log.WithData(("trace", id))</c>. People do
+    /// not see them.
+    /// </summary>
+    public UiLog WithData(params ReadOnlySpan<(string Name, object? Value)> values) => new(_settings, _category, _values, [.. _data, .. values]);
 
     /// <summary>A log with the same name and values, but with a look and a level of its own.</summary>
-    public UiLog Copy() => new(new Settings { Style = _settings.Style, Least = _settings.Least, View = _settings.View, Highlight = _settings.Highlight }, _category, _values);
+    public UiLog Copy() => new(new Settings { Style = _settings.Style, Least = _settings.Least, View = _settings.View, Files = _settings.Files, Highlight = _settings.Highlight }, _category, _values, _data);
 
     /// <summary>
     /// Sends the lines into a <see cref="LogView"/> until the result is disposed, for example while a live screen
@@ -156,17 +194,27 @@ public sealed class UiLog
         UiOutput output = UI.Output;
         LogView? view = _settings.View;
         DateTimeOffset time = (view?.Clock ?? output.Clock).GetLocalNow();
-        var entry = new LogEntry(time, kind, _category, text.Highlight(_settings.Highlight), [.. _values, .. values], error);
-        if (view is not null)
-        {
-            view.Add(entry);
-            return;
-        }
-
+        var entry = new LogEntry(time, kind, _category, text.Highlight(_settings.Highlight), [.. _values, .. values], error) { Data = _data };
         int category = CharacterWidth.Width(_category);
         if (category > _settings.Widest) _settings.Widest = category;
-        bool wide = !output.IsInteractive; // a file has no width, so a long line stays in one row
-        output.Print(new LogLines(UI.Plain && _settings.Style.Shape != LogShape.Fields ? LogStyles.Columns : _settings.Style, entry, _settings.Widest, wide), wide);
+        foreach (LogFile file in _settings.Files) WriteInto(file, entry);
+        if (kind < _settings.Least) return;
+        if (view is not null) view.Add(entry);
+        else Print(output, entry);
+    }
+
+    private void Print(UiOutput output, LogEntry entry)
+    {
+        LogStyle style = UI.Plain && _settings.Style.Shape is not (LogShape.Fields or LogShape.Json) ? LogStyles.Columns : _settings.Style;
+        bool wide = !output.IsInteractive; // a file has no width, so an entry stays in one row
+        if (wide && style.Shape == LogShape.Json) output.WriteLine(style.Text(entry, _settings.Widest)); // a program reads it, so no colors and never cut
+        else output.Print(new LogLines(style, entry, _settings.Widest, wide), wide);
+    }
+
+    private void WriteInto(LogFile file, LogEntry entry)
+    {
+        if (entry.Kind < file.Least || file.Write(entry, _settings.Widest) is not { } wrong) return;
+        new UiLog(_settings, string.Empty, [], []).Warn($"The log file {file.FilePath} is not written: {wrong.Message}");
     }
 
     private sealed class LogLines(LogStyle style, LogEntry entry, int categoryWidth, bool wide) : UiBlock<LogLines>

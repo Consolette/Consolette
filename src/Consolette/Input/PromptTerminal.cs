@@ -29,7 +29,7 @@ internal sealed class PromptTerminal : IDisposable
         Output = output;
         Reader = reader;
         _device = device;
-        _open++;
+        Interlocked.Increment(ref _open);
     }
 
     public UiOutput Output { get; }
@@ -43,7 +43,7 @@ internal sealed class PromptTerminal : IDisposable
     public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false)
     {
         UiOutput output = UI.Output;
-        own ??= UI.TestKeys;
+        own ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(output)?.Keys;
         if (own is not null) return new PromptTerminal(output, own, null);
         _ = ThemeManager.Current; // the theme asks the terminal for its background, and later the keys belong to the question
         TerminalQuestion.ReadLate();
@@ -101,7 +101,7 @@ internal sealed class PromptTerminal : IDisposable
 
     public void Dispose()
     {
-        _open--;
+        Interlocked.Decrement(ref _open);
         _device?.Dispose();
     }
 }
