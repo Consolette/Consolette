@@ -6,7 +6,7 @@ namespace Consolette.Tests;
 
 public sealed class TableTests
 {
-    private static UiStyle Blue => UiStyle.Plain.WithForeground(UiColor.Rgb(0, 0, 255));
+    private static UiStyle Blue => UiStyle.Plain.Color(UiColor.Rgb(0, 0, 255));
 
     private static string Row(ScreenBuffer b, int row)
     {
@@ -105,7 +105,7 @@ public sealed class TableTests
     public void Fixed_width_column_respects_exact_width()
     {
         var table = new Table();
-        table.Column("Col", c => c.Width(5).Crop());
+        table.Column("Col", c => c.Width(5).Cut());
         table.Row("abcdefgh"); // longer than 5
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);
@@ -167,7 +167,7 @@ public sealed class TableTests
     public void CJK_characters_count_correct_width()
     {
         var table = new Table();
-        table.Column("N", c => c.Width(8).Crop());
+        table.Column("N", c => c.Width(8).Cut());
         table.Row("日本語テス"); // 5 runes × 2 cols = 10 columns, should be cut to 8
         var buffer = ScreenBuffer.Create(40, 10);
         table.Render(buffer);

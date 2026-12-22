@@ -184,8 +184,9 @@ def tasks_end(l):
 PLAIN_TASKS = r"▸ One\n▸ Two\n(▸ One: \d+%.*\n)*said\n(▸ One: \d+%.*\n)*written\n(▸ One: \d+%.*\n)*✓ One in \d+(\.\d)? m?s\n✗ Two: no answer in .*s\n– Three: skipped, not needed"
 LATIN = ["+-------+", "| Value |", "+-------+", "| one   |", "| two   |", "+-------+", "v Done"]
 MOVING = [
-    ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)) and given_back(r) and b"\x1b]9;4;1;" in r.screen.raw,
-     "three lines of text, then one row for every task; the cursor and the tab are given back"),
+    ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)),
+     "three lines of text, then one row for every task"),
+    ("Tasks: the cursor and the tab", "tasks", (24, 60), None, lambda r: given_back(r) and b"\x1b]9;4;1;" in r.screen.raw, "the tab shows the progress, and at the end both are given back"),
     ("Tasks in a small window", "tasks", (6, 60), None, lambda r: lines_of(r)[-3:][0].startswith("✓ One") and given_back(r), "the picture must stay whole while it scrolls"),
     ("Tasks through a pipe", "tasks", None, None, lambda t: re.fullmatch(PLAIN_TASKS, t) and "\x1b" not in t and "\r" not in t, "short lines without control characters"),
     ("Tasks through a pipe with FORCE_COLOR", "tasks", None, {"FORCE_COLOR": "1"},
@@ -253,8 +254,9 @@ def moving(item):
         run.wait(quiet=0.2, limit=1)
         lines = run.lines()
         good = ended and ok(run)
+        codes = b" ".join(re.findall(rb"\x1b\[\?25[hl]|\x1b\]9;4;[\d;]*", run.screen.raw)).decode()
         run.close()
-        return name, None if good else why if ended else "it does not end", [l for l in lines if l]
+        return name, None if good else f"{why} (cursor and tab: {codes[:300]} ... {codes[-60:]})" if ended else "it does not end", [l for l in lines if l]
     except Exception as e:
         return name, f"{type(e).__name__}: {e}", []
 
@@ -306,7 +308,7 @@ def main():
             print(("FAIL " if why else "PASS ") + name)
             if why:
                 failed += 1
-                print("     ", why)
+                print("     ", why.replace("\x1b", "<ESC>"))
                 shown = lines if SHOW else lines[:6]
                 for l in shown:
                     print("      |" + l.replace("\x1b", "<ESC>")[:110])

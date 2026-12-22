@@ -186,7 +186,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1> Between(T1 least, T1 most) =>
+    public UiCommand<T1> Range(T1 least, T1 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -339,7 +339,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2> Between(T2 least, T2 most) =>
+    public UiCommand<T1, T2> Range(T2 least, T2 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -493,7 +493,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3> Between(T3 least, T3 most) =>
+    public UiCommand<T1, T2, T3> Range(T3 least, T3 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -648,7 +648,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4> Between(T4 least, T4 most) =>
+    public UiCommand<T1, T2, T3, T4> Range(T4 least, T4 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -804,7 +804,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5> Between(T5 least, T5 most) =>
+    public UiCommand<T1, T2, T3, T4, T5> Range(T5 least, T5 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -961,7 +961,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6> Between(T6 least, T6 most) =>
+    public UiCommand<T1, T2, T3, T4, T5, T6> Range(T6 least, T6 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -1119,7 +1119,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Between(T7 least, T7 most) =>
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Range(T7 least, T7 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
@@ -1218,7 +1218,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Between(T8 least, T8 most) =>
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Range(T8 least, T8 most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>

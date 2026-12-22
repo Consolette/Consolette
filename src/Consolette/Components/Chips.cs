@@ -91,7 +91,7 @@ public sealed partial class Chips : UiBlock<Chips>
     }
 
     private UiStyle ColorOf(int index, UiTheme theme) =>
-        (_items[index].Tone == Tone.Default ? UiStyle.Plain.Color(theme.SeriesColor(index)) : _items[index].Tone.Style(theme)).WithBold(false);
+        (_items[index].Tone == Tone.Default ? UiStyle.Plain.Color(theme.SeriesColor(index)) : _items[index].Tone.Style(theme)).Bold(false);
 
     /// <summary>"+3 more" at the end of the last row. It takes the place of chips when there is no room.</summary>
     private void More(List<Row[]> line, int shown, int used, int between, int width, UiTheme theme)

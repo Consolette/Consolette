@@ -29,7 +29,7 @@ public sealed partial class StatCard
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        Row value = RowKit.Of(_value, theme.TextStyle.WithBold());
+        Row value = RowKit.Of(_value, theme.TextStyle.Bold());
         if (_change is { } change)
         {
             Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
@@ -60,7 +60,7 @@ public sealed partial class Callout
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
         string kind = _tone switch { Tone.Success => "Done", Tone.Warning => "Warning", Tone.Error => "Error", Tone.Default => "Tip", _ => "Info" };
-        UiStyle color = _tone.Style(theme).WithBold();
+        UiStyle color = _tone.Style(theme).Bold();
         Row head = string.Equals(kind, TitleText, StringComparison.OrdinalIgnoreCase) || TitleText.Length == 0 ? RowKit.Of(kind, color)
             : PlainLooks.Pair(RowKit.Of(kind, color), RowKit.Of(TitleText, color));
         List<Row> text = Content(width);
@@ -154,7 +154,7 @@ public sealed partial class QrCode
 {
     /// <summary>A code can only be seen, so its text stands here.</summary>
     private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
-        TextLayout.Wrap(PlainLooks.Pair(_caption?.Row(theme, theme.TextStyle) ?? [], RowKit.Of(RowKit.Clean(_text), theme.AccentStyle.WithBold(false))), width);
+        TextLayout.Wrap(PlainLooks.Pair(_caption?.Row(theme, theme.TextStyle) ?? [], RowKit.Of(RowKit.Clean(_text), theme.AccentStyle.Bold(false))), width);
 }
 
 public sealed partial class Picture

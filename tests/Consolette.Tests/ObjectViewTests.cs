@@ -57,7 +57,7 @@ public class ObjectViewTests
         ├─ [0]  1
         ├─ [1]  2
         ╰─ … 3 more
-        """, new ObjectView(new List<int> { 1, 2, 3, 4, 5 }).Items(2));
+        """, new ObjectView(new List<int> { 1, 2, 3, 4, 5 }).MaxItems(2));
 
     [Fact]
     public void A_list_without_an_end_ends()
@@ -67,7 +67,7 @@ public class ObjectViewTests
             for (int i = 0; ; i++) yield return i;
         }
 
-        string shown = Shown.Text(new ObjectView(Forever()).Items(2));
+        string shown = Shown.Text(new ObjectView(Forever()).MaxItems(2));
         Assert.EndsWith("╰─ … more", shown);
     }
 

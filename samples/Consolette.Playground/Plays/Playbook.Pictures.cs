@@ -43,7 +43,7 @@ public static partial class Playbook
         Play.Program("App", k => UI.App("shop", "Manages a small shop")
                 .Command("add", "Adds an item", c => c
                     .Argument<string>("name", "Name of the item")
-                    .Option("count|n", "How many", 1).Between(1, 100)
+                    .Option("count|n", "How many", 1).Range(1, 100)
                     .Do((name, count) => UI.Ok($"{count} x {name}")))
                 .Command("list", "Shows all items", c => c
                     .Do(() => UI.Table(["Item", "Count"], [["Apple", 3], ["Pear", 12]])))
@@ -84,7 +84,7 @@ public static partial class Playbook
         Play.Of("Terminal", k => UI.Line(k.Text("Line")).Highlight())
             .Text("Line", "2026-03-14 10:41:12 WARN /var/log/shop.log is 1.2 GB, 91% full, ask 10.0.0.7:5432")
             .Text("Your word", "", (t, word) => t.Highlight(word, Tone.Error))
-            .Toggle("One row", t => t.NoWrap()),
+            .Toggle("One row", t => t.Shorten()),
 
         Play.Program("Export", k =>
             {

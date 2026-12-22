@@ -28,8 +28,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
             if (node.IsNew || ++items > MostPlainItems) continue;
             row.Put(node.Number.ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle).Put(node.Name!);
             if (HasKeys && node.Key != '\0') row.Put($", key {node.Key}", theme.MutedStyle);
-            if (node.IsChosen) row.Put(", chosen", theme.SuccessStyle.WithBold(false));
-            if (node.Reason is { } reason) row.Put(", not possible: " + reason, theme.WarningStyle.WithBold(false));
+            if (node.IsChosen) row.Put(", chosen", theme.SuccessStyle.Bold(false));
+            if (node.Reason is { } reason) row.Put(", not possible: " + reason, theme.WarningStyle.Bold(false));
             else if (node.Description.Length > 0) row.Put(", " + node.Description, theme.MutedStyle);
             rows.AddRange(TextLayout.Wrap(row, room));
         }
@@ -74,7 +74,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
             IQuestion question = field.Question;
             rows.AddRange(TextLayout.Wrap(PlainLooks.Pair(question.Label(theme), question.Summary(theme)), room));
-            if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap("error: " + problem, theme.ErrorStyle.WithBold(false), room));
+            if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap("error: " + problem, theme.ErrorStyle.Bold(false), room));
         }
 
         return rows;
@@ -176,7 +176,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
                 else row.Put(", ", theme.MutedStyle).Put(PlainLooks.Pair(Data.Columns[c].Spec.Header.PlainText, RowKit.Of(text, theme.TextStyle), theme));
             }
 
-            if (IsChosen(at) == true) row.Put(", chosen", theme.SuccessStyle.WithBold(false));
+            if (IsChosen(at) == true) row.Put(", chosen", theme.SuccessStyle.Bold(false));
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 

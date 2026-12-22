@@ -125,7 +125,7 @@ internal sealed class KnobList(PlaySession session)
         if (_list is not null)
         {
             return new Grid().Columns(names, "*").Gap(0)
-                .Row(Name(Chosen, true, names), _list.PageSize(Math.Max(2, rows - 1)));
+                .Row(Name(Chosen, true, names), _list.MaxRows(Math.Max(2, rows - 1)));
         }
 
         int columns = width >= 70 && Count > 4 ? 2 : 1, each = Math.Min(rows, (Count + columns - 1) / columns);
@@ -165,11 +165,11 @@ internal sealed class KnobList(PlaySession session)
             case KnobKind.Text when selected:
                 return Field();
             case KnobKind.Text:
-                return value.Length == 0 ? UI.Line().Muted("empty") : UI.Line().Styled(value, changed ? Tone.Accent : Tone.Default).NoWrap();
+                return value.Length == 0 ? UI.Line().Muted("empty") : UI.Line().Styled(value, changed ? Tone.Accent : Tone.Default).Shorten();
             default:
                 var line = UI.Line().Styled(value, changed ? Tone.Accent : value == Knob.Auto ? Tone.Muted : Tone.Default);
                 if (selected) line.Muted(knob.Choices.Count > 0 ? $"  {PlaceOf(value, knob.Choices)} of {knob.Choices.Count}" : "  ←→");
-                return line.NoWrap();
+                return line.Shorten();
         }
     }
 

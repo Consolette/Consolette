@@ -27,7 +27,7 @@ public static partial class Playbook
             .Text("Server", "db-prod")
             .Choice("Tone", Tones, "Accent")
             .Toggle("Values in color", t => t.Highlight())
-            .Toggle("One row", t => t.NoWrap()),
+            .Toggle("One row", t => t.Shorten()),
 
         Play.Of("Rule", k => new Rule(k.Text("Title")))
             .Choice("Style", Looks<RuleStyle>(typeof(RuleStyles)), (r, style) => r.Style(style))

@@ -43,7 +43,7 @@ public sealed class ProgressColumns
 
     /// <summary>How many pieces failed or were skipped. It is more important than the time and the numbers.</summary>
     internal Column Tally => field ??= new(Kind.Tally, 7, false,
-        c => RowKit.Of(c.Now.Tally(withGood: !HasAmount && c.Room >= 60, onlyWorst: c.Room < 44), c.Now.Failed > 0 ? c.Theme.ErrorStyle.WithBold(false) : c.Theme.MutedStyle));
+        c => RowKit.Of(c.Now.Tally(withGood: !HasAmount && c.Room >= 60, onlyWorst: c.Room < 44), c.Now.Failed > 0 ? c.Theme.ErrorStyle.Bold(false) : c.Theme.MutedStyle));
 
     internal static ProgressColumns Usual() => new ProgressColumns().Spinner().Name().Bar().Percent().TimeLeft().Note();
 

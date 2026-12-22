@@ -194,7 +194,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     }
 
     /// <summary>Sets the largest number of rows for the items. Without it the height of the window decides.</summary>
-    public TSelf PageSize(int rows)
+    public TSelf MaxRows(int rows)
     {
         _pageSize = Math.Max(1, rows);
         return (TSelf)this;

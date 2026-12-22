@@ -51,7 +51,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private Row LoadingRow(UiTheme theme, bool active, int room)
     {
         if (!IsLoading || room < 6) return FilterRow(theme, active, room);
-        return FilterRow(theme, active, room - 2).Put(" " + Spinning, theme.AccentStyle.WithBold(false));
+        return FilterRow(theme, active, room - 2).Put(" " + Spinning, theme.AccentStyle.Bold(false));
     }
 
     private string Spinning => "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[IsAsked ? (int)(Environment.TickCount64 / 80 % 10) : 0].ToString();
@@ -116,7 +116,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     {
         if (LoadProblem.Length > 0)
         {
-            List<Row> problem = RowKit.Wrap(LoadProblem.ReplaceLineEndings(" "), theme.ErrorStyle.WithBold(false), Math.Max(1, room - 4));
+            List<Row> problem = RowKit.Wrap(LoadProblem.ReplaceLineEndings(" "), theme.ErrorStyle.Bold(false), Math.Max(1, room - 4));
             return [.. problem.Take(3).Select((row, i) => RowKit.Of(i == 0 ? "  ✗ " : "    ", theme.ErrorStyle).Put(row)), RowKit.Of("    Enter tries again", theme.MutedStyle)];
         }
 
@@ -239,7 +239,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private (List<Row> Name, List<Row> Below) CurrentRows(UiTheme theme, bool active, int inner, int names, bool isBelow, int free)
     {
         if (_at is not { } node) return ([[]], []);
-        UiStyle color = active ? ListLook.Tone.Style(theme).WithBold(false) : theme.TextStyle;
+        UiStyle color = active ? ListLook.Tone.Style(theme).Bold(false) : theme.TextStyle;
         Row all = Highlighted(theme, node, true, !node.IsGroup && !node.IsNew && !node.IsOpen, color);
         List<Row> name = [all], below = [];
         int room = names - IndentOf(node);
@@ -268,7 +268,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
     private List<Row> CurrentItem(UiTheme theme, SelectStyle look, Node node, bool active, List<Row> name, List<Row> below, int pointer, int names, bool beside, int width, int room, bool two)
     {
-        UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle;
+        UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.TextStyle;
         var rows = new List<Row>(name.Count + below.Count);
         for (int i = 0; i < name.Count + below.Count; i++)
         {
@@ -305,7 +305,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         foreach (Node node in _view)
         {
             Row item = Signs(theme, look, node, node == _at, active).Put(node == _at ? node.Name! : Highlighted(theme, node, false, !node.IsOpen, default));
-            UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.MutedStyle;
+            UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.MutedStyle;
             Row cell = node == _at
                 ? RowKit.Of("▐", color).Put(item.OnStyle(RowKit.Filled(color.Foreground).Bold())).Put("▌", color)
                 : RowKit.Of(" ", default).Put(item).Put(" ", default);
@@ -347,14 +347,14 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>Everything that stands before the name: a check mark, a round sign, a number, a key.</summary>
     private Row Signs(UiTheme theme, SelectStyle look, Node node, bool current, bool active)
     {
-        UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle;
+        UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.TextStyle;
         var row = new Row();
         if (IsMulti && SwitchWidth == 0)
         {
             var (on, off, some) = look.Checks;
             int state = State(node);
             if (node.IsNew || !CanCheck(node)) row.Put(RowKit.Space(CharacterWidth.Width(on) + 1), default);
-            else row.Put((state == 2 ? on : state == 1 ? some : off) + " ", state > 0 && (node.IsGroup || node.IsOpen) ? theme.SuccessStyle.WithBold(false) : theme.MutedStyle);
+            else row.Put((state == 2 ? on : state == 1 ? some : off) + " ", state > 0 && (node.IsGroup || node.IsOpen) ? theme.SuccessStyle.Bold(false) : theme.MutedStyle);
         }
         else if (look.Radio is { } radio && !node.IsGroup && !node.IsNew)
         {
@@ -362,7 +362,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         }
 
         if (look.Numbers && !node.IsGroup) row.Put(node.IsNew ? RowKit.Space(Digits() + 2) : node.Number.ToString(CultureInfo.InvariantCulture).PadLeft(Digits()) + ". ", current ? color : theme.MutedStyle);
-        if (HasKeys && !node.IsGroup) row.Put(node.Key == '\0' ? "   " : node.Key + "  ", current ? color.Bold() : theme.WarningStyle.WithBold(false));
+        if (HasKeys && !node.IsGroup) row.Put(node.Key == '\0' ? "   " : node.Key + "  ", current ? color.Bold() : theme.WarningStyle.Bold(false));
         return row;
     }
 

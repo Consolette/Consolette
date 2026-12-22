@@ -93,7 +93,7 @@ public sealed class MenuPage : ShowcasePage
 
     private static Grid Head(int width)
     {
-        var name = UI.Line().Gradient("Consolette Showcase").NoWrap().Pad(1);
+        var name = UI.Line().Gradient("Consolette Showcase").Shorten().Pad(1);
         if (width < 60) return new Grid().Row(name);
         int components = Catalog.Catalog.Entries.Count, examples = Catalog.Catalog.All.Count;
         return new Grid().Columns("*", GridColumn.Auto.Right())
@@ -102,7 +102,7 @@ public sealed class MenuPage : ShowcasePage
 
     private StyledLine SearchLine()
     {
-        var line = UI.Line().Accent("❯ ").NoWrap();
+        var line = UI.Line().Accent("❯ ").Shorten();
         if (SearchText.Length > 0) return line.Text(SearchText).Accent("▏").Muted(_found.Count == 1 ? " 1 page" : $" {_found.Count} pages");
         return _searching ? line.Accent("▏") : line.Muted("type to search");
     }

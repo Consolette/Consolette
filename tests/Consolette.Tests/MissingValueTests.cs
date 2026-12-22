@@ -14,7 +14,7 @@ public class MissingValueTests
     private static UiCommandBase App() => UI.App("ship", "Ships things")
         .Argument<string>("name", "What to ship").Ask()
         .Option<Place>("to", "Where to?").Ask()
-        .Option("count|n", "How many?", 2).Between(1, 9).Ask()
+        .Option("count|n", "How many?", 2).Range(1, 9).Ask()
         .Flag("fast", "Fast?").Ask("Take the fast way?")
         .Do((name, to, count, fast) => _got = $"{name} {to} {count} {fast}");
 

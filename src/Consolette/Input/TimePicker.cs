@@ -102,7 +102,7 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(TimeOnly answer, UiTheme theme) => RowKit.Of(_time.Text(answer), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(TimeOnly answer, UiTheme theme) => RowKit.Of(_time.Text(answer), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {

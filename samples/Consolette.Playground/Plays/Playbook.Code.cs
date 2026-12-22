@@ -63,7 +63,7 @@ public static partial class Playbook
             .Toggle("Line numbers", c => c.LineNumbers())
             .Number("Marked line", 1, 6, (c, line) => c.Highlight(line))
             .Number("First number", 1, 990, (c, line) => c.From(line), 1, step: 10)
-            .Toggle("Cut long lines", c => c.Cut())
+            .Toggle("Cut long lines", c => c.Shorten())
             .Number("Width", 20, 100, (c, columns) => c.Width(columns), step: 5),
 
         Play.Of("JsonView", k => JsonView.From(k.Pick<string>("Json")))
@@ -73,7 +73,7 @@ public static partial class Playbook
                 ("A list", """[{ "name": "api-1", "cpu": 41.5, "ok": true }, { "name": "db-1", "cpu": 78.4, "ok": false }]"""),
                 ("With a mistake", "{\n  \"id\": 1041,\n  \"name\": \"Ann\"\n  \"city\": \"London\"\n}")))
             .Number("Levels", 1, 5, (j, levels) => j.Depth(levels))
-            .Number("Items of a list", 1, 5, (j, items) => j.Items(items))
+            .Number("Items of a list", 1, 5, (j, items) => j.MaxItems(items))
             .Toggle("Compact", j => j.Compact())
             .Toggle("Line numbers", j => j.LineNumbers())
             .Text("Secret name", "", (j, name) => j.Hide(name)),
@@ -122,7 +122,7 @@ public static partial class Playbook
                 },
             ])
             .Number("Levels", 1, 6, (o, levels) => o.Depth(levels), 6)
-            .Number("Items of a list", 1, 50, (o, items) => o.Items(items), 50)
+            .Number("Items of a list", 1, 50, (o, items) => o.MaxItems(items), 50)
             .Text("Secret name", "", (o, name) => o.Hide(name))
             .Text("Title", "", (o, title) => o.Title(title)),
 

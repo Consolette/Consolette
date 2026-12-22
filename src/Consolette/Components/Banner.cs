@@ -82,7 +82,7 @@ public sealed partial class Banner : UiBlock<Banner>
         if (press is null)
         {
             // Not even one big letter has place: a normal text is better than nothing.
-            return [.. TextLayout.Wrap([new TextSegment(_text, Solid(theme).WithBold())], width).Select(r => Put(r, width))];
+            return [.. TextLayout.Wrap([new TextSegment(_text, Solid(theme).Bold())], width).Select(r => Put(r, width))];
         }
 
         var drawn = new List<BannerCell[]?>();
@@ -95,7 +95,7 @@ public sealed partial class Banner : UiBlock<Banner>
         int widest = drawn.Max(r => r?.Length ?? 0);
         Gradient? gradient = _gradient ?? (_themeGradient || _style.Gradient ? theme.Gradient : null);
         if (_color is not null && _gradient is null && !_themeGradient) gradient = null;
-        UiStyle solid = Solid(theme), shadow = theme.MutedStyle, plain = theme.TextStyle.WithBold();
+        UiStyle solid = Solid(theme), shadow = theme.MutedStyle, plain = theme.TextStyle.Bold();
         var rows = new List<Row>(drawn.Count);
         var run = new System.Text.StringBuilder();
         for (int y = 0; y < drawn.Count; y++)

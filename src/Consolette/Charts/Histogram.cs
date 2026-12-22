@@ -244,7 +244,7 @@ public sealed partial class Histogram : UiBlock<Histogram>
         foreach ((double value, string label, Tone tone) in _marks.OrderBy(mark => mark.Value))
         {
             int column = Math.Clamp((int)Math.Round((value - steps.Edge(0)) / steps.Size * cell), 0, canvas.Width - 1);
-            UiStyle color = tone.Style(theme).WithBold(false);
+            UiStyle color = tone.Style(theme).Bold(false);
             for (int y = 1; y <= rows; y++)
             {
                 if (canvas.IsFree(column, y)) canvas.Put(column, y, '╎', color);

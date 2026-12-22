@@ -114,7 +114,7 @@ public sealed partial class Steps : UiBlock<Steps>
     {
         State.Done => theme.SuccessStyle,
         State.Current => theme.AccentStyle,
-        State.Failed => theme.ErrorStyle.WithBold(),
+        State.Failed => theme.ErrorStyle.Bold(),
         _ => theme.MutedStyle,
     };
 
@@ -312,7 +312,7 @@ public sealed partial class Steps : UiBlock<Steps>
         int cell = Math.Min(Math.Clamp(WidestText(Math.Max(1, most - 2), theme) + 4, 14, WidestStep), most);
         if (cell < LongestWord(theme) + 2) return null;
         var bar = new Row();
-        for (int i = 0; i < count; i++) bar.Put(RowKit.Repeat(Block(StateOf(i)), cell), Color(StateOf(i), theme).WithBold(false)).Put(RowKit.Space(i < count - 1 ? Gap : 0), default);
+        for (int i = 0; i < count; i++) bar.Put(RowKit.Repeat(Block(StateOf(i)), cell), Color(StateOf(i), theme).Bold(false)).Put(RowKit.Space(i < count - 1 ? Gap : 0), default);
         List<Row>[] texts = [.. Enumerable.Range(0, count).Select(i => WithSign(i, cell, theme))];
         return [bar, .. Cells(texts, cell, Gap, TextAlignment.Left)];
     }
@@ -397,7 +397,7 @@ public sealed partial class Steps : UiBlock<Steps>
     {
         while (text.Count < height) text.Add([]);
         State state = StateOf(index);
-        UiStyle color = state is State.Waiting or State.Skipped ? theme.BorderStyle : Color(state, theme).WithBold(false);
+        UiStyle color = state is State.Waiting or State.Skipped ? theme.BorderStyle : Color(state, theme).Bold(false);
         return RowKit.Frame(text, width, Heavy(index) ? PaneStyles.Heavy : PaneStyles.Rounded, color, theme);
     }
 
@@ -421,7 +421,7 @@ public sealed partial class Steps : UiBlock<Steps>
             int left = Mark(i, theme).Columns();
             for (int y = 0; y < text.Count; y++)
             {
-                if (bars) text[y] = RowKit.Of(Block(state) + " ", Color(state, theme).WithBold(false)).Put(text[y]);
+                if (bars) text[y] = RowKit.Of(Block(state) + " ", Color(state, theme).Bold(false)).Put(text[y]);
                 else if (y > 0 && !last && joined) text[y] = LineDown(i, left).Put(text[y].Take(left, int.MaxValue));
             }
 

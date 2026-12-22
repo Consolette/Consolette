@@ -15,7 +15,7 @@ public class AppTests
         .Version("1.2.3")
         .Command("add|new", "Adds an item", c => c
             .Argument<string>("name", "Name of the item")
-            .Option("count|n", "How many", 1).Between(1, 100)
+            .Option("count|n", "How many", 1).Range(1, 100)
             .Option("color", "The color", Color.Red)
             .Flag("force|f", "Also when it exists")
             .Do((name, count, color, force) => log.Add($"{name} {count} {color} {force}")))

@@ -141,7 +141,7 @@ public sealed class Pane : UiBlock<Pane>
             return bare;
         }
 
-        UiStyle titleStyle = _titleStyle ?? _style.TitleTone.Style(theme).WithBold(!_style.TitleNotBold);
+        UiStyle titleStyle = _titleStyle ?? _style.TitleTone.Style(theme).Bold(!_style.TitleNotBold);
         var frame = new Frame(_style with { TitleAlignment = _titleAlignment ?? _style.TitleAlignment }, theme)
         {
             Border = _borderStyle,
@@ -155,7 +155,7 @@ public sealed class Pane : UiBlock<Pane>
         int columns = Math.Max(1, width - frame.Across), mark = UiScreen.FocusMark;
         List<Row> rows = height > frame.Down ? _content.Fill(columns, height - frame.Down) : _content.RowsFor(columns);
         if (note) Areas.Limit(rows, columns, height - frame.Down, theme);
-        if (UiScreen.HasFocusSince(mark) && _borderStyle is null && _style is { BorderTone: null, Gradient: false }) frame.Border = theme.AccentStyle.WithBold(false);
+        if (UiScreen.HasFocusSince(mark) && _borderStyle is null && _style is { BorderTone: null, Gradient: false }) frame.Border = theme.AccentStyle.Bold(false);
         if (!whole) width = Math.Clamp(Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth), 1, width);
         return frame.Around(rows, width, height, _least);
     }

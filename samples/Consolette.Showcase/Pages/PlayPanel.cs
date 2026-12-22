@@ -138,7 +138,7 @@ internal sealed class PlayPanel
         {
             // The component is more important than its data.
             code = Code(_session.Code[_session.CodeStart..], width);
-            all.Add(UI.Line().Muted("the data stands above this code, c copies all").NoWrap());
+            all.Add(UI.Line().Muted("the data stands above this code, c copies all").Shorten());
             low--;
         }
 
@@ -151,10 +151,10 @@ internal sealed class PlayPanel
     /// <summary>What the program gets, and how it goes on.</summary>
     private StyledLine? Answer()
     {
-        if (_news is not null) return UI.Line().Info("ℹ ").Text(_news).NoWrap();
+        if (_news is not null) return UI.Line().Info("ℹ ").Text(_news).Shorten();
         if (_session.Problem is not null || !_session.TakesKeys || !_session.IsDone) return null;
-        if (_session.IsCancelled) return UI.Line().Warning("! ").Text("Left with Esc, the program gets no answer").NoWrap();
-        return (_session.Answer is { } answer ? UI.Line().Success("✓ ").Muted("The program gets  ").Accent(answer) : UI.Line().Success("✓ ").Muted("The program has ended")).NoWrap();
+        if (_session.IsCancelled) return UI.Line().Warning("! ").Text("Left with Esc, the program gets no answer").Shorten();
+        return (_session.Answer is { } answer ? UI.Line().Success("✓ ").Muted("The program gets  ").Accent(answer) : UI.Line().Success("✓ ").Muted("The program has ended")).Shorten();
     }
 
     /// <summary>The keys that work now.</summary>

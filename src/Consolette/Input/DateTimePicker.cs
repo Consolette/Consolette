@@ -113,7 +113,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
     }
 
     private protected override Row Describe(DateTime answer, UiTheme theme) =>
-        RowKit.Of($"{TextOf(DateOnly.FromDateTime(answer))}  {_time.Text(TimeOnly.FromDateTime(answer))}", theme.AccentStyle.WithBold(false));
+        RowKit.Of($"{TextOf(DateOnly.FromDateTime(answer))}  {_time.Text(TimeOnly.FromDateTime(answer))}", theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {

@@ -32,7 +32,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (content is IFormInput question)
         {
             if (_form is not null) throw new ArgumentException("A dialog can have one form. Put all questions into it.", nameof(content));
-            _form = question as IInnerForm ?? new Form().AddField(question);
+            _form = question as IInnerForm ?? new Form().Question(question);
             _form.IsInDialog = true;
             _inForm = true;
         }
@@ -273,7 +273,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     {
         int at = Find(answer);
         UiStyle color = at == Way && Buttons.Count > 1 ? theme.TextStyle : at >= 0 && Buttons[at].Tone == Tone.Error ? theme.ErrorStyle : theme.SuccessStyle;
-        return RowKit.Of(answer, color.WithBold(false));
+        return RowKit.Of(answer, color.Bold(false));
     }
 
     // ------------------------------------------------------------------ the picture
@@ -301,7 +301,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private List<Row> Paint(UiTheme theme, bool active, int width, int limit, DialogStyle look)
     {
         PromptParts parts = Inside(theme, active);
-        UiStyle main = look.Tone.Style(theme).WithBold(false);
+        UiStyle main = look.Tone.Style(theme).Bold(false);
         bool open = (look.Frame.Sides & (PaneSides.Top | PaneSides.Bottom)) == 0; // only a background: it needs an edge above and below
         var frame = new Frame(look.Frame, theme) { Sides = width < 16 ? 0 : 2, Rows = open && limit > 9 ? 1 : 0 };
         bool framed = width >= 10 && limit >= 6;
@@ -317,7 +317,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         bool inLine = framed && !look.Centered && title.Columns() + 6 <= width;
         List<Row> head = inLine || title.Count == 0 ? [] : TextLayout.Wrap(title, room);
         List<Row> problem = parts.Busy.Length > 0 ? RowKit.Wrap(parts.Busy, theme.MutedStyle, room)
-            : parts.Problem.Length > 0 ? [.. RowKit.Wrap(parts.Problem, theme.ErrorStyle.WithBold(false), Math.Max(1, room - 2)).Select((row, i) => RowKit.Of(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row))]
+            : parts.Problem.Length > 0 ? [.. RowKit.Wrap(parts.Problem, theme.ErrorStyle.Bold(false), Math.Max(1, room - 2)).Select((row, i) => RowKit.Of(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row))]
             : parts.Help.Count > 0 ? TextLayout.Wrap(parts.Help, room) : [];
         List<Row> buttons = ButtonRows(theme, active && !_inForm, room, look, limit);
 
@@ -408,7 +408,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             PromptParts parts = ((IQuestion)_form!).Inside(theme, active && _inForm);
             if (parts.Question.Count > 0) rows.Add(parts.Question);
             rows.AddRange(parts.Body!(room, left == int.MaxValue ? left : Math.Max(1, left - rows.Count)));
-            if (parts.Problem.Length > 0) rows.AddRange(RowKit.Wrap("✗ " + parts.Problem, theme.ErrorStyle.WithBold(false), room));
+            if (parts.Problem.Length > 0) rows.AddRange(RowKit.Wrap("✗ " + parts.Problem, theme.ErrorStyle.Bold(false), room));
         }
 
         _hidden = rows.Count > left && _form is null ? rows.Count - Math.Max(1, left - 1) : 0;
@@ -443,7 +443,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private static List<Row> One(Choice button, int letter, bool chosen, bool active, UiTheme theme, ButtonShape shape)
     {
         bool on = chosen && active;
-        UiStyle color = button.Tone.Style(theme).WithBold(false);
+        UiStyle color = button.Tone.Style(theme).Bold(false);
         UiStyle text = on && shape is ButtonShape.Solid ? RowKit.Filled(color.Foreground).Bold() : on ? color.Bold() : theme.TextStyle;
         Row name = letter < 0 ? RowKit.Of(button.Text, text)
             : RowKit.Of(button.Text[..letter], text).Put(button.Text[letter].ToString(), text.Underline()).Put(button.Text[(letter + 1)..], text);

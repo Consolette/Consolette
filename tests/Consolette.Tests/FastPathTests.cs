@@ -65,7 +65,7 @@ public class FastPathTests
         Assert.NotEqual(UiColor.Ansi256(9), UiColor.Rgb(0, 0, 9));
         Assert.False(UiStyle.Plain.Color(UiColor.Rgb(0, 0, 0)).IsEmpty);
         Assert.False(UiStyle.Plain.Bold().IsEmpty);
-        Assert.True(UiStyle.Plain.Bold().WithBold(false).IsEmpty);
+        Assert.True(UiStyle.Plain.Bold().Bold(false).IsEmpty);
     }
 
     [Fact]

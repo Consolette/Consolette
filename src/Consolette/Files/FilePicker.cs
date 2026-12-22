@@ -66,7 +66,7 @@ public sealed class MultiFilePicker : FilePrompt<MultiFilePicker, IReadOnlyList<
         if (answer.Count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
         if (answer.Count == 1) return PathInColor(answer[0], theme);
         int shown = answer.Count > 5 ? 3 : answer.Count;
-        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", answer.Take(shown).Select(Browser.NameOf))), theme.AccentStyle.WithBold(false));
+        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", answer.Take(shown).Select(Browser.NameOf))), theme.AccentStyle.Bold(false));
         return shown == answer.Count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {answer.Count - shown} more"), theme.MutedStyle);
     }
 

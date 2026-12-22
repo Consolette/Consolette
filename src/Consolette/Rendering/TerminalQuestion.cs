@@ -251,9 +251,22 @@ internal sealed unsafe partial class UnixTerminal
         }
 
         // Ctrl+C is only a byte while the terminal is asked. Now it does what it always does.
-        if (all.Contains(3)) _ = kill(0, Interrupt);
+        if (all.Contains(3)) PassOnInterrupt();
         all.RemoveAll(b => b == 3);
         return [.. all];
+    }
+
+    /// <summary>
+    /// Sends Ctrl+C to the program and gives it the time to end. Without that it would go on for a moment and could still
+    /// print something. A program that handles Ctrl+C by itself goes on after that.
+    /// </summary>
+    private static void PassOnInterrupt()
+    {
+        var arrived = new ManualResetEventSlim();
+        using PosixSignalRegistration registration = PosixSignalRegistration.Create(PosixSignal.SIGINT, _ => arrived.Set());
+        _ = kill(0, Interrupt);
+        arrived.Wait(1000);
+        Thread.Sleep(100);
     }
 
     [LibraryImport("libc")]

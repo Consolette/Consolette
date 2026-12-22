@@ -45,7 +45,7 @@ public class CodeBlockTests
     [Fact]
     public void Cut_ends_a_long_line() => Shown.Is("""
         return first +…
-        """, new CodeBlock("return first + second;", "csharp").Style(CodeStyles.Plain).Cut(), 15);
+        """, new CodeBlock("return first + second;", "csharp").Style(CodeStyles.Plain).Shorten(), 15);
 
     [Fact]
     public void Only_keeps_the_real_numbers() => Shown.Is("""

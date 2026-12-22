@@ -82,7 +82,7 @@ public sealed partial class StyledLine : UiComponent
     }
 
     /// <summary>Stays in one row: what does not fit is cut and ends with "…".</summary>
-    public StyledLine NoWrap()
+    public StyledLine Shorten()
     {
         _oneRow = true;
         return this;

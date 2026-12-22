@@ -97,7 +97,7 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
             var (full, empty) = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii ? ('#', '-') : ('━', '─');
             int columns = Math.Min(BarColumns, room - number.Length - 1), on = (int)Math.Round(columns * Math.Min(1, left / all));
             return columns < 4 ? RowKit.Of(number, theme.MutedStyle)
-                : RowKit.Of(RowKit.Repeat(full, on), theme.AccentStyle.WithBold(false)).Put(RowKit.Repeat(empty, columns - on), theme.BorderStyle).Put(" " + number, theme.MutedStyle);
+                : RowKit.Of(RowKit.Repeat(full, on), theme.AccentStyle.Bold(false)).Put(RowKit.Repeat(empty, columns - on), theme.BorderStyle).Put(" " + number, theme.MutedStyle);
         });
     }
 }

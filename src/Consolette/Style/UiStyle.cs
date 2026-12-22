@@ -49,23 +49,23 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Returns a copy with this background color.</summary>
     public UiStyle On(UiColor color) => new(_foreground, color, _flags, _link);
 
-    /// <summary>Returns a bold copy.</summary>
-    public UiStyle Bold() => SetFlag(StyleFlags.Bold, true);
+    /// <summary>Returns a bold copy, or with false one that is not bold.</summary>
+    public UiStyle Bold(bool on = true) => SetFlag(StyleFlags.Bold, on);
 
     /// <summary>Returns a faint copy.</summary>
-    public UiStyle Dim() => SetFlag(StyleFlags.Dim, true);
+    public UiStyle Dim(bool on = true) => SetFlag(StyleFlags.Dim, on);
 
     /// <summary>Returns an italic copy.</summary>
-    public UiStyle Italic() => SetFlag(StyleFlags.Italic, true);
+    public UiStyle Italic(bool on = true) => SetFlag(StyleFlags.Italic, on);
 
     /// <summary>Returns an underlined copy.</summary>
-    public UiStyle Underline() => SetFlag(StyleFlags.Underline, true);
+    public UiStyle Underline(bool on = true) => SetFlag(StyleFlags.Underline, on);
 
     /// <summary>Returns a struck-out copy.</summary>
-    public UiStyle Strike() => SetFlag(StyleFlags.Strike, true);
+    public UiStyle Strike(bool on = true) => SetFlag(StyleFlags.Strike, on);
 
     /// <summary>Returns a copy with text and background color swapped.</summary>
-    public UiStyle Reverse() => SetFlag(StyleFlags.Reverse, true);
+    public UiStyle Reverse(bool on = true) => SetFlag(StyleFlags.Reverse, on);
 
     /// <summary>
     /// Returns a copy that opens this address or this file on a click, in terminals that support links. A program can have
@@ -121,35 +121,11 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Whether the cursor of the user stands here.</summary>
     internal bool IsCaret => (_flags & StyleFlags.Caret) != 0;
 
-    /// <summary>Returns a copy with a new foreground color.</summary>
-    public UiStyle WithForeground(UiColor color) => new(color, _background, _flags, _link);
-
-    /// <summary>Returns a copy with a new background color.</summary>
-    public UiStyle WithBackground(UiColor color) => new(_foreground, color, _flags, _link);
-
-    /// <summary>Returns a copy with bold turned on or off.</summary>
-    public UiStyle WithBold(bool bold = true) => SetFlag(StyleFlags.Bold, bold);
-
-    /// <summary>Returns a copy with dim turned on or off.</summary>
-    public UiStyle WithDim(bool dim = true) => SetFlag(StyleFlags.Dim, dim);
-
-    /// <summary>Returns a copy with italic turned on or off.</summary>
-    public UiStyle WithItalic(bool italic = true) => SetFlag(StyleFlags.Italic, italic);
-
-    /// <summary>Returns a copy with underline turned on or off.</summary>
-    public UiStyle WithUnderline(bool underline = true) => SetFlag(StyleFlags.Underline, underline);
-
     /// <summary>Returns a copy with overline turned on or off.</summary>
-    public UiStyle WithOverline(bool overline = true) => SetFlag(StyleFlags.Overline, overline);
-
-    /// <summary>Returns a copy with reverse video turned on or off.</summary>
-    public UiStyle WithReverse(bool reverse = true) => SetFlag(StyleFlags.Reverse, reverse);
-
-    /// <summary>Returns a copy with strikethrough turned on or off.</summary>
-    public UiStyle WithStrike(bool strike = true) => SetFlag(StyleFlags.Strike, strike);
+    public UiStyle Overline(bool on = true) => SetFlag(StyleFlags.Overline, on);
 
     /// <summary>Returns a copy with blinking turned on or off.</summary>
-    public UiStyle WithBlink(bool blink = true) => SetFlag(StyleFlags.Blink, blink);
+    public UiStyle Blink(bool on = true) => SetFlag(StyleFlags.Blink, on);
 
     /// <summary>Returns a copy with or without the mark for the cursor of the user.</summary>
     internal UiStyle WithCaret(bool caret) => SetFlag(StyleFlags.Caret, caret);

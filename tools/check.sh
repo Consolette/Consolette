@@ -66,7 +66,7 @@ for name in format tests terminal screen code resize print fullscreen crash inpu
   else
     red=1
     echo "check: $name RED"
-    grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback" "$WORK/$name.log" | cut -c1-240 | head -30
+    grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback|^ {6}" "$WORK/$name.log" | cut -c1-240 | head -30
     echo "  ... last lines:"
     tail -8 "$WORK/$name.log" | cut -c1-240
   fi

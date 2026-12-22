@@ -49,7 +49,7 @@ public partial class JsonViewTests
         """, JsonView.From(Json).Style(JsonStyles.Tree));
 
     [Fact]
-    public void Items_counts_the_rest() => Shown.Is("[1, 2, … 3 more]", JsonView.From("[1,2,3,4,5]").Items(2));
+    public void Items_counts_the_rest() => Shown.Is("[1, 2, … 3 more]", JsonView.From("[1,2,3,4,5]").MaxItems(2));
 
     [Fact]
     public void Hide_covers_a_value_on_every_level() => Shown.Is("""

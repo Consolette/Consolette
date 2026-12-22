@@ -123,7 +123,7 @@ public sealed partial class Rating : Prompt<Rating, int>
     {
         if (answer <= 0) return RowKit.Of("no answer", theme.MutedStyle);
         string word = WordOf(answer);
-        Row row = UI.Plain || StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.WithBold(false)) : Signs(answer, theme, true, 1);
+        Row row = UI.Plain || StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.Bold(false)) : Signs(answer, theme, true, 1);
         return word.Length > 0 ? row.Put("  " + word, theme.TextStyle) : row;
     }
 
@@ -144,7 +144,7 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private UiStyle ColorOf(int points, UiTheme theme) => StarLook.ByValue
         ? UiStyle.Plain.Color(Gradient.Traffic.Reversed().At(_high < 2 ? 1 : (points - 1) / (double)(_high - 1)))
-        : StarLook.Tone.Style(theme).WithBold(false);
+        : StarLook.Tone.Style(theme).Bold(false);
 
     private int SignWidth => StarLook.Shape == RatingShape.Bars ? 1 : Math.Max(CharacterWidth.Width(StarLook.Full), CharacterWidth.Width(StarLook.Empty));
 
@@ -157,7 +157,7 @@ public sealed partial class Rating : Prompt<Rating, int>
         {
             bool on = i <= points;
             string sign = look.Shape == RatingShape.Bars ? on ? "▂▃▄▅▆▇█"[_high < 2 ? 6 : (i - 1) * 6 / (_high - 1)].ToString() : "▁" : on ? look.Full : look.Empty;
-            row.Put(i > 1 ? RowKit.Space(gap) : string.Empty, default).Put(new Row().Put(sign, on ? color.WithBold(active) : theme.BorderStyle).Pad(SignWidth));
+            row.Put(i > 1 ? RowKit.Space(gap) : string.Empty, default).Put(new Row().Put(sign, on ? color.Bold(active) : theme.BorderStyle).Pad(SignWidth));
         }
 
         return row;

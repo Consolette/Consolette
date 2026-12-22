@@ -52,7 +52,7 @@ public sealed partial class Form : FormPrompt<Form, FormAnswers>
     public Form Question(string name, IFormInput question) => Put(name, question);
 
     /// <summary>Adds a question without a name of its own. Its label is the name.</summary>
-    public Form AddField(IFormInput question)
+    public Form Question(IFormInput question)
     {
         ArgumentNullException.ThrowIfNull(question);
         string name = question.Inner.Name;

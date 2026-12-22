@@ -59,7 +59,7 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
     {
         if (Border is { } own) return own;
         if (look.Gradient) return theme.Gradient.At((column + 2.0 * row) / Math.Max(1, width - 1 + 2.0 * (height - 1)));
-        return look.BorderTone is { } tone ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
+        return look.BorderTone is { } tone ? tone.Style(theme).Bold(false) : theme.BorderStyle;
     }
 
     /// <summary>A horizontal line with a text in it.</summary>

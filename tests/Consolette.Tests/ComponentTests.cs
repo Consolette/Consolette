@@ -210,9 +210,9 @@ public sealed class ContainerTests
             docs
             ╰─ a name that is…
             """;
-        Shown.Is(expected, tree.Cut(), 19);
+        Shown.Is(expected, tree.Shorten(), 19);
         Assert.Equal((18, 6), tree.Measure(19));
-        Assert.EndsWith("╰─ a name that is\n   much too long\n   for this window", Shown.Text(tree.Cut(false), 19), StringComparison.Ordinal);
+        Assert.EndsWith("╰─ a name that is\n   much too long\n   for this window", Shown.Text(tree.Shorten(false), 19), StringComparison.Ordinal);
         Assert.Equal("shop\n`- src\n   +- Cart.cs", string.Join("\n", Shown.Text(tree.Style(TreeStyles.Ascii)).Split('\n')[..3]));
     }
 
@@ -248,7 +248,7 @@ public sealed class ProgressLookTests
 
     [Fact]
     public void Bar_set_by_hand_wins_over_the_preset() =>
-        Shown.Is("####....", new ProgressBar(value: 50).Fill('#').Empty('.').ShowPercentage(false).Style(ProgressBarStyles.Dots), 8);
+        Shown.Is("####....", new ProgressBar(value: 50).Fill('#').Empty('.').Percent(false).Style(ProgressBarStyles.Dots), 8);
 
     [Fact]
     public void Spinner_label_does_not_move()

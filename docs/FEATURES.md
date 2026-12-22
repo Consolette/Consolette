@@ -36,7 +36,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Color that flows from one to another | `UI.Say("<gradient=ocean>From sky to sea</>")` | yes |
 | A line built step by step | `UI.Line("Took ").Success("23 ms").Muted(" cached").Print()` | yes |
 | Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
-| One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").NoWrap().Print()` | yes |
+| One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").Shorten().Print()` | yes |
 | Text in the middle or on the right | `UI.Line("Welcome").Center().Print()` | yes, every row by itself |
 | 33 color themes | `UI.Theme = UiThemes.Nord` | yes |
 | Your own theme from one color | `UI.Theme = UiTheme.From(UiColor.Teal)` | yes, `UiTheme.From("#e4572e", "#10203a")` also takes your background |
@@ -355,7 +355,7 @@ public sealed class Member
 |---|---|---|
 | Commands, arguments, options | `UI.App("shop", "A shop").Command("add", "Adds", c => c.Argument<string>("name", "Name").Option("count\|n", "How many", 1).Do((name, count) => UI.Ok(name))).Run(["add", "pear", "-n", "3"])` | yes, up to 8 values with their types |
 | Yes/no, counted, repeated, pairs | `UI.App("a", "A").Flag("force\|f", "No question").Count("verbose\|v", "More").Do((f, v) => UI.Ok($"{f} {v}")).Run(["-fvv"])` | yes, `--no-force` too |
-| Checks | `UI.App("a", "A").Option("port", "Port", 80).Between(1, 65535).Do(p => UI.Ok($"{p}")).Run(["--port", "443"])` | yes, also files, folders and a fixed list |
+| Checks | `UI.App("a", "A").Option("port", "Port", 80).Range(1, 65535).Do(p => UI.Ok($"{p}")).Run(["--port", "443"])` | yes, also files, folders and a fixed list |
 | Value from the environment | `UI.App("a", "A").Option("token", "Token", "none").FromEnvironment("SHOP_TOKEN").Do(t => UI.Ok(t)).Run([])` | yes |
 | Commands in commands | `UI.App("a", "A").Command("user", "Users", u => u.Command("list", "All", c => c.Do(() => UI.Ok("Ann")))).Run(["user", "list"])` | yes |
 | Help, version, "Did you mean" | `UI.App("a", "A").Version("1.2").Do(() => { }).Run(["--help"])` | yes |

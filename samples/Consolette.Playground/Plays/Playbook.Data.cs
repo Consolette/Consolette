@@ -56,7 +56,7 @@ public static partial class Playbook
             .Number("Months", 1, 12, (c, months) => c.Months(months), 1)
             .Toggle("Week numbers", c => c.WeekNumbers())
             .Choice("First day", Every<DayOfWeek>(), (c, day) => c.StartsOn(day), "Monday")
-            .Toggle("List below", c => c.HideLegend(), on: true),
+            .Toggle("List below", c => c.Legend(false), on: true),
 
         Play.Of("Timeline", k => new Timeline().Add("09:12", "Build started").Add("09:14", "Tests passed", "334 tests", Tone.Success).Add("09:20", k.Text("Last"), k.Text("Details"), k.Pick<Tone>("Tone")))
             .Choice("Style", Looks<TimelineStyle>(typeof(TimelineStyles)), (t, style) => t.Style(style))

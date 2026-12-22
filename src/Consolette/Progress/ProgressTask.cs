@@ -313,8 +313,8 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     /// <summary>Ends it: it was not necessary.</summary>
     public ProgressTask Skip(string reason = "") => End(WorkState.Skipped, reason);
 
-    /// <summary>Ends it, like <see cref="Done"/>.</summary>
-    public void Complete() => Finish(null, completed: true);
+    /// <summary>Done, and the bar that stands alone or is a guest goes away.</summary>
+    internal void Complete() => Finish(null, completed: true);
 
     /// <summary>
     /// Ends it. Work that did not reach its end is shown as stopped. When the task was made alone, by

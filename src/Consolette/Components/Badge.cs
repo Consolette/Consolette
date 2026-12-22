@@ -68,7 +68,7 @@ public sealed partial class Badge : UiBlock<Badge>
         {
             UiStyle name = RowKit.Filled(theme.IsLight ? UiColor.Rgb(208, 215, 222) : UiColor.Rgb(60, 66, 76));
             if (label.Length > 0) row.Put($" {label} ", name);
-            return row.Put($" {value} ", RowKit.Filled(color.Foreground).WithBold());
+            return row.Put($" {value} ", RowKit.Filled(color.Foreground).Bold());
         }
 
         row.Put(_style.Open, _style.ColoredEdge ? color : quiet);

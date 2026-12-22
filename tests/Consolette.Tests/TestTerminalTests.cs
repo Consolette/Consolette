@@ -52,7 +52,7 @@ public class TestTerminalTests
         var buffer = ScreenBuffer.Create(40, 5);
         // Relative diffs anchor the first cell at the cursor, so content written
         // after a blank frame starts at the top-left of the screen.
-        buffer.WriteText(0, 0, "rendered", UiStyle.Plain.WithForeground(UiColor.Ansi256(208)));
+        buffer.WriteText(0, 0, "rendered", UiStyle.Plain.Color(UiColor.Ansi256(208)));
 
         var output = term.CreateOutput();
         var diff = new FrameDiff();

@@ -315,7 +315,7 @@ public sealed partial class Pager : UiBlock<Pager>
         if (_outline is not null && !still) rows = Outline(framed ? page - 4 : page, free);
         if (framed)
         {
-            rows = RowKit.Frame([.. rows.Select(row => row.Pad(page - 4))], page, _style.Frame!, _style.Tone.Style(theme).WithBold(false), theme, title.Cut(page - 6));
+            rows = RowKit.Frame([.. rows.Select(row => row.Pad(page - 4))], page, _style.Frame!, _style.Tone.Style(theme).Bold(false), theme, title.Cut(page - 6));
         }
 
         rows = [.. head, .. rows, .. below];
@@ -471,7 +471,7 @@ public sealed partial class Pager : UiBlock<Pager>
                 bool keys = NamesKeys && page >= 40;
                 int room = page - (keys ? 16 : 6), done = (int)Math.Round(room * part);
                 if (room < 4) return RowKit.Of(text, theme.MutedStyle).Cut(width);
-                Row line = RowKit.Of(RowKit.Space(margin), default).Put(RowKit.Repeat('━', done), _style.Tone.Style(theme).WithBold(false))
+                Row line = RowKit.Of(RowKit.Space(margin), default).Put(RowKit.Repeat('━', done), _style.Tone.Style(theme).Bold(false))
                     .Put(RowKit.Repeat('─', room - done), theme.BorderStyle).Put(text.PadLeft(6), theme.MutedStyle);
                 return keys ? line.Put("   q", theme.TextStyle).Put(" close", theme.MutedStyle) : line;
             }
@@ -506,11 +506,11 @@ public sealed partial class Pager : UiBlock<Pager>
             if (NewLines is > 0 and var more) Add(more == 1 ? "1 new line" : string.Create(CultureInfo.InvariantCulture, $"{more:N0} new lines"), string.Empty, theme.AccentStyle);
             else Add(string.Empty, _sticks && _follows ? "following" : Percent(part), default);
             if (text.Columns > _room) Add(string.Empty, string.Create(CultureInfo.InvariantCulture, $"columns {_side + 1}–{Math.Min(text.Columns, _side + _room)} of {text.Columns}"), default);
-            if (_word.Length > 0) Add($"\"{_word}\"", string.Empty, theme.AccentStyle.WithBold(false));
+            if (_word.Length > 0) Add($"\"{_word}\"", string.Empty, theme.AccentStyle.Bold(false));
         }
 
         if (_word.Length > 0) Add(_found.Count == 0 ? "not found" : string.Create(CultureInfo.InvariantCulture, $"{_at + 1:N0} of {_found.Count:N0}"), string.Empty,
-            _found.Count == 0 ? theme.WarningStyle.WithBold(false) : theme.TextStyle);
+            _found.Count == 0 ? theme.WarningStyle.Bold(false) : theme.TextStyle);
         int used = row.Columns() + (row.Count > 0 ? 4 : 0), left = room - used;
         if (!NamesKeys || left < 7 || PromptLook.Keys(left, string.Empty, theme, [.. LineKeys(text, left)]) is not { Count: > 0 } keys) return row.Cut(room);
         return row.Pad(used).Put(keys);

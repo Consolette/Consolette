@@ -93,7 +93,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
     private static List<Row> FieldRows(UiTheme theme, IQuestion question, bool here, bool beside, int column, int room, int most)
     {
         PromptParts parts = question.Inside(theme, here);
-        UiStyle color = parts.Refused ? theme.ErrorStyle.WithBold(false) : here ? theme.AccentStyle.WithBold(false) : theme.TextStyle;
+        UiStyle color = parts.Refused ? theme.ErrorStyle.Bold(false) : here ? theme.AccentStyle.Bold(false) : theme.TextStyle;
         Row label = RowKit.Of(here ? "▸ " : "  ", color.Bold()).Put(question.Label(theme).Select(s => s.Style == theme.TextStyle ? new TextSegment(s.Text, here ? color.Bold() : color) : s).ToList());
         var rows = new List<Row>();
         int inner = Math.Max(1, room - column - 1);
@@ -141,7 +141,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
             Row left = RowKit.Of(RowKit.Space(column + 1), default);
             if (parts.Problem.Length > 0)
             {
-                return RowKit.Wrap(parts.Problem, theme.ErrorStyle.WithBold(false), Math.Max(1, inner - 2)).Select((row, i) => new Row(left).Put(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row));
+                return RowKit.Wrap(parts.Problem, theme.ErrorStyle.Bold(false), Math.Max(1, inner - 2)).Select((row, i) => new Row(left).Put(i == 0 ? "✗ " : "  ", theme.ErrorStyle).Put(row));
             }
 
             if (here && parts.Below?.Invoke(inner, parts.OpenRows) is { Count: > 0 } below) return below.Select(row => new Row(left).Put(row));

@@ -118,7 +118,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     }
 
     /// <summary>Shows or hides the percent number.</summary>
-    public ProgressBar ShowPercentage(bool show = true)
+    public ProgressBar Percent(bool show = true)
     {
         _showPercentage = show;
         return this;
@@ -161,7 +161,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
         UiColor color = _style.Tone == Tone.Default ? theme.Accent : _style.Tone.Color(theme);
         Row piece = _style.Paint == ChartPaint.Gradient && _fillStyle is null
             ? RowKit.Paint(full[from..to], theme.Gradient, default, from, columns)
-            : RowKit.Of(full[from..to], _fillStyle ?? UiStyle.Plain.Color(color).WithDim(_style.Quiet));
+            : RowKit.Of(full[from..to], _fillStyle ?? UiStyle.Plain.Color(color).Dim(_style.Quiet));
         UiStyle open = _emptyStyle ?? (_style.Trough ? UiStyle.Plain.On(theme.Surface) : theme.BorderStyle);
         char empty = _empty ?? _style.Empty;
         return RowKit.Of(RowKit.Repeat(empty, from), open)
@@ -192,7 +192,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
         {
             UiColor color = _style.Paint == ChartPaint.ByValue ? Gradient.Traffic.Reversed().At(part)
                 : _style.Tone == Tone.Default ? theme.Accent : _style.Tone.Color(theme);
-            UiStyle style = _fillStyle ?? UiStyle.Plain.Color(color).WithDim(_style.Quiet);
+            UiStyle style = _fillStyle ?? UiStyle.Plain.Color(color).Dim(_style.Quiet);
             row = RowKit.Of(done, style);
         }
 

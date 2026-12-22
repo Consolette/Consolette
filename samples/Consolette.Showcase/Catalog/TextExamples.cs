@@ -62,10 +62,10 @@ public static class TextExamples
                 """),
         Example.Of("Text", "Your own style", "Any color, bold, italic or underlined text.",
             () => UI.Line("Read the ")
-                .Styled("migration guide", UiStyle.Plain.WithForeground(UiColor.FromHex("#e879f9")).WithUnderline())
+                .Styled("migration guide", UiStyle.Plain.Color(UiColor.FromHex("#e879f9")).Underline())
                 .Text(" before you update."),
             code: """
-                var link = UiStyle.Plain.WithForeground(UiColor.FromHex("#e879f9")).WithUnderline();
+                var link = UiStyle.Plain.Color(UiColor.FromHex("#e879f9")).Underline();
                 UI.Line("Read the ").Styled("migration guide", link).Text(" before you update.").Print();
                 """),
     ];

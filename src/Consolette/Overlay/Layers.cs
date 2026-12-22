@@ -84,7 +84,7 @@ internal static class Layers
         {
             UiColor back = style.Background, onto = ground(back.Kind == ColorKind.None ? below : back);
             UiColor text = style.Foreground.Kind == ColorKind.None ? theme.Text : style.Foreground;
-            UiStyle dim = style.WithBold(false).Color(text.Mix(onto, amount));
+            UiStyle dim = style.Bold(false).Color(text.Mix(onto, amount));
             return ground == Same || (back.Kind == ColorKind.None && onto == below) ? dim : dim.On(onto);
         };
     }

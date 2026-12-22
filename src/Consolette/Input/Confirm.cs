@@ -75,7 +75,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private protected override void Finished(bool answer) => Result = answer;
 
-    private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).WithBold(false));
+    private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).Bold(false));
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
@@ -142,7 +142,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     private Func<int, Row> Keys(UiTheme theme, string arrows) =>
         room => PromptLook.Keys(room, string.Empty, theme, (arrows, "move"), ("Enter", "take"), ($"{char.ToLowerInvariant(_yes[0])}/{char.ToLowerInvariant(_no[0])}", "answer"));
 
-    private UiStyle Color(bool yes, UiTheme theme) => (yes ? Shape.YesTone : Shape.NoTone).Style(theme).WithBold(false);
+    private UiStyle Color(bool yes, UiTheme theme) => (yes ? Shape.YesTone : Shape.NoTone).Style(theme).Bold(false);
 
     /// <summary>[Y/n]: the big letter is the answer for Enter.</summary>
     private Row Letters(UiTheme theme)

@@ -73,13 +73,13 @@ public abstract class ColumnOptions<TSelf> where TSelf : ColumnOptions<TSelf>
     public TSelf Shorten() => Set(s => s.Overflow = Overflow.Shorten);
 
     /// <summary>Keeps every cell in one row and cuts a longer text without a mark.</summary>
-    public TSelf Crop() => Set(s => s.Overflow = Overflow.Crop);
+    public TSelf Cut() => Set(s => s.Overflow = Overflow.Crop);
 
     /// <summary>Colors the cells by their meaning.</summary>
     public TSelf Tone(Tone tone) => Set(s => s.Tone = tone);
 
-    /// <summary>Sets color and effects of the cells. A color works too: <c>.Look(UiColor.Orange)</c>.</summary>
-    public TSelf Look(UiStyle style) => Set(s => s.Style = style);
+    /// <summary>Sets color and effects of the cells. A color works too: <c>.Style(UiColor.Orange)</c>.</summary>
+    public TSelf Style(UiStyle style) => Set(s => s.Style = style);
 
     /// <summary>Writes numbers and dates with a .NET format such as "0.0", "N2" or "P1", or with "bytes", "duration", "short" or "money €".</summary>
     public TSelf Format(string format) => Set(s => s.Format = format);

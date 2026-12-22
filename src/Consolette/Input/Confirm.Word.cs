@@ -45,7 +45,7 @@ public sealed partial class Confirm
     {
         UiStyle letters = IsTyped ? Color(true, theme).Bold() : theme.TextStyle;
         string example = InForm && _typed!.Text.Length == 0 ? Hint : string.Empty; // the form shows the label itself, so the text to type stands in the field
-        return With(theme, typed: true, field: room => _typed!.Show(room, active, letters, theme.MutedStyle, theme.TextStyle.WithReverse(true), example),
+        return With(theme, typed: true, field: room => _typed!.Show(room, active, letters, theme.MutedStyle, theme.TextStyle.Reverse(true), example),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Enter", IsTyped ? "yes" : "no"), ("Esc", "cancel")));
     }
 }

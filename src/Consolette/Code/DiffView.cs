@@ -47,9 +47,9 @@ public sealed class DiffView : UiBlock<DiffView>
     }
 
     /// <summary>Cuts long lines with "…". Without this they go on in the next row, behind a small sign.</summary>
-    public DiffView Cut(bool cut = true)
+    public DiffView Shorten(bool shorten = true)
     {
-        _cut = cut;
+        _cut = shorten;
         return this;
     }
 

@@ -108,7 +108,7 @@ public sealed class LayoutTests
     [Fact]
     public void Pane_CustomBorderStyle_Applied()
     {
-        var borderStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#FF0000"));
+        var borderStyle = UiStyle.Plain.Color(UiColor.FromHex("#FF0000"));
         var pane = new Pane().BorderStyle(borderStyle).Title("Test");
         var buffer = ScreenBuffer.Create(80, 10);
         pane.Render(buffer, 0, 0, 40, 6);
@@ -233,8 +233,8 @@ public sealed class LayoutTests
     [Fact]
     public void TabBar_CustomStyles_Applied()
     {
-        var tabStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#00FF00"));
-        var selectedStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#FF0000"));
+        var tabStyle = UiStyle.Plain.Color(UiColor.FromHex("#00FF00"));
+        var selectedStyle = UiStyle.Plain.Color(UiColor.FromHex("#FF0000"));
 
         var tabBar = new TabBar()
             .Tabs(new[] { "A", "B" })
@@ -251,14 +251,14 @@ public sealed class LayoutTests
     // ---------- Form ----------
 
     [Fact]
-    public void Form_AddField_SetsFirstFieldFocused()
+    public void Form_Question_SetsFirstFieldFocused()
     {
         var reader = new TestInputReader();
         var form = new Form(reader);
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
+        form.Question(box1);
         Assert.Equal(0, form.FocusedFieldIndex);
         Assert.True(box1.IsFocused);
     }
@@ -271,8 +271,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         reader.SendTab();
         while (reader.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None))
@@ -293,8 +293,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         // Tab to second field
         reader.SendTab();
@@ -323,9 +323,9 @@ public sealed class LayoutTests
         var box2 = new TextBox(reader);
         var box3 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
-        form.AddField(box3);
+        form.Question(box1);
+        form.Question(box2);
+        form.Question(box3);
 
         // Tab to second
         reader.SendTab();
@@ -359,8 +359,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         // Shift+Tab at first should cycle to last
         reader.SendKey(ConsoleKey.Tab, '\t', ConsoleModifiers.Shift);
@@ -380,8 +380,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         // Type into first field
         reader.SendText("hello");
@@ -418,8 +418,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader).Label("Field 1");
         var box2 = new TextBox(reader).Label("Field 2");
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         var buffer = ScreenBuffer.Create(80, 10);
         form.Render(buffer, 0, 0, 40);
@@ -437,8 +437,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         Assert.Same(box1, form.FocusedField);
 
@@ -459,8 +459,8 @@ public sealed class LayoutTests
         var box1 = new TextBox(reader);
         var box2 = new TextBox(reader);
 
-        form.AddField(box1);
-        form.AddField(box2);
+        form.Question(box1);
+        form.Question(box2);
 
         Assert.Equal(2, form.Fields.Count);
         Assert.Same(box1, form.Fields[0]);

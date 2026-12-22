@@ -40,7 +40,7 @@ public class AppValueTests
     [InlineData("--size 3 --size 9", "2: ✗ --size must be from 1 to 5, not \"3, 9\".")]
     [InlineData("", "")]
     public void Between_looks_at_every_value_of_a_list(string line, string expected) => Assert.Equal(expected, Got((app, got) =>
-        app.Options<int>("size", "Sizes").Between([1], [5]).Do(all => got.AddRange(all.Select(n => $"{n}"))), line));
+        app.Options<int>("size", "Sizes").Range([1], [5]).Do(all => got.AddRange(all.Select(n => $"{n}"))), line));
 
     [Fact]
     public void Pairs_can_have_an_own_parser() => Assert.Equal("a=1 b=2", Got((app, got) =>

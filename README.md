@@ -666,7 +666,7 @@ using Consolette;
 return UI.App("shop", "Manages a small shop")
     .Command("add", "Adds an item", c => c
         .Argument<string>("name", "Name of the item")
-        .Option("count|n", "How many", 1).Between(1, 100)
+        .Option("count|n", "How many", 1).Range(1, 100)
         .Do((name, count) => UI.Ok($"{count} x {name}")))
     .Command("list", "Shows all items", c => c
         .Do(() => UI.Table(["Item", "Count"], [["Apple", 3], ["Pear", 12]])))

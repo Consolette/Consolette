@@ -170,14 +170,14 @@ public sealed partial class BulletList : UiBlock<BulletList>
         int lead = check.Columns();
         if (width - lead < Math.Min(LeastRoom, width - 1)) lead = 0;
         List<Row> rows = item.Content is not StyledLine text ? item.Content.RowsFor(width - lead)
-            : text.Layout(width - lead, item.Done == true ? theme.MutedStyle : item.Tone == Tone.Default ? theme.TextStyle : item.Tone.Style(theme).WithBold(false));
+            : text.Layout(width - lead, item.Done == true ? theme.MutedStyle : item.Tone == Tone.Default ? theme.TextStyle : item.Tone.Style(theme).Bold(false));
         if (rows.Count == 0) rows = [[]];
         if (lead == 0) return rows;
         return [.. rows.Select((row, i) => new Row(i == 0 ? check : RowKit.Of(RowKit.Space(lead), default)).Put(row))];
     }
 
     private static UiStyle CheckColor(Item item, UiTheme theme) =>
-        item.Done == true ? theme.SuccessStyle : item.Tone != Tone.Default ? item.Tone.Style(theme).WithBold(false) : theme.MutedStyle;
+        item.Done == true ? theme.SuccessStyle : item.Tone != Tone.Default ? item.Tone.Style(theme).Bold(false) : theme.MutedStyle;
 
     /// <summary>True when the check mark stands in the place of the sign. A number, a line and a short sign stay in front of a check mark.</summary>
     private bool TakesPlace(int level, BulletListStyle style) =>
@@ -190,9 +190,9 @@ public sealed partial class BulletList : UiBlock<BulletList>
     {
         Item item = _items[index];
         if ((item.Done is not null || style.ChecksAll) && TakesPlace(level, style)) return RowKit.Of(item.Done == true ? style.Checks.Done : style.Checks.Open, CheckColor(item, theme));
-        UiStyle color = item.Tone != Tone.Default ? item.Tone.Style(theme).WithBold(false) : style.Lines ? theme.BorderStyle : level switch
+        UiStyle color = item.Tone != Tone.Default ? item.Tone.Style(theme).Bold(false) : style.Lines ? theme.BorderStyle : level switch
         {
-            0 => theme.AccentStyle.WithBold(false),
+            0 => theme.AccentStyle.Bold(false),
             1 => UiStyle.Plain.Color(theme.Secondary),
             _ => theme.MutedStyle,
         };

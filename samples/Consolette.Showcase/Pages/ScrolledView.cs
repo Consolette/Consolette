@@ -13,6 +13,6 @@ internal sealed class ScrolledView
         if (content.Height <= rows) return new BufferView(content);
         rows = Math.Max(1, rows - 1);
         Row = Math.Clamp(Row, 0, content.Height - rows);
-        return new BufferView(content, Row, rows).Above(UI.Line().Muted($"rows {Row + 1} to {Row + rows} of {content.Height}, {hint}").NoWrap());
+        return new BufferView(content, Row, rows).Above(UI.Line().Muted($"rows {Row + 1} to {Row + rows} of {content.Height}, {hint}").Shorten());
     }
 }

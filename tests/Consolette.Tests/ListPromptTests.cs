@@ -187,7 +187,7 @@ public sealed class ListPromptTests
     [Fact]
     public void Pages_and_ends()
     {
-        Select<int> list = new Select<int>("Number").Items(Enumerable.Range(1, 100)).PageSize(5);
+        Select<int> list = new Select<int>("Number").Items(Enumerable.Range(1, 100)).MaxRows(5);
         Assert.Equal(6, list.Press(ConsoleKey.PageDown).SelectedItem);
         Assert.Equal(100, list.Press(ConsoleKey.End).SelectedItem);
         Assert.Equal(95, list.Press(ConsoleKey.PageUp).SelectedItem);
@@ -198,7 +198,7 @@ public sealed class ListPromptTests
     [Fact]
     public void Every_item_can_be_seen_while_moving()
     {
-        Select<int> list = new Select<int>("Number").Items(Enumerable.Range(1, 40)).PageSize(6);
+        Select<int> list = new Select<int>("Number").Items(Enumerable.Range(1, 40)).MaxRows(6);
         foreach (ConsoleKey key in new[] { ConsoleKey.DownArrow, ConsoleKey.UpArrow })
         {
             for (int i = 0; i < 45; i++)

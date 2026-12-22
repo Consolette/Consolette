@@ -24,7 +24,7 @@ public sealed class Rule : UiBlock<Rule>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        var line = _style.AccentLine ? theme.AccentStyle.WithBold(false) : theme.MutedStyle;
+        var line = _style.AccentLine ? theme.AccentStyle.Bold(false) : theme.MutedStyle;
         // The title keeps at least two characters of line on each side.
         Row title = TitleRow(theme, theme.HeadingStyle).Cut(Math.Max(0, width - 4 - _style.Open.Length - _style.Close.Length));
         if (title.Columns() == 0) return [RowKit.Of(Line(0, width, width), line)];

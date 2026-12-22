@@ -554,7 +554,7 @@ public sealed class InputTests
         var reader = new TestInputReader();
         var select = new Select<string>(reader)
             .Items(new[] { "a", "b", "c", "d", "e" })
-            .PageSize(3);
+            .MaxRows(3);
 
         var buffer = ScreenBuffer.Create(80, 10);
         select.Render(buffer, 0, 0, 40);

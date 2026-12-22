@@ -294,7 +294,7 @@ internal static class Markup
         "s" or "strike" => style.Strike(),
         "dim" => style.Dim(),
         "reverse" => style.Reverse(),
-        "blink" => style.WithBlink(),
+        "blink" => style.Blink(),
         _ => null,
     };
 }

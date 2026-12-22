@@ -83,7 +83,7 @@ internal sealed class GuideOutput : UiOutput
 
     private Row Sign(GuideRow kind, bool first, UiTheme theme)
     {
-        UiStyle line = theme.BorderStyle, main = Style.Tone.Style(theme).WithBold(false);
+        UiStyle line = theme.BorderStyle, main = Style.Tone.Style(theme).Bold(false);
         if (kind == GuideRow.Below) return RowKit.Of(RowKit.Space(Own), default);
         if (kind == GuideRow.Text || !first) return Place(Style.Line, kind == GuideRow.Here ? main : line);
         if (Style.Numbers && kind is GuideRow.Here or GuideRow.Done or GuideRow.Cancelled)
@@ -98,7 +98,7 @@ internal sealed class GuideOutput : UiOutput
             GuideRow.Title => Place(Style.First, main),
             GuideRow.Here => Place(Style.Here, main.Bold()),
             GuideRow.Cancelled => Place(Style.DoneMark.Length > 0 ? Style.Done : "✗", Style.DoneMark.Length > 0 ? line : theme.ErrorStyle),
-            GuideRow.Done => Place(Style.Done, Style.DoneMark.Length > 0 ? line : theme.SuccessStyle.WithBold(false)),
+            GuideRow.Done => Place(Style.Done, Style.DoneMark.Length > 0 ? line : theme.SuccessStyle.Bold(false)),
             _ => Place(Style.Last, main),
         };
     }

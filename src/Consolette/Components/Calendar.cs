@@ -156,10 +156,10 @@ public sealed partial class Calendar : UiBlock<Calendar>
         return this;
     }
 
-    /// <summary>Hides the list of the marked days below the calendar.</summary>
-    public Calendar HideLegend()
+    /// <summary>Shows or hides the list of the marked days below the calendar.</summary>
+    public Calendar Legend(bool show = true)
     {
-        _hideLegend = true;
+        _hideLegend = !show;
         return this;
     }
 

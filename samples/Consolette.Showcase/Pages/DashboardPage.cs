@@ -103,7 +103,7 @@ public sealed class DashboardPage : ShowcasePage
         for (int i = last - Math.Max(1, rows) + 1; i <= last; i++)
         {
             (Tone tone, string text) = Events[i * 7 % Events.Length];
-            log.Add(UI.Line().Muted($"{start + TimeSpan.FromSeconds(i):hh\\:mm\\:ss} ").Styled("● ", tone).Text(text).NoWrap());
+            log.Add(UI.Line().Muted($"{start + TimeSpan.FromSeconds(i):hh\\:mm\\:ss} ").Styled("● ", tone).Text(text).Shorten());
         }
 
         return log;

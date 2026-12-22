@@ -80,7 +80,7 @@ public sealed record LogStyle
     internal List<Row> Rows(LogEntry entry, int width, int categoryWidth, UiTheme theme)
     {
         int kind = Math.Clamp((int)entry.Kind, 0, Words.Length - 1);
-        UiStyle color = ToneOf(entry.Kind).Style(theme).WithBold(false);
+        UiStyle color = ToneOf(entry.Kind).Style(theme).Bold(false);
         if (Shape == LogShape.Fields) return Fields(entry, kind, width, color, theme);
         if (Shape == LogShape.Json)
         {
@@ -112,7 +112,7 @@ public sealed record LogStyle
             bool column = Mark is LogMark.Word or LogMark.Pill && Around.Close.Length == 0 && !narrow;
             int room = column ? Math.Min(categoryWidth, 16) : 0;
             string category = RowKit.OneRow(entry.Category);
-            head.Put(category + (column ? string.Empty : ":"), theme.AccentStyle.WithBold(false));
+            head.Put(category + (column ? string.Empty : ":"), theme.AccentStyle.Bold(false));
             head.Put(RowKit.Space(Math.Max(room - CharacterWidth.Width(category), 0) + (column ? 2 : 1)), default);
             if (column && head.Columns() <= width * 2 / 5) indent = head.Columns();
         }
@@ -243,7 +243,7 @@ public sealed record LogStyle
 
         if (Time.Length > 0) Put("time", entry.Time.ToString(Time, CultureInfo.InvariantCulture), theme.TextStyle);
         Put("level", Words[kind], color);
-        if (entry.Category.Length > 0) Put("from", ValueText(entry.Category), theme.AccentStyle.WithBold(false));
+        if (entry.Category.Length > 0) Put("from", ValueText(entry.Category), theme.AccentStyle.Bold(false));
         Put("text", ValueText(entry.Text.PlainText), entry.Kind == LogKind.Error ? theme.ErrorStyle : theme.TextStyle);
         foreach ((string name, object? value) in entry.Values) Put(name, ValueText(value), theme.InfoStyle);
         foreach ((string name, object? value) in entry.Data) Put(name, ValueText(value), theme.InfoStyle);

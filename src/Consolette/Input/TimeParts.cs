@@ -198,9 +198,9 @@ internal sealed class TimeParts
     /// <summary>The time in one row. The part that the keys change is filled. It has always the same width, so nothing jumps.</summary>
     public Row Line(UiTheme theme, bool active, Tone tone, int room)
     {
-        if (!active || room < Parts.Length * 5 - 1) return RowKit.Of(Text(), tone.Style(theme).WithBold(active));
+        if (!active || room < Parts.Length * 5 - 1) return RowKit.Of(Text(), tone.Style(theme).Bold(active));
         var row = new Row();
-        UiStyle color = tone.Style(theme).WithBold(false);
+        UiStyle color = tone.Style(theme).Bold(false);
         for (int i = 0; i < Parts.Length; i++)
         {
             if (i > 0) row.Put(Parts[i] == Part.Half ? " " : ":", theme.MutedStyle);
@@ -234,7 +234,7 @@ internal sealed class TimeParts
         for (int i = 0; i < Parts.Length; i++)
         {
             bool here = active && i == At;
-            UiStyle line = here ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
+            UiStyle line = here ? tone.Style(theme).Bold(false) : theme.BorderStyle;
             if (i > 0)
             {
                 top.Put(" ", default);
@@ -243,7 +243,7 @@ internal sealed class TimeParts
             }
 
             top.Put(here ? "┏━━━━┓" : "╭────╮", line);
-            middle.Put(here ? "┃ " : "│ ", line).Put(TextOf(_value, Parts[i]), here ? tone.Style(theme).WithBold() : theme.TextStyle).Put(here ? " ┃" : " │", line);
+            middle.Put(here ? "┃ " : "│ ", line).Put(TextOf(_value, Parts[i]), here ? tone.Style(theme).Bold() : theme.TextStyle).Put(here ? " ┃" : " │", line);
             bottom.Put(here ? "┗━━━━┛" : "╰────╯", line);
         }
 
@@ -254,7 +254,7 @@ internal sealed class TimeParts
     private List<Row> Wheel(UiTheme theme, bool active, Tone tone, int around)
     {
         var rows = new List<Row>();
-        UiStyle color = tone.Style(theme).WithBold(false);
+        UiStyle color = tone.Style(theme).Bold(false);
         for (int y = around; y >= -around; y--)
         {
             if (y == 0)
@@ -297,8 +297,8 @@ internal sealed class TimeParts
                 bool here = active && i == At;
                 int wide = Math.Max(Parts[i] == Part.Half ? 0 : 7, RowKit.Widest(letters[i]));
                 if (i > 0) row.Put(y < colon.Count && Parts[i] != Part.Half ? new Row().Put(" ", default).Put(colon[y]).Pad(3) : RowKit.Of("   ", default));
-                if (y == height) row.Put(RowKit.Repeat(here ? '▔' : ' ', wide), tone.Style(theme).WithBold(false));
-                else row.Put(new Row().Put(letters[i][y]).Pad(wide).OnStyle(here ? tone.Style(theme).WithBold(false) : theme.TextStyle));
+                if (y == height) row.Put(RowKit.Repeat(here ? '▔' : ' ', wide), tone.Style(theme).Bold(false));
+                else row.Put(new Row().Put(letters[i][y]).Pad(wide).OnStyle(here ? tone.Style(theme).Bold(false) : theme.TextStyle));
             }
 
             picture.Add(row);
@@ -327,7 +327,7 @@ internal sealed class TimeParts
             {
                 (char hour, char minute, char edge) = (hours.Glyph(x, y), minutes.Glyph(x, y), ring.Glyph(x, y));
                 char all = (char)(hour | minute | edge);
-                row.Put(all == '\0' ? " " : all.ToString(), hour != '\0' ? tone.Style(theme).WithBold() : minute != '\0' ? theme.TextStyle : theme.BorderStyle);
+                row.Put(all == '\0' ? " " : all.ToString(), hour != '\0' ? tone.Style(theme).Bold() : minute != '\0' ? theme.TextStyle : theme.BorderStyle);
             }
 
             picture.Add(row);
@@ -354,7 +354,7 @@ internal sealed class TimeParts
         {
             int second = Math.Min(LastSecond, (int)((long)x * Day / (size - 1)));
             double light = Math.Clamp((1 - Math.Cos(second / (double)Day * 2 * Math.PI)) * 0.75 - 0.25, 0, 1);
-            if (x == at) line.Put("●", tone.Style(theme).WithBold(active));
+            if (x == at) line.Put("●", tone.Style(theme).Bold(active));
             else if (IsAllowed(second)) line.Put("━", theme.Info.Mix(theme.Warning, light));
             else line.Put("┄", theme.BorderStyle);
         }

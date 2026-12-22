@@ -53,9 +53,9 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>Sets the largest number of rows for the files. Without it the height of the window decides.</summary>
-    public TSelf PageSize(int rows)
+    public TSelf MaxRows(int rows)
     {
-        Browser.PageSize(rows);
+        Browser.MaxRows(rows);
         return (TSelf)this;
     }
 
@@ -149,7 +149,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     /// <summary>A path that is shortened in the middle, so that the name of the file stays. In a form there is only room for the name.</summary>
     private protected Row PathInColor(string path, UiTheme theme)
     {
-        if (InForm) return RowKit.Of(RowKit.Clean(Browser.NameOf(path)), theme.AccentStyle.WithBold(false));
+        if (InForm) return RowKit.Of(RowKit.Clean(Browser.NameOf(path)), theme.AccentStyle.Bold(false));
         int room = (Room > 0 ? Room : UI.Output.Width) - CharacterWidth.Width(LabelText) - 4;
         return Browser.InColor(path, Math.Max(12, room));
     }

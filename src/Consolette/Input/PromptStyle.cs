@@ -129,7 +129,7 @@ internal static class PromptLook
     /// <summary>The rows of the question, at most <paramref name="limit"/> of them.</summary>
     public static List<Row> Draw(PromptParts parts, PromptStyle look, int width, int limit, UiTheme theme)
     {
-        UiStyle main = parts.Refused ? theme.ErrorStyle : look.Tone.Style(theme).WithBold(false);
+        UiStyle main = parts.Refused ? theme.ErrorStyle : look.Tone.Style(theme).Bold(false);
         bool bare = parts.Question.Count == 0;
         bool framed = !bare && look.Frame is not null && width >= (parts.Body is null ? 12 : 20);
         bool side = !bare && look.Side is not null && width >= 8;
@@ -288,7 +288,7 @@ internal static class PromptLook
     /// <summary>The keys and what they do: "Enter choose   Esc cancel". What does not fit is left out.</summary>
     public static Row Keys(int width, string before, UiTheme theme, params (string Key, string What)[] keys)
     {
-        Row row = RowKit.Of(before, theme.AccentStyle.WithBold(false));
+        Row row = RowKit.Of(before, theme.AccentStyle.Bold(false));
         int used = row.Columns();
         foreach (var (key, what) in keys)
         {

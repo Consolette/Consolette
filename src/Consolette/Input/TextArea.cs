@@ -218,11 +218,11 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (string.IsNullOrWhiteSpace(answer)) return RowKit.Of("(empty)", theme.MutedStyle);
         string[] lines = answer.ReplaceLineEndings("\n").Split('\n');
         string first = RowKit.Clean(Array.Find(lines, line => !string.IsNullOrWhiteSpace(line))!.Replace('\t', ' ').Trim());
-        if (lines.Length == 1) return RowKit.Of(first, theme.AccentStyle.WithBold(false));
+        if (lines.Length == 1) return RowKit.Of(first, theme.AccentStyle.Bold(false));
         // The number of lines stays visible: the first line is made shorter for it.
         string more = string.Create(CultureInfo.InvariantCulture, $" … {lines.Length} lines");
         int room = (Room > 0 ? Room : UI.Output.Width) - CharacterWidth.Width(LabelText) - 4 - more.Length;
-        return RowKit.Of(RowKit.Shorten(first, Math.Max(12, room)).TrimEnd('…'), theme.AccentStyle.WithBold(false)).Put(more, theme.MutedStyle);
+        return RowKit.Of(RowKit.Shorten(first, Math.Max(12, room)).TrimEnd('…'), theme.AccentStyle.Bold(false)).Put(more, theme.MutedStyle);
     }
 
     private protected override void Clear()
@@ -255,7 +255,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private List<Row> Area(UiTheme theme, bool active, int room, int left)
     {
         PromptStyle look = Look;
-        UiStyle color = look.Tone.Style(theme).WithBold(false);
+        UiStyle color = look.Tone.Style(theme).Bold(false);
         (string first, string other) = Edge(look, room);
         bool line = look.Line is not null && first.Length > 0 && left > 2, counts = Editor.MaxLength < int.MaxValue && (left > 3 || InForm), says = _note.Length > 0;
         int numbers = _numbers && room >= 16 ? Math.Max(2, Wrapped(_wrapped.Width).Lines.ToString(CultureInfo.InvariantCulture).Length) + 2 : 0;
@@ -301,7 +301,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (counts) rows.Add(Counter(theme, wide));
         rows = [.. rows.Select((row, i) => RowKit.Of(i == 0 ? first : other, look.Pointer is null && !line ? theme.BorderStyle : color).Put(row))];
         if (line) rows.Add(RowKit.Of(RowKit.Repeat(look.Line!.Value, Math.Min(room, wide + 1)), color));
-        if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + _note, Math.Max(1, room - first.Length)), theme.WarningStyle.WithBold(false)));
+        if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + _note, Math.Max(1, room - first.Length)), theme.WarningStyle.Bold(false)));
         return rows;
     }
 
@@ -317,6 +317,6 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         int now = Text.Length, most = Editor.MaxLength;
         UiStyle color = now >= most ? theme.ErrorStyle : now >= most * 0.9 ? theme.WarningStyle : theme.MutedStyle;
-        return RowKit.Of(string.Create(CultureInfo.InvariantCulture, $"{now} / {most}"), color.WithBold(false)).Aligned(width, TextAlignment.Right);
+        return RowKit.Of(string.Create(CultureInfo.InvariantCulture, $"{now} / {most}"), color.Bold(false)).Aligned(width, TextAlignment.Right);
     }
 }

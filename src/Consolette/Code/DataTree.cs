@@ -273,7 +273,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
         foreach (DataNode child in node.Children!)
         {
             int start = _rows.Count;
-            Row own = child.IsItem ? new Row().Put(lead).Put("• ", theme.AccentStyle.WithBold(false)) : lead;
+            Row own = child.IsItem ? new Row().Put(lead).Put("• ", theme.AccentStyle.Bold(false)) : lead;
             Row below = child.IsItem ? new Row().Put(lead).Put("  ", default) : lead;
             Row name = child.IsItem ? [] : Name(child);
             if (Short(child, own, column) is { } value)

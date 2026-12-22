@@ -126,7 +126,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     }
 
     private protected override Row Describe(TResult answer, UiTheme theme) =>
-        TextOf(answer) is { Length: > 0 } text ? RowKit.Of(RowKit.Clean(text), theme.AccentStyle.WithBold(false)) : RowKit.Of("(empty)", theme.MutedStyle);
+        TextOf(answer) is { Length: > 0 } text ? RowKit.Of(RowKit.Clean(text), theme.AccentStyle.Bold(false)) : RowKit.Of("(empty)", theme.MutedStyle);
 
     private protected override void Clear()
     {

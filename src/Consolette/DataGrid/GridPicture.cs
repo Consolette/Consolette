@@ -223,10 +223,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (index < 0) return RowKit.Of(RowKit.Space(gutter), default);
         SelectStyle look = Marks;
         bool current = _top + index == _place && !_inHead;
-        UiStyle color = active ? look.Tone.Style(theme).WithBold(false) : theme.TextStyle;
+        UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.TextStyle;
         Row row = RowKit.Of(current ? look.Pointer : look.Rest, current ? color.Bold() : theme.BorderStyle).Pad(PointerWidth);
         if (IsChosen(Data.Visible[_top + index]) is { } chosen)
-            row.Put(chosen ? look.Checks.On : look.Checks.Off, chosen ? theme.SuccessStyle.WithBold(false) : theme.MutedStyle);
+            row.Put(chosen ? look.Checks.On : look.Checks.Off, chosen ? theme.SuccessStyle.Bold(false) : theme.MutedStyle);
         return row.Pad(gutter).Take(0, gutter);
     }
 
@@ -441,7 +441,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (CharacterWidth.Width(name.PlainText) > free) name = RowKit.Shorten(name.PlainText, free);
         return new ColumnSpec
         {
-            Header = (arrow.Length == 0 ? name.Copy() : right ? name.With(arrow + " ", string.Empty) : name.With(string.Empty, " " + arrow)).NoWrap(),
+            Header = (arrow.Length == 0 ? name.Copy() : right ? name.With(arrow + " ", string.Empty) : name.With(string.Empty, " " + arrow)).Shorten(),
             Alignment = _align[column],
             Decimals = spec.Decimals,
             Width = width,
@@ -490,7 +490,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             int columns = CharacterWidth.Width(strong) + CharacterWidth.Width(quiet) + CharacterWidth.Width(last);
             if (row.Count > 0 && row.Columns() + 2 + columns > most) return;
             if (row.Count > 0) row.Put("  ", default);
-            row.Put(strong, theme.TextStyle).Put(quiet, theme.MutedStyle).Put(last, theme.AccentStyle.WithBold(false));
+            row.Put(strong, theme.TextStyle).Put(quiet, theme.MutedStyle).Put(last, theme.AccentStyle.Bold(false));
         }
     }
 

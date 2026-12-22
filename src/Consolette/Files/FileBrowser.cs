@@ -474,7 +474,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
             var rows = new List<Row>();
             int least = ListLook.Inline ? 1 : Math.Clamp(Visible.Count, 1, 2);
             if (left > least) rows.Add(PathRow(theme, room));
-            if (left > least + 1 && _note.Length > 0) rows.Add(Indented("! " + _note, theme.WarningStyle.WithBold(false), room));
+            if (left > least + 1 && _note.Length > 0) rows.Add(Indented("! " + _note, theme.WarningStyle.Bold(false), room));
             rows.AddRange(list.Body!(room, left == int.MaxValue ? left : left - rows.Count));
             return rows;
         });

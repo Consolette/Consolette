@@ -90,7 +90,7 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
     }
 
     private protected override Row Describe(bool answer, UiTheme theme) =>
-        RowKit.Of(answer ? _on : _off, answer ? SwitchLook.Tone.Style(theme).WithBold(false) : theme.MutedStyle);
+        RowKit.Of(answer ? _on : _off, answer ? SwitchLook.Tone.Style(theme).Bold(false) : theme.MutedStyle);
 
     private protected override string? ReadLine(string line)
     {
@@ -114,14 +114,14 @@ internal static class ToggleText
 {
     public static Row Picture(ToggleStyle look, bool on, string onWord, string offWord, UiTheme theme)
     {
-        UiStyle color = (on ? look.Tone : look.OffTone).Style(theme).WithBold(false);
+        UiStyle color = (on ? look.Tone : look.OffTone).Style(theme).Bold(false);
         if (look.Buttons)
         {
             return PromptLook.Button(offWord, !on, theme, look.OffTone).Put(PromptLook.Button(onWord, on, theme, look.Tone));
         }
 
         string sign = on ? look.On : look.Off;
-        Row row = look.Filled ? RowKit.Of("▐", color).Put(sign, RowKit.Filled(color.Foreground).Bold()).Put("▌", color) : RowKit.Of(sign, color.WithBold(on));
+        Row row = look.Filled ? RowKit.Of("▐", color).Put(sign, RowKit.Filled(color.Foreground).Bold()).Put("▌", color) : RowKit.Of(sign, color.Bold(on));
         if (!look.Words) return row;
         // Both words get the same room, so nothing moves.
         int wide = Math.Max(CharacterWidth.Width(onWord), CharacterWidth.Width(offWord));
@@ -129,7 +129,7 @@ internal static class ToggleText
     }
 
     public static Row Word(ToggleStyle look, bool on, string onWord, string offWord, UiTheme theme, int room) =>
-        RowKit.Of(RowKit.Shorten(on ? onWord : offWord, room), (on ? look.Tone : look.OffTone).Style(theme).WithBold(false));
+        RowKit.Of(RowKit.Shorten(on ? onWord : offWord, room), (on ? look.Tone : look.OffTone).Style(theme).Bold(false));
 
     /// <summary>on, yes, true and 1, or the word of the program.</summary>
     public static bool? Read(string text, string on, string off) =>

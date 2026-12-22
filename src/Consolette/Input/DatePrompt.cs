@@ -295,7 +295,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         }
 
         bool line = DayLook.Shape == DatePickerShape.Line && room >= 12;
-        Row row = RowKit.Of(TextOf(Day, line ? room - 4 : room), (active ? DayLook.Tone.Style(theme) : theme.TextStyle).WithBold(active));
+        Row row = RowKit.Of(TextOf(Day, line ? room - 4 : room), (active ? DayLook.Tone.Style(theme) : theme.TextStyle).Bold(active));
         if (line) row = RowKit.Of("‹ ", theme.MutedStyle).Put(row).Put(" ›", theme.MutedStyle);
         return Note(row, theme, room);
     }
@@ -308,7 +308,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         if (Why(Day) is { } why) return IsRefused ? row : row.Put("  ", default).Put(RowKit.Shorten(IsOutside(Day) ? "not possible" : why, left), theme.WarningStyle);
         foreach (Marked mark in Enumerable.Reverse(_marks))
         {
-            if (mark.Text.Length > 0 && mark.From <= Day && Day <= mark.To) return row.Put("  ", default).Put(RowKit.Shorten(mark.Text, left), mark.Tone.Style(theme).WithBold(false));
+            if (mark.Text.Length > 0 && mark.From <= Day && Day <= mark.To) return row.Put("  ", default).Put(RowKit.Shorten(mark.Text, left), mark.Tone.Style(theme).Bold(false));
         }
 
         return row;
@@ -385,7 +385,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         int cell = room >= 39 ? 5 : room >= 32 ? 4 : 3;
         bool arrows = room >= cell * 7 + 4;
         Row names = arrows ? RowKit.Of("  ", default) : [], numbers = arrows ? RowKit.Of("‹ ", theme.MutedStyle) : [];
-        UiStyle chosen = !active ? theme.MutedStyle : DayLook.Tone.Style(theme).WithBold(false);
+        UiStyle chosen = !active ? theme.MutedStyle : DayLook.Tone.Style(theme).Bold(false);
         foreach (DateOnly day in page.WeekWith(Day))
         {
             bool here = day == Day, closed = Why(day) is not null, weekend = day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
@@ -394,7 +394,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
             foreach (Marked one in _marks) mark = one.From <= day && day <= one.To ? one : mark;
             bool inside = Between is { } span && span.From <= day && day <= span.To;
             names.Put(RowKit.Of(cell > 3 ? " " : string.Empty, default).Put(page.ShortDay(day), here ? chosen : weekend ? theme.MutedStyle : theme.InfoStyle).Pad(cell));
-            UiStyle style = closed ? theme.BorderStyle.Strike() : mark is { } own ? own.Tone.Style(theme).WithBold() : inside ? chosen : weekend ? theme.MutedStyle : theme.TextStyle;
+            UiStyle style = closed ? theme.BorderStyle.Strike() : mark is { } own ? own.Tone.Style(theme).Bold() : inside ? chosen : weekend ? theme.MutedStyle : theme.TextStyle;
             if (day == Now && !here) style = style.Underline();
             if (here)
             {
@@ -403,7 +403,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
             }
 
             string sign = closed && PlainText.IsActive ? "×" : mark is not null ? "•" : " ";
-            numbers.Put(cell > 3 ? " " : string.Empty, default).Put(text, style).Put(sign, style.WithStrike(false).WithUnderline(false)).Put(RowKit.Space(cell - 4), default);
+            numbers.Put(cell > 3 ? " " : string.Empty, default).Put(text, style).Put(sign, style.Strike(false).Underline(false)).Put(RowKit.Space(cell - 4), default);
         }
 
         if (arrows) numbers.Put(" ›", theme.MutedStyle);

@@ -17,7 +17,7 @@ public sealed partial class Calendar
     internal Calendar Pick(Picking picking)
     {
         _picking = picking;
-        return HideLegend();
+        return Legend(false);
     }
 
     /// <summary>How many months stand side by side in this width, at most <paramref name="most"/>.</summary>
@@ -70,5 +70,5 @@ public sealed partial class Calendar
     }
 
     private UiStyle ChosenStyle(DateOnly day, UiTheme theme) =>
-        !_picking!.IsActive ? theme.MutedStyle : _picking.IsClosed(day) ? theme.MutedStyle.Bold() : _picking.Tone.Style(theme).WithBold();
+        !_picking!.IsActive ? theme.MutedStyle : _picking.IsClosed(day) ? theme.MutedStyle.Bold() : _picking.Tone.Style(theme).Bold();
 }

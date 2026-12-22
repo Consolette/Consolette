@@ -93,7 +93,7 @@ public sealed class FullScreenPartsTests
     public void Everybody_sees_which_pane_has_the_keys()
     {
         Counter a = new("a"), b = new("b");
-        UiStyle accent = UI.Theme.AccentStyle.WithBold(false), line = UI.Theme.BorderStyle;
+        UiStyle accent = UI.Theme.AccentStyle.Bold(false), line = UI.Theme.BorderStyle;
         Assert.NotEqual(accent, line);
         Test(() => new Pane(new Pane(a), new Pane(b)), keys => keys
             .Look(w => Assert.Equal((line, accent, line), Colors(w)))

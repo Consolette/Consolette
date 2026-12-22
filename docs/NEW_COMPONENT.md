@@ -10,6 +10,20 @@ Read these files first, they are short and show everything: `src/Consolette/Comp
 - Data goes in directly: `From(items, x => x.Name, x => x.Value)`. Nobody writes a loop to fill a component.
 - Nobody types a width, a height or a buffer size. The component takes the window it gets, from 1 to 200 columns, and becomes simpler when it is narrow. `Width(n)` is only a limit.
 - Everything can stand in everything: a component that holds content takes `UiComponent`, and a text is one too.
+- One thing has one name everywhere (`NameTests` checks some of them):
+
+  | What | Name |
+  | --- | --- |
+  | A preset or the color and effects of a text | `Style(…)` |
+  | A color by its meaning | `Tone(…)` |
+  | One row, the end is "…" / is cut off | `Shorten()` / `Cut()` |
+  | The most rows, items, width | `MaxRows(n)`, `MaxItems(n)`, `MaxWidth(n)` |
+  | The smallest and the largest value | `Min(x)`, `Max(x)`, `Range(from, to)` |
+  | Shows or hides a part | the name of the part: `Legend(false)`, `Percent()` |
+  | How a value is written | `Show(x => …)`, for numbers `Format("N2")` |
+  | A function that is called later | `On…(…)` |
+  | A message / a color that says the same | `Ok`, `Warn`, `Error`, `Info` / `Success`, `Warning`, `Error`, `Info` |
+
 - User types are in the namespace `Consolette`. Write a doc comment of one short sentence for everything public, in simple English.
 
 ## The parts

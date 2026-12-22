@@ -46,7 +46,7 @@ public sealed class CalendarTests
              •  15       Audit
             ──  20 – 26  Team holiday
             """, January());
-        Assert.DoesNotContain("Audit", Shown.Text(January().HideLegend()));
+        Assert.DoesNotContain("Audit", Shown.Text(January().Legend(false)));
         // Marks without a text and marks of other months are not in the list.
         Assert.EndsWith("29  30  31", Shown.Text(new Calendar(2027, 1).Mark(5).Mark(new DateOnly(2027, 7, 1), Tone.Info, "Later")));
     }
@@ -122,7 +122,7 @@ public sealed class CalendarTests
             25─26 27
             28 29 30
             31
-            """, January().HideLegend(), 9);
+            """, January().Legend(false), 9);
         Assert.StartsWith("J\n1\n2\n3\n4\n5\n6\n7\n8\n9\n0\n1", Shown.Text(new Calendar(2027, 1), 1));
     }
 

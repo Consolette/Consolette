@@ -88,7 +88,7 @@ public sealed class ProgressTests
             .Max(100)
             .Fill('#')
             .Empty('.')
-            .ShowPercentage(false);
+            .Percent(false);
         bar.Advance(30);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -102,7 +102,7 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_ShowPercentage_False_HidesPercent()
     {
-        var bar = new ProgressBar().ShowPercentage(false);
+        var bar = new ProgressBar().Percent(false);
         bar.Advance(50);
 
         var buffer = ScreenBuffer.Create(80, 5);
@@ -115,8 +115,8 @@ public sealed class ProgressTests
     [Fact]
     public void ProgressBar_CustomStyles_Applied()
     {
-        var fillStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#FF0000"));
-        var emptyStyle = UiStyle.Plain.WithForeground(UiColor.FromHex("#00FF00"));
+        var fillStyle = UiStyle.Plain.Color(UiColor.FromHex("#FF0000"));
+        var emptyStyle = UiStyle.Plain.Color(UiColor.FromHex("#00FF00"));
 
         var bar = new ProgressBar()
             .Max(100)

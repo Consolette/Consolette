@@ -149,7 +149,7 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
         List<string> on = [.. answer.Where(one => one.Value).Select(one => one.Key)];
         if (on.Count == 0) return RowKit.Of(answer.Count == 0 ? "(nothing)" : "all off", theme.MutedStyle);
         int shown = on.Count > 4 ? 3 : on.Count;
-        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", on.Take(shown))), theme.AccentStyle.WithBold(false));
+        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", on.Take(shown))), theme.AccentStyle.Bold(false));
         if (shown < on.Count) row.Put(string.Create(CultureInfo.InvariantCulture, $" and {on.Count - shown} more"), theme.MutedStyle);
         return row.Put(" on", theme.MutedStyle);
     }

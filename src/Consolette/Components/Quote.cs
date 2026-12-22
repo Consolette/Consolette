@@ -52,7 +52,7 @@ public sealed class Quote : UiBlock<Quote>
             QuoteShape.Frame => Framed(width, theme),
             QuoteShape.Centered => Centered(width, theme),
             QuoteShape.Lines => Lines(width, theme),
-            _ => [.. Words(width - _style.Bar.Length, theme).Concat(By(width - _style.Bar.Length, theme, _style.Dash)).Select(r => RowKit.Of(_style.Bar, theme.AccentStyle.WithBold(false)).Put(r))],
+            _ => [.. Words(width - _style.Bar.Length, theme).Concat(By(width - _style.Bar.Length, theme, _style.Dash)).Select(r => RowKit.Of(_style.Bar, theme.AccentStyle.Bold(false)).Put(r))],
         };
     }
 
@@ -61,7 +61,7 @@ public sealed class Quote : UiBlock<Quote>
     {
         width = Math.Max(1, width);
         if (_content is not StyledLine text) return _content.RowsFor(width);
-        UiStyle style = theme.TextStyle.WithItalic();
+        UiStyle style = theme.TextStyle.Italic();
         int most = Math.Min(width, WidestRow);
         List<Row> rows = text.Layout(most, style);
         if (rows.Count == 1) return rows;
@@ -79,7 +79,7 @@ public sealed class Quote : UiBlock<Quote>
     /// <summary>The author and the source in one row, or an empty row when there is neither.</summary>
     private Row Who(UiTheme theme)
     {
-        Row row = _author?.Row(theme, theme.AccentStyle.WithBold(false)) ?? [];
+        Row row = _author?.Row(theme, theme.AccentStyle.Bold(false)) ?? [];
         if (_source is null) return row;
         if (row.Count > 0) row.Put(", ", theme.MutedStyle);
         return row.Put(_source.Row(theme, theme.MutedStyle));
@@ -108,7 +108,7 @@ public sealed class Quote : UiBlock<Quote>
         string[] marks = ["▄▀ ▄▀", "██ ██"];
         List<Row> rows = [.. Words(width - 7, theme), .. By(width - 7, theme, _style.Dash)];
         while (rows.Count < marks.Length) rows.Add([]);
-        for (int i = 0; i < rows.Count; i++) rows[i] = RowKit.Of(i < marks.Length ? marks[i] : "     ", theme.AccentStyle.WithBold(false)).Put("  ", default).Put(rows[i]);
+        for (int i = 0; i < rows.Count; i++) rows[i] = RowKit.Of(i < marks.Length ? marks[i] : "     ", theme.AccentStyle.Bold(false)).Put("  ", default).Put(rows[i]);
         return rows;
     }
 

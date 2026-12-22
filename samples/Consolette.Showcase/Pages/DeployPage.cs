@@ -42,7 +42,7 @@ public sealed class DeployPage : ShowcasePage
         return new Split("head", "body", "foot").Style(SplitStyles.None)
             .Area("head", head => head.Size(1))
             .Area("foot", foot => foot.Size(1))
-            .Show("head", UI.Line().Accent("Deployment of shop 2.4").Muted("  nothing is really sent, this is only a show").NoWrap().Pad(1))
+            .Show("head", UI.Line().Accent("Deployment of shop 2.4").Muted("  nothing is really sent, this is only a show").Shorten().Pad(1))
             .Show("body", new Place(Body(width - 2, height - 2, time)).Pad(1, 1, 1, 0))
             .Show("foot", Keys(width, ("Esc", "back"), ("Space", time >= Total ? "again" : _clock.IsRunning ? "pause" : "go on"), ("r", "restart"), ("t", "theme"), (":", "go to"), ("q", "quit")))
             .Height(height);
@@ -77,7 +77,7 @@ public sealed class DeployPage : ShowcasePage
         var lines = Work
             .SelectMany(w => new[] { (At: w.From, Text: UI.Line().Muted($"{w.From,5:0.0} s  ").Text(w.Name + " started")),
                                      (At: w.To, Text: UI.Line().Muted($"{w.To,5:0.0} s  ").Success(w.Name + " is ready")) })
-            .Where(l => l.At <= time).OrderBy(l => l.At).Select(l => (UiComponent)l.Text.NoWrap());
+            .Where(l => l.At <= time).OrderBy(l => l.At).Select(l => (UiComponent)l.Text.Shorten());
         UiComponent[] shown = [.. lines.TakeLast(rows)];
         return new Stack([.. shown, .. Enumerable.Repeat<UiComponent>("", rows - shown.Length)]);
     }

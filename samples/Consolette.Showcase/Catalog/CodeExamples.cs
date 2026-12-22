@@ -47,7 +47,7 @@ public static class CodeBlockExamples
         Example.Of("CodeBlock", "Cut long lines", "Without Cut a long line goes on in the next row, behind a small sign.",
             () => new CodeBlock("""
                 var message = "This line is much longer than the window, so its end is not shown.";
-                """, "csharp").Cut().Width(50)),
+                """, "csharp").Shorten().Width(50)),
         .. Presets.Examples<CodeStyle>("CodeBlock", typeof(CodeStyles), style => new CodeBlock(program, "csharp").Title("Program.cs").Style(style)),
     ];
 }
@@ -72,7 +72,7 @@ public static class JsonViewExamples
                 }
                 """)),
         Example.Of("JsonView", "Secrets", "Hide shows dots instead of a value. Items shows only the first items of a list.",
-            () => JsonView.From("""{ "user": "ann", "token": "8f3a-11c9", "roles": ["admin", "editor", "reader"] }""").Hide("token").Items(1).Style(JsonStyles.Tree)),
+            () => JsonView.From("""{ "user": "ann", "token": "8f3a-11c9", "roles": ["admin", "editor", "reader"] }""").Hide("token").MaxItems(1).Style(JsonStyles.Tree)),
         .. Presets.Examples<JsonStyle>("JsonView", typeof(JsonStyles), style => JsonView.From(json).Style(style)),
     ];
 }
@@ -169,7 +169,7 @@ public static class ObjectViewExamples
         Example.Of("ObjectView", "Only the first level", "Depth folds what is deeper.",
             () => new ObjectView(purchase).Depth(1)),
         Example.Of("ObjectView", "Lists and dictionaries", "Items says how many items of a list are shown.",
-            () => new ObjectView(new Dictionary<string, object?> { ["ports"] = new[] { 80, 443, 8080, 9090 }, ["started"] = new DateOnly(2026, 3, 14), ["proxy"] = null }).Items(3)),
+            () => new ObjectView(new Dictionary<string, object?> { ["ports"] = new[] { 80, 443, 8080, 9090 }, ["started"] = new DateOnly(2026, 3, 14), ["proxy"] = null }).MaxItems(3)),
         Example.Of("ObjectView", "A quick look", "An object without a name is good for a few values.",
             () => new ObjectView(new { Host = "api-1", Cpu = 41.5, Online = true }).Title("Now")),
         .. Presets.Examples<ObjectStyle>("ObjectView", typeof(ObjectStyles), style => new ObjectView(purchase).Style(style)),

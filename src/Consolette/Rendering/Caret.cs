@@ -10,14 +10,14 @@ internal static class Caret
     public const string Hide = "\e[?25l", Show = "\e[?25h";
 
     /// <summary>The look of the character under the cursor in a picture.</summary>
-    public static UiStyle Style(UiTheme theme) => theme.TextStyle.WithReverse(true).WithCaret(true);
+    public static UiStyle Style(UiTheme theme) => theme.TextStyle.Reverse(true).WithCaret(true);
 
     /// <summary>Finds the place and gives its cell the normal colors, because the terminal draws the cursor itself. Null: nobody types here.</summary>
     public static (int Column, int Row)? Take(ScreenBuffer frame)
     {
         int at = Find(frame);
         if (at < 0) return null;
-        frame.Cells[at].Style = frame.Cells[at].Style.WithReverse(false);
+        frame.Cells[at].Style = frame.Cells[at].Style.Reverse(false);
         return (at % frame.Width, at / frame.Width);
     }
 

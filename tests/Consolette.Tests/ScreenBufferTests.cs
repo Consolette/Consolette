@@ -9,7 +9,7 @@ public class ScreenBufferTests
     public void WriteText_stores_runes_and_styles()
     {
         var buffer = ScreenBuffer.Create(20, 3);
-        UiStyle style = UiStyle.Plain.WithForeground(UiColor.Rgb(10, 20, 30));
+        UiStyle style = UiStyle.Plain.Color(UiColor.Rgb(10, 20, 30));
         buffer.WriteText(2, 1, "hello", style);
 
         Assert.Equal('h', buffer.ReadCell(2, 1).Rune.Value);
@@ -70,7 +70,7 @@ public class ScreenBufferTests
     public void Clear_resets_everything()
     {
         var buffer = ScreenBuffer.Create(10, 2);
-        buffer.WriteText(0, 0, "abc", UiStyle.Plain.WithBold());
+        buffer.WriteText(0, 0, "abc", UiStyle.Plain.Bold());
         buffer.Clear();
         Assert.True(buffer.ReadCell(0, 0).IsEmpty);
     }

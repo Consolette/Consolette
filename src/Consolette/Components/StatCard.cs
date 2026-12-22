@@ -67,7 +67,7 @@ public sealed partial class StatCard : UiBlock<StatCard>
         int around = _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
         int room = Math.Max(1, width - around);
 
-        Row number = RowKit.Of(_value, theme.TextStyle.WithBold());
+        Row number = RowKit.Of(_value, theme.TextStyle.Bold());
         if (_change is { } change)
         {
             Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
@@ -85,12 +85,12 @@ public sealed partial class StatCard : UiBlock<StatCard>
         rows.AddRange(note);
         if (_style.Frame is { } frame)
         {
-            UiStyle? border = _style.ColoredEdge ? theme.AccentStyle.WithBold(false) : null;
+            UiStyle? border = _style.ColoredEdge ? theme.AccentStyle.Bold(false) : null;
             return RowKit.Frame(rows, inner + 4, frame, border, theme, name);
         }
 
         rows.Insert(0, name.Cut(inner));
-        if (_style.Under is { } line) rows.Add(RowKit.Of(RowKit.Repeat(line, inner), theme.AccentStyle.WithBold(false)));
+        if (_style.Under is { } line) rows.Add(RowKit.Of(RowKit.Repeat(line, inner), theme.AccentStyle.Bold(false)));
         return _style.Side is { } side ? [.. rows.Select(row => RowKit.Of(side + " ", theme.AccentStyle).Put(row))] : rows;
     }
 }

@@ -65,13 +65,13 @@ public static partial class Playbook
             .Choice("Style", Looks<SelectStyle>(typeof(SelectStyles)), (q, style) => q.Style(style))
             .Text("Question", "Find a city")
             .Text("Placeholder", "", (q, text) => q.Placeholder(text))
-            .Number("Rows", 2, 12, (q, rows) => q.PageSize(rows))
+            .Number("Rows", 2, 12, (q, rows) => q.MaxRows(rows))
             .Toggle("Descriptions", q => q.Describe(x => $"{x.Length} letters")),
 
         Play.Ask("Arrange", "IReadOnlyList<string> goals", k => new Arrange<string>(k.Text("Question")).Items("Speed", "Security", "Price", "Design", "Support"))
             .Choice("Style", Looks<SelectStyle>(typeof(SelectStyles)), (q, style) => q.Style(style))
             .Text("Question", "Most important first")
-            .Number("Rows", 2, 5, (q, rows) => q.PageSize(rows))
+            .Number("Rows", 2, 5, (q, rows) => q.MaxRows(rows))
             .Toggle("Descriptions", q => q.Describe(x => $"{x.Length} letters")),
 
         Play.Ask("Confirm", "bool yes", k => new Confirm(k.Text("Question")))

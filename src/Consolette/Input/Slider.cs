@@ -411,7 +411,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     private protected override Row Describe(TResult answer, UiTheme theme)
     {
         (T from, T to) = Parts(answer);
-        return RowKit.Of(TextOf(Exact(from), Exact(to)), theme.AccentStyle.WithBold(false));
+        return RowKit.Of(TextOf(Exact(from), Exact(to)), theme.AccentStyle.Bold(false));
     }
 
     private double PartOf(decimal value) => _high <= _low ? 0 : (double)((value - _low) / (_high - _low));

@@ -398,7 +398,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
                     else if (look.Names)
                     {
                         string text = RowKit.Shorten(name, wide);
-                        row.Put(here ? "[" : " ", frame).Put(new Row().Put(text, RowKit.Filled(color).WithBold(here)).Pad(wide, RowKit.Filled(color))).Put(here ? "]" : " ", frame);
+                        row.Put(here ? "[" : " ", frame).Put(new Row().Put(text, RowKit.Filled(color).Bold(here)).Pad(wide, RowKit.Filled(color))).Put(here ? "]" : " ", frame);
                     }
                     else if (gap == 0)
                     {
@@ -445,7 +445,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
             {
                 int i = y * HueColumns + x;
                 UiColor color = colors[i].Color;
-                if (i == _at && _custom is null) row.Put(Hole(ColorLook.Sign, wide), wide == 1 ? RowKit.Filled(color).WithBold(active) : color);
+                if (i == _at && _custom is null) row.Put(Hole(ColorLook.Sign, wide), wide == 1 ? RowKit.Filled(color).Bold(active) : color);
                 else row.Put(RowKit.Repeat(ColorLook.Ascii ? '#' : '█', wide), color);
             }
 

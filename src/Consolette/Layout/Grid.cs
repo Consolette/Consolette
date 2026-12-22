@@ -242,7 +242,7 @@ public sealed partial class Grid : UiBlock<Grid>
         return new Row().Put(RowKit.Space(gap / 2), style).Put(line.ToString(), LineColor(theme)).Put(RowKit.Space(gap / 2), style);
     }
 
-    private UiStyle LineColor(UiTheme theme) => _style.Tone is { } tone ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
+    private UiStyle LineColor(UiTheme theme) => _style.Tone is { } tone ? tone.Style(theme).Bold(false) : theme.BorderStyle;
 
     /// <summary>An empty row that keeps the lines at the sides.</summary>
     private Row Sides(List<(UiComponent Cell, int First, int Count)> cells, int[] starts, int gap, UiTheme theme)

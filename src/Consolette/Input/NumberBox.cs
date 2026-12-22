@@ -139,7 +139,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     }
 
     private protected override Row Describe(T answer, UiTheme theme) => IsNothing ? RowKit.Of("(empty)", theme.MutedStyle) :
-        RowKit.Of(Written(answer), theme.AccentStyle.WithBold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
+        RowKit.Of(Written(answer), theme.AccentStyle.Bold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
 
     private static string Written(T value) => value.ToString(null, CultureInfo.InvariantCulture);
 

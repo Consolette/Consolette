@@ -75,12 +75,12 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
         if (width - label - 1 - number < 6) (number, numbers) = (0, [.. numbers.Select(_ => "")]);
         int room = Math.Max(1, width - label - 1 - number);
 
-        UiStyle labelStyle = _style.LabelColor is { } l ? UiStyle.Plain.WithForeground(l) : theme.TextStyle;
-        UiStyle valueStyle = _style.ValueColor is { } v ? UiStyle.Plain.WithForeground(v) : theme.MutedStyle;
+        UiStyle labelStyle = _style.LabelColor is { } l ? UiStyle.Plain.Color(l) : theme.TextStyle;
+        UiStyle valueStyle = _style.ValueColor is { } v ? UiStyle.Plain.Color(v) : theme.MutedStyle;
         char glyph = _glyph ?? _style.BarGlyph ?? '█';
         return [.. items.Select((item, i) =>
         {
-            UiStyle bar = UiStyle.Plain.WithForeground(item.Color ?? _style.BarColor ?? theme.Accent).WithDim(_style.Dim);
+            UiStyle bar = UiStyle.Plain.Color(item.Color ?? _style.BarColor ?? theme.Accent).Dim(_style.Dim);
             int length = (int)Math.Round(ChartNumbers.Part(item.Value) / total * room);
             return RowKit.Of(RowKit.Shorten(item.Label, label), labelStyle).Pad(label + 1)
                 .Put(RowKit.Repeat(glyph, length), bar).Put(numbers[i], valueStyle);

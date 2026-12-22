@@ -25,7 +25,7 @@ public sealed class DatePicker : DatePrompt<DatePicker, DateOnly>
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(DateOnly answer, UiTheme theme) => RowKit.Of(TextOf(answer), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(DateOnly answer, UiTheme theme) => RowKit.Of(TextOf(answer), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {
@@ -145,7 +145,7 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(DateSpan answer, UiTheme theme) => Span(answer, theme.AccentStyle.WithBold(false), theme, int.MaxValue);
+    private protected override Row Describe(DateSpan answer, UiTheme theme) => Span(answer, theme.AccentStyle.Bold(false), theme, int.MaxValue);
 
     /// <summary>"11 Jan – 15 Jan 2027  5 days", shorter when there is less room.</summary>
     private Row Span(DateSpan span, UiStyle style, UiTheme theme, int room)
@@ -170,7 +170,7 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme,
         field: room => _first is not { } first ? DayRow(theme, active, room).Put(room >= 24 && !IsTyping ? RowKit.Of(" – …", theme.MutedStyle) : [])
             : IsTyping ? RowKit.Of(TextOf(first, 11), theme.TextStyle).Put(" – ", theme.MutedStyle) is var row ? row.Put(DayRow(theme, active, Math.Max(4, room - row.Columns()))) : []
-            : Span(Ordered(first, _last ?? Day), DayLook.Tone.Style(theme).WithBold(active), theme, room),
+            : Span(Ordered(first, _last ?? Day), DayLook.Tone.Style(theme).Bold(active), theme, room),
         fieldRoom: 16, openRows: 8,
         body: DayLook.Shape == DatePickerShape.Line ? null : (room, rows) => Days(theme, active, room, rows),
         keys: room => DayKeys(theme, room));

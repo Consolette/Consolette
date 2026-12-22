@@ -26,7 +26,7 @@ public class FrameDiffTests
     {
         var (oldBuf, newBuf) = MakePair();
         // Old screen already has the styled cell everywhere; new screen changes one cell.
-        UiStyle accent = UiStyle.Plain.WithForeground(UiColor.Rgb(0, 153, 255)).WithBold();
+        UiStyle accent = UiStyle.Plain.Color(UiColor.Rgb(0, 153, 255)).Bold();
         oldBuf.Fill(0, 0, 40, 10, new Rune('.'), accent);
         newBuf.Fill(0, 0, 40, 10, new Rune('.'), accent);
         newBuf.WriteCell(5, 3, new Rune('X'), accent);
@@ -113,7 +113,7 @@ public class FrameDiffTests
     public void Single_cell_update_with_style_stays_under_64_bytes()
     {
         var (oldBuf, newBuf) = MakePair();
-        UiStyle accent = UiStyle.Plain.WithForeground(UiColor.Rgb(0, 153, 255));
+        UiStyle accent = UiStyle.Plain.Color(UiColor.Rgb(0, 153, 255));
         // Both screens have the accent style active everywhere except the changed cell.
         for (int i = 0; i < 400; i++)
         {
@@ -162,7 +162,7 @@ public class FrameDiffTests
     public void Colors_down_convert_per_color_mode()
     {
         var (oldBuf, newBuf) = MakePair();
-        UiStyle trueColorStyle = UiStyle.Plain.WithForeground(UiColor.Rgb(255, 0, 0)).WithBold();
+        UiStyle trueColorStyle = UiStyle.Plain.Color(UiColor.Rgb(255, 0, 0)).Bold();
         newBuf.WriteCell(0, 0, new Rune('A'), trueColorStyle);
 
         var diff = new FrameDiff();
@@ -183,7 +183,7 @@ public class FrameDiffTests
     public void None_mode_emits_no_color_codes()
     {
         var (oldBuf, newBuf) = MakePair();
-        newBuf.WriteCell(0, 0, new Rune('A'), UiStyle.Plain.WithForeground(UiColor.Rgb(1, 2, 3)).WithBold());
+        newBuf.WriteCell(0, 0, new Rune('A'), UiStyle.Plain.Color(UiColor.Rgb(1, 2, 3)).Bold());
 
         var diff = new FrameDiff();
         diff.Compute(oldBuf, newBuf, ColorMode.None);

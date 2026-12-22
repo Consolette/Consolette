@@ -25,7 +25,7 @@ internal sealed class CodePaint
         pool.RemoveAll(color => Near(color, main));
 
         // Without colors in the theme, bold letters show the words of the language.
-        this[CodePart.Keyword] = UiStyle.Plain.Color(main).WithBold(Hue(main) < 0);
+        this[CodePart.Keyword] = UiStyle.Plain.Color(main).Bold(Hue(main) < 0);
         this[CodePart.String] = Pick(130);
         this[CodePart.Number] = Pick(30);
         this[CodePart.Function] = Pick(212);

@@ -72,9 +72,6 @@ public abstract partial class UiComponent
     /// <summary>Puts the component into the middle of the width.</summary>
     public Place Center() => new Place(this).Center();
 
-    /// <summary>The same as <see cref="Center"/>.</summary>
-    public Place Centered() => new Place(this).Center();
-
     /// <summary>Puts the component to the right side of the width.</summary>
     public Place ToTheRight() => new Place(this).Right();
 }

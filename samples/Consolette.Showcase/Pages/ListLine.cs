@@ -7,6 +7,6 @@ internal static class ListLine
     {
         text = (selected ? "▶ " : "  ") + text;
         text = text.Length > width ? text[..Math.Max(1, width - 1)] + "…" : text.PadRight(width);
-        return (selected ? UI.Line().Styled(text, UI.Theme.AccentStyle.On(UI.Theme.Selection)) : UI.Line(text)).NoWrap();
+        return (selected ? UI.Line().Styled(text, UI.Theme.AccentStyle.On(UI.Theme.Selection)) : UI.Line(text)).Shorten();
     }
 }

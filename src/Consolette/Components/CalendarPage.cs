@@ -282,7 +282,7 @@ public sealed partial class Calendar
         bool today = day == _today;
         if (marks.Single(day) is { } mark)
         {
-            UiStyle color = mark.Tone.Style(theme).WithBold();
+            UiStyle color = mark.Tone.Style(theme).Bold();
             style = look.MarkFilled ? RowKit.Filled(color.Foreground).Bold() : color.On(style.Background);
             if (look.Mark[0] != ' ') left = (look.Mark[0], color.On(left.Style.Background));
             if (look.Mark[1] != ' ') right = (look.Mark[1], color.On(right.Style.Background));
@@ -290,10 +290,10 @@ public sealed partial class Calendar
 
         if (today)
         {
-            UiStyle color = _picking is not null ? ChosenStyle(day, theme) : marks.Single(day) is { } own ? own.Tone.Style(theme).WithBold() : theme.AccentStyle;
+            UiStyle color = _picking is not null ? ChosenStyle(day, theme) : marks.Single(day) is { } own ? own.Tone.Style(theme).Bold() : theme.AccentStyle;
             style = look.TodayFilled ? RowKit.Filled(color.Foreground).Bold() : color;
-            left = (look.Today[0], color.WithBold(false));
-            right = (look.Today[1], color.WithBold(false));
+            left = (look.Today[0], color.Bold(false));
+            right = (look.Today[1], color.Bold(false));
         }
 
         if (_picking is not null && right.Glyph == ' ' && PlainText.IsActive && _picking.IsClosed(day)) right = ('×', theme.BorderStyle);
@@ -401,7 +401,7 @@ public sealed partial class Calendar
         foreach (Entry entry in _entries)
         {
             if (entry.IsRange || entry.From != day || entry.Text.Length == 0) continue;
-            List<Row> text = RowKit.Wrap(entry.Text, entry.Tone.Style(theme).WithBold(false), width);
+            List<Row> text = RowKit.Wrap(entry.Text, entry.Tone.Style(theme).Bold(false), width);
             if (text.Count > 2) text[1].Put(" …", entry.Tone.Style(theme));
             rows.AddRange(text.Take(2).Select(r => r.Cut(width)));
         }
@@ -431,7 +431,7 @@ public sealed partial class Calendar
         for (int i = 0; i < lines.Count; i++)
         {
             (Entry entry, string days) = (lines[i].Entry, dates[i]);
-            Row start = RowKit.Of(entry.IsRange ? new string(_style.Between, 2) : " " + point, entry.Tone.Style(theme).WithBold(false)).Put("  ", default);
+            Row start = RowKit.Of(entry.IsRange ? new string(_style.Between, 2) : " " + point, entry.Tone.Style(theme).Bold(false)).Put("  ", default);
             int room = width - wide - 6;
             if (room >= 12)
             {

@@ -15,8 +15,8 @@ internal ref struct HexPainter(HexStyle style, UiTheme theme, ReadOnlySpan<byte>
     private readonly int _addressDigits = Digits(start + bytes.Length);
     private readonly int[]? _marked = Places(bytes.Length, start, marks);
     private readonly bool _ascii = style.Ascii || theme.Glyphs == ThemeGlyphs.Ascii;
-    private readonly UiStyle _quiet = theme.MutedStyle.Dim(), _letter = theme.AccentStyle.WithBold(false),
-        _sign = theme.WarningStyle.WithBold(false), _other = theme.InfoStyle.WithBold(false);
+    private readonly UiStyle _quiet = theme.MutedStyle.Dim(), _letter = theme.AccentStyle.Bold(false),
+        _sign = theme.WarningStyle.Bold(false), _other = theme.InfoStyle.Bold(false);
     private int _inRow = 16;
     private bool _address = true, _text = true;
 

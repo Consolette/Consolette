@@ -92,7 +92,7 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
         return row >= 0;
     }
 
-    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(NameOf(answer), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(NameOf(answer), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {

@@ -113,6 +113,15 @@ public sealed class LogOutputTests : IDisposable
 
     // ------------------------------------------------------------------ files
 
+    /// <summary>The lines of a file that the log still has open. On Windows such a file is only read by somebody who lets others write.</summary>
+    private string[] Written(string name)
+    {
+        using var reader = new StreamReader(new FileStream(Path(name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        string text = reader.ReadToEnd().ReplaceLineEndings("\n");
+        Assert.EndsWith("\n", text, StringComparison.Ordinal);
+        return text[..^1].Split('\n');
+    }
+
     [Fact]
     public void A_file_gets_what_the_screen_does_not_show()
     {
@@ -131,8 +140,8 @@ public sealed class LogOutputTests : IDisposable
                 at all
                 IOException: full
 
-            """.Replace("\r\n", "\n"), File.ReadAllText(Path("new/app.log")).ReplaceLineEndings("\n"));
-        Assert.Equal("Not saved\nat all", JsonDocument.Parse(Assert.Single(File.ReadAllLines(Path("app.jsonl")))).RootElement.GetProperty("text").GetString());
+            """.Replace("\r\n", "\n"), string.Concat(Written("new/app.log").Select(line => line + "\n")));
+        Assert.Equal("Not saved\nat all", JsonDocument.Parse(Assert.Single(Written("app.jsonl"))).RootElement.GetProperty("text").GetString());
     }
 
     [Fact]
@@ -141,11 +150,11 @@ public sealed class LogOutputTests : IDisposable
         File.WriteAllText(Path("a.log"), "before\n");
         UiLog log = UI.Log.Copy().Level((LogKind)9).AlsoTo(Path("a.log"), style: LogStyles.Signs);
         log.Info("one");
-        File.AppendAllText(Path("a.log"), "another program\n");
+        using (var other = new StreamWriter(new FileStream(Path("a.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite))) other.Write("another program\n");
         log.Info("two");
-        Assert.Equal(["before", "i one", "another program", "i two"], File.ReadAllLines(Path("a.log")));
+        Assert.Equal(["before", "i one", "another program", "i two"], Written("a.log"));
         log.AlsoTo(Path("a.log"), style: LogStyles.Short with { Time = "" }).Info("three"); // the same file is not written twice
-        Assert.Equal(["I three"], File.ReadAllLines(Path("a.log"))[4..]);
+        Assert.Equal(["I three"], Written("a.log")[4..]);
     }
 
     [Fact]
@@ -153,7 +162,7 @@ public sealed class LogOutputTests : IDisposable
     {
         UiLog log = UI.Log.Copy().Level((LogKind)9).AlsoTo(Path("a.json"));
         Parallel.For(0, 400, i => log.Info(new string('x', i), ("i", i)));
-        Assert.Equal(Enumerable.Range(0, 400), File.ReadAllLines(Path("a.json")).Select(line => JsonDocument.Parse(line).RootElement.GetProperty("i").GetInt32()).Order());
+        Assert.Equal(Enumerable.Range(0, 400), Written("a.json").Select(line => JsonDocument.Parse(line).RootElement.GetProperty("i").GetInt32()).Order());
     }
 
     [Fact]
@@ -163,7 +172,7 @@ public sealed class LogOutputTests : IDisposable
         UiLog log = UI.Log.Copy().AlsoTo(Path("a.log"), style: LogStyles.Signs);
         using (log.Into(view)) log.Info("inside");
         Shown.Is("i inside", view);
-        Assert.Equal(["i inside"], File.ReadAllLines(Path("a.log")));
+        Assert.Equal(["i inside"], Written("a.log"));
     }
 
     // ------------------------------------------------------------------ the loggers of .NET

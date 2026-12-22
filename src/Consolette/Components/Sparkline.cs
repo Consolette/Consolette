@@ -84,7 +84,7 @@ public sealed partial class Sparkline : UiBlock<Sparkline>
             for (int i = 0; i < columns.Length; i++)
             {
                 int filled = Math.Clamp(step[i] - y * levels.Length, 0, levels.Length);
-                UiStyle style = color ?? theme.AccentStyle.WithBold(false);
+                UiStyle style = color ?? theme.AccentStyle.Bold(false);
                 if (look.MarkHighLow && high > low)
                     style = columns[i] == high ? theme.SuccessStyle : columns[i] == low ? theme.ErrorStyle : theme.MutedStyle;
                 string glyph = filled == 0 ? " " : levels[filled - 1].ToString();

@@ -121,7 +121,7 @@ public sealed class FluentTests
             │ text   │
             ╰────────╯
             """, UI.Line("text").InPane("Note"));
-        Shown.Is("  ab", UI.Line("ab").Centered(), 6);
+        Shown.Is("  ab", UI.Line("ab").Center(), 6);
         Shown.Is("    ab", UI.Line("ab").ToTheRight(), 6);
         Shown.Is("a  b", UI.Line("a").Beside("b"));
         Shown.Is("a\nb", UI.Line("a").Above("b"));

@@ -29,7 +29,7 @@ public sealed class Select<T> : ListPrompt<Select<T>, T, T>
 
     private protected override bool TryRead([MaybeNullWhen(false)] out T answer, out string problem) => One(this, out answer, out problem);
 
-    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(RowKit.Clean(NameOf(answer)), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(RowKit.Clean(NameOf(answer)), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {

@@ -109,7 +109,7 @@ internal static class Answers
     {
         if (count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
         int shown = count > 5 ? 3 : count;
-        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", names.Take(shown))), theme.AccentStyle.WithBold(false));
+        Row row = RowKit.Of(RowKit.Clean(string.Join(", ", names.Take(shown))), theme.AccentStyle.Bold(false));
         return shown == count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {count - shown:N0} more"), theme.MutedStyle);
     }
 

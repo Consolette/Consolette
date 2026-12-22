@@ -78,7 +78,7 @@ public sealed partial class Callout : UiBlock<Callout>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         var color = _tone.Style(theme);
-        Row head = RowKit.Of(_glyph + " ", color.WithBold()).Put(TitleRow(theme, color.WithBold()));
+        Row head = RowKit.Of(_glyph + " ", color.Bold()).Put(TitleRow(theme, color.Bold()));
 
         if (_style.Frame is { } frame)
         {
@@ -100,7 +100,7 @@ public sealed partial class Callout : UiBlock<Callout>
         {
             // The sign, then the text beside it. No title.
             List<Row> inside = Content(width - 2);
-            return [.. inside.Select((row, i) => RowKit.Of(i == 0 ? _glyph + " " : "  ", color.WithBold()).Put(row))];
+            return [.. inside.Select((row, i) => RowKit.Of(i == 0 ? _glyph + " " : "  ", color.Bold()).Put(row))];
         }
 
         var rows = new List<Row> { RowKit.Of(side, color).Put(head) };

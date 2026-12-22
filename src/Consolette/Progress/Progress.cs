@@ -388,7 +388,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         if (isSum) return [];
         return now.State == WorkState.Running && !UI.Plain
             ? spinner.Row(time, theme, now.Warned ? theme.WarningStyle : null)
-            : RowKit.Of(now.State.Sign(), now.State.Tone().Style(theme).WithBold(now.State == WorkState.Failed));
+            : RowKit.Of(now.State.Sign(), now.State.Tone().Style(theme).Bold(now.State == WorkState.Failed));
     }
 
     /// <summary>Why a task failed or was skipped. It stands in the place of the bar.</summary>

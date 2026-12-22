@@ -45,14 +45,14 @@ internal sealed class FlowPainter(FlowChartStyle style, UiTheme theme)
                 FlowShape.Data => theme.InfoStyle,
                 _ => normal,
             },
-        }).WithBold(false);
+        }).Bold(false);
 
-    public static UiStyle LabelStyle(FlowLink link, UiTheme theme) => (link.Tone == Tone.Default ? theme.InfoStyle : link.Tone.Style(theme)).WithBold(false);
+    public static UiStyle LabelStyle(FlowLink link, UiTheme theme) => (link.Tone == Tone.Default ? theme.InfoStyle : link.Tone.Style(theme)).Bold(false);
 
     private UiStyle LineStyle(FlowLink link) => (link.Tone != Tone.Default ? link.Tone.Style(theme)
-        : style.Paint == ChartPaint.Colorful ? BoxStyle(link.From, style, theme, theme.TextStyle) : theme.MutedStyle).WithBold(false);
+        : style.Paint == ChartPaint.Colorful ? BoxStyle(link.From, style, theme, theme.TextStyle) : theme.MutedStyle).Bold(false);
 
-    private UiStyle ArrowStyle(FlowLink link) => link.Tone == Tone.Default && style.Paint != ChartPaint.Colorful ? theme.AccentStyle.WithBold(false) : LineStyle(link);
+    private UiStyle ArrowStyle(FlowLink link) => link.Tone == Tone.Default && style.Paint != ChartPaint.Colorful ? theme.AccentStyle.Bold(false) : LineStyle(link);
 
     private double PlaceOf(FlowPlan.Spot spot) => _plan.Layers.Count < 2 ? 0 : (double)spot.Node.Layer / (_plan.Layers.Count - 1);
 

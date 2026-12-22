@@ -133,7 +133,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     private protected override bool TryRead([MaybeNullWhen(false)] out PaletteCommand answer, out string problem) =>
         Select<PaletteCommand>.One(this, out answer, out problem);
 
-    private protected override Row Describe(PaletteCommand answer, UiTheme theme) => RowKit.Of(RowKit.Clean(answer.Text), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(PaletteCommand answer, UiTheme theme) => RowKit.Of(RowKit.Clean(answer.Text), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {
@@ -149,7 +149,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     {
         PaletteStyle look = Shape;
         PromptParts parts = Inside(theme, active);
-        UiStyle main = look.Tone.Style(theme).WithBold(false);
+        UiStyle main = look.Tone.Style(theme).Bold(false);
         var frame = new Frame(look.Frame, theme) { Sides = 1 };
         bool onScreen = UiScreen.Of(UI.Output) is not null;
         Row help = onScreen || !KeysShown ? [] : PromptLook.Keys(width - 2, string.Empty, theme, ("↑↓", "move"), ("Enter", "run"), ("Esc", "close"));
@@ -231,7 +231,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     private Row ItemRow(UiTheme theme, PaletteStyle look, Node node, int inner)
     {
         bool current = node == Current;
-        UiStyle main = look.Tone.Style(theme).WithBold(false);
+        UiStyle main = look.Tone.Style(theme).Bold(false);
         bool closed = !node.IsGroup && !node.IsOpen;
         Row name = node.IsGroup ? node.Name!.OnStyle(theme.MutedStyle) : Highlighted(theme, node, current && look.Mark != PaletteMark.Filled, closed, main);
         int wide = KeyWidth(node, look), room = inner - 3 - (wide > 0 && inner >= 20 ? wide + 1 : 0);

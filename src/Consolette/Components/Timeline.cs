@@ -85,10 +85,10 @@ public sealed class Timeline : UiBlock<Timeline>
         return Below(width, time, theme);
     }
 
-    private static UiStyle Color(Entry entry, UiTheme theme) => (entry.Tone == Tone.Default ? Tone.Accent : entry.Tone).Style(theme).WithBold(false);
+    private static UiStyle Color(Entry entry, UiTheme theme) => (entry.Tone == Tone.Default ? Tone.Accent : entry.Tone).Style(theme).Bold(false);
 
     /// <summary>The title is bold. An entry with a color shows it here too, so a mistake is seen at once.</summary>
-    private Row TitleOf(Entry entry, UiTheme theme) => entry.Title.Row(theme, entry.Tone is Tone.Default ? theme.TextStyle.WithBold(!_style.Quiet) : entry.Tone.Style(theme).WithBold(!_style.Quiet));
+    private Row TitleOf(Entry entry, UiTheme theme) => entry.Title.Row(theme, entry.Tone is Tone.Default ? theme.TextStyle.Bold(!_style.Quiet) : entry.Tone.Style(theme).Bold(!_style.Quiet));
 
     /// <summary>The rows of the details. A plain text is quieter than the title.</summary>
     private static List<Row> DetailsOf(Entry entry, int width, UiTheme theme) => entry.Details switch

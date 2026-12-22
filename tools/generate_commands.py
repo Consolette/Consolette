@@ -121,7 +121,7 @@ public sealed class {this} : UiCommandBase<{this}>
     }}
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public {this} Between(T{n} least, T{n} most) =>
+    public {this} Range(T{n} least, T{n} most) =>
         Check(x => ValueText.IsBetween(x, least, most), $"must be from {{ValueText.Write(least)}} to {{ValueText.Write(most)}}");
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>

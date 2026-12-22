@@ -29,7 +29,7 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
     /// <summary>The texts below the line, with their places.</summary>
     public IReadOnlyList<(double At, string Text)> Marks { get; init; } = [];
 
-    public UiStyle Strong => UiStyle.Plain.Color(ColorAt(To)).WithBold(active);
+    public UiStyle Strong => UiStyle.Plain.Color(ColorAt(To)).Bold(active);
 
     /// <summary>The color of a place: its zone decides, else the tone or the gradient.</summary>
     private UiColor ColorAt(double place)
@@ -72,7 +72,7 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
                 if (Zones.Length > 0) bar.FillStyle(UiStyle.Plain.Color(ColorAt(To)));
                 // Without colors the rest of the way must be seen too.
                 if (PlainText.IsActive && look.Bar.Empty == ' ') bar.Empty('░');
-                if (Zones.Length == 0 && look.Tone != Tone.Accent) bar.FillStyle(look.Tone.Style(theme).WithBold(false));
+                if (Zones.Length == 0 && look.Tone != Tone.Accent) bar.FillStyle(look.Tone.Style(theme).Bold(false));
                 return bar.BarRow(size, To, TimeSpan.Zero, theme);
             }
 
@@ -96,7 +96,7 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
                 bool held = !IsSpan || (OnFirst ? first : last);
                 UiColor color = look.Gradient || Zones.Length > 0 ? ColorAt(place) : look.Tone.Color(theme);
                 // The knob that the keys do not move is an empty one.
-                row.Put((held ? look.Knob : look.Ascii ? 'o' : '○').ToString(), UiStyle.Plain.Color(color).WithBold(active && held));
+                row.Put((held ? look.Knob : look.Ascii ? 'o' : '○').ToString(), UiStyle.Plain.Color(color).Bold(active && held));
                 continue;
             }
 

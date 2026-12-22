@@ -108,10 +108,10 @@ public sealed partial class StatusBar : UiBlock<StatusBar>
         for (int i = from; i < to; i++)
         {
             Tone? tone = facts[i].Tone;
-            if (arrows && points == "◄" && tone is { } before) side.Put(points, before.Style(theme).WithBold(false));
+            if (arrows && points == "◄" && tone is { } before) side.Put(points, before.Style(theme).Bold(false));
             else if (i > from && !(arrows && facts[i - 1].Tone is not null)) side.Put(_style.Between, theme.BorderStyle);
             side.Put(rows[i]);
-            if (arrows && points == "►" && tone is { } after) side.Put(points, after.Style(theme).WithBold(false));
+            if (arrows && points == "►" && tone is { } after) side.Put(points, after.Style(theme).Bold(false));
         }
 
         return side;

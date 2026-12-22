@@ -38,7 +38,7 @@ public sealed partial record SpinnerStyle
         int room = Frames.Max(CharacterWidth.Width);
         Row row = Gradient && style is null
             ? RowKit.Paint(frame, theme.Gradient, default, 0, room)
-            : RowKit.Of(frame, style ?? (Tone == Tone.Default ? theme.TextStyle : Tone.Style(theme).WithBold(false)));
+            : RowKit.Of(frame, style ?? (Tone == Tone.Default ? theme.TextStyle : Tone.Style(theme).Bold(false)));
         return row.Pad(room);
     }
 }

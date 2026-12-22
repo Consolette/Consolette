@@ -112,7 +112,7 @@ public sealed partial class PasswordBox
             string before = _isShown ? RowKit.Shorten(first, Math.Max(1, room / 3)) : _mask.Length == 0 ? string.Empty : string.Concat(Enumerable.Repeat(_mask, Dots));
             if (UI.Plain) return row.Put("once more ", default).Put(Field(theme, active, room));
             if (before.Length > 0 && RowKit.Of(before, default).Columns() + 14 <= room) row.Put(before, theme.MutedStyle).Put("  ", default);
-            if (room >= 14) row.Put("again ", theme.AccentStyle.WithBold(false));
+            if (room >= 14) row.Put("again ", theme.AccentStyle.Bold(false));
         }
 
         return row.Put(Field(theme, active, room - row.Columns())).Put(key, theme.MutedStyle);

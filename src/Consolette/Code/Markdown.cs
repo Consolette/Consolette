@@ -233,7 +233,7 @@ public sealed partial class Markdown : UiBlock<Markdown>
             switch (_style.Heading)
             {
                 case MarkdownHeading.Underlined when level <= 2:
-                    return Under(text, level == 1 ? '━' : '─', level == 1 ? _theme.AccentStyle.WithBold(false) : _theme.BorderStyle);
+                    return Under(text, level == 1 ? '━' : '─', level == 1 ? _theme.AccentStyle.Bold(false) : _theme.BorderStyle);
                 case MarkdownHeading.Filled when level <= 2:
                     UiStyle fill = level == 1 ? RowKit.Filled(_theme.Accent).Bold() : _theme.HeadingStyle.On(_theme.Surface);
                     return [.. TextLayout.Wrap(text, Math.Max(1, width - 2)).Select(row => RowKit.Of(width > 2 ? " " : "", fill).Put(row.OnStyle(fill)).Put(width > 2 ? " " : "", fill))];
@@ -274,7 +274,7 @@ public sealed partial class Markdown : UiBlock<Markdown>
             }
 
             if (width < 8) return Blocks(block.Children, width, _theme.MutedStyle.Italic(), level);
-            return [.. Blocks(block.Children, width - 2, _theme.MutedStyle.Italic(), level).Select(row => RowKit.Of(_style.QuoteBar + " ", _theme.AccentStyle.WithBold(false)).Put(row))];
+            return [.. Blocks(block.Children, width - 2, _theme.MutedStyle.Italic(), level).Select(row => RowKit.Of(_style.QuoteBar + " ", _theme.AccentStyle.Bold(false)).Put(row))];
         }
 
         private List<Row> Items(TextBlock list, int width, UiStyle under, int level)

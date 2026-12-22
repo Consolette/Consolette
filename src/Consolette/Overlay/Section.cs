@@ -234,7 +234,7 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
     {
         Section section = sections[number];
         bool here = HasFocus && number == At, open = section.IsOpen;
-        UiStyle main = Style.Tone.Style(theme).WithBold(false);
+        UiStyle main = Style.Tone.Style(theme).Bold(false);
         string sign = open ? Style.Opened : Style.Closed;
         int indent = width < 6 ? 0 : CharacterWidth.Width(sign) + 1;
         Row name = section.NameRow(theme, here ? main.Bold() : theme.TextStyle.Bold()), note = section.NoteRow(theme);

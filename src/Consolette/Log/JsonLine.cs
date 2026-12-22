@@ -19,7 +19,7 @@ internal static class JsonLine
         Row row = RowKit.Of("{", theme.MutedStyle);
         if (time.Length > 0) Put(row, "time", entry.Time.ToString(time, CultureInfo.InvariantCulture), theme.TextStyle, theme);
         Put(row, "level", level, color, theme);
-        if (entry.Category.Length > 0) Put(row, "from", entry.Category, theme.AccentStyle.WithBold(false), theme);
+        if (entry.Category.Length > 0) Put(row, "from", entry.Category, theme.AccentStyle.Bold(false), theme);
         Put(row, "text", entry.Text.PlainText, entry.Kind == LogKind.Error ? theme.ErrorStyle : theme.TextStyle, theme);
         (string Name, object? Value)[] values = entry.Data.Length == 0 ? entry.Values : [.. entry.Values, .. entry.Data];
         for (int i = 0; i < values.Length; i++)

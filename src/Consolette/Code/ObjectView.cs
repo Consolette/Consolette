@@ -31,7 +31,7 @@ public sealed class ObjectView : UiBlock<ObjectView>
     }
 
     /// <summary>Shows only the first items of every list, and how many more there are. The default is 50.</summary>
-    public ObjectView Items(int most)
+    public ObjectView MaxItems(int most)
     {
         _items = Math.Max(1, most);
         return this;

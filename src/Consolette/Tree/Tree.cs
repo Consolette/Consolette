@@ -5,7 +5,7 @@ namespace Consolette;
 /// <summary>
 /// Shows data with levels, such as folders or menus:
 /// <c>new Tree("shop").Add("src", src => src.Leaf("Program.cs")).Leaf("README.md")</c>.
-/// A branch is a text or any other component, for example a table. Long texts wrap; <see cref="Cut"/> keeps them in one row.
+/// A branch is a text or any other component, for example a table. Long texts wrap; <see cref="Shorten"/> keeps them in one row.
 /// </summary>
 public sealed class Tree : UiBlock<Tree>
 {
@@ -58,9 +58,9 @@ public sealed class Tree : UiBlock<Tree>
     }
 
     /// <summary>Keeps every text in one row. A longer one ends with "…".</summary>
-    public Tree Cut(bool cut = true)
+    public Tree Shorten(bool shorten = true)
     {
-        _cut = cut;
+        _cut = shorten;
         return this;
     }
 

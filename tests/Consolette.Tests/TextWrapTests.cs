@@ -10,8 +10,8 @@ namespace Consolette.Tests;
 /// </summary>
 public sealed class TextWrapTests
 {
-    private static UiStyle Red => UiStyle.Plain.WithForeground(UiColor.Rgb(255, 0, 0));
-    private static UiStyle Blue => UiStyle.Plain.WithForeground(UiColor.Rgb(0, 0, 255));
+    private static UiStyle Red => UiStyle.Plain.Color(UiColor.Rgb(255, 0, 0));
+    private static UiStyle Blue => UiStyle.Plain.Color(UiColor.Rgb(0, 0, 255));
 
     private static string Row(ScreenBuffer b, int row)
     {
@@ -114,7 +114,7 @@ public sealed class TextWrapTests
     {
         UiComponent line = alignment switch
         {
-            TextAlignment.Center => UI.Line(text).Centered(),
+            TextAlignment.Center => UI.Line(text).Center(),
             TextAlignment.Right => UI.Line(text).ToTheRight(),
             _ => UI.Line(text),
         };
@@ -184,7 +184,7 @@ public sealed class TextWrapTests
     {
         var buffer = ScreenBuffer.Create(20, 3);
         // "日本語" has 6 columns; in 5 columns there is room for two of them and the sign for "there is more".
-        UI.Line("日本語").NoWrap().RenderComponent(buffer, 0, 0, 5, 3);
+        UI.Line("日本語").Shorten().RenderComponent(buffer, 0, 0, 5, 3);
         Assert.Equal(new Rune('日'), buffer.ReadCell(0, 0).Rune);
         Assert.Equal(new Rune('本'), buffer.ReadCell(2, 0).Rune);
         Assert.Equal(new Rune('…'), buffer.ReadCell(4, 0).Rune);

@@ -73,9 +73,9 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     }
 
     /// <summary>Cuts long lines with "…". Without this they go on in the next row, behind a small sign.</summary>
-    public CodeBlock Cut(bool cut = true)
+    public CodeBlock Shorten(bool shorten = true)
     {
-        _cut = cut;
+        _cut = shorten;
         return this;
     }
 
@@ -144,7 +144,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
         for (int i = 0; i < rows.Count; i++)
         {
             var row = new Row();
-            if (bar is { } line) row.Put(line.ToString(), theme.AccentStyle.WithBold(false)).Put(" ", default);
+            if (bar is { } line) row.Put(line.ToString(), theme.AccentStyle.Bold(false)).Put(" ", default);
             else if (padded) row.Put(" ", default);
             row.Put(rows[i]);
             if (filled)

@@ -318,7 +318,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         // In ASCII the signs of some looks would become the same one.
         bool simple = theme.Glyphs == ThemeGlyphs.Ascii && !UI.Plain && _style is { Ascii: false, Filled: false };
         string sign = (simple ? TaskListStyles.Marks : _style).SignOf(state);
-        UiStyle color = state.Tone().Style(theme).WithBold(false);
+        UiStyle color = state.Tone().Style(theme).Bold(false);
         Row mark = sign.Length == 0 ? _style.Spinner.Row(time, theme)
             : RowKit.Of(sign, !_style.Filled ? color : state is WorkState.Waiting or WorkState.Skipped or WorkState.Stopped
                 ? theme.MutedStyle.On(theme.Surface) : RowKit.Filled(state.Tone().Color(theme)).Bold());
@@ -422,7 +422,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
             Line line = lines[i];
             // The line has the color of the step above it, so one sees how far the work is.
             UiStyle way = line.Now.State.IsEnd() && line.Now.State is not (WorkState.Stopped or WorkState.Skipped)
-                ? line.Now.State.Tone().Style(theme).WithBold(false) : theme.BorderStyle;
+                ? line.Now.State.Tone().Style(theme).Bold(false) : theme.BorderStyle;
             Row side = RowKit.Of(line.Below, default).Put(i == lines.Count - 1 ? "  " : "│ ", way);
             rows.Add(RowKit.Of(line.Below, default).Put(Sign(line.Now.State, time, theme)).Put(" ", default)
                 .Put(line.Now.Title.Row(theme, TitleStyle(line.Now.State, theme))));

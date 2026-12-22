@@ -36,7 +36,7 @@ public sealed class ColorModePage : ShowcasePage
             if (roomy) page.Add("");
             var title = UI.Line().Bold(name).Muted("  " + about);
             if (mode == yours) title.Success("  ● yours");
-            page.Add(title.NoWrap()).Add(In(mode, width));
+            page.Add(title.Shorten()).Add(In(mode, width));
         }
 
         return page;
@@ -47,7 +47,7 @@ public sealed class ColorModePage : ShowcasePage
     {
         ScreenBuffer picture = BufferView.Draw(new Stack(
             new Rainbow(),
-            UI.Line().Success("✓ saved   ").Warning("! slow   ").Error("✗ failed   ").Info("i new   ").Accent("accent").NoWrap(),
+            UI.Line().Success("✓ saved   ").Warning("! slow   ").Error("✗ failed   ").Info("i new   ").Accent("accent").Shorten(),
             new ProgressBar("Load", 72).Style(ProgressBarStyles.Gradient)), width);
         for (int y = 0; y < picture.Height; y++)
         {

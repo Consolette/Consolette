@@ -146,7 +146,7 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
         return false;
     }
 
-    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(RowKit.Clean(NameOf(answer)), theme.AccentStyle.WithBold(false));
+    private protected override Row Describe(T answer, UiTheme theme) => RowKit.Of(RowKit.Clean(NameOf(answer)), theme.AccentStyle.Bold(false));
 
     private protected override string? ReadLine(string line)
     {

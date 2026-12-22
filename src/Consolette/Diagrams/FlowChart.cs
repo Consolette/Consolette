@@ -153,7 +153,7 @@ public sealed partial class FlowChart : UiBlock<FlowChart>
         {
             List<FlowLink> links = _links.FindAll(link => link.From == box);
             if (links.Count == 0 && _links.Exists(link => link.To == box)) continue; // it stands behind an arrow
-            rows.AddRange(TextLayout.Wrap(RowKit.Of(OneLine(box), FlowPainter.BoxStyle(box, _style, theme, theme.TextStyle).WithBold()), width));
+            rows.AddRange(TextLayout.Wrap(RowKit.Of(OneLine(box), FlowPainter.BoxStyle(box, _style, theme, theme.TextStyle).Bold()), width));
             for (int i = 0; i < links.Count; i++)
             {
                 FlowLink link = links[i];

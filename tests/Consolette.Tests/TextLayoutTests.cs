@@ -67,7 +67,7 @@ public class TextLayoutTests
     [Fact]
     public void Own_colors_of_a_pane_win()
     {
-        UiStyle red = UiStyle.Plain.WithForeground(ThemeManager.Current.Error);
+        UiStyle red = UiStyle.Plain.Color(ThemeManager.Current.Error);
         var pane = new Pane().Title("T").TitleStyle(red).BorderStyle(red).Add("x");
         var buffer = ScreenBuffer.Create(20, 3);
         pane.RenderComponent(buffer, 0, 0, 20, 3);

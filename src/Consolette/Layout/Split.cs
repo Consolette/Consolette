@@ -217,7 +217,7 @@ public sealed partial class Split : UiBlock<Split>
             List<Row> inside = Inside(area, place.Width - 4, height == 0 ? 0 : height - 2, theme);
             bool active = UiScreen.HasFocusSince(mark);
             Row name = titled ? area.Head!.Row(theme, TitleStyle(active, theme)) : [];
-            return new Frame(PaneStyles.Rounded, theme) { Title = name, Border = active ? theme.AccentStyle.WithBold(false) : null }.Around(inside, place.Width, height);
+            return new Frame(PaneStyles.Rounded, theme) { Title = name, Border = active ? theme.AccentStyle.Bold(false) : null }.Around(inside, place.Width, height);
         }
 
         int left = 0, right = 0;
@@ -271,7 +271,7 @@ public sealed partial class Split : UiBlock<Split>
                 int ways = (Line(x, y - 1) ? Up : 0) | (Line(x + 1, y) ? Right : 0) | (Line(x, y + 1) ? Below : 0) | (Line(x - 1, y) ? Left : 0);
                 UiStyle color = _style.Gradient
                     ? theme.Gradient.At((x + 2.0 * y) / Math.Max(1, width - 1 + 2.0 * (height - 1)))
-                    : _style.Tone is { } tone ? tone.Style(theme).WithBold(false) : theme.BorderStyle;
+                    : _style.Tone is { } tone ? tone.Style(theme).Bold(false) : theme.BorderStyle;
                 buffer.WriteCell(x, y, Glyph(ways), color);
             }
         }
@@ -280,7 +280,7 @@ public sealed partial class Split : UiBlock<Split>
     /// <summary>The lines around the area with the keys get the main color of the theme.</summary>
     private static void Light(ScreenBuffer buffer, Place place, UiTheme theme)
     {
-        UiStyle color = theme.AccentStyle.WithBold(false);
+        UiStyle color = theme.AccentStyle.Bold(false);
         int left = place.X - 1, right = place.X + place.Width, top = place.Y - 1, bottom = place.Y + place.Height;
         for (int x = left; x <= right; x++)
         {

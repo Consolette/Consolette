@@ -64,7 +64,7 @@ public sealed class JsonView : UiBlock<JsonView>
     }
 
     /// <summary>Shows only the first items of every list, and how many more there are.</summary>
-    public JsonView Items(int most)
+    public JsonView MaxItems(int most)
     {
         _items = Math.Max(1, most);
         return this;

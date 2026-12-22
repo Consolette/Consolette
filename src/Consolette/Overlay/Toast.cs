@@ -113,8 +113,8 @@ public sealed class Toast : UiBlock<Toast>
 
     private List<Row> Build(int width, int least, double timeLeft, ToastShape shape, UiTheme theme)
     {
-        UiStyle color = _tone.Style(theme).WithBold(false);
-        if (_tone == Tone.Default) color = theme.AccentStyle.WithBold(false);
+        UiStyle color = _tone.Style(theme).Bold(false);
+        if (_tone == Tone.Default) color = theme.AccentStyle.Bold(false);
         bool framed = shape == ToastShape.Card && width >= 8;
         int around = framed ? 4 : shape == ToastShape.Line || width < 8 ? 0 : shape == ToastShape.Bar ? 3 : 2;
         int room = Math.Max(1, width - around);

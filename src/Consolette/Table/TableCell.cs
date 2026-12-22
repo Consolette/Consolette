@@ -125,7 +125,7 @@ public sealed class TableCell
     }
 
     /// <summary>Sets color and effects of the text. A background fills the whole cell.</summary>
-    public TableCell Look(UiStyle style)
+    public TableCell Style(UiStyle style)
     {
         Own = style;
         return this;

@@ -85,7 +85,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
 
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        UiStyle glyph = _glyphStyle ?? (_style.Tone == Tone.Default ? theme.TextStyle : _style.Tone.Style(theme).WithBold(false));
+        UiStyle glyph = _glyphStyle ?? (_style.Tone == Tone.Default ? theme.TextStyle : _style.Tone.Style(theme).Bold(false));
         UiStyle label = _labelStyle ?? (_style.MutedLabel ? theme.MutedStyle : theme.TextStyle);
 
         // In a live picture it moves by itself, without Start.
