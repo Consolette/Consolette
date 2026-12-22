@@ -19,14 +19,6 @@ public enum LogKind
     Error,
 }
 
-/// <summary>One line of a log.</summary>
-internal sealed record LogEntry(
-    DateTimeOffset Time, LogKind Kind, string Category, StyledLine Text, (string Name, object? Value)[] Values, Exception? Error)
-{
-    /// <summary>More values, that only a line for programs has.</summary>
-    public (string Name, object? Value)[] Data { get; init; } = [];
-}
-
 /// <summary>
 /// A small log for the console: <c>UI.Log.Warn("Disk is almost full", ("free", "2 GB"))</c>. A plain text is written
 /// as it is. In a text with values, <c>$"&lt;b&gt;{name}&lt;/&gt; came back"</c>, tags give colors, and the values are never

@@ -44,12 +44,6 @@ public abstract class UiCommandBase
     public string CompletionScript(string shell) => CommandCompletion.Script(Definition.Root.Name, shell);
 }
 
-/// <summary>What <see cref="UiCommandBase.Test(string)"/> gives back.</summary>
-/// <param name="ExitCode">The exit code.</param>
-/// <param name="Output">What the program printed.</param>
-/// <param name="Errors">What the program printed on the error stream.</param>
-public sealed record UiAppResult(int ExitCode, string Output, string Errors);
-
 /// <summary>The settings that every command has. They give back the command, so they can be chained.</summary>
 public abstract class UiCommandBase<TSelf> : UiCommandBase
     where TSelf : UiCommandBase<TSelf>
@@ -240,15 +234,4 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
         Definition.Root.OnError = handle;
         return Self;
     }
-}
-
-/// <summary>
-/// Options that belong together and become one value: <c>c.Option("host", …, "localhost").Option("port", …, 80).As((host, port) => new Server(host, port))</c>.
-/// Give it to <c>Group</c> of every command that needs them.
-/// </summary>
-public sealed class UiOptions<T>
-{
-    internal UiOptions(Func<CommandValues, T> make) => Make = make;
-
-    internal Func<CommandValues, T> Make { get; }
 }

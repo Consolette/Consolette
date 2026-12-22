@@ -2,7 +2,7 @@
 
 This page is for the library itself. For a component in your own program one method is enough, see [Make your own](EXTENDING.md).
 
-Read these files first, they are short and show everything: `src/Consolette/Components/Callout.cs` (a component with its styles), `src/Consolette/Components/UiBlock.cs` (the base), `src/Consolette/Components/RowKit.cs` (tools for rows), `samples/Consolette.Showcase/Catalog/MessageExamples.cs` (examples), `tests/Consolette.Tests/SmallComponentTests.cs` (tests).
+Read these files first, they are short and show everything: `src/Consolette/Components/Callout.cs` and `CalloutStyle.cs` (a component and its styles), `src/Consolette/Components/UiBlock.cs` (the base), `src/Consolette/Components/RowKit.cs` (tools for rows), `samples/Consolette.Showcase/Catalog/MessageExamples.cs` (examples), `tests/Consolette.Tests/SmallComponentTests.cs` (tests).
 
 ## The way it is used
 
@@ -15,7 +15,7 @@ Read these files first, they are short and show everything: `src/Consolette/Comp
 ## The parts
 
 1. `src/Consolette/<Folder>/X.cs`: `public sealed class X : UiBlock<X>`. Give rows from `Layout(int width, UiTheme theme)`. A row is a list of colored texts (`Row`), never wider than `width`. The base draws the title, limits the width and maps to ASCII.
-2. In the same file or in `XStyle.cs`: `public sealed record XStyle` with `init` properties and `public static class XStyles` with ready-made looks and `All`. At least 6 looks that are really different at first sight, not only another character. One is `Ascii` (only ASCII characters).
+2. In `XStyle.cs`: `public sealed record XStyle` with `init` properties and `public static class XStyles` with ready-made looks and `All`. At least 6 looks that are really different at first sight, not only another character. One is `Ascii` (only ASCII characters).
 3. Colors come only from the theme (`Tone.Accent.Style(theme)`, `theme.MutedStyle`, `theme.SeriesColor(i)`) or from the user. Use the colors: a picture in one color is boring. Never write a fixed color.
 4. Examples: a class `XExamples` in `samples/Consolette.Showcase/Catalog/`, at least 5 real examples and `Presets.Examples<XStyle>(…)`. The code that users see is read from the lambda, so write it the way a user would. Then one line in `Catalog.cs`.
 5. Tests in `tests/Consolette.Tests/XTests.cs`: compare the whole text with `Shown.Is("""…""", component)`, also in a narrow window, with no data, with one item, with extreme values, with long words and with wide characters (語, 👩‍💻). `Shown.Presets<XStyle>(typeof(XStyles), style => …)` checks the looks.
