@@ -55,7 +55,9 @@ public static partial class TerminalDetection
     /// </summary>
     public static (int Width, int Height) GetSize()
     {
-        int width = 0, height = 0;
+        // When the output is a pipe, the console only knows what is usual for this terminal: 80 columns. The error stream knows the real size.
+        (int width, int height) = Console.IsOutputRedirected && !OperatingSystem.IsWindows() ? TryIoctlSize() : (0, 0);
+        if (width > 0 && height > 0) return (width, height);
         try
         {
             width = Console.WindowWidth;

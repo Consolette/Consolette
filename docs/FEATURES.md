@@ -379,7 +379,7 @@ public sealed class Member
 | What the terminal can do | `UI.Terminal.Print()` | yes |
 | Copy to the clipboard | `if (UI.Copy("abc")) UI.Muted("Copied")` | yes, in terminals that can do it, over ssh too |
 | A message of the system | `UI.Notify("1,204 files are safe", "Backup")` | yes, in terminals that can do it |
-| From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell |
+| From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell, with questions, forms, tables, charts, logs and a pager. `cui examples` shows each with a picture |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |
 | A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |

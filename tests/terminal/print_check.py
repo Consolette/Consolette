@@ -19,6 +19,7 @@ var items = Enumerable.Range(1, 20).Select(i => new Item($"bar{i:00}", i)).ToLis
 BarChart Chart(int n) { var c = new BarChart(); foreach (var x in items.Take(n)) c.Add(x.Name, x.V); return c; }
 StyledLine Line() => UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms");
 string address = "https://example.com/a/very/long/address/that/does/not/fit";
+void WaitForTheCheck() { if (Environment.GetEnvironmentVariable("GO") is { } go) while (!File.Exists(go)) Thread.Sleep(10); }
 string text = "The deployment of version 2.4.1 needs about five minutes on every server";
 Console.WriteLine("A");
 switch (args[0])
@@ -75,7 +76,7 @@ switch (args[0])
                 one.Advance(5); Thread.Sleep(30);
                 if (i == 5) UI.Say("said"); if (i == 8) { Console.Write("wri"); Console.WriteLine("tten"); } if (i == 10) Console.Error.WriteLine("to the error stream");
             }
-            two.Fail("no answer"); three.Skip("not needed");
+            WaitForTheCheck(); two.Fail("no answer"); three.Skip("not needed");
         }); break;
     case "tasksfast": UI.Progress("Fast", 30_000_000, t => { var end = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < end) for (int i = 0; i < 1000; i++) t.Advance(); t.Done(); }); break;
     case "tasksmany": UI.Progress(p =>
@@ -91,12 +92,13 @@ switch (args[0])
         {
             t.Advance(40); Thread.Sleep(300);
             if (args[0] == "crash") throw new InvalidOperationException("it broke");
+            WaitForTheCheck();
             if (args[0] == "exit") Environment.Exit(3);
             Thread.Sleep(20_000);
         }); break;
     case "flow": UI.Markdown("```mermaid\nflowchart LR\nBuild --> Test\nTest -->|ok| Deploy\nTest -->|failed| Fix\n```"); break;
     case "hex": UI.Hex("Hello, London!!!"u8.ToArray()); break;
-    case "skeleton": UI.Live(live => { live.Show(new Skeleton(2)); Thread.Sleep(700); live.Show("12 orders"); }); break;
+    case "skeleton": UI.Live(live => { live.Show(new Skeleton(2)); Thread.Sleep(700); WaitForTheCheck(); live.Show("12 orders"); }); break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }
 Console.WriteLine("B");
@@ -186,7 +188,7 @@ LATIN = ["+-------+", "| Value |", "+-------+", "| one   |", "| two   |", "+----
 MOVING = [
     ("Tasks: text goes above, one row stays for each", "tasks", (24, 60), None, lambda r: tasks_end(lines_of(r)),
      "three lines of text, then one row for every task"),
-    ("Tasks: the cursor and the tab", "tasks", (24, 60), None, lambda r: given_back(r) and b"\x1b]9;4;1;" in r.screen.raw, "the tab shows the progress, and at the end both are given back"),
+    ("Tasks: the cursor and the tab", "tasks", (24, 60), lambda r: b"\x1b]9;4;1;" in r.screen.raw, lambda r: given_back(r) and b"\x1b]9;4;1;" in r.screen.raw, "the tab shows the progress, and at the end both are given back"),
     ("Tasks in a small window", "tasks", (6, 60), None, lambda r: lines_of(r)[-3:][0].startswith("✓ One") and given_back(r), "the picture must stay whole while it scrolls"),
     ("Tasks through a pipe", "tasks", None, None, lambda t: re.fullmatch(PLAIN_TASKS, t) and "\x1b" not in t and "\r" not in t, "short lines without control characters"),
     ("Tasks through a pipe with FORCE_COLOR", "tasks", None, {"FORCE_COLOR": "1"},
@@ -196,7 +198,7 @@ MOVING = [
     ("30 tasks on many threads in 12 rows", "tasksmany", (12, 60), None,
      lambda r: sorted(re.findall(r"line of task \d\d", r.screen.raw.decode("utf-8", "ignore"))) == sorted(f"line of task {i:02}" for i in range(1, 31) for _ in range(4))
      and [l[:9] for l in lines_of(r)] == [f"✓ task {i:02}" for i in range(21, 31)][-len(lines_of(r)):] and given_back(r), "every line is written once, and at the end every task has its row"),
-    ("The light of a skeleton moves by itself", "skeleton", (24, 40), None, lambda r: len(set(re.findall(rb"38;2;[\d;]*|38;5;\d+", r.screen.raw))) > 3 and lines_of(r) == ["12 orders"] and given_back(r),
+    ("The light of a skeleton moves by itself", "skeleton", (24, 40), lambda r: len(set(re.findall(rb"38;2;[\d;]*|38;5;\d+", r.screen.raw))) > 3, lambda r: len(set(re.findall(rb"38;2;[\d;]*|38;5;\d+", r.screen.raw))) > 3 and lines_of(r) == ["12 orders"] and given_back(r),
      "one Show is enough, the colors of the bars change"),
     ("UI.Status", "status", (24, 60), None, lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r)] == ["✓ Connected", "✗ No answer"] and given_back(r), "one line for each step"),
     ("A question inside UI.Status", "statusask", (24, 60), "y", lambda r: [re.sub(r"  \d.*", "", l) for l in lines_of(r) if l][-2:] == ["answer True", "✓ Working"]
@@ -216,7 +218,7 @@ MOVING = [
     ("A terminal without codes", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8", "TERM": "dumb", "COLORTERM": ""},
      lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done" and b"\x1b" not in r.screen.raw, "with TERM=dumb codes would be seen as text"),
     ("A long cell in a wide pipe", "widecell", None, {"COLUMNS": "200"}, lambda t: len(t.split("\n")) == 3 and t.endswith("word  1"), "one row, so that grep finds it"),
-    ("Environment.Exit while something moves", "exit", (24, 60), None, lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
+    ("Environment.Exit while something moves", "exit", (24, 60), lambda r: "40%" in "".join(r.lines()), lambda r: given_back(r) and "40%" in "".join(r.lines()), "the cursor must come back"),
 ]
 
 
@@ -239,11 +241,14 @@ def moving(item):
             shown = out.split("A\n", 1)[-1].rsplit("B\n", 1)[0].rstrip("\n")
             return name, None if ok(shown) else why, shown.split("\n")
         rc.Screen = Tape
-        before = rc.sc.ENV
-        rc.sc.ENV = {**before, **(extra if isinstance(extra, dict) else {})}
+        before, go = rc.sc.ENV, tempfile.mktemp(prefix="consolette-go-")
+        rc.sc.ENV = {**before, **(extra if isinstance(extra, dict) else {}), **({"GO": go} if callable(extra) else {})}
         run = rc.Run([*app, arg], *size, limit=0.1)
         rc.sc.ENV = before
-        if isinstance(extra, str):
+        if callable(extra):  # the program waits until the picture is really there, on a slow computer too
+            rc.until(run, lambda: extra(run), 15)
+            open(go, "w").close()
+        elif isinstance(extra, str):
             rc.until(run, lambda: any("Go on now?" in l for l in run.lines()), 15)
             run.keys(extra)
         elif extra is not None and not isinstance(extra, dict):
@@ -251,6 +256,8 @@ def moving(item):
             os.killpg(run.process.pid, extra)
         rc.until(run, lambda: run.process.poll() is not None, 15)
         ended = run.process.poll() is not None
+        if os.path.exists(go):
+            os.remove(go)
         run.wait(quiet=0.2, limit=1)
         lines = run.lines()
         good = ended and ok(run)

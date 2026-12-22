@@ -312,6 +312,114 @@ def pipes():
     check("pipe: lines go into a file in their order", got == ("one\n1\n2\n3\ntwo\nthree\n", 0), str(got))
 
 
+def asks():
+    """The questions of a script in sh: they are on the screen, and only the answer goes into the variable or the pipe."""
+    down, enter, escape = "\x1b[B", "\r", "\x1b"
+    home = new_home("asks")
+    for name in ("one.md", "two.md"):
+        open(f"{home}/projects/{name}", "w").close()
+    shell = Shell(["sh"], home)
+    try:
+        shell.run("PS1='> '")
+        rows = "printf 'name,cpu\\napi,41\\ndb,77\\n'"
+
+        def answers(name, line, wanted, keys):
+            got, code = shell.run(line, keys=keys)
+            check(f"sh: {name}", wanted in got.split("MARK")[-2 if got.count("MARK") > 1 else 0] and code == "0", f"{code} {got[-400:]}")
+
+        answers("a row of a table goes on with tabs", f"{rows} | cui pick | cut -f2 | sed 's/^/cpu is /'", "cpu is 77", [("api", down + enter)])
+        answers("columns make a text and a value", f"x=$({rows} | cui select --columns name --take cpu); echo \"got <$x>\"", "got <77>", [("db", down + enter)])
+        answers("a day in a variable", "x=$(cui date Day --default 2026-12-24); echo \"got <$x>\"", "got <2026-12-25>", [("Day", "\x1b[C" + enter)])
+        answers("a file in a variable", "x=$(cui file projects); echo \"got <$x>\"", "projects/two.md>", [("two", "two" + enter)])
+        answers("a long text begins with the pipe", "echo first | cui write Text | sed 's/^/got /'", "got first line", [("first", " line\x04")])
+        answers("the answers of a form are safe for eval", "x=$(cui form New name docker=on) && eval \"$x\"; echo \"got <$name> $docker\"", "got <it's; $(ls) `ls`> true",
+                [("Name", "it's; $(ls) `ls`" + enter), ("Docker", enter), ("Submit", enter)])
+        got, code = shell.run("x=$(cui form New name) || echo \"stopped with $?, got <$x>\"", keys=[("Name", "Ann" + escape)])
+        check("sh: Esc in a form gives nothing", "stopped with 130, got <>" in got, got[-300:])
+        answers("--plain takes the answer from the keyboard and the items from the pipe", "x=$(printf 'one\\ntwo\\n' | cui select --plain); echo \"got <$x>\"", "got <two>", [("2. two", "2" + enter)])
+        answers("an example is a line to copy", "x=$(cui examples); echo \"got <$x>\"", "got <cui rule Tests>", [("search", "rule" + enter)])
+        got, code = shell.run("stty -a | grep -c ' -echo '")
+        check("sh: the terminal is as before", "\n0\n" in got, got[-300:])
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def shows():
+    """What moves or stays on the screen. "read" in the pipe waits for a key, so the text before it has to come at once."""
+    end, up = "\x1b[F", "\x1b[A"
+    home = new_home("shows")
+    shell = Shell(["sh"], home)
+    try:
+        shell.run("PS1='> '")
+        shell.run("stty -echo")  # the terminal itself does not write the keys for "read"
+        got, code = shell.run("{ echo one; read x < /dev/tty; echo $x; } | cui highlight", keys=[("one", "two\r")])
+        check("sh: highlight shows a line as soon as it comes", code == "0" and "one\ntwo\n" in got, got[-300:])
+        got, code = shell.run("{ printf '# Title\\n\\nSome **bo'; read x < /dev/tty; printf 'ld** text'; } | cui markdown", keys=[("Some", "\r")])
+        check("sh: markdown shows what is there", code == "0" and "Some bold text" in shell.shown(), shell.shown())
+        shell.run("stty echo")
+        got, code = shell.run("seq 1 90 | sed 's/^/line /' | cui pager --search 'line 50'", keys=[("line 50", "q")])
+        check("sh: pager reads the pipe and the keys", code == "0" and "line 50" in got, got[-300:])
+        # The file grows while somebody looks at it.
+        shell.run("seq 1 90 > app.log")
+        got, code = shell.run("(sleep 1; echo news >> app.log) & cui pager app.log --follow", keys=[("90", ""), ("news", up), ("End follows again", end), ("follows", "q")])
+        check("sh: pager follows a file, waits, and goes on", code == "0", got[-600:])
+        got, code = shell.run("(seq 1 90; sleep 1; echo news; sleep 1) | cui pager --follow", keys=[("90", ""), ("news", "q")])
+        check("sh: pager follows a pipe while nobody presses a key", code == "0" and "news" in got, got[-600:])
+        got, code = shell.run("(trap : INT; seq 1 90 | cui pager --follow; echo it ended)", keys=[("90", "\x03")])
+        check("sh: Ctrl+C ends a pager that follows", "it ended" in got, got[-600:])
+        got, code = shell.run("cui spin Build --lines -- sh -c 'echo line one; echo line two; exit 3'")
+        check("sh: spin shows the lines, and all of them once after a failure", code == "3" and shell.shown().count("line one") == 1 + shell.shown().count("echo line one"), shell.shown())
+        got, code = shell.run("printf 'c\\nb\\na\\n' | cui together Work -- sh -c 'echo \"$1 is ready\"' sh | cat")
+        check("sh: together gives the output in the order of the items", code == "0" and "c is ready\nb is ready\na is ready\n" in got, got[-400:])
+        got, code = shell.run("printf 'c\\nb\\n' | cui together Work -- sh -c '[ $1 = c ] || { echo no luck >&2; exit 4; }' sh")
+        check("sh: together says what failed", code == "1" and re.search(r"✗ +b +no luck", shell.shown()), shell.shown())
+        got, code = shell.run("echo x | cui terminal width | cat")
+        check("sh: the width is right when only the error stream is a terminal", "\n100\n" in got, got[-300:])
+        got, code = shell.run("echo from the pipe | cui spin Work --plain -- cat | cat")
+        check("sh: the command behind a spinner reads the pipe, also with --plain", "\nfrom the pipe\n" in got, got[-300:])
+        shell.run("cui copy hello")
+        check("sh: copy speaks to the terminal", "\x1b]52;c;aGVsbG8=" in shell.text, shell.text[-300:])
+        got, code = shell.run("for word in start ok end; do cui guide $word \"This is $word\"; done")
+        check("sh: the lines of a guide fit together", "╭ This is start\n│ ✓ This is ok\n│\n╰ This is end" in shell.shown(), shell.shown())
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def page():
+    """The complete scripts of docs/SHELLS.md, with the keys of a user."""
+    down, enter = "\x1b[B", "\r"
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "SHELLS.md"), encoding="utf-8") as file:
+        scripts = {text.split("\n")[1][2:]: text for text in re.findall(r"```sh\n(#!/bin/sh\n.*?)```", file.read(), re.S)}
+    check("page: has three scripts", sorted(scripts) == ["branch", "deploy", "project"], str(sorted(scripts)))
+    home = new_home("page")
+    scripts["test.sh"] = "#!/bin/sh\necho tested\n"
+    scripts["upload.sh"] = "#!/bin/sh\necho \"to $1\"; touch uploaded\n"
+    for name, text in scripts.items():
+        with open(f"{home}/{name}", "w") as file:
+            file.write(text)
+        os.chmod(f"{home}/{name}", 0o755)
+    shell = Shell(["sh"], home)
+    try:
+        shell.run("PS1='> '")
+        got, code = shell.run("./deploy", keys=[("Where to", down + enter), ("Change the real page", "production" + enter)])
+        check("page: deploy", code == "0" and "╰ Deployed to production" in shell.shown() and os.path.exists(f"{home}/uploaded"), shell.shown())
+        got, code = shell.run("./deploy", keys=[("Where to", "\x1b")])
+        check("page: deploy can be cancelled", code == "1" and "Nothing has changed" in got, got[-300:])
+        shell.run("git init --quiet . && git -c user.name=a -c user.email=a@example.com commit --quiet --allow-empty -m one && git branch --quiet login")
+        got, code = shell.run("./branch", keys=[("login", "login" + enter)])
+        check("page: branch goes to a branch", code == "0" and "You are on login" in got, got[-300:])
+        got, code = shell.run("./branch && git branch --show-current", keys=[("login", "idea" + enter)])
+        check("page: branch makes a new one", code == "0" and "\nidea\n" in got, got[-300:])
+        got, code = shell.run("./project", keys=[("Name", "My shop" + enter), ("Kind", down + enter), ("Port", enter), ("Git", enter), ("Submit", enter)])
+        made = open(f"{home}/My shop/README.md").read() if os.path.exists(f"{home}/My shop/README.md") else ""
+        check("page: project", code == "0" and made == "# My shop\n\nA api on port 8080.\n" and os.path.exists(f"{home}/My shop/.git"), f"{made} {shell.shown()}")
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def install():
     """The script that installs cui, with a small program instead of the real one."""
     home = os.path.realpath(tempfile.mkdtemp(prefix="cui-install-"))
@@ -358,7 +466,9 @@ def guarded(name, work):
         check(f"{name}: the check itself", False, repr(error))
 
 
-todo = [("pipe", pipes), ("install", install)]
+# The hook starts this in the background, and there the shell switches Ctrl+C off for everything below it.
+signal.signal(signal.SIGINT, signal.default_int_handler)
+todo = [("pipe", pipes), ("install", install), ("asks", asks), ("shows", shows), ("page", page)]
 for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]:
     if shutil.which(name):
         todo.append((name, work))

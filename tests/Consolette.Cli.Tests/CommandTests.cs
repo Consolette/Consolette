@@ -105,7 +105,7 @@ public class CommandTests
                 Assert.True(Tab("").Contains(words[0]), $"{line}: there is no command {words[0]}");
                 foreach (var (i, word) in words.Index().TakeWhile(w => w.Item != "--"))
                 {
-                    if (word.StartsWith("--")) Assert.True(Tab(words[0], "--").Contains(word), $"{line}: there is no {word}");
+                    if (word.StartsWith("--")) Assert.True(Tab(words[0], "--").Contains(word.Split('=')[0]), $"{line}: there is no {word}");
                     if (word is "--style" or "--theme") Assert.True(Tab(words[0], word, "").Contains(words[i + 1]), $"{line}: there is no {words[i + 1]}");
                 }
 

@@ -10,30 +10,34 @@ internal static class Program
 
     public static int Main(string[] args)
     {
+        // The command behind "--" gets the pipe as it is.
+        if ((args.Contains("--plain") || args.Contains("--follow") || UI.Plain) && !args.Contains("--")) Pipe.MoveAside();
         Console.OutputEncoding = new UTF8Encoding(false);
-        return App().Run(args);
+        return App(args).Run(args);
     }
 
-    /// <summary>The whole program. The tests use it too.</summary>
-    public static UiCommandBase App()
-    {
-        return UI.App("cui", "Beautiful output and questions for your shell")
-            .Option<UiTheme?>("theme", "Colors, see \"cui themes\"", null).OneOf(ThemeNames.All.Select(t => KeyValuePair.Create(t.Name, (UiTheme?)t.Theme))).Called("name").FromEnvironment("CUI_THEME")
+    /// <summary>The whole program, or only what this command line needs of it.</summary>
+    public static UiCommandBase App(string[]? words = null) => QuickStart.For(words, () =>
+        UI.App("cui", "Beautiful output and questions for your shell")
+            .Option<UiTheme?>("theme", "Colors, see \"cui themes\"", null).ParseWith(Theme).OneOf(() => ThemeNames.All.Select(t => t.Name)).Called("name").FromEnvironment("CUI_THEME")
             .Option("color", "When to use colors", "auto").OneOf("auto", "always", "never")
             .Option<int?>("width", "The largest width", null).Check(w => w > 0, "must be more than 0").Called("columns")
+            .Flag("plain", "Words and no drawings, for a screen reader")
             .Before(Prepare)
             .Section("Data").Commands(DataCommands.Add)
             .Section("Charts").Commands(ChartCommands.Add)
-            .Section("Text").Commands(TextCommands.Add)
-            .Section("Code").Commands(CodeCommands.Add)
-            .Section("Ask").Commands(AskCommands.Add)
-            .Section("Wait").Commands(LiveCommands.Add)
-            .Section("Tool").Commands(ToolCommands.Add);
-    }
+            .Section("Text").Commands(TextCommands.Add).Commands(ReportCommands.Add)
+            .Section("Files").Commands(CodeCommands.Add).Commands(ReadCommands.Add)
+            .Section("Ask").Commands(AskCommands.Add).Commands(ListCommands.Add).Commands(FileCommands.Add).Commands(ValueCommands.Add).Commands(FormCommand.Add)
+            .Section("Wait").Commands(LiveCommands.Add).Commands(TogetherCommand.Add)
+            .Section("Tool").Commands(TerminalCommands.Add).Commands(ToolCommands.Add));
 
-    private static void Prepare(UiTheme? theme, string color, int? width)
+    private static UiTheme? Theme(string name) => ThemeNames.All.First(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Theme;
+
+    private static void Prepare(UiTheme? theme, string color, int? width, bool plain)
     {
         (_color, _width) = (color, width);
+        if (plain) UI.Plain = true;
         if (theme is not null) UI.Theme = theme;
         UI.Prompts.Input = PromptInput.Terminal; // the pipe is data: "ls | cui select"
         UI.Output = color switch
@@ -45,7 +49,17 @@ internal static class Program
     }
 
     /// <summary>Runs another command inside this one, with the same colors and width.</summary>
-    public static int Run(string line) => App().Run([.. line.Split(' '), "--color", _color, .. _width is { } width ? ["--width", $"{width}"] : Array.Empty<string>()]);
+    public static int Run(string[] words)
+    {
+        string[] all = [.. words, "--color", _color, .. _width is { } width ? ["--width", $"{width}"] : Array.Empty<string>()];
+        return App(all).Run(all);
+    }
+
+    /// <summary>True when the user wants an own width.</summary>
+    public static bool HasOwnWidth => _width is not null;
+
+    /// <summary>The columns that there are, or that the user wants.</summary>
+    public static int Width => Math.Min(_width ?? int.MaxValue, UI.Output.Width);
 
     /// <summary>Prints a component, not wider than <c>--width</c>.</summary>
     public static void Print(UiComponent component) => UI.Print(_width is { } width ? new Place(component).Width(width) : component);

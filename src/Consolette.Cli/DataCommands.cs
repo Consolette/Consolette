@@ -7,7 +7,7 @@ internal static class DataCommands
 {
     public static void Add(UiCommand cui)
     {
-        cui.Command("table", "Shows JSON, CSV or the output of a command as a table", c => c
+        cui.AddCommand("table", "Shows JSON, CSV or the output of a command as a table", c => c
             .Arguments<string>("rows", "Rows like \"api,41\"; the first one has the names")
             .Group("Data", Source.Options)
             .Option<string?>("title|t", "A title", null)
@@ -21,7 +21,7 @@ internal static class DataCommands
             .Example("df -h | cui table --style Rounded", "The output of another command")
             .Example("cui table Name,Load api,41 worker,12", "Directly"));
 
-        cui.Command("list", "Shows names and values below each other", c => c
+        cui.AddCommand("list", "Shows names and values below each other", c => c
             .Arguments<string>("pairs", "Pairs like Host=api-1")
             .Group("Data", Source.Options)
             .Option<string?>("title|t", "A title", null)
@@ -29,7 +29,7 @@ internal static class DataCommands
             .Do(List)
             .Example("cui list Host=api-1 Region=London Load=41%", "Facts about a server"));
 
-        cui.Command("tree", "Shows paths or JSON as a tree", c => c
+        cui.AddCommand("tree", "Shows paths or JSON as a tree", c => c
             .Arguments<string>("paths", "Paths like src/app/main.cs")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("title|t", "A title", null)
@@ -38,18 +38,18 @@ internal static class DataCommands
             .Example("git ls-files | cui tree --title \"My project\"", "The files of a project")
             .Example("cui tree --file package.json", "JSON"));
 
-        cui.Command("chart", "Compares numbers with bars", c => c
+        cui.AddCommand("chart", "Compares numbers with bars", c => c
             .Arguments<string>("pairs", "Pairs like api=41")
             .Group("Data", Source.Options)
             .Option<string?>("title|t", "A title", null)
-            .Option<string?>("style|s", "How it looks", null).OneOf(() => Lying.Keys.Union(Standing.Keys)).Called("name")
+            .Option<string?>("style|s", "How it looks", null).OneOf(() => ChartLooks).Called("name")
             .Flag("standing", "Standing bars")
             .Flag("share", "Parts of a whole, in percent")
             .Do(Chart)
             .Example("cui chart api=41 worker=12 db=77", "From words")
             .Example("du -sk * | sort -rn | head -8 | cui chart --title \"Size in KB\"", "The largest folders"));
 
-        cui.Command("spark", "Shows a very small chart in one line", c => c
+        cui.AddCommand("spark", "Shows a very small chart in one line", c => c
             .Arguments<string>("numbers", "The numbers, from left to right")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("label|l", "A text before it", null)
@@ -58,7 +58,7 @@ internal static class DataCommands
             .Do(Spark)
             .Example("cui spark 3 7 4 9 12 8 --label Requests --numbers", "Numbers"));
 
-        cui.Command("card", "Shows one important number", c => c
+        cui.AddCommand("card", "Shows one important number", c => c
             .Argument<string>("name", "What it is")
             .Argument<string>("value", "The number or text")
             .Option<double?>("change", "How it changed, in percent", null)
@@ -69,14 +69,16 @@ internal static class DataCommands
             .Example("cui card Visitors 12400 --change 8.2 --trend 3,5,4,8,9", "With a change"));
     }
 
+    /// <summary>The looks of lying and of standing bars.</summary>
+    public static IEnumerable<string> ChartLooks => Lying.Keys.Union(Standing.Keys);
+
     private static Dictionary<string, BarChartStyle?> Lying => new(Styles.Of<BarChartStyle>(typeof(BarChartStyles)), StringComparer.OrdinalIgnoreCase);
 
     private static Dictionary<string, ColumnChartStyle?> Standing => new(Styles.Of<ColumnChartStyle>(typeof(ColumnChartStyles)), StringComparer.OrdinalIgnoreCase);
 
     private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool header, bool expand)
     {
-        // "Name,Load" "api,41": every word is a row.
-        Data data = source.DataOf(words, rows => Data.Parse(string.Join('\n', rows), source.From == "auto" ? "csv" : source.From));
+        Data data = source.Rows(words);
         if (!header) data = data.WithoutHeader();
         Table table = new Table([.. data.Headers]).ShowHeader(header).Numbered(numbered).Expand(expand);
         for (int c = 0; c < data.Headers.Count; c++)
@@ -117,18 +119,13 @@ internal static class DataCommands
     {
         List<(string Name, double Value)> values = Values(words, source);
         if (share) Show(ShareChart.From(values, v => v.Name, v => v.Value));
-        else if (standing)
+        else if (standing || (style is not null && !Lying.ContainsKey(style))) // some looks exist only for standing bars
         {
             ColumnChart chart = ColumnChart.From(values, v => v.Name, v => v.Value);
             if (style is not null) chart.Style(Standing.GetValueOrDefault(style) ?? throw new UiAppException($"Standing bars have no style \"{style}\".", 2));
             Show(chart);
         }
-        else
-        {
-            BarChart chart = BarChart.From(values, v => v.Name, v => v.Value);
-            if (style is not null) chart.Style(Lying.GetValueOrDefault(style) ?? throw new UiAppException($"Only standing bars have the style \"{style}\": add --standing.", 2));
-            Show(chart);
-        }
+        else Show(BarChart.From(values, v => v.Name, v => v.Value).If(style, (chart, name) => chart.Style(Lying[name]!)));
 
         void Show<TChart>(TChart chart)
             where TChart : UiBlock<TChart> => Program.Print(title is null ? chart : chart.Title(UI.Markup(title)));

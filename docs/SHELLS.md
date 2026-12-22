@@ -10,7 +10,10 @@ cui chart api=41 worker=12 db=77 --style Gradient
 name=$(cui ask "Your name")
 cui confirm "Deploy to production?" && ./deploy.sh
 ui_run "Build" make all
+cui examples
 ```
+
+`cui examples` shows a list with a picture of everything. Enter prints the line for it and copies it.
 
 ## Install
 
@@ -82,14 +85,16 @@ cui line --file load.csv --columns time,cpu,memory
 cui gauge CPU=41 Memory=78 --style Arc
 cui calendar 2026-12 --mark 2026-12-24=Party
 git log --format=%as | sort | uniq -c | awk '{print $2","$1}' | cui heatmap --title Commits
+cui histogram --file times.csv --columns ms --unit ms --middle
+cui flowchart "Build -> Test -> Deploy" "Test -> Repair: failed"
 ```
 
-`cui chart` compares, `cui line` shows how something changes, and `cui heatmap` makes a year out of
-days and numbers.
+`cui chart` compares, `cui line` shows how something changes, `cui heatmap` makes a year out of
+days and numbers, and `cui histogram` shows how often numbers come. `cui flowchart` reads Mermaid too.
 
 The first column gives the names, also when they are numbers: `cui chart 2024=7 2025=9`.
 
-## Code, JSON and changes
+## Files and long texts
 
 ```sh
 cui code src/Program.cs --lines 10-20 --mark 12
@@ -97,7 +102,16 @@ curl -s https://example.com/servers.json | cui json --hide password
 git diff | cui diff --style SideBySide
 cui markdown README.md
 cui picture logo.png --height 12
+cui hex logo.png --rows 8 --find PNG
+git log --color=always | cui pager
+cui pager app.log --follow
+tail -f app.log | cui highlight --word timeout=error --word api=teal
 ```
+
+`cui pager` has search with `/` and keeps the colors of other programs. With `--follow` it stays at the
+end while the text grows. Scroll up, and it waits. End goes on.
+
+`cui markdown` shows an answer that comes in pieces while it comes.
 
 ## Ask
 
@@ -107,10 +121,10 @@ inside `$(...)` and between pipes.
 ```sh
 name=$(cui ask "Your name" --default Ann)
 token=$(cui ask "Token" --password)
-branch=$(git branch --format='%(refname:short)' | cui select --title "Branch")
-git branch --format='%(refname:short)' | cui search --title "Delete" --many | xargs git branch -d
+cui write "What did you change?" | git commit -F -
 cui confirm "Delete everything?" --default no || exit
-cd "$(cui folder ~/Projects)"
+cui confirm "Delete the server?" --type web-1 || exit
+answer=$(cui dialog "Save the changes?" "2 files are not saved." -b Save -b Discard -b Cancel)
 ```
 
 | Exit code | Meaning                                |
@@ -120,12 +134,69 @@ cd "$(cui folder ~/Projects)"
 | 2         | the command was written wrong          |
 | 130       | cancelled with Esc or Ctrl+C           |
 
+### Choose from a list, a table or files
+
+```sh
+branch=$(git branch --format='%(refname:short)' | cui select --title "Branch")
+git branch --format='%(refname:short)' | cui search --title "Delete" --many | xargs git branch -d
+tag=$(git tag | cui search --title "Tag" --new)
+cui order Speed Looks Price --title "Most important first"
+ps aux | cui pick --columns PID,%CPU,COMMAND --take PID --title "Stop which one?" | xargs kill
+cui browse --file servers.csv
+nano "$(cui file ~/Projects --only '*.md')"
+cd "$(cui folder ~/Projects)"
+```
+
+Every list filters while you type. An item can have more than a text: `--columns` is what is shown,
+`--take` is what is printed, `--group` is a title above the items, and `--hint` stands behind them.
+
+```sh
+cui select --file hosts.csv --columns name --take address --group region --hint state
+```
+
+`cui pick` prints the row with a tab between the cells, one column with `--take`, or JSON with `--json`.
+
+### Days, numbers, switches
+
+```sh
+day=$(cui date "Delivery" --min today --max +30)
+start=$(cui date "Start" --time=08:00)
+set -- $(cui dates "Holiday" --most 14)
+at=$(cui time "Backup at" --default 22:00 --step 15)
+accent=$(cui color "Accent" --default teal)
+volume=$(cui slide Volume --default 40 --step 5 --unit %)
+cui toggle Settings dark=on sounds backup=on
+stars=$(cui rate "How was it?")
+```
+
+A day is printed as `2026-12-24`, a time as `08:30` and a color as `#ff8800`.
+
+### Many things on one screen
+
+```sh
+answers=$(cui form "New project" name port:number=8080 env=dev,staging docker=on) || exit
+eval "$answers"
+echo "$name listens on $port"
+```
+
+A field is one word: `name:kind=value`. Without a kind it is a text, with several values a list, and with
+`on` or `off` a switch. The kinds are `text`, `password`, `number`, `toggle`, `list`, `many`, `date`,
+`time`, `color`, `slide`, `rate` and `long`.
+
+`cui form` prints lines like `name='My shop'`. They are safe for `eval`, whatever somebody types.
+`--json` is for another program, and fish has its own lines: `cui form "New project" name --fish | source`.
+
 ## Wait
 
 ```sh
 cui spin "Loading packages" -- npm install
+cui spin "Building" --lines -- make all
 for file in *.png; do convert "$file" "${file%.png}.webp"; echo "$file"; done | cui progress "Pictures" --total 120
+ls *.png | cui together "Shrinking" -- convert {} -resize 50% small/{}
 ```
+
+`--lines` shows the last lines of the command below the spinner. `cui together` runs the command for many
+items at the same time. Items that fail stay red, and the others go on.
 
 `cui spin` ends with the exit code of the command. When the output is not a terminal, for example in
 a build on a server, there is no animation, only one line for the start and one for the end.
@@ -146,6 +217,72 @@ cui banner Release --style Gradient
 cui steps Build Test Deploy --current Test
 git log -8 --format='%as=%s' | cui timeline --style Compact
 cui qr https://example.com --caption "Scan me"
+cui chips Travel Food Music --chosen Food
+cui log "Server started" port=5000 --category web
+make 2>&1 | cui log --category build --style Short
+```
+
+`cui guide` puts the lines of a script on one line, from the start to the end:
+
+```sh
+cui guide start "New project"
+cui guide part "Files"
+cui guide ok "12 files"
+cui guide warn "No tests yet"
+cui guide end "Ready"
+```
+
+## The terminal
+
+```sh
+git rev-parse HEAD | cui copy
+make; cui notify "The build is done"
+[ "$(cui terminal background)" = light ] && export CUI_THEME=Paper
+```
+
+`cui copy` works through ssh too. `cui terminal` shows everything that the terminal can do.
+
+## Three small scripts
+
+Deploy, with a question that nobody answers by accident:
+
+```sh
+#!/bin/sh
+# deploy
+cui guide start "Deploy"
+env=$(cui select staging production --title "Where to?") || { cui guide end "Nothing has changed"; exit 1; }
+if [ "$env" = production ]; then
+  cui confirm "Change the real page?" --type production || { cui guide end "Nothing has changed"; exit 1; }
+fi
+cui spin "Tests" -- ./test.sh || exit 1
+cui spin "Upload to $env" --lines -- ./upload.sh "$env" || exit 1
+cui guide end "Deployed to $env"
+```
+
+Choose a git branch. The newest is the first one, and a new name makes a new branch:
+
+```sh
+#!/bin/sh
+# branch
+branch=$(git for-each-ref refs/heads --sort=-committerdate --format='%(refname:short)%09%(committerdate:relative)' |
+  cui search --title "Branch" --from tsv --no-header --columns 1 --hint 2 --new) || exit
+git switch --quiet "$branch" 2>/dev/null || git switch --quiet --create "$branch" || exit
+cui ok "You are on $branch"
+```
+
+Make a project:
+
+```sh
+#!/bin/sh
+# project
+answers=$(cui form "New project" name kind=web,api,tool port:number=8080 git=on --required name) || exit
+eval "$answers"
+mkdir "$name" || exit
+cui guide start "$name"
+printf '# %s\n\nA %s on port %s.\n' "$name" "$kind" "$port" > "$name/README.md"
+cui guide ok "README.md"
+[ "$git" = true ] && git init --quiet "$name" && cui guide ok "git"
+cui guide end "cd $name"
 ```
 
 ## PowerShell: objects in, objects out
@@ -156,6 +293,7 @@ Get-ChildItem -File | Show-UIChart Name Length -Title "Size"
 Get-Process | Select-UI Name, Id -Title "Stop which one?" | Stop-Process
 $name = Read-UI "Your name" -Default Ann
 if (Confirm-UI "Deploy?") { Invoke-UI "Deploying" { ./deploy.ps1 } }
+$project = cui form "New project" name port:number=8080 --json | ConvertFrom-Json
 ```
 
 `Select-UI` gives back the same objects that went in, so the next command can work with them.
@@ -171,3 +309,5 @@ export CUI_THEME=Nord
 
 Colors follow the terminal: none in a file or a pipe, and none with `NO_COLOR`.
 `--color always` keeps them, for example for `less -R`.
+
+`--plain` uses words and no drawings, for a screen reader: `cui --plain select dev staging`.

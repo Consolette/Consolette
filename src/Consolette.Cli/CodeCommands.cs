@@ -7,7 +7,7 @@ internal static class CodeCommands
 {
     public static void Add(UiCommand cui)
     {
-        cui.Command("code", "Shows source code with colors", c => c
+        cui.AddCommand("code", "Shows source code with colors", c => c
             .Argument<string?>("file", "The file; without it the pipe", null).File()
             .Option<string?>("language|l", "The language, if the name of the file does not say it", null).Called("name")
             .Option<string?>("lines|n", "Only these lines", null).Called("10-20")
@@ -19,7 +19,7 @@ internal static class CodeCommands
             .Example("cui code src/Program.cs --lines 10-20 --mark 12", "A part of a file")
             .Example("curl -s https://example.com/script.sh | cui code --language sh", "From a pipe"));
 
-        cui.Command("json", "Shows JSON with colors", c => c
+        cui.AddCommand("json", "Shows JSON with colors", c => c
             .Argument<string?>("file", "The file; without it the pipe", null).File()
             .Option<int?>("depth|d", "Show only so many levels", null).Check(d => d > 0, "must be more than 0").Called("levels")
             .Option<string?>("hide", "Show the values of these names as dots", null).Called("a,b")
@@ -29,7 +29,7 @@ internal static class CodeCommands
             .Example("curl -s https://api.github.com/users/dotnet | cui json", "An answer of a server")
             .Example("cui json settings.json --hide password,token", "Without secrets"));
 
-        cui.Command("diff", "Shows the changes between two files, or a patch", c => c
+        cui.AddCommand("diff", "Shows the changes between two files, or a patch", c => c
             .Argument<string?>("before", "The old file; without files a patch from the pipe", null).File()
             .Argument<string?>("after", "The new file", null).File()
             .Option<int?>("context", "How many equal lines around a change", null).Called("lines")
@@ -38,13 +38,14 @@ internal static class CodeCommands
             .Example("git diff | cui diff --style SideBySide", "The changes of a project")
             .Example("cui diff old.json new.json", "Two files"));
 
-        cui.Command("markdown", "Shows a Markdown file", c => c
+        cui.AddCommand("markdown", "Shows a Markdown file", c => c
             .Argument<string?>("file", "The file; without it the pipe", null).File()
             .Option<MarkdownStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<MarkdownStyle>(typeof(MarkdownStyles))).Called("name")
-            .Do((file, style) => Program.Print(new Markdown(Text(file)).Style(style ?? MarkdownStyles.Page)))
-            .Example("cui markdown README.md", "A readme"));
+            .Do(ShowMarkdown)
+            .Example("cui markdown README.md", "A readme")
+            .Example("llm \"What is a pipe?\" | cui markdown", "An answer that comes in pieces is shown while it comes"));
 
-        cui.Command("picture", "Shows a PNG or BMP picture", c => c
+        cui.AddCommand("picture", "Shows a PNG or BMP picture", c => c
             .Argument<string>("file", "The file").File()
             .Option<int?>("height", "The largest height", null).Check(h => h > 0, "must be more than 0").Called("rows")
             .Flag("gray", "Without colors")
@@ -55,6 +56,21 @@ internal static class CodeCommands
 
     private static string Text(string? file) =>
         Source.Piped(file) ?? throw new UiAppException("Nothing to show. Give a file, or send something through a pipe.", 2);
+
+    private static async Task ShowMarkdown(string? file, MarkdownStyle? style)
+    {
+        // What is written slowly is shown while it comes. A file, a pipe and an own width take the whole text.
+        if (file is null or "-" && Pipe.IsThere && UI.Output.IsInteractive && !Program.HasOwnWidth) await UI.Markdown(Pieces(), style).ConfigureAwait(false);
+        else Program.Print(new Markdown(Text(file)).Style(style ?? MarkdownStyles.Page));
+    }
+
+    /// <summary>What the pipe has, as soon as it has something.</summary>
+    private static async IAsyncEnumerable<string> Pieces()
+    {
+        using StreamReader reader = Pipe.Read();
+        var part = new char[4096];
+        while (await reader.ReadAsync(part).ConfigureAwait(false) is > 0 and int length) yield return new string(part, 0, length);
+    }
 
     private static void Code(string? file, string? language, string? lines, string? mark, bool numbers, string? title, CodeStyle? style)
     {
@@ -108,11 +124,10 @@ internal static class CodeCommands
 
     private static void Show(string file, int? height, bool gray, PixelStyle? style)
     {
-        if (!File.Exists(file)) throw new UiAppException($"There is no file \"{file}\".", 2);
         Picture picture;
         try
         {
-            picture = Picture.Load(file);
+            picture = Picture.Load(Source.Existing(file));
         }
         catch (Exception e) when (e is NotSupportedException or InvalidDataException or FormatException)
         {

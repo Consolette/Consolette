@@ -14,7 +14,7 @@ internal static class TextCommands
 
     public static void Add(UiCommand cui)
     {
-        cui.Command("say", "Prints text with colors: \"<green>ok</>\"", c => c
+        cui.AddCommand("say", "Prints text with colors: \"<green>ok</>\"", c => c
             .Arguments<string>("text", "The text")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Do((words, file) => Program.Print(UI.Markup(Source.TextOf(words, file))))
@@ -24,7 +24,7 @@ internal static class TextCommands
         Line("warn", "Says that something needs attention", UI.Warn, "cui warn \"The disk is almost full\"");
         Line("error", "Says that something failed, on the error stream", text => UI.WriteTo(UiOutput.Error, () => UI.Error(text)), "cp a b || cui error \"The copy failed\"");
 
-        cui.Command("note", "Shows a message that must not be overlooked", c => c
+        cui.AddCommand("note", "Shows a message that must not be overlooked", c => c
             .Arguments<string>("text", "The text")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("title|t", "A title", null)
@@ -33,20 +33,29 @@ internal static class TextCommands
             .Do(Note)
             .Example("cui note --kind warning \"The certificate ends in 5 days.\"", "A warning"));
 
-        cui.Command("rule", "Draws a line across the window, with a title", c => c
+        cui.AddCommand("rule", "Draws a line across the window, with a title", c => c
             .Arguments<string>("title", "The title")
             .Option<RuleStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<RuleStyle>(typeof(RuleStyles))).Called("name")
             .Do((words, style) => Program.Print(new Rule(string.Join(' ', words)).Style(style ?? RuleStyles.Line)))
             .Example("cui rule Tests --style Heavy", "Between two parts of a script"));
 
-        cui.Command("badge", "Shows short facts as small labels", c => c
+        cui.AddCommand("badge", "Shows short facts as small labels", c => c
             .Arguments<string>("labels", "Labels like stable or build=passing", 1)
             .Option("tone", "The color", Tone.Accent)
             .Option<BadgeStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<BadgeStyle>(typeof(BadgeStyles))).Called("name")
             .Do(Badges)
             .Example("cui badge build=passing coverage=93% --tone success", "Labels"));
 
-        cui.Command("pane", "Puts a frame around text or the output of a command", c => c
+        cui.AddCommand("chips", "Shows words as small labels that wrap to the next row", c => c
+            .Arguments<string>("words", "The words; without them the lines of the pipe")
+            .Option<string?>("chosen", "Words that stand out", null).Called("a,b")
+            .Option<int?>("rows|n", "Only so many rows, the rest is a number", null).Check(n => n > 0, "must be more than 0")
+            .Option<ChipsStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<ChipsStyle>(typeof(ChipsStyles))).Called("name")
+            .Do(ShowChips)
+            .Example("cui chips Travel Food Music --chosen Food", "Words")
+            .Example("git tag | cui chips --rows 3", "From a pipe"));
+
+        cui.AddCommand("pane", "Puts a frame around text or the output of a command", c => c
             .Arguments<string>("text", "The text")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("title|t", "A title", null)
@@ -57,13 +66,13 @@ internal static class TextCommands
             .Do(Frame)
             .Example("git log --oneline --color=always -5 | cui pane --title \"Last commits\"", "Around a command, colors stay"));
 
-        cui.Command("columns", "Puts several texts beside each other", c => c
+        cui.AddCommand("columns", "Puts several texts beside each other", c => c
             .Arguments<string>("texts", "The texts, one word for each column", 1)
             .Option<ColumnsStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<ColumnsStyle>(typeof(ColumnsStyles))).Called("name")
             .Do((texts, style) => Program.Print(new Columns([.. texts.Select(UiComponent (text) => UI.Ansi(text.Replace("\\n", "\n", StringComparison.Ordinal)))]).Style(style ?? ColumnsStyles.Plain)))
             .Example("cui columns \"$(cui chart a=1 b=2 --color always)\" \"$(cui pane Hello)\"", "Two pictures"));
 
-        cui.Command("banner", "Shows very large letters", c => c
+        cui.AddCommand("banner", "Shows very large letters", c => c
             .Arguments<string>("text", "The text")
             .Option<string?>("font", "Big, Small, or a FIGlet font file", null).Called("name")
             .Options<UiColor>("colors", "Colors from left to right").Called("color")
@@ -71,7 +80,7 @@ internal static class TextCommands
             .Do(Large)
             .Example("cui banner Release --style Gradient", "The beginning of a script"));
 
-        cui.Command("steps", "Shows where you are in a row of steps", c => c
+        cui.AddCommand("steps", "Shows where you are in a row of steps", c => c
             .Arguments<string>("names", "The steps", 1)
             .Option<string?>("current|c", "The step that runs now, by name or number", null).Called("step")
             .Option<string?>("failed", "A step that failed", null).Called("step")
@@ -81,7 +90,7 @@ internal static class TextCommands
             .Do(ShowSteps)
             .Example("cui steps Build Test Deploy --current Test", "In a script"));
 
-        cui.Command("timeline", "Shows what happened, one below the other", c => c
+        cui.AddCommand("timeline", "Shows what happened, one below the other", c => c
             .Arguments<string>("events", "Events like 08:30=Build, or lines of the pipe")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("title|t", "A title", null)
@@ -89,7 +98,7 @@ internal static class TextCommands
             .Do(Events)
             .Example("git log -8 --format='%as=%s' | cui timeline --style Compact", "The last commits"));
 
-        cui.Command("quote", "Shows a quotation", c => c
+        cui.AddCommand("quote", "Shows a quotation", c => c
             .Arguments<string>("text", "The text")
             .Option<string?>("by", "Who said it", null).Called("name")
             .Option<QuoteStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<QuoteStyle>(typeof(QuoteStyles))).Called("name")
@@ -101,27 +110,27 @@ internal static class TextCommands
             })
             .Example("cui quote \"Small steps, every day.\" --by Ann", "With a name"));
 
-        cui.Command("qr", "Shows a QR code", c => c
+        cui.AddCommand("qr", "Shows a QR code", c => c
             .Arguments<string>("text", "The text or address")
             .Option<string?>("caption", "A text below", null)
             .Option<QrStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<QrStyle>(typeof(QrStyles))).Called("name")
             .Do(Qr)
             .Example("cui qr https://example.com --caption \"Scan me\"", "For a phone"));
 
-        cui.Command("path", "Shows a path with colors, never too wide", c => c
+        cui.AddCommand("path", "Shows a path with colors, never too wide", c => c
             .Argument<string>("path", "The path").File()
             .Option<PathStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<PathStyle>(typeof(PathStyles))).Called("name")
             .Do((path, style) => Program.Print(new TextPath(path).Style(style ?? PathStyles.Colored)))
             .Example("cui path \"$PWD\" --style Crumbs", "Where you are"));
 
-        void Line(string name, string summary, Action<string> show, string example) => cui.Command(name, summary, c => c
+        void Line(string name, string summary, Action<string> show, string example) => cui.AddCommand(name, summary, c => c
             .Arguments<string>("text", "The text")
             .Do(words => show(Source.TextOf(words, null)))
             .Example(example, "In a script"));
     }
 
     // Text with the colors of another program keeps them, other text can have tags.
-    private static UiComponent Colored(string text, bool tags) => text.Contains('\x1b') || !tags ? UI.Ansi(text) : UI.Markup(text);
+    public static UiComponent Colored(string text, bool tags) => text.Contains('\x1b') || !tags ? UI.Ansi(text) : UI.Markup(text);
 
     private static void Note(string[] words, string? file, string? title, NoteKind kind, CalloutStyle? style)
     {
@@ -226,6 +235,12 @@ internal static class TextCommands
 
         if (style is not null) badge.Style(style);
         Program.Print(badge);
+    }
+
+    private static void ShowChips(string[] words, string? chosen, int? rows, ChipsStyle? style)
+    {
+        string[] texts = Source.AreGiven(words) ? words : [.. Source.TextOf(words, null, "words").Split('\n').Where(l => l.Trim().Length > 0)];
+        Program.Print(new Chips(texts).Selected(Source.Parts(chosen)).If(rows, (chips, count) => chips.MaxRows(count)).If(style, (chips, look) => chips.Style(look)));
     }
 
     private static void Frame(string[] words, string? file, string? title, string? footer, Tone? tone, bool expand, PaneStyle? style)

@@ -702,6 +702,7 @@ df -h | cui table --style Rounded
 git ls-files | cui tree --title "My project"
 branch=$(git branch --format='%(refname:short)' | cui select --title Branch)
 cui confirm "Deploy to production?" && ui_run "Deploy" ./deploy.sh
+cui examples
 ```
 
 All commands, Tab completion and the functions for each shell: [In your shell](docs/SHELLS.md).

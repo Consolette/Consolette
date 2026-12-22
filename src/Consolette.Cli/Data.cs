@@ -69,6 +69,13 @@ internal sealed class Data
         return With([.. picked.Select(p => p.Name ?? Headers[p.At])], Rows.Select(row => picked.Select(p => row[p.At]).ToArray()));
     }
 
+    /// <summary>All columns but these. The last one stays.</summary>
+    public Data Without(params int[] columns)
+    {
+        int[] left = [.. Enumerable.Range(0, Headers.Count).Except(columns)];
+        return left.Length == 0 || left.Length == Headers.Count ? this : With([.. left.Select(c => Headers[c])], Rows.Select(row => left.Select(c => row[c]).ToArray()));
+    }
+
     /// <summary>Sorted by a column, numbers as numbers. "-cpu" starts with the largest.</summary>
     public Data Sort(string column)
     {
@@ -118,13 +125,16 @@ internal sealed class Data
         bool any = false;
         foreach (string?[] row in Rows)
         {
-            if (string.IsNullOrWhiteSpace(row[column]) || row[column] is "-" or "–") continue;
+            if (IsMissing(row[column])) continue;
             if (!IsNumber(row[column]!)) return false;
             any = true;
         }
 
         return any;
     }
+
+    /// <summary>True for a cell that says nothing: empty, or only a line.</summary>
+    public static bool IsMissing(string? cell) => string.IsNullOrWhiteSpace(cell) || cell is "-" or "–";
 
     /// <summary>True for "41", "41.5%" and "12Gi".</summary>
     public static bool IsNumber(string cell) => TryNumber(Bare(cell), out _);
