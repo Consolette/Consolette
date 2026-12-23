@@ -1,6 +1,4 @@
-using System.Collections;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 
 namespace Consolette;
 
@@ -34,22 +32,19 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         return this;
     }
 
-    /// <summary>One line for every property of an object, or for every entry of a dictionary.</summary>
+    /// <summary>One line for every property of an object, with the same names as in a form, or for every entry of a dictionary.</summary>
     public static KeyValueList From<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T item) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(item);
         var list = new KeyValueList();
-        if (item is IDictionary entries)
+        if (ObjectParts.KindOf(item.GetType()) == ObjectKind.Dictionary)
         {
-            foreach (DictionaryEntry entry in entries) list.Add(RowKit.Text(entry.Key), entry.Value);
+            foreach ((string name, object? value) in ObjectParts.Entries(item)) list.Add(name, value);
             return list;
         }
 
-        foreach (PropertyInfo property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (property.CanRead && property.GetIndexParameters().Length == 0) list.Add(property.Name, TableDefaults.Read(property, item));
-        }
-
+        // A variable of the type object says nothing, so the object itself is asked.
+        foreach (ObjectProperty property in typeof(T) == typeof(object) ? ObjectParts.PropertiesOf(item) : ObjectParts.Properties(typeof(T))) list.Add(property.Label, property.Of(item));
         return list;
     }
 

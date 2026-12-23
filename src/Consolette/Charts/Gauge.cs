@@ -6,7 +6,7 @@ namespace Consolette;
 /// new Gauge("Disk", 72).Unit("%").Zones((70, Tone.Warning), (90, Tone.Error)).Style(GaugeStyles.Arc).Print();
 /// </code>
 /// </summary>
-public sealed class Gauge : ValueChart<Gauge>
+public sealed partial class Gauge : ValueChart<Gauge>
 {
     /// <summary>The space between two gauges that stand beside each other.</summary>
     private const int Gap = 3;

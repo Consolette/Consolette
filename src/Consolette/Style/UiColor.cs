@@ -26,11 +26,16 @@ public readonly struct UiColor : IEquatable<UiColor>
     // makes cells small and quick to compare.
     private readonly uint _packed;
 
+    private UiColor(uint packed) => _packed = packed;
+
     private UiColor(ColorKind kind, byte index) => _packed = (uint)kind << 24 | index;
 
     private UiColor(byte r, byte g, byte b) => _packed = (uint)ColorKind.Rgb << 24 | (uint)r << 16 | (uint)g << 8 | b;
 
+    /// <summary>The kind and the color in 26 bits. 0 is <see cref="None"/>.</summary>
     internal uint Packed => _packed;
+
+    internal static UiColor FromPacked(uint packed) => new(packed);
 
     /// <summary>Terminal default color.</summary>
     public static UiColor None => default;

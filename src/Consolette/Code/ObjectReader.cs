@@ -35,7 +35,7 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
     private static DataNode Failed(string name, Exception error)
     {
         error = error is TargetInvocationException { InnerException: { } inner } ? inner : error;
-        return DataNode.Value(name, $"✗ {error.Message.ReplaceLineEndings(" ")}", CodePart.Removed);
+        return DataNode.Value(name, $"✗ {ErrorText.Of(error).ReplaceLineEndings(" ")}", CodePart.Removed);
     }
 
     // ------------------------------------------------------------------ values
@@ -169,7 +169,7 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         {
             node.Count = error.InnerException is null ? 1 : 2;
             if (Fold(node, level)) return;
-            node.Children!.Add(Read(error.Message, "Message", level + 1));
+            node.Children!.Add(Read(ErrorText.Of(error), "Message", level + 1));
             if (error.InnerException is not null) node.Children.Add(Read(error.InnerException, "InnerException", level + 1));
             return;
         }

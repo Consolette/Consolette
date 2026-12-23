@@ -96,31 +96,7 @@ internal static class RowKit
     }
 
     /// <summary>The part of the row from one column to another.</summary>
-    public static Row Take(this Row row, int from, int to)
-    {
-        var part = new Row();
-        int column = 0;
-        foreach (TextSegment segment in row)
-        {
-            int start = -1, end = 0;
-            for (int i = 0; i < segment.Text.Length;)
-            {
-                int length = CharacterWidth.NextCluster(segment.Text.AsSpan(i), out int columns);
-                if (column >= from && column + columns <= to)
-                {
-                    if (start < 0) start = i;
-                    end = i + length;
-                }
-
-                column += columns;
-                i += length;
-            }
-
-            if (start >= 0) part.Put(segment.Text[start..end], segment.Style);
-        }
-
-        return part;
-    }
+    public static Row Take(this Row row, int from, int to) => new RowCutter(row).Take(from, to);
 
     /// <summary>The text, shortened with … when it is wider than width. Never cuts a character in two.</summary>
     public static string Shorten(string text, int width)
@@ -148,28 +124,22 @@ internal static class RowKit
         var text = new System.Text.StringBuilder();
         for (int y = 0; y < buffer.Height; y++)
         {
-            int end = buffer.Width;
-            while (end > 0 && buffer.ReadCell(end - 1, y) is { IsEmpty: true, IsContinuation: false }) end--;
+            ReadOnlySpan<Cell> cells = buffer.Cells.AsSpan(y * buffer.Width, buffer.Width);
+            int end = cells.Length;
+            while (end > 0 && cells[end - 1].IsEmpty) end--;
             var row = new Row();
-            UiStyle style = default;
-            text.Clear();
-            for (int x = 0; x < end; x++)
+            for (int start = 0, next; start < end; start = next)
             {
-                Cell cell = buffer.ReadCell(x, y);
-                if (cell.IsContinuation) continue;
-                if (text.Length > 0 && cell.Style != style)
-                {
-                    row.Put(text.ToString(), style);
-                    text.Clear();
-                }
-
-                style = cell.Style;
-                text.Append(cell.Text);
+                next = start;
+                while (next < end && (cells[next].IsContinuation || cells[next].HasStyleOf(cells[start]))) cells[next++].AppendTo(text);
+                row.Put(text.ToString(), cells[start].Style);
+                text.Clear();
             }
 
-            rows.Add(row.Put(text.ToString(), style));
+            rows.Add(row);
         }
 
+        GC.KeepAlive(buffer); // it holds the links of its cells
         return rows;
     }
 
@@ -197,7 +167,8 @@ internal static class RowKit
         float number => Number(number),
         Enum name => EnumNames.Of(name),
         IFormattable number => number.ToString(null, UI.Culture),
-        System.Collections.IEnumerable list => string.Join(", ", list.Cast<object?>().Select(Text)),
+        System.Collections.IEnumerable list => ObjectParts.KindOf(value.GetType()) == ObjectKind.Dictionary
+            ? string.Join(", ", ObjectParts.Entries(value).Select(entry => entry.Name + ": " + Text(entry.Value))) : string.Join(", ", list.Cast<object?>().Select(Text)),
         _ => value.ToString() ?? "-",
     };
 

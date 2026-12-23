@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Consolette;
 
@@ -99,7 +100,7 @@ internal static class JsonLine
             if (open++ > 0) Name(row, "cause", theme);
             row.Put("{", theme.MutedStyle);
             Put(row, "type", one.GetType().FullName ?? one.GetType().Name, theme.ErrorStyle, theme);
-            Put(row, "message", one.Message, theme.TextStyle, theme);
+            Put(row, "message", ErrorText.Of(one), theme.TextStyle, theme);
             if (withPlaces && one.StackTrace is { Length: > 0 } places) Put(row, "places", places, theme.MutedStyle, theme);
         }
 
@@ -115,7 +116,7 @@ internal static class JsonLine
         bool yes => yes ? "true" : "false",
         double number when !double.IsFinite(number) => Quoted(number.ToString(CultureInfo.InvariantCulture)),
         float number when !float.IsFinite(number) => Quoted(number.ToString(CultureInfo.InvariantCulture)),
-        byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128 or BigInteger or float or double or decimal or Half =>
+        byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128 or BigInteger or nint or nuint or float or double or decimal or Half =>
             ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture),
         DateTime time => Quoted(time.ToString("O", CultureInfo.InvariantCulture)),
         DateTimeOffset time => Quoted(time.ToString("O", CultureInfo.InvariantCulture)),
@@ -125,6 +126,9 @@ internal static class JsonLine
         string text => Quoted(text),
         JsonElement json => json.ValueKind == JsonValueKind.Undefined ? "null" : json.GetRawText().ReplaceLineEndings(" "),
         Enum name => Quoted(name.ToString()),
+        JsonNode json => json.ToJsonString(),
+        System.Collections.IEnumerable when UI.Values.Of(value) is null && ObjectParts.KindOf(value.GetType()) == ObjectKind.Dictionary =>
+            $"{{{string.Join(',', ObjectParts.Entries(value).Select(entry => Quoted(entry.Name) + ":" + Value(entry.Value)))}}}",
         System.Collections.IEnumerable list when UI.Values.Of(value) is null => $"[{string.Join(',', list.Cast<object?>().Select(Value))}]",
         _ => Quoted(RowKit.Text(value)),
     };

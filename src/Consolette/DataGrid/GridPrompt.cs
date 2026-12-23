@@ -168,7 +168,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         _column = Math.Min(_column, columns.Count - 1);
         if (_firstSort is { } sort)
         {
-            int column = columns.FindIndex(c => c.Spec.Header.PlainText == sort.Header);
+            int column = columns.FindIndex(c => c.Spec.Header.PlainText == sort.Header || c.Spec.Property == sort.Header);
             if (column < 0) throw new InvalidOperationException($"The grid has no column \"{sort.Header}\". It has {string.Join(", ", columns.Select(c => $"\"{c.Spec.Header.PlainText}\""))}.");
             rows.Sort(column, sort.Descending);
             _column = column;

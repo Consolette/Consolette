@@ -33,7 +33,7 @@ internal static class Caret
         ReadOnlySpan<Cell> cells = frame.Cells.AsSpan(0, frame.Width * frame.Height);
         for (int i = 0; i < cells.Length; i++)
         {
-            if (cells[i].Style.IsCaret) return i;
+            if (cells[i].IsCaret) return i;
         }
 
         return -1;

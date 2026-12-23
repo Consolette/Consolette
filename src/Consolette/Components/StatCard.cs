@@ -15,7 +15,7 @@ public sealed partial class StatCard : UiBlock<StatCard>
     public StatCard(string name, string value)
     {
         Title(name);
-        _value = value ?? string.Empty;
+        _value = RowKit.OneRow(value);
     }
 
     /// <summary>A card with a name and a number.</summary>
@@ -62,6 +62,10 @@ public sealed partial class StatCard : UiBlock<StatCard>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    /// <summary>Good, bad or neither. A change from nothing, such as 5 / 0, is not a number and says neither.</summary>
+    private Tone ChangeTone(double change) =>
+        change == 0 || !double.IsFinite(change) ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
+
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         int around = _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
@@ -70,9 +74,9 @@ public sealed partial class StatCard : UiBlock<StatCard>
         Row number = RowKit.Of(_value, theme.TextStyle.Bold());
         if (_change is { } change)
         {
-            Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
             string arrow = change == 0 ? "" : change > 0 ? "▲ " : "▼ ";
-            number.Put("  ", default).Put($"{arrow}{RowKit.Number(Math.Abs(change))}%", tone.Style(theme));
+            string text = double.IsFinite(change) ? $"{arrow}{RowKit.Number(Math.Abs(change))}%" : "–";
+            number.Put("  ", default).Put(text, ChangeTone(change).Style(theme));
         }
 
         List<Row> note = _note.Length == 0 ? [] : RowKit.Wrap(_note, theme.MutedStyle, room);

@@ -90,7 +90,7 @@ public sealed class FrameDiff
         ComputeCells(previous, current, mode);
     }
 
-    /// <summary>True when the cells are the same byte for byte. Equal cells can have other bytes between their fields, then this is false.</summary>
+    /// <summary>True when the cells are the same byte for byte. A cell has only numbers and no gaps between them.</summary>
     private static bool SameBytes(ReadOnlySpan<Cell> first, ReadOnlySpan<Cell> second) =>
         System.Runtime.InteropServices.MemoryMarshal.AsBytes(first).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(second));
 
@@ -111,8 +111,9 @@ public sealed class FrameDiff
         _virtualRow = 0;
         _virtualCol = 0;
         _lastWrittenRow = -1;
-        UiStyle? emittedStyle = null;
-        ushort openLink = 0;
+        Cell emitted = default; // has the style that the terminal has now
+        bool emittedAny = false;
+        int openLink = 0;
 
         for (int i = 0; i < compared; i++)
         {
@@ -160,9 +161,10 @@ public sealed class FrameDiff
 
             if (ErasesLineEnds && next.IsEmpty && RestIsEmpty(newCells, i, (row + 1) * width))
             {
-                if (openLink != 0) WriteUtf8(StyleLinks.CodeOf(openLink = 0)); // the next text can have this style too, but not the link
-                WriteUtf8(emittedStyle is { IsEmpty: true } ? "\x1b[K" : "\x1b[0m\x1b[K");
-                emittedStyle = UiStyle.Plain;
+                if (openLink != 0) WriteUtf8(LinkTarget.End); // the next text can have this style too, but not the link
+                openLink = 0;
+                WriteUtf8(emittedAny && emitted.HasStyleOf(default) ? "\x1b[K" : "\x1b[0m\x1b[K");
+                (emitted, emittedAny) = (default, true);
                 _lastWrittenRow = row;
                 i = (row + 1) * width - 1;
                 continue;
@@ -171,19 +173,20 @@ public sealed class FrameDiff
             // Emit style change only when the sequence differs from the one last
             // emitted. Empty styles emit the reset so they switch the previous
             // style off. The first visible cell always emits.
-            if (next.Style != emittedStyle)
+            if (!emittedAny || !next.HasStyleOf(emitted))
             {
-                if (next.Style.LinkId != openLink && mode != ColorMode.None)
+                UiStyle style = next.Style;
+                if (next.LinkNumber != openLink && mode != ColorMode.None)
                 {
-                    openLink = next.Style.LinkId;
-                    WriteUtf8(StyleLinks.CodeOf(openLink));
+                    openLink = next.LinkNumber;
+                    WriteUtf8(style.Target?.Code ?? LinkTarget.End);
                 }
 
-                StyleSequence seq = StyleSequence.For(next.Style, mode);
+                StyleSequence seq = StyleSequence.For(style, mode);
                 Ensure(seq.Utf8.Length);
                 seq.Utf8.CopyTo(_buffer.AsSpan(_length));
                 _length += seq.Utf8.Length;
-                emittedStyle = next.Style;
+                (emitted, emittedAny) = (next, true);
             }
 
             _lastWrittenRow = row;
@@ -194,14 +197,15 @@ public sealed class FrameDiff
             if (next.Cluster != 0)
             {
                 // Terminals do not agree how wide such a character is: put the cursor where it belongs.
-                WriteUtf8($"{Clusters.Text(next.Cluster)}\r\x1b[{_virtualCol}C");
+                WriteUtf8($"{next.Text}\r\x1b[{_virtualCol}C");
                 continue;
             }
 
             _length += WriteRune(next.Rune.Value == 0 ? new Rune(' ') : next.Rune);
         }
 
-        if (openLink != 0) WriteUtf8(StyleLinks.CodeOf(0));
+        GC.KeepAlive(current); // it holds the links of its cells
+        if (openLink != 0) WriteUtf8(LinkTarget.End);
         if (_lastWrittenRow >= 0)
         {
             Ensure(StyleSequence.Reset.Utf8.Length);

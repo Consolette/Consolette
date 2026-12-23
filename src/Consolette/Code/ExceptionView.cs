@@ -121,8 +121,8 @@ public sealed class ExceptionView : UiBlock<ExceptionView>
     /// <summary>The message. An error of several tasks repeats all the others in it, these are left out.</summary>
     private static string Message(Exception error)
     {
-        string text = CodeText.Clean(error.Message).Trim();
-        if (error is AggregateException { InnerExceptions: { Count: > 0 } inner } && text.IndexOf($" ({inner[0].Message}", StringComparison.Ordinal) is > 0 and var end) text = text[..end];
+        string text = CodeText.Clean(ErrorText.Of(error)).Trim();
+        if (error is AggregateException { InnerExceptions: { Count: > 0 } inner } && text.IndexOf($" ({ErrorText.Of(inner[0])}", StringComparison.Ordinal) is > 0 and var end) text = text[..end];
         return text.Length > 0 ? text : TypeNames.Of(error.GetType());
     }
 

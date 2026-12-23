@@ -204,7 +204,7 @@ public abstract class UiOutput
             _stream ??= error ? System.Console.OpenStandardError() : System.Console.OpenStandardOutput();
             Encoding encoding = System.Console.OutputEncoding;
             if (ConsoleCharset.HasSigns(encoding)) _stream.Write(bytes);
-            else _stream.Write(encoding.GetBytes(AsciiGlyphs.Map(Encoding.UTF8.GetString(bytes))));
+            else _stream.Write(encoding.GetBytes(ConsoleCharset.Fit(Encoding.UTF8.GetString(bytes), encoding)));
             _stream.Flush();
         }
     }

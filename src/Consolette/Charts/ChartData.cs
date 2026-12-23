@@ -50,6 +50,13 @@ internal static class ChartNumbers
         return ValueFormat.Together(decimals, largest);
     }
 
+    /// <summary>Exact numbers for a chart. A picture has no place for more digits than a double has.</summary>
+    public static double[] Doubles(decimal[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return Array.ConvertAll(values, value => (double)value);
+    }
+
     /// <summary>A value as a part of a whole: nothing for a negative one, and for one that is no number.</summary>
     public static double Part(double value) => value > 0 && double.IsFinite(value) ? value : 0;
 
@@ -92,12 +99,18 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     /// <summary>Replaces the value of a label, or adds it: for charts that change while they are shown.</summary>
     public TSelf Set(string label, double value)
     {
+        return Change(label, value, null) ? (TSelf)this : Add(label, value);
+    }
+
+    /// <summary>Gives a label that is already there another value. False when there is none with this name.</summary>
+    private protected bool Change(string label, double value, double[]? parts)
+    {
         label = RowKit.OneRow(label);
         int at = Items.FindIndex(item => item.Label == label);
-        if (at < 0) return Add(label, value);
-        Items[at] = Items[at] with { Value = value, Parts = null };
+        if (at < 0) return false;
+        Items[at] = Items[at] with { Value = value, Parts = parts };
         _decimals = null;
-        return (TSelf)this;
+        return true;
     }
 
     /// <summary>Puts the largest value first.</summary>
@@ -183,7 +196,7 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     public int Render(Rendering.ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        using var scope = ThemeManager.Use(theme ?? ThemeManager.Current);
+        using IDisposable? scope = theme is null ? null : ThemeManager.Use(theme);
         return RenderComponent(buffer, column, row, buffer.Width - column, buffer.Height - row);
     }
 

@@ -31,7 +31,7 @@ public sealed partial class ScatterChart : PlotChart<ScatterChart>
     public ScatterChart Add(string name, params IEnumerable<(double X, double Y)> points)
     {
         ArgumentNullException.ThrowIfNull(points);
-        name ??= string.Empty;
+        name = RowKit.OneRow(name);
         int at = _series.FindIndex(s => s.Name == name);
         if (at < 0)
         {

@@ -287,7 +287,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
             // A line at the side goes on beside all rows of the item, an arrow stands only in the first one.
             string sign = look.Filled ? " " : i == 0 || (marked && IsLine(look.Pointer)) ? look.Pointer : string.Empty;
             Row row = RowKit.Of(sign, color.Bold()).Pad(pointer).Put(text);
-            rows.Add(look.Soft && marked ? row.Pad(Math.Min(width + 1, room)).On(theme.Selection) : row);
+            rows.Add(look.Soft && marked ? row.Pad(Math.Min(width + 1, room)).OnSelection(theme) : row);
         }
 
         return rows;

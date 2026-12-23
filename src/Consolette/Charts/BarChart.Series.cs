@@ -27,7 +27,7 @@ public sealed partial class BarChart
     public BarChart Series(params string[] names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        _series = [.. names];
+        _series = [.. names.Select(RowKit.OneRow)];
         return this;
     }
 
@@ -52,10 +52,7 @@ public sealed partial class BarChart
     {
         ArgumentNullException.ThrowIfNull(values);
         if (values.Length == 1) return base.Set(label, values[0]);
-        int at = Items.FindIndex(item => item.Label == label);
-        if (at < 0) return Add(label, values);
-        Items[at] = Items[at] with { Value = values.Where(double.IsFinite).Sum(), Parts = [.. values] };
-        return this;
+        return Change(label, values.Where(double.IsFinite).Sum(), [.. values]) ? this : Add(label, values);
     }
 
     /// <summary>

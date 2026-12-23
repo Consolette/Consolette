@@ -74,6 +74,7 @@ public sealed partial class Grid : UiBlock<Grid>
         if (_flow is { Count: > 0 } flow) return InRows(flow, width).Layout(width, height, theme);
         if (_rows.Count == 0) return [];
         int count = Math.Max(_columns.Length, _rows.Max(row => row.Sum(Wide)));
+        if (count == 0) return []; // a list without items
         int inside = 2 * _style.Inside, gap = Between(_gap ?? _style.Gap);
         int[]? widths = Widths(count, width, gap, inside);
         return widths is null ? OneColumn(width, theme) : Draw(widths, gap, inside, WantsHeight ? height : 0, theme);

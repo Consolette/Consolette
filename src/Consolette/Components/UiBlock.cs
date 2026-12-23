@@ -77,11 +77,12 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     private List<Row> Rows(int width, int height)
     {
         width = Math.Clamp(width, 1, _maxWidth);
+        using DrawPass pass = DrawPass.Begin();
         UiTheme theme = ThemeManager.Current;
         UiScreen.Meet(this);
         if (UI.Plain) return PlainForm(width, theme);
         List<Row> title = TitleText.Length > 0 && !DrawsTitle ? TextLayout.Wrap(TitleRow(theme, theme.HeadingStyle), width) : [];
-        List<Row> rows = height > 0 ? Layout(width, Math.Max(1, height - title.Count), theme) : Layout(width, theme);
+        List<Row> rows = height > 0 ? Layout(width, Math.Max(1, height - title.Count), theme) : FreeLayout(width, theme);
         if (title.Count > 0) rows.InsertRange(0, title);
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
         for (int i = 0; i < rows.Count; i++)
@@ -91,6 +92,20 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
         }
 
         return rows;
+    }
+
+    private List<Row> FreeLayout(int width, UiTheme theme)
+    {
+        bool outside = Areas.HeightIsFree;
+        Areas.HeightIsFree = true;
+        try
+        {
+            return Layout(width, theme);
+        }
+        finally
+        {
+            Areas.HeightIsFree = outside;
+        }
     }
 
     private List<Row> PlainForm(int width, UiTheme theme)
@@ -112,6 +127,7 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         ArgumentNullException.ThrowIfNull(buffer);
         if (width < 1 || height < 1) return 0;
+        using DrawPass pass = DrawPass.Begin();
         List<Row> rows = RowsFor(width);
         if (WantsHeight && Math.Min(height, buffer.Height - y) is > 0 and var room && room != rows.Count) rows = Fill(width, room);
         return TextLayout.Draw(buffer, x, y, rows, height);

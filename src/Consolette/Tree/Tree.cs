@@ -211,7 +211,7 @@ public sealed class Tree : UiBlock<Tree>
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        using var scope = ThemeManager.Use(theme ?? ThemeManager.Current);
+        using IDisposable? scope = theme is null ? null : ThemeManager.Use(theme);
         return RenderComponent(buffer, column, row, buffer.Width - column, buffer.Height - row);
     }
 }

@@ -257,7 +257,7 @@ public sealed class ProgressLookTests
         Assert.Equal(4, spinner.FrameCount);
         for (int i = 0; i < 9; i++) Shown.Is("|/-\\"[i % 4] + " Loading", spinner.ShowFrame(i));
         Shown.Is("[=   ] Loading", spinner.Style(SpinnerStyles.Ascii));
-        Shown.Is("[=   ] Lo.", spinner, 10); // an ASCII look has no "…"
+        Shown.Is("[=   ] Lo>", spinner, 10); // an ASCII look has no "…"
     }
 
     [Fact]

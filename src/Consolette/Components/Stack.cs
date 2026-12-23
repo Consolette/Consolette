@@ -61,10 +61,16 @@ public sealed class Stack : UiBlock<Stack>
         }
 
         int free = height - parts.Sum(p => p.Count) - _gap * Math.Max(0, _items.Count - 1);
+        // As in a split: when there are enough rows for all of them, nothing is hidden to make the shares equal.
+        int[] needed = Areas.HeightIsFree && open > 1 ? [.. _items.Select(item => item.WantsHeight ? item.RowsFor(width).Count : 0)] : [];
+        int later = needed.Sum();
+        if (later > free) needed = [];
         for (int i = 0; i < parts.Length; i++)
         {
             if (!_items[i].WantsHeight) continue;
-            int rows = Math.Max(1, free / open--), before = UiScreen.Met;
+            int rows = Math.Max(1, free / open--);
+            if (needed.Length > 0) rows = Math.Clamp(rows, needed[i], free - (later -= needed[i]));
+            int before = UiScreen.Met;
             parts[i] = _items[i].Fill(width, rows);
             free -= rows;
             int found = UiScreen.Met - before;

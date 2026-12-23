@@ -17,6 +17,7 @@ var layout = Split.Rows("head", "main", "foot").Area("head", a => a.Size(1)).Are
 int count = 0; string last = "-";
 if (args[0] == "parts") return await Parts();
 if (args[0] == "log") { await UI.Pager(Lines(), "Log"); Console.WriteLine("line after True"); return 0; }
+if (args[0] == "view") return View();
 UiComponent Draw()
 {
     layout.Show("head", $"width {UI.Output.Width}").Show("menu", new Stack("one", "two")).Show("body", $"key {count} {last}").Show("foot", "bottom line");
@@ -72,6 +73,17 @@ async Task<int> Parts()
     return 0;
 }
 
+// The log of the program in a window. Another thread writes, and the user can go up to the first line.
+int View()
+{
+    var log = new LogView();
+    for (int i = 1; i <= 200; i++) log.Log.Info($"entry {i}.");
+    using var more = new Timer(_ => log.Log.Info($"entry {++count + 200}."), null, 50, 50);
+    bool ok = UI.FullScreen(new Split("log", "foot").Show("log", log.Scroll()).Area("foot", a => a.Size(1).Show("bottom line")));
+    Console.WriteLine("line after " + ok);
+    return 0;
+}
+
 async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop = default)
 {
     yield return "bottom line";
@@ -97,7 +109,7 @@ def check(job):
     if name in ("ctrl+z and back", "parts"):
         app = [*JOB, *app]
     # The message of an exception has long lines and must not scroll away.
-    r = rc.Run([*app, next((m for m in ("every", "still", "parts", "log") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
+    r = rc.Run([*app, next((m for m in ("view", "every", "still", "parts", "log") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
     lines, count = r.lines, lambda t: sum(t in l for l in r.lines())
     if name.startswith("window closed"):
         if "question" in name:
@@ -121,7 +133,7 @@ def check(job):
 
     if name.startswith("parts"):
         expect(lambda: count("loading at 60") == 1, "the first picture is not there")
-    elif name != "log":
+    elif name not in ("log", "view"):
         expect(filled, "the layout does not fill the window")
     expect(lambda: r.screen.alt is not None and not r.screen.visible, "not on the other screen, or the cursor is visible")
     code = 0
@@ -172,6 +184,19 @@ def check(job):
             problems.append("the text moves although the user reads further up")
         r.keys("\x1b[F")
         expect(lambda: count("following") == 1 and newest() > still + 3, "End does not follow again")
+        r.keys("q")
+    elif name == "view":
+        newest = lambda: max([int(l.split("entry ")[1].split(".")[0]) for l in lines() if "entry " in l] or [0])
+        expect(lambda: newest() > 205 and sum("entry " in l for l in lines()) >= 11, "the log does not fill its area or does not follow its end")
+        r.keys("\x1b[H")
+        expect(lambda: count("entry 1.") == 1, "Home does not go to the first line")
+        r.wait(quiet=0.4, limit=0.6)
+        if count("entry 1.") != 1:
+            problems.append("the log moves although the user reads its first lines")
+        r.keys("\x1b[F")
+        expect(lambda: newest() > 210, "End does not go to the newest line")
+        still = newest()
+        expect(lambda: newest() > still + 3, "End does not follow again")
         r.keys("q")
     elif name == "every":
         first = "\n".join(lines())
@@ -226,7 +251,7 @@ def check(job):
     if code is not None and r.process.returncode not in (code, 128 - code if code < 0 else code):
         problems.append(f"exit code {r.process.returncode} instead of {code}")
     ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True",
-            "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True"}
+            "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
     expect(lambda: r.screen.visible, "the cursor is not visible", 1)
     expect(lambda: count("line before") == 1, "the normal screen was not given back", 1)
@@ -278,7 +303,7 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log",
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view",
              "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):

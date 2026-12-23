@@ -79,7 +79,7 @@ internal sealed class FramePainter(ColorMode colors)
     {
         if (old?.Height == height) return old;
         var rows = ScreenBuffer.Create(width, height);
-        if (old is not null) Array.Copy(old.Cells, rows.Cells, width * Math.Min(height, old.Height));
+        if (old is not null) rows.Start(old);
         return rows;
     }
 

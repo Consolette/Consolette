@@ -41,7 +41,8 @@ public sealed partial class Pager : UiBlock<Pager>
     /// <summary>A pager for any component.</summary>
     public Pager(UiComponent content)
     {
-        _content = content ?? throw new ArgumentNullException(nameof(content));
+        ArgumentNullException.ThrowIfNull(content);
+        _content = content.ToRead;
         _wraps = !content.IsWide;
     }
 

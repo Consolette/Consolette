@@ -260,7 +260,7 @@ internal sealed class TimeParts
             if (y == 0)
             {
                 Row chosen = active ? Line(theme, true, tone, int.MaxValue) : RowKit.Of($" {Text()} ", theme.TextStyle);
-                rows.Add(RowKit.Of("▸ ", color).Put(chosen.On(theme.Selection)).Put(" ◂", color));
+                rows.Add(RowKit.Of("▸ ", color).Put(chosen.OnSelection(theme)).Put(" ◂", color));
                 continue;
             }
 

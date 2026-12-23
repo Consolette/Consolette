@@ -2,22 +2,20 @@ using System.Text;
 
 namespace Consolette;
 
-/// <summary>A file that gets the lines of a log too, at its end. Several threads can write into it, and other programs too.</summary>
+/// <summary>A file that gets the lines of a log too, at its end. Several threads, several logs and other programs can write into it.</summary>
 internal sealed class LogFile : IDisposable
 {
     private static readonly LogStyle Lines = LogStyles.Columns with { Time = "yyyy-MM-dd HH:mm:ss.fff", StackLines = 20 };
 
     private readonly Lock _gate = new();
-    private readonly FileStream _file;
+    private readonly AppendFile _file;
     private readonly LogStyle _style;
     private bool _failed;
 
     public LogFile(string path, LogKind least, LogStyle? style)
     {
         string full = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        // The system gets every line at once, so a program that is stopped loses nothing.
-        _file = new FileStream(full, new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.Write, Share = FileShare.ReadWrite | FileShare.Delete, BufferSize = 0 });
+        _file = AppendFile.Open(full);
         FilePath = full;
         Least = least;
         _style = style ?? (Path.GetExtension(full).ToLowerInvariant() is ".json" or ".jsonl" or ".ndjson" ? LogStyles.Json : Lines);
@@ -35,7 +33,6 @@ internal sealed class LogFile : IDisposable
         {
             try
             {
-                _file.Seek(0, SeekOrigin.End); // it can be longer or shorter than after the last line
                 _file.Write(bytes);
                 _failed = false;
                 return null;

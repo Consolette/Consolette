@@ -290,7 +290,9 @@ UI.Log.Info("Server started", ("port", 5000));
 UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
 ```
 
-`UI.Log.AlsoTo("app.log")` writes every line into a file too, and into a file that ends with `.jsonl` as JSON. `UI.Log.Style(LogStyles.Json)` is for a program that collects the output.
+`UI.Log.AlsoTo("app.log")` writes every line into a file too, and into a file that ends with `.jsonl` as JSON. Several programs can write into the same file. `UI.Log.Style(LogStyles.Json)` is for a program that collects the output.
+
+Inside of a window `new LogView()` shows the newest lines, as many as its area has rows. `UI.Log.Into(view)` sends the lines of the program there, and with `view.Scroll()` the user can go up to the older ones.
 
 With the project `src/Consolette.Logging`, `builder.Logging.AddConsolette()` shows the lines of every `ILogger` in the same way, above everything that moves.
 

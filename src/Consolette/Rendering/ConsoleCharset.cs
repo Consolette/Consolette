@@ -24,7 +24,34 @@ internal static class ConsoleCharset
     }
 
     /// <summary>The text with signs that this encoding can write.</summary>
-    public static string Fit(string text, Encoding encoding) => HasSigns(encoding) ? text : AsciiGlyphs.Map(text);
+    public static string Fit(string text, Encoding encoding)
+    {
+        if (HasSigns(encoding)) return text;
+        text = AsciiGlyphs.Map(text);
+        return Ascii.IsValid(text) ? text : InWidth(text, encoding);
+    }
+
+    /// <summary>
+    /// The text as this character set shows it. What it does not know becomes "?", as often as the character has columns, so
+    /// that everything behind it stays at its place.
+    /// </summary>
+    private static string InWidth(string text, Encoding encoding)
+    {
+        string shown = encoding.GetString(encoding.GetBytes(text));
+        if (shown == text) return text; // nearly always: letters such as "ä"
+        var all = new StringBuilder(text.Length + 8);
+        for (int i = 0; i < text.Length;)
+        {
+            int length = CharacterWidth.NextCluster(text.AsSpan(i), out int columns);
+            string one = text.Substring(i, length);
+            shown = encoding.GetString(encoding.GetBytes(one));
+            if (shown == one || CharacterWidth.Width(shown) == columns) all.Append(shown);
+            else all.Append(shown, 0, Math.Min(columns, shown.Length)).Append(' ', Math.Max(0, columns - shown.Length));
+            i += length;
+        }
+
+        return all.ToString();
+    }
 
     /// <summary>True when the bytes can go to the console as they are.</summary>
     public static bool HasSigns(Encoding encoding)

@@ -55,6 +55,13 @@ public sealed class LiveArea : IDisposable
         else if (last is not null) _output.Print(last);
     }
 
+    /// <summary>
+    /// True while a picture between the lines of the program asks if it gets the whole window. A log takes the height of its area, but alone it
+    /// does not need a window.
+    /// </summary>
+    [field: ThreadStatic]
+    internal static bool IsAsking { get; private set; }
+
     private sealed class Part(LiveArea area) : LivePart
     {
         internal override List<Row> Rows(int width, int height)
@@ -70,7 +77,20 @@ public sealed class LiveArea : IDisposable
 
         /// <summary>A screen layout gets the window, everything else is as high as it needs.</summary>
         public static List<Row> Draw(UiComponent? shown, int width, int room) =>
-            shown is null ? [] : shown.WantsHeight ? shown.Fill(width, room) : shown.RowsFor(width);
+            shown is null ? [] : WantsWindow(shown) ? shown.Fill(width, room) : shown.RowsFor(width);
+
+        private static bool WantsWindow(UiComponent shown)
+        {
+            try
+            {
+                IsAsking = true;
+                return shown.WantsHeight;
+            }
+            finally
+            {
+                IsAsking = false;
+            }
+        }
     }
 }
 

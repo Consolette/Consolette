@@ -20,7 +20,7 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
     /// <summary>Adds a key and what it does.</summary>
     public KeyHelp Add(string key, string text)
     {
-        _keys.Add((key ?? string.Empty, text ?? string.Empty));
+        _keys.Add((RowKit.OneRow(key), RowKit.OneRow(text)));
         return this;
     }
 

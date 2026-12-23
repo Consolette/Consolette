@@ -136,9 +136,9 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
             int name = RowKit.Shorten(_languageName, columns).Length;
             Row head = title.Cut(Math.Max(1, columns - name - 1));
             head = head.Columns() + name + 1 <= columns
-                ? new Row().Put(head).Pad(columns - name).Put(_languageName, UiTheme.Readable(theme.Muted, theme.Selection, theme.Text, 3.5))
+                ? new Row().Put(head).Pad(columns - name).Put(_languageName, theme.MutedStyle)
                 : head;
-            rows.Insert(0, head.Pad(columns).On(theme.Selection));
+            rows.Insert(0, head.Pad(columns).OnSelection(theme));
         }
 
         for (int i = 0; i < rows.Count; i++)
@@ -216,7 +216,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
         // The background of a marked line goes over the whole block.
         int widest = RowKit.Widest(rows);
         foreach (int i in changed)
-            rows[i] = [.. rows[i].Pad(widest).On(theme.Selection).Select(part => part with { Style = part.Style.Foreground.Kind == ColorKind.None ? part.Style : part.Style.Color(UiTheme.Readable(part.Style.Foreground, theme.Selection, theme.Text, 3.5)) })];
+            rows[i] = rows[i].Pad(widest).OnSelection(theme);
         return rows;
 
         Row Gutter(string number, bool marked)

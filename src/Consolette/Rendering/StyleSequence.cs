@@ -27,6 +27,7 @@ public sealed class StyleSequence
     /// <summary>Returns the sequence for a style in a color mode (never null).</summary>
     public static StyleSequence For(UiStyle style, ColorMode mode)
     {
+        style = style.WithoutLink; // a link has codes of its own
         if (style.IsEmpty) return Reset;
         uint hash = (uint)style.GetHashCode();
         ref Entry? place = ref Recent[((hash ^ hash >> 15) + (uint)mode) % (uint)Recent.Length];

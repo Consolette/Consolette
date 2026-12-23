@@ -14,6 +14,8 @@ public sealed class ScreenBuffer
     private int _width;
     private int _height;
     private readonly bool _growable;
+    private readonly bool _sharesLinks; // with the other rows of a recording
+    private HashSet<LinkTarget>? _links; // a cell has only the number of its link, so the buffer keeps the link alive
 
     internal ScreenBuffer(int width, int height, bool growable = false)
     {
@@ -28,10 +30,10 @@ public sealed class ScreenBuffer
         _cells = new Cell[width * height];
     }
 
-    private ScreenBuffer(Cell[] row) => (_cells, _width, _height) = (row, row.Length, 1);
+    private ScreenBuffer(Cell[] row, HashSet<LinkTarget> links) => (_cells, _width, _height, _links, _sharesLinks) = (row, row.Length, 1, links, true);
 
-    /// <summary>A buffer of one row that writes into these cells.</summary>
-    internal static ScreenBuffer Over(Cell[] row) => new(row);
+    /// <summary>A buffer of one row that writes into these cells. Who has the cells also keeps their links.</summary>
+    internal static ScreenBuffer Over(Cell[] row, HashSet<LinkTarget> links) => new(row, links);
 
     /// <summary>Width in terminal columns.</summary>
     public int Width => _width;
@@ -64,6 +66,41 @@ public sealed class ScreenBuffer
         // Array.Clear only zeroes bytes: when the buffer contains default cells that
         // is sufficient. Style.Plain is default, so a dirty buffer needs a real reset.
         Array.Clear(_cells);
+        _links?.Clear();
+    }
+
+    private void Keep(LinkTarget? link)
+    {
+        if (link is null) return;
+        _links ??= [];
+        // A buffer can be written over for weeks without a Clear. So now and then the links that stand nowhere any more go away.
+        if (_links.Add(link) && _links.Count > 2 * _cells.Length + 64 && !_sharesLinks) KeepOnlyShown(link);
+    }
+
+    private void KeepOnlyShown(LinkTarget newest)
+    {
+        var shown = new HashSet<int> { newest.Number };
+        foreach (ref readonly Cell cell in _cells.AsSpan()) shown.Add(cell.LinkNumber);
+        _links!.RemoveWhere(link => !shown.Contains(link.Number));
+    }
+
+    private void Keep(HashSet<LinkTarget>? links)
+    {
+        if (links is { Count: > 0 }) (_links ??= []).UnionWith(links);
+    }
+
+    /// <summary>Begins with the first cells of another buffer of the same width.</summary>
+    internal void Start(ScreenBuffer other)
+    {
+        Array.Copy(other._cells, _cells, Math.Min(Capacity, other.Capacity));
+        Keep(other._links);
+    }
+
+    /// <summary>Fills one row with these cells.</summary>
+    internal void SetRow(int row, ReadOnlySpan<Cell> cells, HashSet<LinkTarget> links)
+    {
+        cells.CopyTo(_cells.AsSpan(row * _width, _width));
+        Keep(links);
     }
 
     /// <summary>Reads the cell at (column, row). Out-of-range coordinates return the default value.</summary>
@@ -93,6 +130,7 @@ public sealed class ScreenBuffer
         if (cells[at].IsContinuation && !isContinuation) Blank(row, column); // a second half belongs to the character before it
         if (column + 1 < _width && cells[at + 1].IsContinuation) Blank(row, column + 1);
         cells[at] = new Cell { Rune = rune, Style = style, IsContinuation = isContinuation };
+        Keep(style.Target);
     }
 
     /// <summary>
@@ -156,7 +194,9 @@ public sealed class ScreenBuffer
         if (width <= 0 || (uint)row >= (uint)_height) return;
         int x0 = Math.Max(0, column);
         int x1 = Math.Min(_width, column + width);
-        if (x0 < x1) Range(row, x0, x1).Fill(new Cell { Rune = rune, Style = style });
+        if (x0 >= x1) return;
+        Range(row, x0, x1).Fill(new Cell { Rune = rune, Style = style });
+        Keep(style.Target);
     }
 
     /// <summary>Makes cells of a row empty again.</summary>
@@ -172,6 +212,7 @@ public sealed class ScreenBuffer
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0) return;
+        Keep(style.Target);
 
         // Growable buffers grow on every write that would go out of bounds.
         // Fixed-size buffers (Create(w, h)) clip at their edges as before.
@@ -244,14 +285,19 @@ public sealed class ScreenBuffer
         if (column < 0 || column >= _width || (uint)row >= (uint)_height) return;
         Rune.DecodeFromUtf16(text, out Rune first, out int used);
         Span<Cell> cells = Range(row, column, column + width);
-        cells[0] = new Cell { Rune = first, Style = style, Cluster = text.Length > used ? Clusters.Number(text.ToString()) : (ushort)0 };
+        cells[0] = new Cell { Rune = first, Style = style, Cluster = text.Length > used ? Clusters.Number(text[used..]) : 0 };
         for (int i = 1; i < cells.Length; i++) cells[i] = new Cell { Rune = new Rune(' '), Style = style, IsContinuation = true };
     }
 
     /// <summary>Copies a cell as it is, with all its code points. Both halves of a wide character have to be copied.</summary>
     internal void Put(int column, int row, in Cell cell)
     {
-        if ((uint)column < (uint)_width && (uint)row < (uint)_height) _cells[row * _width + column] = cell;
+        if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return;
+        ref Cell place = ref _cells[row * _width + column];
+        place = cell;
+        if (cell.LinkNumber == 0) return;
+        if (LinkTarget.Of(cell.LinkNumber) is { } link) Keep(link);
+        else place.Unlink();
     }
 
     /// <summary>
@@ -269,6 +315,7 @@ public sealed class ScreenBuffer
     {
         firstRow = Math.Max(0, firstRow);
         rows = Math.Min(rows, Math.Min(source.Height - firstRow, _height - row));
+        Keep(source._links);
         int start = Math.Max(0, -column), limit = Math.Min(Math.Min(columns, source.Width), _width - column);
         for (int y = Math.Max(0, -row); y < rows; y++)
         {
@@ -297,5 +344,6 @@ public sealed class ScreenBuffer
         if (x0 >= x1) return;
         var cell = new Cell { Rune = rune.Value == 0 ? new Rune(' ') : rune, Style = style };
         for (int y = Math.Max(0, row); y < y1; y++) Range(y, x0, x1).Fill(cell);
+        Keep(style.Target);
     }
 }

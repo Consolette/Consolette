@@ -24,7 +24,7 @@ public sealed class Timeline : UiBlock<Timeline>
     public Timeline Add(object? time, StyledLine title, UiComponent? details = null, Tone tone = Tone.Default)
     {
         ArgumentNullException.ThrowIfNull(title);
-        _entries.Add(new Entry(time is null ? string.Empty : RowKit.Text(time), title, details, tone));
+        _entries.Add(new Entry(time is null ? string.Empty : RowKit.OneRow(RowKit.Text(time)), title, details, tone));
         return this;
     }
 

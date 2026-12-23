@@ -111,6 +111,7 @@ internal static class CodeText
         while (last > 0 && glyphs[last - 1] == ' ') last--;
         string lead = width >= 8 ? RowKit.Space(Math.Min(Indent(line), width / 3)) + Goes : string.Empty;
         var parts = new List<(Row, int, int)>();
+        var cutter = new RowCutter(line);
         for (int from = 0; from < last;)
         {
             bool first = parts.Count == 0;
@@ -129,7 +130,7 @@ internal static class CodeText
 
             int to = end;
             while (to > from && glyphs[to - 1] == ' ') to--;
-            Row part = line.Take(from, to);
+            Row part = cutter.Take(from, to);
             parts.Add(first ? (part, 0, 0) : (RowKit.Of(lead, sign).Put(part), from, lead.Length));
             from = Math.Max(end, from + 1);
             while (from < last && glyphs[from] == ' ') from++;

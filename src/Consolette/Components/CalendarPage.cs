@@ -272,7 +272,7 @@ public sealed partial class Calendar
         // A planner draws a range as a bar below the numbers.
         if (!look.Planner && marks.Range(day, out bool before, out bool after) is { } range)
         {
-            UiStyle bar = range.Tone.Style(theme).On(theme.Selection);
+            UiStyle bar = range.Tone.Style(theme).OnSelection(theme);
             style = bar;
             if (before) left = (look.Between, bar);
             if (before && day.Day < 10) number = look.Between + number[1..]; // the line goes through to the digit
@@ -343,7 +343,7 @@ public sealed partial class Calendar
                 PutDay(row, day, look, marks, theme);
                 row.Put(RowKit.Space(sizes.Cell - 4), default);
                 bool joined = !look.Planner && goesOn && column < 6;
-                row.Put(joined ? "┼" : "│", joined ? range!.Value.Tone.Style(theme).On(theme.Selection) : line);
+                row.Put(joined ? "┼" : "│", joined ? range!.Value.Tone.Style(theme).OnSelection(theme) : line);
             }
 
             rows.Add(row);
@@ -371,7 +371,7 @@ public sealed partial class Calendar
             int width = (to - from + 1) * (sizes.Cell + 1) - 1;
             string text = range.Text.Length == 0 ? " " : " " + RowKit.Shorten(range.Text, width - 2) + " ";
             text += RowKit.Repeat(_style.Between, width - 1 - CharacterWidth.Width(text)) + (range.To > days[to] ? _style.Between : ' ');
-            row.Put(RowKit.Shorten(text, width), range.Tone.Style(theme).On(theme.Selection)).Put("│", theme.BorderStyle);
+            row.Put(RowKit.Shorten(text, width), range.Tone.Style(theme).OnSelection(theme)).Put("│", theme.BorderStyle);
             for (int column = to + 1; column < 7; column++) row.Put(RowKit.Space(sizes.Cell), default).Put("│", theme.BorderStyle);
             rows.Add(row);
         }

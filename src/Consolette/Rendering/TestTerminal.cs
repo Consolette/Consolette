@@ -112,12 +112,13 @@ public sealed class TestTerminal
 
         while (rows.Count > height && rows.Count - 1 > cursorRow && rows[^1].All(c => c.Rune.Value is 0 or ' ')) rows.RemoveAt(rows.Count - 1);
         int cut = Math.Max(0, rows.Count - height);
-        _screen = ScreenBuffer.Create(width, height);
+        var screen = ScreenBuffer.Create(width, height);
         for (int y = 0; y < rows.Count - cut; y++)
         {
-            for (int x = 0; x < width; x++) _screen.Put(x, y, rows[y + cut][x]);
+            for (int x = 0; x < width; x++) screen.Put(x, y, rows[y + cut][x]);
         }
 
+        _screen = screen; // only now: the one before holds the links of these cells
         (_width, _height, _wrapNext) = (width, height, false);
         (_cursorCol, _cursorRow) = (cursorCol, Math.Clamp(cursorRow - cut, 0, height - 1));
     }

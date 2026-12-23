@@ -13,6 +13,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive, Film
     private readonly LeapClock _clock = new();
     private readonly int _width = Math.Max(1, width), _height = Math.Max(1, height);
     private readonly Decoder _utf8 = Encoding.UTF8.GetDecoder();
+    private readonly HashSet<LinkTarget> _links = []; // the links of all rows
     private List<Cell[]> _rows = [];
     private (List<Cell[]> Rows, int Top, int Row, int Column)? _main; // the normal screen, while a full screen is shown
     private int _top, _row, _column; // the first row of the window, and the cursor
@@ -71,9 +72,9 @@ internal sealed class MemoryOutput(int width, int height, bool interactive, Film
     private Recording Picture(int first)
     {
         int last = _rows.Count;
-        while (last > first && _rows[last - 1].All(c => c.Rune.Value is 0 or ' ' && c.Style.Background.Kind == ColorKind.None && !c.IsContinuation)) last--;
+        while (last > first && _rows[last - 1].All(c => c.Rune.Value is 0 or ' ' && c.Background.Kind == ColorKind.None && !c.IsContinuation)) last--;
         var buffer = ScreenBuffer.Create(_width, Math.Max(0, last - first));
-        for (int row = 0; row < buffer.Height; row++) _rows[first + row].CopyTo(buffer.Cells.AsSpan(row * _width));
+        for (int row = 0; row < buffer.Height; row++) buffer.SetRow(row, _rows[first + row], _links);
         return new Recording(buffer);
     }
 
@@ -169,7 +170,7 @@ internal sealed class MemoryOutput(int width, int height, bool interactive, Film
     }
 
     /// <summary>One row as a buffer: it knows what happens when half of a wide character is written over.</summary>
-    private ScreenBuffer Line(int row) => ScreenBuffer.Over(Row(row));
+    private ScreenBuffer Line(int row) => ScreenBuffer.Over(Row(row), _links);
 
     private void Code(ReadOnlySpan<char> code)
     {

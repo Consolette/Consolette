@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 
 namespace Consolette;
 
@@ -11,6 +12,13 @@ internal static class ValueFormat
     /// <summary>More decimals than this say nothing to a reader. A smaller number is written like "1.2e-7".</summary>
     public const int MostDecimals = 6;
 
+    /// <summary>A number with up to three decimals is written with all of them: 12.99, 1.459. A longer fraction, such as 1/3, is cut.</summary>
+    private const int ExactDecimals = 3;
+
+    /// <summary>From here on a number is written like "1.2e15", because nobody counts zeros.</summary>
+    private const double Huge = 1e15;
+
+    /// <summary>For numbers with too many zeros, before or behind the point.</summary>
     private const string Tiny = "0.##e0";
 
     /// <summary>"#,0.0" with 0 to 6 decimals that are always there.</summary>
@@ -30,15 +38,16 @@ internal static class ValueFormat
     public static string Number(double value)
     {
         double size = Math.Abs(value);
-        if (!(size > 0 && size < 1)) return (value + 0.0).ToString("#,0.##", Culture);
+        if (size >= Huge && double.IsFinite(value)) return value.ToString(Tiny, Culture);
+        if (!(size > 0 && size < 1)) return (value + 0.0).ToString(Exact(value, ExactDecimals) == ExactDecimals ? "#,0.000" : "#,0.##", Culture);
         int decimals = 2 - Exponent(size);
         return decimals > MostDecimals ? value.ToString(Tiny, Culture) : value.ToString("0." + new string('#', decimals), Culture);
     }
 
-    /// <summary>An exact number keeps up to two decimals as they were written: 12.50m is "12.50".</summary>
+    /// <summary>An exact number keeps up to three decimals as they were written: 12.50m is "12.50".</summary>
     public static string Number(decimal value)
     {
-        int written = Math.Min((int)value.Scale, 2);
+        int written = Written(value);
         if (value == 0 || Math.Abs(value) >= 1) return value.ToString(Grouped[written], Culture);
         string text = Number((double)value);
         int point = text.IndexOf(Culture.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal);
@@ -46,37 +55,51 @@ internal static class ValueFormat
     }
 
     /// <summary>
-    /// The decimals that a number needs beside others in a column or a chart: one, and below 1 so many that two real
-    /// digits stay. A whole column takes the largest answer.
+    /// The decimals that a number needs beside others in a column or a chart: at least one, and so many that 12.99 and 0.125 keep
+    /// their value. Of a long fraction two are left, and below 1 so many that two real digits stay. A whole column takes the largest answer.
     /// </summary>
     public static int Decimals(double value)
     {
         double size = Math.Abs(value);
-        if (!(size > 0 && size < 1)) return 1;
-        int decimals = 1 - Exponent(size);
-        if (decimals > MostDecimals) return 1; // it is written like "1.2e-7" and must not make the others long
-        while (decimals > 1 && Same(Math.Round(value, decimals - 1), value)) decimals--;
-        return decimals;
+        if (!(size > 0 && size < Huge)) return 1;
+        int first = size >= 1 ? -1 : Exponent(size); // 12.3 is cut like 0.123
+        if (1 - first > MostDecimals) return 1; // it is written like "1.2e-7" and must not make the others long
+        int exact = Exact(value, Math.Min(2 - first, MostDecimals));
+        return exact > 0 ? exact : 1 - first;
     }
 
     /// <summary>The same for an exact number. 12.50m has two decimals, 4m has none.</summary>
     public static int Decimals(decimal value)
     {
-        int written = Math.Min((int)value.Scale, 2);
+        int written = Written(value);
         if (value == 0 || Math.Abs(value) >= 1) return written;
         return Math.Max(written, Decimals((double)value));
+    }
+
+    /// <summary>The same for any value. Only a number with a point has decimals.</summary>
+    public static int DecimalsOf(object? value) => value switch { double number => Decimals(number), float number => Decimals(number), decimal exact => Decimals(exact), _ => 0 };
+
+    /// <summary>A number with a point without its sign, or 0 for everything else.</summary>
+    public static double SizeOf(object? value) => value switch { double number => Math.Abs(number), float number => Math.Abs(number), decimal exact => (double)Math.Abs(exact), _ => 0 };
+
+    /// <summary>The decimals that somebody has written, as long as there are only a few: 12.50m has two, and a third one only counts when it is not 0.</summary>
+    private static int Written(decimal value)
+    {
+        int written = value.Scale;
+        return written <= 2 ? written : decimal.Round(value, 2) == value || decimal.Round(value, ExactDecimals) != value ? 2 : ExactDecimals;
     }
 
     /// <summary>
     /// The decimals of a whole column. Beside large numbers a very small one is written alone with all its digits:
     /// 1234.00 and 0.0012, because 1234.0000 says more than anybody knows.
     /// </summary>
-    public static int Together(int decimals, double largest) => decimals > 2 && largest >= 100 ? 2 : decimals;
+    public static int Together(int decimals, double largest) => decimals > ExactDecimals && largest >= 100 ? 2 : decimals;
 
     /// <summary>A number with this many decimals, or with more when it would lose its value.</summary>
     public static string Aligned(double value, int decimals, bool grouped = false)
     {
         double size = Math.Abs(value);
+        if (size >= Huge && double.IsFinite(value)) return value.ToString(Tiny, Culture);
         if (size is > 0 and < 1 && Decimals(value) > decimals) return Number(value);
         if (size > 0 && size < 0.5 * Math.Pow(10, -decimals)) return value.ToString(Tiny, Culture);
         return (value + 0.0).ToString((grouped ? Grouped : Fixed)[decimals], Culture);
@@ -95,8 +118,18 @@ internal static class ValueFormat
     /// <summary>The place of the first real digit: 0.0042 is -3.</summary>
     private static int Exponent(double size) => (int)Math.Floor(Math.Log10(size));
 
-    // A float such as 0.1f is 0.10000000149 as a double.
-    private static bool Same(double rounded, double value) => Math.Abs(rounded - value) <= Math.Abs(value) * 1e-6;
+    /// <summary>With how many decimals (1 to <paramref name="most"/>) the number is all there, or 0 for a longer fraction.</summary>
+    private static int Exact(double value, int most)
+    {
+        double near = Math.Abs(value) * 1e-12; // 0.1 + 0.2 is 0.30000000000000004
+        for (int decimals = 1; decimals <= most; decimals++)
+            if (Math.Abs(Math.Round(value, decimals) - value) <= near) return decimals;
+        if ((float)value != value) return 0;
+        near = Math.Abs(value) * 1e-7; // a float such as 0.1f is 0.10000000149 as a double
+        for (int decimals = 1; decimals <= most; decimals++)
+            if (Math.Abs(Math.Round(value, decimals) - value) <= near) return decimals;
+        return 0;
+    }
 
     // ------------------------------------------------------------------ dates and times
 
@@ -122,6 +155,15 @@ internal static class ValueFormat
             < 86400 => Two(whole / 3600, "h", whole % 3600 / 60, "min"),
             _ => Two(whole / 86400, whole < 2 * 86400 ? "day" : "days", whole % 86400 / 3600, "h"),
         };
+    }
+
+    /// <summary>The same for a number of seconds, which can be more than a <see cref="TimeSpan"/> holds, or no number at all.</summary>
+    public static string Duration(double seconds)
+    {
+        if (!double.IsFinite(seconds)) return seconds.ToString(Culture) + " s";
+        if (Math.Abs(seconds) < TimeSpan.MaxValue.TotalSeconds) return Duration(TimeSpan.FromSeconds(seconds));
+        double days = seconds / 86400;
+        return days.ToString(Math.Abs(days) < 1e15 ? "#,0" : Tiny, Culture) + " days";
     }
 
     private static string Two(long large, string largeUnit, long small, string smallUnit) =>
@@ -154,7 +196,7 @@ internal static class ValueFormat
     {
         sign = sign.Trim();
         if (sign.Length == 0) return value.ToString(IsNeutral ? "#,0.00" : "C", Culture);
-        string number = Math.Abs(value).ToString("#,0.00", Culture), minus = value < 0 ? Culture.NumberFormat.NegativeSign : string.Empty;
+        string number = Math.Abs(value).ToString("#,0.00", Culture), minus = Math.Round(value, 2, MidpointRounding.AwayFromZero) < 0 ? Culture.NumberFormat.NegativeSign : string.Empty;
         return sign is "$" or "£" or "¥" ? minus + sign + number : $"{minus}{number} {sign}";
     }
 
@@ -173,17 +215,31 @@ internal static class ValueFormat
     private static string? Own(object value, string format)
     {
         if (format.Length < 5 || !char.IsAsciiLetterLower(format[1])) return null; // "0.00", "N2" and "yyyy-MM-dd" are formats of .NET
-        if (format == "duration") return value is TimeSpan time ? Duration(time) : value is IConvertible seconds && IsNumber(value) ? Duration(Seconds(seconds.ToDouble(null))) : null;
+        if (format == "duration") return value is TimeSpan time ? Duration(time) : IsNumber(value) ? Duration(ToDouble(value)) : null;
         if (!IsNumber(value)) return null;
-        if (format == "bytes") return WorkText.Size(((IConvertible)value).ToDouble(null));
-        if (format == "short") return Short(((IConvertible)value).ToDouble(null));
+        if (format == "bytes") return WorkText.Size(ToDouble(value));
+        if (format == "short") return Short(ToDouble(value));
         if (!format.StartsWith("money", StringComparison.Ordinal) || (format.Length > 5 && format[5] != ' ')) return null;
-        double amount = value is decimal ? 0 : ((IConvertible)value).ToDouble(null);
+        double amount = value is decimal ? 0 : ToDouble(value);
         return Math.Abs(amount) < 1e27 ? Money(value is decimal exact ? exact : (decimal)amount, format[5..]) : Number(amount);
     }
 
-    private static TimeSpan Seconds(double seconds) =>
-        !(Math.Abs(seconds) < TimeSpan.MaxValue.TotalSeconds) ? seconds < 0 ? TimeSpan.MinValue : TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
+    /// <summary>True for every kind of number that .NET has.</summary>
+    public static bool IsNumber(object? value) =>
+        value is double or float or decimal or int or long or short or byte or uint or ulong or ushort or sbyte or nint or nuint || IsLarge(value) || value is Half;
 
-    public static bool IsNumber(object? value) => value is double or float or decimal or int or long or short or byte or uint or ulong or ushort or sbyte;
+    /// <summary>True for a whole number that can be too large for a decimal.</summary>
+    public static bool IsLarge(object? value) => value is BigInteger or Int128 or UInt128;
+
+    /// <summary>One of the numbers of <see cref="IsNumber"/> as a double.</summary>
+    public static double ToDouble(object value) => value switch
+    {
+        BigInteger number => (double)number,
+        Int128 number => (double)number,
+        UInt128 number => (double)number,
+        Half number => (double)number,
+        nint number => number,
+        nuint number => number,
+        _ => ((IConvertible)value).ToDouble(null),
+    };
 }

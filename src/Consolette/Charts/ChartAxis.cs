@@ -139,38 +139,68 @@ internal readonly record struct ChartAxis(double Low, double High, double Step, 
     private static bool Whole(double value) => Math.Abs(value - Math.Round(value)) < 1e-9 * Math.Max(1, Math.Abs(value));
 
     /// <summary>
-    /// The numbers of a scale. All have the same number of decimals; large ones are short: "250k", "1.5M".
+    /// The numbers of a scale. All have the same number of decimals; large ones are short: "250k", "1.5M". When they are too close to each
+    /// other for that they are written with all their digits: 5,000,001,000 and 5,000,002,000.
     /// </summary>
     public static string[] Texts(IReadOnlyList<double> values, string? format, string unit)
     {
-        var texts = new string[values.Count];
         double largest = 0;
         foreach (double value in values) largest = Math.Max(largest, Math.Abs(value));
         (double divisor, string sign) = largest switch
         {
-            >= 1e15 => (0, string.Empty),
             >= 1e12 => (1e12, "T"),
             >= 1e9 => (1e9, "G"),
             >= 1e6 => (1e6, "M"),
             >= 1e5 => (1e3, "k"),
-            > 0 and < 1e-4 => (0, string.Empty),
             _ => (1, string.Empty),
         };
-        int decimals = 0;
-        if (divisor > 0)
+        bool tiny = largest is >= 1e15 or (> 0 and < 1e-4);
+        int decimals = tiny ? 0 : DecimalsOf(values, divisor, MostShort);
+        if (decimals > MostShort)
         {
-            while (decimals < 5 && values.Any(v => !Whole(v / divisor * Math.Pow(10, decimals)))) decimals++;
+            (divisor, sign) = (1, string.Empty);
+            int most = largest >= 100 ? 3 : 5;
+            decimals = Math.Min(DecimalsOf(values, 1, most), most);
+            while (decimals < 15 && AreSame(values, value => Math.Round(value, decimals))) decimals++;
         }
 
+        string power = "0.##e0";
+        while (tiny && power.Length < 19 && AreSame(values, value => value.ToString(power, UI.Culture))) power = power.Replace(".", ".#", StringComparison.Ordinal);
+
+        var texts = new string[values.Count];
         for (int i = 0; i < texts.Length; i++)
         {
             string text = format is not null ? RowKit.Text(values[i], format)
                 : values[i] == 0 ? "0"
-                : divisor == 0 ? values[i].ToString("0.##e0", UI.Culture)
+                : tiny ? values[i].ToString(power, UI.Culture)
                 : (Math.Round(values[i] / divisor, decimals) + 0.0).ToString("N" + decimals, UI.Culture) + sign;
             texts[i] = text + unit;
         }
 
         return texts;
+    }
+
+    /// <summary>The most decimals of a short number such as "1.25M".</summary>
+    private const int MostShort = 3;
+
+    /// <summary>The decimals with which all values are exact, or one more than <paramref name="most"/>.</summary>
+    private static int DecimalsOf(IReadOnlyList<double> values, double divisor, int most)
+    {
+        int decimals = 0;
+        double power = 1;
+        foreach (double value in values)
+        {
+            while (decimals <= most && !Whole(value / divisor * power)) (decimals, power) = (decimals + 1, power * 10);
+        }
+
+        return decimals;
+    }
+
+    /// <summary>True when two different values that follow each other are written in the same way.</summary>
+    private static bool AreSame<TWritten>(IReadOnlyList<double> values, Func<double, TWritten> write)
+    {
+        for (int i = 1; i < values.Count; i++)
+            if (values[i] != values[i - 1] && Equals(write(values[i]), write(values[i - 1]))) return true;
+        return false;
     }
 }

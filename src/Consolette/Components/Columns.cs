@@ -100,8 +100,7 @@ public sealed class Columns : UiBlock<Columns>
 
         for (int first = 0; first < _items.Count;)
         {
-            int count = _items.Count - first;
-            while (count > 1 && !Fits(wanted.AsSpan(first, count), width - between * (count - 1))) count--;
+            int count = Fitting(wanted.AsSpan(first), between, width);
             int[] widths = Share(wanted[first..(first + count)], width - between * (count - 1));
             if (rows.Count > 0) rows.Add([]);
             AddLine(rows, _items.GetRange(first, count), widths, gap, theme, count == _items.Count ? height : 0); // one row of columns fills an area
@@ -126,18 +125,20 @@ public sealed class Columns : UiBlock<Columns>
         return [Math.Min(width, wanted.Max())];
     }
 
-    /// <summary>True when every column gets the width it wants, or at least a width that can be read.</summary>
-    private bool Fits(ReadOnlySpan<int> wanted, int width)
+    /// <summary>How many of the next columns get the width they want, or at least a width that can be read. At least one.</summary>
+    private int Fitting(ReadOnlySpan<int> wanted, int between, int width)
     {
         int least = 0, most = 0;
-        foreach (int w in wanted)
+        for (int count = 1; count <= wanted.Length; count++)
         {
-            least += Math.Min(w, LeastWidth);
-            most = Math.Max(most, Math.Min(w, LeastWidth));
+            int one = Math.Min(wanted[count - 1], LeastWidth);
+            least += one;
+            most = Math.Max(most, one);
+            // Even columns are only good when the widest one can be read too. A further column never makes it narrower again.
+            if ((_style.Equal ? most * count : least) + between * (count - 1) > width) return Math.Max(1, count - 1);
         }
 
-        // Even columns are only good when the widest one can be read too.
-        return (_style.Equal ? most * wanted.Length : least) <= width;
+        return wanted.Length;
     }
 
     /// <summary>Small columns get what they want, the others share the rest.</summary>

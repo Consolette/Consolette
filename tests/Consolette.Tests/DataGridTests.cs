@@ -48,10 +48,10 @@ public sealed class DataGridTests
         ? Server
           Name     Region      Load    Users  Online
           ────────────────────────────────────────────
-        ❯ srv-1    London      41.5       12  ✓
-          srv-10   Leeds        7.0        –  ✓
-          srv-2    London      93.3     1480  ✗
-          Ålesund  Wien        55.0        3  ✓
+        ❯ srv-1    London     41.50       12  ✓
+          srv-10   Leeds       7.00        –  ✓
+          srv-2    London     93.25     1480  ✗
+          Ålesund  Wien       55.00        3  ✓
         1 of 4    Enter take   Esc cancel   type to filter   Ctrl+S sort by Name
         """, Grid(), 80);
 
@@ -60,8 +60,8 @@ public sealed class DataGridTests
         ? Server
           Name     Region    ▼ Load    Users  Online
           ────────────────────────────────────────────
-        ❯ srv-2    London      93.3     1480  ✗
-          srv-1    London      41.5       12  ✓
+        ❯ srv-2    London     93.25     1480  ✗
+          srv-1    London     41.50       12  ✓
         1 of 2 from 4  sorted by Load ▼  filter: lon    Enter take   Esc show all
         """, Grid().SortByDescending("Load").Filter("lon"), 80);
 
@@ -70,10 +70,10 @@ public sealed class DataGridTests
         ? Server
             Name     Region      Load    Users  Online
             ────────────────────────────────────────────
-        ❯ ■ srv-1    London      41.5       12  ✓
-          □ srv-10   Leeds        7.0        –  ✓
-          ■ srv-2    London      93.3     1480  ✗
-          □ Ålesund  Wien        55.0        3  ✓
+        ❯ ■ srv-1    London     41.50       12  ✓
+          □ srv-10   Leeds       7.00        –  ✓
+          ■ srv-2    London     93.25     1480  ✗
+          □ Ålesund  Wien       55.00        3  ✓
         2 chosen  1 of 4    Space choose   Enter done   Esc cancel   type to filter
         """, new MultiDataGrid<Server>(Servers, "Server").Preselect(s => s.Region == "London"), 80);
 
@@ -214,10 +214,10 @@ public sealed class DataGridTests
         Servers
           Name     Region      Load    Users  Online
           ────────────────────────────────────────────
-          srv-1    London      41.5       12  ✓
-        ❯ srv-10   Leeds        7.0        –  ✓
-          srv-2    London      93.3     1480  ✗
-          Ålesund  Wien        55.0        3  ✓
+          srv-1    London     41.50       12  ✓
+        ❯ srv-10   Leeds       7.00        –  ✓
+          srv-2    London     93.25     1480  ✗
+          Ålesund  Wien       55.00        3  ✓
 
 
          2 of 4    Enter details   q close   type to filter   Ctrl+S sort by Name
@@ -232,29 +232,29 @@ public sealed class DataGridTests
             ? Server
               Name     Region      Load    Users  Online
               ────────────────────────────────────────────
-              srv-1    London      41.5       12  ✓        ┃
-            ❯ srv-10   Leeds        7.0        –  ✓        ┃
-              srv-2    London      93.3     1480  ✗        │
+              srv-1    London     41.50       12  ✓        ┃
+            ❯ srv-10   Leeds       7.00        –  ✓        ┃
+              srv-2    London     93.25     1480  ✗        │
              2 of 4    Enter take   Esc cancel   ? all keys
             """, 7);
         Is("""
             ? Server
               Name     Region      Load    Users  Online
-              srv-1    London      41.5       12  ✓        ┃
-            ❯ srv-10   Leeds        7.0        –  ✓        │
+              srv-1    London     41.50       12  ✓        ┃
+            ❯ srv-10   Leeds       7.00        –  ✓        │
              2 of 4    Enter take   Esc cancel   ? all keys
             """, 5);
         Is("""
             ? Server
-              srv-1    London      41.5       12  ✓        ┃
-            ❯ srv-10   Leeds        7.0        –  ✓        │
+              srv-1    London     41.50       12  ✓        ┃
+            ❯ srv-10   Leeds       7.00        –  ✓        │
              2 of 4    Enter take   Esc cancel   ? all keys
             """, 4);
         Is("""
             ? Server
-            ❯ srv-10   Leeds        7.0        –  ✓        ┃
+            ❯ srv-10   Leeds       7.00        –  ✓        ┃
             """, 2);
-        Is("❯ srv-10   Leeds        7.0        –  ✓        ┃", 1);
+        Is("❯ srv-10   Leeds       7.00        –  ✓        ┃", 1);
     }
 
     [Fact]
@@ -279,10 +279,10 @@ public sealed class DataGridTests
         WindowIs("""
               Name     Region      Load
               ─────────────────────────
-            ❯ srv-1    London      41.5
-              srv-10   Leeds        7.0
-              srv-2    London      93.3
-              Ålesund  Wien        55.0
+            ❯ srv-1    London     41.50
+              srv-10   Leeds       7.00
+              srv-2    London     93.25
+              Ålesund  Wien       55.00
 
              1 of 4    Enter details
             """, () => UI.Browse(Servers), keys => keys.Right(2), 30, 8);
@@ -445,7 +445,7 @@ public sealed class DataGridTests
     {
         string text = Window(() => UI.Browse(Servers), keys => keys.Down(2).Enter(), 100, 12);
         Assert.Contains("│ Name ····· srv-2\n", text);
-        Assert.Contains("│ Load ····· 93.3\n", text);
+        Assert.Contains("│ Load ····· 93.25\n", text);
     }
 
     [Fact]

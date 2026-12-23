@@ -130,16 +130,26 @@ public sealed partial class Histogram : UiBlock<Histogram>
         double wanted = Math.Min(most, _steps > 0 ? _steps : Wanted(high - low));
         double size = _step > 0 ? _step : high > low ? Round((high - low) / wanted) : whole ? 1 : ChartAxis.RoundUp(Math.Abs(low) / 10);
         while (_step == 0 && whole && size % 1 != 0) size = size < 1 ? 1 : ChartAxis.RoundUp(size * 1.01);
+        size = Math.Max(size, Math.Max(Math.Abs(low), Math.Abs(high)) * 1e-12); // finer than the numbers themselves
         // The last value belongs to a step too, so there can be one more than wanted.
-        while (Math.Floor(high / size) - Math.Floor(low / size) + 1 > Math.Max(1, most)) size = ChartAxis.RoundUp(size * 1.01);
+        while (StepOf(high, size) - StepOf(low, size) + 1 > Math.Max(1, most)) size = ChartAxis.RoundUp(Math.Max(size * 1.01, (high - low) / Math.Max(1, most)));
 
-        double first = Math.Floor(low / size + 1e-9);
-        var counts = new int[(int)(Math.Floor(high / size) - first) + 1];
+        double first = StepOf(low, size), last = StepOf(high, size);
         // The highest value on an edge stays in the step before it, when that one is not empty.
-        if (counts.Length > 1 && high / size % 1 == 0 && _values.Length > 1 && !(whole && size == 1)) Array.Resize(ref counts, counts.Length - 1);
-        foreach (double value in _values) counts[Math.Clamp((int)(Math.Floor(value / size) - first), 0, counts.Length - 1)]++;
+        if (last > first && IsEdge(high / size) && _values.Length > 1 && !(whole && size == 1)) last--;
+        var counts = new int[(int)(last - first) + 1];
+        foreach (double value in _values) counts[Math.Clamp((int)(StepOf(value, size) - first), 0, counts.Length - 1)]++;
         return new HistogramSteps(first, size, counts, whole && size == 1);
     }
+
+    /// <summary>The number of the step that a value belongs to. 0.6 / 0.2 is 2.9999999999999996, and still 0.6 is the start of a step.</summary>
+    private static double StepOf(double value, double size)
+    {
+        double steps = value / size;
+        return IsEdge(steps) ? Math.Round(steps) : Math.Floor(steps);
+    }
+
+    private static bool IsEdge(double steps) => Math.Abs(steps - Math.Round(steps)) < 1e-9 + Math.Abs(steps) * 1e-14;
 
     /// <summary>The round number that is nearest. Steps that the user asked for are never more than wanted.</summary>
     private double Round(double size)

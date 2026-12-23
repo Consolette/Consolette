@@ -60,7 +60,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
             cell = double.IsNaN(cell) ? number : cell + number;
         }
 
-        return new Heatmap(values) { _rows = rowNames, _columns = columnNames };
+        return new Heatmap(values) { _rows = [.. rowNames.Select(RowKit.OneRow)], _columns = [.. columnNames.Select(RowKit.OneRow)] };
     }
 
     /// <summary>One small square for every day of a year, one column for every week. <c>null</c> is a day without a value.</summary>
@@ -80,7 +80,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     public Heatmap Rows(params IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        _rows = [.. names];
+        _rows = [.. names.Select(RowKit.OneRow)];
         return this;
     }
 
@@ -88,7 +88,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     public Heatmap Columns(params IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        _columns = [.. names];
+        _columns = [.. names.Select(RowKit.OneRow)];
         return this;
     }
 

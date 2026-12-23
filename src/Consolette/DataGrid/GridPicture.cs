@@ -308,13 +308,21 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         int step = Math.Max(1, data.Items.Length / 400);
         for (int c = 0; c < widths.Length; c++)
         {
-            bool numbers = false, others = false;
+            bool numbers = false, others = false, open = false;
             int decimals = columns[c].Spec.Decimals ?? 0;
             double largest = 0;
             for (int row = 0; row < data.Items.Length; row += step) // the decimals must not change while the rows move
             {
                 TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
                 (decimals, largest) = (Math.Max(decimals, cell.Decimals), Math.Max(largest, cell.Size));
+                open |= cell.IsOpen;
+            }
+
+            // Every row counts here: one price among whole numbers keeps its cents.
+            foreach (T item in step > 1 && open && columns[c].Spec.Format is null ? data.Items : [])
+            {
+                object? value = columns[c].Value(item);
+                (decimals, largest) = (Math.Max(decimals, ValueFormat.DecimalsOf(value)), Math.Max(largest, ValueFormat.SizeOf(value)));
             }
 
             decimals = ValueFormat.Together(decimals, largest);

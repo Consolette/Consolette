@@ -113,7 +113,7 @@ internal sealed class TextBreaker(int width)
             // A web address in several rows can still be opened: every piece has the whole address.
             string? address = AddressIn(string.Concat(_word));
             foreach (Piece piece in _word)
-                PutBroken(address is null || piece.Style.LinkId != 0 ? piece : piece with { Style = piece.Style.Link(address) });
+                PutBroken(address is null || piece.Style.Target is not null ? piece : piece with { Style = piece.Style.Link(address) });
         }
 
         _word.Clear();

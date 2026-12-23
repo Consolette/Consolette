@@ -101,7 +101,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
     public BulletList Marks(params string[] marks)
     {
         ArgumentNullException.ThrowIfNull(marks);
-        return Style((_style ?? BulletListStyles.Points) with { Marks = marks });
+        return Style((_style ?? BulletListStyles.Points) with { Marks = [.. marks.Select(RowKit.OneRow)] });
     }
 
     /// <summary>Your own mark for every item of this list, made from its number: <c>.Mark(n => $"Day {n}:")</c>.</summary>

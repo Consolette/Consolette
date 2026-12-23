@@ -48,6 +48,8 @@ internal static class Layers
                 page.Put(x + column, y + row, cell);
             }
         }
+
+        GC.KeepAlive(box); // it holds the links of its cells
     }
 
     /// <summary>The columns or rows before the box: at the start, at the end or in the middle.</summary>

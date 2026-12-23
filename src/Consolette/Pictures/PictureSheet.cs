@@ -186,8 +186,8 @@ internal sealed class PictureSheet
         if (found.Count == 0) return frame;
         var below = ScreenBuffer.Create(frame.Width, frame.Height); // the frame without the pictures and what stands on them
         var above = ScreenBuffer.Create(frame.Width, frame.Height);
-        Array.Copy(frame.Cells, below.Cells, frame.Capacity);
-        Array.Copy(frame.Cells, above.Cells, frame.Capacity);
+        below.Start(frame);
+        above.Start(frame);
         bool text = false;
         using var codes = new MemoryStream();
         codes.Write("\e7"u8);

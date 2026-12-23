@@ -69,7 +69,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
         int decimals = ChartNumbers.Decimals(items.Select(item => item.Value));
         string[] numbers = [.. items.Select(item => !_style.ShowValues ? ""
             : double.IsFinite(item.Value) ? $" {Number(item.Value, decimals)} ({ValueFormat.Percent(item.Value, total, 1)})" : " –")];
-        int number = numbers.Max(n => n.Length);
+        int number = numbers.Max(CharacterWidth.Width);
         int label = Math.Min(items.Max(item => CharacterWidth.Width(item.Label)), Math.Max(1, width / 3));
         // In a very narrow window the bar is more useful than the numbers.
         if (width - label - 1 - number < 6) (number, numbers) = (0, [.. numbers.Select(_ => "")]);
@@ -138,7 +138,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        using var scope = ThemeManager.Use(theme ?? ThemeManager.Current);
+        using IDisposable? scope = theme is null ? null : ThemeManager.Use(theme);
         return RenderComponent(buffer, column, row, buffer.Width - column, buffer.Height - row);
     }
 }

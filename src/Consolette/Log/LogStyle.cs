@@ -197,7 +197,7 @@ public sealed record LogStyle
         for (Exception? one = error; one is not null && rows.Count < 5; one = one.InnerException)
         {
             rows.Add(RowKit.Of(rows.Count > 0 ? "caused by " : string.Empty, theme.MutedStyle)
-                .Put(one.GetType().Name, theme.ErrorStyle).Put(": ", theme.MutedStyle).Put(RowKit.Clean(one.Message), theme.TextStyle));
+                .Put(one.GetType().Name, theme.ErrorStyle).Put(": ", theme.MutedStyle).Put(RowKit.Clean(ErrorText.Of(one)), theme.TextStyle));
         }
 
         if (StackLines <= 0) return rows;
@@ -247,7 +247,7 @@ public sealed record LogStyle
         Put("text", ValueText(entry.Text.PlainText), entry.Kind == LogKind.Error ? theme.ErrorStyle : theme.TextStyle);
         foreach ((string name, object? value) in entry.Values) Put(name, ValueText(value), theme.InfoStyle);
         foreach ((string name, object? value) in entry.Data) Put(name, ValueText(value), theme.InfoStyle);
-        if (entry.Error is { } error) Put("error", ValueText($"{error.GetType().Name}: {error.Message}"), theme.ErrorStyle);
+        if (entry.Error is { } error) Put("error", ValueText($"{error.GetType().Name}: {ErrorText.Of(error)}"), theme.ErrorStyle);
         return Hang(row, [], width, string.Empty, theme);
     }
 }

@@ -3,6 +3,13 @@ namespace Consolette;
 /// <summary>Shares space between areas and puts rows into an area. Grid, Split, Stack and Columns use it.</summary>
 internal static class Areas
 {
+    /// <summary>
+    /// True while something is drawn that can become as high as it needs, for example a printed component. A window or a live
+    /// picture has only its rows: there areas keep their places, whatever stands in them.
+    /// </summary>
+    [ThreadStatic]
+    internal static bool HeightIsFree;
+
     /// <summary>Moves the rows as one block to the middle or to the right of the width.</summary>
     public static List<Row> Across(List<Row> rows, int width, TextAlignment alignment)
     {

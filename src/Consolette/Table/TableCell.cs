@@ -25,6 +25,7 @@ public sealed class TableCell
 
     internal TableCell(object? content, string? format)
     {
+        if (content is Half small && UI.Values.Of(content) is null) content = (double)small;
         if (content is UiComponent block)
         {
             Block = block;
@@ -48,22 +49,10 @@ public sealed class TableCell
     internal bool IsOpen => _open is not null;
 
     /// <summary>The decimals that the number needs to keep its value.</summary>
-    internal int Decimals => _open switch
-    {
-        double number => ValueFormat.Decimals(number),
-        float number => ValueFormat.Decimals(number),
-        decimal exact => ValueFormat.Decimals(exact),
-        _ => 0,
-    };
+    internal int Decimals => ValueFormat.DecimalsOf(_open);
 
     /// <summary>The number without its sign, or 0 for everything else.</summary>
-    internal double Size => _open switch
-    {
-        double number => Math.Abs(number),
-        float number => Math.Abs(number),
-        decimal exact => (double)Math.Abs(exact),
-        _ => 0,
-    };
+    internal double Size => ValueFormat.SizeOf(_open);
 
     /// <summary>Writes the value again, in the way of its column.</summary>
     internal void Settle(int decimals, string? format)
@@ -98,6 +87,15 @@ public sealed class TableCell
     internal TableCell WithText(string text)
     {
         (Text, _open) = (text, null);
+        return this;
+    }
+
+    /// <summary>The same cell with words instead of signs, for <see cref="UI.Plain"/>. A component in it does that by itself.</summary>
+    internal TableCell InWords() => PlainRows.Of(Text) is var words && ReferenceEquals(words, Text) ? this : ((TableCell)MemberwiseClone()).WithWords(words);
+
+    private TableCell WithWords(string words)
+    {
+        (Text, _open, _width) = (words, null, -1);
         return this;
     }
 
@@ -152,7 +150,7 @@ public sealed class TableCell
     internal int LongestWord()
     {
         if (IsNumber && Block is null) return Natural(WidestBlock);
-        string text = Block switch { null => Text, StyledLine line => line.PlainText, _ => string.Empty };
+        string text = Block switch { null => Text, StyledLine line => UI.Plain ? PlainRows.Of(line.PlainText) : line.PlainText, _ => string.Empty };
         if (Block is not null and not StyledLine) return Math.Min(8, Natural(80));
         int longest = 0;
         foreach (Range word in text.AsSpan().SplitAny(' ', '\n')) longest = Math.Max(longest, CharacterWidth.Width(text[word]));

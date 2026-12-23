@@ -38,7 +38,7 @@ public static partial class ScreenText
             for (int start = 0; start < cells.Length;)
             {
                 int end = start;
-                while (end < cells.Length && (cells[end].IsContinuation || cells[end].Style == cells[start].Style)) end++;
+                while (end < cells.Length && (cells[end].IsContinuation || cells[end].HasStyleOf(cells[start]))) end++;
                 Change(text, style, style = cells[start].Style, colors);
                 text.Append(cells[start..end]);
                 start = end;
@@ -47,6 +47,7 @@ public static partial class ScreenText
             Change(text, style, default, colors);
         }
 
+        GC.KeepAlive(buffer); // it holds the links of its cells
         return text.ToString();
     }
 
@@ -54,11 +55,7 @@ public static partial class ScreenText
     private static void Change(RentedText text, UiStyle from, UiStyle to, ColorMode colors)
     {
         if (from == to) return;
-        if (from.LinkId != to.LinkId)
-        {
-            text.Append(StyleLinks.CodeOf(to.LinkId));
-        }
-
+        if (from.Target != to.Target) text.Append(to.Target?.Code ?? LinkTarget.End);
         if (!to.IsEmpty) text.Append(StyleSequence.For(to, colors).Sequence);
         else if (!from.IsEmpty) text.Append("\x1b[0m");
     }
@@ -97,34 +94,28 @@ public static partial class ScreenText
     /// <summary>The column behind the last cell of a row that shows something.</summary>
     private static int End(ScreenBuffer buffer, int row)
     {
-        int end = buffer.Width;
-        while (end > 0 && buffer.ReadCell(end - 1, row) is { IsContinuation: false, Rune.Value: 0 or ' ', Style: var last }
-               && last.Background.Kind == ColorKind.None && !last.IsReverse && !last.IsUnderline) end--;
+        ReadOnlySpan<Cell> cells = buffer.Cells.AsSpan(row * buffer.Width, buffer.Width);
+        int end = cells.Length;
+        while (end > 0 && cells[end - 1] is { IsContinuation: false, Rune.Value: 0 or ' ', ShowsBlank: false }) end--;
         return end;
     }
 
     /// <summary>The runs of a row: neighbours with the same style together, without the empty cells at the end.</summary>
     internal static List<TextSegment> Runs(ScreenBuffer buffer, int row)
     {
-        int end = End(buffer, row);
+        ReadOnlySpan<Cell> cells = buffer.Cells.AsSpan(row * buffer.Width, End(buffer, row));
         var runs = new List<TextSegment>();
         var text = new StringBuilder();
-        UiStyle style = default;
-        for (int column = 0; column < end; column++)
+        for (int start = 0; start < cells.Length;)
         {
-            Cell cell = buffer.ReadCell(column, row);
-            if (cell.IsContinuation) continue;
-            if (text.Length > 0 && cell.Style != style)
-            {
-                runs.Add(new TextSegment(text.ToString(), style));
-                text.Clear();
-            }
-
-            style = cell.Style;
-            cell.AppendTo(text);
+            int end = start;
+            while (end < cells.Length && (cells[end].IsContinuation || cells[end].HasStyleOf(cells[start]))) cells[end++].AppendTo(text);
+            runs.Add(new TextSegment(text.ToString(), cells[start].Style));
+            text.Clear();
+            start = end;
         }
 
-        if (text.Length > 0) runs.Add(new TextSegment(text.ToString(), style));
+        GC.KeepAlive(buffer); // it holds the links of its cells
         return runs;
     }
 

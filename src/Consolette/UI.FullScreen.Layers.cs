@@ -146,7 +146,7 @@ public sealed partial class UiScreen
     {
         if (_toasts is null || _toasts.IsEmpty) return page;
         var frame = ScreenBuffer.Create(page.Width, page.Height);
-        page.Cells.CopyTo(frame.Cells, 0);
+        frame.Start(page);
         _toasts.Cover(frame, ThemeManager.Current);
         return frame;
     }

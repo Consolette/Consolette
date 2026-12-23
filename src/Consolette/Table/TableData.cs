@@ -50,10 +50,11 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         return this;
     }
 
-    /// <summary>Shows only the items for which this is true.</summary>
+    /// <summary>Shows only the items for which this is true. With several conditions an item must fit all of them.</summary>
     public DataTable<T> Where(Func<T, bool> condition)
     {
-        _filter = condition;
+        ArgumentNullException.ThrowIfNull(condition);
+        _filter = _filter is { } before ? item => before(item) && condition(item) : condition;
         return this;
     }
 
@@ -136,9 +137,26 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     }
 
     /// <summary>Makes the table from the data as it is now.</summary>
-    public Table Build()
+    public Table Build() => Build(_items());
+
+    /// <summary>The table of the picture that is drawn now. The data is read once for all of it.</summary>
+    private Table Current()
     {
-        List<T> items = [.. _items().Where(item => _filter is null || _filter(item))];
+        long picture = DrawPass.Number;
+        if (picture == 0) return Build();
+        if (_built is { } ready && ready.Picture == picture) return ready.Table;
+        Table table = Build();
+        _built = new Built(picture, table);
+        return table;
+    }
+
+    private sealed record Built(long Picture, Table Table);
+
+    private Built? _built;
+
+    private Table Build(IEnumerable<T> source)
+    {
+        List<T> items = _filter is null ? [.. source] : [.. source.Where(_filter)];
         List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
         var table = new Table();
         foreach (TableColumn<T> column in columns) table.AddColumn(column.Spec);
@@ -194,15 +212,8 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         var sums = new object?[columns.Count];
         for (int c = 0; c < sums.Length; c++)
         {
-            object[] values = [.. items.Select(columns[c].Value).OfType<object>()];
             sums[c] = string.Empty;
-            if (!columns[c].HasTotal || values.Length == 0 || !values.All(value => new TableCell(value).IsNumber)) continue;
-            object sum = Array.TrueForAll(values, value => value is TimeSpan) ? new TimeSpan(values.Sum(value => ((TimeSpan)value).Ticks))
-                : values.Any(value => value is TimeSpan) ? string.Empty
-                : values.Any(value => value is double or float)
-                ? values.Sum(value => Convert.ToDouble(value, CultureInfo.InvariantCulture))
-                : values.Sum(value => Convert.ToDecimal(value, CultureInfo.InvariantCulture));
-            sums[c] = new TableCell(sum, columns[c].Spec.Format);
+            if (columns[c].HasTotal && TableSum.Of(items.ConvertAll(item => columns[c].Value(item))) is { } sum) sums[c] = new TableCell(sum, columns[c].Spec.Format);
         }
 
         if (sums.Length > 0 && sums[0] is string) sums[0] = "Total";
@@ -210,30 +221,33 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     }
 
     /// <summary>Measures the size the table wants at the given maximum width.</summary>
-    public override (int Width, int Height) Measure(int availableWidth) => Build().Measure(availableWidth);
+    public override (int Width, int Height) Measure(int availableWidth) => Current().Measure(availableWidth);
 
     /// <summary>Draws the table into the rectangle and returns the rows used.</summary>
     public override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
-        Build().RenderComponent(buffer, x, y, width, height);
+        Current().RenderComponent(buffer, x, y, width, height);
 
-    internal override ScreenBuffer Draw(int width) => Build().Draw(width);
+    internal override ScreenBuffer Draw(int width) => Current().Draw(width);
 
-    internal override List<Row> RowsFor(int width) => Build().RowsFor(width);
+    internal override List<Row> RowsFor(int width) => Current().RowsFor(width);
 
-    internal override bool IsWide => Build().IsWide;
+    // The settings say it, so the data is not read for that.
+    internal override bool IsWide => Build([]).IsWide;
 
-    internal override int HeadRows(int width) => Build().HeadRows(width);
+    internal override int HeadRows(int width) => Current().HeadRows(width);
 }
 
 public sealed partial class Table
 {
     /// <summary>
     /// A table from CSV text. The first line has the names of the columns. The separator (comma, semicolon,
-    /// tab or "|") is found by itself. Columns with only numbers stand right.
+    /// tab or "|") is found by itself. Columns with only numbers stand right. For a file:
+    /// <c>Table.FromCsv(File.ReadAllText("sales.csv"))</c>.
     /// </summary>
     public static Table FromCsv(string text, char? separator = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        NoFileName(text, "FromCsv", ".csv", ".tsv", ".txt");
         List<string[]> records = ReadCsv(text.TrimStart('\ufeff'), separator);
         if (records.Count == 0) return new Table();
         var table = new Table(records[0]);
@@ -246,6 +260,18 @@ public sealed partial class Table
         }
 
         return table;
+    }
+
+    /// <summary>The name of a file is no data. Without this check the table would show the name.</summary>
+    private static void NoFileName(string text, string method, params ReadOnlySpan<string> endings)
+    {
+        ReadOnlySpan<char> name = text.AsSpan().Trim();
+        if (name.ContainsAny('\n', '\r') || name.ContainsAny(Separators)) return;
+        foreach (string ending in endings)
+        {
+            if (name.Length > ending.Length && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+                throw new FormatException($"\"{name}\" is the name of a file. Use Table.{method}(File.ReadAllText(path)).");
+        }
     }
 
     private static readonly char[] Separators = [',', ';', '\t', '|'];
@@ -304,11 +330,12 @@ public sealed partial class Table
 
     /// <summary>
     /// A table from JSON: a list of objects (one row for each) or one object (name and value). Lines with one
-    /// object each work too.
+    /// object each work too. For a file: <c>Table.FromJson(File.ReadAllText("sales.json"))</c>.
     /// </summary>
     public static Table FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        NoFileName(json, "FromJson", ".json", ".jsonl");
         var items = new List<JsonElement>();
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions
         {
@@ -351,7 +378,8 @@ public sealed partial class Table
         return table;
     }
 
-    private static object? JsonValue(JsonElement value) => value.ValueKind switch
+    /// <summary>A value of JSON as a value for a cell. A number looks exactly as it was written.</summary>
+    internal static object? JsonValue(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Null or JsonValueKind.Undefined => null,
         JsonValueKind.True => true,

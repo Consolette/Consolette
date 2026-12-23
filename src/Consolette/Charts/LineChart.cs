@@ -12,11 +12,34 @@ namespace Consolette;
 /// </summary>
 public sealed partial class LineChart : PlotChart<LineChart>
 {
-    private sealed record Series(string Name)
+    /// <summary>The values of a line from the left to the right.</summary>
+    private sealed class Series(string name)
     {
-        public List<double> At { get; } = [];
+        private readonly List<double> _at = [], _values = [];
+        private bool _mixed; // a value came later than one that stands to the right of it
 
-        public List<double> Values { get; } = [];
+        public string Name => name;
+
+        public List<double> At => Sorted()._at;
+
+        public List<double> Values => Sorted()._values;
+
+        public void Put(double at, double value)
+        {
+            _mixed |= _at.Count > 0 && at < _at[^1];
+            _at.Add(at);
+            _values.Add(double.IsFinite(value) ? ChartAxis.Tame(value) : double.NaN);
+        }
+
+        /// <summary>Values can come in any order. They are sorted together when somebody looks at them, and equal places keep their order.</summary>
+        private Series Sorted()
+        {
+            if (!_mixed) return this;
+            _mixed = false;
+            (double At, double Value)[] all = [.. _at.Zip(_values).OrderBy(one => one.First)];
+            for (int i = 0; i < all.Length; i++) (_at[i], _values[i]) = all[i];
+            return this;
+        }
     }
 
     private readonly List<Series> _series = [];
@@ -39,8 +62,10 @@ public sealed partial class LineChart : PlotChart<LineChart>
         var chart = new LineChart();
         object?[] places = [.. all.Select(x)];
         chart._kind = KindOf(places);
-        if (chart._kind == ChartPositions.Text) chart._labels = [.. places.Select(RowKit.Text)];
-        double[] at = [.. places.Select((place, i) => chart._kind == ChartPositions.Text ? i : NumberOf(place))];
+        if (chart._kind == ChartPositions.Text) chart._labels = [.. places.Select(place => RowKit.OneRow(RowKit.Text(place)))];
+        // All times get the clock of the first one, so an hour stays an hour, also at the end of summer time.
+        TimeSpan clock = places.OfType<DateTimeOffset>().Select(time => time.Offset).FirstOrDefault();
+        double[] at = [.. places.Select((place, i) => chart._kind == ChartPositions.Text ? i : NumberOf(place, clock))];
         int[] order = [.. Enumerable.Range(0, at.Length).Where(i => double.IsFinite(at[i])).OrderBy(i => at[i])];
         chart._at.AddRange(order.Select(i => at[i]));
         foreach ((string name, Func<T, double?> value) in series)
@@ -57,7 +82,7 @@ public sealed partial class LineChart : PlotChart<LineChart>
     {
         ArgumentNullException.ThrowIfNull(values);
         Series series = Find(name);
-        foreach (double value in values) Put(series, NextPlace(series), value);
+        foreach (double value in values) series.Put(NextPlace(series), value);
         return this;
     }
 
@@ -79,7 +104,7 @@ public sealed partial class LineChart : PlotChart<LineChart>
     public LineChart Add(string name, DateTime time, double value)
     {
         _kind = ChartPositions.Time;
-        Put(Find(name), time.Ticks, value);
+        Find(name).Put(time.Ticks, value);
         return this;
     }
 
@@ -87,7 +112,7 @@ public sealed partial class LineChart : PlotChart<LineChart>
     public LineChart Labels(params IEnumerable<string> labels)
     {
         ArgumentNullException.ThrowIfNull(labels);
-        _labels = [.. labels];
+        _labels = [.. labels.Select(RowKit.OneRow)];
         if (_labels.Length > 0) _kind = ChartPositions.Text;
         return this;
     }
@@ -110,20 +135,12 @@ public sealed partial class LineChart : PlotChart<LineChart>
 
     private Series Find(string name)
     {
-        name ??= string.Empty;
+        name = RowKit.OneRow(name);
         foreach (Series known in _series)
             if (known.Name == name) return known;
         var series = new Series(name);
         _series.Add(series);
         return series;
-    }
-
-    private static void Put(Series series, double at, double value)
-    {
-        int place = series.At.Count;
-        while (place > 0 && series.At[place - 1] > at) place--;
-        series.At.Insert(place, at);
-        series.Values.Insert(place, double.IsFinite(value) ? ChartAxis.Tame(value) : double.NaN);
     }
 
     /// <summary>The place of the next value: the one of the item, or one step after the last one.</summary>
@@ -145,11 +162,11 @@ public sealed partial class LineChart : PlotChart<LineChart>
         _ => ChartPositions.Text,
     };
 
-    private static double NumberOf(object? place) => place switch
+    private static double NumberOf(object? place, TimeSpan clock) => place switch
     {
         null => double.NaN,
         DateTime time => time.Ticks,
-        DateTimeOffset time => time.DateTime.Ticks,
+        DateTimeOffset time => time.UtcTicks + clock.Ticks,
         DateOnly day => day.ToDateTime(TimeOnly.MinValue).Ticks,
         TimeOnly time => time.Ticks,
         TimeSpan time => time.Ticks,

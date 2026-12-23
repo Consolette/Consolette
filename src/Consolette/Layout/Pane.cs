@@ -40,7 +40,7 @@ public sealed class Pane : UiBlock<Pane>
     /// <summary>Sets a short text in the line at the bottom, for example a hint or a count.</summary>
     public Pane Footer(StyledLine text)
     {
-        _footer = text;
+        _footer = text?.InOneRow();
         return this;
     }
 

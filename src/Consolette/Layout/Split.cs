@@ -137,9 +137,7 @@ public sealed partial class Split : UiBlock<Split>
         int[] heights;
         if (natural)
         {
-            heights = [.. parts.Select(p => p.Fixed > 0 && !area.SideBySide
-                ? p.Fixed
-                : Math.Max(area.SideBySide ? 0 : p.Least, Arrange(p, x, 1, width, 0, true, [], whole)))];
+            heights = [.. parts.Select(p => Math.Max(p.Fixed > 0 || area.SideBySide ? 0 : p.Least, Needed(area, p, x, width, whole)))];
             int[] more = Areas.Divide([.. parts.Select(p => new Areas.Want(0, p.Fixed > 0 ? 0 : p.Weight, 0))], height - heights.Sum() - between * (parts.Count - 1));
             for (int i = 0; i < heights.Length; i++) heights[i] += more[i];
         }
@@ -147,7 +145,9 @@ public sealed partial class Split : UiBlock<Split>
         {
             // Too little height: the last areas go first.
             while (parts.Count > 1 && parts.Count + between * (parts.Count - 1) > height) parts.RemoveAt(parts.Count - 1);
-            heights = Shares(area, parts, false, height - between * (parts.Count - 1));
+            int space = height - between * (parts.Count - 1);
+            heights = Shares(area, parts, false, space);
+            if (Areas.HeightIsFree) heights = Enough(area, parts, heights, [.. parts.Select(p => Needed(area, p, x, width, whole))], space);
         }
 
         for (int i = 0; i < parts.Count; i++)
@@ -157,6 +157,20 @@ public sealed partial class Split : UiBlock<Split>
         }
 
         return top - between - y;
+    }
+
+    /// <summary>How high an area must be to show everything.</summary>
+    private int Needed(SplitArea area, SplitArea part, int x, int width, int whole) =>
+        part.Fixed > 0 && !area.SideBySide ? part.Fixed : Arrange(part, x, 1, width, 0, true, [], whole);
+
+    /// <summary>
+    /// The height comes from the content, for example from the areas around these. So nothing is hidden when there are enough
+    /// rows for all: an area with a smaller share gets what it needs, and the others share the rest.
+    /// </summary>
+    private static int[] Enough(SplitArea area, List<SplitArea> parts, int[] heights, int[] needed, int space)
+    {
+        if (needed.Sum() > space || !needed.Where((need, i) => need > heights[i]).Any()) return heights;
+        return Areas.Divide([.. parts.Select((p, i) => new Areas.Want(area.SideBySide ? 0 : p.Fixed, area.SideBySide ? 1 : p.Weight, needed[i]))], space);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -381,7 +395,7 @@ public sealed class SplitArea
     /// <summary>A title, in the line above the area or in its first row.</summary>
     public SplitArea Title(StyledLine title)
     {
-        Head = title;
+        Head = title?.InOneRow();
         return this;
     }
 

@@ -241,8 +241,8 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
         return look.Mark switch
         {
             PaletteMark.Filled => RowKit.Of("▐ ", main).Take(0, 1).Put(RowKit.Of(" ", default).Put(row).OnStyle(RowKit.Filled(main.Foreground).Bold())).Put("▌", main),
-            PaletteMark.Soft => RowKit.Of("▸ ", main.Bold()).Put(row).Pad(inner).On(theme.Selection),
-            PaletteMark.Bar => RowKit.Of("▌ ", main).Put(row).Pad(inner).On(theme.Selection),
+            PaletteMark.Soft => RowKit.Of("▸ ", main.Bold()).Put(row).Pad(inner).OnSelection(theme),
+            PaletteMark.Bar => RowKit.Of("▌ ", main).Put(row).Pad(inner).OnSelection(theme),
             _ => RowKit.Of("▸ ", main.Bold()).Put(row),
         };
     }

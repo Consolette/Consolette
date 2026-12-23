@@ -200,7 +200,7 @@ public sealed partial class Table : UiComponent
     public Table Style(TableStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Changed(); // a cell over several columns needs another width when there are other lines between them
     }
 
     /// <summary>Sets the title.</summary>
@@ -325,7 +325,7 @@ public sealed partial class Table : UiComponent
     public int Render(ScreenBuffer buffer, int column = 0, int row = 0, UiTheme? theme = null)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        using var scope = ThemeManager.Use(theme ?? ThemeManager.Current);
+        using IDisposable? scope = theme is null ? null : ThemeManager.Use(theme);
         if (column >= buffer.Width) return 0;
         Plan plan = Arrange(buffer.Width - column);
         plan.Paint(buffer, column, row);
@@ -343,7 +343,7 @@ public sealed partial class Table : UiComponent
         lock (_gate)
         {
             (columns, rows, footer, hidden, changes) = ([.. AllColumns()], [.. _rows], _footer, _hidden, _changes);
-            natural = _numbered || _naturalLimit != widest ? null : _natural;
+            natural = _numbered || _naturalLimit != widest || UI.Plain ? null : _natural;
         }
 
         if (_maxRows < int.MaxValue && rows.Count(row => row.Kind == RowKind.Data) is var all && all > _maxRows)
@@ -368,6 +368,13 @@ public sealed partial class Table : UiComponent
                 columns = columns.ConvertAll(column => column.With(column.Header.Change(TableCell.Escape)));
             rows = [.. rows.Select(Escaped)];
             if (footer is not null) footer = Escaped(new Entry { Cells = footer }).Cells;
+        }
+
+        if (UI.Plain)
+        {
+            // A word is longer than its sign, so it has to be there before the columns get their widths.
+            rows = [.. rows.Select(row => new Entry { Kind = row.Kind, Cells = Array.ConvertAll(row.Cells, cell => cell.InWords()), Tone = row.Tone })];
+            if (footer is not null) footer = Array.ConvertAll(footer, cell => cell.InWords());
         }
 
         return (columns, rows, footer, hidden, natural, changes);

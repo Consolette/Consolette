@@ -15,7 +15,7 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
     /// <summary>Creates a closed section. Content that is shown below each other can be given in one go.</summary>
     public Section(StyledLine title, params UiComponent[] content)
     {
-        _name = title ?? throw new ArgumentNullException(nameof(title));
+        _name = title?.InOneRow() ?? throw new ArgumentNullException(nameof(title));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _folds = new Folds([this]);
     }
@@ -249,14 +249,14 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
                 Row band = RowKit.Of(" ", default).Put(name);
                 if (note.Count > 0) band.Put("  ", default).Put(note);
                 band = band.Cut(width - indent - 1).Pad(width - indent - 1).Put(" " + sign + " ", main.Bold());
-                rows.Add(band.Cut(width).On(here ? theme.Selection : theme.Surface));
+                rows.Add(here ? band.Cut(width).OnSelection(theme) : band.Cut(width).On(theme.Surface));
                 break;
             case SectionShape.Card:
-                rows.Add(Inside(here ? title.Cut(width - 4).Pad(width - 4).On(theme.Selection) : title, width, theme));
+                rows.Add(Inside(here ? title.Cut(width - 4).Pad(width - 4).OnSelection(theme) : title, width, theme));
                 break;
             default:
                 title = title.Cut(width);
-                if (here) title = title.Columns() < width ? title.Put(" ", default).On(theme.Selection) : title.On(theme.Selection);
+                if (here) title = title.Columns() < width ? title.Put(" ", default).OnSelection(theme) : title.OnSelection(theme);
                 if (shape == SectionShape.Line && title.Columns() + 3 <= width)
                 {
                     if (!here) title.Put(" ", default);

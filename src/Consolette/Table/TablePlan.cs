@@ -25,7 +25,7 @@ public sealed partial class Table
         private readonly List<Row> _above = []; // or above the table, when it has no such line or is too narrow
 
         // From left to right: lead, then for every column pad + width + pad, sep between columns, tail.
-        private readonly int _lead, _pad, _sep, _tail, _widest;
+        private readonly int _lead, _pad, _sep, _tail, _widest, _room; // _room: the columns that the table may use
         private readonly bool _framed, _document;
         private int[] _widths = [];
         private int[] _x = [], _edge = []; // where the text of a column starts, where the line behind it stands
@@ -81,6 +81,7 @@ public sealed partial class Table
             var notes = new List<StyledLine>(2);
             if (hidden > 0) notes.Add($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
             if (table._caption is { } caption) notes.Add(caption);
+            _room = available;
             int budget = available - _lead - _tail - 2 * _pad * _columns.Count - _sep * (_columns.Count - 1);
             if (!FindWidths(budget))
             {
@@ -90,6 +91,8 @@ public sealed partial class Table
             }
 
             Place();
+            foreach (Entry row in _rows)
+                if (row.Kind == RowKind.Section) Width = Math.Max(Width, _x[0] + HeadingWidth(row.Cells[0])); // it can stick out to the right
             bool line = _style.Outer != LineKind.None && !_style.Cards && !_style.Markdown;
             if (_title.Count > 0 && (!line || _title.Columns() + 6 > Width))
             {
@@ -132,6 +135,7 @@ public sealed partial class Table
                 return true;
             }
 
+            if (_framed) free = MakeRoomForHeadings(free);
             free = Give(free, [.. _columns.Select(c => c.Share)]);
             if (_table._expand) Give(free, [.. _columns.Select((c, i) => c.Width > 0 ? 0.0 : _widths[i])]);
             return true;
@@ -177,7 +181,7 @@ public sealed partial class Table
             int n = _columns.Count;
             var numbers = new bool[n];
             var others = new bool[n];
-            bool keeps = !_table._numbered && !_style.Markdown; // the cells of the table itself: no numbers before them, nothing escaped
+            bool keeps = !_table._numbered && !_style.Markdown && !UI.Plain; // the cells of the table itself: no numbers before them, nothing escaped or in words
             bool cached = _natural is not null && keeps;
             int[] widths = cached ? _natural! : new int[n];
             bool components = false;
@@ -220,6 +224,29 @@ public sealed partial class Table
                 widths[last] += Math.Max(0, Math.Min(_widest, cells[c].Natural(_widest)) - have);
                 i = last + 1;
             }
+        }
+
+        /// <summary>In a frame the last column that has no fixed width gets the columns that the longest heading of a section needs. Returns what is still free.</summary>
+        private int MakeRoomForHeadings(int free)
+        {
+            int widest = 0;
+            foreach (Entry row in _rows)
+                if (row.Kind == RowKind.Section) widest = Math.Max(widest, row.Cells[0].Natural(_widest));
+            int missing = Math.Min(free, widest - _widths.Sum() - (_widths.Length - 1) * (2 * _pad + _sep));
+            for (int i = _widths.Length - 1; i >= 0 && missing > 0; i--)
+            {
+                int more = _columns[i].Width > 0 ? 0 : Math.Min(missing, _columns[i].Most - _widths[i]);
+                (_widths[i], missing, free) = (_widths[i] + more, missing - more, free - more);
+            }
+
+            return free;
+        }
+
+        /// <summary>The columns for the heading of a section: all of the table, and without a frame as many as it needs.</summary>
+        private int HeadingWidth(TableCell heading)
+        {
+            int width = _edge[^1] - _pad - _x[0];
+            return _framed ? width : Math.Max(width, Math.Min(heading.Natural(_widest), _room - _x[0]));
         }
 
         /// <summary>The longest word of every column, and how narrow it may become before words break in all columns.</summary>
@@ -371,7 +398,7 @@ public sealed partial class Table
             {
                 TableCell cell = cells[c];
                 int last = part == Part.Section ? _columns.Count - 1 : Math.Min(_columns.Count, i + cell.Columns) - 1;
-                int width = _edge[last] - _pad - _x[i];
+                int width = part == Part.Section ? HeadingWidth(cell) : _edge[last] - _pad - _x[i];
                 Overflow overflow = part == Part.Data && !UI.Plain ? _columns[i].Overflow : Overflow.Wrap;
                 if (!cell.FitsPlain(width) && !(overflow == Overflow.Crop && cell.Block is null))
                 {
@@ -481,7 +508,7 @@ public sealed partial class Table
             }
 
             TextLayout.Draw(buffer, x + (Width > 1 && !UI.Plain ? 1 : 0), y, _caption, buffer.Height - y);
-            if (_style.Ascii || _theme.Glyphs == ThemeGlyphs.Ascii) Region.ToAscii(buffer, x, top, y - top + _caption.Count);
+            if (!UI.Plain && (_style.Ascii || _theme.Glyphs == ThemeGlyphs.Ascii)) Region.ToAscii(buffer, x, top, y - top + _caption.Count);
         }
 
         /// <summary>The color of a line at this place.</summary>
@@ -619,7 +646,7 @@ public sealed partial class Table
             {
                 TableCell cell = cells[c];
                 int last = line.Part == Part.Section ? _columns.Count - 1 : Math.Min(_columns.Count, i + cell.Columns) - 1;
-                int left = x + _x[i], width = _edge[last] - _pad - _x[i];
+                int left = x + _x[i], width = line.Part == Part.Section ? HeadingWidth(cell) : _edge[last] - _pad - _x[i];
                 UiStyle style = CellStyle(line.Part, line.Entry, i, cell);
                 if (cell.Own is { Background.Kind: not ColorKind.None } own)
                     buffer.Fill(left - _pad, y, width + 2 * _pad, line.Height, new Rune(' '), UiStyle.Plain.On(own.Background));
@@ -712,7 +739,8 @@ public sealed partial class Table
 
             foreach (StyledLine note in notes) rows.AddRange(note.Layout(width, _theme.MutedStyle));
             bool ascii = _style.Ascii || _theme.Glyphs == ThemeGlyphs.Ascii;
-            return [.. rows.Select(row => ascii ? RowKit.ToAscii(row.Cut(width)) : row.Cut(width))];
+            rows = [.. rows.Select(row => ascii ? RowKit.ToAscii(row.Cut(width)) : row.Cut(width))];
+            return UI.Plain ? PlainRows.Within(rows, width) : rows;
         }
     }
 

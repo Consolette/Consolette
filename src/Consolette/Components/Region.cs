@@ -27,6 +27,7 @@ internal static class Region
             }
         }
 
+        GC.KeepAlive(part); // it holds the links of its cells
         return rows;
     }
 

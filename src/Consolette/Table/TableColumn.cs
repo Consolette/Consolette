@@ -19,6 +19,7 @@ internal sealed class ColumnSpec
     public Tone Tone;
     public string? Format;
     public int? Decimals; // known before, when most rows are not here
+    public string? Property; // the name in the program, when the header is made from it
 
     /// <summary>The same column with another header.</summary>
     public ColumnSpec With(StyledLine header)

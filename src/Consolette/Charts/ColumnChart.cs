@@ -5,8 +5,9 @@ namespace Consolette;
 /// <code>
 /// ColumnChart.From(months, m => m.Name, m => m.Sales).Height(8).Style(ColumnChartStyles.Gradient).Print();
 /// </code>
+/// With more values than the window has columns, neighbors share a column that is as high as the largest of them.
 /// </summary>
-public sealed class ColumnChart : ValueChart<ColumnChart>
+public sealed partial class ColumnChart : ValueChart<ColumnChart>
 {
     private const string Eighths = "▁▂▃▄▅▆▇";
 
@@ -51,8 +52,9 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
         int wanted = Math.Clamp(Math.Max(_style.Thin ? 1 : 3, all.Max(i => Math.Max(CharacterWidth.Width(i.Label), _style.ShowValues ? CharacterWidth.Width(Number(i.Value)) : 0))), 1, 12);
         int gap = room + 1 >= all.Count * 3 ? 1 : 0;
         int cell = Math.Clamp((room + gap) / all.Count - gap, 1, wanted);
-        int shown = Math.Min(all.Count, Math.Max(1, (room + gap) / (cell + gap))); // more columns than cells: the last ones
-        List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i)).Skip(all.Count - shown)];
+        bool joined = all.Count > room; // not even one cell for every value: neighbors share a column
+        List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i))];
+        if (joined) items = Joined(items, room);
 
         int below = flat ? 0 : low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
         int above = high > 0 ? Math.Max(1, _height - below) : 0;
@@ -116,6 +118,13 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
 
         List<Row> Labels()
         {
+            if (joined || (cell < 3 && items.Count > MostLetters && items.Exists(i => CharacterWidth.Width(i.Item.Label) > cell)))
+            {
+                // Whole names below some of the columns. A column of several neighbors has the name of the first one.
+                List<(int, string)> places = [.. items.Select((item, i) => (i * (cell + gap) + (cell - 1) / 2, all[(int)((long)i * all.Count / items.Count)].Label))];
+                return [ChartLabels.Row(ChartLabels.Texts(places, items.Count * (cell + gap) - gap, scale, 2), scale, theme.TextStyle)];
+            }
+
             // A label that may wrap gets as many rows as the longest one needs.
             var names = items.Select(i => cell < 3 ? [First(i.Item.Label, cell)] : Wraps
                 ? RowKit.Wrap(i.Item.Label, default, cell).ConvertAll(r => string.Concat(r.Select(s => s.Text)).Trim()) : [RowKit.Shorten(i.Item.Label, cell)]).ToList<List<string>>();
@@ -130,6 +139,26 @@ public sealed class ColumnChart : ValueChart<ColumnChart>
             return lines;
         }
     }
+
+    /// <summary>
+    /// One column for some neighbors, with the value that is farthest from zero, so no peak gets lost. It is the same as in a line chart.
+    /// </summary>
+    private static List<(ChartItem Item, int Index)> Joined(List<(ChartItem Item, int Index)> items, int columns)
+    {
+        var joined = new List<(ChartItem Item, int Index)>(columns);
+        for (int column = 0; column < columns; column++)
+        {
+            int from = (int)((long)column * items.Count / columns), to = (int)((long)(column + 1) * items.Count / columns), best = from;
+            for (int i = from + 1; i < to; i++)
+                if (!double.IsFinite(items[best].Item.Value) || Math.Abs(items[i].Item.Value) > Math.Abs(items[best].Item.Value)) best = i;
+            joined.Add(items[best]);
+        }
+
+        return joined;
+    }
+
+    /// <summary>The first letters of the names are enough for the months of a year. Of more columns nobody could say which one is which.</summary>
+    private const int MostLetters = 12;
 
     private static string First(string text, int width)
     {

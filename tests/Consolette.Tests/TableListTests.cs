@@ -84,12 +84,12 @@ public class TableListTests
     [Fact]
     public void Ids_have_no_total() =>
         Shown.Is("""
-               Id  OrderId  Sum
-            ───────────────────
-                1        5    3
-                2        6    4
-            ───────────────────
-            Total             7
+               Id  Order id  Sum
+            ────────────────────
+                1         5    3
+                2         6    4
+            ────────────────────
+            Total              7
             """, Table.From([new { Id = 1, OrderId = 5, Sum = 3 }, new { Id = 2, OrderId = 6, Sum = 4 }]).Totals());
 
     [Fact]

@@ -54,7 +54,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
     public Canvas Rect(int x, int y, int width, int height, Ink ink = default)
     {
         if (width < 1 || height < 1) return this;
-        int right = x + width - 1, bottom = y + height - 1;
+        double right = x + width - 1.0, bottom = y + height - 1.0;
         return Draw(r =>
         {
             r.Within(x, y, right, bottom);
@@ -66,10 +66,10 @@ public sealed partial class Canvas : UiBlock<Canvas>
     }
 
     /// <summary>Draws the edge of a circle around a pixel.</summary>
-    public Canvas Circle(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs(radius), ink, filled: false));
+    public Canvas Circle(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs((double)radius), ink, filled: false));
 
     /// <summary>Draws a filled circle around a pixel.</summary>
-    public Canvas Disc(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs(radius), ink, filled: true));
+    public Canvas Disc(int x, int y, int radius, Ink ink = default) => Draw(r => r.Ellipse(x, y, Math.Abs((double)radius), ink, filled: true));
 
     /// <summary>Colors the whole canvas.</summary>
     public Canvas Fill(Ink ink) => Fill(0, 0, _width, _height, ink);
@@ -95,7 +95,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
     public Canvas Text(int x, int y, StyledLine text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        _texts.Add((x, y, text));
+        _texts.Add((x, y, text.InOneRow()));
         return this;
     }
 
@@ -195,9 +195,10 @@ public sealed partial class Canvas : UiBlock<Canvas>
         private readonly double _stretchY = pen > 1 ? down : height > 1 ? (map.Height - 1.0) / (height - 1) : 1;
         private readonly double _middle = pen > 1 ? 0.5 : 0;
 
-        private int X(double x) => (int)Math.Round((x + _middle) * _stretchX, MidpointRounding.AwayFromZero);
+        // Whole numbers, but as double: a shape can be much larger than the canvas. Only what is on the map is walked through.
+        private double X(double x) => Math.Round((x + _middle) * _stretchX, MidpointRounding.AwayFromZero);
 
-        private int Y(double y) => (int)Math.Round((y + _middle) * _stretchY, MidpointRounding.AwayFromZero);
+        private double Y(double y) => Math.Round((y + _middle) * _stretchY, MidpointRounding.AwayFromZero);
 
         // The rectangle around the shape, in pixels of the map: a gradient flows from its upper left to its lower right corner.
         private double _start, _way = 1;
@@ -210,8 +211,10 @@ public sealed partial class Canvas : UiBlock<Canvas>
             map[x, y] = ink is { } color ? color.At(Math.Clamp((x + y - _start) / _way, 0, 1), theme) : UiColor.None;
 
         /// <summary>A point of a line: one pixel, or a round dot from a thick pen.</summary>
-        private void Dot(int x, int y, Ink ink)
+        private void Dot(double column, double row, Ink ink)
         {
+            if (column < -pen || row < -pen || column > map.Width + pen || row > map.Height + pen) return;
+            int x = (int)column, y = (int)row;
             if (pen < 2)
             {
                 Put(x, y, ink);
@@ -232,8 +235,8 @@ public sealed partial class Canvas : UiBlock<Canvas>
         {
             if (wide < 1 || high < 1) return;
             Within(x, y, x + wide - 1.0, y + high - 1.0);
-            int left = (int)Math.Floor(x * across), right = Math.Max(left, (int)Math.Ceiling((x + (double)wide) * across - 1e-6) - 1);
-            int top = (int)Math.Floor(y * down), bottom = Math.Max(top, (int)Math.Ceiling((y + (double)high) * down - 1e-6) - 1);
+            int left = (int)Math.Floor(x * across), right = Math.Max(left, (int)(Math.Ceiling((x + (double)wide) * across - 1e-6) - 1));
+            int top = (int)Math.Floor(y * down), bottom = Math.Max(top, (int)(Math.Ceiling((y + (double)high) * down - 1e-6) - 1));
             for (int py = Math.Max(0, top); py <= Math.Min(bottom, map.Height - 1); py++)
             {
                 for (int px = Math.Max(0, left); px <= Math.Min(right, map.Width - 1); px++) Put(px, py, ink);
@@ -242,28 +245,36 @@ public sealed partial class Canvas : UiBlock<Canvas>
 
         public void Line(double x1, double y1, double x2, double y2, Ink ink)
         {
-            int x = X(x1), y = Y(y1), endX = X(x2), endY = Y(y2);
-            int wide = Math.Abs(endX - x), high = Math.Abs(endY - y), steps = Math.Max(wide, high);
-            if (steps > 100_000) return; // far outside of every canvas
-            for (int i = 0; i <= steps; i++)
+            double x = X(x1), y = Y(y1), wide = X(x2) - x, high = Y(y2) - y, steps = Math.Max(Math.Abs(wide), Math.Abs(high));
+            double first = 0, last = steps;
+            Clip(x, wide, map.Width);
+            Clip(y, high, map.Height);
+            for (double i = first; i <= last; i++)
             {
-                double way = steps == 0 ? 0 : (double)i / steps;
-                Dot((int)Math.Round(x + (endX - x) * way, MidpointRounding.AwayFromZero), (int)Math.Round(y + (endY - y) * way, MidpointRounding.AwayFromZero), ink);
+                double way = steps == 0 ? 0 : i / steps;
+                Dot(Math.Round(x + wide * way, MidpointRounding.AwayFromZero), Math.Round(y + high * way, MidpointRounding.AwayFromZero), ink);
+            }
+
+            // Leaves out the steps that are before the map or behind it.
+            void Clip(double start, double way, int size)
+            {
+                if (way == 0) return;
+                double one = (-pen - start) / way * steps, other = (size + pen - start) / way * steps;
+                first = Math.Max(first, Math.Floor(Math.Min(one, other)));
+                last = Math.Min(last, Math.Ceiling(Math.Max(one, other)));
             }
         }
 
         public void Ellipse(double x, double y, double radius, Ink ink, bool filled)
         {
-            int cx = X(x), cy = Y(y);
-            double rx = radius * _stretchX, ry = radius * _stretchY;
-            if (rx > 10_000 || ry > 10_000) return;
+            double cx = X(x), cy = Y(y), rx = radius * _stretchX, ry = radius * _stretchY;
             Within(x - radius * 0.7, y - radius * 0.7, x + radius * 0.7, y + radius * 0.7); // the corners of a circle are not there
             if (filled)
             {
-                for (int dy = (int)-Math.Round(ry); dy <= Math.Round(ry); dy++)
+                for (double dy = Math.Max(-Math.Round(ry), -cy); dy <= Math.Min(Math.Round(ry), map.Height - 1 - cy); dy++)
                 {
-                    int half = (int)Math.Round(rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / Math.Max(0.25, (ry + 0.3) * (ry + 0.3)))));
-                    for (int dx = -half; dx <= half; dx++) Put(cx + dx, cy + dy, ink);
+                    double half = Math.Round(rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / Math.Max(0.25, (ry + 0.3) * (ry + 0.3)))));
+                    for (double dx = Math.Max(-half, -cx); dx <= Math.Min(half, map.Width - 1 - cx); dx++) Put((int)(cx + dx), (int)(cy + dy), ink);
                 }
 
                 return;
@@ -271,18 +282,26 @@ public sealed partial class Canvas : UiBlock<Canvas>
 
             // Column by column where the edge is flat, row by row where it is steep: a thin line without holes.
             double flat = rx <= 0 && ry <= 0 ? 0 : rx * rx / Math.Sqrt(rx * rx + ry * ry), steep = rx <= 0 && ry <= 0 ? 0 : ry * ry / Math.Sqrt(rx * rx + ry * ry);
-            for (int dx = 0; dx <= Math.Ceiling(flat); dx++) Four(cx, cy, dx, rx <= 0 ? ry : ry * Math.Sqrt(Math.Max(0, 1 - dx * dx / (rx * rx))), ink);
-            for (int dy = 0; dy <= Math.Ceiling(steep) - 1; dy++) Four(cx, cy, ry <= 0 ? rx : rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / (ry * ry))), dy, ink);
+            (double near, double far) = Distances(cx, map.Width);
+            for (double dx = near; dx <= Math.Min(far, Math.Ceiling(flat)); dx++) Four(cx, cy, dx, rx <= 0 ? ry : ry * Math.Sqrt(Math.Max(0, 1 - dx * dx / (rx * rx))), ink);
+            (near, far) = Distances(cy, map.Height);
+            for (double dy = near; dy <= Math.Min(far, Math.Ceiling(steep) - 1); dy++) Four(cx, cy, ry <= 0 ? rx : rx * Math.Sqrt(Math.Max(0, 1 - dy * dy / (ry * ry))), dy, ink);
         }
 
-        private void Four(int cx, int cy, double dx, double dy, Ink ink)
+        /// <summary>How far the nearest and the farthest pixel of the map are from the middle of a circle.</summary>
+        private (double Near, double Far) Distances(double middle, int size) =>
+            (Math.Max(0, Math.Max(-pen - middle, middle - size - pen)), Math.Max(middle + pen, size + pen - middle));
+
+        private void Four(double cx, double cy, double dx, double dy, Ink ink)
         {
-            int x = (int)Math.Round(dx, MidpointRounding.AwayFromZero), y = (int)Math.Round(dy, MidpointRounding.AwayFromZero);
+            double x = Math.Round(dx, MidpointRounding.AwayFromZero), y = Math.Round(dy, MidpointRounding.AwayFromZero);
             Dot(cx + x, cy + y, ink);
             Dot(cx - x, cy + y, ink);
             Dot(cx + x, cy - y, ink);
             Dot(cx - x, cy - y, ink);
         }
+
+        private const double Endless = 100_000;
 
         public void Curve(Func<double, double> curve, Ink ink)
         {
@@ -291,17 +310,19 @@ public sealed partial class Canvas : UiBlock<Canvas>
             for (int px = 0; px < map.Width; px++)
             {
                 double y = (curve(px / _stretchX - _middle) + _middle) * _stretchY;
-                if (!double.IsFinite(y) || Math.Abs(y) > 100_000)
+                if (!double.IsFinite(y))
                 {
                     before = double.NaN;
                     continue;
                 }
 
-                int row = (int)Math.Round(y), last = double.IsNaN(before) ? row : (int)Math.Round(before);
+                // From far below to far above is no line: the curve has no value between them, as 1 / x at 0.
+                if (Math.Abs(y) > Endless && Math.Abs(before) > Endless) before = double.NaN;
+                double row = Math.Round(y), last = double.IsNaN(before) ? row : Math.Round(before);
                 Dot(px, row, ink);
                 // A steep curve has a gap between two columns. Half of it belongs to each of them.
-                int step = Math.Sign(row - last);
-                for (int py = last + step; step != 0 && py != row; py += step) Dot(Math.Abs(py - last) <= Math.Abs(row - py) ? px - 1 : px, py, ink);
+                double end = Math.Min(Math.Max(row, last) - 1, map.Height + pen);
+                for (double py = Math.Max(Math.Min(row, last) + 1, -pen); py <= end; py++) Dot(Math.Abs(py - last) <= Math.Abs(row - py) ? px - 1 : px, py, ink);
                 before = y;
             }
         }

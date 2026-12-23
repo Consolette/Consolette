@@ -131,9 +131,10 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
         UiStyle open = _selectedStyle ?? (_style.Shape == TabShape.Filled ? RowKit.Filled(color).Bold() : UiStyle.Plain.Color(color).Bold());
 
         // Every tab as text; then as many neighbours of the open tab as fit.
-        string[] names = [.. _tabs.Select((tab, i) => i == _selected ? _style.Before + tab.Name + _style.After : _style.OtherBefore + tab.Name + _style.OtherAfter)];
+        string[] names = [.. _tabs.Select((tab, i) => i == _selected ? _style.Before + RowKit.OneRow(tab.Name) + _style.After : _style.OtherBefore + RowKit.OneRow(tab.Name) + _style.OtherAfter)];
         int gap = CharacterWidth.Width(_style.Separator);
-        int Size(int i) => CharacterWidth.Width(names[i]) + 2;
+        int sides = folder ? 2 : 0; // the open tab of a folder has a line on each side
+        int Size(int i) => CharacterWidth.Width(names[i]) + 2 + (i == _selected ? sides : 0);
         int first = _selected, last = _selected, used = Size(_selected);
         int free = width - (_tabs.Count > 1 ? 4 : 0);
         while (true)
@@ -144,13 +145,15 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
             else break;
         }
 
+        // A name that is too long alone for the width leaves room for the signs beside it.
+        int longest = Math.Max(1, width - 2 - sides - (first > 0 ? 2 : 0) - (last < _tabs.Count - 1 ? 2 : 0));
         var bar = new Row();
         if (first > 0) bar.Put("‹ ", theme.MutedStyle);
         int start = 0, end = 0;
         for (int i = first; i <= last; i++)
         {
             if (i > first) bar.Put(_style.Separator, line);
-            string name = " " + RowKit.Shorten(names[i], Math.Max(1, width - 2)) + " ";
+            string name = " " + RowKit.Shorten(names[i], longest) + " ";
             if (i == _selected) start = bar.Columns();
             if (i == _selected && _style.Gradient && _selectedStyle is null) bar.Put(RowKit.Paint(name, theme.Gradient, open));
             else bar.Put(name, i == _selected ? open : normal);

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace Consolette;
@@ -22,6 +23,14 @@ internal sealed class PropertyFacts
         MayBeEmpty = Type != property.PropertyType || !Type.IsValueType;
         Read(property.GetCustomAttributes(inherit: true));
         if (parameter is not null) Read(parameter.GetCustomAttributes(inherit: true));
+    }
+
+    /// <summary>The name of a property for people, the same one in a form, a table and a list: <c>[Display(Name = "…")]</c>, else its name as words.</summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Without the constructor, for example after trimming, only the attributes of the property count.")]
+    public static string LabelOf(PropertyInfo property)
+    {
+        ParameterInfo? parameter = property.DeclaringType?.GetConstructors().SelectMany(one => one.GetParameters()).FirstOrDefault(one => one.Name == property.Name);
+        return new PropertyFacts(property, parameter, null).Label;
     }
 
     public PropertyInfo Property { get; }

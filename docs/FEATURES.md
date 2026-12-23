@@ -38,11 +38,11 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
 | One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").Shorten().Print()` | yes |
 | Text in the middle or on the right | `UI.Line("Welcome").Center().Print()` | yes, every row by itself |
-| 33 color themes | `UI.Theme = UiThemes.Nord` | yes |
+| 34 color themes | `UI.Theme = UiThemes.Nord` | yes |
 | Your own theme from one color | `UI.Theme = UiTheme.From(UiColor.Teal)` | yes, `UiTheme.From("#e4572e", "#10203a")` also takes your background |
 | A theme in a file | `UiThemes.Nord.Save("nord.json"); UI.Theme = UiTheme.Load("nord.json")` | yes, a file with one color is enough |
 | A theme with other colors | `UI.Theme = UiThemes.Nord with { Accent = UiColor.Orange }` | yes |
-| A theme for one part | `using (ThemeManager.Use(UiThemes.Paper)) UI.Heading("Report")` | yes |
+| A theme for one part | `using (ThemeManager.Use(UiThemes.Paper)) UI.Heading("Report")` | yes, only for the code in it; other threads and requests keep theirs |
 | Your own tag names | `UI.Tags.Add("price", Tone.Success)` | yes, a color, a style or several tags |
 
 ## Messages and small parts
@@ -55,7 +55,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Labels | `new Badge("build", "passed", Tone.Success).Add("beta").Print()` | yes |
 | Tags and filters | `new Chips("Travel", "Food", "Music").Selected("Food").Print()` | yes, they wrap to the next row |
 | Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | yes, a value can be any component |
-| All values of one object | `KeyValueList.From(servers[0]).Print()` | yes |
+| All values of one object | `KeyValueList.From(servers[0]).Print()` | yes, with the names that a form shows, also from `[Display]` |
 | One important number | `new StatCard("Users", 1234).Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
 | Quote | `new Quote("Simple is hard.", "Ann").Print()` | yes |
 | What happened when | `new Timeline().Add("08:00", "Start").Add("09:30", "Deploy", Tone.Success).Print()` | yes |
@@ -72,12 +72,12 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 
 | What | How | State |
 |---|---|---|
-| A list as a table | `UI.Table(servers)` | yes, also texts, numbers, tuples and dictionaries |
+| A list as a table | `UI.Table(servers)` | yes, also texts, numbers, tuples, dictionaries, lists and `dynamic` |
 | Rows by hand | `new Table("Name", "CPU").Row("api-1", 41.5).Row("db-1", null).Print()` | yes, more values than headers get columns without a name |
 | Own columns | `Table.From(servers).Column("Server", s => s.Name).Column("CPU", s => s.Cpu, c => c.Format("0.0")).Print()` | yes, also `Bytes`, `Duration`, `Short` and `Money` |
 | 38 looks | `Table.From(servers).Style(TableStyles.Rounded).Print()` | yes, also your own with `TableStyles.Rounded with { Zebra = true }` |
 | Colors for a cell or a row | `Table.From(servers).RowTone(s => s.Cpu > 90, Tone.Error).Print()` | yes |
-| Sort and filter | `Table.From(servers).Where(s => s.Cpu > 10).SortByDescending(s => s.Cpu).Print()` | yes |
+| Sort and filter | `Table.From(servers).Where(s => s.Cpu > 10).SortByDescending(s => s.Cpu).Print()` | yes, with several `Where` a row must fit all of them |
 | Groups | `Table.From(servers).GroupBy(s => s.Zone).Print()` | yes |
 | Sums | `Table.From(servers).Totals().Print()` | yes, not for names that end with `Id`; take others out with `c => c.NoTotal()` |
 | Row numbers, only the first rows | `Table.From(servers).Numbered().MaxRows(1).Print()` | yes |
@@ -89,7 +89,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Title and note | `new Table("Name", "CPU").Row("api-1", 41.5).Title("Servers").Caption("today").Print()` | yes, `TitleAt` puts the title in the middle or on the right |
 | Narrow windows | `Console.WriteLine(Table.From(servers).ToText(20))` | yes, long texts wrap, then every row becomes a small list |
 | Rows of a database | `Table.From(new System.Data.DataTable()).Print()` | yes, also from a reader: `Table.From(command.ExecuteReader())` |
-| CSV and JSON | `Table.FromCsv("name;cpu\napi-1;41.5").Print()` | yes, `Table.FromJson` too |
+| CSV and JSON | `Table.FromCsv("name;cpu\napi-1;41.5").Print()` | yes, a file with `Table.FromCsv(File.ReadAllText("sales.csv"))`; `Table.FromJson` too |
 | Change it while it is shown | `UI.Live(new Table("Job", "State").Row("Build", "wait"), () => { })` | yes, with `Set`, `Row`, `Remove` and `Clear` |
 | Markdown | `Table.From(servers).Style(TableStyles.Markdown).Print()` | yes |
 
@@ -97,10 +97,10 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 
 | What | How | State |
 |---|---|---|
-| Bars | `BarChart.From(servers, s => s.Name, s => s.Cpu).Unit("%").Print()` | yes, also `BarChart.From(dictionary)` |
+| Bars | `BarChart.From(servers, s => s.Name, s => s.Cpu).Unit("%").Print()` | yes, also `BarChart.From(dictionary)`; every chart takes `decimal` too |
 | Several values for each bar | `new BarChart().Series("2025", "2026").Add("Leeds", 3, 5).Stacked().Print()` | yes, without `Stacked` they stand below each other |
 | Negative values, sorted, only the largest | `new BarChart().Add("May", -4).Add("June", 9).Sorted().Top(5).Print()` | yes |
-| Upright bars | `ColumnChart.From(servers, s => s.Name, s => s.Cpu).Print()` | yes |
+| Upright bars | `ColumnChart.From(servers, s => s.Name, s => s.Cpu).Print()` | yes, with more values than columns neighbors share one |
 | Parts of a whole | `new ShareChart().Add("Used", 72).Add("Free", 28).Print()` | yes, with `Set`, `Sorted` and `Unit` |
 | Lines with axes | `new LineChart().Add("CPU", 12, 35, 71, 60).Limit(80, "limit").Print()` | yes, also over time and as an area |
 | Points | `new ScatterChart().Add("Tests", (1, 2), (3, 5), (6, 4)).Trend().Print()` | yes |
@@ -246,9 +246,9 @@ public static class MyUi
 | Errors, categories, fixed values | `UI.Log.From("Orders").With("id", 7).Error("Not paid", error)` | yes |
 | Lowest level, other looks | `UI.Log.Copy().Level(LogKind.Warning).Style(LogStyles.Pills).Warn("Slow")` | yes |
 | Lines for programs | `UI.Log.Copy().Style(LogStyles.Json).Info("Paid", ("id", 7))` | yes, JSON, or `name=value` with `LogStyles.Fields` |
-| Inside another component | `new LogView(5).Add(LogKind.Info, "Started").InPane("Log").Print()` | yes |
+| Inside another component | `new LogView(5).Add(LogKind.Info, "Started").InPane("Log").Print()` | yes, without a number as high as its area; `.Scroll()` goes up to the last 10,000 lines |
 | Logging of .NET (`ILogger`) | – | yes, with the project `src/Consolette.Logging`: `builder.Logging.AddConsolette()` |
-| Into a file | `UI.Log.Copy().AlsoTo("app.log").Info("Saved")` | yes, text or JSON lines; files are not split by day or size |
+| Into a file | `UI.Log.Copy().AlsoTo("app.log").Info("Saved")` | yes, text or JSON lines, also several logs and programs into the same file; files are not split by day or size |
 
 ## Questions
 

@@ -32,8 +32,8 @@ public sealed partial class StatCard
         Row value = RowKit.Of(_value, theme.TextStyle.Bold());
         if (_change is { } change)
         {
-            Tone tone = change == 0 ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
-            value.Put(", ", theme.MutedStyle).Put(change == 0 ? "no change" : $"{(change > 0 ? "up" : "down")} {RowKit.Number(Math.Abs(change))}%", tone.Style(theme));
+            string text = change == 0 ? "no change" : double.IsFinite(change) ? $"{(change > 0 ? "up" : "down")} {RowKit.Number(Math.Abs(change))}%" : "change unknown";
+            value.Put(", ", theme.MutedStyle).Put(text, ChangeTone(change).Style(theme));
         }
 
         if (_note.Length > 0) value.Put(", ", theme.MutedStyle).Put(RowKit.Clean(_note), theme.MutedStyle);
@@ -120,7 +120,7 @@ public sealed partial class TabBar
         for (int i = 0; i < _tabs.Count; i++)
         {
             if (i > 0) bar.Put(", ", theme.MutedStyle);
-            bar.Put(_tabs[i].Name, i == _selected ? theme.AccentStyle : theme.MutedStyle).Put(i == _selected ? " (open)" : string.Empty, theme.AccentStyle);
+            bar.Put(RowKit.OneRow(_tabs[i].Name), i == _selected ? theme.AccentStyle : theme.MutedStyle).Put(i == _selected ? " (open)" : string.Empty, theme.AccentStyle);
         }
 
         List<Row> rows = TextLayout.Wrap(bar, width);
