@@ -26,6 +26,47 @@ internal static class Pipe
         while (reader.ReadLine() is { } line) yield return line;
     }
 
+    /// <summary>What has come since the last time: the bytes as they are, and the lines that are whole now. A fast program sends many lines at once.</summary>
+    public static IEnumerable<(ReadOnlyMemory<byte> Bytes, IReadOnlyList<string> Lines)> Parts()
+    {
+        using Stream stream = Open();
+        foreach (var part in Parts(stream)) yield return part;
+    }
+
+    internal static IEnumerable<(ReadOnlyMemory<byte> Bytes, IReadOnlyList<string> Lines)> Parts(Stream stream)
+    {
+        var encoding = new UTF8Encoding(false);
+        Decoder decoder = encoding.GetDecoder(); // the bytes of one letter can come in two parts
+        var bytes = new byte[32 * 1024];
+        var letters = new char[encoding.GetMaxCharCount(bytes.Length)];
+        var rest = new StringBuilder();
+        var lines = new List<string>();
+        bool afterReturn = false; // a "\n" that comes now belongs to the "\r" before
+        while (stream.Read(bytes) is > 0 and int length)
+        {
+            lines.Clear();
+            Cut(letters.AsSpan(0, decoder.GetChars(bytes, 0, length, letters, 0)), rest, lines, ref afterReturn);
+            yield return (bytes.AsMemory(0, length), lines);
+        }
+
+        if (rest.Length > 0) yield return (default, [rest.ToString()]);
+    }
+
+    private static void Cut(ReadOnlySpan<char> text, StringBuilder rest, List<string> lines, ref bool afterReturn)
+    {
+        if (text.IsEmpty) return;
+        if (afterReturn && text[0] == '\n') text = text[1..];
+        afterReturn = text is [.., '\r'];
+        while (text.IndexOfAny('\r', '\n') is >= 0 and int end)
+        {
+            lines.Add(rest.Append(text[..end]).ToString());
+            rest.Clear();
+            text = text[(text[end..] is ['\r', '\n', ..] ? end + 2 : end + 1)..];
+        }
+
+        rest.Append(text);
+    }
+
     /// <summary>
     /// Puts the keyboard in the place of the pipe, and keeps the pipe under another number. A question with <c>--plain</c> and a
     /// pager that follows read keys from the normal input, and the data still comes. It has to run before the first use of the console.

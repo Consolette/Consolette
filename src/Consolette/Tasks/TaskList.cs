@@ -163,7 +163,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         foreach (TaskStep step in _steps) step.Reset();
         var part = new Part(this);
         stage?.Begin(part, output);
-        TaskLines? lines = stage is null ? new TaskLines(output) : null;
+        TaskLines? lines = stage is null ? new TaskLines(output, TitleLine) : null;
         try
         {
             bool good = await RunSteps(lines, cancellationToken).ConfigureAwait(false);
@@ -177,8 +177,12 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         }
         finally
         {
-            (_room, _live) = (int.MaxValue, false);
-            stage?.End(part, RowsFor);
+            if (stage is null) _live = false;
+            stage?.End(part, width =>
+            {
+                (_room, _live) = (int.MaxValue, false); // here, because the last picture that moves has its own
+                return RowsFor(width);
+            });
         }
     }
 

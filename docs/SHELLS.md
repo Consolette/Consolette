@@ -198,7 +198,8 @@ ls *.png | cui together "Shrinking" -- convert {} -resize 50% small/{}
 `--lines` shows the last lines of the command below the spinner. `cui together` runs the command for many
 items at the same time. Items that fail stay red, and the others go on.
 
-`cui spin` ends with the exit code of the command. When the output is not a terminal, for example in
+`cui spin` and `ui_run` end with the exit code of the command, also in a script with `set -e` or `pipefail`
+and when a function ends with `exit`. When the output is not a terminal, for example in
 a build on a server, there is no animation, only one line for the start and one for the end.
 
 Both pass the output on to the next command of a pipe. When that one stops reading, as `head` does, they
@@ -221,6 +222,9 @@ cui chips Travel Food Music --chosen Food
 cui log "Server started" port=5000 --category web
 make 2>&1 | cui log --category build --style Short
 ```
+
+The words are shown as they are, so a path such as `C:\new` stays a path. For a new line write a real one:
+`$'one\ntwo'` in zsh and bash, `one\ntwo` without quotes in fish, `` "one`ntwo" `` in PowerShell.
 
 `cui guide` puts the lines of a script on one line, from the start to the end:
 

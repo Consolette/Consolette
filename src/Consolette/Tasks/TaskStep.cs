@@ -277,11 +277,19 @@ public sealed class TaskStep
 }
 
 /// <summary>A list of steps for a pipe, a file or a build server: one line at the start and one at the end of every step.</summary>
-internal sealed class TaskLines(UiOutput output)
+internal sealed class TaskLines
 {
-    public void Begin(TaskStep step) => output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + step.Path), wide: true);
+    private readonly UiOutput _output;
 
-    public void Missed(TaskStep step) => output.Print(UI.Line().Muted($"{WorkState.Stopped.Sign()} {step.Path}: did not run"), wide: true);
+    public TaskLines(UiOutput output, StyledLine? title)
+    {
+        _output = output;
+        if (title is not null) output.Print(title, wide: true);
+    }
+
+    public void Begin(TaskStep step) => _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + step.Path), wide: true);
+
+    public void Missed(TaskStep step) => _output.Print(UI.Line().Muted($"{WorkState.Stopped.Sign()} {step.Path}: did not run"), wide: true);
 
     public void End(TaskStep step)
     {
@@ -291,7 +299,7 @@ internal sealed class TaskLines(UiOutput output)
             : now.State is WorkState.Failed or WorkState.Warning or WorkState.Stopped ? now.Text : string.Empty;
         if (text.Length > 0) line.Styled(": " + text, now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Muted);
         if (now.State != WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed ?? default));
-        output.Print(line, wide: true);
-        if (now.State == WorkState.Failed && !now.Log.IsEmpty) output.Print(now.Log.Whole(indent: 2), wide: true);
+        _output.Print(line, wide: true);
+        if (now.State == WorkState.Failed && !now.Log.IsEmpty) _output.Print(now.Log.Whole(indent: 2), wide: true);
     }
 }

@@ -2,7 +2,7 @@
 
 A .NET library for console programs that are nice to look at: tables, charts, progress, prompts and whole screens. You give it your data. It chooses the widths, follows the size of the window and prints plain text when the output goes into a file or a pipe.
 
-![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
+![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](docs/images/demo.svg)
 
 ```csharp
 using Consolette;
@@ -26,6 +26,10 @@ db-1      Bolton  78.4
 ```
 
 There is no width to choose and no buffer to create. Numbers go to the right, long text breaks between words.
+
+The same components make whole screens:
+
+![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
 
 ## Add it to your project
 

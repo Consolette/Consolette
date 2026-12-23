@@ -22,6 +22,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
 
     private readonly Lock _gate = new();
     private readonly List<ProgressTask> _new = [];
+    private bool _begun; // the title stands before the first line
 
     public void See(ProgressTask task, ProgressColumns columns)
     {
@@ -41,7 +42,15 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
                 ITimer? timer = null;
                 timer = progress.Clock.CreateTimer(_ =>
                 {
-                    lock (_gate) SayNew(columns);
+                    try
+                    {
+                        lock (_gate) SayNew(columns);
+                    }
+                    catch (Exception)
+                    {
+                        // Nobody can catch an error of this thread, and it would end the program. The next line has the same one.
+                    }
+
                     timer?.Dispose();
                 }, null, TimeSpan.FromMilliseconds(100), Timeout.InfiniteTimeSpan);
                 return;
@@ -116,5 +125,10 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         if (now.State == WorkState.Failed && !task.Lines.IsEmpty) output.Print(task.Lines.Whole(indent: 2), wide: true);
     }
 
-    private void Write(StyledLine line) => output.Print(line, wide: true);
+    private void Write(StyledLine line)
+    {
+        if (!_begun && progress.TitleLine is { } title) output.Print(title, wide: true);
+        _begun = true;
+        output.Print(line, wide: true);
+    }
 }

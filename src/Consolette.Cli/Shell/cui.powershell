@@ -113,7 +113,7 @@ function Select-UI {
 
 <#
 .SYNOPSIS
-Runs a script block behind a spinner and returns its output: $data = Invoke-UI "Loading" { Get-Data }
+Runs a script block behind a spinner and returns its output. A program in it that failed makes the line red, and its code stays in $LASTEXITCODE: $data = Invoke-UI "Loading" { Get-Data }
 #>
 function Invoke-UI([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][scriptblock]$Work) {
   $start = [System.Diagnostics.ProcessStartInfo]::new((Get-Command cui -CommandType Application | Select-Object -First 1).Source)
@@ -122,9 +122,10 @@ function Invoke-UI([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][s
   $start.RedirectStandardInput = $true
   $spinner = [System.Diagnostics.Process]::Start($start)
   $code = 1
+  $global:LASTEXITCODE = 0
   try {
     & $Work
-    $code = 0
+    $code = $LASTEXITCODE # a program in the block that failed is no exception
   } finally {
     $spinner.StandardInput.WriteLine($code)
     $spinner.StandardInput.Close()
@@ -149,9 +150,12 @@ if (Get-Module PSReadLine) {
   Set-PSReadLineKeyHandler -Key Ctrl+r -BriefDescription 'cui: old commands' -ScriptBlock {
     $line = $null; $cursor = $null
     [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-    $old = @(Get-Content (Get-PSReadLineOption).HistorySavePath -Encoding UTF8)
+    # A command with several lines has a ` at the end of each but the last. Between two commands stands a zero.
+    $lines = @(Get-Content (Get-PSReadLineOption).HistorySavePath -Encoding UTF8) -join "`n"
+    $old = @($lines.Replace("```n", "`0").Split("`n"))
     [array]::Reverse($old)
-    $found = Invoke-Cui @('search', '--title', 'Old commands', '--unique', '--query', "$line") ($old -join "`n")
+    $old = $old | ForEach-Object { $_.Replace("`0", "`n") }
+    $found = (Invoke-Cui @('search', '--title', 'Old commands', '--unique', '--query', "$line") ($old -join "`0")) -join "`n"
     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
     if ($found) { [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, "$found") }
   }

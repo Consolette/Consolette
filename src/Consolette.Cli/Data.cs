@@ -15,6 +15,9 @@ internal sealed class Data
     /// <summary>What the text was, one of the <see cref="Formats"/>.</summary>
     public string Format { get; private set; } = "";
 
+    /// <summary>False when the first line had no names, so the columns have numbers.</summary>
+    public bool HasNames { get; private init; } = true;
+
     public static string[] Formats { get; } = ["auto", "json", "csv", "tsv", "columns", "lines"];
 
     /// <summary>Reads a text in one of the <see cref="Formats"/>. "auto" looks at the text.</summary>
@@ -90,10 +93,13 @@ internal sealed class Data
 
     public static Data Of(string[] headers, IEnumerable<string?[]> rows) => new() { Headers = [.. headers], Rows = [.. rows] };
 
-    private Data With(List<string> headers, IEnumerable<string?[]> rows) => new() { Headers = headers, Rows = [.. rows], Format = Format };
+    private Data With(List<string> headers, IEnumerable<string?[]> rows) => new() { Headers = headers, Rows = [.. rows], Format = Format, HasNames = HasNames };
 
     /// <summary>The first line is data too; the columns get numbers as names.</summary>
-    public Data WithoutHeader() => With([.. Headers.Select((_, i) => $"{i + 1}")], [[.. Headers], .. Rows]);
+    public Data WithoutHeader() => new() { Headers = [.. Headers.Select((_, i) => $"{i + 1}")], Rows = [[.. Headers], .. Rows], Format = Format, HasNames = false };
+
+    /// <summary>The same rows. When the first line has data and no names, it is a row too.</summary>
+    public Data WithFirstLine() => StartsWithData() ? WithoutHeader() : this;
 
     /// <summary>
     /// True when the first line has no names but data: a number is no name. Only a year is one, as long as the numbers below

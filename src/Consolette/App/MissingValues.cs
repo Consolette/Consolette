@@ -19,19 +19,21 @@ internal static class MissingValues
     {
         StyledLine text = parameter.Question!;
         if (parameter.Kind == ParameterKind.Flag) return new Confirm(text).Default(parameter.Fallback is true).Ask();
-        if (parameter is { OnlyChoices: true, Choices: { } choices }) return parameter.Read(FromList(parameter, text, [.. choices()]));
+        if (parameter is { OnlyChoices: true, IsSecret: false, Choices: { } choices }) return parameter.Read(FromList(parameter, text, [.. choices()]));
         if (parameter.IsSecret)
         {
             PasswordBox secret = new PasswordBox(text).Validate(typed => Problem(parameter, typed));
-            return parameter.Read([secret.Ask()]);
+            return Value(parameter, secret.Ask());
         }
 
         TextBox box = new TextBox(text).Validate(typed => Problem(parameter, typed));
         if (parameter.HasFallback && parameter.FallbackText.Length > 0) box.Default(parameter.FallbackText);
-        if (parameter.Choices is { } known) box.Suggest(known());
-        string answer = box.Ask();
-        return answer.Trim().Length == 0 && parameter.HasFallback ? parameter.Fallback : parameter.Read(Words(parameter, answer));
+        if (parameter.Choices is not null) box.Suggest(parameter.Offered());
+        return Value(parameter, box.Ask());
     }
+
+    private static object? Value(Parameter parameter, string answer) =>
+        answer.Trim().Length == 0 && parameter.HasFallback ? parameter.Fallback : parameter.Read(Words(parameter, answer));
 
     private static string[] FromList(Parameter parameter, StyledLine text, string[] choices)
     {

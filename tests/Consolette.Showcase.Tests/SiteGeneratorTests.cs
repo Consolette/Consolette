@@ -61,6 +61,8 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("<(?:a|link|script|img)\\b[^>]*?\\b(?:href|src)=\"([^\"]*)\"")] private static partial Regex LinkText();
     [GeneratedRegex("\\bid=\"([^\"]+)\"")] private static partial Regex IdText();
     [GeneratedRegex("<div class=\"example[ \"]")] private static partial Regex ExampleStart();
+    [GeneratedRegex("getElementById\\('([\\w-]+)'\\)")] private static partial Regex PartText();
+    [GeneratedRegex("<(?:h[2-6]|div class=\"example[^\"]*\") id=\"([^\"]+)\"")] private static partial Regex HeadingText();
     [GeneratedRegex("<title>(.*?)</title>")] private static partial Regex TitleText();
     [GeneratedRegex("<meta name=\"description\" content=\"([^\"]*)\">")] private static partial Regex DescriptionText();
     [GeneratedRegex("\\.(S\\w+)\\{")] private static partial Regex ClassRule();
@@ -112,6 +114,20 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         {
             var twice = IdText().Matches(File.ReadAllText(file)).GroupBy(m => m.Groups[1].Value).Where(g => g.Count() > 1).Select(g => g.Key);
             Assert.True(!twice.Any(), $"{Path.GetFileName(file)}: {string.Join(", ", twice)}");
+        }
+    }
+
+    [Fact]
+    public void The_script_finds_no_example_instead_of_its_own_part()
+    {
+        // An example with the name "Pages" once had the address that the search looked for.
+        string script = File.ReadAllText(Path.Combine(site.Online, "site.js"));
+        List<string> wanted = [.. PartText().Matches(script).Select(m => m.Groups[1].Value).Distinct()];
+        Assert.Contains("search", wanted);
+        foreach (string file in Directory.GetFiles(site.Online, "*.html"))
+        {
+            var taken = HeadingText().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value).Intersect(wanted);
+            Assert.True(!taken.Any(), $"{Path.GetFileName(file)}: {string.Join(", ", taken)}");
         }
     }
 

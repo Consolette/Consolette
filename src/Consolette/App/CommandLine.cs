@@ -65,6 +65,9 @@ internal sealed class CommandLine(CommandDefinition root)
         throw new UsageError($"\"{Command.FullName}\" has no command \"{word}\".{Nearest.Hint(word, Command.Commands.Where(c => !c.IsHidden).Select(c => c.Name), Command.FullName + " ")}");
     }
 
+    /// <summary>True when a secret can stand in this line, at its right place or by mistake at another one.</summary>
+    public bool CanHaveSecret => Scope.Concat(Command.Arguments).Any(p => p.IsSecret);
+
     /// <summary>The options that work at this place: the own ones first, then those of the commands above.</summary>
     public IEnumerable<Parameter> Scope => Command.Chain.Reverse().SelectMany(c => c.Options);
 
@@ -131,7 +134,7 @@ internal sealed class CommandLine(CommandDefinition root)
         else if (option.MayBeAlone) Give(option, null);
         // The next word is the value, also "-5" or "-name". But "--title --style x" is a forgotten value.
         else if (i + 1 >= args.Count || (args[i + 1].StartsWith("--", StringComparison.Ordinal) && (args[i + 1].Length == 2 || Find(args[i + 1][2..].Split('=')[0]) is not null)))
-            throw new UsageError($"{option.Label} needs a value: {option.Label} <{option.ValueName}>");
+            throw NoValue(option);
         else Give(option, args[++i]);
         return i;
     }
@@ -142,10 +145,20 @@ internal sealed class CommandLine(CommandDefinition root)
         words.Add(word);
     }
 
+    private static UsageError NoValue(Parameter option) => new($"{option.Label} needs a value: {option.Label} <{option.ValueName}>");
+
     private UsageError Unknown(string shown, string typed)
     {
         IEnumerable<string> names = Scope.Where(p => !p.IsHidden).SelectMany(p => p.Names).Append("help");
-        return new UsageError($"\"{Command.FullName}\" has no option {shown}.{Nearest.Hint(typed, names, "--")}");
+        string hint = Nearest.Hint(typed, names, "--");
+        // "--tokenabc": what stands behind the name is a secret, so it is not shown.
+        if (Scope.FirstOrDefault(p => p.IsSecret && p.Names.Exists(name => typed.StartsWith(name, StringComparison.Ordinal))) is { } secret)
+        {
+            if (hint.Length == 0) return NoValue(secret);
+            shown = secret.Label + "…";
+        }
+
+        return new UsageError($"\"{Command.FullName}\" has no option {shown}.{hint}");
     }
 
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
@@ -160,14 +173,15 @@ internal sealed class CommandLine(CommandDefinition root)
             if (own.Length > 0) Given[argument] = [.. own];
         }
 
-        if (next < Words.Count) throw new UsageError($"\"{Words[next]}\" is one word too many.{(Words[next].Contains(' ') ? "" : " A text with spaces needs quotes.")}");
+        if (next < Words.Count) throw new UsageError($"{(CanHaveSecret ? "There is" : $"\"{Words[next]}\" is")} one word too many.{(Words[next].Contains(' ') ? "" : " A text with spaces needs quotes.")}");
 
         var values = new CommandValues();
         foreach (Parameter parameter in Command.Chain.SelectMany(c => c == Command ? c.Parameters : c.Options))
         {
             if (parameter.Kind == ParameterKind.Group) continue;
+            string? variable = null; // where the words come from, when they are not on the line
             if (!Given.TryGetValue(parameter, out List<string?>? words) && parameter.Environment is { } name && environment(name) is { Length: > 0 } text)
-                words = parameter.IsMany ? [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)] : [text];
+                (variable, words) = (name, parameter.IsMany ? [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)] : [text]);
             if (words is null)
             {
                 if (parameter.Question is not null) asked.Add(parameter);
@@ -177,10 +191,17 @@ internal sealed class CommandLine(CommandDefinition root)
             }
 
             if (words.Count < parameter.AtLeast) throw new UsageError($"{parameter.Label} needs at least {parameter.AtLeast}.");
-            values.Set(parameter, parameter.Kind != ParameterKind.Count ? parameter.Read(words)
-                : Given.ContainsKey(parameter) ? words.Count
-                : ValueText.TryCount(words[0]!, out int count) ? count
-                : throw new UsageError($"{parameter.Label} needs {ValueText.Expected(typeof(int))}, not \"{words[0]}\"."));
+            try
+            {
+                values.Set(parameter, parameter.Kind != ParameterKind.Count ? parameter.Read(words)
+                    : variable is null ? words.Count
+                    : ValueText.TryCount(words[0]!, out int count) ? count
+                    : throw new UsageError($"{parameter.Label} needs {ValueText.Expected(typeof(int))}{parameter.Not(words[0])}"));
+            }
+            catch (UsageError e) when (variable is not null)
+            {
+                throw new UsageError($"{e.Message} It comes from the variable {variable}.", e.More);
+            }
         }
 
         // Ask only when the rest is right, so nobody answers for nothing.
@@ -190,14 +211,15 @@ internal sealed class CommandLine(CommandDefinition root)
         if (names.Length > 0) throw new UsageError(names.Length == 1 ? $"{names[0]} is missing." : $"These are missing: {string.Join(", ", names)}");
         foreach (Parameter parameter in asked) values.Set(parameter, ask ? MissingValues.Ask(parameter) : parameter.Fallback);
         foreach (CommandRule rule in Command.Chain.SelectMany(c => c == Command ? c.Rules : c.Rules.Where(r => !r.UsesArguments)))
-            if (!rule.Ok(values)) throw new UsageError(rule.Message);
+            if (!Parameter.Holds(() => rule.Ok(values), CanHaveSecret)) throw new UsageError(rule.Message);
         return values;
     }
 
     /// <summary>Options like <c>--set color=red</c>.</summary>
     public static Parameter<IReadOnlyDictionary<string, string>> Pairs(string name, string help)
     {
-        var pairs = new Parameter<IReadOnlyDictionary<string, string>>(ParameterKind.Option, name, help, new Dictionary<string, string>(), typeof(string), all =>
+        Parameter<IReadOnlyDictionary<string, string>> pairs = null!;
+        pairs = new Parameter<IReadOnlyDictionary<string, string>>(ParameterKind.Option, name, help, new Dictionary<string, string>(), typeof(string), all =>
         {
             var result = new Dictionary<string, string>();
             foreach (object? one in all)
@@ -210,7 +232,7 @@ internal sealed class CommandLine(CommandDefinition root)
 
                 string word = (string)one!;
                 int at = word.IndexOf('=');
-                if (at <= 0) throw new UsageError($"--{name.Split('|')[0]} needs a name and a value: name=value, not \"{word}\".");
+                if (at <= 0) throw new UsageError($"--{name.Split('|')[0]} needs a name and a value: name=value{pairs.Not(word)}");
                 result[word[..at]] = word[(at + 1)..]; // the value may have more "="
             }
 
@@ -229,14 +251,23 @@ internal sealed class CommandLine(CommandDefinition root)
     /// <summary>Splits a line that somebody still types. The last word is the one at its end, also when it is empty, and begins at <paramref name="start"/>.</summary>
     public static string[] Split(string line, out int start) => Split(line, keepLast: true, out start);
 
-    private static string[] Split(string line, bool keepLast, out int start)
+    private static string[] Split(string line, bool keepLast, out int start) => Split(line, keepLast, string.Empty, out start, out _, out _);
+
+    /// <summary>Splits a line that somebody still types in another shell, which replaces only the end of a word.</summary>
+    /// <param name="line">The line up to the cursor.</param>
+    /// <param name="breaks">The signs that also end a word for that shell.</param>
+    /// <param name="quote">The quote that is still open, or zero.</param>
+    /// <param name="cut">So much of the last word stays as it is.</param>
+    public static string[] Split(string line, string breaks, out char quote, out int cut) => Split(line, keepLast: true, breaks, out _, out quote, out cut);
+
+    private static string[] Split(string line, bool keepLast, string breaks, out int start, out char quote, out int cut)
     {
         ArgumentNullException.ThrowIfNull(line);
-        start = 0;
+        (start, quote, cut) = (0, '\0', 0);
+        int opened = 0;
         var words = new List<string>();
         var word = new StringBuilder();
         bool any = false;
-        char quote = '\0';
         for (int i = 0; i < line.Length; i++)
         {
             char c = line[i];
@@ -249,7 +280,7 @@ internal sealed class CommandLine(CommandDefinition root)
             }
             else if (c is '"' or '\'')
             {
-                quote = c;
+                (quote, opened) = (c, word.Length);
                 any = true;
             }
             else if (c == '\\' && i + 1 < line.Length)
@@ -262,10 +293,16 @@ internal sealed class CommandLine(CommandDefinition root)
                 if (any || word.Length > 0) words.Add(word.ToString());
                 word.Clear();
                 any = false;
+                cut = 0;
             }
-            else word.Append(c);
+            else
+            {
+                word.Append(c);
+                if (breaks.Contains(c)) cut = word.Length;
+            }
         }
 
+        if (quote != '\0') cut = opened;
         if (!any && word.Length == 0) start = line.Length;
         if (any || word.Length > 0 || keepLast) words.Add(word.ToString());
         return [.. words];

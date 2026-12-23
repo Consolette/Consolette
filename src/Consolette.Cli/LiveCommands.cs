@@ -13,7 +13,7 @@ internal static class LiveCommands
             .Arguments<string>("command", "The command, after \"--\"")
             .Flag("lines|l", "Show the last lines of the output below while it runs")
             .Flag("show", "Also show the output of a command that worked")
-            .Flag("wait", "Do not run anything: wait for the end of the pipe. Its last line is the exit code")
+            .Flag("wait", "Do not run anything: wait for the end of the pipe. Its last line is the exit code; without one it is a failure")
             .Option<string?>("log", "With --wait: show this file when the exit code is not 0", null).File()
             .Option<SpinnerStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<SpinnerStyle>(typeof(SpinnerStyles))).Called("name")
             .Do(Spin)
@@ -42,7 +42,7 @@ internal static class LiveCommands
     {
         if (wait == command.Length > 0) throw new UiAppException("Give a command after \"--\", or --wait.", 2);
         var said = new StringBuilder();
-        int code = 1;
+        int? code = 1;
         bool told = false; // the spinner has the output, and shows all of it after a failure
         NextProgram? next = NextProgram.Find();
         UI.WriteTo(Screen, () =>
@@ -64,17 +64,18 @@ internal static class LiveCommands
 
             code = wait ? WaitForPipe(Now) : Start(command, said, Now, next);
             if (code == 0 || next is { HasEnded: true }) status.Ok(text);
-            else status.Error(UI.Line(text).Muted($"  code {code}"));
+            else status.Error(UI.Line(text).Muted(code is null ? "  no exit code came" : $"  code {code}"));
         });
 
         // "… | head -1" has what it wants. That the command could not write any more is no mistake.
         if (next is { HasEnded: true }) return NextProgram.EndedCode;
-        string output = wait ? log is not null && File.Exists(log) ? File.ReadAllText(log) : "" : said.ToString();
+        string output = wait ? log is not null && File.Exists(log) ? Source.Read(log, File.ReadAllText) : "" : said.ToString();
         if ((code != 0 ? !told : show) && output.Trim().Length > 0) Console.Error.WriteLine(output.TrimEnd());
-        return code;
+        return code ?? 1;
     }
 
-    private static int WaitForPipe(Action<string> now)
+    /// <summary>The number in the last line. Null without one: then the work ended before it could say how, and that is a failure.</summary>
+    private static int? WaitForPipe(Action<string> now)
     {
         if (!Pipe.IsThere) throw new UiAppException("--wait needs a pipe.", 2);
         string last = "";
@@ -85,7 +86,7 @@ internal static class LiveCommands
             if (!int.TryParse(last, out _)) now(last);
         }
 
-        return int.TryParse(last, out int code) ? code : 0;
+        return int.TryParse(last, out int code) ? code : null;
     }
 
     private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next)
@@ -130,11 +131,12 @@ internal static class LiveCommands
                 c.Percent().TimeLeft().Note();
             });
             ProgressTask task = progress.Add(text, total ?? (values ? 100 : null));
-            foreach (string line in Pipe.Lines())
+            foreach (var (bytes, lines) in Pipe.Parts())
             {
-                if (next?.Write(line) == false) break;
-                if (!values) task.Note(task.Progress + 1 == task.Total ? "" : Programs.Clean(line)).Advance();
-                else if (Data.TryNumber(line.Trim().TrimEnd('%'), out double value)) task.Value(value);
+                if (next?.Write(bytes.Span) == false) break;
+                if (lines.Count == 0) continue;
+                if (!values) task.Note(task.Progress + lines.Count >= task.Total ? "" : Programs.Clean(lines[^1])).Advance(lines.Count);
+                else foreach (string line in lines) if (Data.TryNumber(line.Trim().TrimEnd('%'), out double value)) task.Value(value);
             }
 
             // With a known end and fewer lines, the bar says itself that it stopped before.

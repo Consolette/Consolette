@@ -14,13 +14,20 @@ internal sealed class ConsoleGuard : IDisposable
 
     public ConsoleGuard(LiveStage stage)
     {
-        _end = new LastMoment(stage.Rescue).On(PosixSignal.SIGINT, stage.Rescue);
-        if (!OperatingSystem.IsWindows()) _end.On(PosixSignal.SIGTSTP, stage.Rescue).On(PosixSignal.SIGCONT, stage.Continue);
+        Action signal = () => stage.Rescue(); // the program can still say that it goes on
+        _end = new LastMoment(() => stage.Rescue(ends: true), signal).On(PosixSignal.SIGINT, signal);
+        if (!OperatingSystem.IsWindows()) _end.On(PosixSignal.SIGTSTP, signal).On(PosixSignal.SIGCONT, stage.Continue);
         _console = new CaughtConsole(stage);
     }
 
-    /// <summary>Hands over the text that did not end with a new line yet.</summary>
+    /// <summary>Hands over the text that did not end with a new line yet, as a line of its own.</summary>
     public void FlushRest() => _console.FlushRest();
+
+    /// <summary>Hands over the text that did not end with a new line yet. Something else goes on in this line.</summary>
+    public void HandOverRest() => _console.HandOverRest();
+
+    /// <summary>The end of the text that did not end with a new line yet.</summary>
+    public string Rest(int width, int rows) => _console.Rest(width, rows);
 
     public void Dispose()
     {

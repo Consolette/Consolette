@@ -70,7 +70,7 @@ public sealed class Toast : UiBlock<Toast>
     internal Spot Spot => _spot ?? UI.Toasts.Spot;
 
     /// <summary>How long it stays. Null: until it is closed.</summary>
-    internal TimeSpan? Time => _waits ? null : _stays ?? UI.Toasts.Stays;
+    internal TimeSpan? Time => !_waits && (_stays ?? UI.Toasts.Stays) is var time && time != Timeout.InfiniteTimeSpan ? time : null;
 
     internal ToastStyle Look => _style ?? UI.Toasts.Style;
 

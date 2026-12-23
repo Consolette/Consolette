@@ -1,0 +1,11 @@
+# Consolette.Logging
+
+Shows the lines of `Microsoft.Extensions.Logging` with Consolette: colors, values, errors, JSON lines and files. The lines
+stand above everything that moves on the screen, such as a progress bar.
+
+```csharp
+builder.Logging.AddConsolette();
+```
+
+It takes the place of the usual console logger. The documentation is at
+[github.com/fihorvat/Consolette](https://github.com/fihorvat/Consolette).

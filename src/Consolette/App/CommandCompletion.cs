@@ -14,7 +14,7 @@ internal static class CommandCompletion
     // Not a word, but a request to the shell: it completes paths itself.
     private const string Files = ":files", Folders = ":folders";
 
-    private static bool IsPath(string word) => word is Files or Folders;
+    public static bool IsPath(string word) => word is Files or Folders;
 
     private static readonly string[] Shells = ["zsh", "bash", "fish", "powershell"];
 
@@ -33,33 +33,49 @@ internal static class CommandCompletion
     public static string Answer(CommandDefinition root, string[] args, Func<string, string?> environment)
     {
         string shell = args.ElementAtOrDefault(1) ?? "zsh";
-        // zsh and fish give the words. bash and PowerShell split words in their own way, so they give the line.
-        string[] words = shell is "bash" or "powershell"
-            ? CommandLine.Split(environment("UI_COMPLETE") ?? string.Empty, keepLast: true)
-            : [.. args.Skip(2)];
+        if (shell == "bash") return AnswerBash(root, environment("UI_COMPLETE") ?? string.Empty, environment("UI_BREAKS") ?? "=:");
+        // zsh and fish give the words. PowerShell and bash split words in their own way, so they give the line.
+        string[] words = shell == "powershell" ? CommandLine.Split(environment("UI_COMPLETE") ?? string.Empty, keepLast: true) : [.. args.Skip(2)];
         if (words.Length < 2) return string.Empty;
-        string current = words[^1];
-        List<(string Word, string Help)> found = For(root, words[1..^1], current, out string prefix);
-
-        // What stands before the "=" of "--style=Ro": zsh takes it off itself, bash only when "=" ends a word there.
-        if (shell == "zsh") prefix = string.Empty;
-        if (shell == "bash")
-        {
-            string breaks = environment("UI_BREAKS") ?? "=:";
-            int cut = current.LastIndexOfAny([.. breaks.Where(c => c is '=' or ':')]) + 1;
-            var left = new List<(string, string)>();
-            foreach (var (word, help) in found)
-            {
-                if (IsPath(word)) left.Add((word, help));
-                else if (prefix.Length + word.Length > cut) left.Add(((prefix + word)[cut..], help)); // else the whole word is there already
-            }
-
-            (found, prefix) = (left, string.Empty);
-        }
-
+        List<(string Word, string Help)> found = For(root, words[1..^1], words[^1], out string prefix);
+        if (shell == "zsh") prefix = string.Empty; // zsh takes what stands before the "=" of "--style=Ro" off itself
         var answer = new StringBuilder();
         foreach (var (word, help) in found) answer.Append(IsPath(word) ? word : prefix + word).Append('\t').Append(help.ReplaceLineEndings(" ").Replace('\t', ' ')).Append('\n');
         return answer.ToString();
+    }
+
+    /// <summary>
+    /// The same for bash. It puts an answer on the line as it is, in the place of what stands behind the last "=" or ":" or behind an open quote.
+    /// So every answer begins there and has its special signs quoted.
+    /// </summary>
+    private static string AnswerBash(CommandDefinition root, string line, string breaks)
+    {
+        string[] words = CommandLine.Split(line, string.Concat(breaks.Where(c => c is '=' or ':')), out char quote, out int cut);
+        if (words.Length < 2) return string.Empty;
+        string current = words[^1];
+        List<(string Word, string Help)> found = For(root, words[1..^1], current, out string prefix);
+        var answer = new StringBuilder();
+        foreach (var (word, _) in found)
+        {
+            if (word == Files) answer.Append(Files).Append('\n');
+            else if (word == Folders) foreach (string folder in CommandSuggestions.Files(current[prefix.Length..], folders: true)) Add(folder);
+            else Add(word);
+        }
+
+        return answer.ToString();
+
+        void Add(string word)
+        {
+            if (prefix.Length + word.Length > cut) answer.Append(Quoted((prefix + word)[cut..], quote)).Append('\n'); // else the whole word is there already
+        }
+    }
+
+    private static string Quoted(string word, char quote)
+    {
+        if (quote == '\'') return word.Replace("'", "'\\''", StringComparison.Ordinal);
+        string special = quote == '"' ? "\\\"$`" : " \t!\"#$&'()*;<>?[\\]^`{|}";
+        if (!word.AsSpan().ContainsAny(special)) return word;
+        return string.Concat(word.Select(c => special.Contains(c) ? "\\" + c : c.ToString()));
     }
 
     /// <summary>What can stand at the place of the current word.</summary>
@@ -133,7 +149,7 @@ internal static class CommandCompletion
 
     private static List<(string, string)> Values(Parameter parameter, string current)
     {
-        if (parameter.Choices is { } choices) return Matching(choices().Select(c => (c, "")), current);
+        if (parameter.Choices is not null) return Matching(parameter.Offered().Select(c => (c, "")), current);
         if (parameter.Path != PathKind.None) return [(parameter.Path == PathKind.File ? Files : Folders, "")];
         return parameter.Kind == ParameterKind.Flag ? Matching([("yes", ""), ("no", "")], current) : [];
     }
@@ -153,14 +169,15 @@ internal static class CommandCompletion
                 # PROGRAM: Tab completion for zsh
                 FUNCTION() {
                   local -a found
-                  local line kind
+                  local line kind program=${(Q)words[1]}
+                  [[ $program == '~/'* ]] && program=$HOME${program[2,-1]}
                   while IFS= read -r line; do
                     case $line in
                       :files*) kind=files ;;
                       :folders*) kind=folders ;;
                       *) line=${line//:/\\:}; line=${line/$'\t'/:}; found+=("${line%:}") ;;
                     esac
-                  done < <("${(Q)words[1]}" '[complete]' zsh "${(@Q)words[1,CURRENT]}" 2>/dev/null)
+                  done < <("$program" '[complete]' zsh "${(@Q)words[1,CURRENT]}" 2>/dev/null)
                   [[ $PREFIX == --*=* ]] && compset -P '*='
                   (( $#found )) && _describe -V 'PROGRAM' found -U
                   case $kind in files) _files ;; folders) _files -/ ;; esac
@@ -172,15 +189,13 @@ internal static class CommandCompletion
             "bash" => """
                 # PROGRAM: Tab completion for bash, also for the old 3.2 of macOS
                 FUNCTION() {
-                  local line cur=${COMP_WORDS[COMP_CWORD]}
+                  local line program
+                  IFS= read program <<< "${COMP_WORDS[0]}" # takes the \ out of "/my\ tools/PROGRAM"
+                  [[ $program == "~/"* ]] && program=$HOME${program:1}
                   COMPREPLY=()
                   while IFS= read -r line; do
-                    case $line in
-                      :files*) ;; # nothing: bash completes files itself
-                      :folders*) while IFS= read -r line; do COMPREPLY+=("$(printf %q "$line")/"); done < <(compgen -d -- "$cur") ;;
-                      *) COMPREPLY+=("$(printf %q "${line%%$'\t'*}")") ;;
-                    esac
-                  done < <(UI_COMPLETE="${COMP_LINE:0:COMP_POINT}" UI_BREAKS="$COMP_WORDBREAKS" "${COMP_WORDS[0]}" '[complete]' bash 2>/dev/null)
+                    [[ $line == :files ]] || COMPREPLY+=("$line") # bash completes files itself
+                  done < <(UI_COMPLETE="${COMP_LINE:0:COMP_POINT}" UI_BREAKS="$COMP_WORDBREAKS" "$program" '[complete]' bash 2>/dev/null)
                 }
                 complete -o default -F FUNCTION PROGRAM
 
@@ -189,7 +204,8 @@ internal static class CommandCompletion
                 # PROGRAM: Tab completion for fish
                 function FUNCTION
                     set -l words (commandline -opc) (commandline -ct)
-                    for line in ($words[1] '[complete]' fish $words 2>/dev/null)
+                    set -l program (string replace -r '^~/' "$HOME/" -- $words[1])
+                    for line in ($program '[complete]' fish $words 2>/dev/null)
                         switch $line
                             case ':files*'
                                 __fish_complete_path (commandline -ct)

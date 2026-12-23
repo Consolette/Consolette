@@ -91,7 +91,7 @@ internal abstract class Parameter
 
     public abstract Type ValueType { get; }
 
-    /// <summary>The value for "not given" as a word, empty when it is not worth a word.</summary>
+    /// <summary>The value for "not given" as a word, empty when it is not worth a word or a secret.</summary>
     public abstract string FallbackText { get; }
 
     /// <summary>The value for the words that were given. A null word means: the option stood alone.</summary>
@@ -99,6 +99,42 @@ internal abstract class Parameter
 
     /// <summary>The value when nothing was given.</summary>
     public abstract object? Fallback { get; }
+
+    /// <summary>
+    /// The words for Tab, the help and a question. The function that looks them up is code of the program and can fail, without a network for
+    /// example. Then there are none, and typing goes on. The words of a secret stay secret.
+    /// </summary>
+    public string[] Offered()
+    {
+        if (IsSecret || Choices is null) return [];
+        try
+        {
+            return [.. Choices().Where(word => !string.IsNullOrEmpty(word))];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The end of a message: what was typed. Of a secret it says nothing, because an error goes into logs that many people read.</summary>
+    public string Not(string? word) => IsSecret ? "." : $", not \"{word}\".";
+
+    /// <summary>True when a rule is kept. The exception of a rule can have the value in its text, so for a secret it only means no.</summary>
+    public static bool Holds(Func<bool> rule, bool secret)
+    {
+        try
+        {
+            return rule();
+        }
+        catch (Exception e) when (secret && IsAccident(e))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>True for an exception that is no message to the user.</summary>
+    protected static bool IsAccident(Exception error) => error is not (UiAppException or OperationCanceledException);
 
     /// <summary>Is this what a user can do wrong when building the command? Found at the first run, not at the first use.</summary>
     public abstract void Validate();
@@ -143,7 +179,7 @@ internal sealed class Parameter<T> : Parameter
 
     public override object? Fallback => _fallback;
 
-    public override string FallbackText => HasFallback && Kind is not (ParameterKind.Flag or ParameterKind.Count) ? ValueText.Write(_fallback) : string.Empty;
+    public override string FallbackText => HasFallback && !IsSecret && Kind is not (ParameterKind.Flag or ParameterKind.Count) ? ValueText.Write(_fallback) : string.Empty;
 
     public void Check(Func<T, bool> ok, string message) => _checks.Add((ok, message));
 
@@ -183,7 +219,7 @@ internal sealed class Parameter<T> : Parameter
         }
 
         foreach (var (ok, message) in _checks)
-            if (!ok(value)) throw new UsageError($"{Label} {message}, not \"{shown}\".");
+            if (!Holds(() => ok(value), IsSecret)) throw new UsageError($"{Label} {message}{Not(shown)}");
         return value;
     }
 
@@ -194,7 +230,7 @@ internal sealed class Parameter<T> : Parameter
         {
             string[] choices = [.. Choices()];
             word = choices.FirstOrDefault(c => c.Equals(word, StringComparison.OrdinalIgnoreCase))
-                ?? throw new UsageError($"{Label} cannot be \"{word}\".{Nearest.Hint(word, choices)}", $"Possible: {string.Join(", ", choices)}");
+                ?? throw (IsSecret ? Incorrect() : new UsageError($"{Label} cannot be \"{word}\".{Nearest.Hint(word, choices)}", $"Possible: {string.Join(", ", choices)}"));
         }
 
         object? value;
@@ -204,6 +240,10 @@ internal sealed class Parameter<T> : Parameter
             {
                 value = _parse(word);
             }
+            catch (Exception e) when (IsSecret && IsAccident(e))
+            {
+                throw Incorrect(); // its text can have the word in it
+            }
             catch (Exception e) when (e is FormatException or ArgumentException or OverflowException or KeyNotFoundException)
             {
                 throw new UsageError($"{Label} cannot be \"{word}\": {e.Message}");
@@ -211,16 +251,18 @@ internal sealed class Parameter<T> : Parameter
         }
         else if (!ValueText.TryRead(_word, word, out value))
         {
-            throw new UsageError($"{Label} needs {ValueText.Expected(_word)}, not \"{word}\".");
+            throw new UsageError($"{Label} needs {ValueText.Expected(_word)}{Not(word)}");
         }
 
         if (MustExist)
         {
             string path = ValueText.Home(word);
             if (Path == PathKind.Folder ? !Directory.Exists(path) : Path == PathKind.File ? !File.Exists(path) : !File.Exists(path) && !Directory.Exists(path))
-                throw new UsageError($"{Label}: there is no {(Path == PathKind.Folder ? "folder" : "file")} \"{word}\".");
+                throw new UsageError($"{Label}: there is no {(Path == PathKind.Folder ? "folder" : "file")}{(IsSecret ? "." : $" \"{word}\".")}");
         }
 
         return value;
     }
+
+    private UsageError Incorrect() => new($"{Label} is not correct.");
 }

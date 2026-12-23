@@ -39,7 +39,8 @@ internal sealed class NextProgram
         }
     }
 
-    private bool Write(ReadOnlySpan<byte> text)
+    /// <summary>Passes bytes on. False when nobody reads them.</summary>
+    public bool Write(ReadOnlySpan<byte> text)
     {
         try
         {

@@ -14,12 +14,14 @@ internal sealed class LastMoment : IDisposable
     private readonly Action _act;
     private readonly List<PosixSignalRegistration> _signals = [];
 
-    public LastMoment(Action act)
+    /// <param name="act">Is called when the program ends.</param>
+    /// <param name="signal">Is called for a signal instead, because the program can go on after it. .NET does not say if it does.</param>
+    public LastMoment(Action act, Action? signal = null)
     {
         _act = act;
-        On(PosixSignal.SIGTERM, act);
-        On(PosixSignal.SIGHUP, act);
-        On(PosixSignal.SIGQUIT, act);
+        On(PosixSignal.SIGTERM, signal ?? act);
+        On(PosixSignal.SIGHUP, signal ?? act);
+        On(PosixSignal.SIGQUIT, signal ?? act);
         AppDomain.CurrentDomain.UnhandledException += OnCrash;
         AppDomain.CurrentDomain.ProcessExit += OnExit;
     }

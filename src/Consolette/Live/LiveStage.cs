@@ -3,36 +3,14 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-/// <summary>What the tab or the taskbar of the terminal shows. State 0 is nothing, 1 a bar, 2 an error, 3 a moving bar, 4 a pause.</summary>
-internal readonly record struct TabState(int State, int Percent)
-{
-    public string Codes => $"\x1b]9;4;{State};{Percent}\x1b\\";
-}
-
-/// <summary>Something that moves at the bottom of the output: a progress, a status, a list of steps, a live picture.</summary>
-internal abstract class LivePart
-{
-    /// <summary>The rows that could be drawn last. They stay when the next ones cannot be made.</summary>
-    internal List<Row> Shown { get; set; } = [];
-
-    /// <summary>The rows of this moment, at most <paramref name="height"/>.</summary>
-    internal abstract List<Row> Rows(int width, int height);
-
-    /// <summary>What the tab of the terminal shows.</summary>
-    internal virtual TabState Tab => default;
-
-    /// <summary>True when keys do something in it.</summary>
-    internal virtual bool TakesKeys => false;
-
-    internal virtual void Press(ConsoleKeyInfo key)
-    {
-    }
-}
-
 /// <summary>
 /// The one place that draws moving pictures. Everything that moves at the same time stands below each other at the
 /// bottom of the output. Other text goes above it. A thread of its own draws at most 20 pictures per second, so the
 /// work never waits for the terminal.
+/// <para>
+/// Components, the size of a window and the parts of <see cref="LivePart"/> are code of the program. It can wait for a lock that the
+/// work holds, and the work can call this library with it. So such code never runs while <see cref="_gate"/> is held.
+/// </para>
 /// </summary>
 #pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for a terminal.
 internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITextCatcher
@@ -40,54 +18,69 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 {
     private const int FrameMs = 50;
 
+    /// <summary>The rows for text of the program that has no line end yet.</summary>
+    private const int MostRestRows = 3;
+
     /// <summary>Terminals that know these codes show everything between them at once. Others ignore them.</summary>
     internal const string TogetherBegin = "\x1b[?2026h", TogetherEnd = "\x1b[?2026l";
 
     private static readonly TimeSpan PromptRest = TimeSpan.FromMilliseconds(200), SignalRest = TimeSpan.FromMilliseconds(500);
 
-    private ToastPile? _toasts; // short messages over the picture
+    /// <summary>The window. The width is the whole one, also when a guide stands at its left side.</summary>
+    private sealed record Window(int Width, int Height, int Inset)
+    {
+        /// <summary>The columns for the pictures.</summary>
+        public int Room => Math.Max(1, Width - Inset);
 
-    /// <summary>Text that waits until the next picture: codes for a stream, or text for a writer of the program.</summary>
-    private readonly record struct Waiting(UiOutput? Output, byte[] Codes, TextWriter? Writer, string Text);
+        /// <summary>The rows for the pictures. The cursor stands in the row below them.</summary>
+        public int Rows => Math.Max(1, Height - 1);
+    }
 
     [ThreadStatic] private static bool _drawsPrompt;
     [ThreadStatic] private static TimeSpan? _moment;
 
-    private readonly Lock _queueGate = new();
-    private readonly object _gate = new(); // held while a picture is made and written; always taken before _queueGate
+    private readonly Lock _gate = new(); // held while a picture is written; always taken before the one of _texts
     private readonly List<LivePart> _parts = [];
-    private readonly List<Waiting> _queue = [];
-    private volatile bool _active;
-    private int _pauses, _questions;
-    private bool _hidden, _cursorHidden, _broken;
+    private readonly TextQueue _texts = new();
+    private volatile ToastPile? _toasts; // short messages over the picture
+    private volatile Window _window = new(80, 24, 0); // as it was at the last look
+    private volatile int _questions;
+    private bool _hidden, _cursorHidden, _startsFresh;
+    private volatile bool _broken, _silent, _over; // over: the program ends, and nothing is drawn any more
     private long _promptAt, _silentSince;
-    private volatile bool _silent;
     private long _started;
+    private int _restRows;
     private TabState _tab;
-    private UiOutput _target = UiOutput.Console;
+    private volatile UiOutput _target = UiOutput.Console;
     private FramePainter _painter = new(ColorMode.None);
-    private ConsoleGuard? _guard;
+    private volatile ConsoleGuard? _guard;
     private ManualResetEventSlim? _run;
 
     /// <summary>The time since the picture that is drawn now began. Null when a component is drawn for a still picture.</summary>
     public static TimeSpan? Moment => _moment;
 
     /// <summary>True when text has to wait for the next picture. False: it can be written at once.</summary>
-    public bool KeepsText => _active && !_drawsPrompt && Volatile.Read(ref _pauses) == 0;
+    public bool KeepsText => _texts.IsOpen && !_drawsPrompt && !(_silent && _questions > 0 && IsSilent);
+
+    private bool IsSilent => _silent && Clock.GetElapsedTime(Volatile.Read(ref _silentSince)) < SignalRest;
+
+    private bool IsPlain => _target.Colors == ColorMode.None;
 
     private TimeProvider Clock => _target.Clock;
 
     /// <summary>Shows a part below the ones that already move.</summary>
     public void Begin(LivePart part, UiOutput output)
     {
+        EndOver(now: true);
+        Window window = Look(output);
         lock (_gate)
         {
-            Open(output);
+            Open(output, window);
             _parts.Add(part);
             if (_parts.Count > 1) return;
 
             _started = Clock.GetTimestamp();
-            (_tab, _hidden, _cursorHidden, _broken, _silent) = (default, _questions > 0, false, false, false);
+            (_tab, _hidden, _cursorHidden, _silent) = (default, _questions > 0, false, false);
             if (!drawsByItself) return;
 
             if (isConsole) QuietKeys.Begin();
@@ -97,12 +90,12 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     }
 
     /// <summary>From now on everything else that is written waits for the next picture and goes above it.</summary>
-    private void Open(UiOutput output)
+    private void Open(UiOutput output, Window window)
     {
-        if (_active) return;
-        _target = output;
-        _painter = new FramePainter(output.Colors).Put(UiOutput.FreshLine(output.Width + output.Inset));
-        lock (_queueGate) _active = true;
+        if (_texts.IsOpen || _over || _questions > 0 || _parts.Count > 0) return;
+        (_target, _window, _startsFresh, _broken) = (output, window, false, false);
+        _painter = new FramePainter(output.Colors).Put(UiOutput.FreshLine(window.Width));
+        _texts.Open();
         if (drawsByItself && isConsole) _guard = new ConsoleGuard(this);
         Send();
     }
@@ -110,17 +103,13 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// <summary>Everything goes straight to the terminal again. Text that came in the meantime is written before.</summary>
     private void Close(int width)
     {
-        while (true)
+        do
         {
+            _guard?.FlushRest();
             WriteWaiting(width, true);
             Send();
-            lock (_queueGate)
-            {
-                if (_queue.Count > 0) continue;
-                _active = false;
-                break;
-            }
         }
+        while (!_texts.TryClose());
 
         _guard?.Dispose();
         _guard = null;
@@ -129,24 +118,36 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// <summary>Takes a part away. Its last rows stay in the output, above everything that still moves.</summary>
     public void End(LivePart part, Func<int, List<Row>> last)
     {
+        EndOver(now: false);
+        bool ends;
         lock (_gate)
         {
-            if (!_parts.Remove(part)) return;
-            List<Row> rows = [];
-            try
+            if (!_parts.Contains(part)) return;
+            ends = _parts.Count == 1;
+        }
+
+        if (ends) KeepToasts();
+        Window window = Look(_target);
+        List<Row> rows = [];
+        try
+        {
+            rows = part.Last(() => PlainText.Draw(IsPlain, () => last(window.Room)));
+        }
+        finally
+        {
+            lock (_gate)
             {
-                rows = PlainText.Draw(_target.Colors == ColorMode.None, () => last(_target.Width));
+                if (_parts.Remove(part)) Finish(part, rows, window);
+                ends = _parts.Count == 0;
             }
-            finally
-            {
-                Finish(rows);
-            }
+
+            if (ends) KeepToasts(); // one that came in the last moment
         }
     }
 
-    private void Finish(List<Row> rows)
+    private void Finish(LivePart part, List<Row> rows, Window window)
     {
-        (int width, int height) = Size();
+        int width = window.Width;
         bool ends = _parts.Count == 0;
         if (ends)
         {
@@ -154,27 +155,28 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             _run = null;
         }
 
-        if (ends && _toasts?.Take() is { Count: > 0 } toasts) KeepToasts(toasts);
         if (_questions > 0)
         {
             // Below stands a question, so the last picture is a text that goes above it.
             var last = new FramePainter(_target.Colors);
-            last.Draw(Frame(rows, width));
-            Add(new Waiting(_target, last.Take(), null, string.Empty));
+            last.Draw(Frame([], rows, width));
+            _texts.End(part, last.Length > 0 ? new WaitingText(_target, last.Take(), null, string.Empty) : null);
             return;
         }
 
         _hidden = false;
         bool replaces = !_painter.IsEmpty;
         if (replaces) _painter.Put(TogetherBegin);
+        if (ends) _guard?.FlushRest();
         WriteWaiting(width, ends);
+        _texts.End(part, null);
         // The last picture usually is the one that is shown, so only a few cells change.
-        if (rows.Count > Math.Max(1, height - 1)) _painter.Erase(width);
-        _painter.Draw(Frame(rows, width));
+        if (rows.Count > window.Rows || _restRows > 0) _painter.Erase(width);
+        _painter.Draw(Frame([], rows, width));
         _painter.Forget();
         if (!ends)
         {
-            _painter.Draw(Frame(Compose(width, height), width));
+            _painter.Draw(Picture(window));
         }
         else if (_cursorHidden || _tab.State != 0)
         {
@@ -186,57 +188,115 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         if (ends) Close(width);
     }
 
-    /// <summary>The picture ends before the time of these messages. Each one stays as a line, so that nobody misses it.</summary>
-    private void KeepToasts(List<Toast> toasts)
+    /// <summary>
+    /// Ends the parts in which nothing moves any more, when text comes after them. <paramref name="now"/>: it comes in a moment.
+    /// </summary>
+    private void EndOver(bool now)
     {
-        _toasts = null;
-        foreach (Toast toast in toasts) _target.Print(toast.AsLine());
+        while (_texts.NextOver(now) is { } part) part.Close();
+    }
+
+    /// <summary>Says that nothing moves in this part any more. It stays in the picture until something else is written.</summary>
+    public void Over(LivePart part) => _texts.Over(part);
+
+    /// <summary>The picture ends before the time of these messages. Each one stays as a line, so that nobody misses it.</summary>
+    private void KeepToasts()
+    {
+        if (_toasts?.Take() is not { Count: > 0 } toasts) return;
+        foreach (Toast toast in toasts)
+        {
+            try
+            {
+                _target.Print(toast.AsLine());
+            }
+            catch (Exception)
+            {
+                // It could be drawn before. The end of the work is more important.
+            }
+        }
     }
 
     // ------------------------------------------------------------------ text above
 
     /// <summary>Keeps the codes until the next picture. False when nothing moves: then they can be written at once.</summary>
-    public bool Take(UiOutput output, ReadOnlySpan<byte> codes) =>
-        KeepsText && Add(new Waiting(output, codes.ToArray(), null, string.Empty));
+    public bool Take(UiOutput output, ReadOnlySpan<byte> codes)
+    {
+        if (!KeepsText) return false;
+        var text = new WaitingText(output, codes.ToArray(), null, string.Empty);
+        if (text.EndsRow)
+        {
+            EndOver(now: true);
+            _guard?.HandOverRest(); // the program wrote the start of this row
+        }
+
+        return KeepsText && Add(text);
+    }
 
     /// <summary>The same for text that the program writes to the console by itself.</summary>
-    public bool Take(TextWriter writer, string text) => KeepsText && Add(new Waiting(null, [], writer, text));
+    public bool Take(TextWriter writer, string text) => KeepsText && Add(new WaitingText(null, [], writer, text));
 
-    private bool Add(Waiting text)
+    private bool Add(WaitingText text)
     {
-        lock (_queueGate)
+        if (_broken) return true; // nobody sees it any more
+        if (!_texts.Add(text)) return false;
+        if (_silent) WriteNow();
+        return true;
+    }
+
+    /// <summary>The program wrote something without a line end. The next picture shows it.</summary>
+    public void RestGrows()
+    {
+        if (_silent) WriteNow();
+    }
+
+    /// <summary>
+    /// After Ctrl+C the program may end at every moment, and no next picture comes. So its text is written at once. The one who writes
+    /// may hold the lock of the console, so it does not wait for ever.
+    /// </summary>
+    private void WriteNow()
+    {
+        if (!_gate.TryEnter(200)) return;
+        try
         {
-            if (!_active || _pauses > 0) return false;
-            _queue.Add(text);
-            return true;
+            if (!_silent || !CanDraw) return;
+            Paint(_window);
+            _painter.Put(Rest());
+            Send();
+        }
+        finally
+        {
+            _gate.Exit();
         }
     }
 
     /// <summary>Writes the text that waits, at the place of the picture. The picture has to be drawn again after it.</summary>
-    private void WriteWaiting(int width, bool withRest)
+    private void WriteWaiting(int width, bool all)
     {
-        if (withRest) _guard?.FlushRest();
-        Waiting[] waiting;
-        lock (_queueGate)
+        WaitingText[] waiting = _texts.Take(all);
+        if (waiting.Length == 0) return;
+        _painter.Erase(width);
+        foreach (WaitingText text in waiting) Write(text);
+        if (all && waiting[^1].IsOpen) _painter.Put("\r\n");
+    }
+
+    private void Write(WaitingText text)
+    {
+        if (ReferenceEquals(text.Output, _target))
         {
-            if (_queue.Count == 0) return;
-            waiting = [.. _queue];
-            _queue.Clear();
+            _painter.Put(text.Codes);
+            return;
         }
 
-        _painter.Erase(width);
-        foreach (Waiting text in waiting)
+        Send();
+        try
         {
-            if (ReferenceEquals(text.Output, _target))
-            {
-                _painter.Put(text.Codes);
-                continue;
-            }
-
-            Send();
             text.Output?.WriteRaw(text.Codes);
             text.Writer?.Write(text.Text);
             text.Writer?.Flush();
+        }
+        catch (Exception)
+        {
+            // This output is gone. The picture stands on another one and goes on.
         }
     }
 
@@ -250,13 +310,13 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     {
         lock (_gate)
         {
-            if (!_active || _pauses > 0)
+            if (!_texts.IsOpen)
             {
                 draw();
                 return;
             }
 
-            if (_parts.Count > 0) Hide();
+            if (_parts.Count > 0) Hide(keepsLine: false);
             _hidden = true;
             _promptAt = Clock.GetTimestamp();
             _drawsPrompt = true;
@@ -277,9 +337,11 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// </summary>
     public void BeginQuestion(UiOutput output)
     {
+        EndOver(now: true);
+        Window window = Look(output);
         lock (_gate)
         {
-            Open(output);
+            Open(output, window);
             _questions++;
         }
     }
@@ -287,43 +349,40 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// <summary>The question has its answer. What moved before comes back a moment later.</summary>
     public void EndQuestion()
     {
+        EndOver(now: false);
         lock (_gate)
         {
             if (--_questions > 0) return;
             _promptAt = Clock.GetTimestamp();
-            if (_parts.Count == 0) Close(_target.Width + _target.Inset);
+            if (_parts.Count == 0) Close(_window.Width);
         }
     }
 
     /// <summary>True when text waits that belongs above an open question.</summary>
-    public bool HasText
-    {
-        get
-        {
-            lock (_queueGate) return _questions > 0 && _queue.Count > 0;
-        }
-    }
+    public bool HasText => _questions > 0 && _texts.HasRows;
 
     /// <summary>Writes the text that waits, in the place of the question. The question has to be drawn again after it.</summary>
     public void WriteAbove()
     {
-        WriteWaiting(_target.Width + _target.Inset, false);
+        WriteWaiting(_window.Width, false);
         Send();
     }
 
     /// <summary>Says that the question still waits for an answer.</summary>
     public void PromptWaits()
     {
-        if (_active) Volatile.Write(ref _promptAt, Clock.GetTimestamp());
+        if (_texts.IsOpen) Volatile.Write(ref _promptAt, Clock.GetTimestamp());
     }
 
     /// <summary>Takes the picture away until the result is disposed.</summary>
     public IDisposable Pause()
     {
+        EndOver(now: true);
+        Look(_target);
         lock (_gate)
         {
-            if (_parts.Count > 0) Hide();
-            lock (_queueGate) _pauses++;
+            if (_parts.Count > 0) Hide(keepsLine: true);
+            _texts.Pause();
             return new Resume(this);
         }
     }
@@ -336,7 +395,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     {
         get
         {
-            lock (_gate) return _questions == 0 && _pauses == 0 && !_hidden && !PromptTerminal.IsBusy && _parts.Exists(part => part.TakesKeys);
+            lock (_gate) return _questions == 0 && _texts.IsOpen && !_hidden && !PromptTerminal.IsBusy && _parts.Exists(part => part.TakesKeys);
         }
     }
 
@@ -348,11 +407,16 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         foreach (LivePart part in parts) part.Press(key); // outside of the lock: it can take its time, and it can write
     }
 
-    private void Hide()
+    /// <summary>Takes the picture away. A program that asks for a line by itself goes on in the line that it began.</summary>
+    private void Hide(bool keepsLine)
     {
         if (_hidden) return;
-        WriteWaiting(_target.Width + _target.Inset, true);
-        _painter.Erase(_target.Width + _target.Inset);
+        int width = _window.Width;
+        if (keepsLine) _guard?.HandOverRest();
+        else _guard?.FlushRest();
+        WaitingText[] waiting = _texts.Take(all: true);
+        _painter.Erase(width);
+        foreach (WaitingText text in waiting) Write(text);
         if (_cursorHidden || _tab.State != 0) _painter.Put(Rest());
         Send();
     }
@@ -365,7 +429,8 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         {
             LiveStage? stage = Interlocked.Exchange(ref _stage, null);
             if (stage is null) return;
-            lock (stage._queueGate) stage._pauses--;
+            stage._startsFresh = true; // nobody knows where the cursor is now
+            stage._texts.Resume();
         }
     }
 
@@ -377,7 +442,15 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         while (!run.Wait(wait))
         {
             long before = Environment.TickCount64;
-            Tick();
+            try
+            {
+                Tick();
+            }
+            catch (Exception)
+            {
+                // Nobody can catch an error of this thread, and it would end the program. The next picture may be right again.
+            }
+
             // Pictures that take long to make are drawn less often, so that most of the time is left for the work. One slow
             // picture says nothing: the first one always is, and a busy computer makes one slow now and then.
             int took = (int)(Environment.TickCount64 - before);
@@ -388,28 +461,39 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         run.Dispose();
     }
 
+    private bool CanDraw => _parts.Count > 0 && _questions == 0 && _texts.IsOpen && !_broken && !_over;
+
+    /// <summary>True when it is time for a picture.</summary>
+    private bool IsDue => CanDraw && !IsSilent && !(_hidden && Clock.GetElapsedTime(Volatile.Read(ref _promptAt)) < PromptRest);
+
     /// <summary>Draws the picture of this moment.</summary>
     public void Tick()
     {
+        EndOver(now: false);
         lock (_gate)
         {
-            if (_parts.Count == 0 || _questions > 0 || _pauses > 0 || _broken) return;
-            if (_hidden && Clock.GetElapsedTime(Volatile.Read(ref _promptAt)) < PromptRest) return;
-            if (_silent && Clock.GetElapsedTime(_silentSince) < SignalRest) return;
+            if (!IsDue) return;
+        }
+
+        Window window = Look(_target);
+        Compose(window);
+        lock (_gate)
+        {
+            if (!IsDue) return; // the program ends or asks something since this picture was begun
             _hidden = _silent = false;
-            Draw();
+            Paint(window);
         }
     }
 
-    private void Draw()
+    /// <summary>Writes the text that waits and the rows that the parts have made.</summary>
+    private void Paint(Window window)
     {
-        (int width, int height) = Size();
-        ScreenBuffer frame = Frame(Compose(width, height), width);
-        if (_silent) return; // the program ends, and the terminal was given back while this picture was made
-        bool text;
-        lock (_queueGate) text = _queue.Count > 0 && !_painter.IsEmpty;
+        bool text = !_painter.IsEmpty && _texts.HasRows;
         if (text) _painter.Put(TogetherBegin);
-        WriteWaiting(width, false);
+        if (_startsFresh) _painter.Put(UiOutput.FreshLine(window.Width));
+        _startsFresh = false;
+        WriteWaiting(window.Width, false);
+        ScreenBuffer frame = Picture(window);
         if (!_cursorHidden && frame.Height > 0)
         {
             _painter.Put("\x1b[?25l");
@@ -424,68 +508,96 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         Send();
     }
 
-    /// <summary>The rows of all parts. What scrolled out of the window cannot be drawn again, so they never need more rows than it has.</summary>
-    private List<Row> Compose(int width, int height)
+    /// <summary>
+    /// Asks all parts and messages for their rows. What scrolled out of the window cannot be drawn again, so they never need more rows
+    /// than it has.
+    /// </summary>
+    private void Compose(Window window)
     {
-        width = Math.Max(1, width - _target.Inset);
-        var rows = new List<Row>();
-        int room = Math.Max(1, height - 1);
+        LivePart[] parts;
+        lock (_gate) parts = [.. _parts];
         TimeSpan? before = _moment;
         _moment = Clock.GetElapsedTime(_started);
         try
         {
-            for (int i = 0; i < _parts.Count; i++)
+            int room = Math.Max(1, window.Rows - _restRows);
+            for (int i = 0; i < parts.Length; i++)
             {
-                int own = Math.Max(1, room - rows.Count - (_parts.Count - i - 1));
-                try
-                {
-                    LivePart part = _parts[i];
-                    part.Shown = PlainText.Draw(_target.Colors == ColorMode.None, () => part.Rows(width, own));
-                }
-                catch (Exception)
-                {
-                    // The work changes this picture in the same moment, for example it adds a row to a table. The next
-                    // one is right again. A real fault in a component shows up at the end, in the thread of the work.
-                }
-
-                rows.AddRange(_parts[i].Shown.Take(own));
+                int own = Math.Max(1, room - (parts.Length - i - 1));
+                parts[i].Refresh(window.Room, own, IsPlain);
+                room -= Math.Min(own, parts[i].Shown.Count);
             }
+
+            if (_toasts is not { } toasts) return;
+            toasts.Pass();
+            PlainText.Draw(IsPlain, () => toasts.Draw(window.Room, window.Rows, ThemeManager.Current));
         }
         finally
         {
             _moment = before;
         }
+    }
 
+    /// <summary>The picture from the rows that <see cref="Compose"/> made.</summary>
+    private ScreenBuffer Picture(Window window)
+    {
+        List<Row> rest = RestRows(window), rows = [];
+        _restRows = rest.Count;
+        int room = Math.Max(1, window.Rows - rest.Count);
+        for (int i = 0; i < _parts.Count; i++) rows.AddRange(_parts[i].Shown.Take(Math.Max(1, room - rows.Count - (_parts.Count - i - 1))));
         if (rows.Count > room) rows.RemoveRange(room, rows.Count - room);
-        if (_toasts is null) return rows;
-        _toasts.Pass();
-        return PlainText.Draw(_target.Colors == ColorMode.None, () => _toasts.Cover(rows, width, room, ThemeManager.Current));
+        if (_toasts is { } toasts) rows = toasts.Cover(rows, window.Room, room, ThemeManager.Current);
+        return Frame(rest, rows, window.Width);
+    }
+
+    /// <summary>Text of the program that has no line end yet, for example its own question. It stands above the picture until the line is whole.</summary>
+    private List<Row> RestRows(Window window)
+    {
+        int most = Math.Min(MostRestRows, window.Rows - 1);
+        if (most <= 0 || _guard?.Rest(window.Width, most) is not { Length: > 0 } text) return [];
+        List<Row> rows = new AnsiText(text).RowsFor(window.Width);
+        return rows.Count > most ? rows[^most..] : rows;
     }
 
     /// <summary>Shows a short message over the picture. False when nothing moves.</summary>
     public bool Show(Toast toast)
     {
+        ToastPile toasts;
         lock (_gate)
         {
             if (_parts.Count == 0) return false;
-            _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput { IsTest: true });
-            _toasts.Add(toast);
-            return true;
+            toasts = _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput { IsTest: true });
         }
+
+        // It is drawn once in the thread of the program. So a fault in its component comes to the one who shows it.
+        Window window = _window;
+        PlainText.Draw(IsPlain, () => toasts.Add(toast, window.Room, window.Rows, ThemeManager.Current));
+        lock (_gate) return _parts.Count > 0 || !toasts.Remove(toast);
     }
 
-    private ScreenBuffer Frame(List<Row> rows, int width)
+    private ScreenBuffer Frame(List<Row> rest, List<Row> rows, int width)
     {
         rows = _target.Dress(rows);
+        if (rest.Count > 0) rows = [.. rest, .. rows];
         var frame = ScreenBuffer.Create(width, rows.Count);
         TextLayout.Draw(frame, 0, 0, rows, rows.Count);
         return frame;
     }
 
-    private (int Width, int Height) Size()
+    /// <summary>Asks for the size of the window. The function for it is code of the program: when it fails, the last size is good enough.</summary>
+    private Window Look(UiOutput output)
     {
-        (int width, int height) = _target.Size;
-        return (Math.Max(1, width) + _target.Inset, Math.Max(1, height));
+        try
+        {
+            (int width, int height) = output.Size;
+            var now = new Window(Math.Max(1, width) + output.Inset, Math.Max(1, height), output.Inset);
+            if (ReferenceEquals(output, _target) && now != _window) _window = now;
+            return now;
+        }
+        catch (Exception)
+        {
+            return _window;
+        }
     }
 
     /// <summary>The codes that give the terminal back: a visible cursor and no progress in the tab.</summary>
@@ -504,7 +616,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         {
             _target.WriteRaw(codes);
         }
-        catch (IOException)
+        catch (Exception)
         {
             _broken = true; // the terminal is gone, the work goes on
         }
@@ -514,26 +626,29 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
     /// <summary>
     /// Gives the terminal back in a hurry: Ctrl+C, a crash or the end of the program. When the program goes on after
-    /// that, the next picture follows half a second later.
+    /// that, the next picture follows half a second later. <paramref name="ends"/>: it does not go on.
     /// </summary>
-    public void Rescue()
+    public void Rescue(bool ends = false)
     {
-        bool entered = Monitor.TryEnter(_gate, 1000);
+        if (_over || !_texts.IsOpen) return;
+        if (_questions == 0 && !_broken) ComposeQuickly();
+        bool entered = _gate.TryEnter(1000);
         try
         {
-            if (_parts.Count == 0 || _pauses > 0) return;
             if (!entered)
             {
-                (_silentSince, _silent) = (Clock.GetTimestamp(), true);
+                (_silentSince, _silent, _over) = (Clock.GetTimestamp(), true, _over || ends);
                 _target.WriteRaw(Encoding.ASCII.GetBytes("\x1b[?25h" + default(TabState).Codes));
                 (_cursorHidden, _tab) = (false, default);
                 return;
             }
 
-            if (!_hidden && !_broken && !_silent) Draw();
+            if (ends) _guard?.FlushRest();
+            if (CanDraw && !_hidden) Paint(_window);
             _painter.Put(Rest());
+            if (ends) WriteLast();
             Send();
-            (_silent, _silentSince) = (true, Clock.GetTimestamp());
+            (_silentSince, _silent) = (Clock.GetTimestamp(), true);
         }
         catch (Exception)
         {
@@ -541,8 +656,38 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         }
         finally
         {
-            if (entered) Monitor.Exit(_gate);
+            if (entered) _gate.Exit();
         }
+    }
+
+    /// <summary>
+    /// Makes the last picture. Components are code of the program and can wait for something that never comes. So another thread
+    /// asks them, and after a moment the old rows are good enough.
+    /// </summary>
+    private void ComposeQuickly()
+    {
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                EndOver(now: false);
+                Compose(Look(_target));
+            }
+            catch (Exception)
+            {
+                // The rows of the last picture stay.
+            }
+        })
+        { IsBackground = true, Name = "Consolette last picture" };
+        thread.Start();
+        thread.Join(300);
+    }
+
+    /// <summary>The program ends. What it still writes goes straight to the terminal, below the last picture.</summary>
+    private void WriteLast()
+    {
+        _over = true;
+        foreach (WaitingText text in _texts.TakeRest()) Write(text);
     }
 
     /// <summary>After "fg" in the shell other text stands below the old picture, so a new one begins.</summary>

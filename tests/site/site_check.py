@@ -114,7 +114,7 @@ window.addEventListener('load', () => setTimeout(async () => {
 
   const monitor = document.getElementById('monitor');
   if (monitor) {
-    const fader = document.getElementById('width'), label = () => document.getElementById('columns').textContent;
+    const fader = document.getElementById('width'), label = () => document.getElementById('columncount').textContent;
     const visible = () => [...monitor.querySelectorAll('.theme-combo')].filter(shown);
     const wrong = [], widths = new Set();
     for (const key of document.querySelectorAll('input[name=shot]')) {

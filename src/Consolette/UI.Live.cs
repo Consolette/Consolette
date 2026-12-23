@@ -123,22 +123,23 @@ public static partial class UI
 
     /// <summary>
     /// Shows a progress bar for work of a known size. Call <see cref="ProgressTask.Advance"/> as it goes on;
-    /// at the end one line stays on the screen.
+    /// at the end one line stays on the screen, and what is written after it stands below.
     /// </summary>
-    public static ProgressTask Progress(string label, int total = 100) => Alone(label, Math.Max(1, total));
+    public static ProgressTask Progress(string label, int total = 100) =>
+        new Progress(Output.Clock) { EndsWithTask = true }.Begin(Output).Add(label, total, alone: true);
 
     /// <summary>Runs <paramref name="work"/> with a progress bar.</summary>
     public static void Progress(string label, int total, Action<ProgressTask> work)
     {
         ArgumentNullException.ThrowIfNull(work);
-        Progress(progress => work(progress.Add(label, Math.Max(1, total))));
+        Progress(progress => work(progress.Add(label, total)));
     }
 
     /// <summary>Runs <paramref name="work"/> with a progress bar. Await the result.</summary>
     public static Task Progress(string label, int total, Func<ProgressTask, Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
-        return Progress(progress => work(progress.Add(label, Math.Max(1, total))));
+        return Progress(progress => work(progress.Add(label, total)));
     }
 
     /// <summary>
@@ -239,12 +240,8 @@ public static partial class UI
     private static Progress Begin() => new Progress(Output.Clock).Begin(Output);
 
     /// <summary>One task with a picture of its own. The picture ends with the task.</summary>
-    private static ProgressTask Alone(StyledLine label, double? total, Action<ProgressColumns>? columns = null)
-    {
-        var progress = new Progress(Output.Clock);
-        if (columns is not null) progress.Columns(columns);
-        return progress.Begin(Output).Add(label, total, alone: true);
-    }
+    private static ProgressTask Alone(StyledLine label, double? total, Action<ProgressColumns> columns) =>
+        new Progress(Output.Clock).Columns(columns).Begin(Output).Add(label, total, alone: true);
 
     /// <summary>
     /// Goes through a list and shows how far it is: <c>foreach (var file in UI.Track(files, "Copy"))</c>. When the

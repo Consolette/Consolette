@@ -168,6 +168,13 @@ public sealed class Tree : UiBlock<Tree>
             for (int i = 1; i < content.Count; i++) rows.Add(new Row(below).Pad(used).Put(content[i]));
 
             if (node.IsFolded) return;
+            if (parent && level == DeepestLevel)
+            {
+                // Paths can go deeper too, and the stack has an end.
+                rows.Add(new Row(below).Put(_style.End, LineStyle(level + 1)).Put("… more levels", theme.MutedStyle).Cut(width));
+                return;
+            }
+
             for (int i = 0; i < node.Children.Count; i++)
             {
                 bool last = i == node.Children.Count - 1;

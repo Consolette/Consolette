@@ -41,6 +41,20 @@ public class ReadmePicturesTests
     {
         string readme = File.ReadAllText(Path.Combine(Root, "README.md"));
         var shown = Regex.Matches(readme, @"!\[[^\]]{20,}\]\(docs/images/(\w+)\.svg\)").Select(m => m.Groups[1].Value);
-        Assert.Equal(ReadmePictures.All.Select(p => p.Name).Order(), shown.Order());
+        Assert.Equal(ReadmePictures.All.Select(p => p.Name).Append(ReadmeFilm.Name).Order(), shown.Order());
+    }
+
+    [Fact]
+    public void TheFilm_EndsWithWhatTheProgramShowsToday()
+    {
+        // The work in the film takes real time, so its numbers are never the same twice. The words are.
+        string svg = File.ReadAllText(Path.Combine(Root, "docs", "images", ReadmeFilm.Name + ".svg"));
+        string inFile = string.Concat(XDocument.Parse(svg).Root!.DescendantNodes().OfType<XText>().Select(text => text.Value + " "));
+        string[] words = [.. Regex.Matches(ReadmeFilm.Take(0.05).ToString(), @"\p{L}{2,}").Select(m => m.Value).Distinct()];
+
+        Assert.Contains("Production", words);
+        Assert.Contains("Answers", words);
+        Assert.All(words, word => Assert.Contains(word, inFile));
+        Assert.DoesNotContain("<script", svg);
     }
 }

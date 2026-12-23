@@ -9,6 +9,10 @@ internal static partial class SiteText
     public static string Escape(string text) =>
         text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 
+    /// <summary>The names of the parts of a page that its script looks for. No example and no heading may have one of them.</summary>
+    public static readonly HashSet<string> PartNames =
+        ["columncount", "content", "filter", "found", "monitor", "padname", "search", "theme", "themepick", "try", "turn", "width"];
+
     /// <summary>A name for addresses: "Table, first three" becomes "table-first-three".</summary>
     public static string Slug(string text)
     {

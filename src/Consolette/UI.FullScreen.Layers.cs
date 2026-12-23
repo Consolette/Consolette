@@ -19,7 +19,7 @@ public sealed partial class UiScreen
     }
 
     private volatile Layer[] _layers = []; // a new array for every change, because another thread can draw at the same time
-    private ToastPile? _toasts;
+    private volatile ToastPile? _toasts;
     private ITimer? _clock;
     private ScreenBuffer? _page; // the picture with the questions, without the short messages
     private int _used;
@@ -75,13 +75,11 @@ public sealed partial class UiScreen
             return;
         }
 
-        lock (_gate)
-        {
-            _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
-            _toasts.Add(toast);
-            _clock ??= _output.Clock.CreateTimer(_ => Tick(), null, ToastPile.Beat, ToastPile.Beat);
-        }
-
+        ToastPile toasts;
+        lock (_gate) toasts = _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
+        toasts.Add(toast, Width, Height, ThemeManager.Current); // not in the lock: the message can hold a component of the program
+        toasts.Draw(Width, Height, ThemeManager.Current);
+        lock (_gate) _clock ??= _output.Clock.CreateTimer(_ => Tick(), null, ToastPile.Beat, ToastPile.Beat);
         Repaint();
     }
 
@@ -97,25 +95,25 @@ public sealed partial class UiScreen
 
     private void Tick()
     {
-        lock (_gate)
+        try
         {
-            if (_toasts is null || !_open) return;
-            bool changed = _toasts.Pass();
-            if (_toasts.IsEmpty)
+            if (_toasts is not { } toasts || !_open || !toasts.Pass()) return;
+            toasts.Draw(Width, Height, ThemeManager.Current);
+            lock (_gate)
             {
-                _clock?.Dispose();
-                _clock = null;
-            }
+                if (_toasts is null || !_open) return;
+                if (toasts.IsEmpty)
+                {
+                    _clock?.Dispose();
+                    _clock = null;
+                }
 
-            if (!changed) return;
-            try
-            {
                 Repaint();
             }
-            catch (OperationCanceledException)
-            {
-                // The terminal is gone. The thread of the program notices it by itself.
-            }
+        }
+        catch (Exception)
+        {
+            // The terminal is gone. The thread of the program notices it by itself, and nobody can catch an error of this one.
         }
     }
 

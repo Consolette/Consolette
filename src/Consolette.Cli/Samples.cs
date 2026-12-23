@@ -42,7 +42,7 @@ internal static class Samples
         Runs<RuleStyle>("Text", "rule", "A line between two parts", typeof(RuleStyles), "Tests"),
         Runs<BadgeStyle>("Text", "badge", "Small labels", typeof(BadgeStyles), "build=passing", "stable"),
         Runs<ChipsStyle>("Text", "chips", "Words that wrap to the next row", typeof(ChipsStyles), "Travel", "Food", "Music", "Books", "--chosen", "Food"),
-        Runs<ColumnsStyle>("Text", "columns", "Texts beside each other", typeof(ColumnsStyles), "First\\ntext", "Second\\ntext"),
+        Runs<ColumnsStyle>("Text", "columns", "Texts beside each other", typeof(ColumnsStyles), "The first text", "The second text"),
         Runs<BannerStyle>("Text", "banner", "Very large letters", typeof(BannerStyles), "Hello"),
         Runs<StepsStyle>("Text", "steps", "Where you are in a row of steps", typeof(StepsStyles), "Build", "Test", "Deploy", "--current", "Test"),
         Runs<TimelineStyle>("Text", "timeline", "What happened when", typeof(TimelineStyles), "08:30=Build", "08:42=Tests", "08:55=Deploy"),

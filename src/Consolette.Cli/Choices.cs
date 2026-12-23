@@ -35,12 +35,15 @@ internal sealed record Choices(string? File, string From, string? Columns, strin
             string text = Source.Piped(File) ?? throw new UiAppException("There is nothing to choose from. Send lines through a pipe, or give words.", 2);
             all = AreRows
                 ? Rows(Data.Parse(text, From == "lines" ? "auto" : From))
-                : [.. Source.Lines(text).Split('\n').Where(l => l.Trim().Length > 0).Select((line, i) => Simple(i, Source.WithoutColors(line).Trim(), line))];
+                : [.. Items(text).Where(l => l.Trim().Length > 0).Select((line, i) => Simple(i, Source.WithoutColors(line).Trim().Replace("\n", " ↵ ", StringComparison.Ordinal), line))];
         }
 
         if (Unique) all = [.. all.DistinctBy(c => c.Answer)];
         return all.Count > 0 ? all : throw Nothing();
     }
+
+    // "git ls-files -z", "find -print0" and the old commands of a shell: every item ends with a zero, because it can have more than one line.
+    private static IEnumerable<string> Items(string text) => text.Contains('\0') ? text.Split('\0').Select(Source.Lines) : Source.Lines(text).Split('\n');
 
     public static UiAppException Nothing() => new("There is nothing to choose from.", 1);
 

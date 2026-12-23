@@ -20,9 +20,9 @@ internal static class TextCommands
             .Do((words, file) => Program.Print(UI.Markup(Source.TextOf(words, file))))
             .Example("cui say \"Deploy <bold success>finished</> in <accent>12 s</>\"", "Colors by meaning or by name"));
 
-        Line("ok", "Says that something worked", UI.Ok, "cui ok \"12 files copied\"");
-        Line("warn", "Says that something needs attention", UI.Warn, "cui warn \"The disk is almost full\"");
-        Line("error", "Says that something failed, on the error stream", text => UI.WriteTo(UiOutput.Error, () => UI.Error(text)), "cp a b || cui error \"The copy failed\"");
+        Line("ok", "Says that something worked", text => Program.Print(() => UI.Ok(text)), "cui ok \"12 files copied\"");
+        Line("warn", "Says that something needs attention", text => Program.Print(() => UI.Warn(text)), "cui warn \"The disk is almost full\"");
+        Line("error", "Says that something failed, on the error stream", text => UI.WriteTo(UiOutput.Error, () => Program.Print(() => UI.Error(text))), "cp a b || cui error \"The copy failed\"");
 
         cui.AddCommand("note", "Shows a message that must not be overlooked", c => c
             .Arguments<string>("text", "The text")
@@ -69,7 +69,7 @@ internal static class TextCommands
         cui.AddCommand("columns", "Puts several texts beside each other", c => c
             .Arguments<string>("texts", "The texts, one word for each column", 1)
             .Option<ColumnsStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<ColumnsStyle>(typeof(ColumnsStyles))).Called("name")
-            .Do((texts, style) => Program.Print(new Columns([.. texts.Select(UiComponent (text) => UI.Ansi(text.Replace("\\n", "\n", StringComparison.Ordinal)))]).Style(style ?? ColumnsStyles.Plain)))
+            .Do((texts, style) => Program.Print(new Columns([.. texts.Select(UiComponent (text) => UI.Ansi(text))]).Style(style ?? ColumnsStyles.Plain)))
             .Example("cui columns \"$(cui chart a=1 b=2 --color always)\" \"$(cui pane Hello)\"", "Two pictures"));
 
         cui.AddCommand("banner", "Shows very large letters", c => c
@@ -142,7 +142,7 @@ internal static class TextCommands
             NoteKind.Error => Callout.Error(),
             _ => Callout.Info(),
         };
-        note.Add(Colored(Source.TextOf(words, file), tags: true));
+        note.Add(Colored(Source.TextOf(words, file), tags: words.Length > 0));
         if (title is not null) note.Title(UI.Markup(title));
         if (style is not null) note.Style(style);
         Program.Print(note);
@@ -160,7 +160,7 @@ internal static class TextCommands
             {
                 try
                 {
-                    banner.Font(BannerFont.Load(font));
+                    banner.Font(Source.Read(font, BannerFont.Load));
                 }
                 catch (Exception e) when (e is FormatException or InvalidDataException)
                 {

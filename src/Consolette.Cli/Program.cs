@@ -24,6 +24,7 @@ internal static class Program
             .Option<int?>("width", "The largest width", null).Check(w => w > 0, "must be more than 0").Called("columns")
             .Flag("plain", "Words and no drawings, for a screen reader")
             .Before(Prepare)
+            .OnError(Explain)
             .Section("Data").Commands(DataCommands.Add)
             .Section("Charts").Commands(ChartCommands.Add)
             .Section("Text").Commands(TextCommands.Add).Commands(ReportCommands.Add)
@@ -60,6 +61,20 @@ internal static class Program
 
     /// <summary>The columns that there are, or that the user wants.</summary>
     public static int Width => Math.Min(_width ?? int.MaxValue, UI.Output.Width);
+
+    // The names of the functions are not in the program that people get, so where it happened would be a list of numbers.
+    private static int? Explain(Exception error)
+    {
+        UI.WriteTo(UiOutput.Error, () => UI.Error(error.Message));
+        return 1;
+    }
+
+    /// <summary>Prints what somebody shows, not wider than <c>--width</c>.</summary>
+    public static void Print(Action show)
+    {
+        if (HasOwnWidth) UI.Write(Source.Lines(UI.Capture(show, Width, UI.Output.Colors)));
+        else show();
+    }
 
     /// <summary>Prints a component, not wider than <c>--width</c>.</summary>
     public static void Print(UiComponent component) => UI.Print(_width is { } width ? new Place(component).Width(width) : component);

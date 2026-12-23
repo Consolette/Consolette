@@ -5,6 +5,10 @@ namespace Consolette;
 /// <summary>
 /// The short messages that are on a screen now. It knows their time and draws them over a finished picture. A full screen and
 /// the moving pictures use the same one.
+/// <para>
+/// A message can hold any component, and that is code of the program. So <see cref="Add"/> and <see cref="Draw"/> ask it for its rows
+/// while nobody holds a lock, and <see cref="Cover(ScreenBuffer, UiTheme)"/> only puts these rows on a picture.
+/// </para>
 /// </summary>
 internal sealed class ToastPile(TimeProvider clock, bool isTest)
 {
@@ -14,7 +18,20 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
     /// <summary>In the last moment the colors fade.</summary>
     private const double FadeSeconds = 0.4;
 
-    private readonly List<(Toast Toast, long Start)> _all = [];
+    /// <summary>A message, since when it is there, and the rows that could be drawn last.</summary>
+    private sealed class Shown(Toast toast, long start, List<Row> rows)
+    {
+        public Toast Toast => toast;
+
+        public long Start => start;
+
+        public List<Row> Rows { get; set; } = rows;
+    }
+
+    private readonly List<Shown> _all = [];
+    private readonly Lock _drawing = new();
+    private volatile bool _stale;
+    private volatile List<Card> _cards = [];
 
     public bool IsEmpty
     {
@@ -24,15 +41,23 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
         }
     }
 
-    public void Add(Toast toast)
+    /// <summary>Adds a message. It is drawn once, so a fault in its component comes to the one who shows it.</summary>
+    public void Add(Toast toast, int width, int height, UiTheme theme)
     {
+        List<Row> rows = toast.Rows(Room(width), 0, 1, IsLow(height), theme);
         lock (_all)
         {
             toast.Open();
             _all.RemoveAll(one => ReferenceEquals(one.Toast, toast)); // shown again: its time starts again
-            _all.Add((toast, clock.GetTimestamp()));
+            _all.Add(new Shown(toast, clock.GetTimestamp(), rows));
             while (_all.Count > Math.Max(1, UI.Toasts.Most)) _all.RemoveAt(0);
         }
+    }
+
+    /// <summary>Takes a message away. False when it was not there any more.</summary>
+    public bool Remove(Toast toast)
+    {
+        lock (_all) return _all.RemoveAll(one => ReferenceEquals(one.Toast, toast)) > 0;
     }
 
     /// <summary>The seconds that are left. In <see cref="UI.Test"/> the time stands still, so no test depends on the speed of the computer.</summary>
@@ -57,35 +82,74 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
             Pass();
             List<Toast> rest = [.. _all.Select(one => one.Toast)];
             _all.Clear();
+            _cards = [];
             return rest;
         }
     }
 
     /// <summary>One message as it looks now.</summary>
-    private readonly record struct Card(Spot Spot, List<Row> Rows, int Gap);
+    private sealed record Card(Spot Spot, List<Row> Rows, int Gap);
+
+    private static bool IsLow(int height) => height < 8;
+
+    private static int Room(int width) => Math.Max(1, width >= 24 ? width - 2 : width);
+
+    /// <summary>
+    /// Draws the messages for a window of this size. When another thread does it at this moment, that one does it once more, so nobody
+    /// waits here.
+    /// </summary>
+    public void Draw(int width, int height, UiTheme theme)
+    {
+        if (_drawing.IsHeldByCurrentThread) return;
+        _stale = true;
+        while (_stale && _drawing.TryEnter())
+        {
+            try
+            {
+                _stale = false;
+                _cards = Cards(width, height, theme);
+            }
+            finally
+            {
+                _drawing.Exit();
+            }
+        }
+    }
 
     private List<Card> Cards(int width, int height, UiTheme theme)
     {
-        var cards = new List<Card>();
-        lock (_all)
+        Shown[] all;
+        lock (_all) all = [.. _all];
+        var cards = new List<Card>(all.Length);
+        bool low = IsLow(height);
+        int room = Room(width);
+        foreach (var group in all.GroupBy(one => one.Toast.Spot))
         {
-            foreach (var group in _all.GroupBy(one => one.Toast.Spot))
+            int least = group.Max(one => RowKit.Widest(Rows(one, room, 0, 1, low, theme)));
+            foreach (Shown one in group)
             {
-                bool low = height < 8;
-                int room = Math.Max(1, width >= 24 ? width - 2 : width);
-                int least = group.Max(one => RowKit.Widest(one.Toast.Rows(room, 0, 1, low, theme)));
-                foreach (var (toast, start) in group)
-                {
-                    double left = Left(toast, start);
-                    if (left <= 0) continue;
-                    List<Row> rows = toast.Rows(room, least, toast.Time is { TotalSeconds: > 0 and var all } ? left / all : 1, low, theme);
-                    if (left < FadeSeconds) rows = Faded(rows, 1 - left / FadeSeconds, theme);
-                    cards.Add(new Card(group.Key, rows, low ? 0 : toast.Look.Gap));
-                }
+                double left = Left(one.Toast, one.Start);
+                if (left <= 0) continue;
+                List<Row> rows = Rows(one, room, least, one.Toast.Time is { TotalSeconds: > 0 and var time } ? left / time : 1, low, theme);
+                if (left < FadeSeconds) rows = Faded(rows, 1 - left / FadeSeconds, theme);
+                cards.Add(new Card(group.Key, rows, low ? 0 : one.Toast.Look.Gap));
             }
         }
 
         return cards;
+    }
+
+    /// <summary>The rows of a message. When its component fails now, for example because its data changes, the last ones stay.</summary>
+    private static List<Row> Rows(Shown one, int room, int least, double left, bool low, UiTheme theme)
+    {
+        try
+        {
+            return one.Rows = one.Toast.Rows(room, least, left, low, theme);
+        }
+        catch (Exception)
+        {
+            return one.Rows;
+        }
     }
 
     private static List<Row> Faded(List<Row> rows, double amount, UiTheme theme) =>
@@ -94,7 +158,7 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
     /// <summary>Draws the messages over the page. The newest one is always there, the older ones as long as there is room.</summary>
     public void Cover(ScreenBuffer page, UiTheme theme)
     {
-        foreach (var group in Cards(page.Width, page.Height, theme).GroupBy(card => card.Spot))
+        foreach (var group in _cards.GroupBy(card => card.Spot))
         {
             int edge = page.Height >= 8 ? 1 : 0, sides = page.Width >= 24 ? 1 : 0, room = page.Height - 2 * edge, used = 0;
             var shown = new List<Card>();
@@ -127,8 +191,8 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
     /// </summary>
     public List<Row> Cover(List<Row> rows, int width, int height, UiTheme theme)
     {
-        if (IsEmpty) return rows;
-        List<Card> cards = Cards(width, height, theme);
+        List<Card> cards = _cards;
+        if (cards.Count == 0) return rows;
         int need = cards.Sum(card => card.Rows.Count + card.Gap);
         if (rows.Count >= need + 3 && RowKit.Widest(rows) > 0)
         {

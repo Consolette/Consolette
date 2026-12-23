@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Consolette.Cli;
@@ -78,8 +79,7 @@ internal static class DataCommands
 
     private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool header, bool expand)
     {
-        Data data = source.Rows(words);
-        if (!header) data = data.WithoutHeader();
+        Data data = source.Rows(words, header ? null : rows => rows.WithoutHeader());
         Table table = new Table([.. data.Headers]).ShowHeader(header).Numbered(numbered).Expand(expand);
         for (int c = 0; c < data.Headers.Count; c++)
             if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
@@ -97,7 +97,8 @@ internal static class DataCommands
 
     private static void List(string[] words, Source source, string? title, KeyValueListStyle? style)
     {
-        Data data = source.DataOf(words, Pairs);
+        Data data = source.DataOf(words, all => Pairs(all.Select(word => Fact(word) ?? Cut(word, word.IndexOf(':')) ?? throw NoPair(word))),
+            rows => rows.Format == "lines" ? Pairs(rows.Rows.Select(row => Fact(row[0]!) ?? [row[0], ""])) : rows);
         var list = new KeyValueList();
         // One row with many columns, or many rows with a name and a value.
         if (data.Rows.Count == 1 && data.Headers.Count > 2) foreach (var (i, name) in data.Headers.Index()) list.Add(name, data.Rows[0][i]);
@@ -107,13 +108,21 @@ internal static class DataCommands
         Program.Print(list);
     }
 
-    // "api=41" "db=77", also "api:41".
-    internal static Data Pairs(string[] words) => Data.Of(["Name", "Value"], words.Select(word =>
+    // "Host=api-1" or "Host: api-1". The value of a fact can have more of these signs: "URL=https://example.com/?q=1".
+    private static string?[]? Fact(string text)
     {
-        int at = word.LastIndexOf('=');
-        if (at < 0) at = word.LastIndexOf(':');
-        return at < 0 ? throw new UiAppException($"\"{word}\" needs a name and a value: name=value", 2) : new string?[] { word[..at].Trim(), word[(at + 1)..].Trim() };
-    }));
+        int equals = text.IndexOf('='), colon = text.IndexOf(": ", StringComparison.Ordinal);
+        return Cut(text, equals < 0 || (colon >= 0 && colon < equals) ? colon : equals);
+    }
+
+    // "api=41", also "api:41". The value is a number, so the name can have more of these signs: "a=b=41".
+    private static string?[]? Load(string text) => Cut(text, text.LastIndexOf('=') is >= 0 and int at ? at : text.LastIndexOf(':'));
+
+    private static string?[]? Cut(string text, int at) => at < 0 ? null : [text[..at].Trim(), text[(at + 1)..].Trim()];
+
+    private static Data Pairs(IEnumerable<string?[]> pairs) => Data.Of(["Name", "Value"], pairs);
+
+    private static UiAppException NoPair(string word) => new($"\"{word}\" needs a name and a value: name=value", 2);
 
     private static void Chart(string[] words, Source source, string? title, string? style, bool standing, bool share)
     {
@@ -131,27 +140,23 @@ internal static class DataCommands
             where TChart : UiBlock<TChart> => Program.Print(title is null ? chart : chart.Title(UI.Markup(title)));
     }
 
+    // The columns of lines that begin with the number.
+    private static readonly string[] CountedLines = ["Value", "Name"];
+
     /// <summary>Names and numbers: the first column with numbers and the first one with texts.</summary>
     private static List<(string Name, double Value)> Values(string[] words, Source source)
     {
-        Data data = source.DataOf(words, PairsWithNumbers);
-        if (data.Headers.Count == 1)
-        {
-            // Lines like "api 41", "41 api" (uniq -c, du) or only numbers.
-            return [.. data.Rows.Index().Where(row => !string.IsNullOrWhiteSpace(row.Item[0])).Select(row => OfLine(row.Item[0]!.Trim(), row.Index + 1))];
-        }
-
-        // Data without names of columns, for example the output of "du": the first line is data too.
-        bool named = !data.StartsWithData();
-        if (!named) data = data.WithoutHeader();
+        // In data without names of columns, for example the output of "du", the first line is data too.
+        Data data = source.DataOf(words, PairsWithNumbers, rows => rows.Headers.Count == 1 ? OfLines(rows) : rows.WithFirstLine());
+        if (data.Format.Length == 0 && data.Rows.Count == 0) return []; // no lines
         int[] numeric = [.. Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric)];
         if (numeric.Length == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         int name = Enumerable.Range(0, data.Headers.Count).Except(numeric).DefaultIfEmpty(-1).First();
         int value = numeric[0];
         if (name < 0 && numeric.Length > 1)
         {
-            // Two columns with numbers: the first one names the bars, "2025,41". Only "du" writes the number before the name.
-            bool numberFirst = !named && data.Format == "tsv" && source.Columns is null;
+            // Two columns with numbers: the first one names the bars, "2025,41". Only "du" and "uniq -c" write the number before the name.
+            bool numberFirst = source.Columns is null && (data is { HasNames: false, Format: "tsv" } || data.Headers.SequenceEqual(CountedLines));
             (name, value) = numberFirst ? (numeric[1], numeric[0]) : (numeric[0], numeric[1]);
         }
 
@@ -161,21 +166,33 @@ internal static class DataCommands
     // In "2025=41" the number stands behind, also when the name looks like one.
     private static Data PairsWithNumbers(string[] words)
     {
-        Data pairs = Pairs(words);
+        Data pairs = Pairs(words.Select(word => Load(word) ?? throw NoPair(word)));
         return pairs.IsNumeric(1) ? pairs : throw new UiAppException($"\"{pairs.Rows.Select(row => row[1]!).FirstOrDefault(value => value.Length > 0 && !Data.IsNumber(value))}\" is not a number.", 2);
     }
 
+    /// <summary>Lines like "api 41", "41 api" (uniq -c) or only numbers. The columns stay in the order of the first line, so "--sort -1" means what one sees.</summary>
+    private static Data OfLines(Data lines)
+    {
+        var pairs = lines.Rows.Index().Where(row => !string.IsNullOrWhiteSpace(row.Item[0])).Select(row => OfLine(row.Item[0]!.Trim(), row.Index + 1)).ToList();
+        bool numberFirst = pairs.Count > 0 && pairs[0].NumberFirst;
+        return Data.Of(numberFirst ? CountedLines : ["Name", "Value"], pairs.Select(pair =>
+        {
+            string number = pair.Value.ToString("R", CultureInfo.InvariantCulture);
+            return numberFirst ? new string?[] { number, pair.Name } : [pair.Name, number];
+        }));
+    }
+
     // "api 41", "api=41", "41 api", or only a number.
-    private static (string Name, double Value) OfLine(string line, int number)
+    private static (string Name, double Value, bool NumberFirst) OfLine(string line, int number)
     {
         char[] marks = [' ', '\t', '='];
         string[] parts = line.Split(marks, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length < 2) return ($"{number}", Need(line));
+        if (parts.Length < 2) return ($"{number}", Need(line), false);
         // Before "=" stands always the name, also when it is a number.
         bool pair = line[parts[0].Length..].TrimStart().StartsWith('=');
-        if (!pair && Data.TryNumber(parts[0], out double first)) return (parts[1], first);
+        if (!pair && Data.TryNumber(parts[0], out double first)) return (parts[1], first, true);
         int at = line.LastIndexOfAny(marks);
-        return (line[..at].TrimEnd(marks), Need(line[(at + 1)..]));
+        return (line[..at].TrimEnd(marks), Need(line[(at + 1)..]), false);
     }
 
     internal static double Need(string text) =>

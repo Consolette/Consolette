@@ -13,7 +13,8 @@ main() {
 
   case $(uname -s) in
     Darwin) os=osx ;;
-    Linux) os=linux ;;
+    Linux) os=linux
+      if ldd --version 2>&1 | grep -qi musl; then fail "There is no program for this Linux (musl, for example Alpine) yet. Build it from the source, see docs/SHELLS.md."; fi ;;
     *) fail "This script is for macOS and Linux. For Windows see install.ps1." ;;
   esac
   case $(uname -m) in

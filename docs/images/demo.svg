@@ -1,0 +1,678 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="756" height="286" viewBox="0 0 756 286" role="img">
+<title>A release in the terminal: questions, progress and a chart</title>
+<style>
+.f-dc7b{animation:0s step-end infinite;animation-duration:16.08s}
+.l1-dc7b{animation-name:l1-dc7b}@keyframes l1-dc7b{0%{visibility:visible}0.4975%{visibility:hidden}}
+.l2-dc7b{animation-name:l2-dc7b}@keyframes l2-dc7b{0%{visibility:visible}0.995%{visibility:hidden}}
+.l5-dc7b{animation-name:l5-dc7b}@keyframes l5-dc7b{0%{visibility:visible}2.4876%{visibility:hidden}}
+.l6-dc7b{animation-name:l6-dc7b}@keyframes l6-dc7b{0%{visibility:visible}2.9851%{visibility:hidden}}
+.l9-dc7b{animation-name:l9-dc7b}@keyframes l9-dc7b{0%{visibility:visible}4.4776%{visibility:hidden}}
+.l11-dc7b{animation-name:l11-dc7b}@keyframes l11-dc7b{0%{visibility:visible}5.4726%{visibility:hidden}}
+.l12-dc7b{animation-name:l12-dc7b}@keyframes l12-dc7b{0%{visibility:visible}5.9701%{visibility:hidden}}
+.l13-dc7b{animation-name:l13-dc7b}@keyframes l13-dc7b{0%{visibility:visible}6.4677%{visibility:hidden}}
+.l14-dc7b{animation-name:l14-dc7b}@keyframes l14-dc7b{0%{visibility:visible}6.9652%{visibility:hidden}}
+.l15-dc7b{animation-name:l15-dc7b}@keyframes l15-dc7b{0%{visibility:visible}7.4627%{visibility:hidden}}
+.l16-dc7b{animation-name:l16-dc7b}@keyframes l16-dc7b{0%{visibility:visible}7.9602%{visibility:hidden}}
+.l17-dc7b{animation-name:l17-dc7b}@keyframes l17-dc7b{0%{visibility:visible}8.4577%{visibility:hidden}}
+.l19-dc7b{animation-name:l19-dc7b}@keyframes l19-dc7b{0%{visibility:visible}9.4527%{visibility:hidden}}
+.l20-dc7b{animation-name:l20-dc7b}@keyframes l20-dc7b{0%{visibility:visible}9.9502%{visibility:hidden}}
+.l33-dc7b{animation-name:l33-dc7b}@keyframes l33-dc7b{0%{visibility:visible}16.4179%{visibility:hidden}}
+.l34-dc7b{animation-name:l34-dc7b}@keyframes l34-dc7b{0%{visibility:visible}16.9154%{visibility:hidden}}
+.l53-dc7b{animation-name:l53-dc7b}@keyframes l53-dc7b{0%{visibility:visible}26.3682%{visibility:hidden}}
+.l70-dc7b{animation-name:l70-dc7b}@keyframes l70-dc7b{0%{visibility:visible}34.8259%{visibility:hidden}}
+.l75-dc7b{animation-name:l75-dc7b}@keyframes l75-dc7b{0%{visibility:visible}37.3134%{visibility:hidden}}
+.l84-dc7b{animation-name:l84-dc7b}@keyframes l84-dc7b{0%{visibility:visible}41.791%{visibility:hidden}}
+.l99-dc7b{animation-name:l99-dc7b}@keyframes l99-dc7b{0%{visibility:visible}49.2537%{visibility:hidden}}
+.l115-dc7b{animation-name:l115-dc7b}@keyframes l115-dc7b{0%{visibility:visible}57.2139%{visibility:hidden}}
+.l168-dc7b{animation-name:l168-dc7b}@keyframes l168-dc7b{0%{visibility:visible}83.5821%{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.f-dc7b{animation:none}}
+</style>
+<rect x=".5" y=".5" width="755" height="285" rx="9" fill="#0f1220" stroke="#465077" stroke-opacity=".6"/>
+<path d="M1 33.5H755" stroke="#465077" stroke-opacity=".6"/>
+<circle cx="22" cy="17" r="4" fill="#9d8cff"/><circle cx="38" cy="17" r="4" fill="#5eead4"/><circle cx="54" cy="17" r="4" fill="#4ade80"/>
+<text x="378" y="22" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="13" fill="#8f98ba">A release in the terminal: questions, progress and a chart</text>
+<g transform="translate(18 52)">
+<g font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="15" fill="#e3e7f5" xml:space="preserve">
+<g><text x="0" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#5eead4">s</text>
+<text x="9" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#5ecde6">h</text>
+<text x="18" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#5faff5">o</text>
+<text x="27" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#799efa">p</text>
+<text x="45" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#b389f1">2</text>
+<text x="54" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#d580d4">.</text>
+<text x="63" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#f472b6">4</text>
+<text x="90" y="13" textLength="225" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">a release in the terminal</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-16.08s"><text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="700">Where should it go?</text></g>
+<g class="f-dc7b l2-dc7b" visibility="hidden" style="animation-delay:-14.8s"><path fill="#e3e7f5" shape-rendering="crispEdges" d="M216 18h9v18h-9z"/>
+<text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="700">Where should it go?</text>
+<text x="207" y="31" textLength="9" lengthAdjust="spacingAndGlyphs">p</text></g>
+<g class="f-dc7b l2-dc7b" visibility="hidden" style="animation-delay:-14.64s"><path fill="#e3e7f5" shape-rendering="crispEdges" d="M225 18h9v18h-9z"/>
+<text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="700">Where should it go?</text>
+<text x="207" y="31" textLength="18" lengthAdjust="spacingAndGlyphs">pr</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-14.48s"><path fill="#e3e7f5" shape-rendering="crispEdges" d="M234 18h9v18h-9z"/>
+<text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="700">Where should it go?</text>
+<text x="207" y="31" textLength="27" lengthAdjust="spacingAndGlyphs">pro</text></g>
+<g class="f-dc7b l12-dc7b" visibility="hidden" style="animation-delay:-14.4s"><path fill="#e3e7f5" shape-rendering="crispEdges" d="M243 18h9v18h-9z"/>
+<text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="700">Where should it go?</text>
+<text x="207" y="31" textLength="36" lengthAdjust="spacingAndGlyphs">prod</text></g>
+<g class="f-dc7b l168-dc7b" style="animation-delay:-13.44s"><text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="31" textLength="171" lengthAdjust="spacingAndGlyphs">Where should it go?</text>
+<text x="207" y="31" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">Production</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-16.08s"><text x="0" y="49" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ Test</text></g>
+<g class="f-dc7b l2-dc7b" visibility="hidden" style="animation-delay:-14.8s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#fbbf24" font-weight="700" text-decoration="underline">P</text>
+<text x="27" y="49" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">roduction</text></g>
+<g class="f-dc7b l2-dc7b" visibility="hidden" style="animation-delay:-14.64s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="49" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#fbbf24" font-weight="700" text-decoration="underline">Pr</text>
+<text x="36" y="49" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">oduction</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-14.48s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="49" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#fbbf24" font-weight="700" text-decoration="underline">Pro</text>
+<text x="45" y="49" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">duction</text></g>
+<g class="f-dc7b l12-dc7b" visibility="hidden" style="animation-delay:-14.4s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="49" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#fbbf24" font-weight="700" text-decoration="underline">Prod</text>
+<text x="54" y="49" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">uction</text></g>
+<g class="f-dc7b l53-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="49" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="700">Which services?</text></g>
+<g class="f-dc7b l115-dc7b" style="animation-delay:-9.2s"><text x="0" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="49" textLength="135" lengthAdjust="spacingAndGlyphs">Which services?</text>
+<text x="171" y="49" textLength="144" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">api, web, worker</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-16.08s"><text x="18" y="67" textLength="63" lengthAdjust="spacingAndGlyphs">Staging</text></g>
+<g class="f-dc7b l17-dc7b" visibility="hidden" style="animation-delay:-14.8s"><text x="18" y="67" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="45" y="67" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="108" y="67" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="162" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="243" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="279" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="360" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">type</text>
+<text x="405" y="67" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">to filter</text></g>
+<g class="f-dc7b l13-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="0" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="67" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">api</text></g>
+<g class="f-dc7b l6-dc7b" visibility="hidden" style="animation-delay:-12.4s"><text x="0" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">■</text>
+<text x="36" y="67" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">api</text></g>
+<g class="f-dc7b l34-dc7b" visibility="hidden" style="animation-delay:-11.92s"><text x="18" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">■</text>
+<text x="36" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">api</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-9.2s"><text x="0" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="67" textLength="270" lengthAdjust="spacingAndGlyphs" font-weight="700">Send 3 services to Production?</text>
+<text x="297" y="67" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[y/</text>
+<text x="324" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">N</text>
+<text x="333" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g>
+<g class="f-dc7b l99-dc7b" style="animation-delay:-7.92s"><text x="0" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="67" textLength="270" lengthAdjust="spacingAndGlyphs">Send 3 services to Production?</text>
+<text x="306" y="67" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#4ade80">Yes</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-16.08s"><text x="18" y="85" textLength="90" lengthAdjust="spacingAndGlyphs">Production</text></g>
+<g class="f-dc7b l19-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="18" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">web</text></g>
+<g class="f-dc7b l9-dc7b" visibility="hidden" style="animation-delay:-11.92s"><text x="0" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">web</text></g>
+<g class="f-dc7b l5-dc7b" visibility="hidden" style="animation-delay:-11.2s"><text x="0" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">■</text>
+<text x="36" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">web</text></g>
+<g class="f-dc7b l20-dc7b" visibility="hidden" style="animation-delay:-10.8s"><text x="18" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">■</text>
+<text x="36" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">web</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.92s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M90 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="603" y="85" textLength="18" lengthAdjust="spacingAndGlyphs">0%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.84s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M90 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="603" y="85" textLength="18" lengthAdjust="spacingAndGlyphs">2%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.76s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M117 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H117"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">10%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M126 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H126"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">12%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M153 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H153"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">17%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M162 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H162"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">20%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M189 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H189"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">25%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M198 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H198"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">27%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M234 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H234"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">35%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M243 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H243"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">37%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M270 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H270"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">42%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.04s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M297 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H297"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">47%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.96s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M306 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H306"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">50%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M333 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H333"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">55%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M342 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H342"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">57%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.72s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M378 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H378"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">65%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.64s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M387 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H387"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">67%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.56s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M414 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H414"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">72%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.48s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M432 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H432"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">75%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.4s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M450 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H450"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">80%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.32s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M468 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H468"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">82%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.24s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M486 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H486"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">87%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.16s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M504 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H504"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">92%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.08s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M531 81H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 81H531"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="594" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">97%</text>
+<text x="639" y="85" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l75-dc7b" style="animation-delay:-6s"><path fill="none" stroke="#4ade80" stroke-width="3" d="M90 81H567"/>
+<text x="0" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="85" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="585" y="85" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#4ade80">100%</text>
+<text x="639" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.9 s</text></g>
+<g class="f-dc7b l16-dc7b" visibility="hidden" style="animation-delay:-16.08s"><text x="18" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="45" y="103" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="108" y="103" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="162" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="243" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="279" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="360" y="103" textLength="36" lengthAdjust="spacingAndGlyphs">type</text>
+<text x="405" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">to filter</text></g>
+<g class="f-dc7b l33-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="18" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="103" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text></g>
+<g class="f-dc7b l9-dc7b" visibility="hidden" style="animation-delay:-10.8s"><text x="0" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">worker</text></g>
+<g class="f-dc7b l11-dc7b" visibility="hidden" style="animation-delay:-10.08s"><text x="0" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯</text>
+<text x="18" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">■</text>
+<text x="36" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">worker</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.92s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M90 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="603" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">0%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.84s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M90 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="603" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">2%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.76s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M108 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H108"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="603" y="103" textLength="18" lengthAdjust="spacingAndGlyphs">7%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M117 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H117"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">10%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M135 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H135"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">12%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M144 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H144"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">15%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M171 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H171"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">20%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M180 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H180"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">22%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M198 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H198"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">27%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M216 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H216"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">30%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M234 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H234"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">32%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.04s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M252 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H252"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">37%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.96s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M261 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H261"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">40%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M288 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H288"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">45%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M297 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H297"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">47%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:02 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.72s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M315 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H315"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">50%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.64s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M324 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H324"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">52%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.56s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M351 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H351"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">57%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.48s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M360 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H360"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">60%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.4s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M378 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H378"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">65%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.32s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M396 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H396"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">67%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.24s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M414 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H414"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">72%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.16s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M423 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H423"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">72%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.08s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M441 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H441"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">77%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M450 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H450"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">80%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-5.92s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M477 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H477"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">85%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-5.84s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M486 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H486"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">87%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-5.76s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M513 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H513"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">92%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-5.68s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M531 99H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 99H531"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="594" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">95%</text>
+<text x="639" y="103" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><path fill="none" stroke="#4ade80" stroke-width="3" d="M90 99H567"/>
+<text x="0" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="103" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="585" y="103" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#4ade80">100%</text>
+<text x="639" y="103" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">2.3 s</text></g>
+<g class="f-dc7b l53-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="18" y="121" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">□</text>
+<text x="36" y="121" textLength="36" lengthAdjust="spacingAndGlyphs">mail</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.92s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M99 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H99"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M2.25 114.75h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="603" y="121" textLength="18" lengthAdjust="spacingAndGlyphs">2%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.84s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M99 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H99"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="603" y="121" textLength="18" lengthAdjust="spacingAndGlyphs">5%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.76s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M135 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H135"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">15%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M153 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H153"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">20%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M198 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H198"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">27%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M216 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H216"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">32%</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M261 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H261"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">42%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M288 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H288"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">47%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M324 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H324"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">55%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M342 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H342"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">60%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M387 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H387"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M2.25 114.75h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">70%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-7.04s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M432 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H432"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">77%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:01 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.96s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M450 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H450"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">82%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M495 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H495"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">92%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l1-dc7b" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M513 117H567"/>
+<path fill="none" stroke="#9d8cff" stroke-width="3" d="M90 117H513"/>
+<path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="594" y="121" textLength="27" lengthAdjust="spacingAndGlyphs">95%</text>
+<text x="639" y="121" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">0:00 left</text></g>
+<g class="f-dc7b l84-dc7b" style="animation-delay:-6.72s"><path fill="none" stroke="#4ade80" stroke-width="3" d="M90 117H567"/>
+<text x="0" y="121" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="585" y="121" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#4ade80">100%</text>
+<text x="639" y="121" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-dc7b l13-dc7b" visibility="hidden" style="animation-delay:-13.44s"><text x="18" y="139" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">0 of 4 chosen</text>
+<text x="162" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Space</text>
+<text x="216" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="297" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="351" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">done</text>
+<text x="414" y="139" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="441" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="504" y="139" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="540" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="621" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">Ctrl+A</text>
+<text x="684" y="139" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">all</text></g>
+<g class="f-dc7b l15-dc7b" visibility="hidden" style="animation-delay:-12.4s"><text x="18" y="139" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">1 of 4 chosen</text>
+<text x="162" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Space</text>
+<text x="216" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="297" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="351" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">done</text>
+<text x="414" y="139" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="441" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="504" y="139" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="540" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="621" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">Ctrl+A</text>
+<text x="684" y="139" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">all</text></g>
+<g class="f-dc7b l14-dc7b" visibility="hidden" style="animation-delay:-11.2s"><text x="18" y="139" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">2 of 4 chosen</text>
+<text x="162" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Space</text>
+<text x="216" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="297" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="351" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">done</text>
+<text x="414" y="139" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="441" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="504" y="139" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="540" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="621" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">Ctrl+A</text>
+<text x="684" y="139" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">all</text></g>
+<g class="f-dc7b l11-dc7b" visibility="hidden" style="animation-delay:-10.08s"><text x="18" y="139" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">3 of 4 chosen</text>
+<text x="162" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Space</text>
+<text x="216" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="297" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="351" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">done</text>
+<text x="414" y="139" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="441" y="139" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="504" y="139" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="540" y="139" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="621" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">Ctrl+A</text>
+<text x="684" y="139" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">all</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><path fill="none" stroke="#465077" stroke-width="1.3" d="M549 135Q544.5 135 544.5 139.95V144M549 135H558M639 135H711M711 135Q715.5 135 715.5 139.95V144"/>
+<text x="0" y="139" textLength="198" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Load after the release</text>
+<text x="567" y="139" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Answers</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><path fill="#5eead4" shape-rendering="crispEdges" d="M63 144h9v18h-9z"/>
+<path fill="#5ee6d7" shape-rendering="crispEdges" d="M72 144h9v18h-9z"/>
+<path fill="#5ee1da" shape-rendering="crispEdges" d="M81 144h9v18h-9z"/>
+<path fill="#5edddd" shape-rendering="crispEdges" d="M90 144h9v18h-9z"/>
+<path fill="#5ed8e0" shape-rendering="crispEdges" d="M99 144h9v18h-9z"/>
+<path fill="#5ed4e3" shape-rendering="crispEdges" d="M108 144h9v18h-9z"/>
+<path fill="#5ecfe5" shape-rendering="crispEdges" d="M117 144h9v18h-9z"/>
+<path fill="#5ecbe8" shape-rendering="crispEdges" d="M126 144h9v18h-9z"/>
+<path fill="#5ec6ea" shape-rendering="crispEdges" d="M135 144h9v18h-9z"/>
+<path fill="#5ec2ed" shape-rendering="crispEdges" d="M144 144h9v18h-9z"/>
+<path fill="#5fbdef" shape-rendering="crispEdges" d="M153 144h9v18h-9z"/>
+<path fill="#5fb8f1" shape-rendering="crispEdges" d="M162 144h9v18h-9z"/>
+<path fill="#5fb4f4" shape-rendering="crispEdges" d="M171 144h9v18h-9z"/>
+<path fill="#5faff6" shape-rendering="crispEdges" d="M180 144h9v18h-9z"/>
+<path fill="#60aaf8" shape-rendering="crispEdges" d="M189 144h9v18h-9z"/>
+<path fill="#60a5fa" shape-rendering="crispEdges" d="M198 144h9v18h-9z"/>
+<path fill="#67a3fa" shape-rendering="crispEdges" d="M207 144h9v18h-9z"/>
+<path fill="#6da2fa" shape-rendering="crispEdges" d="M216 144h9v18h-9z"/>
+<path fill="#72a0fa" shape-rendering="crispEdges" d="M225 144h9v18h-9z"/>
+<path fill="#789ffa" shape-rendering="crispEdges" d="M234 144h9v18h-9z"/>
+<path fill="#7d9dfa" shape-rendering="crispEdges" d="M243 144h9v18h-9z"/>
+<path fill="#829bfa" shape-rendering="crispEdges" d="M252 144h9v18h-9z"/>
+<path fill="#879afa" shape-rendering="crispEdges" d="M261 144h9v18h-9z"/>
+<path fill="#8b98fa" shape-rendering="crispEdges" d="M270 144h9v18h-9z"/>
+<path fill="#8f96fa" shape-rendering="crispEdges" d="M279 144h1.13v18h-1.13z"/>
+<path fill="none" stroke="#465077" stroke-width="1.3" d="M544.5 153L544.5 162M544.5 153L544.5 144M715.5 153L715.5 162M715.5 153L715.5 144"/>
+<text x="0" y="157" textLength="27" lengthAdjust="spacingAndGlyphs">api</text>
+<text x="297" y="157" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">41</text>
+<text x="558" y="157" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">23 ms</text>
+<text x="621" y="157" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#fb7185">▼ 18%</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><path fill="#5eead4" shape-rendering="crispEdges" d="M63 162h9v18h-9z"/>
+<path fill="#5ee6d7" shape-rendering="crispEdges" d="M72 162h9v18h-9z"/>
+<path fill="#5ee1da" shape-rendering="crispEdges" d="M81 162h9v18h-9z"/>
+<path fill="#5edddd" shape-rendering="crispEdges" d="M90 162h9v18h-9z"/>
+<path fill="#5ed8e0" shape-rendering="crispEdges" d="M99 162h9v18h-9z"/>
+<path fill="#5ed4e3" shape-rendering="crispEdges" d="M108 162h9v18h-9z"/>
+<path fill="#5ecfe5" shape-rendering="crispEdges" d="M117 162h9v18h-9z"/>
+<path fill="#5ecbe8" shape-rendering="crispEdges" d="M126 162h9v18h-9z"/>
+<path fill="#5ec6ea" shape-rendering="crispEdges" d="M135 162h9v18h-9z"/>
+<path fill="#5ec2ed" shape-rendering="crispEdges" d="M144 162h9v18h-9z"/>
+<path fill="#5fbdef" shape-rendering="crispEdges" d="M153 162h9v18h-9z"/>
+<path fill="#5fb8f1" shape-rendering="crispEdges" d="M162 162h9v18h-9z"/>
+<path fill="#5fb4f4" shape-rendering="crispEdges" d="M171 162h9v18h-9z"/>
+<path fill="#5faff6" shape-rendering="crispEdges" d="M180 162h9v18h-9z"/>
+<path fill="#60aaf8" shape-rendering="crispEdges" d="M189 162h9v18h-9z"/>
+<path fill="#60a5fa" shape-rendering="crispEdges" d="M198 162h9v18h-9z"/>
+<path fill="#67a3fa" shape-rendering="crispEdges" d="M207 162h9v18h-9z"/>
+<path fill="#6da2fa" shape-rendering="crispEdges" d="M216 162h9v18h-9z"/>
+<path fill="#72a0fa" shape-rendering="crispEdges" d="M225 162h9v18h-9z"/>
+<path fill="#789ffa" shape-rendering="crispEdges" d="M234 162h9v18h-9z"/>
+<path fill="#7d9dfa" shape-rendering="crispEdges" d="M243 162h9v18h-9z"/>
+<path fill="#829bfa" shape-rendering="crispEdges" d="M252 162h9v18h-9z"/>
+<path fill="#879afa" shape-rendering="crispEdges" d="M261 162h9v18h-9z"/>
+<path fill="#8b98fa" shape-rendering="crispEdges" d="M270 162h9v18h-9z"/>
+<path fill="#8f96fa" shape-rendering="crispEdges" d="M279 162h9v18h-9z"/>
+<path fill="#9494fa" shape-rendering="crispEdges" d="M288 162h9v18h-9z"/>
+<path fill="#9893fa" shape-rendering="crispEdges" d="M297 162h9v18h-9z"/>
+<path fill="#9c91fa" shape-rendering="crispEdges" d="M306 162h9v18h-9z"/>
+<path fill="#a08ffa" shape-rendering="crispEdges" d="M315 162h9v18h-9z"/>
+<path fill="#a38dfa" shape-rendering="crispEdges" d="M324 162h9v18h-9z"/>
+<path fill="#a78bfa" shape-rendering="crispEdges" d="M333 162h9v18h-9z"/>
+<path fill="#ad8af6" shape-rendering="crispEdges" d="M342 162h9v18h-9z"/>
+<path fill="#b289f1" shape-rendering="crispEdges" d="M351 162h9v18h-9z"/>
+<path fill="#b888ed" shape-rendering="crispEdges" d="M360 162h9v18h-9z"/>
+<path fill="#bd87e8" shape-rendering="crispEdges" d="M369 162h9v18h-9z"/>
+<path fill="#c285e4" shape-rendering="crispEdges" d="M378 162h9v18h-9z"/>
+<path fill="#c884df" shape-rendering="crispEdges" d="M387 162h9v18h-9z"/>
+<path fill="#cd83db" shape-rendering="crispEdges" d="M396 162h9v18h-9z"/>
+<path fill="#d281d6" shape-rendering="crispEdges" d="M405 162h9v18h-9z"/>
+<path fill="#d77fd2" shape-rendering="crispEdges" d="M414 162h9v18h-9z"/>
+<path fill="#dc7dcd" shape-rendering="crispEdges" d="M423 162h9v18h-9z"/>
+<path fill="#e17bc9" shape-rendering="crispEdges" d="M432 162h9v18h-9z"/>
+<path fill="#e679c4" shape-rendering="crispEdges" d="M441 162h9v18h-9z"/>
+<path fill="#ea77bf" shape-rendering="crispEdges" d="M450 162h9v18h-9z"/>
+<path fill="#ef75bb" shape-rendering="crispEdges" d="M459 162h9v18h-9z"/>
+<path fill="#f472b6" shape-rendering="crispEdges" d="M468 162h9v18h-9z"/>
+<path fill="#9d8cff" shape-rendering="crispEdges" d="M558 164.25h9v15.75h-9zM567 166.5h9v13.5h-9zM576 162h9v18h-9zM585 168.75h9v11.25h-9zM594 171h9v9h-9zM603 175.5h9v4.5h-9zM612 177.75h9v2.25h-9z"/>
+<path fill="none" stroke="#465077" stroke-width="1.3" d="M544.5 171L544.5 180M544.5 171L544.5 162M715.5 171L715.5 180M715.5 171L715.5 162"/>
+<text x="0" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">web</text>
+<text x="486" y="175" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">78</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><path fill="#5eead4" shape-rendering="crispEdges" d="M63 180h9v18h-9z"/>
+<path fill="#5ee6d7" shape-rendering="crispEdges" d="M72 180h9v18h-9z"/>
+<path fill="#5ee1da" shape-rendering="crispEdges" d="M81 180h9v18h-9z"/>
+<path fill="#5edddd" shape-rendering="crispEdges" d="M90 180h9v18h-9z"/>
+<path fill="#5ed8e0" shape-rendering="crispEdges" d="M99 180h9v18h-9z"/>
+<path fill="#5ed4e3" shape-rendering="crispEdges" d="M108 180h9v18h-9z"/>
+<path fill="#5ecfe5" shape-rendering="crispEdges" d="M117 180h9v18h-9z"/>
+<path fill="#5ecbe8" shape-rendering="crispEdges" d="M126 180h1.13v18h-1.13z"/>
+<path fill="none" stroke="#465077" stroke-width="1.3" d="M549 189Q544.5 189 544.5 184.05V180M549 189H711M711 189Q715.5 189 715.5 184.05V180"/>
+<text x="0" y="193" textLength="54" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="144" y="193" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">12</text></g>
+<g class="f-dc7b l70-dc7b" style="animation-delay:-5.6s"><text x="0" y="211" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="211" textLength="216" lengthAdjust="spacingAndGlyphs" fill="#4ade80">Production runs shop 2.4</text></g>
+</g>
+</g>
+</svg>

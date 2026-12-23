@@ -25,6 +25,7 @@ public static class ReadmePictures
     {
         Directory.CreateDirectory(folder);
         foreach ((string name, string svg) in All) File.WriteAllText(Path.Combine(folder, name + ".svg"), svg);
+        ReadmeFilm.Take().Save(Path.Combine(folder, ReadmeFilm.Name + ".svg"), "A release in the terminal: questions, progress and a chart");
     }
 
     private static string Draw(string title, UiTheme theme, int width, Func<UiComponent> build)

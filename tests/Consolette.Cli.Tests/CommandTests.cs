@@ -52,7 +52,7 @@ public class CommandTests
     public void Texts_and_frames()
     {
         Assert.Equal("Deploy finished", Run("say", "<bold>Deploy</> <green>finished</>"));
-        Assert.Equal("╭─ Hi ─╮\n│ one  │\n│ two  │\n╰──────╯", Run("pane", "one\\ntwo", "--title", "Hi"));
+        Assert.Equal("╭─ Hi ─╮\n│ one  │\n│ two  │\n╰──────╯", Run("pane", "one\ntwo", "--title", "Hi"));
         Assert.Equal("src\n├─ a.cs\n╰─ b.cs", Run("tree", "src/a.cs", "src/b.cs"));
     }
 

@@ -28,16 +28,16 @@ public static partial class UI
 
         bool begun = false; // another program may have written the file that is there before
         using var last = new LastMoment(Remove);
-        last.On(PosixSignal.SIGINT, Remove);
+        last.On(PosixSignal.SIGINT, Remove); // .NET ends the program right after it, or the program goes on
         ProgressTask? task = null;
         try
         {
             task = Alone(name, null, ByteColumns);
             using HttpResponseMessage answer = await (client ?? Web.Value).GetAsync(from, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             answer.EnsureSuccessStatusCode();
-            if (answer.Content.Headers.ContentLength is { } size) task.Max(Math.Max(size, 1));
+            if (answer.Content.Headers.ContentLength is { } size) task.Max(size);
             using (Stream source = await answer.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-            using (var target = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.Read, bufferSize: 1, useAsync: true))
+            using (var target = new FileStream(part, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1, useAsync: true))
             {
                 begun = true;
                 var block = new byte[81_920];
@@ -46,6 +46,8 @@ public static partial class UI
                     await target.WriteAsync(block.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     task.Advance(read);
                 }
+
+                if (!File.Exists(part)) await Restore(target).ConfigureAwait(false);
             }
 
             File.Move(part, path, overwrite: true);
@@ -58,6 +60,14 @@ public static partial class UI
             if (error is not OperationCanceledException) task?.Fail(error.Message);
             task?.Dispose();
             throw;
+        }
+
+        // The program handled Ctrl+C by itself and goes on. The name of the file is gone, but the open file still has everything.
+        async Task Restore(FileStream content)
+        {
+            content.Position = 0;
+            using var again = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.Read, bufferSize: 1, useAsync: true);
+            await content.CopyToAsync(again, cancellationToken).ConfigureAwait(false);
         }
 
         void Remove()

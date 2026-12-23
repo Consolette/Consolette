@@ -21,9 +21,16 @@ internal sealed class KeyWatch : IDisposable
     {
         while (!_ended)
         {
-            // A question has its own keys.
-            if (_stage.WantsKeys && QuietKeys.TryRead(out ConsoleKeyInfo key)) _stage.Press(key);
-            else Thread.Sleep(30);
+            try
+            {
+                // A question has its own keys.
+                if (_stage.WantsKeys && QuietKeys.TryRead(out ConsoleKeyInfo key)) _stage.Press(key);
+                else Thread.Sleep(30);
+            }
+            catch (Exception)
+            {
+                Thread.Sleep(30); // nobody can catch an error of this thread, and it would end the program
+            }
         }
     }
 }

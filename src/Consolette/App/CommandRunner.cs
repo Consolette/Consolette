@@ -48,11 +48,23 @@ internal sealed class CommandRunner(CommandDefinition root)
         }
         catch (Exception e)
         {
-            UI.WriteTo(errors, () => UI.Print(UI.ErrorView(e)));
-            code = 1;
+            code = Show(e, errors);
         }
 
-        return root.After?.Invoke(code) ?? code;
+        try
+        {
+            return root.After?.Invoke(code) ?? code;
+        }
+        catch (Exception e)
+        {
+            return Show(e, errors); // the shell of the program goes on
+        }
+    }
+
+    private static int Show(Exception error, UiOutput errors)
+    {
+        UI.WriteTo(errors, () => UI.Print(UI.ErrorView(error)));
+        return 1;
     }
 
     private async Task<int> RunAsync(CommandLine line, string[] args, UiOutput errors, CancellationToken outside)

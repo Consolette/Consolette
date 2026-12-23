@@ -37,6 +37,11 @@ $value = Invoke-UI 'Load' { 40 + 2 }
 Check 'A script block behind a spinner gives its output' ($value -eq 42) $value
 $message = try { Invoke-UI 'Bad' { throw 'the reason' } } catch { "$_" }
 Check 'An error in a script block comes through' ($message -match 'the reason') $message
+$null = Invoke-UI 'Bad' { cmd /c 'exit 3' }
+Check 'A program that fails behind a spinner keeps its code' ($LASTEXITCODE -eq 3) $LASTEXITCODE
+$tokens = $null; $mistakes = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "$PSScriptRoot/../../tools/install.ps1").Path, [ref]$tokens, [ref]$mistakes)
+Check 'The script that installs cui can be read' (-not $mistakes) $mistakes
 # With "Stop", Windows PowerShell 5.1 makes an exception of every line that a program writes to its error output.
 $ErrorActionPreference = 'Continue'
 $text = cui tabel 2>&1 | Out-String

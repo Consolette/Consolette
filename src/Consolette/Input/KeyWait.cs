@@ -13,8 +13,8 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
 
     public KeyWait(string text, TimeSpan? time) : base(text, null)
     {
-        _time = time;
-        if (time is { } limit) Timeout(limit);
+        _time = time == System.Threading.Timeout.InfiniteTimeSpan ? null : time;
+        if (_time is { } limit) Timeout(limit);
         LeaveNothing();
     }
 

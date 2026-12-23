@@ -4,12 +4,12 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Consolette.Cli</RootNamespace>
     <AssemblyName>cui</AssemblyName>
-    <Version>0.1.0</Version>
     <Description>Beautiful tables, charts and questions for zsh, bash, fish and PowerShell.</Description>
     <PublishAot>true</PublishAot>
     <OptimizationPreference>Size</OptimizationPreference>
     <StackTraceSupport>false</StackTraceSupport>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,5 +17,12 @@
     <InternalsVisibleTo Include="Consolette.Cli.Tests" />
     <EmbeddedResource Include="Shell/*" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- "dotnet publish -o ~/.local/bin" puts the program there and nothing else. -->
+  <Target Name="OnlyTheProgram" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' Or '%(Extension)' == '.xml'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

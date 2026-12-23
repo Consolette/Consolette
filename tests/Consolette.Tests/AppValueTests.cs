@@ -54,8 +54,8 @@ public class AppValueTests
     [InlineData("yes", "1")]
     [InlineData("true", "1")]
     [InlineData("", "0")]
-    [InlineData("-1", "2: ✗ --verbose needs a whole number, not \"-1\".")]
-    [InlineData("loud", "2: ✗ --verbose needs a whole number, not \"loud\".")]
+    [InlineData("-1", "2: ✗ --verbose needs a whole number, not \"-1\". It comes from the variable")]
+    [InlineData("loud", "2: ✗ --verbose needs a whole number, not \"loud\". It comes from the variable")]
     public void A_count_from_the_environment_is_its_number(string value, string expected)
     {
         const string Variable = "UI_TEST_VERBOSE";

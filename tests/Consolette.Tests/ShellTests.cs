@@ -140,6 +140,59 @@ public sealed class ShellTests
         }
     }
 
+    // ---------- functions of the program that fail ----------
+
+    /// <summary>Every function that a program can give to its commands, and all of them fail.</summary>
+    private static UiCommandBase Broken()
+    {
+        static IEnumerable<string> Fails() => throw new IOException("git is missing");
+        static IEnumerable<string> FailsLater()
+        {
+            yield return "one";
+            throw new IOException("the network is down");
+        }
+
+        return UI.App("shop", "Manages a small shop")
+            .Command("add", "Adds", c => c.Argument<string>("branch", "Its branch").Suggest(Fails).Do(UI.Write))
+            .Command("take", "Takes", c => c.Argument<string>("branch", "Its branch").OneOf(FailsLater).Do(UI.Write))
+            .Command("set", "Sets", c => c.Option<string>("server", "A server").OneOf(Fails).Do(UI.Write))
+            .Command("none", "Gives no list", c => c.Argument<string>("branch", "Its branch").Suggest(() => null!).Do(UI.Write))
+            .Command("ask", "Asks", c => c.Argument<string>("branch", "Which branch?").Suggest(Fails).Ask().Do(UI.Write))
+            .Command("check", "Checks", c => c.Argument<string>("word", "Word").Check(_ => throw new InvalidOperationException("bad rule"), "must fit").Do(UI.Write))
+            .Command("list", "Shows all", c => c.Before(() => throw new InvalidOperationException("before")).Do(() => { }))
+            .Command("three", "Gives 3", c => c.Do(() => 3))
+            .After(code => code == 3 ? throw new InvalidOperationException("after") : code)
+            .OnError(e => e.Message == "bad rule" ? throw new InvalidOperationException("handler") : null)
+            .Shell("shop> ");
+    }
+
+    [Fact]
+    public void No_function_of_the_program_ends_the_shell()
+    {
+        string text = Run(Broken(), keys => keys
+            .Type("add x").Tab().Enter().Type("take o").Tab().Enter().Type("set --server a").Tab().Enter().Type("set --server=a").Tab().Enter()
+            .Type("none y").Tab().Enter().Type("ask").Enter().See("Which branch?").Type("z").Enter().Type("check a").Enter().Type("list").Enter().Type("three").Enter()
+            .Type("help set").Enter().Type("help take").Enter().Type("add at the end").Escape().Type("exit").Enter());
+        Assert.Contains("shop> add x\nx\n", text);
+        Assert.Contains("the network is down", text);
+        Assert.Contains("git is missing", text); // the value cannot be checked, and that is said
+        Assert.Contains("shop> none y\ny\n", text);
+        Assert.Contains("\nz\n", text);
+        Assert.Contains("bad rule", text);
+        Assert.Contains("before", text);
+        Assert.Contains("after", text);
+        Assert.Contains("--server <text>", text);
+        Assert.EndsWith("shop> exit", text);
+    }
+
+    [Fact]
+    public void Tab_in_the_shell_outside_gets_no_words_instead_of_an_error()
+    {
+        Assert.Equal("", Broken().Test(["[complete]", "zsh", "shop", "add", "x"]).Output);
+        Assert.Equal("", Broken().Test(["[complete]", "zsh", "shop", "take", "o"]).Output);
+        Assert.Equal(0, Broken().Test(["[complete]", "zsh", "shop", "set", "--server", ""]).ExitCode);
+    }
+
     // ---------- the history ----------
 
     [Theory]

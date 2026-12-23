@@ -105,7 +105,7 @@ div.start { display: block; }
 .filter input::placeholder { color: var(--soft); }
 
 /* ---------------------------------------------------------------- pictures */
-pre.term { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--mono); line-height: 1.16; tab-size: 4; white-space: pre; overflow-x: auto; scrollbar-width: thin; font-variant-ligatures: none; }
+pre.term { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--mono); line-height: 1.16; tab-size: 4; white-space: pre; overflow: auto hidden; scrollbar-width: thin; font-variant-ligatures: none; }
 :where(pre.term) b { font-weight: inherit; }
 pre.term a { color: inherit; }
 /* Characters that a font may not have get a cell of their own, so the columns stay straight. */

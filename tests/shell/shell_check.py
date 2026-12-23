@@ -7,7 +7,7 @@ Every shell runs with an empty home folder, so nothing of the user is read or ch
 is not installed is skipped, unless --need names it: then it is a failure (GitHub installs all four).
 The shells are checked at the same time. Exit code 0 = all checks passed.
 """
-import argparse, concurrent.futures, hashlib, os, pty, re, select, shutil, signal, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, glob, hashlib, os, pty, re, select, shutil, signal, subprocess, sys, tempfile, time
 import fcntl, struct, termios
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "terminal"))
@@ -98,11 +98,18 @@ class Shell:
         got = ""
         for pattern, press in keys:
             got += self.read(pattern, limit)
-            time.sleep(0.05)
+            self.wait_for_keys()
             self.send(press)
         got += self.read(rf"MARK{self.marks}:-?\w+\.{self.prompt}", limit)
         code = re.search(rf"MARK{self.marks}:(-?\w+)\.", got)
         return got, code.group(1) if code else "none"
+
+    def wait_for_keys(self):
+        """On a slow computer a question can be on the screen before it reads keys. As long as the terminal itself shows what is typed, nobody reads them."""
+        end = time.time() + 2
+        while time.time() < end and termios.tcgetattr(self.master)[3] & termios.ECHO:
+            time.sleep(0.01)
+        time.sleep(0.05)
 
     def tab(self, typed, expect, limit=6.0):
         """Types a text and Tab, gives back what is on the line, and empties the line."""
@@ -130,6 +137,7 @@ def new_home(name):
     os.symlink(CUI, home + "/bin/cui")
     os.makedirs(home + "/projects/alpha")
     os.makedirs(home + "/projects/beta")
+    os.makedirs(home + "/my pictures")
     return home
 
 
@@ -143,10 +151,46 @@ def posix(name, words, init):
         check(f"{name}: Tab finishes an option", "--title" in got, got[-200:])
         got = shell.tab("cui table --style=RoundedZ", r"RoundedZebra")
         check(f"{name}: Tab finishes a value", "RoundedZebra" in got, got[-200:])
+        got = shell.tab("~/bin/cui tab", r"cui table")
+        check(f"{name}: Tab works for a program that was started with ~", "cui table" in got, got[-200:])
+        for typed, line in (('cui folder "my pi', 'my pictures/'), ("cui folder my\\ pi", "my\\ pictures/"), ("cui folder ~/my\\ pi", "~/my\\ pictures/")):
+            got = shell.tab(typed, re.escape(line))
+            check(f"{name}: Tab finishes {typed}", line in got, got[-200:])
         common(name, shell)
+        old_commands(name, shell)
+        shell.send("ui_run Long sleep 30\r")
+        shell.read("Long", 10)
+        time.sleep(0.4)
+        shell.send("\x03")
+        got, code = shell.run("echo it ended")
+        check(f"{name}: Ctrl+C ends ui_run and leaves no file behind", "it ended" in got and not glob.glob(home + "/cui.*"), got[-300:] + str(glob.glob(home + "/cui.*")))
+        got, code = shell.run("ui_run Alone")
+        check(f"{name}: ui_run says what is missing", code == "2" and "make all" in got, got[-300:])
     finally:
         shell.close()
         shutil.rmtree(home, ignore_errors=True)
+
+
+def old_commands(name, shell):
+    """A command with several lines comes back whole and can run again."""
+    if name == "zsh":
+        for line in ("for i in 1 2", "do echo n$i", "done"):
+            shell.send(line + "\r")
+            time.sleep(0.2)
+        shell.read("n2", 5)
+        shell.send("ui_history 'for i in'\r")
+        shell.read(r"↵ do echo", 8)
+        shell.send("\r")
+        shell.read(r"do echo n\$i\ndone", 5)  # it stands on the command line
+        got, code = shell.run("")
+        check("zsh: an old command with several lines runs again", "n1\nn2\n" in got, got[-400:])
+    else:
+        shell.send("echo \"first\r")
+        time.sleep(0.2)
+        shell.send("second\"\r")
+        shell.read("second\n", 5)
+        got, code = shell.run("ui_history 'echo \"first'", keys=[("↵ second", "\r"), ("Run", "\x04")])
+        check("bash: an old command with several lines runs again", re.search(r"first\nsecond\n[^\n]*MARK", got), got[-400:])
 
 
 def common(name, shell):
@@ -192,11 +236,64 @@ def script(words, text, home, limit=60):
     return r.stdout + r.stderr
 
 
+# What a function of a script can do, and the code that ui_run has to give back.
+RUNS = """
+text=mine log=mine
+fails() { echo "no compiler"; exit 3; }
+early() { false; echo "went on"; }
+own() { trap 'echo bye' EXIT; exit 5; }
+other() { exec sh -c 'exit 6'; }
+killed() { sh -c 'kill -9 $$'; }
+names() { [ "$text $log" = "mine mine" ]; }
+gives() { want=$1; shift; "$@"; got=$?; [ "$got" = "$want" ] && echo "right: $*" || echo "WRONG: $* gave $got and not $want"; }
+gives 0 ui_run A true
+gives 1 ui_run A false
+gives 3 ui_run A fails
+gives 0 ui_run A early
+gives 5 ui_run A own
+gives 6 ui_run A other
+gives 137 ui_run A killed
+gives 127 ui_run A no-such-program
+gives 0 ui_run A names
+(set -C; gives 0 ui_run A true)
+(set -u; gives 0 ui_run A true)
+(set -o pipefail; gives 0 ui_run A true; gives 3 ui_run A fails)
+(set -e; ui_run A true; ui_run A false; echo WRONG); echo "stopped: $?"
+(set -e; ui_run A early; echo WRONG); echo "stopped: $?"
+(set -euo pipefail; ui_run A fails; echo WRONG); echo "stopped: $?"
+(set -e; ui_run A false || echo "handled: $?"; false; echo WRONG); echo "stopped: $?"
+"""
+
+RUNS_BASH = """
+(set -Eeuo pipefail; trap 'echo trapped' ERR; ui_run A fails; echo WRONG); echo "stopped: $?"
+(set -E; trap 'echo trapped' ERR; gives 3 ui_run A fails; trap 'exit 9' ERR; ui_run A early; echo WRONG); echo "stopped: $?"
+"""
+
+
+def runs(name):
+    """ui_run in a script: a failure is never a green check, whatever the script has set."""
+    home = new_home(name)
+    try:
+        env = {"HOME": home, "PATH": home + "/bin:" + os.environ["PATH"], "TMPDIR": home, "LC_ALL": "en_US.UTF-8", **({"DOTNET_ROOT": os.environ["DOTNET_ROOT"]} if "DOTNET_ROOT" in os.environ else {})}
+        text = f'eval "$(cui init {name})"\n' + RUNS + (RUNS_BASH if name == "bash" else "")
+        r = subprocess.run([name, *(["-f"] if name == "zsh" else []), "-c", text], capture_output=True, text=True, timeout=90, env=env, cwd=home, stdin=subprocess.DEVNULL)
+        stops = re.findall(r"stopped: (\d+)", r.stdout)
+        check(f"{name}: ui_run gives the code of its command in every case", "WRONG" not in r.stdout and r.stdout.count("right:") == (14 if name == "bash" else 13) and "handled: 1" in r.stdout, r.stdout + r.stderr[-1500:])
+        check(f"{name}: a script with set -e stops after a failure", stops == ["1", "1", "3", "1"] + (["3", "9"] if name == "bash" else []), str(stops))
+        greens = len(re.findall("✓ A", r.stderr))
+        check(f"{name}: only what worked is green", greens == 7, f"{greens} {r.stderr[-3000:]}")
+        check(f"{name}: ui_run leaves no file behind", not glob.glob(home + "/cui.*"), str(glob.glob(home + "/cui.*")))
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def zsh():
+    runs("zsh")
     posix("zsh", ["zsh", "-f", "-i"], 'PS1="> "; autoload -Uz compinit; compinit -D -u; eval "$(cui init zsh)"')
 
 
 def bash():
+    runs("bash")
     posix("bash", ["bash", "--norc", "--noprofile", "-i"], 'PS1="> "; eval "$(cui init bash)"')
 
 
@@ -262,6 +359,8 @@ def pwsh():
         check("pwsh: frames and text", "╭─ Hi" in got and "│ two" in got and "Deploy done" in got, got[-300:])
         got = script(words, load + "$x = Invoke-UI 'Load' { 40 + 2 }; \"value $x\"", home)
         check("pwsh: a script block behind a spinner gives its output", "value 42" in got and "✓ Load" in got, got[-300:])
+        got = script(words, load + "Invoke-UI 'Load' { sh -c 'exit 3' }; \"code $LASTEXITCODE\"", home)
+        check("pwsh: a program that fails behind a spinner is red", "code 3" in got and "✗ Load" in got, got[-300:])
 
         shell = Shell(["sh"], home)
         try:
@@ -303,6 +402,13 @@ def pipes():
     check("pipe: progress ends when nobody reads its lines", got == ("y\ny\n", 0), str(got))
     got = ends("cui spin Work -- yes | head -2")
     check("pipe: spin ends when nobody reads the output", got == ("y\ny\n", 0), str(got))
+    got = ends("printf 'a\\nb' | cui progress Work --total 2")
+    check("pipe: progress passes the text on as it is", got == ("a\nb", 0), str(got))
+    began = time.time()
+    got = ends("seq 1 999999 | cui progress Work --total 999999 | tail -1")
+    check("pipe: progress is fast with many lines", got == ("999999\n", 0) and time.time() - began < 6, f"{got} {time.time() - began:.1f} s")
+    got = ends("true | cui spin Work --wait")
+    check("pipe: spin --wait without a code is a failure", got == ("", 1), str(got))
     got = ends("seq 1 20000 | cui progress Work | tail -1")
     check("pipe: progress passes every line on", got == ("20000\n", 0), str(got))
     # A pipe can be set so that it does not wait for its reader. Nothing may be lost then.
@@ -380,7 +486,8 @@ def shows():
         check("sh: the command behind a spinner reads the pipe, also with --plain", "\nfrom the pipe\n" in got, got[-300:])
         shell.run("cui copy hello")
         check("sh: copy speaks to the terminal", "\x1b]52;c;aGVsbG8=" in shell.text, shell.text[-300:])
-        got, code = shell.run("for word in start ok end; do cui guide $word \"This is $word\"; done")
+        # In ( ), because the old bash of macOS sometimes writes "child setpgid: Operation not permitted" between two programs of a loop.
+        got, code = shell.run("(for word in start ok end; do cui guide $word \"This is $word\"; done)")
         check("sh: the lines of a guide fit together", "╭ This is start\n│ ✓ This is ok\n│\n╰ This is end" in shell.shown(), shell.shown())
     finally:
         shell.close()
@@ -451,6 +558,13 @@ def install():
             for shell, file in (("/bin/zsh", ".zshrc"), ("/usr/bin/fish", "config.fish"), ("/bin/bash", ".bashrc")):
                 code, got = run(sh, SHELL=shell, CUI_DIR=f"{home}/own folder")
                 check(f"install with {sh}: says what to do in {shell}", code == 0 and file in got and os.path.exists(f"{home}/own folder/cui"), f"{code} {got}")
+        os.makedirs(f"{home}/alpine")
+        for name, line in (("ldd", 'echo "musl libc (x86_64)" >&2; exit 1'), ("uname", '[ "$1" = -m ] && echo x86_64 || echo Linux')):
+            with open(f"{home}/alpine/{name}", "w") as file:
+                file.write(f"#!/bin/sh\n{line}\n")
+            os.chmod(f"{home}/alpine/{name}", 0o755)
+        code, got = run("sh", CUI_DIR=f"{home}/musl", PATH=f"{home}/alpine:{os.environ['PATH']}")
+        check("install: a Linux without a program for it gets nothing and is told so", code == 1 and "musl" in got and not os.path.exists(f"{home}/musl"), f"{code} {got}")
         with open(f"{source}/checksums.txt", "w") as file:
             file.write(re.sub("[0-9a-f]{64}", "0" * 64, sums))
         code, got = run("sh", CUI_DIR=f"{home}/other")

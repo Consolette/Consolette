@@ -230,7 +230,7 @@ public static class MyUi
 | Steps of a job | `new TaskList().Add("Restore", () => { }).Add("Test", () => { }).Retry(2).Run()` | yes, groups, at the same time, skip, stop |
 | Take back what was done when a later step fails | `new TaskList().Add("Copy", () => { }).Undo(() => { }).Add("Upload", () => { }).Retry(3, TimeSpan.FromSeconds(2)).Run()` | yes |
 | Any picture that changes | `UI.Live(live => { live.Show("one"); live.Show(new Pane("two")); })` | yes; a picture that is higher than the window is cut while it moves and whole at the end |
-| Write while something moves | `UI.Live("working", () => Console.WriteLine("a line above"))` | yes |
+| Write while something moves | `UI.Live("working", () => Console.WriteLine("a line above"))` | yes, also a text without a line end, and in a handler for Ctrl+C |
 | Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
 | Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
 | 23 spinners | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |

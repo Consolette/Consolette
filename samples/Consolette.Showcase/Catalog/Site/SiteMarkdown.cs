@@ -67,7 +67,7 @@ internal static partial class SiteMarkdown
                 Flush();
                 int level = Math.Max(2, heading.Groups[1].Length);
                 string words = heading.Groups[2].Value, id = SiteText.Slug(Plain(words));
-                for (int n = 2; headings.Any(h => h.Id == id); n++) id = $"{SiteText.Slug(Plain(words))}-{n}";
+                for (int n = 2; SiteText.PartNames.Contains(id) || headings.Any(h => h.Id == id); n++) id = $"{SiteText.Slug(Plain(words))}-{n}";
                 headings.Add((id, Plain(words)));
                 html.Append($"<h{level} id=\"{id}\"><a href=\"#{id}\">{Inline(words)}</a></h{level}>\n");
                 i++;

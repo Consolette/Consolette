@@ -10,6 +10,7 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
 {
     private readonly Lock _gate = new();
     private readonly LiveStage _stage = new(drawsByItself: true, isConsole: false);
+    private volatile Tuple<int, int>? _seen; // the last size
 
     /// <summary>The keys that come from there.</summary>
     public StreamKeys Keys { get; } = new(keys);
@@ -31,8 +32,19 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
     {
         get
         {
-            (int width, int height) = size?.Invoke() ?? (80, 24);
-            return (Math.Max(1, width), Math.Max(1, height));
+            if (size is null) return (80, 24);
+            try
+            {
+                (int width, int height) = size();
+                (width, height) = (Math.Max(1, width), Math.Max(1, height));
+                if (_seen is not { } seen || seen.Item1 != width || seen.Item2 != height) _seen = Tuple.Create(width, height);
+            }
+            catch (Exception) when (_seen is not null)
+            {
+                // The connection may be closed, so nobody knows it any more. What is drawn has to end in a good way.
+            }
+
+            return (_seen.Item1, _seen.Item2);
         }
     }
 
@@ -50,8 +62,16 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
     {
         lock (_gate)
         {
-            output.Write(bytes);
-            output.Flush();
+            try
+            {
+                output.Write(bytes);
+                output.Flush();
+            }
+            catch (Exception e) when (e is not IOException)
+            {
+                // A stream that was closed at this side says it with another error. Everywhere else an IOException means "the terminal is gone".
+                throw new IOException("The connection to the terminal is closed.", e);
+            }
         }
     }
 }

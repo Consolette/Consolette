@@ -22,6 +22,9 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// <summary>The title without colors, or an empty text.</summary>
     private protected string TitleText => _title?.PlainText ?? string.Empty;
 
+    /// <summary>The title as a line of its own, for a pipe. Null when there is none.</summary>
+    internal StyledLine? TitleLine => TitleText.Length > 0 ? _title!.InOneRow() : null;
+
     /// <summary>The title in one row. The parts that have no color of their own get <paramref name="style"/>.</summary>
     private protected Row TitleRow(UiTheme theme, UiStyle style) => _title?.Row(theme, style) ?? [];
 

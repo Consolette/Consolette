@@ -26,4 +26,10 @@ internal static class PlainText
             _active = before;
         }
     }
+
+    public static void Draw(bool plain, Action draw) => Draw(plain, () =>
+    {
+        draw();
+        return true;
+    });
 }

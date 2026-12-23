@@ -8,4 +8,23 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
   </PropertyGroup>
+
+  <!-- One version for the library and the command. A release gives its own: -p:Version=1.2.3 -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>fihorvat</Authors>
+    <RepositoryUrl>https://github.com/fihorvat/Consolette</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+  </PropertyGroup>
+
+  <!-- Only a project that says IsPackable is a package. It has a PACKAGE.md, the page that people see beside it. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
 </Project>

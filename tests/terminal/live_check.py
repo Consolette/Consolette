@@ -12,7 +12,10 @@ usage: python3 tests/terminal/live_check.py [--show]
   6. a program in the background goes on while something moves;
   7. the keys of a progress work, and the next question gets the ones after it;
   8. another program shows its last lines, and all of them after an error; Ctrl+C ends it too;
-  9. half a download goes away at Ctrl+C; Markdown that arrives in pieces is whole at the end, also when it scrolls.
+  9. half a download goes away at Ctrl+C, and it goes on when the program does; Markdown that arrives in pieces is whole at the end,
+     also when it scrolls;
+  10. what a program prints in its handler for Ctrl+C is there, also when it ends or goes on;
+  11. text without a line end is there after a moment, and it stands in its order; a bar that is full becomes a line.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
@@ -81,15 +84,61 @@ switch (args[0])
         break;
     case "run": Console.WriteLine("code " + UI.Run("Listing", "sh", "-c", "for i in 1 2 3 4 5 6 7; do echo line $i; sleep 0.15; done; sleep 1; exit 3").Code); break;
     case "run-long": UI.Run("Waiting", "sh", "-c", "echo begun $$.; sleep 30"); break;
+    case "handler":
+        Console.CancelKeyPress += (_, e) =>
+        {
+            Console.WriteLine("The files are safe");
+            UI.Warn("12 of 100 were copied");
+            Console.Error.WriteLine("to the error stream");
+            Console.Write("bye");
+            if (args[1] == "exit") Environment.Exit(5);
+            e.Cancel = args[1] == "goes-on";
+        };
+        UI.Progress("Work", 40, task => Slowly(task, 50));
+        break;
+    case "rest":
+        UI.Status("Working", () =>
+        {
+            Console.Write("Reading ... ");
+            Thread.Sleep(1000);
+            UI.Say("ok");
+            Console.Write("Writing ... ");
+            Console.Error.WriteLine("failed");
+            for (int i = 0; i < 130; i++) { Console.Write("."); Thread.Sleep(2); }
+            Console.WriteLine();
+            Console.Write("the last one");
+        });
+        break;
+    case "rest-pause":
+        using (LiveStatus work = UI.Status("Working"))
+        {
+            Thread.Sleep(200);
+            Console.Write("Your name: ");
+            using (work.Pause()) Console.WriteLine("Hello " + Console.ReadLine());
+            Thread.Sleep(300);
+            work.Ok("Done");
+        }
+        break;
+    case "full":
+        foreach (string what in new[] { "Copying", "Packing" })
+        {
+            ProgressTask task = UI.Progress(what, 3);
+            Slowly(task, 60);
+            Console.WriteLine(what + " is done");
+        }
+        Thread.Sleep(200);
+        break;
     case "download":
+        if (args.Length > 2) Console.CancelKeyPress += (_, e) => { e.Cancel = true; UI.Say("This file first"); };
         var server = new TcpListener(IPAddress.Loopback, 0);
         server.Start();
         _ = Task.Run(async () =>
         {
             using TcpClient client = await server.AcceptTcpClientAsync();
             NetworkStream stream = client.GetStream();
-            await stream.WriteAsync("HTTP/1.1 200 OK\\r\\nContent-Length: 1000000\\r\\n\\r\\n"u8.ToArray());
-            while (true) { await stream.WriteAsync(new byte[10_000]); await Task.Delay(50); }
+            int size = args.Length > 2 ? 300_000 : 1_000_000;
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\\r\\nContent-Length: {size}\\r\\n\\r\\n"));
+            for (int sent = 0; sent < size; sent += 10_000) { await stream.WriteAsync(new byte[10_000]); await Task.Delay(50); }
         });
         await UI.Download($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/tool.zip", args[1]);
         break;
@@ -281,13 +330,66 @@ def cases(app):
             after = os.listdir(folder)
         return t.problems((before == ["tool.zip.part"], f"no file while it runs: {before}"), (after == [], f"half a file stays: {after}"))
 
+    def a_download_goes_on_when_the_program_does():
+        with tempfile.TemporaryDirectory(prefix="consolette-download-") as folder:
+            t = LiveTool(app, "download", os.path.join(folder, "tool.zip"), "goes-on", need="%")
+            t.wait(limit=0.3)
+            t.keys(CTRL_C)
+            t.end()
+            after = {name: os.path.getsize(os.path.join(folder, name)) for name in os.listdir(folder)}
+        lines = t.lines()
+        return t.problems((after == {"tool.zip": 300_000}, f"not the whole file: {after}"),
+                          (len(lines) == 2 and lines[0] == "This file first" and lines[1].startswith("✓ tool.zip"), f"the end is not said: {lines}"))
+
+    SAID = ["The files are safe", "! 12 of 100 were copied", "to the error stream", "bye"]
+
+    def handler(what, code):
+        t = LiveTool(app, "handler", what, need="Work")
+        t.wait(limit=0.3)
+        t.keys(CTRL_C)
+        t.end()
+        lines = t.lines()
+        return t.problems((t.process.returncode == code, f"the exit code is {t.process.returncode}"), (lines[:4] == SAID, f"the text of the handler is lost: {lines}"),
+                          (len(lines) == 5 and "Work" in lines[4], f"not one bar below the text: {lines}"))
+
+    def text_of_the_handler_for_ctrl_c():
+        return handler("ends", 130)
+
+    def text_of_a_handler_that_ends_the_program():
+        return handler("exit", 5)
+
+    def text_of_a_handler_that_goes_on():
+        return handler("goes-on", 0)
+
+    def text_without_an_end_while_something_moves():
+        t = LiveTool(app, "rest", need="Reading ...")
+        first = t.lines()
+        t.end()
+        lines = t.lines()
+        return t.problems((len(first) == 2 and first[0] == "Reading ..." and first[1].endswith("Working"), f"it is not above the picture after a moment: {first}"),
+                          (lines[:6] == ["Reading ... ok", "Writing ... failed", "." * 60, "." * 60, "." * 10, "the last one"] and lines[6].startswith("✓ Working"), f"not in its order: {lines}"))
+
+    def a_line_that_the_program_reads_itself():
+        t = LiveTool(app, "rest-pause", need="Your name:")
+        t.wait(limit=0.3)
+        t.keys("Ann", ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems((lines[:2] == ["Your name: Ann", "Hello Ann"] and lines[2].startswith("✓ Done"), f"the answer is not behind the question: {lines}"),)
+
+    def a_full_bar_becomes_a_line():
+        t = LiveTool(app, "full", need="Packing is done")
+        t.end()
+        lines = [re.sub("  .*", "", line) for line in t.lines()]
+        return t.problems((lines == ["✓ Copying", "Copying is done", "✓ Packing", "Packing is done"], f"not in its order: {lines}"),)
+
     def markdown_in_pieces():
         t = LiveTool(app, "markdown", need="the end")
         t.end()
         parts = [f"Part number {i} of 30" for i in range(1, 31)]
         return t.problems((t.lines() == parts[-9:] + ["the end"], f"not the end of the text: {t.lines()}"),)
 
-    helpers = {killed}
+    helpers = {killed, handler}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 

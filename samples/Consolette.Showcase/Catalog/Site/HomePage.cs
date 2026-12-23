@@ -177,7 +177,7 @@ internal sealed partial class SiteWriter
         for (int i = 0; i < shots.Count; i++)
             html.Append($"<label><input type=\"radio\" name=\"shot\" value=\"{SiteText.Slug(Shots[i].Name)}\"{(i == 0 ? " checked" : "")}><span>{Shots[i].Name}</span></label>");
         html.Append("<button type=\"button\" id=\"turn\" aria-pressed=\"false\">Change by itself</button></fieldset>");
-        html.Append($"<div class=\"fader\"><label for=\"width\">Window</label><input type=\"range\" id=\"width\" min=\"0\" max=\"{Widths.Length - 1}\" value=\"{Widths.Length - 1}\"><output id=\"columns\" for=\"width\">{Widths[0]} columns</output></div>");
+        html.Append($"<div class=\"fader\"><label for=\"width\">Window</label><input type=\"range\" id=\"width\" min=\"0\" max=\"{Widths.Length - 1}\" value=\"{Widths.Length - 1}\"><output id=\"columncount\" for=\"width\">{Widths[0]} columns</output></div>");
         html.Append("<fieldset class=\"pads\"><legend>Theme <span id=\"padname\"></span></legend><div>");
         for (int t = 0; t < ThemeNames.All.Count; t++)
         {

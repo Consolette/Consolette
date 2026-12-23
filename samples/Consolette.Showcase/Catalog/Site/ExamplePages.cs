@@ -36,7 +36,7 @@ internal sealed partial class SiteWriter
     {
         if (_ids.TryGetValue(topic, out Dictionary<object, string>? ids)) return ids;
         _ids[topic] = ids = [];
-        var taken = new HashSet<string> { "content", "search", "found", "theme", "themepick", "try" };
+        var taken = new HashSet<string>(SiteText.PartNames);
         void Take(object owner, string name)
         {
             string id = SiteText.Slug(name);

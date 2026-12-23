@@ -32,11 +32,11 @@ internal sealed class Follow : UiPart
         bool isFile = file is not null and not "-";
         if (!isFile && !Pipe.IsThere) throw Source.Missing();
         var follow = new Follow();
-        IEnumerable<string> lines = isFile ? follow.LinesOf(Source.Existing(file!)) : Pipe.Lines();
+        IEnumerable<string> lines = isFile ? follow.LinesOf(Source.Readable(file!)) : Pipe.Lines();
         // Without a keyboard nobody could end it.
         if (!UI.Output.IsInteractive || (!isFile && Console.IsInputRedirected))
         {
-            PassOn(lines);
+            PassOn(isFile ? lines : null);
             return;
         }
 
@@ -46,10 +46,21 @@ internal sealed class Follow : UiPart
         follow._stops = true;
     }
 
-    private static void PassOn(IEnumerable<string> lines)
+    /// <summary>Passes the lines of a file on, or without lines the pipe as it is.</summary>
+    private static void PassOn(IEnumerable<string>? lines)
     {
         NextProgram? next = NextProgram.Find();
-        foreach (string line in lines)
+        if (lines is null && next is not null)
+        {
+            foreach (var (bytes, _) in Pipe.Parts())
+            {
+                if (!next.Write(bytes.Span)) return;
+            }
+
+            return;
+        }
+
+        foreach (string line in lines ?? Pipe.Lines())
         {
             if (next is null) UI.Write(line);
             else if (!next.Write(line)) return;

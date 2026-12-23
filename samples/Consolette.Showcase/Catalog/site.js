@@ -104,7 +104,7 @@
   const monitor = document.getElementById('monitor');
   if (monitor) {
     const shots = all('.shot', monitor), keys = all('input[name=shot]'), turn = document.getElementById('turn');
-    const fader = document.getElementById('width'), columns = document.getElementById('columns');
+    const fader = document.getElementById('width'), columns = document.getElementById('columncount');
     const widths = monitor.dataset.widths.split(' ').map(Number);
     let timer = 0;
 
@@ -248,7 +248,7 @@
   // ---------------------------------------------------------------- search
   // The list of all pages comes with the first use, as a script, so it also works from a disk.
   const field = document.getElementById('search'), found = document.getElementById('found');
-  let pages = null, chosen = -1;
+  let pages = null, asked = false, chosen = -1;
   window.searchPages = list => { pages = list; search(); };
 
   function search() {
@@ -289,8 +289,9 @@
   }
   if (field) {
     field.addEventListener('focus', () => {
-      if (pages || document.getElementById('pages')) { if (field.value) search(); return; }
-      document.head.append(Object.assign(document.createElement('script'), { src: 'search.js', id: 'pages' }));
+      if (asked) { if (field.value) search(); return; }
+      asked = true;
+      document.head.append(Object.assign(document.createElement('script'), { src: 'search.js' }));
     });
     field.addEventListener('input', search);
     field.addEventListener('keydown', ev => {

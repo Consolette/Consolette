@@ -127,7 +127,7 @@ internal static class CodeCommands
         Picture picture;
         try
         {
-            picture = Picture.Load(Source.Existing(file));
+            picture = Source.Read(file, path => Picture.Load(path));
         }
         catch (Exception e) when (e is NotSupportedException or InvalidDataException or FormatException)
         {

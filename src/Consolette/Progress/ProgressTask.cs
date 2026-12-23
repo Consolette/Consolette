@@ -26,7 +26,7 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     internal ProgressTask(Progress progress, StyledLine label, double? max, bool alone = false, ProgressTask? parent = null)
     {
         (_progress, _label, _alone, Parent) = (progress, label.InOneRow(), alone, parent);
-        _max = max is { } end ? Math.Max(0, end) : null;
+        _max = Known(max);
         _began = progress.Clock.GetTimestamp();
         CheckFull();
     }
@@ -208,6 +208,7 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     /// </summary>
     public ProgressTask Advance(double amount, Tone how)
     {
+        if (!double.IsFinite(amount)) return this;
         lock (_lock)
         {
             if (how == Tone.Error) _failed = Math.Max(0, _failed + amount);
@@ -399,9 +400,12 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
         CheckFull();
     }
 
+    /// <summary>An end that is no number, for example after a division by zero, is an end that nobody knows.</summary>
+    private static double? Known(double? max) => max is { } end && double.IsFinite(end) ? Math.Max(0, end) : null;
+
     private void NewMax(double? total)
     {
-        _max = total is { } end ? Math.Max(0, end) : null;
+        _max = Known(total);
         // It was full and now there is more to do: it goes on.
         if (_state is WorkState.Done or WorkState.Warning && (_max is null || _value < _max))
         {

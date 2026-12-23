@@ -8,11 +8,15 @@ function ui_cd --description 'Choose a folder and go there'
 end
 
 function ui_history --description 'Find an old command and put it on the command line'
-    set -l line (history | cui search --title "Old commands" --unique --query "$argv" | string collect)
+    set -l line (history --null | cui search --title "Old commands" --unique --query "$argv" | string collect)
     test -n "$line"; and commandline -r -- $line
 end
 
 function ui_run --description 'Run a command or a function behind a spinner'
+    if test (count $argv) -lt 2
+        cui error 'ui_run needs a text and a command: ui_run "Build" make all'
+        return 2
+    end
     set -l text $argv[1]
     set -e argv[1]
     if functions -q $argv[1]
@@ -40,7 +44,7 @@ end
 # --keys
 # Ctrl+R finds an old command, Alt+C goes to a folder.
 function _cui_history_key
-    set -l line (history | cui search --title "Old commands" --unique --query (commandline | string collect) | string collect)
+    set -l line (history --null | cui search --title "Old commands" --unique --query (commandline | string collect) | string collect)
     test -n "$line"; and commandline -r -- $line
     commandline -f repaint
 end

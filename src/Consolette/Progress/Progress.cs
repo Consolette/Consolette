@@ -153,7 +153,17 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         return this;
     }
 
-    internal void Changed(ProgressTask task) => _lines?.See(task, _columns);
+    /// <summary>
+    /// True for <c>UI.Progress("Copy", 100)</c>: when its task is over, the picture becomes one line as soon as something else is
+    /// written, also when nobody disposes the task.
+    /// </summary>
+    internal bool EndsWithTask { get; init; }
+
+    internal void Changed(ProgressTask task)
+    {
+        _lines?.See(task, _columns);
+        if (EndsWithTask && _part is { IsOver: true } part) _stage!.Over(part);
+    }
 
     /// <summary>Ends the picture. Tasks that nobody ended are done when their end was not known, else stopped.</summary>
     internal void Finish(Exception? error)
@@ -167,9 +177,13 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         IReadOnlyList<ProgressTask> tasks = Tasks;
         // With one task it is clear what failed. With several the error speaks for itself, later.
         foreach (ProgressTask task in tasks) task.Close(error, only: tasks.Count == 1);
-        _room = int.MaxValue;
         StopKeys();
-        if (_part is not null) _stage!.End(_part, width => _leavesNothing ? [] : RowsFor(width));
+        if (_part is null) return;
+        _stage!.End(_part, width =>
+        {
+            _room = int.MaxValue; // here, because the last picture that moves has its own
+            return _leavesNothing ? [] : RowsFor(width);
+        });
     }
 
     private sealed class Part(Progress progress) : LivePart
@@ -177,6 +191,10 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         internal override bool TakesKeys => progress.TakesKeys;
 
         internal override void Press(ConsoleKeyInfo key) => progress.Press(key);
+
+        internal override bool IsOver => progress.EndsWithTask && progress.Tasks is { Count: > 0 } tasks && tasks.All(task => task.State.IsEnd());
+
+        internal override void Close() => progress.Finish(null);
 
         internal override List<Row> Rows(int width, int height)
         {
@@ -268,8 +286,6 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         if (shown.Count == 0) shown = ProgressColumns.Usual().All;
         if (!columns.HasNote) shown.Add(ProgressColumns.WarningNote); // what Warn says must never get lost
         if (lines.Exists(line => line.Now.HasPieces)) shown.Insert(shown.FindLastIndex(column => column.Rank != 1) + 1, columns.Tally);
-        if (_seenWidth != width) _seen.Clear();
-        _seenWidth = width;
         if (UI.Plain) shown.RemoveAll(column => column.Kind == ProgressColumns.Kind.Bar);
 
         SpinnerStyle spinner = columns.SpinnerLook ?? _spinner;
@@ -301,7 +317,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
             }
 
             cells[column] = own;
-            widths[column] = over ? widest : _seen[column] = Math.Max(widest, _seen.GetValueOrDefault(column));
+            widths[column] = over ? widest : Widest(column, widest, width);
         }
 
         Fit(shown, widths, width);
@@ -333,6 +349,17 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         }
 
         return rows;
+    }
+
+    /// <summary>The widest cell of this column so far. Another thread may draw the last picture at the same time.</summary>
+    private int Widest(ProgressColumns.Column column, int cell, int width)
+    {
+        lock (_seen)
+        {
+            if (_seenWidth != width) _seen.Clear();
+            _seenWidth = width;
+            return _seen[column] = Math.Max(cell, _seen.GetValueOrDefault(column));
+        }
     }
 
     private static Row BarOf(Line line, ProgressBarStyle look, int columns, TimeSpan time, UiTheme theme)

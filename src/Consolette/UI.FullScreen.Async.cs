@@ -74,7 +74,7 @@ public sealed partial class UiScreen
         private readonly long _start = Environment.TickCount64;
 
         /// <summary>The milliseconds that are left.</summary>
-        public double Left => timeout is { } time ? time.TotalMilliseconds - (Environment.TickCount64 - _start) : Pause;
+        public double Left => timeout is { } time && time != Timeout.InfiniteTimeSpan ? time.TotalMilliseconds - (Environment.TickCount64 - _start) : Pause;
     }
 
     /// <summary>
@@ -177,10 +177,9 @@ public sealed partial class UiScreen
     private void LookAround()
     {
         if (!_open || _covered || _draw is null || Volatile.Read(ref _waits) > 0 || _shown is not { } shown) return;
-        if (!_stale && (shown.Width, shown.Height) == (Width, Height)) return;
         try
         {
-            Draw();
+            if (_stale || (shown.Width, shown.Height) != (Width, Height)) Draw();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

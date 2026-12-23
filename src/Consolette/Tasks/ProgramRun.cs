@@ -7,14 +7,25 @@ namespace Consolette;
 /// <summary>How another program went that was started with <see cref="UI.Run(string, string, string[])"/> or <see cref="TaskStep.Run(string, string[])"/>.</summary>
 public sealed class ProgramRun
 {
-    private readonly StringBuilder _output = new(), _errors = new();
+    /// <summary>
+    /// After the end of the program its last lines are on their way for a moment. A program that it left behind, such as a server, can
+    /// keep the output open for ever, so this waits only as long as lines come, and never longer than <see cref="MostRest"/>.
+    /// </summary>
+    private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400), MostRest = TimeSpan.FromSeconds(3);
 
-    private ProgramRun(string name) => Name = name;
+    private readonly StringBuilder _output = new(), _errors = new();
+    private readonly Lock _gate = new();
+    private readonly Action<string> _line;
+    private string? _problem; // why it did not begin
+    private long _heard; // when the last line came
+    private bool _over;
+
+    private ProgramRun(string name, Action<string> line) => (Name, _line) = (name, line);
 
     /// <summary>True when the program ended with code 0.</summary>
     public bool Ok => Code == 0;
 
-    /// <summary>The exit code. 127 means that there is no such program, as in a shell.</summary>
+    /// <summary>The exit code. 127 means that there is no such program and 126 that it could not begin, as in a shell.</summary>
     public int Code { get; private set; }
 
     /// <summary>What it wrote to its normal output.</summary>
@@ -25,32 +36,38 @@ public sealed class ProgramRun
 
     private string Name { get; }
 
+    /// <summary>False when it could not begin, so the code is not one of the program.</summary>
+    internal bool Began => _problem is null;
+
     /// <summary>One short sentence about what went wrong.</summary>
-    internal string Problem => Code == 127 ? $"There is no program \"{Name}\"" : $"{Name} ended with code {Code}";
+    internal string Problem => _problem ?? $"{Name} ended with code {Code}";
 
     /// <summary>
     /// Starts the program and waits for its end. Every line that it writes is handed to <paramref name="line"/>. It has no
-    /// keyboard, because its questions could not be seen. A cancelled program is ended with everything that it started.
+    /// keyboard, because its questions could not be seen. A cancelled program is ended with everything that it started. What it
+    /// left behind when it ended by itself goes on.
     /// </summary>
     internal static async Task<ProgramRun> Do(ProcessStartInfo start, Action<string> line, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var run = new ProgramRun(Path.GetFileName(start.FileName));
+        var run = new ProgramRun(Path.GetFileName(start.FileName), line);
+        if (start.WorkingDirectory is { Length: > 0 } folder && !Directory.Exists(folder)) return run.Fails(126, $"There is no folder \"{folder}\"");
         start.FileName = Find(start.FileName);
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
-        using var process = new Process { StartInfo = start };
-        process.OutputDataReceived += (_, e) => Take(e.Data, run._output);
-        process.ErrorDataReceived += (_, e) => Take(e.Data, run._errors);
+        var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+        var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.Exited += (_, _) => exit.TrySetResult();
+        process.OutputDataReceived += (_, e) => run.Take(e.Data, run._output);
+        process.ErrorDataReceived += (_, e) => run.Take(e.Data, run._errors);
         try
         {
             process.Start();
         }
         catch (Win32Exception error)
         {
-            run.Code = File.Exists(start.FileName) ? 126 : 127;
-            Take(run.Code == 127 ? run.Problem : error.Message, run._errors);
-            return run;
+            process.Dispose();
+            return File.Exists(start.FileName) ? run.Fails(126, $"\"{run.Name}\" could not begin: {error.Message}") : run.Fails(127, $"There is no program \"{run.Name}\"");
         }
 
         process.StandardInput.Close();
@@ -58,23 +75,64 @@ public sealed class ProgramRun
         process.BeginErrorReadLine();
         try
         {
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            await exit.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
+            End(process);
             throw;
         }
 
         run.Code = process.ExitCode;
+        // The end of the output. It is not disposed before, or a server that was left behind would end with its next line.
+        Task all = process.WaitForExitAsync(CancellationToken.None);
+        _ = all.ContinueWith(_ => process.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        await run.Rest(all).ConfigureAwait(false);
         return run;
+    }
 
-        void Take(string? text, StringBuilder into)
+    /// <summary>Waits for the last lines.</summary>
+    private async Task Rest(Task all)
+    {
+        long began = Stopwatch.GetTimestamp();
+        Volatile.Write(ref _heard, began);
+        while (!all.IsCompleted && Stopwatch.GetElapsedTime(Volatile.Read(ref _heard)) < Quiet && Stopwatch.GetElapsedTime(began) < MostRest)
+            await Task.WhenAny(all, Task.Delay(Quiet / 8)).ConfigureAwait(false);
+        lock (_gate) _over = true;
+    }
+
+    private static void End(Process process)
+    {
+        try
         {
-            if (text is null) return; // the end of the stream
-            lock (into) into.AppendLine(text);
-            line(text);
+            process.Kill(entireProcessTree: true);
         }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException)
+        {
+            // It has just ended by itself.
+        }
+
+        process.Dispose();
+    }
+
+    private ProgramRun Fails(int code, string problem)
+    {
+        (Code, _problem) = (code, problem);
+        Take(problem, _errors);
+        return this;
+    }
+
+    private void Take(string? text, StringBuilder into)
+    {
+        if (text is null) return; // the end of the stream
+        Volatile.Write(ref _heard, Stopwatch.GetTimestamp());
+        lock (_gate)
+        {
+            if (_over) return;
+            into.AppendLine(text);
+        }
+
+        _line(text);
     }
 
     /// <summary>On Windows npm is "npm.cmd", and only a shell knows that. Elsewhere the name is enough.</summary>

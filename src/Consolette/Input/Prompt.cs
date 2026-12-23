@@ -100,7 +100,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// </summary>
     public TSelf Timeout(TimeSpan after)
     {
-        _patience = after;
+        _patience = after == System.Threading.Timeout.InfiniteTimeSpan ? null : after;
         return (TSelf)this;
     }
 

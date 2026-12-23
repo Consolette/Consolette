@@ -251,6 +251,9 @@ def moving(item):
         elif isinstance(extra, str):
             rc.until(run, lambda: any("Go on now?" in l for l in run.lines()), 15)
             run.keys(extra)
+        elif isinstance(extra, tuple):  # the program waits, because on a busy computer the first picture can come later than any fixed time
+            rc.until(run, lambda: extra[0](run), 15)
+            run.keys(extra[1])
         elif extra is not None and not isinstance(extra, dict):
             rc.until(run, lambda: any("40%" in l for l in run.lines()), 15)
             os.killpg(run.process.pid, extra)

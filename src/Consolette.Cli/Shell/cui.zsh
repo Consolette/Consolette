@@ -7,22 +7,42 @@ ui_cd() {
   folder=$(cui folder "${1:-.}") && [[ -n $folder ]] && cd -- "$folder"
 }
 
+# The old commands, the newest first, with a zero between them: a command can have more than one line.
+_cui_old_commands() {
+  zmodload zsh/parameter
+  print -rN -- "${(@)history}"
+}
+
 # Find an old command and put it on the command line:  ui_history   ui_history docker
 ui_history() {
   local line
-  line=$(fc -rln 1 | cui search --title "Old commands" --unique --query "$*") && [[ -n $line ]] && print -rz -- "$line"
+  line=$(_cui_old_commands | cui search --title "Old commands" --unique --query "$*") && [[ -n $line ]] && print -rz -- "$line"
 }
 
 # Run a command or a function behind a spinner:  ui_run "Build" make all
-# Its output is shown only when it fails. The exit code is the one of the command.
+# Its output is shown only when it fails. The exit code is the one of the command, whatever the script has set
+# (set -e, pipefail) and also when a function ends with "exit".
 ui_run() {
-  local text=$1 log result
-  shift
-  log=$(mktemp "${TMPDIR:-/tmp}/cui.XXXXXX") || return
-  ( "$@" >"$log" 2>&1 </dev/null; print -r -- $? ) | cui spin "$text" --wait --log "$log"
-  result=$pipestatus[2]
-  rm -f -- "$log"
-  return $result
+  if (( $# < 2 )); then
+    cui error 'ui_run needs a text and a command: ui_run "Build" make all'
+    return 2
+  fi
+  ( # in a shell of its own, so nothing here changes the settings of the script; the names cannot hide those of a function
+    zmodload zsh/parameter
+    local _cui_text=$1 _cui_exit=$options[errexit] _cui_return=$options[errreturn] _cui_log _cui_code
+    shift
+    setopt no_err_exit no_err_return
+    _cui_log=$(mktemp "${TMPDIR:-/tmp}/cui.XXXXXX") || exit
+    trap 'rm -f -- "$_cui_log"' EXIT
+    trap 'exit 130' INT
+    (
+      ( options[errexit]=$_cui_exit; options[errreturn]=$_cui_return; "$@" ) >|"$_cui_log" 2>&1 </dev/null
+      _cui_code=$?
+      print -r -- $_cui_code
+      exit $_cui_code
+    ) | cui spin "$_cui_text" --wait --log "$_cui_log"
+    exit $pipestatus[1]
+  )
 }
 
 # Show a menu and run what is chosen:  ui_menu "Server" Start "make start" Stop "make stop"
@@ -38,7 +58,7 @@ ui_menu() {
 # Ctrl+R finds an old command, Alt+C goes to a folder.
 _cui_history_key() {
   local line
-  line=$(fc -rln 1 | cui search --title "Old commands" --unique --query "$BUFFER") && [[ -n $line ]] && BUFFER=$line && CURSOR=$#BUFFER
+  line=$(_cui_old_commands | cui search --title "Old commands" --unique --query "$BUFFER") && [[ -n $line ]] && BUFFER=$line && CURSOR=$#BUFFER
   zle reset-prompt
 }
 _cui_folder_key() {

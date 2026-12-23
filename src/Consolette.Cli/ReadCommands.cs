@@ -97,7 +97,7 @@ internal static class ReadCommands
 
     private static void Hex(string? file, int? rows, string? find, HexStyle? style)
     {
-        HexView view = file is null or "-" ? new HexView(Bytes()) : HexView.FromFile(Source.Existing(file));
+        HexView view = file is null or "-" ? new HexView(Bytes()) : Source.Read(file, path => HexView.FromFile(path));
         Program.Print(view.If(rows, (bytes, count) => bytes.MaxRows(count)).If(find, (bytes, text) => bytes.Find(System.Text.Encoding.UTF8.GetBytes(text), text)).If(style, (bytes, look) => bytes.Style(look)));
     }
 

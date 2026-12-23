@@ -5,6 +5,7 @@
     <AssemblyName>Consolette.Logging</AssemblyName>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
     <PackageId>Consolette.Logging</PackageId>
     <PackageTags>console;terminal;logging;ilogger</PackageTags>
     <Description>Shows the lines of Microsoft.Extensions.Logging with Consolette: colors, values, errors, JSON lines and files.</Description>
@@ -12,6 +13,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="PACKAGE.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
   <ItemGroup>

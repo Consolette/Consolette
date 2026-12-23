@@ -9,13 +9,26 @@ internal sealed class Forecast
 {
     private const double Memory = 6; // seconds after which an old speed counts only a third
 
+    private readonly Lock _gate = new(); // at the end the work draws the last rows, and the thread of the pictures may still draw
     private double _seen = double.NaN, _time, _value, _begin, _speed, _pause, _left = double.NaN;
 
     /// <summary>What gets done in a second. Null in the first half second, when nobody can know it.</summary>
-    public double? Speed => Known ? _speed / Late : null;
+    public double? Speed
+    {
+        get
+        {
+            lock (_gate) return Known ? _speed / Late : null;
+        }
+    }
 
     /// <summary>The seconds that are left, or null.</summary>
-    public double? Left => Known && !double.IsNaN(_left) ? _left : null;
+    public double? Left
+    {
+        get
+        {
+            lock (_gate) return Known && !double.IsNaN(_left) ? _left : null;
+        }
+    }
 
     private bool Known => !double.IsNaN(_seen) && _seen - _begin >= 0.5 && _speed > 0;
 
@@ -26,6 +39,11 @@ internal sealed class Forecast
 
     /// <summary>Tells it how far the work is after so many seconds. <paramref name="from"/> was done before the first one.</summary>
     public void See(double time, double value, double? max, double from = 0)
+    {
+        lock (_gate) Look(time, value, max, from);
+    }
+
+    private void Look(double time, double value, double? max, double from)
     {
         if (double.IsNaN(_seen) || time < _seen || value < _value)
         {

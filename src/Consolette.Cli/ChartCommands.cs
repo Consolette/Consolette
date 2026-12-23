@@ -71,10 +71,9 @@ internal static class ChartCommands
 
     private static void Line(string[] words, Source source, string? title, string? unit, int? height, LineChartStyle? style)
     {
-        Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })));
+        Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })), rows => rows.WithFirstLine());
         // One line of numbers in the pipe: "3 7 4 9".
         if (data.Headers.Count == 1 && data.Rows.Count == 1) data = Data.Of(["Value"], DataCommands.Numbers(data.Rows[0][0] ?? "").Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) }));
-        if (data.StartsWithData()) data = data.WithoutHeader();
         var numeric = Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric).ToList();
         if (numeric.Count == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         // The first column that is not a number names the places from left to right.
@@ -113,8 +112,7 @@ internal static class ChartCommands
 
     private static void Often(string[] words, Source source, int? steps, string? unit, bool middle, string? title, HistogramStyle? style)
     {
-        Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })));
-        if (data.StartsWithData()) data = data.WithoutHeader();
+        Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })), rows => rows.WithFirstLine());
         // Several numbers in one line: "3 7 4 9".
         if (data.Headers.Count == 1 && !data.IsNumeric(0)) data = Data.Of(["Value"], data.Rows.SelectMany(row => DataCommands.Numbers(row[0] ?? "")).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) }));
         int column = Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric).DefaultIfEmpty(-1).First();
@@ -163,8 +161,7 @@ internal static class ChartCommands
 
     private static void Heat(string[] words, Source source, string? title, HeatmapStyle? style)
     {
-        Data data = source.Rows(words);
-        if (data.Headers.Count > 0 && Days.Find(data.Headers[0]) is not null) data = data.WithoutHeader(); // "2026-12-01,4" in the first line
+        Data data = source.Rows(words, rows => Days.Find(rows.Headers[0]) is null ? rows : rows.WithoutHeader()); // "2026-12-01,4" in the first line
         if (data.Headers.Count < 2) throw new UiAppException("A row needs a name and at least one number: Mon,3,9,7", 2);
         double? Value(string?[] row, int column) => Data.TryNumber(row[column] ?? "", out double n) ? n : null;
         Heatmap map;
@@ -173,7 +170,7 @@ internal static class ChartCommands
             Dictionary<DateOnly, double> days = data.Rows.GroupBy(r => Days.Find(r[0])!.Value).ToDictionary(g => g.Key, g => g.Sum(r => Value(r, 1) ?? 0));
             DateOnly last = days.Keys.Max(), first = days.Keys.Min();
             // A year at most, so it stays readable.
-            if (first < last.AddYears(-1)) first = last.AddYears(-1).AddDays(1);
+            if (first.DayNumber < last.DayNumber - 366 && first < last.AddYears(-1)) first = last.AddYears(-1).AddDays(1);
             map = Heatmap.Days(first, last, day => days.TryGetValue(day, out double n) ? n : 0);
         }
         else

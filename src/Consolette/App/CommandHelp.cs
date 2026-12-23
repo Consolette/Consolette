@@ -83,16 +83,15 @@ internal static class CommandHelp
 
     private static string? Short(Parameter option)
     {
-        if (option.Choices is null || !option.OnlyChoices) return null;
-        string all = string.Join('|', option.Choices().Take(6));
+        if (!option.OnlyChoices || option.Offered() is not { Length: > 0 } offered) return null;
+        string all = string.Join('|', offered.Take(6));
         return all.Length <= 24 ? all : null;
     }
 
     private static IEnumerable<string> Notes(Parameter p)
     {
-        if (p.Choices is not null && p.OnlyChoices && (p.Kind == ParameterKind.Argument || Short(p) is null))
+        if (p.OnlyChoices && (p.Kind == ParameterKind.Argument || Short(p) is null) && p.Offered() is { Length: > 0 } all)
         {
-            string[] all = [.. p.Choices()];
             yield return all.Length <= 12 ? string.Join(", ", all) : string.Join(", ", all.Take(6)) + $" and {all.Length - 6} more";
         }
 

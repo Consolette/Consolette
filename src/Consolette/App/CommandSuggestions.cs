@@ -29,7 +29,7 @@ internal sealed class CommandSuggestions(CommandDefinition root)
         var found = new List<Suggestion>();
         foreach ((string word, string help) in known)
         {
-            if (word[0] == ':') found.AddRange(Files(rest, folders: word == ":folders").Select(path => new Suggestion(Quoted(before + path))));
+            if (CommandCompletion.IsPath(word)) found.AddRange(Files(rest, folders: word == ":folders").Select(path => new Suggestion(Quoted(before + path))));
             else if (word.Length > rest.Length && word.StartsWith(rest, StringComparison.OrdinalIgnoreCase)) found.Add(new Suggestion(Quoted(before + word), help));
         }
 
@@ -57,14 +57,14 @@ internal sealed class CommandSuggestions(CommandDefinition root)
     }
 
     /// <summary>The files and folders that begin with the typed path, the folders with a / at their end.</summary>
-    private static List<string> Files(string typed, bool folders)
+    public static List<string> Files(string typed, bool folders)
     {
         int cut = typed.LastIndexOf('/') + 1;
         string folder = typed[..cut], name = typed[cut..];
         var found = new List<string>();
         try
         {
-            foreach (FileSystemInfo one in new DirectoryInfo(folder.Length == 0 ? "." : folder).EnumerateFileSystemInfos("*", Here))
+            foreach (FileSystemInfo one in new DirectoryInfo(folder.Length == 0 ? "." : ValueText.Home(folder)).EnumerateFileSystemInfos("*", Here))
             {
                 bool isFolder = one is DirectoryInfo;
                 if ((folders && !isFolder) || !one.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase) || (one.Name[0] == '.' && name.Length == 0)) continue;
@@ -99,11 +99,34 @@ internal sealed class CommandSuggestions(CommandDefinition root)
         }
         catch (UsageError)
         {
-            // The line is wrong, but the secret in it is still one. The names below find it.
+            return IsPerhapsSecret(line, words);
         }
 
+        Parameter[] arguments = [.. line.Command.Arguments];
         return line.Given.Keys.Any(option => option.IsSecret)
-            || (line.Words.Count > 0 && line.Command.Arguments.Any(argument => argument.IsSecret))
-            || root.All.SelectMany(command => command.Options).Any(option => option.IsSecret && option.Names.Any(name => words.Any(word => word.StartsWith("--" + name, StringComparison.Ordinal))));
+            || (line.Words.Count > 0 && arguments.Any(argument => argument.IsSecret))
+            || (line.CanHaveSecret && line.Words.Count > arguments.Length && !arguments.Any(argument => argument.IsMany)); // the name of the option is missing
+    }
+
+    /// <summary>
+    /// A line with a mistake can have the secret behind a wrong name, so everything that is possible at the place of the mistake counts, and the
+    /// names and letters of all secrets. After the wrong name of a command that is a secret without a name of its own, "unlok abc", and
+    /// everything of the command that was meant. A single word is only a name.
+    /// </summary>
+    private bool IsPerhapsSecret(CommandLine line, string[] words)
+    {
+        if (words is [not ['-', ..]]) return false;
+        List<CommandDefinition> commands = line.Command.Commands;
+        if (line.CanHaveSecret || commands.Exists(command => command.All.Any(one => one.Arguments.Any(p => p.IsSecret)))) return true;
+        if (Array.Exists(words, word => Nearest.To(word, commands.Select(command => command.Name)) is { } name && HasSecretIn(commands.Find(command => command.Name == name)!))) return true;
+        foreach (Parameter option in root.All.SelectMany(command => command.Options))
+        {
+            if (option.IsSecret && Array.Exists(words, word => word.StartsWith("--", StringComparison.Ordinal)
+                ? option.Names.Exists(name => word.AsSpan(2).StartsWith(name)) : word.StartsWith('-') && option.Letters.Exists(word.Contains))) return true;
+        }
+
+        return false;
+
+        static bool HasSecretIn(CommandDefinition command) => command.All.Any(one => one.Parameters.Exists(p => p.IsSecret));
     }
 }
