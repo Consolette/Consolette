@@ -85,7 +85,7 @@ public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
     private protected override bool Use(ConsoleKeyInfo key)
     {
         // Tab always leaves the field of a form, so a question that takes every key is no trap.
-        if (InForm && key.Key == ConsoleKey.Tab) return false;
+        if (key == default || (InForm && key.Key == ConsoleKey.Tab)) return false;
         Begin();
         if (!Key(key)) return false;
         return _used = true;

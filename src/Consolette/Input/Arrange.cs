@@ -63,6 +63,8 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
 
     // ------------------------------------------------------------------ keys
 
+    private protected override PasteUse Paste => _held is null ? base.Paste : PasteUse.Nothing;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow && (_held is not null || key.Modifiers != 0))
@@ -160,7 +162,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
     private protected override string? ReadLine(string line)
     {
         List<Node> rest = Places(), order = [];
-        foreach (string name in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string name in NamesIn(line))
         {
             if (Find(name, out Node? node) is { } problem) return problem;
             if (rest.Remove(node!)) order.Add(node!);

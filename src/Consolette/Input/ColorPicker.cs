@@ -207,6 +207,8 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 
     // ------------------------------------------------------------------ keys
 
+    private protected override PasteUse Paste => PasteUse.Line;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Place();

@@ -9,21 +9,27 @@ namespace Consolette;
 /// </summary>
 internal static class PlainText
 {
-    [ThreadStatic] private static bool _active;
+    [ThreadStatic] private static bool _active, _asked;
 
     public static bool IsActive => _active;
 
-    public static T Draw<T>(bool plain, Func<T> draw)
+    /// <summary>
+    /// The same, while somebody types: a quiet example or suggestion looks like typed text there. The text of a picture, <c>ToText()</c>, has no cursor, so
+    /// nobody takes it for typed.
+    /// </summary>
+    public static bool HidesQuiet => _active && _asked;
+
+    public static T Draw<T>(bool plain, Func<T> draw, bool asked = false)
     {
-        bool before = _active;
-        _active = plain;
+        (bool, bool) before = (_active, _asked);
+        (_active, _asked) = (plain, asked);
         try
         {
             return draw();
         }
         finally
         {
-            _active = before;
+            (_active, _asked) = before;
         }
     }
 

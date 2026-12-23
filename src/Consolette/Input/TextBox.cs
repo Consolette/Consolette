@@ -68,9 +68,7 @@ public sealed class TextBox<T> : WordPrompt<TextBox<T>, T> where T : IParsable<T
     private string? _message;
 
     /// <summary>Creates the question.</summary>
-    public TextBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
-    {
-    }
+    public TextBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader) => Editor.Break = " | "; // two pasted values are never one
 
     /// <summary>Creates a field that reads from <paramref name="reader"/>.</summary>
     public TextBox(IInputReader reader) : base(null, reader)
@@ -99,6 +97,8 @@ public sealed class TextBox<T> : WordPrompt<TextBox<T>, T> where T : IParsable<T
     }
 
     private protected override string TextOf(T answer) => Answers.Text(answer);
+
+    private protected override string QuietText => base.QuietText.Length > 0 || HasDefault ? base.QuietText : DateText.OrderOf(typeof(T));
 }
 
 /// <summary>Reads typed values and finds simple words for what is wrong.</summary>
@@ -113,26 +113,26 @@ internal static class Answers
         return shown == count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {count - shown:N0} more"), theme.MutedStyle);
     }
 
-    /// <summary>Reads a value. Decimal numbers may have a point or a comma.</summary>
+    /// <summary>Reads a value. Numbers and dates are read the same way in every question.</summary>
     public static bool TryParse<T>(string text, out T answer, out string problem) where T : IParsable<T>
     {
         if (UI.Values.Find(typeof(T)) is { CanRead: true }) return TryReadKnown(text, out answer, out problem);
+        bool decimals = IsDecimal(typeof(T));
+        if (decimals || IsWhole(typeof(T))) return NumberText.TryRead(text, decimals, IsPositive(typeof(T)), out answer, out problem);
         text = text.Trim();
         problem = string.Empty;
         CultureInfo own = CultureInfo.CurrentCulture, all = CultureInfo.InvariantCulture;
-        bool good;
-        if (typeof(T) == typeof(TimeSpan) && TryDuration(text, out TimeSpan time)) return Is((T)(object)time, out answer);
-        if (typeof(T) == typeof(bool) && YesOrNo(text) is { } yes) return Is((T)(object)yes, out answer);
-        if (IsDecimal(typeof(T))) good = T.TryParse(text.Replace(',', '.'), all, out answer!);
-        else if (IsWhole(typeof(T))) good = T.TryParse(text, all, out answer!);
-        else good = T.TryParse(text, own, out answer!) || T.TryParse(text, all, out answer!);
-        if (good) return true;
-        problem = Wanted(typeof(T));
-        if (IsWhole(typeof(T)) && text.TrimStart('-', '+') is { Length: > 0 } digits && digits.All(char.IsAsciiDigit))
+        if (DateText.Knows(typeof(T)))
         {
-            problem = text[0] == '-' && !text.TrimStart('-').All(c => c == '0') && IsPositive(typeof(T)) ? "Please type a number that is not below 0" : "This number is too big";
+            if (DateText.TryRead(typeof(T), text, out object? moment)) return Is((T)moment, out answer);
+            (answer, problem) = (default!, DateText.TwoDays(text) ?? Wanted(typeof(T)));
+            return false;
         }
 
+        if (typeof(T) == typeof(TimeSpan) && TryDuration(text, out TimeSpan time)) return Is((T)(object)time, out answer);
+        if (typeof(T) == typeof(bool) && YesOrNo(text) is { } yes) return Is((T)(object)yes, out answer);
+        if (T.TryParse(text, own, out answer!) || T.TryParse(text, all, out answer!)) return true;
+        problem = Wanted(typeof(T));
         return false;
 
         static bool Is(T value, out T result)
@@ -181,7 +181,7 @@ internal static class Answers
     {
         if (UI.Values.Find(typeof(T)) is { HasChoices: true } kind) return [.. kind.Choices().Cast<T>()];
         Type type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-        return type.IsEnum ? [.. Enum.GetNames(type).Select(name => (T)Enum.Parse(type, name)).Distinct()] : null;
+        return type.IsEnum ? [.. EnumChoices.Named(type).Cast<T>()] : null;
     }
 
     /// <summary>Reads with a function of the program.</summary>
@@ -210,6 +210,7 @@ internal static class Answers
         DateTime time => time.ToString(time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
         TimeOnly time => time.ToString(time.Second == 0 ? "HH:mm" : "HH:mm:ss", CultureInfo.InvariantCulture),
         Enum name => EnumNames.Of(name),
+        double or float or decimal or Half => NumberText.Write((IFormattable)value),
         IFormattable other => other.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? string.Empty,
     };

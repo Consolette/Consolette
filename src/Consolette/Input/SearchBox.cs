@@ -87,6 +87,8 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
 
     private protected override void DefaultChanged(T value) => GoTo(value);
 
+    private protected override Node? AtStart(List<Node> items) => HasDefault ? ItemWith(DefaultValue, items) : null;
+
     // ------------------------------------------------------------------ items from a server
 
     private protected override bool Proceed(bool now)

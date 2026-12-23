@@ -108,7 +108,7 @@ public sealed partial class Pager : UiBlock<Pager>
     public void Show(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using PromptTerminal? terminal = UI.Output.IsInteractive ? PromptTerminal.Open(null, pipeIsData: true) : null;
+        using PromptTerminal? terminal = UI.Output.IsInteractive ? PromptTerminal.Open(null, pipeIsData: true, TitleText, cancellationToken) : null;
         if (terminal is null || Fits(terminal.Output.Size))
         {
             if (TitleText.Length > 0) UI.Print(new StyledLine(string.Empty).Styled(TitleText, UI.Theme.HeadingStyle));
@@ -117,7 +117,7 @@ public sealed partial class Pager : UiBlock<Pager>
         }
 
         Again();
-        using var screen = new UiScreen(terminal.Output, terminal.Reader);
+        using var screen = new UiScreen(terminal.Output, terminal.Reader, terminal.Turn);
         try
         {
             ConsoleKeyInfo? key;

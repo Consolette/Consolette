@@ -209,7 +209,10 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>The problem with a typed text, or null when nothing is typed or it is a day.</summary>
-    private protected string? TypedProblem => _typed.Text.Length > 0 && !DateText.TryDay(_typed.Text, _before, Now, out _) ? DateText.Wanted : null;
+    private protected string? TypedProblem => _typed.Text.Length > 0 && !DateText.TryDay(_typed.Text, _before, Now, out _) ? NoDay(_typed.Text) : null;
+
+    /// <summary>What to say about a text that is not a day.</summary>
+    private protected string NoDay(string text) => DateText.TwoDays(text, Day) ?? DateText.Wanted;
 
     private protected override bool IsTyping => _typed.Text.Length > 0;
 
@@ -223,6 +226,8 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     // ------------------------------------------------------------------ keys
+
+    private protected override PasteUse Paste => PasteUse.Line;
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
@@ -290,7 +295,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     {
         if (IsTyping)
         {
-            string seen = TypedProblem is null ? "  " + TextOf(Day) : string.Empty;
+            string seen = "  " + (TypedProblem is null ? TextOf(Day) : "like 2026-12-28");
             return _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), seen);
         }
 

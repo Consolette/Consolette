@@ -67,6 +67,11 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
         return false;
     }
 
+    void IKeySource.GiveBack(IReadOnlyList<ConsoleKeyInfo> early)
+    {
+        if (_stdin is null) TypedAhead.PutBack(early);
+    }
+
     private static bool IsEnd(ConsoleKeyInfo key) => key is { Key: ConsoleKey.None, Modifiers: 0, KeyChar: '\0' or '\x04' };
 
     /// <summary>True when a key is waiting to be read (non-blocking).</summary>

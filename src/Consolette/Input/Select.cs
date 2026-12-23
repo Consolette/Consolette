@@ -25,6 +25,15 @@ public sealed class Select<T> : ListPrompt<Select<T>, T, T>
 
     private protected override void DefaultChanged(T value) => GoTo(value);
 
+    private protected override Node? AtStart(List<Node> items) => HasDefault ? ItemWith(DefaultValue, items) : null;
+
+    /// <summary>Puts the cursor on this item.</summary>
+    internal Select<T> StartAt(T value)
+    {
+        GoTo(value);
+        return this;
+    }
+
     private protected override void Take(Node node) => AnswersNow = true;
 
     private protected override bool TryRead([MaybeNullWhen(false)] out T answer, out string problem) => One(this, out answer, out problem);

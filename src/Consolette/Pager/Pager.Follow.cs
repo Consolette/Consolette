@@ -3,6 +3,8 @@ namespace Consolette;
 // A text that gets longer while the user reads it.
 public sealed partial class Pager
 {
+    private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(300);
+
     private readonly List<string>? _lines;
     private bool _rereads, _isOld; // a component can show something else in every picture
     private int _seen;
@@ -95,7 +97,7 @@ public sealed partial class Pager
         }
 
         Pager pager = new Pager().Title(title).Follow();
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); // a source that hangs can still look at it later
         Task reading = Task.Run(() => pager.Read(lines, stop), CancellationToken.None);
         bool ended = false;
         try
@@ -111,17 +113,36 @@ public sealed partial class Pager
             // The source has failed, or the program has stopped it. The next line says which one.
         }
 
-        await stop.CancelAsync().ConfigureAwait(false);
-        await reading.ConfigureAwait(false);
+        Task closing = Close(reading, stop);
+        // A source that does not look at the token still waits for its next line. Nobody waits for it: it ends as soon as that line comes.
+        if (await Task.WhenAny(closing, Task.Delay(Patience, CancellationToken.None)).ConfigureAwait(false) == closing) await closing.ConfigureAwait(false);
+        else _ = closing.ContinueWith(static late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         cancellationToken.ThrowIfCancellationRequested();
         if (!ended) throw PromptLoop.Quietly(title);
+    }
+
+    private static async Task Close(Task reading, CancellationTokenSource stop)
+    {
+        try
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await reading.ConfigureAwait(false);
+        }
+        finally
+        {
+            stop.Dispose();
+        }
     }
 
     private async Task Read(IAsyncEnumerable<string> lines, CancellationTokenSource stop)
     {
         try
         {
-            await foreach (string line in lines.WithCancellation(stop.Token).ConfigureAwait(false)) Add(line);
+            await foreach (string line in lines.WithCancellation(stop.Token).ConfigureAwait(false))
+            {
+                if (stop.IsCancellationRequested) break; // this ends the source, also one that does not know the token
+                Add(line);
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {

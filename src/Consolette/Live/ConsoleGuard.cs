@@ -10,13 +10,14 @@ namespace Consolette;
 internal sealed class ConsoleGuard : IDisposable
 {
     private readonly LastMoment _end;
+    private readonly ShellStop _stop;
     private readonly CaughtConsole _console;
 
     public ConsoleGuard(LiveStage stage)
     {
         Action signal = () => stage.Rescue(); // the program can still say that it goes on
         _end = new LastMoment(() => stage.Rescue(ends: true), signal).On(PosixSignal.SIGINT, signal);
-        if (!OperatingSystem.IsWindows()) _end.On(PosixSignal.SIGTSTP, signal).On(PosixSignal.SIGCONT, stage.Continue);
+        _stop = new ShellStop(signal, stage.Continue);
         _console = new CaughtConsole(stage);
     }
 
@@ -32,6 +33,7 @@ internal sealed class ConsoleGuard : IDisposable
     public void Dispose()
     {
         _end.Dispose();
+        _stop.Dispose();
         _console.Dispose();
     }
 }

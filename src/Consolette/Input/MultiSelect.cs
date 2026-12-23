@@ -170,7 +170,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         Prepare();
         if (line.Trim().Length == 0) return null;
         foreach (Node node in All) node.IsChosen &= !node.IsOpen; // what is closed stays as it is
-        foreach (string name in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string name in NamesIn(line))
         {
             if (Find(name, out Node? node) is { } problem && node is not { IsChosen: true }) return problem;
             node!.IsChosen = true;

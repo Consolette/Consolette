@@ -4,6 +4,19 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
+/// <summary>What a question does with a pasted text.</summary>
+internal enum PasteUse
+{
+    /// <summary>It is typed, letter by letter.</summary>
+    Typed,
+
+    /// <summary>It is read as one answer, like the line of a pipe.</summary>
+    Line,
+
+    /// <summary>Nothing: a letter answers here, and nobody has pressed it.</summary>
+    Nothing,
+}
+
 /// <summary>
 /// The base of every question: label, help, look, default, checks and asking. <c>Ask()</c> waits for the answer and
 /// leaves one line on the screen. A question is a component too: <c>Print()</c> shows its picture, and it can stand
@@ -19,8 +32,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private TimeSpan? _patience;
     private TResult? _default, _answer;
     private bool? _focused, _showKeys;
-    private bool _refused, _leavesNothing, _hasDefault;
-    private string _problem = string.Empty, _busy = string.Empty;
+    private bool _refused, _leavesNothing, _hasDefault, _byLine;
+    private string _problem = string.Empty, _busy = string.Empty, _pasted = string.Empty, _badPaste = string.Empty;
     private int _limit = int.MaxValue, _seconds = -1;
     private PromptStage _stage;
 
@@ -129,7 +142,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     {
         string? empty = Emptiness();
         if (empty is not null && !IsAnswered) throw new InvalidOperationException(empty);
-        return Run(empty, cancellationToken) ? _answer! : throw PromptLoop.Quietly(LabelText);
+        return Run(empty, cancellationToken) ? _answer! : throw PromptLoop.Escaped(LabelText);
     }
 
     /// <summary>Asks and returns false when the user presses Esc, and when a list has no items.</summary>
@@ -305,6 +318,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>What Enter does here when it does not answer, or null.</summary>
     private protected virtual string? EnterDoes => null;
 
+    /// <summary>What a pasted text does here.</summary>
+    private protected virtual PasteUse Paste => PasteUse.Typed;
+
     /// <summary>True for a text with several lines.</summary>
     private protected virtual bool TakesLines => false;
 
@@ -370,7 +386,10 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     private protected virtual Task<string?>? CheckSlowly(TResult answer, CancellationToken cancellationToken) => _slowCheck?.Invoke(answer, cancellationToken);
 
-    /// <summary>A form gives the message of a slow check to the field it is about.</summary>
+    /// <summary>A form gives a message to the field it is about.</summary>
+    private protected virtual bool TakeProblem(string problem) => false;
+
+    /// <summary>The same for the message of a slow check.</summary>
     private protected virtual bool TakeSlowProblem(string problem) => false;
 
     private protected virtual bool HasSlowCheck => _slowCheck is not null;
@@ -388,6 +407,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     /// <summary>How to answer with a line of text, for <see cref="UI.Plain"/>.</summary>
     private protected virtual string HowTo => string.Empty;
+
+    /// <summary>True when the picture shows an answer that Enter takes, for example a marked item.</summary>
+    private protected virtual bool ShowsAnswer => true;
 
     /// <summary>True for a question that shows its value as a drawing, such as stars or a line with a knob. <see cref="UI.Plain"/> leaves it out.</summary>
     private protected virtual bool IsDrawn => false;
@@ -425,12 +447,22 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
             Body = words ? null : body,
             Below = below,
             OpenRows = openRows,
-            Keys = UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle) : KeysShown && !UI.Plain ? keys : null,
+            Keys = UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle)
+                : _byLine ? HowToAnswer(theme)
+                : KeysShown && !UI.Plain ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
             Problem = _problem,
             Refused = _refused,
             Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ checking" : string.Empty,
         };
+    }
+
+    /// <summary>How to answer with a line, when the picture is the one with colors and keys.</summary>
+    private Func<int, Row>? HowToAnswer(UiTheme theme)
+    {
+        if (!KeysWanted || HowTo.Length == 0) return null;
+        string text = ShowsAnswer && TryRead(out _, out _) ? HowTo + " Enter takes what is shown." : HowTo;
+        return room => RowKit.Of(RowKit.Shorten(text, room), theme.MutedStyle);
     }
 
     private protected override bool DrawsTitle => true;
@@ -483,6 +515,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private string? Check([MaybeNull] out TResult answer)
     {
         if (!TryRead(out answer, out string problem)) return problem;
+        if (_badPaste.Length > 0) return _badPaste;
         foreach (Func<TResult, string?> check in _checks)
         {
             if (check(answer) is { Length: > 0 } message) return message;
@@ -523,6 +556,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.IsGood => IsValid;
 
+    bool IQuestion.ByLine { get => _byLine; set => _byLine = value; }
+
     Row IQuestion.Summary(UiTheme theme) => TryRead(out TResult? answer, out _) ? Describe(answer, theme) : Unanswered(theme);
 
     bool IQuestion.IsSlow => HasSlowCheck;
@@ -532,6 +567,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     void IQuestion.Restart()
     {
         if (_stage != PromptStage.Open) Clear();
+        _badPaste = string.Empty;
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
         _focused ??= true;
     }
@@ -539,6 +575,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     void IQuestion.Reset()
     {
         Clear();
+        _badPaste = string.Empty;
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
     }
 
@@ -571,20 +608,22 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         if (_stage != PromptStage.Open) return;
         if (Ends(key))
         {
-            if (!NextPart()) Enter();
+            if (_badPaste.Length > 0 || !NextPart()) Enter();
             return;
         }
 
         ((IQuestion)this).Handle(key);
         if (!AnswersNow) return;
         AnswersNow = false;
-        ((IQuestion)this).Accept(finish: true);
+        if (!KeyBurst.IsPasted) ((IQuestion)this).Accept(finish: true);
     }
 
     bool IQuestion.Handle(ConsoleKeyInfo key)
     {
+        if ((KeyBurst.IsPasted || key == default) && Paste != PasteUse.Typed) return Paste == PasteUse.Line && TakePaste(key.KeyChar);
         _problem = _refused ? _problem : string.Empty;
-        bool used = UseOwn(key) || Use(key);
+        bool used = (!KeyBurst.IsPasted && UseOwn(key)) || Use(key);
+        if (used) _badPaste = string.Empty;
         if (_refused && used)
         {
             _problem = ChecksWhileTyping ? Check(out _) ?? string.Empty : string.Empty;
@@ -594,13 +633,35 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         return used;
     }
 
-    bool IQuestion.NextPart() => NextPart();
+    /// <summary>Collects a pasted text. At its end it is read like the line of a pipe. When that is not possible, Enter does not take the old answer.</summary>
+    private bool TakePaste(char c)
+    {
+        if (KeyBurst.IsPasted)
+        {
+            if (_pasted.Length < 1000) _pasted += c is '\n' or '\t' ? ' ' : c == '\0' ? string.Empty : c;
+            return true;
+        }
+
+        string text = _pasted.Trim();
+        _pasted = _badPaste = string.Empty;
+        if (text.Length == 0) return false;
+        if (ReadLine(text) is { } problem) Refuse(_badPaste = problem.StartsWith('"') ? problem : $"\"{RowKit.Shorten(text, 40)}\": {problem}");
+        else if (_refused)
+        {
+            _problem = Check(out _) ?? string.Empty;
+            _refused = _problem.Length > 0;
+        }
+
+        return true;
+    }
+
+    bool IQuestion.NextPart() => _badPaste.Length == 0 && NextPart();
 
     bool IQuestion.Accept(bool finish)
     {
         if (Check(out TResult? answer) is { } problem)
         {
-            Refuse(problem);
+            Refuse(TakeProblem(problem) ? string.Empty : problem);
             return false;
         }
 

@@ -137,7 +137,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     {
         if (line.Trim().Length == 0) return null;
         var chosen = new HashSet<int>();
-        foreach (string name in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string name in NamesInLine.Split(line, Data.Items.Select(NameOf)))
         {
             if (Find(name, out int row) is { } problem) return problem;
             chosen.Add(row);

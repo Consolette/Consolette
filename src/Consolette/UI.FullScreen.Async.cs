@@ -22,37 +22,76 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(work);
         _ = Theme; // it asks the terminal for its background, and later the keys belong to the screen
-        var screen = new UiScreen(GuideOutput.Without(Output));
+        KeyTurn? turn = Output.IsInteractive ? KeyTurn.AskForWindow(UiScreen.KeysOf(Output)) : null;
+        return turn?.Enter() == false ? Later(turn, work) : FullScreen(turn, work);
+    }
+
+    /// <summary>Somebody has asked a question before, and it needs the keys until it is answered.</summary>
+    private static async Task<bool> Later(KeyTurn turn, Func<UiScreen, Task> work)
+    {
+        try
+        {
+            while (!turn.Enter()) await Task.Delay(16).ConfigureAwait(false);
+        }
+        catch
+        {
+            turn.Dispose();
+            throw;
+        }
+
+        return await FullScreen(turn, work).ConfigureAwait(false);
+    }
+
+    private static Task<bool> FullScreen(KeyTurn? turn, Func<UiScreen, Task> work)
+    {
+        var screen = new UiScreen(GuideOutput.Without(Output), turn: turn);
         screen.Watch();
         try
         {
-            return Ended(Started(() => Redirected.Value = screen.Writer, () => work(screen), static () => { }), screen);
+            return Ended(Started(() =>
+            {
+                turn?.Begin();
+                Redirected.Value = screen.Writer;
+            }, () => work(screen), static () => { }), screen, turn);
         }
         catch (Exception e)
         {
             // Before the first "await". Without a catch the runtime would print the exception on the screen that disappears.
-            if (IsEnd(e, screen)) return Task.FromResult(Finish(screen));
-            screen.Dispose();
-            throw;
-        }
-    }
-
-    private static async Task<bool> Ended(Task work, UiScreen screen)
-    {
-        try
-        {
-            await work.ConfigureAwait(false);
-        }
-        catch (Exception e)
-        {
-            if (!IsEnd(e, screen))
+            using (turn)
             {
+                turn?.WaitForOthers();
+                if (IsEnd(e, screen)) return Task.FromResult(Finish(screen));
                 screen.Dispose();
                 throw;
             }
         }
+        finally
+        {
+            turn?.Leave(); // only the work belongs to the window
+        }
+    }
 
-        return Finish(screen);
+    private static async Task<bool> Ended(Task work, UiScreen screen, KeyTurn? turn)
+    {
+        using (turn)
+        {
+            try
+            {
+                await work.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                if (turn is not null) await turn.WaitForOthersAsync().ConfigureAwait(false);
+                if (!IsEnd(e, screen))
+                {
+                    screen.Dispose();
+                    throw;
+                }
+            }
+
+            if (turn is not null) await turn.WaitForOthersAsync().ConfigureAwait(false);
+            return Finish(screen);
+        }
     }
 
     private static bool IsEnd(Exception e, UiScreen screen) => e is OperationCanceledException && (screen.HasEnded || screen.IsCtrlC);
@@ -89,7 +128,7 @@ public sealed partial class UiScreen
     private async Task<ConsoleKeyInfo?> NextAsync(TimeSpan? timeout, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (ReaderFor(timeout) is not IKeySource keys) return Take();
+        if (ReaderFor(timeout) is not IKeySource keys) return Next(timeout);
         var wait = new Waiting(timeout);
         Interlocked.Increment(ref _waits);
         try
@@ -105,20 +144,19 @@ public sealed partial class UiScreen
             Interlocked.Decrement(ref _waits);
         }
 
-        return Take();
+        return Taken();
     }
 
-    /// <summary>One look while somebody waits: true when a key is there. The picture is drawn again when it is old.</summary>
+    /// <summary>One look while somebody waits: true when it has taken a key. The picture is drawn again when it is old.</summary>
     private bool Looks(IKeySource? keys, in Waiting wait)
     {
         ThrowIfStopped();
-        if (keys?.PeekKey() == true) return true;
+        if (keys is not null && TakeFrom(keys)) return true;
         bool loads = Load();
         // What loads has a moving sign, and at the end the new items have to appear.
         bool moves = _loads != loads || (loads && Environment.TickCount64 - _drawnAt >= 80);
         _loads = loads;
         if (_draw is not null && !_plain && (moves || IsOutdated)) Draw();
-        _output.Stage?.PromptWaits();
         return false;
     }
 
@@ -141,7 +179,8 @@ public sealed partial class UiScreen
     /// Draws now. When another thread draws at this moment, that one draws once more, so nobody waits here: a program can call this
     /// while it holds a lock that the function for the picture needs too.
     /// </summary>
-    private void Draw()
+    /// <param name="asks">A question comes or goes. It has to be seen, also when a key of the program waits for its answer.</param>
+    private void Draw(bool asks = false)
     {
         if (_drawing.IsHeldByCurrentThread) return;
         _stale = true;
@@ -150,7 +189,7 @@ public sealed partial class UiScreen
         {
             try
             {
-                if (_handing is not 0 and var thread && thread != Environment.CurrentManagedThreadId) return; // it draws after the key
+                if (!asks && _handing is not 0 and var thread && thread != Environment.CurrentManagedThreadId) return; // it draws after the key
                 _stale = false;
                 _drawnAt = Environment.TickCount64;
                 DrawNow();
@@ -176,7 +215,7 @@ public sealed partial class UiScreen
 
     private void LookAround()
     {
-        if (!_open || _covered || _draw is null || Volatile.Read(ref _waits) > 0 || _shown is not { } shown) return;
+        if (!_open || _inner is not null || _draw is null || Volatile.Read(ref _waits) > 0 || _shown is not { } shown) return;
         try
         {
             if (_stale || (shown.Width, shown.Height) != (Width, Height)) Draw();

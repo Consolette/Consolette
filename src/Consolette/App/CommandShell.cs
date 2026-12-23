@@ -14,7 +14,7 @@ internal sealed class CommandShell(CommandDefinition root, CommandRunner runner)
     {
         if (UI.TestKeys is not null) errors = UI.Output; // a test sees everything on its screen
         bool asks, person = TerminalDetection.IsInputInteractive();
-        using (PromptTerminal? terminal = PromptTerminal.Open(null))
+        using (PromptTerminal? terminal = PromptTerminal.Open(null, cancellationToken: outside))
         {
             asks = terminal is not null;
             // The first words are for the person and not for a file or a pipe that takes the output of the commands.

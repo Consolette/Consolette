@@ -75,6 +75,6 @@ public sealed class MultiFilePicker : FilePrompt<MultiFilePicker, IReadOnlyList<
     {
         if (line.Trim().Length == 0 && HasDefault) return DefaultValue.Select(Browser.GiveDefault).FirstOrDefault(problem => problem is not null);
         if (!line.Contains(',') || Browser.Exists(line)) return Browser.Give(line);
-        return line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Browser.Give).FirstOrDefault(problem => problem is not null);
+        return NamesInLine.Split(line, Math.Min(8, line.AsSpan().Count(',')), Browser.Exists).Select(Browser.Give).FirstOrDefault(problem => problem is not null);
     }
 }

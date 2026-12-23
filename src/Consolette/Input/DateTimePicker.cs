@@ -119,11 +119,11 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
     {
         line = line.Trim();
         if (line.Length == 0 && HasDefault) return null;
-        int gap = line.IndexOfAny([' ', 'T']);
-        if (gap < 0) gap = line.Length;
-        if (!DateText.TryDay(line[..gap], Day, Now, out DateOnly day) || !DateText.TryTime(line[Math.Min(line.Length, gap + 1)..], out TimeOnly time)) return "Please type a date and a time like 2026-12-28 14:30.";
-        Day = day;
-        Time.Value = time;
+        // A day without a time is only half of the answer.
+        if (DateText.TryDay(line, Day, Now, out _) || !DateText.TryMoment(line, Day, Now, out DateTime moment))
+            return DateText.TwoDays(line, Day) ?? "Please type a date and a time like 2026-12-28 14:30.";
+        GoToTime();
+        (Day, Time.Value) = (DateOnly.FromDateTime(moment), TimeOnly.FromDateTime(moment));
         return null;
     }
 

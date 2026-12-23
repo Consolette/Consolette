@@ -60,8 +60,8 @@ public static partial class UI
     [OverloadResolutionPriority(-1)]
     public static T Ask<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null,
         CancellationToken cancellationToken = default) =>
-        read is null && List(question, show, defaultValue) is { } list
-            ? list.Ask(cancellationToken)
+        read is null && List(question, show) is { } list
+            ? list.StartAt(defaultValue).Ask(cancellationToken)
             : Own(question, read, show).Default(defaultValue).Ask(cancellationToken);
 
     /// <summary>Asks for a value of your own type without blocking the thread.</summary>
@@ -73,17 +73,16 @@ public static partial class UI
     [OverloadResolutionPriority(-1)]
     public static Task<T> AskAsync<T>(string question, T defaultValue, Func<string, T>? read = null, Func<T, string>? show = null,
         CancellationToken cancellationToken = default) =>
-        read is null && List(question, show, defaultValue) is { } list
-            ? list.AskAsync(cancellationToken)
+        read is null && List(question, show) is { } list
+            ? list.StartAt(defaultValue).AskAsync(cancellationToken)
             : Own(question, read, show).Default(defaultValue).AskAsync(cancellationToken);
 
     /// <summary>A list, when all values of the type are known.</summary>
-    private static Select<T>? List<T>(string question, Func<T, string>? show, T? start = default)
+    private static Select<T>? List<T>(string question, Func<T, string>? show)
     {
-        if (Answers.AllOf<T>() is not { Length: > 0 } all) return null;
-        Select<T> list = new Select<T>(question).Items(all);
-        if (show is not null) list.Show(show);
-        return list.Selected(Math.Max(0, Array.IndexOf(all, start)));
+        if (Answers.AllOf<T>() is not { Length: > 0 }) return null;
+        var list = new Select<T>(question); // it finds the values itself
+        return show is null ? list : list.Show(show);
     }
 
     private static ValueBox<T> Own<T>(string question, Func<string, T>? read, Func<T, string>? show)

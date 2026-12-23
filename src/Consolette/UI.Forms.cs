@@ -8,7 +8,8 @@ public static partial class UI
 {
     /// <summary>
     /// Asks for every property of a class or a record on one screen and returns the new object: <c>User user = UI.Fill&lt;User&gt;("New user");</c>.
-    /// The type of a property chooses the question, its name is the label, and <c>[Required]</c>, <c>[Range]</c> and <c>[Display]</c> are used.
+    /// The type of a property chooses the question, its name is the label, and <c>[Required]</c>, <c>[Range]</c>, <c>[Display]</c> and
+    /// the other checks of .NET are used, also <c>[Compare]</c> and <c>IValidatableObject</c>. The flags of an enum are chosen one by one.
     /// With <see cref="Form{T}"/> you choose the fields yourself.
     /// </summary>
     public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(string title, CancellationToken cancellationToken = default)

@@ -5,7 +5,10 @@ usage: python3 tests/terminal/typing_check.py [--show]
 
   1. a key code that nobody knows never ends a question, and no letter of it appears in the text;
   2. the real cursor stands where the user types, also after wide characters, and nowhere below the picture;
-  3. every picture is one write that begins with a hidden cursor and ends with a visible one, so nothing flickers.
+  3. every picture is one write that begins with a hidden cursor and ends with a visible one, so nothing flickers;
+  4. a pasted text with several lines stays in one question, and no letter of it is a key;
+  5. keys that are typed while an answer is checked reach the next question, but not a dangerous one;
+  6. with TERM=dumb Enter takes what is shown, and without colors a suggestion does not look like typed text.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, shutil, sys, tempfile
@@ -29,6 +32,17 @@ switch (args[0])
             .Command("login", "Signs in", c => c.Option<string>("token", "The token").AskSecret().Do(token => Console.WriteLine("in")))
             .Shell("shop> ").Run([]);
     case "list": Console.WriteLine("got " + UI.Select("Name", ["Red", "Green", "Blue"])); break;
+    case "two": Console.WriteLine(FormattableString.Invariant($"got {UI.Ask("Name")}|{UI.Ask<decimal>("Price")}|{UI.Confirm("Delete all?")}")); break;
+    case "check":
+        string first = new TextBox("Name").ValidateAsync(async _ => { await Task.Delay(700); return null; }).Ask();
+        Console.WriteLine($"got {first}|{(args.Contains("danger") ? new Confirm("Delete?").Style(ConfirmStyles.Danger).Ask() : UI.Ask("City"))}");
+        break;
+    case "taken": Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(50); return x == "ann" ? "This name is taken" : null; }).Ask()); break;
+    case "enter":
+        var start = UI.PickTime("Start", new TimeOnly(9, 0));
+        Console.WriteLine($"got {start:HH:mm}|{UI.Confirm("Name ok?")}|{UI.Select("Color", ["Red", "Green"])}|{UI.Slide("Volume", 0, 100)}");
+        break;
+    case "fields": Console.WriteLine("got " + UI.Fill<Days>("Name")); break;
     case "screen":
         string answer = "";
         UI.FullScreen(screen => { screen.Show("text"); answer = UI.Ask("Name"); });
@@ -37,12 +51,23 @@ switch (args[0])
 }
 
 return 0;
+
+public sealed class Days : System.ComponentModel.DataAnnotations.IValidatableObject
+{
+    public int From { get; set; } = 1;
+    public int To { get; set; } = 5;
+    public IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult> Validate(System.ComponentModel.DataAnnotations.ValidationContext context) =>
+        To < From ? [new("To is before From", ["To"])] : [];
+    public override string ToString() => $"{From}-{To}";
+}
 '''
 
 # Codes that a terminal can send and that mean nothing here: keys of other keyboards, "the window has the focus", the mouse.
 UNKNOWN = [b"\x1b[57;5u", b"\x1b[I", b"\x1b[O", b"\x1b[99;3~", b"\x1b[<0;10;5M", b"\x1bOz", b"\x1b[1;5R", b"\x1b[27;5;57~"]
 
 
+PASTE, PASTED = b"\x1b[200~", b"\x1b[201~"
+DUMB = {"TERM": "dumb", "COLORTERM": ""}
 SHIFT = {"TERM": "xterm-kitty", "TMUX": "", "STY": ""}
 SIMPLE = {"TERM_PROGRAM": "", "KITTY_WINDOW_ID": "", "TMUX": "", "STY": ""}
 HIDE, SHOW, CODE = b"\x1b[?25l", b"\x1b[?25h", re.compile(rb"\x1b(\[[?>=<\d;]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[^\[\]])")
@@ -257,7 +282,77 @@ def cases(app):
         t, _ = shell(stdin="", stdout=False, stderr=False)
         return t.problems(("Usage" in t.out, f"no help: {t.out!r}"), (t.process.returncode == 0, f"exit code {t.process.returncode}"))
 
-    return [value for name, value in locals().items() if callable(value) and name not in ("place", "calm", "shell")]
+    def paste_of_several_lines():
+        t = Tool(app, "two")
+        t.keys(PASTE + b"Ann\rLeeds\ry\r" + PASTED)
+        first = t.lines()
+        t.keys(ENTER, PASTE + b"1,234.50\n" + PASTED)
+        second = t.lines()
+        t.keys(ENTER, PASTE + b"y\n" + PASTED, ENTER)
+        t.end()
+        return t.problems((first == ["? Name  Ann Leeds y", "  ! 3 lines became one"], f"wrong: {first}"), (second[1:] == ["? Price  1,234.50"], f"wrong: {second}"),
+                          (t.lines()[-1] == "got Ann Leeds y|1234.50|False", f"wrong: {t.lines()}"))
+
+    def paste_with_the_answer_in_a_pipe():
+        t = Tool(app, "two", stdout=False)
+        t.keys(PASTE + b"Ann\ny\n" + PASTED, ENTER, "2.5", ENTER, ENTER)
+        t.end()
+        return t.problems((t.out == "got Ann y|2.5|False\n", f"wrong: {t.out!r}"),)
+
+    def keys_while_an_answer_is_checked(early, *more, **streams):
+        t = Tool(app, "check", *more, **streams)
+        t.send(b"Ann\r")
+        t.wait(need="checking", quiet=0, limit=3)  # the sign moves, so it is never quiet
+        waits = any("checking" in line for line in t.lines())
+        t.send(early)
+        t.wait(quiet=0.9, limit=3)
+        shown = t.lines()
+        t.keys("n" if "danger" in more else ENTER)
+        t.end()
+        return t, shown if waits else ["the check is over too early"]
+
+    def early_keys():
+        t, shown = keys_while_an_answer_is_checked(b"Leeds")
+        return t.problems((shown == ["✓ Name  Ann", "? City  Leeds"], f"not in the next question: {shown}"), (t.lines()[-1] == "got Ann|Leeds", f"wrong: {t.lines()}"))
+
+    def early_keys_with_an_empty_pipe():
+        t, shown = keys_while_an_answer_is_checked(b"Leeds", "tty", stdin="", stdout=False)
+        return t.problems((shown == ["✓ Name  Ann", "? City  Leeds"], f"not in the next question: {shown}"), (t.out == "got Ann|Leeds\n", f"wrong: {t.out!r}"))
+
+    def early_keys_and_a_dangerous_question():
+        t, shown = keys_while_an_answer_is_checked(b"y\r", "danger")
+        return t.problems((any("▐No▌" in line for line in shown), f"it was answered by an early key: {shown}"), (t.lines()[-1] == "got Ann|False", f"wrong: {t.lines()}"))
+
+    def enter_on_a_simple_terminal():
+        t = Tool(app, "enter", need="Start", env=DUMB, rows=40)
+        t.keys("\n", "\n", "\n", "\n")
+        t.end()
+        return t.problems((t.lines()[-1] == "got 09:00|False|Red|0", f"wrong: {t.lines()}"), (any("Enter takes what is shown" in line for line in t.lines()), "nobody says what Enter does"),
+                          (not any("↑↓" in line or "PgUp" in line for line in t.lines()), f"keys that do nothing here: {t.lines()}"))
+
+    def fields_on_a_simple_terminal():
+        t = Tool(app, "fields", need="From", env=DUMB, rows=40)
+        t.keys("9\n", "3\n", "12\n")
+        t.end()
+        return t.problems((any("To is before From" in line for line in t.lines()), f"the check is not shown: {t.lines()}"), (t.lines()[-1] == "got 9-12", f"wrong: {t.lines()}"))
+
+    def slow_check_on_a_simple_terminal():
+        t = Tool(app, "taken", env=DUMB)
+        t.keys("ann\n", "eva\n")
+        t.end()
+        return t.problems((any("This name is taken" in line for line in t.lines()), f"no message: {t.lines()}"), (t.lines()[-1] == "got eva", f"it is not asked again: {t.lines()}"))
+
+    def suggestion_without_colors():
+        t = Tool(app, "command", os.path.join(tempfile.gettempdir(), f"typing-{os.getpid()}-c"), env={"NO_COLOR": "1"})
+        t.keys("li")
+        shown = t.lines()[0]
+        t.keys(RIGHT)
+        after = t.lines()[0]
+        t.keys(ENTER)
+        t.end()
+        return t.problems((shown == "? Name  li", f"it looks typed: {shown}"), (after == "? Name  list", f"the arrow does not take it: {after}"))
+
+    return [value for name, value in locals().items() if callable(value) and name not in ("place", "calm", "shell", "keys_while_an_answer_is_checked")]
 
 
 if __name__ == "__main__":

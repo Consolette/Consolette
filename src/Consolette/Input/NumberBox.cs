@@ -37,7 +37,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     where T : struct, INumber<T>
 {
     // Only types with decimal places keep one half.
-    private static readonly bool Decimals = T.CreateSaturating(0.5) != T.Zero;
+    private static readonly bool Decimals = T.CreateSaturating(0.5) != T.Zero, Positive = !T.IsNegative(-T.One);
 
     private T? _min, _max;
     private T _step = T.One;
@@ -50,7 +50,11 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected override object? Boxed(T answer) => IsNothing ? null : answer;
 
-    private protected NumberPrompt(StyledLine? label, IInputReader? reader) : base(label, reader) => Editor.Allows = MayType;
+    private protected NumberPrompt(StyledLine? label, IInputReader? reader) : base(label, reader)
+    {
+        Editor.Allows = MayType;
+        Editor.Break = " | "; // two pasted numbers are never one
+    }
 
     /// <summary>The number that is typed now, inside the range. 0 when nothing is typed.</summary>
     public T Value => Inside(Read(Text) ?? (HasDefault ? DefaultValue : T.Zero));
@@ -87,10 +91,10 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     }
 
     /// <summary>Makes the number one step bigger.</summary>
-    public void Increment() => Move(_step, up: true);
+    public void Increment() => Move(1);
 
     /// <summary>Makes the number one step smaller.</summary>
-    public void Decrement() => Move(_step, up: false);
+    public void Decrement() => Move(-1);
 
     private protected override string Behind => _unit;
 
@@ -102,18 +106,14 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
         _ => string.Empty,
     };
 
-    private protected override bool Use(ConsoleKeyInfo key)
+    private protected override bool Use(ConsoleKeyInfo key) => key.Key switch
     {
-        T ten = T.CreateSaturating(10);
-        switch (key.Key)
-        {
-            case ConsoleKey.UpArrow: return Move(_step, up: true);
-            case ConsoleKey.DownArrow: return Move(_step, up: false);
-            case ConsoleKey.PageUp: return Move(_step * ten, up: true);
-            case ConsoleKey.PageDown: return Move(_step * ten, up: false);
-            default: return base.Use(key);
-        }
-    }
+        ConsoleKey.UpArrow => Move(1),
+        ConsoleKey.DownArrow => Move(-1),
+        ConsoleKey.PageUp => Move(10),
+        ConsoleKey.PageDown => Move(-10),
+        _ => base.Use(key),
+    };
 
     private protected override bool TryRead(out T answer, out string problem)
     {
@@ -123,11 +123,10 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
             return true;
         }
 
-        bool empty = string.IsNullOrWhiteSpace(Text);
-        T? number = empty && HasDefault ? DefaultValue : Read(Text);
-        answer = number ?? T.Zero;
-        problem = number is null ? !empty && Text.Trim('-').All(char.IsAsciiDigit) && Text.Trim('-').Length > 0 ? "This number is too big" : Decimals ? "Please type a number" : "Please type a whole number"
-            : Inside(answer) == answer ? string.Empty
+        problem = string.Empty;
+        if (HasDefault && string.IsNullOrWhiteSpace(Text)) answer = DefaultValue;
+        else if (!TryRead(Text, out answer, out problem)) return false;
+        problem = Inside(answer) == answer ? string.Empty
             : (_min, _max) switch
             {
                 ({ } min, { } max) => $"Please type a number from {Written(min)} to {Written(max)}",
@@ -141,41 +140,49 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     private protected override Row Describe(T answer, UiTheme theme) => IsNothing ? RowKit.Of("(empty)", theme.MutedStyle) :
         RowKit.Of(Written(answer), theme.AccentStyle.Bold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
 
-    private static string Written(T value) => value.ToString(null, CultureInfo.InvariantCulture);
+    private static string Written(T value) => NumberText.Write(value);
 
-    /// <summary>Digits, a minus sign at the start, and one point or comma for numbers with decimal places.</summary>
-    private static bool MayType(char c, string text, int at) => c switch
-    {
-        >= '0' and <= '9' => at > 0 || !text.StartsWith('-'),
-        '-' => at == 0 && !text.StartsWith('-') && T.IsNegative(-T.One),
-        '.' or ',' => Decimals && !text.Contains('.') && !text.Contains(',') && (at > 0 || !text.StartsWith('-')),
-        _ => false,
-    };
+    /// <summary>
+    /// Everything that stands in numbers. What was pasted is shown as it is, and Enter says when it is not a number. Only a blank of a finger is left
+    /// out: it stands between thousands and changes nothing.
+    /// </summary>
+    private static bool MayType(char c, string text, int at) => KeyBurst.IsFast || (c != ' ' && NumberText.IsPart(c, Decimals));
 
-    private static T? Read(string text) =>
-        T.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out T number) ? number : null;
+    private bool TryRead(string text, out T number, out string problem) => NumberText.TryRead(WithoutUnit(text.Trim()), Decimals, Positive, out number, out problem);
+
+    /// <summary>"5 GB" is 5 when GB is the unit of the question.</summary>
+    private string WithoutUnit(string text) => _unit.Length == 0 ? text
+        : text.EndsWith(_unit, StringComparison.OrdinalIgnoreCase) ? text[..^_unit.Length]
+        : text.StartsWith(_unit, StringComparison.OrdinalIgnoreCase) ? text[_unit.Length..] : text;
+
+    private T? Read(string text) => TryRead(text, out T number, out _) ? number : null;
 
     private T Inside(T value) => _min is { } min && value < min ? min : _max is { } max && value > max ? max : value;
 
-    private bool Move(T by, bool up)
+    private bool Move(int steps)
     {
-        T before = Value;
         // From nothing the first step goes to the nearest number of the range.
-        T after = Read(Text) is null && !HasDefault && Inside(T.Zero) != T.Zero ? Inside(T.Zero) : Add(before, by, up);
-        string text = Written(after);
+        T after = Read(Text) is null && !HasDefault && Inside(T.Zero) != T.Zero ? Inside(T.Zero) : Add(Value, steps);
+        string text = NumberText.WriteForField(after);
         Editor.Replace(text, text.Length, joins: true);
         return true;
     }
 
-    private T Add(T value, T by, bool up)
+    private T Add(T value, int steps)
     {
         try
         {
-            return Inside(checked(up ? value + by : value - by));
+            // 0.1 + 0.2 is 0.3 only when it is counted with decimal.
+            if (Decimals && TryExact(value, out decimal from) && TryExact(_step, out decimal step)) return Inside(T.CreateSaturating(from + step * steps));
+            T by = checked(_step * T.CreateSaturating(Math.Abs(steps)));
+            return Inside(checked(steps > 0 ? value + by : value - by));
         }
         catch (OverflowException)
         {
             return value;
         }
     }
+
+    private static bool TryExact(T value, out decimal exact) =>
+        decimal.TryParse(value.ToString(null, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out exact);
 }

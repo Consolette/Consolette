@@ -9,8 +9,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     /// <summary>
     /// Your own key for the current row. The grid stays open, and the last line names the key:
-    /// <c>.On("Ctrl+R", "restart", (grid, server) => server.Restart())</c>. Your code can print and ask, for example <c>UI.Confirm</c>. A single
-    /// letter needs <c>.Filter(false)</c>.
+    /// <c>.On("Ctrl+R", "restart", (grid, server) => server.Restart())</c>. Your code can print and ask, for example <c>UI.Confirm</c>: the
+    /// question stands in the last rows of the window, and Esc goes back to the grid. A single letter needs <c>.Filter(false)</c>.
     /// </summary>
     public TSelf On(string key, string what, Action<TSelf, T> run)
     {

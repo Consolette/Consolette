@@ -27,15 +27,27 @@ public sealed class ScreenKeys
         public bool Has(ConsoleKeyInfo key) => Array.Exists(names, name => KeyText.Matches(name, key));
 
         /// <summary>Starts the work. Once more only when it is finished.</summary>
-        public void Run() => Work ??= run();
+        public void Run()
+        {
+            Settle();
+            PromptLoop.OneStepBack(() => Work ??= run());
+        }
 
         /// <summary>Forgets finished work. An error in it comes out here.</summary>
         public void Settle()
         {
             if (Work is not { IsCompleted: true } done) return;
             Work = null;
-            done.GetAwaiter().GetResult();
+            Finish(done);
         }
+
+        /// <summary>Waits for work that still goes on.</summary>
+        public void Finish()
+        {
+            if (Work is { } open) Finish(open);
+        }
+
+        private static void Finish(Task work) => PromptLoop.OneStepBack(() => work.GetAwaiter().GetResult());
     }
 
     private readonly List<Command> _commands = [];
@@ -61,7 +73,7 @@ public sealed class ScreenKeys
     /// <summary>
     /// Gives a key a name and something to do: <c>keys.On("r", "reload", Reload)</c>. Keys are written like "r", "?", "Ctrl+S", "Alt+Enter", "F5" or
     /// "Del", several with a blank between them: "F5 r". With <paramref name="when"/> the key works and is shown only while that is true. A letter goes
-    /// into the text while the user writes one.
+    /// into the text while the user writes one. The action can ask: the question lies on the picture, and Esc goes back to the window.
     /// </summary>
     public ScreenKeys On(string keys, string text, Action action, Func<bool>? when = null)
     {
@@ -129,7 +141,7 @@ public sealed class ScreenKeys
     /// <summary>Waits for work that still goes on when the window closes, so that nothing is half done and no error is lost.</summary>
     internal void Finish()
     {
-        foreach (Command command in _commands) command.Work?.GetAwaiter().GetResult();
+        foreach (Command command in _commands) command.Finish();
     }
 
     /// <summary>The names for the last line. A moving sign stands before what runs.</summary>

@@ -11,6 +11,7 @@ internal static class PropertyQuestion
         Type type = facts.Type;
         bool canBeNull = facts.MayBeEmpty && type.IsValueType;
         if (type == typeof(string)) return facts.IsSecret ? Password(facts) : facts.IsLong ? Long(facts) : Text(facts);
+        if (EnumChoices.IsFlags(type) && UI.Values.Find(type) is not { HasChoices: true }) return Flags(facts);
         if (ChoicesOf(type) is { Count: > 0 } choices) return List(facts, canBeNull ? [null, .. choices] : choices);
         if (type == typeof(bool)) return canBeNull ? List(facts, [null, true, false]) : YesNo(facts);
         if (Number(facts) is { } number) return number;
@@ -46,7 +47,7 @@ internal static class PropertyQuestion
         if (facts.Range is var (smallest, largest)) box.Range(Of(smallest), Of(largest));
         if (facts.Start is TValue start)
         {
-            box.StartWith(Answers.Text(start));
+            box.StartWith(NumberText.WriteForField(start));
             if (!facts.MayBeEmpty) box.Default(start);
         }
 
@@ -76,14 +77,26 @@ internal static class PropertyQuestion
 
     private static Select<object?> List(PropertyFacts facts, IReadOnlyList<object?> choices)
     {
+        // A value that is not in the list is one more item, so Enter keeps it.
+        if (facts.Start is Enum value && !choices.Contains(value)) choices = [value, .. choices];
         Select<object?> list = facts.On(new Select<object?>(facts.Label)).Items(choices, one => one is null ? "(none)" : Answers.Text(one));
         return facts.Start is { } start ? list.Default(start) : list;
+    }
+
+    /// <summary>An enum with <c>[Flags]</c>: some of them together are the value.</summary>
+    private static MultiSelect<object?> Flags(PropertyFacts facts)
+    {
+        object? start = facts.Start;
+        bool mayBeNull = facts.MayBeEmpty && start is null;
+        facts.Become = chosen => chosen is IReadOnlyList<object?> { Count: var count } flags ? count == 0 && mayBeNull ? null : EnumChoices.Together(facts.Type, flags) : chosen;
+        MultiSelect<object?> list = facts.On(new MultiSelect<object?>(facts.Label)).Items(EnumChoices.Flags(facts.Type, start), Answers.Text);
+        return start is null ? list : list.Preselect(flag => EnumChoices.IsIn(flag!, start));
     }
 
     private static List<object?>? ChoicesOf(Type type)
     {
         if (UI.Values.Find(type) is { HasChoices: true } own) return [.. own.Choices()];
-        return type.IsEnum ? [.. Enum.GetNames(type).Select(name => Enum.Parse(type, name)).Distinct()] : null;
+        return type.IsEnum ? [.. EnumChoices.Named(type)] : null;
     }
 
     private static IFormInput? Number(PropertyFacts facts)

@@ -1,7 +1,8 @@
 namespace Consolette;
 
 /// <summary>
-/// Says how fast the keys arrive. Nobody types several keys between two pictures, so they are one paste, and undo takes all of it back.
+/// Says how fast the keys arrive. Nobody types several keys between two pictures, so they are one paste, and undo takes all of it back. A terminal that
+/// marks a pasted text says it exactly.
 /// </summary>
 internal static class KeyBurst
 {
@@ -11,11 +12,24 @@ internal static class KeyBurst
     /// <summary>This key belongs to the paste of the key before it.</summary>
     [ThreadStatic] public static bool GoesOn;
 
+    /// <summary>The number of the marked paste that this key belongs to, or 0 for a key that somebody pressed.</summary>
+    [ThreadStatic] public static int Paste;
+
+    private static int _pastes;
+
+    /// <summary>The key comes from a pasted text and not from a finger, so it is a letter and never a command.</summary>
+    public static bool IsPasted => Paste != 0;
+
+    /// <summary>The key was not typed one after the other with the ones before it.</summary>
+    public static bool IsFast => Begins || GoesOn || IsPasted;
+
+    public static int NewPaste() => Interlocked.Increment(ref _pastes);
+
     /// <summary>Tells about the key that was read now. <paramref name="more"/>: the next one waits already.</summary>
-    public static void Next(bool more) => (Begins, GoesOn) = (more && !Begins && !GoesOn, Begins || GoesOn);
+    public static void Next(bool more, int paste = 0) => (Begins, GoesOn, Paste) = (more && !Begins && !GoesOn, Begins || GoesOn, paste);
 
     /// <summary>All keys were read. The next one is typed.</summary>
-    public static void End() => (Begins, GoesOn) = (false, false);
+    public static void End() => (Begins, GoesOn, Paste) = (false, false, 0);
 }
 
 // Undo and redo: one step for each word, each paste and each cut.

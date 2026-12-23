@@ -9,7 +9,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>
     /// Your own key for the current item. The list stays open, and the line below it names the key:
     /// <c>.On("Ctrl+D", "delete", (list, branch) => { Delete(branch); list.Remove(branch); })</c>. The list goes away while your code runs,
-    /// so it can print and ask, for example <c>UI.Confirm</c>. A single letter needs <c>.Filter(false)</c>.
+    /// so it can print and ask, for example <c>UI.Confirm</c>. Esc in such a question ends your code and goes back to the list. A single letter
+    /// needs <c>.Filter(false)</c>.
     /// </summary>
     public TSelf On(string key, string what, Action<TSelf, T> run)
     {

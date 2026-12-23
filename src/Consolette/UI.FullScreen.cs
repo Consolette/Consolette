@@ -17,14 +17,16 @@ public static partial class UI
     ///     while (screen.ReadKey().Key != ConsoleKey.Q);
     /// });
     /// </code>
-    /// In a pipe or a file there is no window: the first picture before a key is written once.
+    /// In a pipe or a file there is no window: the first picture before a key is written once. A very simple terminal without codes gets the
+    /// pictures as normal text. What other threads print meanwhile comes after the window, and what they ask lies on it.
     /// </summary>
     public static bool FullScreen(Action<UiScreen> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         _ = Theme; // it asks the terminal for its background, and later the keys belong to the screen
+        using KeyTurn? turn = Output.IsInteractive ? KeyTurn.Take(UiScreen.KeysOf(Output), isWindow: true, string.Empty, CancellationToken.None) : null;
         UiOutput? before = Redirected.Value;
-        using var screen = new UiScreen(GuideOutput.Without(Output)); // the line of a guide ends where a whole window begins
+        using var screen = new UiScreen(GuideOutput.Without(Output), turn: turn); // the line of a guide ends where a whole window begins
         Redirected.Value = screen.Writer;
         try
         {
@@ -36,6 +38,7 @@ public static partial class UI
         catch
         {
             // Not only "finally": without a catch the runtime would print the exception on the screen that disappears.
+            turn?.WaitForOthers();
             screen.Dispose();
             throw;
         }
@@ -44,6 +47,7 @@ public static partial class UI
             Redirected.Value = before;
         }
 
+        turn?.WaitForOthers(); // somebody may have asked something on this window
         return Finish(screen);
     }
 
@@ -82,15 +86,22 @@ public sealed partial class UiScreen : IDisposable
     private ScreenBuffer? _shown;
     private IInputReader? _reader;
     private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
-    private bool _open, _covered, _typing, _dirty = true; // typing: the cursor stands in a field of the picture
+    private readonly KeyTurn? _turn;
+    private readonly ShellStop? _stop;
+    private readonly StreamKeys? _connection;
+    private readonly CancellationTokenSource? _hungUp;
+    private volatile UiScreen? _inner; // the one that lies on this one
+    private volatile bool _isGone;
+    private bool _open, _typing, _dirty = true; // typing: the cursor stands in a field of the picture
     private volatile bool _stale; // somebody wants a new picture
     private int _interrupts, _opened, _seen;
 
-    internal UiScreen(UiOutput output, IInputReader? reader = null)
+    internal UiScreen(UiOutput output, IInputReader? reader = null, KeyTurn? turn = null)
     {
-        (_output, _reader, Writer) = (output, reader, new Output(output, this));
+        output = Front(output); // another thread may have opened a window before
+        (_output, _reader, _turn, Writer) = (output, reader, turn, new Output(output, this));
         _interactive = output.IsInteractive;
-        _plain = _interactive && UI.Plain;
+        _plain = _interactive && (UI.Plain || !output.TakesCodes);
         if (!_interactive) return;
 
         _outer = (output as Output)?.Screen;
@@ -100,7 +111,7 @@ public sealed partial class UiScreen : IDisposable
         {
             Stopped = _outer?.Stopped ?? default;
             if (_outer is null) Console.CancelKeyPress += Interrupted;
-            else _outer._covered = true;
+            else _outer._inner = this;
         }
         else if (!memory)
         {
@@ -115,10 +126,18 @@ public sealed partial class UiScreen : IDisposable
             {
                 Watch(PosixSignal.SIGQUIT, GiveBack);
                 Watch(PosixSignal.SIGHUP, GiveBack);
-                Watch(PosixSignal.SIGTSTP, Close); // Ctrl+Z shows the shell again …
-                Watch(PosixSignal.SIGCONT, Open); // … and "fg" comes back
+                _stop = new ShellStop(Close, Open); // Ctrl+Z shows the shell again, and "fg" comes back
             }
         }
+        else if (RemoteTerminal.Of(output) is { } remote)
+        {
+            _hungUp = new CancellationTokenSource();
+            Stopped = _hungUp.Token;
+            _connection = remote.Keys;
+            _connection.Listen(HangUp);
+        }
+
+        if (_outer is null && !_plain) _output.Stage?.Cover(this);
 
         Open();
     }
@@ -129,7 +148,7 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>The rows of the window.</summary>
     public int Height => Math.Max(1, _output.Size.Height);
 
-    /// <summary>Is cancelled when the user presses Ctrl+C. Give it to long work.</summary>
+    /// <summary>Is cancelled when the user presses Ctrl+C, and when the connection of a <see cref="UiOutput.Terminal"/> ends. Give it to long work.</summary>
     public CancellationToken Stopped { get; }
 
     /// <summary>The output for everything that is written while the window is used.</summary>
@@ -178,8 +197,14 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Waits for a key, but not longer than this. Returns null when no key was pressed.</summary>
     public ConsoleKeyInfo? ReadKey(TimeSpan timeout) => Next(timeout);
 
-    private ConsoleKeyInfo? Next(TimeSpan? timeout) =>
-        ReaderFor(timeout) is IKeySource console && !WaitFor(console, timeout) ? null : Take();
+    private ConsoleKeyInfo? Next(TimeSpan? timeout)
+    {
+        if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
+        _turn?.WaitForOthers();
+        if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
+        Take();
+        return Taken();
+    }
 
     private IInputReader ReaderFor(TimeSpan? timeout)
     {
@@ -189,13 +214,32 @@ public sealed partial class UiScreen : IDisposable
         return _reader;
     }
 
-    /// <summary>Takes the key that is there.</summary>
-    private ConsoleKeyInfo Take()
+    /// <summary>Takes the key that is there, when nobody else has the keys now.</summary>
+    private bool TakeFrom(IKeySource keys)
     {
-        if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
-        _pressed = _reader!.TryReadKey(out ConsoleKeyInfo key, Stopped);
-        if (_pressed && _reader is StreamKeys && key is { Key: ConsoleKey.C, Modifiers: ConsoleModifiers.Control }) End(); // no system between them and us
-        if (_pressed) return key;
+        if (_turn is { HasKeys: false } || !keys.PeekKey()) return false;
+        if (_draw is not null && !_plain && IsOutdated) Draw();
+        return _turn is null ? Look() : _turn.Read(Look);
+
+        bool Look()
+        {
+            if (!keys.PeekKey()) return false; // a question came in between and got it
+            Take();
+            return true;
+        }
+    }
+
+    private void Take() => _pressed = _reader!.TryReadKey(out _key, Stopped);
+
+    private ConsoleKeyInfo Taken()
+    {
+        if (_pressed && _reader is StreamKeys && PromptLoop.IsCtrlC(_key)) // no system between them and us
+        {
+            _interrupts++;
+            End();
+        }
+
+        if (_pressed) return _key;
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");
@@ -246,6 +290,7 @@ public sealed partial class UiScreen : IDisposable
     // In plain mode a picture is normal text: it comes at the start and after a key, when it is another one than before.
     private string? _spoken;
     private bool _pressed;
+    private ConsoleKeyInfo _key;
 
     private void Speak()
     {
@@ -280,7 +325,7 @@ public sealed partial class UiScreen : IDisposable
         lock (_gate)
         {
             (_page, _used) = (page, used);
-            if (!_open || _covered || _outer is { _open: false }) return;
+            if (!_open || _inner is not null || _outer is { _open: false }) return;
             ScreenBuffer frame = WithToasts(page);
             (int Column, int Row)? cursor = _output.HasCursor ? Caret.Take(frame) : null;
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
@@ -294,7 +339,7 @@ public sealed partial class UiScreen : IDisposable
             byte[] picture = [.. start, .. _diff.Bytes, .. end];
             try
             {
-                Write(() => _output.WriteBytes(picture));
+                _output.WriteRaw(picture);
             }
             catch (IOException) when (_interactive)
             {
@@ -313,17 +358,24 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_typing || _shown is null) return;
             _typing = false;
-            _output.WriteCodes(Caret.Hide + Below(_shown));
+            WriteCodes(Caret.Hide + Below(_shown));
         }
     }
 
     // ------------------------------------------------------------------ the terminal
 
-    /// <summary>What moves in the normal output goes away first and comes back when the window is free again.</summary>
-    private void Write(Action write)
+    /// <summary>Writes codes past the ones who have to wait for the end of the window.</summary>
+    private void WriteCodes(string codes)
     {
-        if (_output.Stage is { } stage) stage.DrawPrompt(write);
-        else write();
+        if (!_output.TakesCodes) return;
+        try
+        {
+            _output.WriteRaw(System.Text.Encoding.ASCII.GetBytes(codes));
+        }
+        catch (IOException)
+        {
+            // The terminal was closed. It needs no codes any more.
+        }
     }
 
     /// <summary>
@@ -336,10 +388,11 @@ public sealed partial class UiScreen : IDisposable
     {
         lock (_gate)
         {
-            if (_open) return;
-            (_open, _dirty) = (true, true);
+            _dirty = true;
+            if (_open || _isGone) return;
+            _open = true;
             _opened++;
-            if (!_plain && !IsInside) Write(() => _output.WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn));
+            if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn);
         }
     }
 
@@ -349,9 +402,9 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
-            if (_typing && IsInside) _output.WriteCodes(Caret.Hide);
+            if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
-            if (!_plain) Write(() => _output.WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
+            if (!_plain) WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h");
         }
     }
 
@@ -360,6 +413,8 @@ public sealed partial class UiScreen : IDisposable
     {
         _console?.FlushRest();
         Close();
+        _isGone = true;
+        _output.Stage?.Uncover(this);
         try
         {
             WriteTexts();
@@ -379,14 +434,20 @@ public sealed partial class UiScreen : IDisposable
         e.Cancel = false; // the work does not listen: the second Ctrl+C ends the program
     }
 
+    /// <summary>Ctrl+C at the other end of a connection, or its end. The work gets it even when it does not look for a key.</summary>
+    private void HangUp() => _ = _hungUp!.CancelAsync();
+
     private void Watch(PosixSignal signal, Action action) => _signals.Add(PosixSignalRegistration.Create(signal, _ => action()));
 
     /// <summary>Gives the window back.</summary>
     public void Dispose()
     {
         GiveBack();
-        _outer?._covered = false;
+        if (_outer?._inner == this) _outer._inner = null;
         Console.CancelKeyPress -= Interrupted;
+        _stop?.Dispose();
+        _connection?.Forget(HangUp);
+        if (_hungUp?.IsCancellationRequested == true) _connection!.DropCtrlC();
         EndToasts();
         EndWatch();
         if (_session is null) return;
@@ -440,7 +501,8 @@ public sealed partial class UiScreen : IDisposable
         {
             screen._dirty = true;
             screen.LeaveField();
-            below.WriteBytes(bytes);
+            if (screen._open) below.WriteRaw(bytes);
+            else below.WriteBytes(bytes);
         }
     }
 }

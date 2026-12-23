@@ -24,8 +24,33 @@ public sealed partial class UiScreen
     private ScreenBuffer? _page; // the picture with the questions, without the short messages
     private int _used;
 
-    /// <summary>The window that a program uses now, when questions can lie on it.</summary>
-    internal static UiScreen? Of(UiOutput output) => output is Output { Screen: { _interactive: true, _plain: false } screen } ? screen : null;
+    /// <summary>The window that a program uses now, when questions can lie on it. Also for a thread that was started before the window.</summary>
+    internal static UiScreen? Of(UiOutput output) => Front(GuideOutput.Without(output)) is Output { Screen: { _interactive: true, _plain: false } screen } ? screen : null;
+
+    /// <summary>
+    /// The output that the user sees now. Work that was started before a window was opened knows only the normal output, and work that was
+    /// started in a window can go on after it.
+    /// </summary>
+    internal static UiOutput Front(UiOutput output)
+    {
+        if (output is GuideOutput guide) return Front(guide.Below) is var below && ReferenceEquals(below, guide.Below) ? guide : guide.On(below);
+        while (output is Output { Screen: { _isGone: true } gone }) output = gone._output;
+        UiScreen? front = output is Output own ? own.Screen : output.Stage?.Screen;
+        while (front?._inner is { } inner) front = inner;
+        return front?.Writer ?? output;
+    }
+
+    /// <summary>What gives the keys of an output, or null for the console of the program.</summary>
+    internal static object? KeysOf(UiOutput output)
+    {
+        if (UI.TestKeys is { } test) return test;
+        output = GuideOutput.Without(output);
+        while (output is Output window) output = window.Below;
+        return output is RemoteTerminal remote ? remote.Keys : output is MemoryOutput or MemoryScreen ? output : null;
+    }
+
+    /// <summary>True when there is something that a question must not destroy. In an empty window it stands like in the normal output.</summary>
+    internal bool HasPicture => _draw is not null;
 
     // ------------------------------------------------------------------ questions
 
@@ -33,7 +58,7 @@ public sealed partial class UiScreen
     internal void Lay(Layer layer)
     {
         if (!_layers.Contains(layer)) _layers = [.. _layers, layer];
-        Draw();
+        Draw(asks: true);
     }
 
     /// <summary>Takes the layer away. The picture looks as before.</summary>
@@ -41,7 +66,7 @@ public sealed partial class UiScreen
     {
         if (!_layers.Contains(layer)) return;
         _layers = [.. _layers.Where(other => other != layer)];
-        if (!IsCtrlC) Draw();
+        if (!IsCtrlC) Draw(asks: true);
     }
 
     private void LayOver(ScreenBuffer frame)

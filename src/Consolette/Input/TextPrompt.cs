@@ -1,3 +1,4 @@
+using System.Globalization;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -57,6 +58,11 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     /// <summary>The quiet rest of the best suggestion.</summary>
     private protected virtual string Ghost => string.Empty;
 
+    private protected override bool ShowsAnswer => HasDefault && !TakesLines;
+
+    /// <summary>The quiet text of an empty field.</summary>
+    private protected virtual string QuietText => _placeholder;
+
     /// <summary>Text that stands behind the field, for example a unit.</summary>
     private protected virtual string Behind => string.Empty;
 
@@ -81,13 +87,22 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override void Clear() => Editor.Set(_start);
 
-    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, field: room => Field(theme, active, room), typed: true, below: (room, rows) => Below(theme, active, room, rows));
+    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, field: room => Field(theme, active, room), typed: true, below: (room, rows) => Noted(theme, active, room, rows));
+
+    /// <summary>Says that a pasted text with several lines stands in one line now.</summary>
+    private List<Row> Noted(UiTheme theme, bool active, int room, int left)
+    {
+        if (!active || Editor.JoinedLines < 2 || left < 1) return Below(theme, active, room, left);
+        return [RowKit.Of(RowKit.Shorten(string.Create(CultureInfo.InvariantCulture, $"! {Editor.JoinedLines} lines became one"), room), theme.WarningStyle.Bold(false)), .. Below(theme, active, room, left - 1)];
+    }
 
     private protected Row Field(UiTheme theme, bool active, int room)
     {
         if (Shape is not null && !(UI.Plain && Editor.Text.Length == 0)) return Shape.Show(Editor, room, active, theme, Caret.Style(theme));
         string behind = Behind.Length > 0 && Behind.Length + 6 < room ? " " + Behind : string.Empty;
-        string after = Editor.Text.Length == 0 ? _placeholder.Length == 0 && InForm && !UI.Plain ? Hint : _placeholder : active ? Ghost : string.Empty;
+        string after = Editor.Text.Length > 0 ? active ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Hint : string.Empty;
+        // Without colors nobody could tell it from the typed text.
+        if (PlainText.HidesQuiet && after.Length > 0) after = Editor.Text.Length == 0 ? $"({after})" : string.Empty;
         Row row = Editor.Show(room - CharacterWidth.Width(behind), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), after, MaskText, Colors?.Of(Editor.Text, theme));
         return row.Put(behind, theme.MutedStyle);
     }

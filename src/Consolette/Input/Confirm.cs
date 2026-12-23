@@ -77,6 +77,8 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).Bold(false));
 
+    private protected override PasteUse Paste => _typed is null ? PasteUse.Nothing : PasteUse.Typed;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (_typed is not null) return _typed.Press(key);

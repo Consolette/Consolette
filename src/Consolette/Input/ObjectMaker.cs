@@ -68,7 +68,8 @@ internal sealed class ObjectMaker<[DynamicallyAccessedMembers(Members)] T> where
     private static bool IsNothing(object? value) => value switch
     {
         null or false or "" => true,
-        string or Enum or char => false,
+        Enum one => EnumChoices.IsUnnamedZero(one),
+        string or char => false,
         DateTime moment => moment == default,
         DateOnly day => day == default,
         TimeOnly time => time == default,

@@ -63,13 +63,22 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     private readonly KeyDecoder _keys = new();
     private readonly byte[] _buffer = new byte[1024];
     private readonly LastMoment _end;
-    private bool _raw, _closed, _gone;
+    private readonly ShellStop _stop;
+    private bool _raw, _closed, _gone, _wasRaw;
 
     private UnixTerminal(int input, int output)
     {
         (_in, _out) = (input, output);
         Output = new DeviceOutput(Write, Size);
         _end = new LastMoment(Restore);
+        _stop = new ShellStop(() =>
+        {
+            _wasRaw = _raw;
+            Restore();
+        }, () =>
+        {
+            if (_wasRaw) MakeRaw();
+        });
     }
 
     public override UiOutput Output { get; }
@@ -119,13 +128,21 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
         }
     }
 
+    public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => TypedAhead.PutBack(early);
+
     public bool PeekKey()
     {
-        if (_keys.HasKey) return true;
+        if (_keys.HasKey || TypedAhead.Any) return true;
         int count;
         fixed (byte* buffer = _buffer) count = (int)read(_in, buffer, (nuint)_buffer.Length);
         if (count > 0) _keys.Add(_buffer.AsSpan(0, count));
         else _keys.Pause();
+        if (_keys.NextIsCtrl(ConsoleKey.Z))
+        {
+            _ = _keys.Next();
+            ShellStop.StopAll(); // here the terminal makes no signal of it
+        }
+
         // No key yet is an error that says "again". The end of the file or another error: the terminal was closed.
         _gone = count == 0 || (count < 0 && Marshal.GetLastPInvokeError() is not (Again or AgainOnMac or Interrupted));
         return _keys.HasKey || _gone;
@@ -144,6 +161,7 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
             Thread.Sleep(16);
         }
 
+        if (TypedAhead.TryTake(out key)) return true;
         key = _keys.HasKey ? _keys.Next() : default;
         return key != default || !_gone;
     }
@@ -197,7 +215,9 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
         if (_closed) return;
         _closed = true;
         _end.Dispose();
+        _stop.Dispose();
         Restore();
+        if (_keys.TakeRest() is { Count: > 0 } rest) TypedAhead.PutBack(rest); // for the next question
         _ = close(_in);
         _ = close(_out);
     }
@@ -278,8 +298,11 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
         return () => _ = SetConsoleMode(handle, before);
     }
 
+    public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => TypedAhead.PutBack(early);
+
     public bool PeekKey()
     {
+        if (TypedAhead.Any) return true;
         while (_keys.Count == 0 && GetNumberOfConsoleInputEvents(_in, out uint waiting) != 0 && waiting > 0)
         {
             InputRecord record;
@@ -308,7 +331,7 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
             Thread.Sleep(16);
         }
 
-        key = _keys.Dequeue();
+        if (!TypedAhead.TryTake(out key)) key = _keys.Dequeue();
         return true;
     }
 

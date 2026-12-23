@@ -261,6 +261,8 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
 
     // ------------------------------------------------------------------ keys
 
+    private protected override PasteUse Paste => PasteUse.Line;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Place();
@@ -288,22 +290,20 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
 
     private bool MayType(char c, string text, int at) => c switch
     {
-        >= '0' and <= '9' => text.Length < 20,
         '-' => at == 0 && !text.StartsWith('-') && _low < 0,
-        '.' or ',' => Decimals && !text.Contains('.') && !text.Contains(','),
-        _ => false,
+        _ => text.Length < 40 && (KeyBurst.IsPasted || NumberText.IsPart(c, Decimals)),
     };
 
     private bool Typed(ConsoleKeyInfo key)
     {
         _typed.Press(key);
         // The knob follows as long as the number is a possible one.
-        if (Read(_typed.Text) is { } value && value >= _low && value <= _high) Put(value);
+        if (Read(_typed.Text) is { } value && value >= _low && value <= _high && (Decimals || value == Math.Floor(value))) Put(value);
         return true;
     }
 
-    private static decimal? Read(string text) =>
-        decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value) ? value : null;
+    // Also a whole number is read with its decimal places, so that 2.5 gets a message.
+    private static decimal? Read(string text) => NumberText.TryRead(text, decimals: true, positive: false, out decimal value, out _) ? value : null;
 
     private bool Turn()
     {

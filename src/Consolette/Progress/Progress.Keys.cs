@@ -47,7 +47,7 @@ public sealed partial class Progress
             if (!KeyText.Matches(action.Key, key)) continue;
             try
             {
-                action.Act();
+                PromptLoop.OneStepBack(action.Act);
             }
             catch (Exception error)
             {

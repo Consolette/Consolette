@@ -9,7 +9,8 @@ internal static class PromptLoop
     private const string Moving = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
     private static readonly Lock Gate = new();
-    private static readonly CancellationTokenSource Left = new(); // nobody cancels it: its token is the mark of our own exceptions
+    // Nobody cancels them: their tokens are the marks of our own exceptions, for Esc and for Ctrl+C.
+    private static readonly CancellationTokenSource Left = new(), Stopped = new();
     private static Exception? _quiet;
     private static bool _hooked;
 
@@ -18,11 +19,12 @@ internal static class PromptLoop
     {
         cancellationToken.ThrowIfCancellationRequested();
         question.Restart();
-        using PromptTerminal? terminal = PromptTerminal.Open(own);
+        using PromptTerminal? terminal = PromptTerminal.Open(own, pipeIsData: false, question.Name, cancellationToken);
         if (terminal is not null) return Ask(question, terminal, cancellationToken);
+        using KeyTurn turn = KeyTurn.Take(null, isWindow: false, question.Name, cancellationToken); // one after the other, also for lines
         if (ReadLines(question, cancellationToken) is not { } missing) return true;
         // The pipe has no answer, but there can be a person at the terminal.
-        using PromptTerminal? late = PromptTerminal.OpenAfterPipe();
+        using PromptTerminal? late = PromptTerminal.OpenAfterPipe(question.Name, cancellationToken);
         if (late is not null) return Ask(question, late, cancellationToken);
         throw new InvalidOperationException(
             $"Cannot read a prompt: standard input is redirected and has no more lines for \"{missing.Name}\". " +
@@ -34,8 +36,11 @@ internal static class PromptLoop
     {
         UiOutput output = terminal.Output;
         IInputReader reader = terminal.Reader;
+        KeyTurn turn = terminal.Turn;
         var keys = reader as IKeySource;
-        if (question.TakesLines && keys is not null) keys = new PasteReader(keys);
+        PasteReader? pastes = keys is null ? null : new PasteReader(keys);
+        keys = pastes;
+        var early = new List<(ConsoleKeyInfo Key, int Paste)>(); // typed while an answer is checked, so they are for the next question
         bool live = output.IsInteractive;
         var region = PromptRegion.For(question, output);
         UiScreen? screen = null;
@@ -47,6 +52,8 @@ internal static class PromptLoop
         using var checking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<string?>? check = null;
         bool stopped = false, gone = false, drops = question.IsCareful && keys is not null;
+        var drawing = new Lock();
+        bool aside = false, sleeps = false, wakes = false; // another question has the terminal, or the shell after Ctrl+Z
 
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
@@ -55,7 +62,7 @@ internal static class PromptLoop
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
-        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, paste = live && keys is PasteReader;
+        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, paste = live && pastes is not null;
         bool tells = paste && question.TellsShiftEnter && TerminalDetection.TellsShiftEnter();
         string on = (cursor ? Caret.Hide : string.Empty) + (paste ? PasteReader.On : string.Empty) + (tells ? KeyDecoder.TellAll : string.Empty);
         string off = (tells ? KeyDecoder.TellLess : string.Empty) + (paste ? PasteReader.Off : string.Empty) + (cursor ? Caret.Show : string.Empty);
@@ -70,19 +77,23 @@ internal static class PromptLoop
             lastMoment = new LastMoment(() => region.WriteCodes(region.ToTheEnd + off));
         }
 
+        using ShellStop? sleep = keys is null or StreamKeys || !region.KeepsLine || question.UsesWindow ? null : new ShellStop(Sleep, Wake);
+        (turn.Aside, turn.Back) = (StepAside, ComeBack);
         string end = "cancelled";
         try
         {
             if (live && question.UsesWindow) screen = new UiScreen(GuideOutput.Without(output));
             while (question.Stage is PromptStage.Open or PromptStage.Checking)
             {
+                if (turn.IsWanted) turn.LetOthers();
                 if (question.Stage == PromptStage.Checking)
                 {
                     check ??= question.CheckSlowly(checking.Token) ?? Task.FromResult<string?>(null);
                     if (check.IsCompleted)
                     {
-                        question.EndCheck(check.GetAwaiter().GetResult());
+                        question.EndCheck(ResultOf(check));
                         check = null;
+                        if (question.Stage == PromptStage.Open) early.Clear(); // the answer was not good, so there is no next question yet
                         lastKey = clock.GetTimestamp();
                         continue;
                     }
@@ -126,8 +137,9 @@ internal static class PromptLoop
                 {
                     if (keys.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
                     {
-                        KeyBurst.Next(more: keys.PeekKey());
-                        Step(key);
+                        KeyBurst.Next(more: keys.PeekKey(), pastes!.Paste);
+                        if (check is null || IsCtrlC(key) || key.Key == ConsoleKey.Escape) Step(key);
+                        else early.Add((key, pastes.Paste));
                         continue;
                     }
 
@@ -163,29 +175,81 @@ internal static class PromptLoop
         {
             lastKey = clock.GetTimestamp();
             if (IsCtrlC(key)) Interrupt();
-            else question.Step(key);
-            if ((question.TakeOutside() ?? question.TakeWork()) is { } work) Lend(work);
+            else turn.Work(() => OneStepBack(() => question.Step(key)));
+            if ((question.TakeOutside() ?? question.TakeWork()) is { } work) turn.Work(() => Lend(work));
         }
 
         void Interrupt()
         {
-            if (!question.Interrupted()) throw Quietly(question.Name);
+            if (question.Interrupted()) return;
+            turn.StopWaiting();
+            throw Quietly(question.Name);
         }
 
         // Another program gets the terminal the way it was before the question, and the question is drawn again below it.
         void Lend(Action work)
         {
-            if (live) region.Erase();
-            if (on.Length > 0) region.WriteCodes(off);
-            if (inText) region.Close();
-            // On the whole window the next question lies on this picture.
-            if (screen is not null) UI.With(screen.Writer, () => terminal.Lend(work));
-            else terminal.Lend(work);
-            if (inText) region.Open();
-            if (on.Length > 0) region.WriteCodes(on);
-            shown = null;
-            lastKey = clock.GetTimestamp();
+            StepAside();
+            try
+            {
+                // On the whole window the next question lies on this picture.
+                if (screen is not null) UI.With(screen.Writer, () => terminal.Lend(work));
+                else terminal.Lend(work);
+            }
+            finally
+            {
+                ComeBack();
+            }
+
             Volatile.Write(ref stopped, false); // Ctrl+C was for the other program
+        }
+
+        // Something else needs the terminal: a key of the program, or a question that is asked inside this one.
+        void StepAside()
+        {
+            lock (drawing)
+            {
+                if (aside) return;
+                aside = true;
+                if (live) region.Erase();
+                if (on.Length > 0) region.WriteCodes(off);
+                if (inText) region.Close();
+            }
+        }
+
+        void ComeBack()
+        {
+            lock (drawing)
+            {
+                if (!aside) return;
+                aside = false;
+                if (inText) region.Open();
+                if (on.Length > 0) region.WriteCodes(on);
+                (shown, lastKey) = (null, clock.GetTimestamp());
+            }
+        }
+
+        // Ctrl+Z: the shell gets the terminal, and after "fg" the question stands below what it wrote.
+        void Sleep()
+        {
+            lock (drawing)
+            {
+                sleeps = true;
+                if (!aside && live) region.WriteCodes(region.ToTheEnd + off);
+            }
+        }
+
+        void Wake()
+        {
+            lock (drawing)
+            {
+                sleeps = false;
+                if (aside) return;
+                if (on.Length > 0) region.WriteCodes(on);
+                region.Forget();
+                (shown, lastKey) = (null, clock.GetTimestamp());
+                Volatile.Write(ref wakes, true);
+            }
         }
 
         void WaitForChange(TimeSpan? left)
@@ -197,7 +261,7 @@ internal static class PromptLoop
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Volatile.Read(ref stopped) || output.Size.Height != window.Height) return;
-                if (screen?.IsOutdated ?? (region.IsOutdated || region.HasTextAbove)) return;
+                if (turn.IsWanted || Volatile.Read(ref wakes) || (screen?.IsOutdated ?? (region.IsOutdated || region.HasTextAbove))) return;
                 region.Waits();
                 if (check is { IsCompleted: true } || clock.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
@@ -215,17 +279,21 @@ internal static class PromptLoop
             }
 
             (int width, int height) = region.Room;
+            Volatile.Write(ref wakes, false);
             List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
-                () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds));
-            if (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown)) return;
-            shown = rows;
-            try
+                () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds), asked: true);
+            lock (drawing)
             {
-                region.Show(rows);
-            }
-            catch (IOException) when (live)
-            {
-                throw Gone();
+                if (sleeps || aside || (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown))) return;
+                shown = rows;
+                try
+                {
+                    region.Show(rows);
+                }
+                catch (IOException) when (live)
+                {
+                    throw Gone();
+                }
             }
         }
 
@@ -245,6 +313,7 @@ internal static class PromptLoop
         Exception Gone()
         {
             gone = true;
+            turn.StopWaiting();
             return Quietly(question.Name);
         }
 
@@ -252,7 +321,12 @@ internal static class PromptLoop
         {
             checking.Cancel(); // a check that nobody waits for any more
             question.StopWork();
+            KeyBurst.End();
+            if (question.Stage != PromptStage.Done) early.Clear();
+            pastes?.Return(early);
             if (keys is not null) Console.CancelKeyPress -= Stop;
+            (turn.Aside, turn.Back) = (null, null);
+            ComeBack();
             screen?.Dispose(); // the window is as it was before
             if (gone || screen is { IsInside: true }) shown = null;
             else if (region.KeepsLine && question.LastRow(end) is { } last) region.ShowLast(question, last, question.Stage != PromptStage.Done);
@@ -263,7 +337,20 @@ internal static class PromptLoop
         }
     }
 
-    private static bool IsCtrlC(ConsoleKeyInfo key) => key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0;
+    /// <summary>What a slow check says. When it has asked something and the user pressed Esc there, the answer is not checked.</summary>
+    private static string? ResultOf(Task<string?> check)
+    {
+        try
+        {
+            return check.GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException error) when (IsEscape(error))
+        {
+            return "The check was cancelled";
+        }
+    }
+
+    internal static bool IsCtrlC(ConsoleKeyInfo key) => key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0;
 
     private static bool Same(List<Row> a, List<Row> b)
     {
@@ -290,22 +377,43 @@ internal static class PromptLoop
             if (person && UI.Plain) output.WriteLine(question.Name);
             // An answer can bring other questions or take some away, so the parts are read again after every line.
             var asked = new HashSet<IQuestion>();
-            while (parts.FirstOrDefault(part => !asked.Contains(part)) is { } part)
+            bool ended = false;
+            while (true)
             {
+                if (parts.FirstOrDefault(part => !asked.Contains(part)) is not { } part)
+                {
+                    if (question.Accept(finish: true) && CheckNow(question, person && !ended, cancellationToken)) break;
+                    // The answers do not fit together. A person gets the field with the problem again, or all of them when it belongs to none.
+                    IQuestion? wrong = question.Parts.FirstOrDefault(one => one.Problem.Length > 0);
+                    string why = wrong?.Problem ?? question.Problem;
+                    if (!person || ended) throw new InvalidOperationException($"The answers to \"{question.Name}\" are not complete. {why}".TrimEnd());
+                    if (wrong is not null)
+                    {
+                        asked.Remove(wrong);
+                        continue;
+                    }
+
+                    output.WriteLine(why);
+                    asked.Clear();
+                    continue;
+                }
+
                 if (person && question.HeadingOf(part) is { } heading) output.WriteLine(heading);
                 asked.Add(part);
-                if (!ReadLine(part, output, person, last: parts.All(asked.Contains), cancellationToken)) return part;
+                if (!ReadLine(part, output, person, last: parts.All(asked.Contains), ref ended, cancellationToken)) return part;
                 parts = question.Parts;
             }
-
-            if (!question.Accept(finish: true)) throw new InvalidOperationException($"The answers to \"{question.Name}\" are not complete. {question.Problem}".TrimEnd());
         }
-        else if (!ReadLine(question, output, person, last: true, cancellationToken))
+        else
         {
-            return question;
+            bool ended = false;
+            do
+            {
+                if (!ReadLine(question, output, person, last: true, ref ended, cancellationToken)) return question;
+            }
+            while (!CheckNow(question, person && !ended, cancellationToken));
         }
 
-        if (question.Stage == PromptStage.Checking) CheckNow(question, cancellationToken);
         WriteLast(question, output, string.Empty);
         return null;
     }
@@ -325,18 +433,20 @@ internal static class PromptLoop
         else PromptRegion.For(question, output).Show(TextLayout.Wrap(last, output.Width)); // a reason is longer than one word, so it is not cut
     }
 
-    /// <summary>Takes a line for the question, or its default at the end of the input. False when it has none.</summary>
-    private static bool ReadLine(IQuestion question, UiOutput output, bool person, bool last, CancellationToken cancellationToken)
+    /// <summary>Takes a line for the question, or its default at the end of the input. False when it has none. <paramref name="ended"/>: nothing more comes.</summary>
+    private static bool ReadLine(IQuestion question, UiOutput output, bool person, bool last, ref bool ended, CancellationToken cancellationToken)
     {
         // A text with several lines takes everything that is left, except when other fields of the form still need a line.
         // In a chat Enter answers, so there every line is one text.
         bool all = question.TakesLines && question.EnterDoes is not null && (last || person);
+        bool drawn = person && !UI.Plain;
+        question.ByLine = drawn;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (person)
             {
-                foreach (Row row in question.Picture(output.Width, int.MaxValue, string.Empty, -1))
+                foreach (Row row in PlainText.Draw(drawn, () => question.Picture(output.Width, int.MaxValue, string.Empty, -1), asked: true))
                 {
                     string shown = string.Concat(row.Select(s => s.Text)).TrimEnd();
                     // The text is typed below, so the empty place for it is not needed.
@@ -346,8 +456,15 @@ internal static class PromptLoop
                 output.WriteText("> ");
             }
 
-            if ((all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine()) is not { } line) return question.TakeDefault(orCurrent: false);
-            if (question.TakeLine(line) is not { } problem) return true;
+            if ((all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine()) is not { } line)
+            {
+                ended = true;
+                return question.TakeDefault(orCurrent: false);
+            }
+
+            // Enter alone takes what the picture shows, as it does with single keys.
+            string? problem = drawn && !all && string.IsNullOrWhiteSpace(line) ? question.Accept(finish: true) ? null : question.Problem : question.TakeLine(line);
+            if (problem is null) return true;
             if (person) continue;
             string typed = question.IsSecret ? string.Empty : $"\"{RowKit.Shorten(line.ReplaceLineEndings(" "), 200)}\" "; // a password must not get into a log
             throw new InvalidOperationException($"The answer {typed}to \"{question.Name}\" is not possible. {problem}".TrimEnd());
@@ -396,24 +513,47 @@ internal static class PromptLoop
         }
     }
 
-    /// <summary>Runs the slow check without drawing.</summary>
-    private static void CheckNow(IQuestion question, CancellationToken cancellationToken)
+    /// <summary>Runs the slow check without drawing. False: the answer is not good, and the question can be asked <paramref name="again"/>.</summary>
+    private static bool CheckNow(IQuestion question, bool again, CancellationToken cancellationToken)
     {
+        if (question.Stage != PromptStage.Checking) return true;
         string? problem = question.CheckSlowly(cancellationToken)?.GetAwaiter().GetResult();
         question.EndCheck(problem);
-        if (question.Stage != PromptStage.Done) throw new InvalidOperationException($"The answer to \"{question.Name}\" is not possible. {problem}".TrimEnd());
+        if (question.Stage == PromptStage.Done) return true;
+        return again ? false : throw new InvalidOperationException($"The answer to \"{question.Name}\" is not possible. {problem}".TrimEnd());
     }
 
     /// <summary>True when the user left a question with Esc or Ctrl+C. Work that took too long throws the same kind of exception.</summary>
-    public static bool IsFromUser(OperationCanceledException error) => error.CancellationToken == Left.Token;
+    public static bool IsFromUser(OperationCanceledException error) => IsEscape(error) || error.CancellationToken == Stopped.Token;
+
+    /// <summary>True when the user left a question with Esc, so everything around it goes on.</summary>
+    public static bool IsEscape(OperationCanceledException error) => error.CancellationToken == Left.Token;
+
+    /// <summary>Runs work of a key. Esc in a question that it asks goes back to where the key was pressed. Ctrl+C ends everything.</summary>
+    public static void OneStepBack(Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch (OperationCanceledException error) when (IsEscape(error))
+        {
+            // The user does not want it any more, and the work has ended with it.
+        }
+    }
+
+    /// <summary>The exception for Esc.</summary>
+    public static OperationCanceledException Escaped(string question) => Marked(question, Left.Token);
 
     /// <summary>
-    /// The exception for Esc and Ctrl+C. A program can catch it. When it does not, it ends the way people expect from
+    /// The exception for Ctrl+C. A program can catch it, and the one for Esc. When it does not, it ends the way people expect from
     /// Ctrl+C, with exit code 130 and without a page of error text.
     /// </summary>
-    public static OperationCanceledException Quietly(string question)
+    public static OperationCanceledException Quietly(string question) => Marked(question, Stopped.Token);
+
+    private static OperationCanceledException Marked(string question, CancellationToken mark)
     {
-        var exception = new OperationCanceledException($"The question \"{question}\" was cancelled.", Left.Token);
+        var exception = new OperationCanceledException($"The question \"{question}\" was cancelled.", mark);
         lock (Gate)
         {
             _quiet = exception;

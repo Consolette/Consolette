@@ -35,7 +35,7 @@ internal sealed class OwnKeys<TList, T>
         foreach (OwnKey key in _keys)
         {
             if (!KeyText.Matches(key.Name, pressed) || (typing && IsTyped(key.Name))) continue;
-            return key.OnList is { } all ? () => all(list) : hasItem ? () => key.OnItem!(list, item!) : static () => { };
+            return key.OnList is { } all ? () => PromptLoop.OneStepBack(() => all(list)) : hasItem ? () => PromptLoop.OneStepBack(() => key.OnItem!(list, item!)) : static () => { };
         }
 
         return null;

@@ -66,7 +66,7 @@ internal class PromptRegion(UiOutput? output = null)
 
     /// <summary>The place for this question: on the picture of a full screen, on the line of a guide, or below the cursor.</summary>
     public static PromptRegion For(IQuestion question, UiOutput output) =>
-        question.OnTop is { } top && UiScreen.Of(output) is { } screen ? new LayerRegion(screen, top)
+        UiScreen.Of(output) is { } screen && (question.OnTop is not null || screen.HasPicture) ? new LayerRegion(screen, question.OnTop)
         : output is GuideOutput guide ? new GuideRegion(guide)
         : new PromptRegion(output);
 
@@ -75,6 +75,12 @@ internal class PromptRegion(UiOutput? output = null)
     {
         _width = Output.Width;
         WriteCodes(EraseCodes());
+        Forget();
+    }
+
+    /// <summary>Other text stands below the last frame now, so the next one does not touch it.</summary>
+    public void Forget()
+    {
         _cursor = null;
         _printed.Clear();
     }

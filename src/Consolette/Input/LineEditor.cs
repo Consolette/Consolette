@@ -48,6 +48,15 @@ internal sealed partial class LineEditor
     /// <summary>Says which characters may be typed at which place. Null: all.</summary>
     public Func<char, string, int, bool>? Allows { get; set; }
 
+    /// <summary>What a pasted new line becomes in a text with one line.</summary>
+    public string Break { get; set; } = " ";
+
+    /// <summary>The number of lines in the paste that has just come into one line, or 0.</summary>
+    public int JoinedLines { get; private set; }
+
+    private int _paste;
+    private bool _breaks; // a new line waits: at the end of a paste it is nothing
+
     public bool AtEnd => Cursor == Text.Length;
 
     /// <summary>The number of <c>char</c>s in the text.</summary>
@@ -62,6 +71,7 @@ internal sealed partial class LineEditor
         _typed.Clear();
         _text = text ?? string.Empty;
         _cursor = _text.Length;
+        JoinedLines = 0;
     }
 
     /// <summary>Moves the cursor. The place has to be one between two visible characters.</summary>
@@ -81,6 +91,8 @@ internal sealed partial class LineEditor
     /// <summary>Handles one key. Returns false when the key means nothing in a text or changed nothing.</summary>
     public bool Press(ConsoleKeyInfo key)
     {
+        if (key == default) return false; // the end of a paste
+        if (!Lines && Joins(key.KeyChar)) return true;
         bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         // AltGr is Alt and Control together and types characters such as @ and €.
         if (key.KeyChar >= ' ' && key.KeyChar != '\x7f' && alt == control) return Insert(key.KeyChar);
@@ -129,6 +141,27 @@ internal sealed partial class LineEditor
         RememberTyping(c);
         _typed.Append(c);
         _cursor++;
+        return true;
+    }
+
+    /// <summary>A paste with several lines goes into one line, with <see cref="Break"/> between them. True for a key that is nothing more than the end of a line.</summary>
+    private bool Joins(char c)
+    {
+        if (KeyBurst.Paste != _paste) (_paste, _breaks, JoinedLines) = (KeyBurst.Paste, false, 0);
+        if (_paste == 0) return false;
+        if (c == '\n') return _breaks = true;
+        if (c == '\t') return Separate();
+        if (!_breaks || c < ' ') return false;
+        _breaks = false;
+        if (Length == 0) return false;
+        JoinedLines = Math.Max(1, JoinedLines) + 1;
+        Separate();
+        return false;
+    }
+
+    private bool Separate()
+    {
+        foreach (char c in Break) Insert(c);
         return true;
     }
 

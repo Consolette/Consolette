@@ -239,6 +239,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return true;
     }
 
+    /// <summary>A paste goes into the filter. Where letters are commands it does nothing.</summary>
+    private protected override PasteUse Paste => _filtering || TypingFilters ? PasteUse.Typed : PasteUse.Nothing;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (_help)
@@ -296,7 +299,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         if (key.Key == ConsoleKey.Backspace) return Data.FilterText.Length > 0;
         bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (key.KeyChar <= ' ' || key.KeyChar == '\x7f' || alt != control) return false;
-        return Data.FilterText.Length > 0 || !(key.KeyChar is '/' or '?' || (key.KeyChar == 'q' && ClosesWithQ));
+        return Data.FilterText.Length > 0 || KeyBurst.IsPasted || !(key.KeyChar is '/' or '?' || (key.KeyChar == 'q' && ClosesWithQ));
     }
 
     private bool Typed(ConsoleKeyInfo key)

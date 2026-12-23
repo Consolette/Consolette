@@ -237,7 +237,6 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
 
     // ------------------------------------------------------------------ the picture
 
-    // Without colors nobody could tell it from the typed text.
     private protected override string Ghost => IsSearching || UI.Plain ? string.Empty : _list.Ghost;
 
     private protected override string HowTo => _fixed is null || _only is not null ? string.Empty : SuggestList.InWords(_fixed);

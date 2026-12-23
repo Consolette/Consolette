@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Consolette;
@@ -7,6 +8,100 @@ internal static class DateText
 {
     /// <summary>What to say when the text is not a day.</summary>
     public const string Wanted = "Please type a date like 2026-12-28, or +3 for three days later";
+
+    /// <summary>True for the types that <see cref="TryRead"/> reads.</summary>
+    public static bool Knows(Type type) => type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeOnly);
+
+    /// <summary>The order that a field for this type expects, as a quiet example, or an empty text.</summary>
+    public static string OrderOf(Type type) => type == typeof(DateOnly) ? "year-month-day" : type == typeof(DateTime) || type == typeof(DateTimeOffset) ? "year-month-day hour:minute" : string.Empty;
+
+    /// <summary>
+    /// Reads a day, a moment or a time. This is the only place that does it, so the same text is the same day in a text field, in a calendar, in a form, in a
+    /// pipe and on the command line.
+    /// </summary>
+    public static bool TryRead(Type type, string text, [NotNullWhen(true)] out object? value)
+    {
+        text = text.Trim();
+        value = null;
+        if (type == typeof(TimeOnly))
+        {
+            if (TryTime(text, out TimeOnly time) || TimeOnly.TryParse(text, CultureInfo.InvariantCulture, out time)) value = time;
+            return value is not null;
+        }
+
+        DateOnly today = DateOnly.FromDateTime(UI.Output.Clock.GetLocalNow().DateTime);
+        DateTime moment = default;
+        if (type == typeof(DateOnly))
+        {
+            if (TryDay(text, today, today, out DateOnly day)) value = day;
+        }
+        else if (TryMoment(text, today, today, out moment))
+        {
+            if (type == typeof(DateTime)) value = moment;
+            else text = moment.ToString("s", CultureInfo.InvariantCulture); // the zone of this computer is added below
+        }
+
+        // Names of months and exact forms such as 2026-12-28T14:30:00Z. Numbers in another order are not guessed.
+        if (value is null && HasClearOrder(text))
+        {
+            foreach (CultureInfo culture in (ReadOnlySpan<CultureInfo>)[CultureInfo.CurrentCulture, CultureInfo.InvariantCulture])
+            {
+                if (type == typeof(DateOnly) && DateOnly.TryParse(text, culture, out DateOnly day)) value = day;
+                else if (type == typeof(DateTime) && DateTime.TryParse(text, culture, out moment)) value = moment;
+                else if (type == typeof(DateTimeOffset) && DateTimeOffset.TryParse(text, culture, DateTimeStyles.AssumeLocal, out DateTimeOffset offset)) value = offset;
+                if (value is not null) break;
+            }
+        }
+
+        return value is not null;
+    }
+
+    /// <summary>Reads a day with or without a time behind it: "28.12.2026 14:30". A time alone belongs to the day <paramref name="from"/>.</summary>
+    public static bool TryMoment(string text, DateOnly from, DateOnly today, out DateTime moment)
+    {
+        text = text.Trim();
+        TimeOnly time = default;
+        bool good = TryDay(text, from, today, out DateOnly day);
+        // The day itself can have blanks: "28. 12. 2026 14:30".
+        for (int gap = text.Length; !good && gap > 0 && (gap = text.LastIndexOfAny([' ', 'T'], gap - 1)) > 0;)
+        {
+            // "28 12" is not the 28th at twelve.
+            good = (gap > 2 || text.Contains(':')) && TryTime(text[(gap + 1)..], out time) && TryDay(text[..gap], from, today, out day);
+        }
+
+        if (!good && text.Contains(':') && TryTime(text, out time)) (good, day) = (true, from);
+        moment = good ? day.ToDateTime(time) : default;
+        return good;
+    }
+
+    /// <summary>True when a month has a name, or when the year stands first.</summary>
+    private static bool HasClearOrder(string text)
+    {
+        if (text.Length > 7 && text[4] == '-' && text.IndexOf('-', 5) > 0 && !text.AsSpan(0, 4).ContainsAnyExceptInRange('0', '9')) return true;
+        int numbers = 0;
+        while (numbers < text.Length && (char.IsAsciiDigit(text[numbers]) || text[numbers] is '.' or '/' or '-')) numbers++;
+        if (text.AsSpan(0, numbers).TrimEnd('.').ContainsAny('.', '/', '-')) return false;
+        int letters = 0;
+        foreach (char c in text)
+        {
+            letters = char.IsLetter(c) ? letters + 1 : 0;
+            if (letters == 3 || (letters > 0 && c > 0x7f)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>What to say about "3/4/2026", which is one day in America and another one in Europe. Null for every other text.</summary>
+    public static string? TwoDays(string text, DateOnly? from = null)
+    {
+        string day = text.Trim().Split(' ')[0];
+        string[] parts = day.Split('/');
+        if (parts.Length is not (2 or 3) || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int first) || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int second)
+            || first is < 1 or > 12 || second is < 1 or > 12) return null;
+        int year = from?.Year ?? UI.Output.Clock.GetLocalNow().Year;
+        if (parts.Length == 3 && (parts[2].Length != 4 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out year))) return null;
+        return string.Create(CultureInfo.InvariantCulture, $"\"{day}\" can be two days. Please type {year:0000}-{first:00}-{second:00} or {year:0000}-{second:00}-{first:00}");
+    }
 
     /// <summary>
     /// Reads "2026-12-28", "28.12.2026", "12-28", "28", "+3", "-2w", "+1m", "today" or "tomorrow". What is left out comes
@@ -37,7 +132,9 @@ internal static class DateText
 
         if (parts.Length == 1) return text.Length == 8 ? Is(numbers[0] / 10000, numbers[0] / 100 % 100, numbers[0] % 100, out day) : text.Length <= 2 && Is(from.Year, from.Month, numbers[0], out day);
         if (parts.Length == 3 && parts[0].Trim().Length == 4) return Is(numbers[0], numbers[1], numbers[2], out day);
-        if (parts.Length == 3 && parts[2].Trim().Length != 4) return false;
+        // "28.12.26" is clear, because the day stands first there. In "03-04-05" and "3/4/26" nobody knows it.
+        if (parts.Length == 3 && sign == '.' && parts[2].Trim().Length == 2) numbers[2] = CultureInfo.InvariantCulture.Calendar.ToFourDigitYear(numbers[2]);
+        else if (parts.Length == 3 && parts[2].Trim().Length != 4) return false;
         int year = parts.Length == 3 ? numbers[2] : from.Year;
         (int first, int second) = (numbers[0], numbers[1]);
         if (sign == '.') return Is(year, second, first, out day);

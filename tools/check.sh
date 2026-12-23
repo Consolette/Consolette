@@ -49,6 +49,7 @@ run typing   python3 tests/terminal/typing_check.py &
 run files    python3 tests/terminal/files_check.py &
 run ask      python3 tests/terminal/ask_check.py &
 run layer    python3 tests/terminal/layer_check.py &
+run turn     python3 tests/terminal/turn_check.py &
 run grid     python3 tests/terminal/grid_check.py &
 run list     python3 tests/terminal/list_check.py &
 run live     python3 tests/terminal/live_check.py &

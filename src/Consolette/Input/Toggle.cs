@@ -51,6 +51,8 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
 
     private protected override void Clear() => _value = HasDefault && DefaultValue;
 
+    private protected override PasteUse Paste => PasteUse.Line;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         switch (key.Key)

@@ -27,6 +27,7 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
 
     public bool WaitInWords(CancellationToken cancellationToken)
     {
+        using KeyTurn turn = KeyTurn.Take(null, isWindow: false, Name, cancellationToken);
         UiOutput output = UI.Output;
         TimeProvider clock = output.Clock;
         long started = clock.GetTimestamp();
@@ -65,6 +66,8 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
         _pressed = true; // every key is an answer
         return true;
     }
+
+    private protected override PasteUse Paste => PasteUse.Nothing;
 
     private protected override bool Use(ConsoleKeyInfo key) => _pressed = AnswersNow = true;
 

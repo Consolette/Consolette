@@ -10,6 +10,9 @@ internal interface IKeySource : IInputReader
     /// so nobody waits for a key that can never come.
     /// </summary>
     bool PeekKey();
+
+    /// <summary>Takes back keys that belong to the next question. They come before all others.</summary>
+    void GiveBack(IReadOnlyList<ConsoleKeyInfo> early);
 }
 
 /// <summary>
@@ -24,10 +27,11 @@ internal sealed class PromptTerminal : IDisposable
     /// <summary>A question reads the keys now, so nobody else may read from the terminal.</summary>
     public static bool IsBusy => _open > 0;
 
-    private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device)
+    private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device, KeyTurn turn)
     {
-        Output = output;
+        Output = UiScreen.Front(output);
         Reader = reader;
+        Turn = turn;
         _device = device;
         Interlocked.Increment(ref _open);
     }
@@ -36,15 +40,36 @@ internal sealed class PromptTerminal : IDisposable
 
     public IInputReader Reader { get; }
 
+    /// <summary>The right to read these keys, until the terminal is given back.</summary>
+    public KeyTurn Turn { get; }
+
     /// <summary>
-    /// The terminal for a question, or null when the answer has to come from a line of the input.
-    /// <paramref name="pipeIsData"/>: nothing is asked, so the lines of a pipe are not answers and the keys come from the terminal.
+    /// The terminal for a question, or null when the answer has to come from a line of the input. When another question has the keys, this one
+    /// waits until that has its answer.
     /// </summary>
-    public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false)
+    /// <param name="own">The reader of the question, when it has one.</param>
+    /// <param name="pipeIsData">Nothing is asked, so the lines of a pipe are not answers and the keys come from the terminal.</param>
+    /// <param name="name">The name of the question.</param>
+    /// <param name="cancellationToken">Ends the wait for another question.</param>
+    public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false, string name = "", CancellationToken cancellationToken = default)
+    {
+        own ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(UI.Output)?.Keys;
+        KeyTurn turn = KeyTurn.Take(own, isWindow: false, name, cancellationToken);
+        PromptTerminal? terminal = null;
+        try
+        {
+            return terminal = Find(own, pipeIsData, turn);
+        }
+        finally
+        {
+            if (terminal is null) turn.Dispose();
+        }
+    }
+
+    private static PromptTerminal? Find(IInputReader? own, bool pipeIsData, KeyTurn turn)
     {
         UiOutput output = UI.Output;
-        own ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(output)?.Keys;
-        if (own is not null) return new PromptTerminal(output, own, null);
+        if (own is not null) return new PromptTerminal(output, own, null, turn);
         _ = ThemeManager.Current; // the theme asks the terminal for its background, and later the keys belong to the question
         TerminalQuestion.ReadLate();
         PromptInput input = UI.Plain ? PromptInput.Lines : UI.Prompts.Input;
@@ -61,7 +86,7 @@ internal sealed class PromptTerminal : IDisposable
         }
 
         IInputReader? reader = keyboard ? new ConsoleInputReader() : (device ??= TerminalDevice.TryOpen())?.Keys;
-        if (output.IsInteractive && reader is not null) return new PromptTerminal(output, reader, device);
+        if (output.IsInteractive && reader is not null) return new PromptTerminal(output, reader, device, turn);
         device?.Dispose();
         return null;
     }
@@ -70,7 +95,7 @@ internal sealed class PromptTerminal : IDisposable
     /// The terminal for a question that found no line in the pipe, for example in <c>tool &lt; /dev/null</c>. Null when nobody sits at one:
     /// in a scheduled job, on a build server and in the background.
     /// </summary>
-    public static PromptTerminal? OpenAfterPipe()
+    public static PromptTerminal? OpenAfterPipe(string name, CancellationToken cancellationToken)
     {
         if (UI.Plain || UI.Prompts.Input != PromptInput.Auto || TerminalDetection.IsInputInteractive() || Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return null;
         using (TerminalDevice? device = TerminalDevice.TryOpen())
@@ -78,7 +103,7 @@ internal sealed class PromptTerminal : IDisposable
             if (device is not { IsInFront: true }) return null;
         }
 
-        return Open(null, pipeIsData: true);
+        return Open(null, pipeIsData: true, name, cancellationToken);
     }
 
     /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
@@ -103,5 +128,6 @@ internal sealed class PromptTerminal : IDisposable
     {
         Interlocked.Decrement(ref _open);
         _device?.Dispose();
+        Turn.Dispose();
     }
 }

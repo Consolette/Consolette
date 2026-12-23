@@ -55,6 +55,8 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     private FramePainter _painter = new(ColorMode.None);
     private volatile ConsoleGuard? _guard;
     private ManualResetEventSlim? _run;
+    private volatile UiScreen? _screen;
+    private volatile bool _endsLater;
 
     /// <summary>The time since the picture that is drawn now began. Null when a component is drawn for a still picture.</summary>
     public static TimeSpan? Moment => _moment;
@@ -80,7 +82,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             if (_parts.Count > 1) return;
 
             _started = Clock.GetTimestamp();
-            (_tab, _hidden, _cursorHidden, _silent) = (default, _questions > 0, false, false);
+            (_tab, _hidden, _cursorHidden, _silent) = (default, IsCovered, false, false);
             if (!drawsByItself) return;
 
             if (isConsole) QuietKeys.Begin();
@@ -97,7 +99,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         _painter = new FramePainter(output.Colors).Put(UiOutput.FreshLine(window.Width));
         _texts.Open();
         if (drawsByItself && isConsole) _guard = new ConsoleGuard(this);
-        Send();
+        if (_screen is null) Send();
     }
 
     /// <summary>Everything goes straight to the terminal again. Text that came in the meantime is written before.</summary>
@@ -155,9 +157,9 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             _run = null;
         }
 
-        if (_questions > 0)
+        if (IsCovered)
         {
-            // Below stands a question, so the last picture is a text that goes above it.
+            // Below stands a question, or a window lies on it, so the last picture is a text that comes above or after it.
             var last = new FramePainter(_target.Colors);
             last.Draw(Frame([], rows, width));
             _texts.End(part, last.Length > 0 ? new WaitingText(_target, last.Take(), null, string.Empty) : null);
@@ -221,6 +223,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// <summary>Keeps the codes until the next picture. False when nothing moves: then they can be written at once.</summary>
     public bool Take(UiOutput output, ReadOnlySpan<byte> codes)
     {
+        if (_screen?.Catch(output, codes) == true) return true;
         if (!KeepsText) return false;
         var text = new WaitingText(output, codes.ToArray(), null, string.Empty);
         if (text.EndsRow)
@@ -358,6 +361,38 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         }
     }
 
+    /// <summary>The whole window that a program uses now. It lies on everything that is drawn here.</summary>
+    public UiScreen? Screen => _screen;
+
+    private bool IsCovered => _questions > 0 || _screen is not null;
+
+    /// <summary>A window lies on the normal output until <see cref="Uncover"/>: nothing moves, and the window keeps what others write.</summary>
+    public void Cover(UiScreen screen)
+    {
+        EndOver(now: true);
+        lock (_gate)
+        {
+            if (_parts.Count > 0) Hide(keepsLine: false);
+            (_hidden, _screen) = (true, screen);
+        }
+    }
+
+    /// <summary>The normal screen is back. What moved comes back a moment later, unless the program ends.</summary>
+    public void Uncover(UiScreen screen)
+    {
+        if (_screen != screen) return;
+        EndOver(now: false);
+        lock (_gate)
+        {
+            if (_screen != screen) return;
+            _screen = null;
+            _promptAt = Clock.GetTimestamp();
+            if (_texts.IsOpen && _parts.Count == 0 && _questions == 0) Close(_window.Width);
+        }
+
+        if (_endsLater) Rescue(ends: true);
+    }
+
     /// <summary>True when text waits that belongs above an open question.</summary>
     public bool HasText => _questions > 0 && _texts.HasRows;
 
@@ -395,7 +430,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     {
         get
         {
-            lock (_gate) return _questions == 0 && _texts.IsOpen && !_hidden && !PromptTerminal.IsBusy && _parts.Exists(part => part.TakesKeys);
+            lock (_gate) return !IsCovered && _texts.IsOpen && !_hidden && !PromptTerminal.IsBusy && _parts.Exists(part => part.TakesKeys);
         }
     }
 
@@ -461,7 +496,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         run.Dispose();
     }
 
-    private bool CanDraw => _parts.Count > 0 && _questions == 0 && _texts.IsOpen && !_broken && !_over;
+    private bool CanDraw => _parts.Count > 0 && !IsCovered && _texts.IsOpen && !_broken && !_over;
 
     /// <summary>True when it is time for a picture.</summary>
     private bool IsDue => CanDraw && !IsSilent && !(_hidden && Clock.GetElapsedTime(Volatile.Read(ref _promptAt)) < PromptRest);
@@ -631,6 +666,12 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     public void Rescue(bool ends = false)
     {
         if (_over || !_texts.IsOpen) return;
+        if (_screen is not null)
+        {
+            _endsLater |= ends; // the window gives the terminal back
+            return;
+        }
+
         if (_questions == 0 && !_broken) ComposeQuickly();
         bool entered = _gate.TryEnter(1000);
         try

@@ -537,7 +537,7 @@ With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading â
 
 ### On top of the screen
 
-Dialogs, short messages and a list of all commands lie on the picture and give it back. The same calls work without a full screen: then a dialog is a normal question and a message is one line.
+Dialogs, short messages and a list of all commands lie on the picture and give it back. Every other question, for example `UI.Ask` in a key of your window, stands in its last rows. The same calls work without a full screen: then a dialog is a normal question and a message is one line.
 
 ```csharp
 string text = "Ctrl+P shows all commands";

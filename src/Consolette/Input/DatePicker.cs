@@ -30,7 +30,7 @@ public sealed class DatePicker : DatePrompt<DatePicker, DateOnly>
     private protected override string? ReadLine(string line)
     {
         if (line.Trim().Length == 0 && HasDefault) return null;
-        if (!DateText.TryDay(line, Day, Now, out DateOnly day)) return DateText.Wanted + ".";
+        if (!DateText.TryDay(line, Day, Now, out DateOnly day)) return NoDay(line) + ".";
         Day = day;
         return null;
     }
@@ -162,7 +162,7 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
     private protected override string? ReadLine(string line)
     {
         if (line.Trim().Length == 0 && HasDefault) return null;
-        if (!DateText.TryDays(line, Day, Now, out DateOnly first, out DateOnly last)) return "Please write two dates like 2026-12-28 2026-12-31.";
+        if (!DateText.TryDays(line, Day, Now, out DateOnly first, out DateOnly last)) return DateText.TwoDays(line, Day) ?? "Please write two dates like 2026-12-28 2026-12-31.";
         (_first, _last) = (first, last);
         return null;
     }

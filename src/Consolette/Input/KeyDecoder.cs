@@ -20,8 +20,38 @@ internal sealed class KeyDecoder
 
     public ConsoleKeyInfo Next() => _keys.Dequeue();
 
+    /// <summary>True when the next key is this letter with Ctrl.</summary>
+    public bool NextIsCtrl(ConsoleKey letter) => _keys.TryPeek(out ConsoleKeyInfo key) && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
+
+    /// <summary>True when somebody has pressed Ctrl+C and nobody has read it yet.</summary>
+    public bool HasCtrlC => _keys.Any(PromptLoop.IsCtrlC);
+
+    /// <summary>Ctrl+C has ended something already, so it and what was typed before it is not for the next one.</summary>
+    public void DropCtrlC()
+    {
+        while (HasCtrlC) _keys.Dequeue();
+    }
+
     /// <summary>Puts a key behind the others that is a key already.</summary>
     public void Add(ConsoleKeyInfo key) => _keys.Enqueue(key);
+
+    /// <summary>Puts keys in front of the others.</summary>
+    public void PutBack(IReadOnlyList<ConsoleKeyInfo> early)
+    {
+        ConsoleKeyInfo[] later = [.. _keys];
+        _keys.Clear();
+        foreach (ConsoleKeyInfo key in early) _keys.Enqueue(key);
+        foreach (ConsoleKeyInfo key in later) _keys.Enqueue(key);
+    }
+
+    /// <summary>Takes everything that nobody has read.</summary>
+    public List<ConsoleKeyInfo> TakeRest()
+    {
+        Finish();
+        List<ConsoleKeyInfo> rest = [.. _keys];
+        _keys.Clear();
+        return rest;
+    }
 
     public void Add(ReadOnlySpan<byte> bytes)
     {

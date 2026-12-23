@@ -109,6 +109,9 @@ internal interface IQuestion
     /// <summary>Takes one line of a pipe as the answer. Returns what is wrong with it, or null.</summary>
     string? TakeLine(string line);
 
+    /// <summary>True while a person answers with whole lines, because the terminal has no single keys.</summary>
+    bool ByLine { get; set; }
+
     /// <summary>For forms: asks each question for its own line.</summary>
     IReadOnlyList<IQuestion> Parts { get; }
 

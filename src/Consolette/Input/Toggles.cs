@@ -158,7 +158,7 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
     private protected override string? ReadLine(string line)
     {
         Prepare();
-        foreach (string part in line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string part in NamesIn(line, after: '='))
         {
             int at = part.LastIndexOf('=');
             if (Find(at < 0 ? part : part[..at], out Node? node) is { } problem) return problem;

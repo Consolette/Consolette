@@ -7,7 +7,7 @@ namespace Consolette;
 
 /// <summary>
 /// A form that fills a class or a record of your own, without names in quotes. The name of the property is the label, and
-/// <c>[Required]</c>, <c>[Range]</c>, <c>[Display]</c> and the other checks of .NET are used:
+/// <c>[Required]</c>, <c>[Range]</c>, <c>[Display]</c>, <c>[Compare]</c>, <c>IValidatableObject</c> and the other checks of .NET are used:
 /// <code>
 /// User user = new Form&lt;User&gt;("New user")
 ///     .Text(u => u.Name, x => x.Required())
@@ -21,6 +21,8 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
 {
     private readonly ObjectMaker<T> _object;
     private readonly Dictionary<string, Func<object?, object?>> _become = []; // for lists: the items as the type of the property
+    private readonly Dictionary<string, PropertyFacts> _facts = [];
+    private string? _wrong; // the property that the last problem is about
 
     /// <summary>Creates a form for a new object.</summary>
     public Form(StyledLine? title = null, IInputReader? reader = null) : base(title, reader) => _object = new ObjectMaker<T>(default!, hasGiven: false);
@@ -46,7 +48,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     public Form<T> Field<TValue>(Func<T, TValue> property, [CallerArgumentExpression(nameof(property))] string code = "")
     {
         PropertyFacts facts = Of(code);
-        return Put(facts.Property.Name, PropertyQuestion.For(facts) ?? throw new ArgumentException(
+        return Put(facts, PropertyQuestion.For(facts) ?? throw new ArgumentException(
             $"There is no question for {code}. UI.Values.For<{TypeNames.Of(facts.Type)}>().Read(…) says how it is read from a text, and Question(…) takes any other question."));
     }
 
@@ -55,7 +57,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     {
         foreach (PropertyFacts facts in _object.Fillable().Where(one => one.IsForPeople && !HasField(one.Property.Name)).OrderBy(one => one.Order))
         {
-            if (PropertyQuestion.For(facts) is { } question) Put(facts.Property.Name, question);
+            if (PropertyQuestion.For(facts) is { } question) Put(facts, question);
         }
 
         return this;
@@ -152,6 +154,12 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
         return ShowWhen(answers => TrySoFar(answers, null, out T? item) && condition(item));
     }
 
+    private Form<T> Put(PropertyFacts facts, IFormInput question)
+    {
+        if (facts.Become is { } become) _become[facts.Property.Name] = become;
+        return Put(facts.Property.Name, question);
+    }
+
     private Form<T> Add<TInput>(string code, Func<PropertyFacts, TInput> make, Action<TInput>? more) where TInput : IFormInput
     {
         PropertyFacts facts = Of(code);
@@ -170,6 +178,8 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
         return _object.Facts(body[(item.Length + 1)..].TrimStart('@').ToString());
     }
 
+    private PropertyFacts FactsOf(string name) => _facts.TryGetValue(name, out PropertyFacts? facts) ? facts : _facts[name] = _object.Facts(name);
+
     // ------------------------------------------------------------------ the object
 
     private protected override void Begin()
@@ -182,8 +192,14 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     {
         var values = new Dictionary<string, object?>();
         foreach ((string name, object? value) in answers) values[name] = _become.TryGetValue(name, out var become) ? become(value) : value;
-        return TryMake(values, out answer, out problem);
+        _wrong = null;
+        if (!TryMake(values, out answer, out problem)) return false;
+        if (ObjectCheck.Of(answer, [.. values.Keys.Select(FactsOf)]) is not { } found) return true;
+        (_wrong, problem) = found;
+        return false;
     }
+
+    private protected override string? WrongField => _wrong;
 
     /// <summary>The object with the answers so far, for a condition. A text without an answer is empty, everything else keeps its first value.</summary>
     private bool TrySoFar(FormAnswers answers, string? without, [MaybeNullWhen(false)] out T item)
@@ -194,7 +210,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
             if (name == without) continue;
             object? value = answers[name];
             if (value is not null) values[name] = _become.TryGetValue(name, out var become) ? become(value) : value;
-            else if (_object.Facts(name).Type == typeof(string)) values[name] = string.Empty;
+            else if (FactsOf(name).Type == typeof(string)) values[name] = string.Empty;
         }
 
         return TryMake(values, out item, out _);

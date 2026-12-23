@@ -150,7 +150,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             return true;
         }
 
-        if (key.KeyChar <= ' ' || (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0 || ButtonOf(key.KeyChar) is < 0) return false;
+        if (key.KeyChar <= ' ' || KeyBurst.IsPasted || (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0 || ButtonOf(key.KeyChar) is < 0) return false;
         Press(ButtonOf(key.KeyChar));
         return true;
     }

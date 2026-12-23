@@ -267,7 +267,7 @@ public sealed class Member
 |---|---|---|
 | A text | `string name = UI.Ask("Name")` | yes, with all usual keys for editing |
 | Default, hint, check | `UI.Ask("Name", "Ann", validate: x => x.Length < 2 ? "Too short" : null)` | yes |
-| Numbers, dates and other types | `int port = UI.Ask("Port", 8080)` | yes |
+| Numbers, dates and other types | `int port = UI.Ask("Port", 8080)` | yes, also 1,234.50, 1.234,50 and 28.12.2026; what is not clear, for example 3/4/2026, is refused with a message |
 | Limits, steps and a unit | `new NumberBox<decimal>("Price").Range(0, 100).Step(0.5m).Unit("€").Ask()` | yes |
 | Suggestions and older answers | `new TextBox("City").Suggest(names).History(new List<string>()).Ask()` | yes, as a list, for the word at the cursor too |
 | Suggestions with a text beside them | `new TextBox("Command").Suggest(("add", "Adds an item"), ("list", "Shows all items")).Ask()` | yes, your own objects too: `Suggest(items, x => x.Name, x => x.Help)` |
@@ -286,6 +286,7 @@ public sealed class Member
 | One of a list, typing filters | `UI.Select("City", names, "Leeds")` | yes, the last text is where it starts |
 | The values of an enum | `UI.Select("Day", DayOfWeek.Friday)` | yes, also `UI.SelectMany<DayOfWeek>("Days")` |
 | A text for an empty list | `new Select<string>("City").Items(names).WhenEmpty("No cities yet.").TryAsk(out _)` | yes, nobody is asked then |
+| Two questions at the same time | `await Task.WhenAll(Task.Run(() => UI.Ask("Name")), Task.Run(() => UI.Ask("City")))` | yes, one after the other, in the order in which they came |
 | Your own keys in a list | `new Select<string>("City").Items(names).On("Ctrl+D", "delete", (list, x) => list.Remove(x)).Ask()` | yes, in tables too |
 | Groups and folders that open | `new Select<string>("Folder").Items(".").Children(Directory.GetDirectories).Folded().Ask()` | yes, typing finds closed items too |
 | A new item from the typed text | `new MultiSelect<string>("Tags").Items(names).OrNew(x => x).Ask()` | yes |
@@ -309,7 +310,7 @@ public sealed class Member
 | Pages, and a way back | `new Form("App").Page("Basics").Text("name", "Name").Page("Place").Text("city", "City").Ask()` | yes, each page is checked before the next one |
 | A field only when it is needed | `new Form("App").Toggle("web", "Web?").Text("host", "Host").When(a => a.Yes("web")).Ask()` | yes, pages too |
 | A list that depends on an answer | `new Form("Trip").Select("city", "City", names).Select("part", "Part", a => a.Text("city").Split('a')).Ask()` | yes |
-| Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]` and `[Display]` are used |
+| Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]`, `[Display]`, `[Compare]` and `IValidatableObject` are used, and `[Flags]` are chosen one by one |
 | Change an object, only some properties | `new Form<Member>(new Member(), "Profile").Text(m => m.Name).Select(m => m.Training).Ask()` | yes, a record comes back as a new one |
 | Your own question | `new Dice().Default(3).Validate(n => n < 6, "Too high").Ask()` | yes, three methods, `Dice` is shown above |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
@@ -332,6 +333,7 @@ public sealed class Member
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
 | Read a long text | `UI.Pager(new Markdown("# Manual"), "Manual")` | yes, with search, and `o` shows the headings of a Markdown text |
 | Read a text that grows | `new Pager().Follow().Add("Started").Show()` | yes, it says how many new lines there are; `await UI.Pager(lines)` takes an `IAsyncEnumerable<string>` |
+| Ask from a key or from another thread | `UI.FullScreen(() => "Hello", keys => keys.On("n", "new", () => UI.Ask("Name")))` | yes, in the last rows of the picture; Esc goes back to it. What others print comes after the window |
 | A question on top of the picture | `UI.Dialog("Delete it?", "This cannot be undone.", tone: Tone.Error)` | yes, dialogs on dialogs too |
 | A short message in the corner | `UI.Toast("Saved")` | yes |
 | A list of all commands | `UI.Palette(p => p.Add("Save", "Ctrl+S", () => { }))` | yes, typing filters; on a full screen Ctrl+P opens it |

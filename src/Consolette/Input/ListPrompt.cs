@@ -70,7 +70,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private string? _whenEmpty;
     private SelectStyle? _look, _measured;
     private int? _pageSize;
-    private bool _wraps, _canFilter = true, _leavesOnly, _keysFromStart, _gotItems;
+    private bool _wraps, _canFilter = true, _leavesOnly, _keysFromStart, _gotItems, _areOfType;
     private bool _isBuilt, _textsAreRead;
     private UiTheme? _theme; // the names have the colors of this one
     private string _lookedFor = string.Empty;
@@ -87,6 +87,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     public TSelf Items(params IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        if (_areOfType) _root.Children.Clear(); // the program has its own items
+        _areOfType = false;
         foreach (T item in items) _into.Children.Add(NodeOf(item, _into));
         _gotItems = true;
         return Restructured();
@@ -366,9 +368,15 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         if (!keepFilter) _filter.Set(string.Empty);
         _root.Children.Clear();
         foreach (T item in items) _root.Children.Add(NodeOf(item, _root));
-        (_isBuilt, _gotItems, _at) = (false, true, null);
+        (_isBuilt, _gotItems, _areOfType, _at) = (false, true, false, null);
         Build();
     }
+
+    /// <summary>The item under the cursor when nobody has moved it yet, or null for the first one. The default can be set before the items.</summary>
+    private protected virtual Node? AtStart(List<Node> items) => null;
+
+    private protected static Node? ItemWith(T value, IEnumerable<Node> items) =>
+        items.FirstOrDefault(node => node.HasValue && !node.IsGroup && EqualityComparer<T>.Default.Equals(node.Value, value));
 
     /// <summary>A shortcut or a number was typed for the current item.</summary>
     private protected abstract void Take(Node node);
@@ -428,7 +436,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         if (_isBuilt) return;
         if (!_gotItems && Answers.AllOf<T>() is { } values)
         {
-            _gotItems = true;
+            _gotItems = _areOfType = true;
             foreach (T value in values) _root.Children.Add(NodeOf(value, _root));
         }
 
@@ -442,6 +450,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         _items = 0;
         foreach (Node child in root.Children) _items += Add(child, 0);
         if (_at is { IsNew: false } && !_all.Contains(_at)) _at = null;
+        if (_at is null && !IsFiltered) _at = AtStart(_all);
         Refresh();
 
         int Add(Node node, int depth)
@@ -597,6 +606,9 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
     // ------------------------------------------------------------------ keys
 
+    /// <summary>A paste goes into the filter. Where a letter or a number chooses an item it does nothing.</summary>
+    private protected override PasteUse Paste => HasKeys || ListLook.Numbers ? PasteUse.Nothing : PasteUse.Typed;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Build();
@@ -699,7 +711,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     /// text. "new" and a blank go on to "new york" when there is a New York.
     /// </summary>
     private protected bool IsChoice(ConsoleKeyInfo key) =>
-        (key.Key == ConsoleKey.Tab && key.Modifiers == 0 && !InForm) || (key.KeyChar == ' ' && (HasKeys || !TakesBlank()));
+        (key.Key == ConsoleKey.Tab && key.Modifiers == 0 && !InForm) || (key.KeyChar == ' ' && !KeyBurst.IsPasted && (HasKeys || !TakesBlank()));
 
     private bool TakesBlank()
     {
@@ -716,6 +728,9 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
         return false;
     }
+
+    /// <summary>The names in a line with commas between them.</summary>
+    private protected List<string> NamesIn(string line, char? after = null) => NamesInLine.Split(line, All.Where(node => !node.IsGroup).Select(node => node.Plain), after);
 
     /// <summary>Finds an item by its name, or by the start of it when only one fits, or by its number.</summary>
     private protected string? Find(string text, out Node? found)
@@ -789,13 +804,20 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     /// <summary>Goes to the item with this value, also when it is in a closed branch.</summary>
     private protected void GoTo(T value)
     {
-        Node? Find() => All.FirstOrDefault(node => node.HasValue && !node.IsGroup && EqualityComparer<T>.Default.Equals(node.Value, value));
-        Node? found = Find();
+        Node? found = ItemWith(value, All);
         if (found is null && _folds && _children is not null)
         {
             ReadAll();
             Restructured();
-            found = Find();
+            found = ItemWith(value, All);
+        }
+
+        // An enum can have a value without a name, or some flags together. It is one more item, so Enter keeps it.
+        if (found is null && _areOfType && value is Enum)
+        {
+            _root.Children.Insert(0, found = NodeOf(value, _root));
+            Restructured();
+            Build();
         }
 
         GoTo(found);

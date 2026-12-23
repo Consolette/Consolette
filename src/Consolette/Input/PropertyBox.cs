@@ -17,7 +17,7 @@ internal sealed class PropertyBox : WordPrompt<PropertyBox, object?>
         answer = null;
         problem = string.Empty;
         bool good = UI.Values.Find(_facts.Type) is { CanRead: true } own ? own.TryRead(text, out answer, out problem) : ValueText.TryRead(_facts.Type, text, out answer);
-        if (!good && problem.Length == 0) problem = $"Please type {ValueText.Expected(_facts.Type)}";
+        if (!good && problem.Length == 0) problem = (DateText.Knows(_facts.Type) ? DateText.TwoDays(text) : null) ?? $"Please type {ValueText.Expected(_facts.Type)}";
         return good;
     }
 
@@ -27,6 +27,8 @@ internal sealed class PropertyBox : WordPrompt<PropertyBox, object?>
             : _facts.Missing ?? (ValueText.Knows(_facts.Type) ? $"Please type {ValueText.Expected(_facts.Type)}" : "Please type something"));
         return _facts.MayBeEmpty;
     }
+
+    private protected override string QuietText => base.QuietText.Length > 0 ? base.QuietText : DateText.OrderOf(_facts.Type);
 
     private protected override string TextOf(object? answer) => Answers.Text(answer);
 }

@@ -323,6 +323,17 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         return base.CheckSlowly(answer, cancellationToken) is { } own ? await own.ConfigureAwait(false) : null;
     }
 
+    /// <summary>The field that the last problem of <see cref="TryMake"/> is about, or null when it is about all of them.</summary>
+    private protected virtual string? WrongField => null;
+
+    private protected override bool TakeProblem(string problem)
+    {
+        if (problem.Length == 0 || WrongField is not { } name || Asked().Find(one => one.Name == name) is not { } field) return false;
+        GoTo(field);
+        field.Question.EndCheck(problem);
+        return true;
+    }
+
     private protected override bool TakeSlowProblem(string problem)
     {
         if (_slow is not { } field) return false;

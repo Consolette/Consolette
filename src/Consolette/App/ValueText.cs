@@ -80,10 +80,7 @@ internal static class ValueText
         else if (type == typeof(decimal)) value = decimal.TryParse(trimmed, NumberStyles.Float, plain, out decimal m) ? m : null;
         else if (type == typeof(bool)) value = YesNo(trimmed);
         else if (type == typeof(char)) value = text.Length == 1 ? text[0] : null;
-        else if (type == typeof(DateTime)) value = DateTime.TryParse(trimmed, plain, DateTimeStyles.None, out DateTime date) ? date : null;
-        else if (type == typeof(DateTimeOffset)) value = DateTimeOffset.TryParse(trimmed, plain, DateTimeStyles.AssumeLocal, out DateTimeOffset moment) ? moment : null;
-        else if (type == typeof(DateOnly)) value = DateOnly.TryParse(trimmed, plain, out DateOnly day) ? day : null;
-        else if (type == typeof(TimeOnly)) value = TimeOnly.TryParse(trimmed, plain, out TimeOnly time) ? time : null;
+        else if (DateText.Knows(type)) _ = DateText.TryRead(type, trimmed, out value);
         else if (type == typeof(TimeSpan)) value = Duration(trimmed);
         else if (type == typeof(UiColor)) value = UiColor.TryParse(trimmed, out UiColor color) ? (object)color : null;
         else if (type == typeof(Guid)) value = Guid.TryParse(trimmed, out Guid id) ? id : null;

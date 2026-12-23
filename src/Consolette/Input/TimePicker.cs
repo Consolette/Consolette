@@ -88,6 +88,8 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
 
     private protected override void Clear() => _begun = false;
 
+    private protected override PasteUse Paste => PasteUse.Line;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (key.KeyChar is not ('n' or 'N') || key.Modifiers is ConsoleModifiers.Control or ConsoleModifiers.Alt) return Begun().Use(key);

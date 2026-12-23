@@ -23,8 +23,9 @@ internal sealed class KeyWatch : IDisposable
         {
             try
             {
-                // A question has its own keys.
-                if (_stage.WantsKeys && QuietKeys.TryRead(out ConsoleKeyInfo key)) _stage.Press(key);
+                // A question or a window has its own keys.
+                ConsoleKeyInfo key = default;
+                if (_stage.WantsKeys && KeyTurn.ReadWhenFree(() => QuietKeys.TryRead(out key))) _stage.Press(key);
                 else Thread.Sleep(30);
             }
             catch (Exception)

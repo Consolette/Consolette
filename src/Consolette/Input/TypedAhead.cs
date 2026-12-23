@@ -1,6 +1,6 @@
 namespace Consolette;
 
-/// <summary>Keys that the user pressed while the terminal was asked. The next question of the library gets them.</summary>
+/// <summary>Keys that the user pressed while the terminal was asked, or while an answer was checked. The next question of the library gets them.</summary>
 internal static class TypedAhead
 {
     private static readonly KeyDecoder Keys = new();
@@ -25,6 +25,12 @@ internal static class TypedAhead
     public static void Add(ConsoleKeyInfo key)
     {
         lock (Keys) Keys.Add(key);
+    }
+
+    /// <summary>Gives back keys that come before all others.</summary>
+    public static void PutBack(IReadOnlyList<ConsoleKeyInfo> early)
+    {
+        lock (Keys) Keys.PutBack(early);
     }
 
     public static bool TryTake(out ConsoleKeyInfo key)

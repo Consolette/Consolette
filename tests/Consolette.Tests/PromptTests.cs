@@ -322,9 +322,9 @@ public sealed class PromptTests
     {
         Assert.Equal(13.0m, new NumberBox<decimal>().Step(0.5m).Type("12,5").Press(ConsoleKey.UpArrow).Value);
         Assert.Equal("13.0", new NumberBox<decimal>().Step(0.5m).Type("12,5").Press(ConsoleKey.UpArrow).Text);
-        Assert.Equal("1.5", new NumberBox<double>().Type("1.5.x").Text); // a second point and letters are not typed
-        Assert.Equal("15", new NumberBox().Type("1.5").Text);
-        Assert.Equal("-5", new NumberBox().Type("-5-").Text);
+        Assert.Equal("1.5.", new NumberBox<double>().Type("1.5.x").Text); // letters are not typed, but no sign of a number gets lost
+        Assert.Equal("1.5", new NumberBox().Type("1.5").Text);
+        Assert.Equal("-5-", new NumberBox().Type("-5-").Text);
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public sealed class PromptTests
     {
         Assert.Equal((byte)0, new NumberBox<byte>().Press(ConsoleKey.DownArrow).Value);
         Assert.Equal((byte)255, new NumberBox<byte>().Type("255").Press(ConsoleKey.UpArrow).Value);
-        Assert.Equal("5", new NumberBox<uint>().Type("-5").Text);
+        Assert.Contains("not below 0", new NumberBox<uint>("Number").Type("-5").Press(ConsoleKey.Enter).ToText());
         Assert.Contains("too big", new NumberBox<byte>("Number").Type("300").Press(ConsoleKey.Enter).ToText());
     }
 

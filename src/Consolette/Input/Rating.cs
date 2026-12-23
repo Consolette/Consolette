@@ -71,6 +71,8 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private bool IsList => StarLook.Shape == RatingShape.Rows;
 
+    private protected override PasteUse Paste => PasteUse.Line;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         int typed = _typed;

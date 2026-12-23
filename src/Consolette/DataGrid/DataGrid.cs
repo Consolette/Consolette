@@ -39,7 +39,7 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     public void Browse(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using PromptTerminal? terminal = UI.Output.IsInteractive ? PromptTerminal.Open(Reader, pipeIsData: true) : null;
+        using PromptTerminal? terminal = UI.Output.IsInteractive ? PromptTerminal.Open(Reader, pipeIsData: true, LabelText, cancellationToken) : null;
         if (terminal is null)
         {
             UI.Print(ToTable());

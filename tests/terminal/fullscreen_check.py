@@ -81,8 +81,21 @@ async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.Enumerator
 '''
 
 
+# Without a shell nobody could bring a stopped program back, so the system does not stop it. This is the smallest shell: it hands
+# the signals on to its job.
+JOB = [sys.executable, "-c", """
+import os, signal, subprocess, sys
+job = subprocess.Popen(sys.argv[1:], process_group=0)
+for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH):
+    signal.signal(number, lambda s, _: os.killpg(job.pid, s))
+sys.exit(job.wait())
+"""]
+
+
 def check(job):
     name, app = job
+    if name in ("ctrl+z and back", "parts"):
+        app = [*JOB, *app]
     # The message of an exception has long lines and must not scroll away.
     r = rc.Run([*app, next((m for m in ("every", "still", "parts", "log") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
     lines, count = r.lines, lambda t: sum(t in l for l in r.lines())
