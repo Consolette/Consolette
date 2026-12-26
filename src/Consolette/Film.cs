@@ -50,11 +50,11 @@ public sealed class Film
     /// The film as an SVG picture in the colors of the current theme. It plays by itself and again and again, without a script. A title
     /// adds a title bar. For readers who want no movement it is the last picture.
     /// </summary>
-    public string ToSvg(string? title = null) =>
-        ScreenText.Film([.. _pictures.Select(picture => (picture.At.TotalSeconds / _speed, picture.Window.Picture))], Length.TotalSeconds + Rest, _size.Width, ThemeManager.Current, title);
+    public string ToSvg(StyledLine? title = null) =>
+        ScreenText.Film([.. _pictures.Select(picture => (picture.At.TotalSeconds / _speed, picture.Window.Picture))], Length.TotalSeconds + Rest, _size.Width, ThemeManager.Current, title?.PlainText);
 
     /// <summary>The film as text with times, for players of terminal recordings (.cast, version 2).</summary>
-    public string ToCast(string? title = null)
+    public string ToCast(StyledLine? title = null)
     {
         var cast = new StringBuilder();
         Line(json =>
@@ -63,7 +63,7 @@ public sealed class Film
             json.WriteNumber("version", 2);
             json.WriteNumber("width", _size.Width);
             json.WriteNumber("height", _size.Height);
-            if (!string.IsNullOrEmpty(title)) json.WriteString("title", title);
+            if (title is { IsEmpty: false }) json.WriteString("title", title.PlainText);
             json.WriteEndObject();
         });
         foreach ((TimeSpan at, string codes) in _written)
@@ -89,7 +89,7 @@ public sealed class Film
     }
 
     /// <summary>Saves the film as <c>.svg</c>, a picture that plays by itself, or as <c>.cast</c> for players of terminal recordings.</summary>
-    public void Save(string path, string? title = null)
+    public void Save(string path, StyledLine? title = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         string content = Path.GetExtension(path).ToLowerInvariant() switch

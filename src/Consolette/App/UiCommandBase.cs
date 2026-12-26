@@ -64,10 +64,10 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     /// Adds a command: <c>.Command("add", "Adds an item", c => c.Argument&lt;string&gt;("name", "Its name").Do(name => …))</c>.
     /// Commands can have commands. More names go behind a line: <c>"remove|rm"</c>.
     /// </summary>
-    public TSelf Command(string name, string help, Action<UiCommand> build)
+    public TSelf Command(string name, StyledLine help, Action<UiCommand> build)
     {
         ArgumentNullException.ThrowIfNull(build);
-        var command = new CommandDefinition(name, help, Definition) { Section = Definition.NextCommandSection };
+        var command = new CommandDefinition(name, help.Plain(), Definition) { Section = Definition.NextCommandSection };
         if (command.Names.FirstOrDefault(n => Definition.Find(n) is not null) is { } twice) throw new ArgumentException($"\"{Definition.Name}\" already has a command \"{twice}\".");
         build(new UiCommand(command));
         Definition.Commands.Add(command);
@@ -83,32 +83,32 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     }
 
     /// <summary>A title in the help for the commands that come next.</summary>
-    public TSelf Section(string title)
+    public TSelf Section(StyledLine title)
     {
-        Definition.NextCommandSection = title;
+        Definition.NextCommandSection = title.Plain();
         return Self;
     }
 
     // ------------------------------------------------------------------ the help
 
     /// <summary>More text for the help page of this command.</summary>
-    public TSelf About(string text)
+    public TSelf About(StyledLine text)
     {
         Definition.About = text;
         return Self;
     }
 
     /// <summary>An example for the help: the whole line, and what it does.</summary>
-    public TSelf Example(string line, string what)
+    public TSelf Example(string line, StyledLine what)
     {
-        Definition.Examples.Add((line, what));
+        Definition.Examples.Add((line, what.Plain()));
         return Self;
     }
 
     /// <summary>Explains an exit code in the help.</summary>
-    public TSelf ExitCode(int code, string meaning)
+    public TSelf ExitCode(int code, StyledLine meaning)
     {
-        Definition.ExitCodes.Add((code, meaning));
+        Definition.ExitCodes.Add((code, meaning.Plain()));
         return Self;
     }
 
@@ -120,9 +120,9 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     }
 
     /// <summary>What <c>--version</c> prints. Without this it is the version of the program file.</summary>
-    public TSelf Version(string version)
+    public TSelf Version(StyledLine version)
     {
-        Definition.Root.Version = version;
+        Definition.Root.Version = version.Plain();
         return Self;
     }
 
@@ -143,9 +143,9 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     }
 
     /// <summary>What the help shows for the value of the option before: <c>.Called("columns")</c> gives <c>--width &lt;columns&gt;</c>.</summary>
-    public TSelf Called(string value)
+    public TSelf Called(StyledLine value)
     {
-        Last(nameof(Called)).ValueName = value;
+        Last(nameof(Called)).ValueName = value.Plain();
         return Self;
     }
 
@@ -213,9 +213,9 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     /// <c>return UI.App("shop", "Manages a small shop").Command(…).Shell("shop> ").Run(args);</c>
     /// </summary>
     /// <param name="prompt">What stands before the line. Without it, it is the name of the program.</param>
-    public TSelf Shell(string? prompt = null)
+    public TSelf Shell(StyledLine? prompt = null)
     {
-        Definition.Root.Shell = string.IsNullOrWhiteSpace(prompt) ? Definition.Root.Name + ">" : prompt;
+        Definition.Root.Shell = prompt.Or(Definition.Root.Name + ">");
         return Self;
     }
 

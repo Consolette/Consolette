@@ -120,7 +120,7 @@ public sealed class LiveStatusTests
         MemoryScreen screen = Play(s =>
         {
             using LiveStatus status = UI.Status("Working");
-            status.Say("<b>one</>");
+            status.Say($"<b>one</>");
             string name = "<b>";
             status.Say($"two {name}");
             UI.Warn("three");

@@ -85,7 +85,7 @@ public sealed class PagerFollowTests
     public async Task Lines_of_a_source_are_printed_in_a_pipe()
     {
         var pipe = MemoryScreen.Pipe();
-        await pipe.Run(() => UI.Pager(Lines(3), "Log"));
+        await pipe.Run(() => UI.Pager("Log", Lines(3)));
         Assert.Equal("Log\nline 1\nline 2\nline 3", pipe.Text);
     }
 
@@ -95,7 +95,7 @@ public sealed class PagerFollowTests
         var channel = Channel.CreateUnbounded<string>();
         channel.Writer.TryWrite("first");
         bool stopped = false;
-        await UI.Test(() => UI.Pager(Read(), "Log"), keys => keys.Look(_ => { }).Type("q"), 60, 10);
+        await UI.Test(() => UI.Pager("Log", Read()), keys => keys.Look(_ => { }).Type("q"), 60, 10);
         Assert.True(stopped);
 
         async IAsyncEnumerable<string> Read([EnumeratorCancellation] CancellationToken stop = default)

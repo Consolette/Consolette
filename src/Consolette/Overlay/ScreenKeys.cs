@@ -75,7 +75,7 @@ public sealed class ScreenKeys
     /// "Del", several with a blank between them: "F5 r". With <paramref name="when"/> the key works and is shown only while that is true. A letter goes
     /// into the text while the user writes one. The action can ask: the question lies on the picture, and Esc goes back to the window.
     /// </summary>
-    public ScreenKeys On(string keys, string text, Action action, Func<bool>? when = null)
+    public ScreenKeys On(string keys, StyledLine text, Action action, Func<bool>? when = null)
     {
         ArgumentNullException.ThrowIfNull(action);
         return Add(keys, text, () =>
@@ -89,17 +89,17 @@ public sealed class ScreenKeys
     /// The same for work that waits: <c>keys.On("r", "reload", async () => items = await Load())</c>. The window goes on, the last line shows that something
     /// runs, and a new picture is drawn at the end.
     /// </summary>
-    public ScreenKeys On(string keys, string text, Func<Task> action, Func<bool>? when = null) =>
+    public ScreenKeys On(string keys, StyledLine text, Func<Task> action, Func<bool>? when = null) =>
         Add(keys, text, action ?? throw new ArgumentNullException(nameof(action)), when);
 
-    private ScreenKeys Add(string keys, string text, Func<Task> run, Func<bool>? when)
+    private ScreenKeys Add(string keys, StyledLine text, Func<Task> run, Func<bool>? when)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keys);
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text?.PlainText, nameof(text));
         string[] names = keys.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (string name in names) KeyText.Checked(name, nameof(keys));
 
-        _commands.Add(new Command(names, text, run, when));
+        _commands.Add(new Command(names, text.PlainText, run, when));
         return this;
     }
 

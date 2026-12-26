@@ -6,26 +6,26 @@ namespace Consolette;
 /// </summary>
 public sealed partial class KeyHelp : UiBlock<KeyHelp>
 {
-    private readonly List<(string Key, string Text)> _keys = [];
+    private readonly List<(StyledLine Key, StyledLine Text)> _keys = [];
     private KeyHelpStyle _style = KeyHelpStyles.Plain;
     private bool _all;
 
     /// <summary>Keys and what they do.</summary>
-    public KeyHelp(params (string Key, string Text)[] keys)
+    public KeyHelp(params IEnumerable<(StyledLine Key, StyledLine Text)> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
         foreach (var (key, text) in keys) Add(key, text);
     }
 
     /// <summary>Adds a key and what it does.</summary>
-    public KeyHelp Add(string key, string text)
+    public KeyHelp Add(StyledLine key, StyledLine text)
     {
-        _keys.Add((RowKit.OneRow(key), RowKit.OneRow(text)));
+        _keys.Add((key.InOneRow(), text.InOneRow()));
         return this;
     }
 
     /// <summary>One key for every item of a list: <c>KeyHelp.From(commands, c => c.Key, c => c.Name)</c>.</summary>
-    public static KeyHelp From<T>(IEnumerable<T> items, Func<T, string> key, Func<T, string> text)
+    public static KeyHelp From<T>(IEnumerable<T> items, Func<T, StyledLine> key, Func<T, StyledLine> text)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(key);
@@ -60,20 +60,20 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
         return rows;
     }
 
-    private Row One(string key, string text, UiTheme theme)
+    private Row One(StyledLine key, StyledLine text, UiTheme theme)
     {
         var row = new Row();
         if (_style.KeyFilled)
         {
             UiColor back = theme.Selection;
-            row.Put("▐", back).Put(key, theme.TextStyle.On(back).Bold()).Put("▌", back);
+            row.Put("▐", back).Put(key.Row(theme, theme.TextStyle.On(back).Bold())).Put("▌", back);
         }
         else
         {
-            row.Put(_style.Open, theme.MutedStyle).Put(key, theme.AccentStyle).Put(_style.Close, theme.MutedStyle);
+            row.Put(_style.Open, theme.MutedStyle).Put(key.Row(theme, theme.AccentStyle)).Put(_style.Close, theme.MutedStyle);
         }
 
-        return text.Length == 0 ? row : row.Put(_style.AfterKey, theme.MutedStyle).Put(text, _style.Band ? theme.TextStyle : theme.MutedStyle);
+        return text.IsEmpty ? row : row.Put(_style.AfterKey, theme.MutedStyle).Put(text.Row(theme, _style.Band ? theme.TextStyle : theme.MutedStyle));
     }
 
     /// <summary>All keys when they fit, else with less space, else as many as fit and "…".</summary>
@@ -109,7 +109,7 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
         int room = Math.Max(1, width - (_style.Band ? 2 : 0));
         if (keys.Sum(k => k.Columns()) + (keys.Length - 1) * CharacterWidth.Width(_style.Between) <= room) return [OneRow(keys, width, theme)];
         // The texts begin in one column, so the keys get spaces behind them.
-        int widest = _keys.Max(k => CharacterWidth.Width(k.Key));
+        int widest = _keys.Max(k => CharacterWidth.Width(k.Key.PlainText));
         keys = [.. _keys.Select(k => Padded(k.Key, k.Text))];
         int[] widths = [];
         int rows = keys.Length;
@@ -135,11 +135,11 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
             return row;
         })];
 
-        Row Padded(string key, string text)
+        Row Padded(StyledLine key, StyledLine text)
         {
             Row row = One(key, string.Empty, theme);
-            row.Put(RowKit.Space(widest - CharacterWidth.Width(key)), default);
-            return row.Put(_style.AfterKey, theme.MutedStyle).Put(text, _style.Band ? theme.TextStyle : theme.MutedStyle);
+            row.Put(RowKit.Space(widest - CharacterWidth.Width(key.PlainText)), default);
+            return row.Put(_style.AfterKey, theme.MutedStyle).Put(text.Row(theme, _style.Band ? theme.TextStyle : theme.MutedStyle));
         }
     }
 }

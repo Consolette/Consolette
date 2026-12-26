@@ -226,7 +226,7 @@ public sealed class FullScreenPartsTests
         ["day and time"] = done => new DateTimePicker("When").OnAnswer(_ => done()),
         ["color"] = done => new ColorPicker("Color").OnAnswer(_ => done()),
         ["file"] = done => new FilePicker("File").OnAnswer(_ => done()),
-        ["rows"] = done => new MultiDataGrid<string>(["a", "b"], "Rows").Column("Name", x => x).OnAnswer(_ => done()),
+        ["rows"] = done => new MultiDataGrid<string>("Rows", ["a", "b"]).Column("Name", x => x).OnAnswer(_ => done()),
     };
 
     [Theory]

@@ -28,9 +28,9 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
     public T? SelectedItem => Current is { IsGroup: false } node ? node.Value : default;
 
     /// <summary>Shows a quiet example as long as nothing is typed.</summary>
-    public SearchBox<T> Placeholder(string text)
+    public SearchBox<T> Placeholder(StyledLine text)
     {
-        _hint = text ?? string.Empty;
+        _hint = text.Plain();
         return this;
     }
 

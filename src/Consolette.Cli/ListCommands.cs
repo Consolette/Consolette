@@ -70,6 +70,8 @@ internal static class ListCommands
             .About("In a pipe or a file it prints a normal table."));
     }
 
+    private static DataGrid<GridRow> GridOf(string? title, IReadOnlyList<GridRow> rows) => title is null ? new DataGrid<GridRow>(rows) : new DataGrid<GridRow>(title, rows);
+
     private static StyledLine? Label(string? title) => title is null ? null : UI.Line(title);
 
     private static void Select(string[] items, Choices choices, string? title, bool many, string? chosen, bool index, SelectStyle? style)
@@ -111,7 +113,7 @@ internal static class ListCommands
 
     private static void Print(IEnumerable<Choice> chosen, bool index)
     {
-        foreach (Choice choice in chosen) UI.Write(index ? choice.Number.ToString(CultureInfo.InvariantCulture) : choice.Answer);
+        foreach (Choice choice in chosen) Program.Raw(index ? choice.Number.ToString(CultureInfo.InvariantCulture) : choice.Answer);
     }
 
     // ------------------------------------------------------------------ tables
@@ -145,19 +147,19 @@ internal static class ListCommands
         var (shown, all, rows) = Read(words, source);
         int column = take is null ? -1 : all.Column(take);
         IReadOnlyList<GridRow> chosen = many
-            ? Fill<MultiDataGrid<GridRow>, IReadOnlyList<GridRow>>(new MultiDataGrid<GridRow>(rows, Label(title)), shown, style).Answer()
-            : [Fill<DataGrid<GridRow>, GridRow>(new DataGrid<GridRow>(rows, Label(title)), shown, style).Answer()];
+            ? Fill<MultiDataGrid<GridRow>, IReadOnlyList<GridRow>>(title is null ? new MultiDataGrid<GridRow>(rows) : new MultiDataGrid<GridRow>(title, rows), shown, style).Answer()
+            : [Fill<DataGrid<GridRow>, GridRow>(GridOf(title, rows), shown, style).Answer()];
         foreach (GridRow row in chosen)
         {
-            if (column >= 0) UI.Write(row.All[column] ?? "");
-            else if (json) UI.Write(JsonText.Of(shown.Headers.Zip(row.Shown, (name, cell) => KeyValuePair.Create(name, JsonText.Guess(cell)))));
-            else UI.Write(string.Join('\t', row.Shown));
+            if (column >= 0) Program.Raw(row.All[column] ?? "");
+            else if (json) Program.Raw(JsonText.Of(shown.Headers.Zip(row.Shown, (name, cell) => KeyValuePair.Create(name, JsonText.Guess(cell)))));
+            else Program.Raw(string.Join('\t', row.Shown));
         }
     }
 
     private static void Browse(string[] words, Source source, string? title, TableStyle? style)
     {
         var (shown, _, rows) = Read(words, source);
-        Fill<DataGrid<GridRow>, GridRow>(new DataGrid<GridRow>(rows, Label(title)), shown, style).Browse();
+        Fill<DataGrid<GridRow>, GridRow>(GridOf(title, rows), shown, style).Browse();
     }
 }

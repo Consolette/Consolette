@@ -6,10 +6,7 @@ public sealed class Rule : UiBlock<Rule>
     private RuleStyle _style { get => UI.Plain ? RuleStyles.Line : field; set; } = RuleStyles.Line;
 
     /// <summary>A line, with or without a title.</summary>
-    public Rule(string title = "") => Title(title);
-
-    /// <summary>A line with a title that has colors: <c>new Rule(UI.Markup($"Build &lt;accent&gt;{number}&lt;/&gt;"))</c>.</summary>
-    public Rule(StyledLine title) => Title(title);
+    public Rule(StyledLine? title = null) => Title(title);
 
     /// <summary>Applies a preset from <see cref="RuleStyles"/>.</summary>
     public Rule Style(RuleStyle style)

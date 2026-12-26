@@ -9,10 +9,7 @@ public sealed class Stack : UiBlock<Stack>
     private TextAlignment _alignment = TextAlignment.Left;
 
     /// <summary>Components below each other.</summary>
-    public Stack(params UiComponent[] items) => _items.AddRange(items);
-
-    /// <summary>The components of a list below each other.</summary>
-    public Stack(IEnumerable<UiComponent> items) => _items.AddRange(items);
+    public Stack(params IEnumerable<UiComponent> items) => _items.AddRange(items);
 
     /// <summary>The texts of a list below each other.</summary>
     public Stack(IEnumerable<string> texts) => _items.AddRange(texts.Select(text => (UiComponent)text));
@@ -24,9 +21,6 @@ public sealed class Stack : UiBlock<Stack>
         _items.Add(item);
         return this;
     }
-
-    /// <summary>Adds a line of text below the others.</summary>
-    public Stack Add(string text) => Add(UI.Line(text));
 
     /// <summary>Sets the number of empty rows between the components. The default is none.</summary>
     public Stack Gap(int rows)

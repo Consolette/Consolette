@@ -12,28 +12,28 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// <c>.On("Ctrl+R", "restart", (grid, server) => server.Restart())</c>. Your code can print and ask, for example <c>UI.Confirm</c>: the
     /// question stands in the last rows of the window, and Esc goes back to the grid. A single letter needs <c>.Filter(false)</c>.
     /// </summary>
-    public TSelf On(string key, string what, Action<TSelf, T> run)
+    public TSelf On(string key, StyledLine what, Action<TSelf, T> run)
     {
-        _own.Add(key, what, null, run ?? throw new ArgumentNullException(nameof(run)));
+        _own.Add(key, what.Plain(), null, run ?? throw new ArgumentNullException(nameof(run)));
         return (TSelf)this;
     }
 
     /// <summary>Your own key for the whole grid, also when it has no rows: <c>.On("F5", "reload", grid => grid.Replace(Load()))</c>.</summary>
-    public TSelf On(string key, string what, Action<TSelf> run)
+    public TSelf On(string key, StyledLine what, Action<TSelf> run)
     {
-        _own.Add(key, what, run ?? throw new ArgumentNullException(nameof(run)), null);
+        _own.Add(key, what.Plain(), run ?? throw new ArgumentNullException(nameof(run)), null);
         return (TSelf)this;
     }
 
     /// <summary>Your own key for the current row with work that is waited for.</summary>
-    public TSelf On(string key, string what, Func<TSelf, T, Task> run)
+    public TSelf On(string key, StyledLine what, Func<TSelf, T, Task> run)
     {
         ArgumentNullException.ThrowIfNull(run);
         return On(key, what, (grid, item) => run(grid, item).GetAwaiter().GetResult());
     }
 
     /// <summary>Your own key for the whole grid with work that is waited for.</summary>
-    public TSelf On(string key, string what, Func<TSelf, Task> run)
+    public TSelf On(string key, StyledLine what, Func<TSelf, Task> run)
     {
         ArgumentNullException.ThrowIfNull(run);
         return On(key, what, grid => run(grid).GetAwaiter().GetResult());
@@ -63,9 +63,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// What a grid without any rows says: <c>.WhenEmpty("No servers yet.")</c>. Nobody is asked then: <c>TryAsk</c> shows the text and returns
     /// false, and <c>Ask</c> throws an <see cref="InvalidOperationException"/> with it.
     /// </summary>
-    public TSelf WhenEmpty(string text)
+    public TSelf WhenEmpty(StyledLine text)
     {
-        _whenEmpty = text ?? throw new ArgumentNullException(nameof(text));
+        ArgumentNullException.ThrowIfNull(text);
+        _whenEmpty = text.PlainText;
         return (TSelf)this;
     }
 

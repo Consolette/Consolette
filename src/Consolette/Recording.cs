@@ -39,10 +39,10 @@ public sealed class Recording : UiComponent
     public string ToHtml() => ToHtml(Width);
 
     /// <summary>The recording as an SVG picture. A title adds a title bar.</summary>
-    public string ToSvg(string? title = null) => ToSvg(Width, title);
+    public string ToSvg(StyledLine? title = null) => ToSvg(Width, title);
 
     /// <summary>Saves the recording as .svg, .html, .md, .txt or .ansi. The ending of the file says which one.</summary>
-    public void Save(string path, string? title = null) => Save(path, Width, title);
+    public void Save(string path, StyledLine? title = null) => Save(path, Width, title);
 
     /// <summary>True when the text is somewhere in the recording.</summary>
     public bool Contains(string text) => Text.Contains(text, StringComparison.Ordinal);

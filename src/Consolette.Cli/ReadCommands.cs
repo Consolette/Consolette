@@ -78,7 +78,7 @@ internal static class ReadCommands
 
             StyledLine text = UI.Line(line).Highlight();
             foreach (Action<StyledLine> mark in marks) mark(text);
-            UI.Write(text.ToAnsi(short.MaxValue, UI.Output.Colors));
+            UI.Write(text.Text("\n")); // it does not wrap: the reader gets the line as it was
         }
     }
 

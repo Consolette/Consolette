@@ -8,5 +8,5 @@ public static partial class UI
     /// </summary>
     /// <param name="name">What people type to start the program.</param>
     /// <param name="help">One sentence about it.</param>
-    public static UiCommand App(string name, string help) => new(new CommandDefinition(name, help, null));
+    public static UiCommand App(string name, StyledLine help) => new(new CommandDefinition(name, help.Plain(), null));
 }

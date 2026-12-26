@@ -12,9 +12,9 @@ public sealed partial class PasswordBox
     /// Asks for the password two times and compares them, for a new one: <c>new PasswordBox("New password").Twice().Ask()</c>. Shift+Tab goes back
     /// to the first one. A pipe gives it only once.
     /// </summary>
-    public PasswordBox Twice(string message = "The two are not the same. Type both again.")
+    public PasswordBox Twice(StyledLine? message = null)
     {
-        _different = message;
+        _different = message.Or("The two are not the same. Type both again.");
         return this;
     }
 

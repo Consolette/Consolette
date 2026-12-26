@@ -75,7 +75,7 @@ public sealed class CarefulQuestionTests
         foreach (Action ask in new Action[]
         {
             () => UI.Confirm("Go on?", cancellationToken: stop.Token), () => UI.Confirm("Go on?", "yes", stop.Token), () => UI.Ask("Name", cancellationToken: stop.Token),
-            () => UI.Ask<int>("Age", stop.Token), () => UI.Ask("Port", 80, cancellationToken: stop.Token), () => UI.AskPassword(cancellationToken: stop.Token),
+            () => UI.Ask<int>("Age", cancellationToken: stop.Token), () => UI.Ask("Port", 80, cancellationToken: stop.Token), () => UI.AskPassword(cancellationToken: stop.Token),
             () => UI.WaitForKey(cancellationToken: stop.Token), () => UI.Fill<TypedFormTests.Point>("Point", stop.Token),
         }) Assert.ThrowsAny<OperationCanceledException>(ask);
     }

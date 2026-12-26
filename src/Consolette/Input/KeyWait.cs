@@ -3,7 +3,7 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-/// <summary>Waits for any key, or until the time is over. The bar in <see cref="UI.WaitForKey(string, TimeSpan, CancellationToken)"/>.</summary>
+/// <summary>Waits for any key, or until the time is over. The bar in <see cref="UI.WaitForKey(StyledLine, TimeSpan, CancellationToken)"/>.</summary>
 internal sealed class KeyWait : Prompt<KeyWait, bool>
 {
     private const int BarColumns = 20;
@@ -11,7 +11,7 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
     private readonly TimeSpan? _time;
     private bool _pressed;
 
-    public KeyWait(string text, TimeSpan? time) : base(text, null)
+    public KeyWait(StyledLine text, TimeSpan? time) : base(text, null)
     {
         _time = time == System.Threading.Timeout.InfiniteTimeSpan ? null : time;
         if (_time is { } limit) Timeout(limit);

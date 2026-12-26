@@ -41,13 +41,13 @@ public sealed class TerminalTests
     [InlineData("TERM", "xterm-256color", "")]
     [InlineData("TERM_PROGRAM", "vscode", "")]
     public void A_message_goes_only_to_known_terminals(string variable, string value, string expected) =>
-        Assert.Equal((expected.Length > 0, expected), In(() => UI.Notify("Done, 3 files", "Backup"), variables: (variable, value)));
+        Assert.Equal((expected.Length > 0, expected), In(() => UI.Notify("Backup", "Done, 3 files"), variables: (variable, value)));
 
     [Fact]
     public void A_message_cannot_break_out_of_its_code()
     {
-        string codes = In(() => UI.Notify("a\e\\\nb;c", "x;\ay"), variables: ("TERM", "xterm-kitty")).Codes;
-        Assert.Equal("\e]777;notify;x, y;a \\ b;c\e\\", codes);
+        string codes = In(() => UI.Notify("x;\ay", "a\e\\\nb;c"), variables: ("TERM", "xterm-kitty")).Codes;
+        Assert.Equal("\e]777;notify;x, y;a b;c\e\\", codes);
         Assert.Equal((false, ""), In(() => UI.Notify("a"), terminal: false, ("TERM", "xterm-kitty")));
         Assert.Equal((false, ""), In(() => UI.Notify("a"), variables: [("TERM", "xterm-kitty"), ("TMUX", "x")]));
     }

@@ -37,21 +37,21 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     /// Adds a command. Its key works also while the list is closed, see <see cref="Run(ConsoleKeyInfo)"/>: "o", "Ctrl+S", "Alt+Enter" or
     /// "F5". Most terminals send Ctrl only together with letters.
     /// </summary>
-    public Palette Add(string text, string keys, Action action)
+    public Palette Add(StyledLine text, string keys, Action action)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text?.PlainText, nameof(text));
         ArgumentNullException.ThrowIfNull(action);
-        return Items(new PaletteCommand(text, KeyText.Checked(keys, nameof(keys)), action));
+        return Items(new PaletteCommand(text.PlainText, KeyText.Checked(keys, nameof(keys)), action));
     }
 
     /// <summary>Adds a command without a key of its own.</summary>
-    public Palette Add(string text, Action action) => Add(text, string.Empty, action);
+    public Palette Add(StyledLine text, Action action) => Add(text, string.Empty, action);
 
     /// <summary>
     /// Adds a command for every item of a list: <c>.Add(themes, t => "Theme " + t.Name, t => UI.Theme = t)</c>. The last function gives the key of a
     /// command.
     /// </summary>
-    public Palette Add<T>(IEnumerable<T> items, Func<T, string> text, Action<T> run, Func<T, string>? keys = null)
+    public Palette Add<T>(IEnumerable<T> items, Func<T, StyledLine> text, Action<T> run, Func<T, string>? keys = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(text);
@@ -69,9 +69,9 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     }
 
     /// <summary>Shows a quiet text as long as nothing is typed.</summary>
-    public Palette Placeholder(string text)
+    public Palette Placeholder(StyledLine text)
     {
-        _hint = text ?? string.Empty;
+        _hint = text.Plain();
         return this;
     }
 

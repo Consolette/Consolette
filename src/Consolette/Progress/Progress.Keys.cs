@@ -14,13 +14,13 @@ public sealed partial class Progress
     /// Does something when the user presses a key: <c>p.On("p", "pause", () => task.Pause()).On("Esc", "stop", stop.Cancel)</c>. A quiet
     /// line below the bars shows the keys. In a pipe there are none.
     /// </summary>
-    public Progress On(string key, string text, Action action)
+    public Progress On(string key, StyledLine text, Action action)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(action);
         lock (_lock)
         {
-            _actions = [.. _actions.Where(known => known.Key != key), new KeyAction(key, text ?? string.Empty, action)];
+            _actions = [.. _actions.Where(known => known.Key != key), new KeyAction(key, text.Plain(), action)];
             if (_part is not null && !_ended && _stage!.HasKeys) _watch ??= new KeyWatch(_stage);
         }
 
@@ -28,7 +28,7 @@ public sealed partial class Progress
     }
 
     /// <summary>Does something that takes time when the user presses a key. The next key waits for its end.</summary>
-    public Progress On(string key, string text, Func<Task> action)
+    public Progress On(string key, StyledLine text, Func<Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
         return On(key, text, () => action().GetAwaiter().GetResult());

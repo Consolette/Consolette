@@ -38,10 +38,20 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     // ------------------------------------------------------------------ settings
 
     /// <summary>Adds a column. Without any column the grid has one for every public property.</summary>
-    public TSelf Column(string header, Func<T, object?> value) => Column(header, value, _ => { });
+    public TSelf Column(StyledLine header, Func<T, object?> value) => Column(header, value, _ => { });
+
+    /// <summary>Adds a column with a text: <c>.Column("File", f => $"{f.Name} ({f.Length:bytes})")</c>.</summary>
+    public TSelf Column(StyledLine header, Func<T, StyledLine?> text) => Column(header, text, _ => { });
+
+    /// <summary>Adds a column with a text and sets how it looks.</summary>
+    public TSelf Column(StyledLine header, Func<T, StyledLine?> text, Action<TableColumn<T>> configure)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Column(header, (Func<T, object?>)(item => text(item)?.AsValue), configure);
+    }
 
     /// <summary>Adds a column and sets how it looks: <c>c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 90, Tone.Error)</c>.</summary>
-    public TSelf Column(string header, Func<T, object?> value, Action<TableColumn<T>> configure)
+    public TSelf Column(StyledLine header, Func<T, object?> value, Action<TableColumn<T>> configure)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(configure);

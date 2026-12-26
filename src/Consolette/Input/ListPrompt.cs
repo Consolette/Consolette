@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -94,18 +95,26 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return Restructured();
     }
 
-    /// <summary>Adds items and says which text to show for them.</summary>
-    public TSelf Items(IEnumerable<T> items, Func<T, string> name) => Show(name).Items(items);
+    /// <summary>Adds items and says which text to show for them: <c>.Items(files, f => $"{f.Name} {f.Length:bytes}")</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public TSelf Items(IEnumerable<T> items, Func<T, StyledLine> name) => Show(name).Items(items);
 
-    /// <summary>Says which text to show for an item. Without it the item is shown as its <c>ToString()</c>.</summary>
-    public TSelf Show(Func<T, string> name)
+    /// <summary>Adds items and names a method that gives their text: <c>.Items(paths, Path.GetFileName)</c>.</summary>
+    public TSelf Items(IEnumerable<T> items, Func<T, string?> name) => Show(name).Items(items);
+
+    /// <summary>Names a method that gives the text of an item: <c>.Show(Path.GetFileName)</c>.</summary>
+    public TSelf Show(Func<T, string?> name)
     {
         ArgumentNullException.ThrowIfNull(name);
         _name = item => name(item);
         return Changed();
     }
 
-    /// <summary>Says which text in colors to show for an item: <c>.Show(x => UI.Line(x.Name).Muted(x.Region))</c>.</summary>
+    /// <summary>
+    /// Says which text to show for an item: <c>.Show(x => x.Name)</c> or <c>.Show(x => $"{x.Name} &lt;muted&gt;{x.Region}&lt;/&gt;")</c>. Without it
+    /// the item is shown as its <c>ToString()</c>.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
     public TSelf Show(Func<T, StyledLine> name)
     {
         _name = name ?? throw new ArgumentNullException(nameof(name));
@@ -113,14 +122,14 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     }
 
     /// <summary>Adds a group with items.</summary>
-    public TSelf Group(string name, params IEnumerable<T> items) => Group(name, _ => Items(items));
+    public TSelf Group(StyledLine name, params IEnumerable<T> items) => Group(name, _ => Items(items));
 
     /// <summary>Adds a group and fills it, also with other groups: <c>.Group("Europe", g => g.Group("England", "London", "Leeds"))</c>.</summary>
-    public TSelf Group(string name, Action<TSelf> fill)
+    public TSelf Group(StyledLine name, Action<TSelf> fill)
     {
         ArgumentNullException.ThrowIfNull(fill);
         Node outside = _into;
-        var group = new Node { IsGroup = true, GroupName = name ?? string.Empty, Parent = outside };
+        var group = new Node { IsGroup = true, GroupName = name.Plain(), Parent = outside };
         outside.Children.Add(group);
         _into = group;
         try
@@ -137,9 +146,10 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     }
 
     /// <summary>Makes groups from the items themselves: <c>.Groups(x => x.Region)</c>. More than one makes groups in groups.</summary>
-    public TSelf Groups(params Func<T, string>[] by)
+    public TSelf Groups(params Func<T, StyledLine>[] by)
     {
-        _groupBy = by ?? throw new ArgumentNullException(nameof(by));
+        ArgumentNullException.ThrowIfNull(by);
+        _groupBy = [.. by.Select(one => (Func<T, string>)(item => one(item).Plain()))];
         return Changed();
     }
 
@@ -161,16 +171,18 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     }
 
     /// <summary>Adds a second quiet text to every item. In a narrow window only the one of the current item is shown.</summary>
-    public TSelf Describe(Func<T, string?> text)
+    public TSelf Describe(Func<T, StyledLine?> text)
     {
-        _describe = text ?? throw new ArgumentNullException(nameof(text));
+        ArgumentNullException.ThrowIfNull(text);
+        _describe = item => text(item)?.PlainText;
         return Changed();
     }
 
     /// <summary>Return a reason for the items that cannot be chosen, and null for the others: <c>.Disable(x => x.Stock == 0 ? "sold out" : null)</c>.</summary>
-    public TSelf Disable(Func<T, string?> reason)
+    public TSelf Disable(Func<T, StyledLine?> reason)
     {
-        _reason = reason ?? throw new ArgumentNullException(nameof(reason));
+        ArgumentNullException.ThrowIfNull(reason);
+        _reason = item => reason(item)?.PlainText;
         return Changed();
     }
 
@@ -251,9 +263,9 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     /// What a list without any items says: <c>.WhenEmpty("No servers yet. Create one with: shop add")</c>. Nobody is asked then:
     /// <c>TryAsk</c> shows the text and returns false, and <c>Ask</c> throws an <see cref="InvalidOperationException"/> with it.
     /// </summary>
-    public TSelf WhenEmpty(string text)
+    public TSelf WhenEmpty(StyledLine text)
     {
-        _whenEmpty = text ?? throw new ArgumentNullException(nameof(text));
+        _whenEmpty = text?.PlainText ?? throw new ArgumentNullException(nameof(text));
         return (TSelf)this;
     }
 

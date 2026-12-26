@@ -17,7 +17,7 @@ public sealed partial class Banner : UiBlock<Banner>
     private UiColor? _color;
 
     /// <summary>A text in large letters.</summary>
-    public Banner(string text) => _text = (text ?? string.Empty).ReplaceLineEndings("\n").Replace("\t", "    ");
+    public Banner(StyledLine text) => _text = text.Plain().ReplaceLineEndings("\n").Replace("\t", "    ");
 
     /// <summary>Applies a preset from <see cref="BannerStyles"/>.</summary>
     public Banner Style(BannerStyle style)

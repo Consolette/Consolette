@@ -84,10 +84,10 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     public int Count => Items.Count;
 
     /// <summary>Adds a value. Without a color the look decides.</summary>
-    public TSelf Add(string label, double value, UiColor? color = null) => Add(new ChartItem(label ?? string.Empty, value, color, Tone.Default));
+    public TSelf Add(StyledLine label, double value, UiColor? color = null) => Add(new ChartItem(label.Plain(), value, color, Tone.Default));
 
     /// <summary>Adds a value that is colored by its meaning.</summary>
-    public TSelf Add(string label, double value, Tone tone) => Add(new ChartItem(label ?? string.Empty, value, null, tone));
+    public TSelf Add(StyledLine label, double value, Tone tone) => Add(new ChartItem(label.Plain(), value, null, tone));
 
     private protected TSelf Add(ChartItem item)
     {
@@ -97,16 +97,16 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     }
 
     /// <summary>Replaces the value of a label, or adds it: for charts that change while they are shown.</summary>
-    public TSelf Set(string label, double value)
+    public TSelf Set(StyledLine label, double value)
     {
         return Change(label, value, null) ? (TSelf)this : Add(label, value);
     }
 
     /// <summary>Gives a label that is already there another value. False when there is none with this name.</summary>
-    private protected bool Change(string label, double value, double[]? parts)
+    private protected bool Change(StyledLine label, double value, double[]? parts)
     {
-        label = RowKit.OneRow(label);
-        int at = Items.FindIndex(item => item.Label == label);
+        string name = RowKit.OneRow(label.Plain());
+        int at = Items.FindIndex(item => item.Label == name);
         if (at < 0) return false;
         Items[at] = Items[at] with { Value = value, Parts = parts };
         _decimals = null;
@@ -123,10 +123,10 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     }
 
     /// <summary>Shows only the largest values, the largest one first. All others are added up in one bar at the end.</summary>
-    public TSelf Top(int count, string others = "Others")
+    public TSelf Top(int count, StyledLine? others = null)
     {
         _top = Math.Max(1, count);
-        _others = others ?? string.Empty;
+        _others = others.Or("Others");
         return (TSelf)this;
     }
 
@@ -168,9 +168,9 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     }
 
     /// <summary>Writes a unit behind every number: "%", " MB".</summary>
-    public TSelf Unit(string unit)
+    public TSelf Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return (TSelf)this;
     }
 
@@ -200,7 +200,7 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
         return RenderComponent(buffer, column, row, buffer.Width - column, buffer.Height - row);
     }
 
-    private protected static TChart Fill<TChart, T>(TChart chart, IEnumerable<T> items, Func<T, string> label, Func<T, double> value)
+    private protected static TChart Fill<TChart, T>(TChart chart, IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value)
         where TChart : ValueChart<TChart>
     {
         ArgumentNullException.ThrowIfNull(items);

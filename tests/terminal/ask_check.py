@@ -31,7 +31,7 @@ switch (args[0])
     case "panes": new Columns(C().InPane("One"), C().InPane("Two")).Print(); Console.WriteLine("after"); break;
     case "fullscreen": UI.FullScreen(s => s.Show(C())); Console.WriteLine("after"); break;
     case "live": UI.Live(l => l.Show(C())); Console.WriteLine("after"); break;
-    case "copy": Console.WriteLine($"copied {UI.Copy("Hello")} told {UI.Notify("Done", "Backup")}"); break;
+    case "copy": Console.WriteLine($"copied {UI.Copy("Hello")} told {UI.Notify("Backup", "Done")}"); break;
     case "work":
         UI.Status("Reading", s => { Thread.Sleep(150); s.Text("Writing"); Thread.Sleep(150); });
         UI.Progress("Copy", 100, t => { for (int i = 0; i < 10; i++) { t.Advance(10); Thread.Sleep(20); } });

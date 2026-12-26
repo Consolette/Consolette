@@ -117,13 +117,13 @@ internal static class ValueCommands
     {
         if (time is not { } clock)
         {
-            UI.Write(calendar.Write(calendar.Fill<DatePicker, DateOnly>(new DatePicker(question)).If(start, (days, day) => days.Default(day)).Answer(), Days.Format));
+            Program.Raw(calendar.Write(calendar.Fill<DatePicker, DateOnly>(new DatePicker(question)).If(start, (days, day) => days.Default(day)).Answer(), Days.Format));
             return;
         }
 
         DateTime moment = (start ?? DateOnly.FromDateTime(DateTime.Now)).ToDateTime(new TimeOnly(clock.Hour, clock.Minute));
         DateTimePicker picker = calendar.Fill<DateTimePicker, DateTime>(new DateTimePicker(question));
-        UI.Write(calendar.Write((start is null ? picker.Start(moment) : picker.Default(moment)).Answer(), "yyyy-MM-ddTHH:mm"));
+        Program.Raw(calendar.Write((start is null ? picker.Start(moment) : picker.Default(moment)).Answer(), "yyyy-MM-ddTHH:mm"));
     }
 
     private static DateSpan Span(string days) => days.Split(',') is [var from, var to] ? new DateSpan(Days.Read(from), Days.Read(to)) : throw new FormatException("write two days: 2026-12-24,2026-12-31");
@@ -133,8 +133,8 @@ internal static class ValueCommands
         if (least > most) throw new UiAppException("--least must not be more than --most.", 2);
         DateSpan days = calendar.Fill<DateSpanPicker, DateSpan>(new DateSpanPicker(question))
             .If(least, (picker, n) => picker.MinDays(n)).If(most, (picker, n) => picker.MaxDays(n)).If(start, (picker, span) => picker.Default(span)).Answer();
-        UI.Write(calendar.Write(days.From, Days.Format));
-        UI.Write(calendar.Write(days.To, Days.Format));
+        Program.Raw(calendar.Write(days.From, Days.Format));
+        Program.Raw(calendar.Write(days.To, Days.Format));
     }
 
     private static void Time(string question, TimeOnly? start, TimeOnly? min, TimeOnly? max, int step, bool seconds, TimePickerStyle? style)
@@ -142,13 +142,13 @@ internal static class ValueCommands
         TimePicker picker = new TimePicker(question).Step(step).Seconds(seconds);
         if (min is not null || max is not null) picker.Range(min ?? TimeOnly.MinValue, max ?? new TimeOnly(23, 59, 59));
         TimeOnly time = picker.If(start, (clock, at) => clock.Default(at)).If(style, (clock, look) => clock.Style(look)).Answer();
-        UI.Write(time.ToString(seconds ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture));
+        Program.Raw(time.ToString(seconds ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture));
     }
 
     // ------------------------------------------------------------------ colors, numbers, switches and stars
 
     private static void Color(string question, UiColor? start, ColorPickerStyle? style) =>
-        UI.Write(new ColorPicker(question).If(start, (picker, color) => picker.Default(color)).If(style, (picker, look) => picker.Style(look)).Answer().ToString());
+        Program.Raw(new ColorPicker(question).If(start, (picker, color) => picker.Default(color)).If(style, (picker, look) => picker.Style(look)).Answer().ToString());
 
     private static void Slide(string question, decimal min, decimal max, string? start, decimal? step, string? unit, bool range, SliderStyle? style)
     {
@@ -177,14 +177,14 @@ internal static class ValueCommands
         // 40.0 and 40 are the same number.
         static string Text(decimal number) => number.ToString("0.############", CultureInfo.InvariantCulture);
 
-        static void Print(decimal number) => UI.Write(Text(number));
+        static void Print(decimal number) => Program.Raw(Text(number));
     }
 
     private static void Toggle(string question, string[] switches, bool on, ToggleStyle? style)
     {
         if (switches.Length == 0)
         {
-            UI.Write(OnOff(new Toggle(question).Default(on).If(style, (one, look) => one.Style(look)).Answer()));
+            Program.Raw(OnOff(new Toggle(question).Default(on).If(style, (one, look) => one.Style(look)).Answer()));
             return;
         }
 
@@ -199,7 +199,7 @@ internal static class ValueCommands
         }
 
         IReadOnlyDictionary<string, bool> answer = all.Answer();
-        foreach (string name in names) UI.Write($"{name}={OnOff(answer[name])}");
+        foreach (string name in names) Program.Raw($"{name}={OnOff(answer[name])}");
     }
 
     private static string OnOff(bool on) => on ? "on" : "off";
@@ -217,6 +217,6 @@ internal static class ValueCommands
         if (start < 1 || start > max) throw new UiAppException($"--default must be from 1 to {max}.", 2);
         Rating rating = new Rating(question).Max(max).If(start, (stars, n) => stars.Default(n)).If(style, (stars, look) => stars.Style(look));
         if (words is not null) rating.Words(Source.Parts(words));
-        UI.Write(rating.Answer().ToString(CultureInfo.InvariantCulture));
+        Program.Raw(rating.Answer().ToString(CultureInfo.InvariantCulture));
     }
 }

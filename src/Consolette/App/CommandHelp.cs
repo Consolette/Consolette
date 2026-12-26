@@ -8,7 +8,7 @@ internal static class CommandHelp
         var page = new Stack().Gap(1);
         StyledLine title = UI.Line().Styled(command.FullName, UI.Theme.HeadingStyle).Text("  " + command.Help);
         page.Add(title);
-        if (command.About is { } about) page.Add(UI.Markup(about));
+        if (command.About is { } about) page.Add(about);
         page.Add(Part("Usage", UI.Line(Usage(command))));
 
         List<CommandDefinition> commands = [.. command.Commands.Where(c => !c.IsHidden)];

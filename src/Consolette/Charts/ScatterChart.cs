@@ -16,7 +16,7 @@ public sealed partial class ScatterChart : PlotChart<ScatterChart>
     public static ScatterChart From<T>(IEnumerable<T> items, Func<T, double> x, Func<T, double> y) => From(items, x, y, _ => string.Empty);
 
     /// <summary>One point for every item. Items of the same group have the same color.</summary>
-    public static ScatterChart From<T>(IEnumerable<T> items, Func<T, double> x, Func<T, double> y, Func<T, string> group)
+    public static ScatterChart From<T>(IEnumerable<T> items, Func<T, double> x, Func<T, double> y, Func<T, StyledLine> group)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(x);
@@ -28,15 +28,15 @@ public sealed partial class ScatterChart : PlotChart<ScatterChart>
     }
 
     /// <summary>Adds points. When the name is already there, they are added to that series.</summary>
-    public ScatterChart Add(string name, params IEnumerable<(double X, double Y)> points)
+    public ScatterChart Add(StyledLine name, params IEnumerable<(double X, double Y)> points)
     {
         ArgumentNullException.ThrowIfNull(points);
-        name = RowKit.OneRow(name);
-        int at = _series.FindIndex(s => s.Name == name);
+        string series = RowKit.OneRow(name.Plain());
+        int at = _series.FindIndex(s => s.Name == series);
         if (at < 0)
         {
             at = _series.Count;
-            _series.Add((name, []));
+            _series.Add((series, []));
         }
 
         foreach ((double x, double y) in points)

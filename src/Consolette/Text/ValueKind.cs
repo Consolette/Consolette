@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -32,7 +33,7 @@ public abstract class ValueKind
 /// <summary>Describes how values of one type are shown and read. Get it from <c>UI.Values.For&lt;T&gt;()</c>.</summary>
 public sealed class ValueKind<T> : ValueKind
 {
-    private Func<T, StyledLine>? _show;
+    private Func<T, StyledLine?>? _show;
     private Func<T, string>? _text;
     private Func<T, UiComponent>? _look;
     private Func<string, T>? _read;
@@ -42,18 +43,20 @@ public sealed class ValueKind<T> : ValueKind
     {
     }
 
-    /// <summary>The text of a value.</summary>
+    /// <summary>Names a method that gives the text of a value.</summary>
     public ValueKind<T> Show(Func<T, string> text)
     {
         _text = text ?? throw new ArgumentNullException(nameof(text));
         return this;
     }
 
-    /// <summary>The text of a value in colors: <c>.Show(x => UI.Line(x.Name).Muted(x.Region))</c>.</summary>
+    /// <summary>The text of a value: <c>.Show(x => x.Name)</c>, or in colors <c>.Show(x => $"{x.Name} &lt;muted&gt;{x.Region}&lt;/&gt;")</c>.</summary>
+    [OverloadResolutionPriority(1)]
     public ValueKind<T> Show(Func<T, StyledLine> text)
     {
-        _show = text ?? throw new ArgumentNullException(nameof(text));
-        _text = value => text(value).PlainText;
+        ArgumentNullException.ThrowIfNull(text);
+        _show = value => text(value) is { IsPlain: false } line ? line : null; // a text without colors can be aligned like any other
+        _text = value => text(value).Plain();
         return this;
     }
 
@@ -75,9 +78,9 @@ public sealed class ValueKind<T> : ValueKind
     }
 
     /// <summary>Words for what a right text is, best with an example: <c>.Wanted("an amount like 12.50 EUR")</c>.</summary>
-    public ValueKind<T> Wanted(string example)
+    public ValueKind<T> Wanted(StyledLine example)
     {
-        Expected = example;
+        Expected = example.Plain();
         return this;
     }
 

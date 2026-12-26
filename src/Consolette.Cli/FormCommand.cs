@@ -32,8 +32,8 @@ internal static class FormCommand
         var form = new Form(title);
         foreach (FormField field in fields) field.AddTo(form, labels.GetValueOrDefault(field.Name), needed.Contains(field.Name));
         FormAnswers answers = form.Answer();
-        if (json) UI.Write(JsonText.Of(answers.Select(answer => KeyValuePair.Create(answer.Key, Plain(answer.Value)))));
-        else foreach (var (name, value) in answers) UI.Write(fish ? $"set {name} {ShellText.QuoteFish(Text(value))}" : $"{name}={ShellText.Quote(Text(value))}");
+        if (json) Program.Raw(JsonText.Of(answers.Select(answer => KeyValuePair.Create(answer.Key, Plain(answer.Value)))));
+        else foreach (var (name, value) in answers) Program.Raw(fish ? $"set {name} {ShellText.QuoteFish(Text(value))}" : $"{name}={ShellText.Quote(Text(value))}");
     }
 
     /// <summary>The values that JSON knows. A day or a color is a text.</summary>

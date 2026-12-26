@@ -72,9 +72,19 @@ internal static class Program
     /// <summary>Prints what somebody shows, not wider than <c>--width</c>.</summary>
     public static void Print(Action show)
     {
-        if (HasOwnWidth) UI.Write(Source.Lines(UI.Capture(show, Width, UI.Output.Colors)));
+        if (HasOwnWidth) Drawn(UI.Capture(show, Width, UI.Output.Colors));
         else show();
     }
+
+    /// <summary>Prints rows that are drawn already, with their colors.</summary>
+    public static void Drawn(string rows)
+    {
+        if (rows.Length == 0) UI.Say();
+        else UI.Print(UI.Ansi(Source.Lines(rows)));
+    }
+
+    /// <summary>Writes an answer for a script: exactly this text, and a long one stays in one line.</summary>
+    public static void Raw(string text) => UI.WriteTo(UI.Output.WithColors(ColorMode.None), () => UI.Write(text + "\n"));
 
     /// <summary>Prints a component, not wider than <c>--width</c>.</summary>
     public static void Print(UiComponent component) => UI.Print(_width is { } width ? new Place(component).Width(width) : component);

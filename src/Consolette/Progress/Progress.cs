@@ -110,13 +110,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
 
     // ------------------------------------------------------------------ while it runs
 
-    /// <summary>Writes a line with tags above the bars. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
-    public void Say(MarkupText text) => Say((UiComponent)UI.Markup(text));
-
-    /// <summary>Writes a line with tags above the bars.</summary>
-    public void Say(string text) => Say((UiComponent)UI.Markup(text));
-
-    /// <summary>Writes a component above the bars.</summary>
+    /// <summary>Writes a text or a component above the bars. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
     public void Say(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
@@ -127,14 +121,14 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
 
     /// <summary>Goes through the items and counts them in a task of their own.</summary>
-    public IEnumerable<T> Track<T>(IEnumerable<T> items, StyledLine label)
+    public IEnumerable<T> Track<T>(StyledLine label, IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         return Items(items, () => Inner(label, CountOf(items), this) ?? Add(label, CountOf(items)));
     }
 
     /// <summary>Goes through the items as they come and counts them in a task of their own.</summary>
-    public IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, StyledLine label, double? total = null)
+    public IAsyncEnumerable<T> Track<T>(StyledLine label, IAsyncEnumerable<T> items, double? total = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         return Items(items, () => Inner(label, total, this) ?? Add(label, total));

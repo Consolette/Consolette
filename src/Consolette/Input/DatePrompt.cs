@@ -48,9 +48,10 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>Return a reason for the days that cannot be chosen, and null for the others: <c>.Disable(day => day == holiday ? "we are closed" : null)</c>.</summary>
-    public TSelf Disable(Func<DateOnly, string?> reason)
+    public TSelf Disable(Func<DateOnly, StyledLine?> reason)
     {
-        _closed.Add(reason ?? throw new ArgumentNullException(nameof(reason)));
+        ArgumentNullException.ThrowIfNull(reason);
+        _closed.Add(day => reason(day)?.PlainText);
         return (TSelf)this;
     }
 
@@ -62,10 +63,10 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>Marks a day. The text is shown when the user is on this day.</summary>
-    public TSelf Mark(DateOnly day, Tone tone = Tone.Success, string text = "") => Mark(day, day, tone, text);
+    public TSelf Mark(DateOnly day, Tone tone = Tone.Success, StyledLine? text = null) => Mark(day, day, tone, text);
 
     /// <summary>Marks several days that belong together.</summary>
-    public TSelf Mark(IEnumerable<DateOnly> days, Tone tone = Tone.Success, string text = "")
+    public TSelf Mark(IEnumerable<DateOnly> days, Tone tone = Tone.Success, StyledLine? text = null)
     {
         ArgumentNullException.ThrowIfNull(days);
         foreach (DateOnly day in days) Mark(day, tone, text);
@@ -73,9 +74,9 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>Marks all days from one to another, for example a holiday.</summary>
-    public TSelf Mark(DateOnly from, DateOnly to, Tone tone = Tone.Success, string text = "")
+    public TSelf Mark(DateOnly from, DateOnly to, Tone tone = Tone.Success, StyledLine? text = null)
     {
-        _marks.Add(from <= to ? new Marked(from, to, tone, text ?? string.Empty) : new Marked(to, from, tone, text ?? string.Empty));
+        _marks.Add(from <= to ? new Marked(from, to, tone, text.Plain()) : new Marked(to, from, tone, text.Plain()));
         return (TSelf)this;
     }
 

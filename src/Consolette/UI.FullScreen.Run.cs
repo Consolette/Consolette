@@ -186,7 +186,7 @@ public sealed partial class UiScreen
             return band ? line.Pad(width).On(theme.Surface) : line;
         }
 
-        private KeyHelp Help((string, string)[] names) => new KeyHelp(names).Style(keys.Look.Band ? keys.Look with { Band = false } : keys.Look);
+        private KeyHelp Help((string Key, string Text)[] names) => new KeyHelp(names.Select(one => ((StyledLine)one.Key, (StyledLine)one.Text))).Style(keys.Look.Band ? keys.Look with { Band = false } : keys.Look);
 
         private Row One((string, string)[] names, int width) => Help(names).RowsFor(width) is [var row, ..] ? row : [];
 

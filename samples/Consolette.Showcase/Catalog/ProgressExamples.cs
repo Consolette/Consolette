@@ -145,7 +145,7 @@ public static class ProgressExamples
         Movie.Example("Progress", "Go through a list", "UI.Track counts for you, in foreach and in await foreach.",
             """
             string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html"];
-            foreach (var file in UI.Track(files, "Copy"))
+            foreach (var file in UI.Track("Copy", files))
             {
                 Thread.Sleep(400); // your work
             }
@@ -153,7 +153,7 @@ public static class ProgressExamples
             wait =>
             {
                 string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html"];
-                foreach (string _ in UI.Track(files, "Copy")) wait(0.6);
+                foreach (string _ in UI.Track("Copy", files)) wait(0.6);
             }),
         Movie.Example("Progress", "Read a stream", "The stream counts by itself while anybody reads it.",
             """

@@ -28,9 +28,17 @@ public static partial class UI
     /// Writes any value with everything in it, and gives it back: <c>var total = UI.Dump(order).Total;</c>.
     /// </summary>
     [RequiresUnreferencedCode(ObjectReader.Why)]
-    public static T Dump<T>(T value, string title = "")
+    public static T Dump<T>(T value)
     {
-        Print(title.Length > 0 ? new ObjectView(value).Title(title) : new ObjectView(value));
+        Print(new ObjectView(value));
+        return value;
+    }
+
+    /// <summary>Writes any value with a title, and gives it back: <c>UI.Dump("The order", order);</c>.</summary>
+    [RequiresUnreferencedCode(ObjectReader.Why)]
+    public static T Dump<T>(StyledLine title, T value)
+    {
+        Print(new ObjectView(value).Title(title));
         return value;
     }
 }

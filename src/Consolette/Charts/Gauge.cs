@@ -27,10 +27,10 @@ public sealed partial class Gauge : ValueChart<Gauge>
     }
 
     /// <summary>One value with a name.</summary>
-    public Gauge(string label, double value) => Add(label, value);
+    public Gauge(StyledLine label, double value) => Add(label, value);
 
     /// <summary>One gauge for every item of a list. They stand below or beside each other.</summary>
-    public static Gauge From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) => Fill(new Gauge(), items, label, value);
+    public static Gauge From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value) => Fill(new Gauge(), items, label, value);
 
     /// <summary>The lowest and the highest value. The default is 0 to 100.</summary>
     public Gauge Range(double low, double high)

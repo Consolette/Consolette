@@ -37,10 +37,20 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         : this(items) => (_columns, _rowTones) = (columns, rowTones);
 
     /// <summary>Adds a column.</summary>
-    public DataTable<T> Column(string header, Func<T, object?> value) => Column(header, value, _ => { });
+    public DataTable<T> Column(StyledLine header, Func<T, object?> value) => Column(header, value, _ => { });
+
+    /// <summary>Adds a column with a text: <c>.Column("File", f => $"{f.Name} ({f.Length:bytes})")</c>.</summary>
+    public DataTable<T> Column(StyledLine header, Func<T, StyledLine?> text) => Column(header, text, _ => { });
+
+    /// <summary>Adds a column with a text and sets how it looks.</summary>
+    public DataTable<T> Column(StyledLine header, Func<T, StyledLine?> text, Action<TableColumn<T>> configure)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Column(header, (Func<T, object?>)(item => text(item)?.AsValue), configure);
+    }
 
     /// <summary>Adds a column and sets how it looks: <c>c => c.Right().Format("0.0").ToneWhen(...)</c>.</summary>
-    public DataTable<T> Column(string header, Func<T, object?> value, Action<TableColumn<T>> configure)
+    public DataTable<T> Column(StyledLine header, Func<T, object?> value, Action<TableColumn<T>> configure)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(configure);
@@ -385,7 +395,7 @@ public sealed partial class Table
         JsonValueKind.True => true,
         JsonValueKind.False => false,
         JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number => new TableCell(value.GetDouble(), null).WithText(value.GetRawText()),
+        JsonValueKind.Number => new TableCell(value.GetDouble()).WithText(value.GetRawText()),
         _ => value.GetRawText(),
     };
 }

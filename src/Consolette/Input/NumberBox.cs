@@ -84,9 +84,9 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     }
 
     /// <summary>Shows a unit behind the number, for example "GB" or "€".</summary>
-    public TSelf Unit(string unit)
+    public TSelf Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return (TSelf)this;
     }
 

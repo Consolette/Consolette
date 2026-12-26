@@ -63,16 +63,16 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
     }
 
     /// <summary>Writes a unit behind every number of the scale: "%", " MB".</summary>
-    public TSelf Unit(string unit)
+    public TSelf Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return (TSelf)this;
     }
 
     /// <summary>Marks a value with a line across the chart, for example the most that is allowed.</summary>
-    public TSelf Limit(double value, string label = "", Tone tone = Tone.Error)
+    public TSelf Limit(double value, StyledLine? label = null, Tone tone = Tone.Error)
     {
-        if (double.IsFinite(value)) _limits.Add((value, label ?? string.Empty, tone));
+        if (double.IsFinite(value)) _limits.Add((value, label.Plain(), tone));
         return (TSelf)this;
     }
 

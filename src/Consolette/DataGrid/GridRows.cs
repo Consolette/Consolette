@@ -132,7 +132,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         {
             string text => RowKit.Clean(text),
             StyledLine line => line.PlainText,
-            TableCell { Block: StyledLine line } => line.PlainText,
+            TableCell { Block.AsText: { } line } => line.PlainText,
             TableCell { Block: null } cell => cell.Text,
             UiComponent or TableCell => column.Value(item) is { } value and not (UiComponent or TableCell) ? RowKit.CellText(value, column.Spec.Format) : string.Empty,
             _ => RowKit.CellText(shown, column.Spec.Format),

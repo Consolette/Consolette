@@ -162,7 +162,7 @@ public class TableSourceTests
         Shown.Is("User name ·········· ann\nSize of the font ··· 12", KeyValueList.From(all[0]));
         Assert.StartsWith("User name  Size of the font\n", Table.From(all).ToText(60), StringComparison.Ordinal);
         Assert.StartsWith("From  Order id\n", Table.From(new[] { new Letter("Ann", 7) }).ToText(60), StringComparison.Ordinal);
-        string form = new Form<Settings>(all[0], "Settings").ToText(60), grid = new DataGrid<Settings>(all).SortBy("FontSize").ToText(60);
+        string form = new Form<Settings>("Settings", all[0]).ToText(60), grid = new DataGrid<Settings>(all).SortBy("FontSize").ToText(60);
         Assert.All(new[] { "User name", "Size of the font" }, name =>
         {
             Assert.Contains(name, form, StringComparison.Ordinal);

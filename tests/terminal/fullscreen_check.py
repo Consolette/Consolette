@@ -16,7 +16,7 @@ Console.WriteLine("line before");
 var layout = Split.Rows("head", "main", "foot").Area("head", a => a.Size(1)).Area("foot", a => a.Size(1)).Area("main", a => a.Columns("menu", "body"));
 int count = 0; string last = "-";
 if (args[0] == "parts") return await Parts();
-if (args[0] == "log") { await UI.Pager(Lines(), "Log"); Console.WriteLine("line after True"); return 0; }
+if (args[0] == "log") { await UI.Pager("Log", Lines()); Console.WriteLine("line after True"); return 0; }
 if (args[0] == "view") return View();
 UiComponent Draw()
 {

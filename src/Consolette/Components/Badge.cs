@@ -3,32 +3,36 @@ namespace Consolette;
 /// <summary>Short facts as small labels, for example "build passing". Several badges stand in one row.</summary>
 public sealed partial class Badge : UiBlock<Badge>
 {
-    private readonly List<(string Label, string Value, Tone Tone)> _items = [];
+    private readonly List<(StyledLine? Label, StyledLine Value, Tone Tone)> _items = [];
     private BadgeStyle _style = BadgeStyles.Solid;
 
-    /// <summary>A badge without a text, for <see cref="Add(string, Tone)"/>.</summary>
+    /// <summary>A badge without a text, for <see cref="Add(StyledLine, Tone)"/>.</summary>
     public Badge()
     {
     }
 
     /// <summary>One badge with a text and a tone.</summary>
-    public Badge(string text, Tone tone = Tone.Accent) => Add(text, tone);
+    public Badge(StyledLine text, Tone tone = Tone.Accent) => Add(text, tone);
 
     /// <summary>A badge with a name and a value: <c>new Badge("build", "passed", Tone.Success)</c>.</summary>
-    public Badge(string label, string value, Tone tone = Tone.Accent) => Add(label, value, tone);
+    public Badge(StyledLine label, StyledLine value, Tone tone = Tone.Accent) => Add(label, value, tone);
 
     /// <summary>Adds a badge with one text.</summary>
-    public Badge Add(string text, Tone tone = Tone.Accent) => Add(string.Empty, text, tone);
+    public Badge Add(StyledLine text, Tone tone = Tone.Accent)
+    {
+        _items.Add((null, text.InOneRow(), tone));
+        return this;
+    }
 
     /// <summary>Adds a badge with a name and a value.</summary>
-    public Badge Add(string label, string value, Tone tone = Tone.Accent)
+    public Badge Add(StyledLine label, StyledLine value, Tone tone = Tone.Accent)
     {
-        _items.Add((RowKit.OneRow(label), RowKit.OneRow(value), tone));
+        _items.Add((label.IsEmpty ? null : label.InOneRow(), value.InOneRow(), tone));
         return this;
     }
 
     /// <summary>One badge for every item of a list.</summary>
-    public static Badge From<T>(IEnumerable<T> items, Func<T, string> text, Func<T, Tone>? tone = null)
+    public static Badge From<T>(IEnumerable<T> items, Func<T, StyledLine> text, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(text);
@@ -59,7 +63,7 @@ public sealed partial class Badge : UiBlock<Badge>
         return rows;
     }
 
-    private Row One(string label, string value, Tone tone, UiTheme theme)
+    private Row One(StyledLine? label, StyledLine value, Tone tone, UiTheme theme)
     {
         UiStyle color = tone.Style(theme);
         UiStyle quiet = theme.MutedStyle;
@@ -67,12 +71,13 @@ public sealed partial class Badge : UiBlock<Badge>
         if (_style.Filled)
         {
             UiStyle name = RowKit.Filled(theme.IsLight ? UiColor.Rgb(208, 215, 222) : UiColor.Rgb(60, 66, 76));
-            if (label.Length > 0) row.Put($" {label} ", name);
-            return row.Put($" {value} ", RowKit.Filled(color.Foreground).Bold());
+            UiStyle filled = RowKit.Filled(color.Foreground).Bold();
+            if (label is not null) row.Put(" ", name).Put(label.Row(theme, name)).Put(" ", name);
+            return row.Put(" ", filled).Put(value.Row(theme, filled)).Put(" ", filled);
         }
 
         row.Put(_style.Open, _style.ColoredEdge ? color : quiet);
-        if (label.Length > 0) row.Put(label, theme.TextStyle).Put(_style.Between, quiet);
-        return row.Put(value, color).Put(_style.Close, _style.ColoredEdge ? color : quiet);
+        if (label is not null) row.Put(label.Row(theme, theme.TextStyle)).Put(_style.Between, quiet);
+        return row.Put(value.Row(theme, color)).Put(_style.Close, _style.ColoredEdge ? color : quiet);
     }
 }

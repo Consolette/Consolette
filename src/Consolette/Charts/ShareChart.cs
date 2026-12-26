@@ -12,7 +12,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     private string _others = string.Empty;
 
     /// <summary>One bar for every item of a list.</summary>
-    public static ShareChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value)
+    public static ShareChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(label);
@@ -30,17 +30,17 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     public int Count => _items.Count;
 
     /// <summary>Adds a value. Without a color it gets the accent color of the theme.</summary>
-    public ShareChart Add(string label, double value, UiColor? color = null)
+    public ShareChart Add(StyledLine label, double value, UiColor? color = null)
     {
-        _items.Add((RowKit.OneRow(label), value, color));
+        _items.Add((RowKit.OneRow(label.Plain()), value, color));
         return this;
     }
 
     /// <summary>Shows only the largest parts, the largest one first. All others are added up at the end.</summary>
-    public ShareChart Top(int count, string others = "Others")
+    public ShareChart Top(int count, StyledLine? others = null)
     {
         _top = Math.Max(1, count);
-        _others = others ?? string.Empty;
+        _others = others.Or("Others");
         return this;
     }
 

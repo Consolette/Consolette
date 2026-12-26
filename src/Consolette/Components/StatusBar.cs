@@ -11,7 +11,7 @@ public sealed partial class StatusBar : UiBlock<StatusBar>
     private StatusBarStyle _style = StatusBarStyles.Band;
 
     /// <summary>A bar with these facts at the left side.</summary>
-    public StatusBar(params StyledLine[] facts)
+    public StatusBar(params IEnumerable<StyledLine> facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
         foreach (StyledLine fact in facts) Left(fact);

@@ -3,7 +3,7 @@ using System.Collections.Frozen;
 namespace Consolette;
 
 /// <summary>
-/// Names for small pictures: <c>:rocket:</c> in <see cref="UI.Markup(string)"/> and <see cref="UI.Say(string)"/> becomes 🚀. An unknown
+/// Names for small pictures: <c>:rocket:</c> in <c>$"…"</c> and in <see cref="UI.Markup(string)"/> becomes 🚀. An unknown
 /// name stays as it is, and so does a time such as 12:30:45. <c>UI.Emoji = false</c> switches them off.
 /// </summary>
 public static class Emoji
@@ -109,6 +109,6 @@ public static class Emoji
 
 public static partial class UI
 {
-    /// <summary>False: names such as <c>:rocket:</c> in <see cref="Markup(string)"/> and <see cref="Say(string)"/> stay text.</summary>
+    /// <summary>False: names such as <c>:rocket:</c> in <c>$"…"</c> and <see cref="Markup(string)"/> stay text.</summary>
     public static bool Emoji { get; set; } = true;
 }

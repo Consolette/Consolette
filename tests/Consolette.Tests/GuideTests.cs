@@ -81,7 +81,7 @@ public sealed class GuideTests
         Recording all = UI.Test(() => UI.Guide("Move", g =>
         {
             UI.Table(["A", "B"], [[1, 2]]);
-            UI.Write("two\nlines");
+            UI.Say("two\nlines");
             Assert.True(UI.Dialog("Sure?", "Text"));
             FormAnswers server = g.Ask(new Form("Server").Text("name", "Name").Confirm("ok", "Good?"));
             g.Part("Second part");

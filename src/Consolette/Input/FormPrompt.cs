@@ -62,9 +62,9 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
     }
 
     /// <summary>Sets the text of the button.</summary>
-    public TSelf Submit(string text)
+    public TSelf Submit(StyledLine text)
     {
-        _submit = string.IsNullOrWhiteSpace(text) ? "Submit" : text;
+        _submit = text.Or("Submit");
         return (TSelf)this;
     }
 
@@ -86,7 +86,7 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         return (TSelf)this;
     }
 
-    private protected static TList Filled<TList, T, TOne>(ListPrompt<TList, T, TOne> list, Func<T, string>? show) where TList : ListPrompt<TList, T, TOne> =>
+    private protected static TList Filled<TList, T, TOne>(ListPrompt<TList, T, TOne> list, Func<T, StyledLine>? show) where TList : ListPrompt<TList, T, TOne> =>
         show is null ? (TList)list : list.Show(show);
 
     /// <summary>Gives a list its items again when the answers that they depend on have changed.</summary>

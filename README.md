@@ -96,6 +96,9 @@ Table.From(orders)
 Numbers and dates are easy to read without a format, and they look the same on every computer. The formats `bytes`,
 `duration`, `short` and `money` work in every text, table and chart. `UI.Culture` changes the signs everywhere at once.
 
+Every place that shows a text, from a title to a question and a cell, reads tags such as `<b>…</>` and formats such as `{size:bytes}` in `$"…"`, and a
+value in `{…}` is never read as a tag. A string without the `$` is shown exactly as it is; `UI.Markup(text)` reads the tags of a string from a file.
+
 ```csharp
 UI.Say($"Sent {48_200_000:bytes} in {TimeSpan.FromSeconds(83)} to {12_400:short} readers for {99.5m:money €}");
 
@@ -224,7 +227,7 @@ For a list there is a shorter way. Several tasks stand below each other, and any
 ```csharp
 string[] photos = ["a.jpg", "b.jpg", "c.jpg"];
 
-foreach (string photo in UI.Track(photos, "Copying"))
+foreach (string photo in UI.Track("Copying", photos))
     Thread.Sleep(300); // copy the photo
 
 UI.Progress(p =>
@@ -243,7 +246,7 @@ Many items at the same time, another program and a text that arrives in pieces n
 ```csharp
 string[] pages = ["home", "shop", "help"];
 
-await UI.Together(pages, "Checking", async (page, stop) => await Task.Delay(500, stop), most: 8);
+await UI.Together("Checking", pages, async (page, stop) => await Task.Delay(500, stop), most: 8);
 
 if (!UI.Run("Looking for .NET", "dotnet", "--version").Ok) return; // its last lines, and all of them after an error
 
@@ -401,8 +404,8 @@ are the labels, and `[Required]`, `[Range]` and `[Display]` are used:
 using System.ComponentModel.DataAnnotations;
 
 User user = UI.Fill<User>("New user");
-user = UI.Fill(user, "Profile");                       // starts with the values of the object
-user = new Form<User>(user, "Age").Number(u => u.Age).Select(u => u.Day).Ask();
+user = UI.Fill("Profile", user);                       // starts with the values of the object
+user = new Form<User>("Age", user).Number(u => u.Age).Select(u => u.Day).Ask();
 
 public sealed record User([Required] string Name, [Range(18, 99)] int Age, DayOfWeek Day);
 ```
@@ -457,10 +460,10 @@ shows the details, `q` closes it. `UI.Pick` returns the row that the user takes,
 Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Bolton", 78.4), new("cache-1", "Leeds", 63.2)];
 
 UI.Browse(servers);
-Server one = UI.Pick(servers, "Open a server");
-IReadOnlyList<Server> some = UI.PickMany(servers, "Restart");
+Server one = UI.Pick("Open a server", servers);
+IReadOnlyList<Server> some = UI.PickMany("Restart", servers);
 
-Server busy = new DataGrid<Server>(servers, "Look at")
+Server busy = new DataGrid<Server>("Look at", servers)
     .Column("Name", s => s.Name)
     .Column("Load", s => s.Load, c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 75, Tone.Error))
     .SortByDescending("Load")
@@ -473,7 +476,7 @@ record Server(string Name, string Region, double Load);
 `UI.Pager` does the same for a long text or any other component. `/` searches and `n` goes to the next match:
 
 ```csharp
-UI.Pager(File.ReadAllText("app.log"), "app.log");
+UI.Pager("app.log", File.ReadAllText("app.log"));
 ```
 
 In a pipe or a file `UI.Browse` and `UI.Pager` print everything as usual, so `tool > list.txt` works.
@@ -758,7 +761,7 @@ public sealed class ServerCard(string name, double cpu) : UiPart
 ```csharp
 UI.Highlight("GET https://shop.example.com/cart took 23.5 ms from 10.0.0.7");  // numbers, addresses, paths and dates get a color
 UI.Copy("7F3A-22-KLM");                                                        // into the clipboard, also through SSH
-UI.Notify("1,204 files are safe", title: "Backup");                            // a message on the desktop
+UI.Notify("Backup", "1,204 files are safe");                            // a message on the desktop
 UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
 ```
 

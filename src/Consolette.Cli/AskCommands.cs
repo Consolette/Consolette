@@ -68,13 +68,13 @@ internal static class AskCommands
         {
             var secret = new PasswordBox(question);
             if (required) secret.Required();
-            UI.Write(secret.If(standard, (box, text) => box.Default(text)).If(style, (box, look) => box.Style(look)).Answer());
+            Program.Raw(secret.If(standard, (box, text) => box.Default(text)).If(style, (box, look) => box.Style(look)).Answer());
             return;
         }
 
         var name = new TextBox(question);
         if (required) name.Required();
-        UI.Write(name.Placeholder(placeholder ?? "").Suggest(Source.Parts(suggest))
+        Program.Raw(name.Placeholder(placeholder ?? "").Suggest(Source.Parts(suggest))
             .If(standard, (box, text) => box.Default(text)).If(value, (box, text) => box.StartWith(text)).If(style, (box, look) => box.Style(look)).Answer());
     }
 
@@ -82,7 +82,7 @@ internal static class AskCommands
     {
         var area = new TextArea(question);
         if (required) area.Required();
-        UI.Write(area.LineNumbers(numbers).Placeholder(placeholder ?? "").StartWith(Source.Lines(Source.Piped(file) ?? ""))
+        Program.Raw(area.LineNumbers(numbers).Placeholder(placeholder ?? "").StartWith(Source.Lines(Source.Piped(file) ?? ""))
             .If(language, (box, name) => box.Language(name)).If(style, (box, look) => box.Style(look)).Answer());
     }
 
@@ -99,7 +99,7 @@ internal static class AskCommands
         if (text.Length > 0) dialog.Show(TextCommands.Colored(Source.TextOf(text, null), tags: Source.AreGiven(text)));
         foreach (var (i, button) in (own ? buttons : [Yes, No]).Index()) dialog.Button(button, i == 0 ? tone : Tone.Accent);
         string answer = dialog.Answer();
-        if (own) UI.Write(answer);
+        if (own) Program.Raw(answer);
         return own || answer == Yes ? 0 : 1;
     }
 }

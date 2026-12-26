@@ -150,7 +150,7 @@ public sealed class PagerTests
     [Fact]
     public void What_fits_and_a_pipe_are_simply_printed()
     {
-        Recording shown = UI.Test(() => UI.Pager("two\nlines", "Title"), _ => { }, 60, 10);
+        Recording shown = UI.Test(() => UI.Pager("Title", "two\nlines"), _ => { }, 60, 10);
         Assert.Null(shown.FullScreen);
         Assert.Equal("Title\ntwo\nlines", string.Join("\n", shown.Text.Split('\n').Select(line => line.TrimEnd())));
         string printed = UI.Capture(() => UI.Pager(Log(500)));

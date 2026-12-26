@@ -57,7 +57,7 @@ public static class TerminalExamples
             () => Lines.Ok("The backup is done, 1,204 files"),
             code: """
                 UI.Ok("The backup is done, 1,204 files");
-                UI.Notify("1,204 files are safe", title: "Backup");
+                UI.Notify("Backup", "1,204 files are safe");
                 """),
         Example.Of("Terminal", "Without drawings", "For screen readers: words instead of signs, lists instead of charts, no movement. A user switches it on with the variable CONSOLETTE_PLAIN=1.",
             () => Both(Report),

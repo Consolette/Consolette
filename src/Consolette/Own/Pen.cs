@@ -51,13 +51,13 @@ public sealed class Pen
     }
 
     /// <summary>Writes a text in a color of the theme.</summary>
-    public Pen Text(int x, int y, string text, Tone tone) => Text(x, y, text, tone.Style(_theme));
+    public Pen Text(int x, int y, StyledLine text, Tone tone) => Text(x, y, text, tone.Style(_theme));
 
     /// <summary>Writes a text in this style. A color is a style too.</summary>
-    public Pen Text(int x, int y, string text, UiStyle style)
+    public Pen Text(int x, int y, StyledLine text, UiStyle style)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return Write(x, y, RowKit.Of(text, style));
+        return Write(x, y, text.Row(_theme, style));
     }
 
     // ------------------------------------------------------------------ lines and areas

@@ -18,9 +18,9 @@ public sealed class TextBox : WordPrompt<TextBox, string>
     }
 
     /// <summary>The user has to type something.</summary>
-    public TextBox Required(string message = "Please type something")
+    public TextBox Required(StyledLine? message = null)
     {
-        _required = message;
+        _required = message.Or("Please type something");
         return this;
     }
 
@@ -76,9 +76,9 @@ public sealed class TextBox<T> : WordPrompt<TextBox<T>, T> where T : IParsable<T
     }
 
     /// <summary>Sets the message for a text that is not such a value. Without it the library finds simple words for the known types.</summary>
-    public TextBox<T> WrongText(string message)
+    public TextBox<T> WrongText(StyledLine message)
     {
-        _message = message;
+        _message = message.Plain();
         return this;
     }
 

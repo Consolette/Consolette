@@ -31,11 +31,11 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     }
 
     /// <summary>Suggests your own objects: <c>.Suggest(servers, s => s.Name, s => s.Region)</c>. The second text stands quietly beside the first one.</summary>
-    public TSelf Suggest<TItem>(IEnumerable<TItem> items, Func<TItem, string> text, Func<TItem, string?>? help = null)
+    public TSelf Suggest<TItem>(IEnumerable<TItem> items, Func<TItem, string> text, Func<TItem, StyledLine?>? help = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(text);
-        return Suggest([.. items.Select(item => new Suggestion(text(item), help?.Invoke(item) ?? string.Empty))]);
+        return Suggest([.. items.Select(item => new Suggestion(text(item), help?.Invoke(item).Plain() ?? string.Empty))]);
     }
 
     /// <summary>Suggests texts that depend on what stands before the cursor, for example the files of a folder.</summary>
@@ -68,10 +68,10 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     }
 
     /// <summary>Shows a quiet text below the field after every key: <c>.Preview(text => DateOnly.TryParse(text, out var day) ? $"{day:dddd}" : null)</c>. Null shows nothing.</summary>
-    public TSelf Preview(Func<string, string?> preview)
+    public TSelf Preview(Func<string, StyledLine?> preview)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        return Preview(typed => preview(typed) is { Length: > 0 } text ? new StyledLine(text) : (UiComponent?)null);
+        return Preview(typed => (UiComponent?)(preview(typed) is { IsEmpty: false } text ? text : null));
     }
 
     /// <summary>Allows only these answers. They are shown behind the question and suggested while typing.</summary>

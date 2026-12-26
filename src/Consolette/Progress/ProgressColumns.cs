@@ -84,7 +84,9 @@ public sealed class ProgressColumns
     }
 
     /// <summary>What is done and what there is: "12 of 40". With a unit: "12 of 40 files".</summary>
-    public ProgressColumns Count(string unit = "") => Add(Kind.Amount, 5, true,
+    public ProgressColumns Count(StyledLine? unit = null) => CountIn(unit.Plain());
+
+    private ProgressColumns CountIn(string unit) => Add(Kind.Amount, 5, true,
         c => RowKit.Of(CountText(c.Now, unit), Number(c)),
         c => c.Now.Max is { } max ? CharacterWidth.Width(CountText(c.Now with { Value = max }, unit)) : 0);
 
@@ -98,7 +100,9 @@ public sealed class ProgressColumns
     }
 
     /// <summary>How much gets done in a second: "1.4 MB/s" beside <see cref="Bytes"/>, else "120 /s".</summary>
-    public ProgressColumns Speed(string unit = "") => Add(Kind.Other, 3, true,
+    public ProgressColumns Speed(StyledLine? unit = null) => SpeedIn(unit.Plain());
+
+    private ProgressColumns SpeedIn(string unit) => Add(Kind.Other, 3, true,
         c => SpeedOf(c) is { } speed ? RowKit.Of(SpeedText(speed, unit), c.Theme.MutedStyle) : [],
         _ => HasBytes ? 9 : 6 + (unit.Length > 0 ? unit.Length + 1 : 0));
 

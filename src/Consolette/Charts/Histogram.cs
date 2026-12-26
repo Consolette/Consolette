@@ -57,21 +57,21 @@ public sealed partial class Histogram : UiBlock<Histogram>
     }
 
     /// <summary>Writes a unit behind the values: " ms", " MB".</summary>
-    public Histogram Unit(string unit)
+    public Histogram Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return this;
     }
 
     /// <summary>Marks a value with an upright line, for example the most that is allowed.</summary>
-    public Histogram Mark(double value, string label = "", Tone tone = Tone.Warning)
+    public Histogram Mark(double value, StyledLine? label = null, Tone tone = Tone.Warning)
     {
-        if (double.IsFinite(value)) _marks.Add((ChartAxis.Tame(value), label ?? string.Empty, tone));
+        if (double.IsFinite(value)) _marks.Add((ChartAxis.Tame(value), label.Plain(), tone));
         return this;
     }
 
     /// <summary>Marks the value in the middle: one half of all values is smaller, the other half is bigger.</summary>
-    public Histogram MarkMiddle(string label = "middle", Tone tone = Tone.Warning) => _values.Length == 0 ? this : Mark(Tidy(Part(0.5)), label, tone);
+    public Histogram MarkMiddle(StyledLine? label = null, Tone tone = Tone.Warning) => _values.Length == 0 ? this : Mark(Tidy(Part(0.5)), label ?? "middle", tone);
 
     /// <summary>Writes a line below the chart: how many values, the middle, and where 95 of 100 values end.</summary>
     public Histogram Summary(bool show = true)

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Consolette;
 
-/// <summary>How another program went that was started with <see cref="UI.Run(string, string, string[])"/> or <see cref="TaskStep.Run(string, string[])"/>.</summary>
+/// <summary>How another program went that was started with <see cref="UI.Run(StyledLine, string, string[])"/> or <see cref="TaskStep.Run(string, string[])"/>.</summary>
 public sealed class ProgramRun
 {
     /// <summary>

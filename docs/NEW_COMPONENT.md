@@ -24,6 +24,10 @@ Read these files first, they are short and show everything: `src/Consolette/Comp
   | A function that is called later | `On…(…)` |
   | A message / a color that says the same | `Ok`, `Warn`, `Error`, `Info` / `Success`, `Warning`, `Error`, `Info` |
 
+- A text that is shown is a `StyledLine`, never a `string`: a parameter (`Title(StyledLine title)`), a list (`params StyledLine[] names` and beside it `IEnumerable<string>`) and a function (`Func<T, StyledLine> name`). So a plain string is shown as it is, and in `$"…"` tags and formats work, everywhere the same. Keep it and draw `text.Row(theme, style)`, or take `text.Plain()` when the component has colors of its own. A place for any value (`object?`) gets a second method with `StyledLine?` that passes on `text?.AsValue`. `BareStringTests` names every public method that takes a bare string; a name, a path or code stays a string and stands there with its reason.
+- C# makes a plain string of `ok ? $"{size:bytes}" : "none"`, so the format is lost. Write `UI.Line($"…")` in a condition.
+- The order of parameters: the question or the title, then the items, then functions, then options. A list and single values both work: `params IEnumerable<UiComponent> parts`.
+- `Say` writes a line, `Write` stays in the line, `Line` and `Markup` only make a text (`[Pure]`, so rule CA1806 says when it is thrown away).
 - User types are in the namespace `Consolette`. Write a doc comment of one short sentence for everything public, in simple English.
 
 ## The parts

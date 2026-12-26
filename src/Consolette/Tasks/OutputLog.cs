@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>
@@ -24,15 +26,16 @@ internal sealed class OutputLog
     }
 
     /// <summary>Adds one or more lines. A program that writes over its own line with "\r" shows only the last text there.</summary>
-    public void Add(string? text)
+    public void Add(StyledLine? line)
     {
+        string? text = line is null || line.IsPlain ? line?.Source : ScreenText.Ansi(line.Row(ThemeManager.Current, default), ColorMode.TrueColor);
         if (string.IsNullOrEmpty(text)) return;
         lock (_gate)
         {
             foreach (string part in text.TrimEnd('\r', '\n').Split('\n'))
             {
-                ReadOnlySpan<char> line = part.AsSpan().TrimEnd('\r');
-                _lines.Enqueue(line[(line.LastIndexOf('\r') + 1)..].TrimEnd().ToString());
+                ReadOnlySpan<char> row = part.AsSpan().TrimEnd('\r');
+                _lines.Enqueue(row[(row.LastIndexOf('\r') + 1)..].TrimEnd().ToString());
                 if (_lines.Count <= Most) continue;
                 _lines.Dequeue();
                 _lost++;

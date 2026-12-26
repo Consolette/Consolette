@@ -31,9 +31,9 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     public int CursorPosition => Shape is null ? Editor.Cursor : Shape.Cursor(Editor.Text, Editor.Cursor);
 
     /// <summary>Shows a quiet example as long as nothing is typed.</summary>
-    public TSelf Placeholder(string text)
+    public TSelf Placeholder(StyledLine text)
     {
-        _placeholder = Clean(text ?? string.Empty);
+        _placeholder = Clean(text.Plain());
         return (TSelf)this;
     }
 

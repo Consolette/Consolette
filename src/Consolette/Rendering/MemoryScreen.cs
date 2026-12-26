@@ -109,7 +109,7 @@ public sealed class MemoryScreen : UiOutput
         }
     }
 
-    /// <summary>Presses keys for what moves on it now, for example for <see cref="Progress.On(string, string, Action)"/>: <c>screen.Type("p")</c>.</summary>
+    /// <summary>Presses keys for what moves on it now, for example for <see cref="Progress.On(string, StyledLine, Action)"/>: <c>screen.Type("p")</c>.</summary>
     public void Type(string text)
     {
         foreach (char c in text ?? string.Empty)

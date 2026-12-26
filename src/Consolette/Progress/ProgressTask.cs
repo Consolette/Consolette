@@ -225,7 +225,7 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     /// Adds a line of output. The last ones stand below the task in a quiet color while it runs. They go away when it is done; when it
     /// failed all of them are shown at the end.
     /// </summary>
-    public ProgressTask Log(string text)
+    public ProgressTask Log(StyledLine text)
     {
         _log.Add(text);
         return this;
@@ -267,9 +267,9 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     public ProgressTask Label(StyledLine label) => Change(() => _label = label.InOneRow());
 
     /// <summary>Shows a short text beside the task, for example the file it works on. Of several lines the last one is shown.</summary>
-    public ProgressTask Note(string text)
+    public ProgressTask Note(StyledLine text)
     {
-        string line = WorkText.LastLine(text);
+        string line = WorkText.LastLine(text.Plain());
         return Change(() => _note = line);
     }
 
@@ -299,20 +299,20 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
     });
 
     /// <summary>Says that something needs attention. The task goes on and is shown as a warning at the end.</summary>
-    public ProgressTask Warn(string text) => Change(() =>
+    public ProgressTask Warn(StyledLine text) => Change(() =>
     {
-        (_warned, _note) = (true, text ?? string.Empty);
+        (_warned, _note) = (true, text.Plain());
         if (_state == WorkState.Done) _state = WorkState.Warning;
     });
 
     /// <summary>Ends it: everything is done.</summary>
-    public ProgressTask Done(string? note = null) => End(WorkState.Done, note);
+    public ProgressTask Done(StyledLine? note = null) => End(WorkState.Done, note);
 
     /// <summary>Ends it: it went wrong. The reason stands beside the name.</summary>
-    public ProgressTask Fail(string reason) => End(WorkState.Failed, reason);
+    public ProgressTask Fail(StyledLine reason) => End(WorkState.Failed, reason);
 
     /// <summary>Ends it: it was not necessary.</summary>
-    public ProgressTask Skip(string reason = "") => End(WorkState.Skipped, reason);
+    public ProgressTask Skip(StyledLine? reason = null) => End(WorkState.Skipped, reason);
 
     /// <summary>Done, and the bar that stands alone or is a guest goes away.</summary>
     internal void Complete() => Finish(null, completed: true);
@@ -364,9 +364,9 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
         return this;
     }
 
-    private ProgressTask End(WorkState state, string? note) => Change(() => EndNow(state, note));
+    private ProgressTask End(WorkState state, StyledLine? note) => Change(() => EndNow(state, note));
 
-    private void EndNow(WorkState state, string? note)
+    private void EndNow(WorkState state, StyledLine? note)
     {
         if (!_state.IsEnd()) StopClock();
         if (state == WorkState.Done && _parts.Count == 0)
@@ -375,7 +375,7 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
         }
 
         _state = state == WorkState.Done && (_warned || _failed > 0) ? WorkState.Warning : state;
-        if (note is not null) _note = note;
+        if (note is not null) _note = note.PlainText;
     }
 
     private void StopClock()

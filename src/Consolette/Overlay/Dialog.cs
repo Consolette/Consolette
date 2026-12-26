@@ -45,10 +45,10 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     /// Adds a button. Its first free letter presses it. The first button is the one for Enter; when it is red, the last one is,
     /// so nobody deletes something by accident. <see cref="Prompt{TSelf,TResult}.Default"/> chooses another one.
     /// </summary>
-    public Dialog Button(string text, Tone tone = Tone.Accent)
+    public Dialog Button(StyledLine text, Tone tone = Tone.Accent)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        _buttons.Add(new Choice(text, tone));
+        ArgumentException.ThrowIfNullOrWhiteSpace(text?.PlainText, nameof(text));
+        _buttons.Add(new Choice(text.PlainText, tone));
         return this;
     }
 
@@ -348,7 +348,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (gapAbove && framed && frame.Rows == 0) rows.Add([]);
         rows.AddRange(head.Select(row => row.Aligned(inner, side)));
         if (gapEnd && head.Count > 0 && content.Count > 0) rows.Add([]);
-        bool isText = _content.TrueForAll(part => part is StyledLine);
+        bool isText = _content.TrueForAll(part => part.AsText is not null);
         rows.AddRange(content.Select(row => isText ? row.Aligned(inner, side) : row));
         if (problem.Count > 0 && gapEnd) rows.Add([]);
         rows.AddRange(problem.Select(row => row.Aligned(inner, side)));
@@ -400,7 +400,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             if (rows.Count > 0 && left > 8) rows.Add([]);
             if (part is not IFormInput)
             {
-                rows.AddRange(part.RowsFor(part is StyledLine ? texts : room));
+                rows.AddRange(part.RowsFor(part.AsText is not null ? texts : room));
                 continue;
             }
 

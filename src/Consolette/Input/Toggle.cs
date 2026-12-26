@@ -22,10 +22,10 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
     }
 
     /// <summary>Sets the words for on and off: <c>.Words("dark", "light")</c>.</summary>
-    public Toggle Words(string on, string off)
+    public Toggle Words(StyledLine on, StyledLine off)
     {
-        _on = string.IsNullOrWhiteSpace(on) ? "on" : on;
-        _off = string.IsNullOrWhiteSpace(off) ? "off" : off;
+        _on = on.Or("on");
+        _off = off.Or("off");
         return this;
     }
 

@@ -3,7 +3,7 @@ using Consolette.Rendering;
 namespace Consolette;
 
 // What a component does in an area of a fixed size: a part of a Split, a cell of a Grid, the whole screen.
-public abstract partial class UiComponent
+public partial class UiComponent
 {
     /// <summary>True for a component that uses all the height it gets: a <see cref="Split"/>, and everything with one inside.</summary>
     internal virtual bool WantsHeight => false;
@@ -14,6 +14,7 @@ public abstract partial class UiComponent
     /// </summary>
     internal virtual List<Row> Fill(int width, int height)
     {
+        if (AsText is { } text) return text.Layout(width);
         UiScreen.Meet(this);
         var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, height));
         int used = RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);

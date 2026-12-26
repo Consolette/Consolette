@@ -13,10 +13,11 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
     private Action<bool>? _changed;
 
     /// <summary>Creates a closed section. Content that is shown below each other can be given in one go.</summary>
-    public Section(StyledLine title, params UiComponent[] content)
+    public Section(StyledLine title, params IEnumerable<UiComponent> content)
     {
         _name = title?.InOneRow() ?? throw new ArgumentNullException(nameof(title));
-        _content = content ?? throw new ArgumentNullException(nameof(content));
+        ArgumentNullException.ThrowIfNull(content);
+        _content = [.. content];
         _folds = new Folds([this]);
     }
 
@@ -91,7 +92,7 @@ public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
     private readonly Folds _folds;
 
     /// <summary>Creates the group.</summary>
-    public Accordion(params Section[] sections)
+    public Accordion(params IEnumerable<Section> sections)
     {
         ArgumentNullException.ThrowIfNull(sections);
         _sections.AddRange(sections);

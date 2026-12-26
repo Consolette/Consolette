@@ -31,7 +31,7 @@ internal static class FileCommands
     private static void Find(string start, bool hidden, bool folders, string? only, bool many, bool walk, string title)
     {
         if (!Directory.Exists(start)) throw new UiAppException($"There is no folder \"{start}\".", 2);
-        foreach (string path in walk ? Walk(start, hidden, folders, only, many, title) : Search(start, hidden, folders, only, many, title)) UI.Write(path);
+        foreach (string path in walk ? Walk(start, hidden, folders, only, many, title) : Search(start, hidden, folders, only, many, title)) Program.Raw(path);
     }
 
     private static IReadOnlyList<string> Walk(string start, bool hidden, bool folders, string? only, bool many, string title)

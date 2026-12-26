@@ -4,25 +4,25 @@ using Consolette.Rendering;
 namespace Consolette;
 
 // Everything that can be shown can also be kept: as a picture, a web page or a text.
-public abstract partial class UiComponent
+public partial class UiComponent
 {
     /// <summary>
     /// The component as an SVG picture of a terminal window, in the colors of the current theme. A title adds a title bar.
     /// </summary>
-    public string ToSvg(int width = 80, string? title = null) => ScreenText.Svg(PictureSheet.Without(() => Draw(width)), ThemeManager.Current, title);
+    public string ToSvg(int width = 80, StyledLine? title = null) => ScreenText.Svg(PictureSheet.Without(() => Draw(width)), ThemeManager.Current, title?.PlainText);
 
     /// <summary>
     /// Saves the component. The ending of the file says how: <c>.svg</c> a picture, <c>.html</c> a web page, <c>.md</c> Markdown,
     /// <c>.txt</c> plain text, <c>.ansi</c> text with color codes for <c>cat</c>.
     /// </summary>
-    public void Save(string path, int width = 80, string? title = null)
+    public void Save(string path, int width = 80, StyledLine? title = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         string content = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".svg" => ToSvg(width, title),
-            ".html" or ".htm" => Page(ToHtml(width), title ?? Path.GetFileNameWithoutExtension(path)),
-            ".md" or ".markdown" => Fence(ToText(width), title),
+            ".html" or ".htm" => Page(ToHtml(width), title?.PlainText ?? Path.GetFileNameWithoutExtension(path)),
+            ".md" or ".markdown" => Fence(ToText(width), title?.PlainText),
             ".txt" or ".log" => ToText(width) + "\n",
             ".ansi" or ".ans" => ToAnsi(width) + "\n",
             var other => throw new ArgumentException($"Cannot save as \"{other}\". Use .svg, .html, .md, .txt or .ansi.", nameof(path)),

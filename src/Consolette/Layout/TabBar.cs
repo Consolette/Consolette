@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -21,7 +22,11 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
     private UiStyle? _tabStyle, _selectedStyle, _lineStyle;
 
     /// <summary>Tabs with these names.</summary>
-    public TabBar(params string[] names) => Tabs(names);
+    [OverloadResolutionPriority(1)]
+    public TabBar(params StyledLine[] names) => Tabs(names);
+
+    /// <summary>Tabs with the names of a list.</summary>
+    public TabBar(IEnumerable<string> names) => Tabs(names);
 
     /// <summary>The position of the open tab, from 0.</summary>
     public int SelectedIndex => _selected;
@@ -30,17 +35,28 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
     public string SelectedTab => _tabs.Count > 0 ? _tabs[_selected].Name : string.Empty;
 
     /// <summary>Adds tabs without content.</summary>
-    public TabBar Tabs(params IEnumerable<string> names)
+    [OverloadResolutionPriority(1)]
+    public TabBar Tabs(params StyledLine[] names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        foreach (string name in names) _tabs.Add((name ?? string.Empty, null));
+        foreach (StyledLine name in names) _tabs.Add((NameOf(name), null));
         return this;
     }
 
-    /// <summary>Adds a tab. Its content is shown below the bar while the tab is open.</summary>
-    public TabBar Add(string name, UiComponent content)
+    // The program finds its own name again, also one with the codes of another program in it.
+    private static string NameOf(StyledLine? name) => name is { IsPlain: true } ? name.Source : name.Plain();
+
+    /// <summary>Adds a tab without content for every name of a list.</summary>
+    public TabBar Tabs(IEnumerable<string> names)
     {
-        _tabs.Add((name ?? string.Empty, content));
+        ArgumentNullException.ThrowIfNull(names);
+        return Tabs([.. names]);
+    }
+
+    /// <summary>Adds a tab. Its content is shown below the bar while the tab is open.</summary>
+    public TabBar Add(StyledLine name, UiComponent content)
+    {
+        _tabs.Add((NameOf(name), content));
         return this;
     }
 

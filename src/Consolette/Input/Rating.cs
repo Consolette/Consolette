@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -38,11 +39,19 @@ public sealed partial class Rating : Prompt<Rating, int>
     }
 
     /// <summary>Sets a word for every number of points, beginning with 1.</summary>
-    public Rating Words(params string[] words)
+    [OverloadResolutionPriority(1)]
+    public Rating Words(params StyledLine[] words)
     {
         ArgumentNullException.ThrowIfNull(words);
-        _words = [.. words.Select(word => RowKit.Clean((word ?? string.Empty).ReplaceLineEndings(" ")))];
+        _words = [.. words.Select(word => word.Plain().ReplaceLineEndings(" "))];
         return this;
+    }
+
+    /// <summary>The words for the numbers of points, from a list.</summary>
+    public Rating Words(IEnumerable<string> words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        return Words([.. words]);
     }
 
     /// <summary>Applies a preset from <see cref="RatingStyles"/>.</summary>

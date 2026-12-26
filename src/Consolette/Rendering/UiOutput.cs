@@ -112,6 +112,17 @@ public abstract class UiOutput
         }
     }
 
+    /// <summary>
+    /// Writes a text and stays in the line. It goes through the writers of the console, so below a moving picture it waits for the end of
+    /// the line like the text of <c>Console.Write</c>.
+    /// </summary>
+    internal void Write(StyledLine text)
+    {
+        UiTheme theme = ThemeManager.Current;
+        string all = Colors == ColorMode.None ? text.PlainText : ScreenText.Ansi(text.Row(theme, theme.TextStyle), Colors);
+        WriteText(all.ReplaceLineEndings());
+    }
+
     internal void WriteLine(string text = "") => WriteText(text + Environment.NewLine);
 
     /// <summary>
@@ -120,7 +131,7 @@ public abstract class UiOutput
     /// </summary>
     internal virtual int Print(UiComponent component, bool wide = false)
     {
-        if (component is StyledLine line && !IsInteractive && Colors == ColorMode.None)
+        if (component.AsText is { } line && !IsInteractive && Colors == ColorMode.None)
         {
             WriteLine(line.PlainText); // a log file has no width, so a sentence stays in one row
             return 1;

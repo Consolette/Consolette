@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -8,30 +9,34 @@ namespace Consolette;
 /// "&lt;red&gt;" is shown literally, so nothing has to be escaped.
 /// </summary>
 [InterpolatedStringHandler]
-public ref struct MarkupText
+[EditorBrowsable(EditorBrowsableState.Never)] // the compiler makes it, nobody writes this name
+public sealed class MarkupText(int literalLength, int formattedCount)
 {
-    private readonly StringBuilder _text;
-    private readonly List<Markup.Literal> _values;
-
-    /// <summary>Used by the compiler for <c>$"…"</c>.</summary>
-    public MarkupText(int literalLength, int formattedCount)
-    {
-        _text = new StringBuilder(literalLength + formattedCount * 12);
-        _values = new List<Markup.Literal>(formattedCount);
-    }
+    private readonly StringBuilder _text = new(literalLength + formattedCount * 12);
+    private readonly List<Markup.Literal> _values = new(formattedCount);
 
     /// <summary>Used by the compiler: the text between the values.</summary>
-    public readonly void AppendLiteral(string text) => _text.Append(RowKit.Clean(text));
+    public void AppendLiteral(string text) => _text.Append(RowKit.Clean(text));
 
     /// <summary>Used by the compiler: a value in the text. Tags in it stay normal text, and a color or a tone is a tag.</summary>
-    public readonly void AppendFormatted<T>(T value) => Append(RowKit.Text(value), LookOf(value));
+    public void AppendFormatted<T>(T value)
+    {
+        if (value is UiComponent { AsText: { } line }) Append(line, 0);
+        else Append(RowKit.Text(value), LookOf(value));
+    }
 
     /// <summary>Used by the compiler: a value with a format.</summary>
-    public readonly void AppendFormatted<T>(T value, string? format) => Append(RowKit.Text(value, format), null);
+    public void AppendFormatted<T>(T value, string? format) => Append(RowKit.Text(value, format), null);
 
     /// <summary>Used by the compiler: a value with a width and a format.</summary>
-    public readonly void AppendFormatted<T>(T value, int alignment, string? format = null)
+    public void AppendFormatted<T>(T value, int alignment, string? format = null)
     {
+        if (value is UiComponent { AsText: { } line })
+        {
+            Append(line, alignment);
+            return;
+        }
+
         string text = RowKit.Text(value, format);
         string space = RowKit.Space(Math.Abs(alignment) - CharacterWidth.Width(text));
         Append(alignment < 0 ? text + space : space + text, null);
@@ -46,12 +51,24 @@ public ref struct MarkupText
         _ => null,
     };
 
-    private readonly void Append(string value, Markup.Paint? look)
+    /// <summary>A styled text keeps its colors, and it is as long as it is.</summary>
+    private void Append(StyledLine line, int alignment)
+    {
+        string text = line.PlainText, space = RowKit.Space(Math.Abs(alignment) - CharacterWidth.Width(text));
+        if (alignment > 0) Append(space, null);
+        int start = _text.Length;
+        _text.Append(text);
+        if (_text.Length > start) _values.Add(new Markup.Literal(start, _text.Length, null, line.IsPlain ? null : line.Parts));
+        if (alignment < 0) Append(space, null);
+    }
+
+    private void Append(string value, Markup.Paint? look)
     {
         int start = _text.Length;
         _text.Append(RowKit.Clean(value));
         if (_text.Length > start) _values.Add(new Markup.Literal(start, _text.Length, look));
     }
 
-    internal readonly List<Markup.Piece> Pieces() => Markup.Parse(_text.ToString(), _values);
+    /// <summary>Reads the tags.</summary>
+    internal List<Markup.Piece> Pieces() => Markup.Parse(_text.ToString(), _values);
 }

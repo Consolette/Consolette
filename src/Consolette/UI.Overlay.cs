@@ -8,11 +8,11 @@ public static partial class UI
     /// In a full screen it lies on the picture and gives it back. Esc is the second button. With <see cref="Tone.Error"/> it looks
     /// dangerous, and Enter presses the second button. More buttons, and forms: <see cref="Consolette.Dialog"/>.
     /// </summary>
-    public static bool Dialog(StyledLine title, UiComponent? content = null, string yes = "Yes", string no = "No", Tone tone = Tone.Accent)
+    public static bool Dialog(StyledLine title, UiComponent? content = null, StyledLine? yes = null, StyledLine? no = null, Tone tone = Tone.Accent)
     {
-        Dialog dialog = new Dialog(title).Button(yes, tone).Button(no);
+        Dialog dialog = new Dialog(title).Button(yes ??= "Yes", tone).Button(no ?? "No");
         if (content is not null) dialog.Show(content);
-        return dialog.Ask() == yes;
+        return dialog.Ask() == yes.PlainText;
     }
 
     /// <summary>

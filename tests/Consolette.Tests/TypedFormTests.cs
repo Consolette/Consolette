@@ -106,7 +106,7 @@ public sealed class TypedFormTests
     public void An_object_that_can_change_gets_the_values_itself()
     {
         var settings = new Settings { Host = "db1", Limit = 5 };
-        Settings same = Asked(() => UI.Fill(settings, "Settings"), keys => keys.See("db1").Type("81").Backspace(2).Type("8").Enter().Type("0").Enter().Enter().Backspace().Enter().Enter());
+        Settings same = Asked(() => UI.Fill("Settings", settings), keys => keys.See("db1").Type("81").Backspace(2).Type("8").Enter().Type("0").Enter().Enter().Backspace().Enter().Enter());
         Assert.Same(settings, same);
         Assert.Equal((808, "db10", null, null, 7), (settings.Port, settings.Host, settings.Limit, settings.Proxy, settings.Id));
     }
@@ -115,7 +115,7 @@ public sealed class TypedFormTests
     public void Esc_changes_nothing()
     {
         var settings = new Settings { Host = "db1" };
-        UI.Test(() => Assert.Throws<OperationCanceledException>(() => UI.Fill(settings, "Settings")), keys => keys.Tab().Type("x").Escape());
+        UI.Test(() => Assert.Throws<OperationCanceledException>(() => UI.Fill("Settings", settings)), keys => keys.Tab().Type("x").Escape());
         Assert.Equal("db1", settings.Host);
     }
 
@@ -123,10 +123,10 @@ public sealed class TypedFormTests
     public void A_record_that_is_changed_comes_back_as_a_new_one()
     {
         var before = new User("Ann", 30, Role.SuperAdmin, true, "old");
-        User after = Asked(() => UI.Fill(before, "Profile"), keys => keys.Type("!").Enter().Enter().Enter().Enter().Enter().Enter());
+        User after = Asked(() => UI.Fill("Profile", before), keys => keys.Type("!").Enter().Enter().Enter().Enter().Enter().Enter());
         Assert.Equal("Ann", before.Name);
         Assert.Equal(before with { Name = "Ann!" }, after);
-        after = Asked(() => new Form<User>(before, "Age").Number(u => u.Age).Ask(), keys => keys.Backspace().Type("1").Enter().Enter());
+        after = Asked(() => new Form<User>("Age", before).Number(u => u.Age).Ask(), keys => keys.Backspace().Type("1").Enter().Enter());
         Assert.Equal(before with { Age = 31 }, after); // the values without a field stay
     }
 
@@ -146,7 +146,7 @@ public sealed class TypedFormTests
     public void Lists_fill_collections_and_can_follow_the_object()
     {
         var settings = new Settings { Tags = ["b"] };
-        Asked(() => new Form<Settings>(settings, "Settings").Number(s => s.Port).SelectMany(s => s.Tags, ["a", "b"])
+        Asked(() => new Form<Settings>("Settings", settings).Number(s => s.Port).SelectMany(s => s.Tags, ["a", "b"])
                 .Select(s => s.Host, s => s.Port == 443 ? ["safe"] : ["fast", "slow"]).Text(s => s.Proxy).When(s => s.Tags.Contains("a")).Ask(),
             keys => keys.Look(window => Assert.False(window.Contains("Proxy"))).Backspace(2).Type("443").Enter().Space().See("Proxy").Enter().See("safe").Enter().Type("p").Enter().Enter());
         Assert.Equal(["a", "b"], settings.Tags);
@@ -174,7 +174,7 @@ public sealed class TypedFormTests
     public void A_password_of_the_object_is_not_shown()
     {
         var login = new Login { User = "ann", Key = "horse" };
-        Asked(() => UI.Fill(login, "Log in"), keys => keys.See("Enter keeps the old one").Look(window => Assert.False(window.Contains("horse"))).Enter().Enter().Enter());
+        Asked(() => UI.Fill("Log in", login), keys => keys.See("Enter keeps the old one").Look(window => Assert.False(window.Contains("horse"))).Enter().Enter().Enter());
         Assert.Equal("horse", login.Key);
     }
 

@@ -157,7 +157,7 @@ public sealed class ExportTests
         TextWriter before = Console.Out;
         Recording shown = UI.Record(() =>
         {
-            UI.Say("<b>one</>");
+            UI.Say($"<b>one</>");
             Console.WriteLine("two");
             Console.Write('t');
             Console.Write("hree\n");

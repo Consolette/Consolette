@@ -25,9 +25,9 @@ public sealed class TaskStep
         (_list, _title, _work, Parts) = (list, title.InOneRow(), work, parts);
 
     /// <summary>A step that does not run, only shown.</summary>
-    internal TaskStep(TaskList list, StyledLine title, WorkState state, double seconds, string text, TaskList? parts = null)
+    internal TaskStep(TaskList list, StyledLine title, WorkState state, double seconds, StyledLine? text, TaskList? parts = null)
         : this(list, title, null, parts) =>
-        (_still, _state, _time, _text) = (true, state, seconds > 0 ? TimeSpan.FromSeconds(seconds) : null, text ?? string.Empty);
+        (_still, _state, _time, _text) = (true, state, seconds > 0 ? TimeSpan.FromSeconds(seconds) : null, text.Plain());
 
     /// <summary>The title without colors.</summary>
     public string Title => _title.PlainText;
@@ -84,9 +84,9 @@ public sealed class TaskStep
     // ------------------------------------------------------------------ what the work says
 
     /// <summary>Shows a text beside the title: the last line of the output, or what the step does now.</summary>
-    public TaskStep Text(string text)
+    public TaskStep Text(StyledLine text)
     {
-        string line = WorkText.LastLine(text);
+        string line = WorkText.LastLine(text.Plain());
         lock (_lock)
         {
             if (_state == WorkState.Running && !_warned) (_text, _isOwnText) = (line, false);
@@ -99,7 +99,7 @@ public sealed class TaskStep
     /// Adds a line of output. The last ones stand below the title while the step runs. They go away when it is done; when it fails
     /// all of them are shown.
     /// </summary>
-    public TaskStep Log(string text)
+    public TaskStep Log(StyledLine text)
     {
         _log.Add(text);
         return this;
@@ -120,17 +120,17 @@ public sealed class TaskStep
     }
 
     /// <summary>Says that something needs attention. The step goes on and is shown as a warning at the end.</summary>
-    public TaskStep Warn(string text)
+    public TaskStep Warn(StyledLine text)
     {
-        lock (_lock) (_warned, _text, _isOwnText) = (true, text ?? string.Empty, false);
+        lock (_lock) (_warned, _text, _isOwnText) = (true, text.Plain(), false);
         return this;
     }
 
     /// <summary>Says that the step is not necessary. The next step begins when the work returns.</summary>
-    public TaskStep Skip(string reason = "") => End(WorkState.Skipped, reason);
+    public TaskStep Skip(StyledLine? reason = null) => End(WorkState.Skipped, reason?.PlainText);
 
     /// <summary>Says that the step went wrong, without an exception.</summary>
-    public TaskStep Fail(string reason) => End(WorkState.Failed, reason);
+    public TaskStep Fail(StyledLine reason) => End(WorkState.Failed, reason.Plain());
 
     private TaskStep End(WorkState state, string? text)
     {

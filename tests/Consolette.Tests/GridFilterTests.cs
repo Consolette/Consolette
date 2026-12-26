@@ -15,7 +15,7 @@ public sealed class GridFilterTests
     public void Typing_filters_at_once()
     {
         City? chosen = null;
-        UI.Test(() => chosen = UI.Pick(Cities, "City"), keys => keys.See("type to filter").Type("usa").See("/usa").See("2 of 4").Down().Enter());
+        UI.Test(() => chosen = UI.Pick("City", Cities), keys => keys.See("type to filter").Type("usa").See("/usa").See("2 of 4").Down().Enter());
         Assert.Equal("Newark", chosen!.Name);
 
         // s, d, q, j and k are letters here, and the arrows to the sides move in the text.
@@ -50,7 +50,7 @@ public sealed class GridFilterTests
     public void Tab_and_space_choose_while_a_filter_is_typed()
     {
         IReadOnlyList<City> chosen = [];
-        UI.Test(() => chosen = UI.PickMany(Cities, "Cities"), keys => keys.Type("new york").See("/new york").See("Tab choose").Tab().See("1 chosen").Escape().Type("oxf ").See("2 chosen").Enter());
+        UI.Test(() => chosen = UI.PickMany("Cities", Cities), keys => keys.Type("new york").See("/new york").See("Tab choose").Tab().See("1 chosen").Escape().Type("oxf ").See("2 chosen").Enter());
         Assert.Equal("New York, Oxford", Names(chosen));
     }
 
@@ -89,7 +89,7 @@ public sealed class GridFilterTests
     {
         List<string> done = [];
         IReadOnlyList<City> chosen = [];
-        UI.Test(() => chosen = new MultiDataGrid<City>(Cities, "Cities").Preselect(Cities[1], Cities[3]).SortBy("Name")
+        UI.Test(() => chosen = new MultiDataGrid<City>("Cities", Cities).Preselect(Cities[1], Cities[3]).SortBy("Name")
                 .On("Ctrl+D", "delete", (grid, city) =>
                 {
                     if (!UI.Confirm($"Delete {city.Name}?")) return;
@@ -131,7 +131,7 @@ public sealed class GridFilterTests
     public void Typing_filters_in_a_form_too()
     {
         FormAnswers? answers = null;
-        UI.Test(() => answers = new Form("Trip").Question("City", new DataGrid<City>(Cities, "City")).Question("Days", new TextBox("Days")).Ask(),
+        UI.Test(() => answers = new Form("Trip").Question("City", new DataGrid<City>("City", Cities)).Question("Days", new TextBox("Days")).Ask(),
             keys => keys.Type("india").See("/india").Tab().Type("3").Enter().Enter());
         Assert.Equal("New Delhi", answers!.Get<City>("City").Name);
     }

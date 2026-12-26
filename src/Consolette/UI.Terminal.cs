@@ -66,15 +66,18 @@ public static partial class UI
     /// <c>UI.Notify("The backup is done")</c>. Only known terminals get it: kitty, Ghostty, WezTerm, iTerm2, foot, Warp and
     /// urxvt. Everywhere else nothing happens and the result is false.
     /// </summary>
-    public static bool Notify(string text, string title = "")
+    public static bool Notify(StyledLine text) => Notify(AppDomain.CurrentDomain.FriendlyName, text);
+
+    /// <summary>Shows a message with a title on the desktop: <c>UI.Notify("Backup", $"{size:bytes} are safe")</c>.</summary>
+    public static bool Notify(StyledLine title, StyledLine text)
     {
+        ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(text);
         MessageCode code = TerminalDetection.Messages();
         if (Person() is not { } output || code == MessageCode.None) return false;
         static string Clean(string part) => string.Concat(part.Select(c => char.IsControl(c) ? ' ' : c)).Trim();
-        title = Clean(string.IsNullOrWhiteSpace(title) ? AppDomain.CurrentDomain.FriendlyName : title).Replace(';', ',');
-        text = Clean(text);
-        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{title}: {text}\a" : $"\e]777;notify;{title};{text}\e\\");
+        string head = Clean(title.Plain()).Replace(';', ','), body = Clean(text.Plain());
+        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{head}: {body}\a" : $"\e]777;notify;{head};{body}\e\\");
         return true;
     }
 

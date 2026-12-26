@@ -289,7 +289,7 @@ public sealed class ProgressListTests : IDisposable
     {
         MemoryScreen screen = Play(s =>
         {
-            int[] seen = [.. UI.Track(new[] { 1, 2, 3 }, "Copy").Select(i =>
+            int[] seen = [.. UI.Track("Copy", new[] { 1, 2, 3 }).Select(i =>
             {
                 s.Wait(0.5);
                 return i;
@@ -304,7 +304,7 @@ public sealed class ProgressListTests : IDisposable
     {
         MemoryScreen screen = Play(_ =>
         {
-            foreach (int i in UI.Track(Enumerable.Range(0, 10), "Look"))
+            foreach (int i in UI.Track("Look", Enumerable.Range(0, 10)))
             {
                 if (i == 4) break;
             }
@@ -335,7 +335,7 @@ public sealed class ProgressListTests : IDisposable
         static async Task Count()
         {
             int sum = 0;
-            await foreach (int number in UI.Track(Numbers(), "Import")) sum += number;
+            await foreach (int number in UI.Track("Import", Numbers())) sum += number;
             Assert.Equal(3, sum);
         }
     }

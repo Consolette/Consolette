@@ -19,10 +19,10 @@ switch (args[0])
 {
     case "ask": Console.WriteLine("got " + UI.Ask("Name")); break;
     case "select": Console.WriteLine("got " + UI.Select("City", ["London", "Leeds", "Bolton"])); break;
-    case "pick": Console.WriteLine("got " + UI.Pick(new[] { "one", "two", "three" }, "Which")); break;
+    case "pick": Console.WriteLine("got " + UI.Pick("Which", new[] { "one", "two", "three" })); break;
     case "window": UI.FullScreen(() => new Pane("Items").Title("Shop").Expand(), keys => keys.On("a", "add", () => Console.WriteLine("got " + UI.Ask("Text")))); break;
     case "progress": UI.Progress("Copying", 40, task => { for (int i = 0; i < 40; i++) { task.Advance(); Thread.Sleep(150); } }); Console.WriteLine("got all"); break;
-    case "pager": await UI.Pager(Lines(), "log"); Console.WriteLine("got here"); break;
+    case "pager": await UI.Pager("log", Lines()); Console.WriteLine("got here"); break;
     case "dumb": UI.FullScreen(new Pane("Hello").Expand()); Console.WriteLine("got here"); break;
     case "two":
         var one = Task.Run(() => UI.Ask("First"));
@@ -42,7 +42,7 @@ switch (args[0])
     case "browse" or "text":
         using (new Timer(_ => { UI.Ok("tick"); Console.WriteLine("tock"); }, null, 500, 100000))
         {
-            if (args[0] == "browse") UI.Browse(new[] { "a", "b" }, "Letters");
+            if (args[0] == "browse") UI.Browse("Letters", new[] { "a", "b" });
             else UI.FullScreen(new Pane("Hello").Expand());
         }
         Console.WriteLine("got here");
@@ -55,7 +55,7 @@ switch (args[0])
         }));
         break;
     case "grid":
-        Console.WriteLine("got " + new DataGrid<string>(["a", "b"], "Which").On("Ctrl+D", "delete", (l, x) => { if (UI.Confirm("Really delete " + x + "?")) l.Remove(x); }).Ask());
+        Console.WriteLine("got " + new DataGrid<string>("Which", ["a", "b"]).On("Ctrl+D", "delete", (l, x) => { if (UI.Confirm("Really delete " + x + "?")) l.Remove(x); }).Ask());
         break;
     case "list":
         Console.WriteLine("got " + new Select<string>("Todo").Items("a", "b").On("Ctrl+N", "new", l => { string s = UI.Ask("Text"); Console.WriteLine("new " + s); }).Ask());

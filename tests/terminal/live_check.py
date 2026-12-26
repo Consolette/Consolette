@@ -59,7 +59,7 @@ switch (args[0])
     case "rest-status": Console.Write("Hello "); UI.Status("Work", () => Thread.Sleep(200)); break;
     case "rest-ask": Console.Write("Hello "); Console.WriteLine("got " + UI.Ask("Name")); break;
     case "rest-table": Console.Write("Hello "); new Table("A", "B").Row(1, 2).Print(); break;
-    case "rest-say": Console.Write("Hello "); UI.Say("<b>you</>"); break;
+    case "rest-say": Console.Write("Hello "); UI.Say($"<b>you</>"); break;
     case "caught":
         TextWriter console = Console.Out;
         var mine = new StringWriter();

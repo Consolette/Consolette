@@ -13,7 +13,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
     private Timer? _timer;
 
     /// <summary>A spinner with a text behind it.</summary>
-    public Spinner(string label = "") => _label = label;
+    public Spinner(StyledLine? label = null) => _label = label ?? string.Empty;
 
     /// <summary>A spinner with pictures of your own.</summary>
     public Spinner(string[] frames) : this(string.Empty) => _ownFrames = new SpinnerStyle { Frames = frames }.Frames;

@@ -125,18 +125,18 @@ public static partial class UI
     /// Shows a progress bar for work of a known size. Call <see cref="ProgressTask.Advance"/> as it goes on;
     /// at the end one line stays on the screen, and what is written after it stands below.
     /// </summary>
-    public static ProgressTask Progress(string label, int total = 100) =>
+    public static ProgressTask Progress(StyledLine label, int total = 100) =>
         new Progress(Output.Clock) { EndsWithTask = true }.Begin(Output).Add(label, total, alone: true);
 
     /// <summary>Runs <paramref name="work"/> with a progress bar.</summary>
-    public static void Progress(string label, int total, Action<ProgressTask> work)
+    public static void Progress(StyledLine label, int total, Action<ProgressTask> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         Progress(progress => work(progress.Add(label, total)));
     }
 
     /// <summary>Runs <paramref name="work"/> with a progress bar. Await the result.</summary>
-    public static Task Progress(string label, int total, Func<ProgressTask, Task> work)
+    public static Task Progress(StyledLine label, int total, Func<ProgressTask, Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Progress(progress => work(progress.Add(label, total)));
@@ -244,22 +244,30 @@ public static partial class UI
         new Progress(Output.Clock).Columns(columns).Begin(Output).Add(label, total, alone: true);
 
     /// <summary>
-    /// Goes through a list and shows how far it is: <c>foreach (var file in UI.Track(files, "Copy"))</c>. When the
+    /// Goes through a list and shows how far it is: <c>foreach (var file in UI.Track("Copy", files))</c>. When the
     /// number of items is not known, it counts them. A loop inside of another one stands below it and goes away at its end.
     /// </summary>
-    public static IEnumerable<T> Track<T>(IEnumerable<T> items, string label = "Working")
+    public static IEnumerable<T> Track<T>(StyledLine label, IEnumerable<T> items)
     {
+        ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(items);
         return Consolette.Progress.Items(items, () =>
             Consolette.Progress.Inner(label, Consolette.Progress.CountOf(items)) ?? Alone(label, Consolette.Progress.CountOf(items), CountColumns));
     }
 
-    /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track(rows, "Import"))</c>.</summary>
-    public static IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, string label = "Working", double? total = null)
+    /// <summary>Goes through a list and shows how far it is: <c>foreach (var file in UI.Track(files))</c>.</summary>
+    public static IEnumerable<T> Track<T>(IEnumerable<T> items) => Track("Working", items);
+
+    /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track("Import", rows))</c>.</summary>
+    public static IAsyncEnumerable<T> Track<T>(StyledLine label, IAsyncEnumerable<T> items, double? total = null)
     {
+        ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(items);
         return Consolette.Progress.Items(items, () => Consolette.Progress.Inner(label, total) ?? Alone(label, total, CountColumns));
     }
+
+    /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track(rows))</c>.</summary>
+    public static IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, double? total = null) => Track("Working", items, total);
 
     private static void CountColumns(ProgressColumns columns) => columns.Spinner().Name().Bar().Count().TimeLeft();
 
@@ -267,14 +275,14 @@ public static partial class UI
     /// A stream that shows how much of it is read: <c>using var file = download.TrackRead("Download", size);</c>.
     /// Without the size it takes the length of the stream, if there is one.
     /// </summary>
-    public static Stream TrackRead(this Stream stream, string label, long? total = null) =>
+    public static Stream TrackRead(this Stream stream, StyledLine label, long? total = null) =>
         new TrackedStream(stream, () => Alone(label, total ?? TrackedStream.LengthOf(stream), ByteColumns));
 
     /// <summary>
     /// A stream that shows how much is written to it: <c>using Stream upload = target.TrackWrite("Upload", size);</c>. It is done when
     /// the size is reached. When you do not know the size, it is done when you dispose it.
     /// </summary>
-    public static Stream TrackWrite(this Stream stream, string label, long? total = null) =>
+    public static Stream TrackWrite(this Stream stream, StyledLine label, long? total = null) =>
         new TrackedWriteStream(stream, () => Alone(label, total, ByteColumns));
 
     private static void ByteColumns(ProgressColumns columns) => columns.Spinner().Name().Bar().Percent().Bytes().Speed().TimeLeft();
@@ -285,17 +293,17 @@ public static partial class UI
     /// Shows a spinner with a text until you say how it went:
     /// <c>using var status = UI.Status("Connecting"); … status.Ok("Connected");</c>.
     /// </summary>
-    public static LiveStatus Status(string text) => new(text);
+    public static LiveStatus Status(StyledLine text) => new(text);
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs, then one line that says how it went and how long it took.</summary>
-    public static void Status(string text, Action work)
+    public static void Status(StyledLine text, Action work)
     {
         ArgumentNullException.ThrowIfNull(work);
         Status(text, _ => work());
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs. The work can change the text.</summary>
-    public static void Status(string text, Action<LiveStatus> work)
+    public static void Status(StyledLine text, Action<LiveStatus> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         Status(text, status =>
@@ -306,14 +314,14 @@ public static partial class UI
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs and returns its result.</summary>
-    public static T Status<T>(string text, Func<T> work)
+    public static T Status<T>(StyledLine text, Func<T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Status(text, _ => work());
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs and returns its result. The work can change the text.</summary>
-    public static T Status<T>(string text, Func<LiveStatus, T> work)
+    public static T Status<T>(StyledLine text, Func<LiveStatus, T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         using LiveStatus status = Status(text);
@@ -331,28 +339,28 @@ public static partial class UI
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs. Await the result.</summary>
-    public static Task Status(string text, Func<Task> work)
+    public static Task Status(StyledLine text, Func<Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Status(text, _ => work());
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs. Await the result. The work can change the text.</summary>
-    public static Task Status(string text, Func<LiveStatus, Task> work)
+    public static Task Status(StyledLine text, Func<LiveStatus, Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Status(text, status => Ended(work(status)));
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs and returns its result. Await it.</summary>
-    public static Task<T> Status<T>(string text, Func<Task<T>> work)
+    public static Task<T> Status<T>(StyledLine text, Func<Task<T>> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Status(text, _ => work());
     }
 
     /// <summary>Shows a spinner while <paramref name="work"/> runs and returns its result. The work can change the text.</summary>
-    public static Task<T> Status<T>(string text, Func<LiveStatus, Task<T>> work)
+    public static Task<T> Status<T>(StyledLine text, Func<LiveStatus, Task<T>> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         return Watched(Status(text), work, (status, error) => status.Close(error));

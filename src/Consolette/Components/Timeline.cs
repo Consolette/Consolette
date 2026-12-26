@@ -28,17 +28,23 @@ public sealed class Timeline : UiBlock<Timeline>
         return this;
     }
 
+    /// <summary>Adds an entry with a time in words: <c>.Add($"after {took:duration}", "Ready")</c>.</summary>
+    public Timeline Add(StyledLine? time, StyledLine title, UiComponent? details = null, Tone tone = Tone.Default) => Add((object?)time?.PlainText, title, details, tone);
+
+    /// <summary>Adds an entry with a time in words, a title and a color.</summary>
+    public Timeline Add(StyledLine? time, StyledLine title, Tone tone) => Add((object?)time?.PlainText, title, null, tone);
+
     /// <summary>Adds an entry with a time, a title and a color.</summary>
     public Timeline Add(object? time, StyledLine title, Tone tone) => Add(time, title, null, tone);
 
     /// <summary>Adds an entry without a time.</summary>
-    public Timeline Add(StyledLine title) => Add(null, title);
+    public Timeline Add(StyledLine title) => Add((object?)null, title);
 
     /// <summary>
     /// One entry for every item of a list: <c>Timeline.From(events, e => e.Time, e => e.Title)</c>. Times of one day
     /// are shown without the date.
     /// </summary>
-    public static Timeline From<T>(IEnumerable<T> items, Func<T, object?> time, Func<T, string> title,
+    public static Timeline From<T>(IEnumerable<T> items, Func<T, object?> time, Func<T, StyledLine> title,
         Func<T, UiComponent?>? details = null, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(items);

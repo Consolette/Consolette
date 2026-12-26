@@ -105,7 +105,7 @@ public sealed class PlainTests : IDisposable
         Shown.Is("Delete 3 files?\nThey cannot be restored.\nType Delete or Keep.",
             new Dialog("Delete 3 files?").Show("They cannot be restored.").Button("Delete", Tone.Error).Button("Keep"));
         Shown.Is("Server\n1. api, Load: 41\n2. db, Load: 93\nType a name or a number.",
-            new DataGrid<(string Name, int Load)>([("api", 41), ("db", 93)], "Server").Column("Name", s => s.Name).Column("Load", s => s.Load));
+            new DataGrid<(string Name, int Load)>("Server", [("api", 41), ("db", 93)]).Column("Name", s => s.Name).Column("Load", s => s.Load));
     }
 
     [Fact]

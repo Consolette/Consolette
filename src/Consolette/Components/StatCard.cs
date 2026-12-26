@@ -3,23 +3,23 @@ namespace Consolette;
 /// <summary>One important number with its name, how it changed and how it moved. Put several into <see cref="Columns"/>.</summary>
 public sealed partial class StatCard : UiBlock<StatCard>
 {
-    private readonly string _value;
+    private readonly StyledLine _value;
     private double? _change;
     private bool _downIsGood;
     private double[] _trend = [];
-    private string _note = string.Empty;
+    private StyledLine? _note;
     private bool _expand;
     private StatCardStyle _style = StatCardStyles.Boxed;
 
     /// <summary>A card with a name and a value.</summary>
-    public StatCard(string name, string value)
+    public StatCard(StyledLine name, StyledLine value)
     {
         Title(name);
-        _value = RowKit.OneRow(value);
+        _value = value.InOneRow();
     }
 
     /// <summary>A card with a name and a number.</summary>
-    public StatCard(string name, double value) : this(name, RowKit.Number(value))
+    public StatCard(StyledLine name, double value) : this(name, RowKit.Number(value))
     {
     }
 
@@ -38,9 +38,9 @@ public sealed partial class StatCard : UiBlock<StatCard>
     }
 
     /// <summary>A short text at the bottom.</summary>
-    public StatCard Note(string text)
+    public StatCard Note(StyledLine text)
     {
-        _note = text ?? string.Empty;
+        _note = text;
         return this;
     }
 
@@ -71,7 +71,7 @@ public sealed partial class StatCard : UiBlock<StatCard>
         int around = _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
         int room = Math.Max(1, width - around);
 
-        Row number = RowKit.Of(_value, theme.TextStyle.Bold());
+        Row number = _value.Row(theme, theme.TextStyle.Bold());
         if (_change is { } change)
         {
             string arrow = change == 0 ? "" : change > 0 ? "▲ " : "▼ ";
@@ -79,8 +79,8 @@ public sealed partial class StatCard : UiBlock<StatCard>
             number.Put("  ", default).Put(text, ChangeTone(change).Style(theme));
         }
 
-        List<Row> note = _note.Length == 0 ? [] : RowKit.Wrap(_note, theme.MutedStyle, room);
-        Row name = RowKit.Of(TitleText, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
+        List<Row> note = _note is null || _note.IsEmpty ? [] : _note.Layout(room, theme.MutedStyle);
+        Row name = TitleRow(theme, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
         // As wide as its content, but wide enough that a row of cards looks calm.
         int inner = _expand ? room : Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
 

@@ -10,15 +10,15 @@ public abstract partial class ValueChart<TSelf>
 {
     /// <summary>Adds an exact value, such as an amount of money.</summary>
     [OverloadResolutionPriority(-1)]
-    public TSelf Add(string label, decimal value, UiColor? color = null) => Add(label, (double)value, color);
+    public TSelf Add(StyledLine label, decimal value, UiColor? color = null) => Add(label, (double)value, color);
 
     /// <summary>Adds an exact value that is colored by its meaning.</summary>
     [OverloadResolutionPriority(-1)]
-    public TSelf Add(string label, decimal value, Tone tone) => Add(label, (double)value, tone);
+    public TSelf Add(StyledLine label, decimal value, Tone tone) => Add(label, (double)value, tone);
 
     /// <summary>Replaces the value of a label, or adds it.</summary>
     [OverloadResolutionPriority(-1)]
-    public TSelf Set(string label, decimal value) => Set(label, (double)value);
+    public TSelf Set(StyledLine label, decimal value) => Set(label, (double)value);
 
     /// <summary>The value of a full bar, for example a budget.</summary>
     [OverloadResolutionPriority(-1)]
@@ -29,7 +29,7 @@ public sealed partial class BarChart
 {
     /// <summary>One bar for every item of a list, with exact values: <c>BarChart.From(orders, o => o.City, o => o.Total)</c>.</summary>
     [OverloadResolutionPriority(-1)]
-    public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, decimal> value)
+    public static BarChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, decimal> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return From(items, label, item => (double)value(item));
@@ -37,7 +37,7 @@ public sealed partial class BarChart
 
     /// <summary>Several exact values for every item, below each other or, with <see cref="Stacked"/>, in one bar.</summary>
     [OverloadResolutionPriority(-1)]
-    public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, params (string Name, Func<T, decimal> Value)[] series)
+    public static BarChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, params (string Name, Func<T, decimal> Value)[] series)
     {
         ArgumentNullException.ThrowIfNull(series);
         return From(items, label, Array.ConvertAll<(string Name, Func<T, decimal> Value), (string, Func<T, double>)>(series, one => (one.Name, item => (double)one.Value(item))));
@@ -45,18 +45,18 @@ public sealed partial class BarChart
 
     /// <summary>Adds a label with one exact value for every series.</summary>
     [OverloadResolutionPriority(-1)]
-    public BarChart Add(string label, params decimal[] values) => Add(label, ChartNumbers.Doubles(values));
+    public BarChart Add(StyledLine label, params decimal[] values) => Add(label, ChartNumbers.Doubles(values));
 
     /// <summary>Replaces the values of a label, or adds them.</summary>
     [OverloadResolutionPriority(-1)]
-    public BarChart Set(string label, params decimal[] values) => Set(label, ChartNumbers.Doubles(values));
+    public BarChart Set(StyledLine label, params decimal[] values) => Set(label, ChartNumbers.Doubles(values));
 }
 
 public sealed partial class ColumnChart
 {
     /// <summary>One column for every item of a list, with exact values such as amounts of money.</summary>
     [OverloadResolutionPriority(-1)]
-    public static ColumnChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, decimal> value)
+    public static ColumnChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, decimal> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return From(items, label, item => (double)value(item));
@@ -67,7 +67,7 @@ public sealed partial class ShareChart
 {
     /// <summary>One part for every item of a list, with exact values such as amounts of money.</summary>
     [OverloadResolutionPriority(-1)]
-    public static ShareChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, decimal> value)
+    public static ShareChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, decimal> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return From(items, label, item => (double)value(item));
@@ -75,11 +75,11 @@ public sealed partial class ShareChart
 
     /// <summary>Adds an exact value.</summary>
     [OverloadResolutionPriority(-1)]
-    public ShareChart Add(string label, decimal value, UiColor? color = null) => Add(label, (double)value, color);
+    public ShareChart Add(StyledLine label, decimal value, UiColor? color = null) => Add(label, (double)value, color);
 
     /// <summary>Changes the value of a part, or adds it.</summary>
     [OverloadResolutionPriority(-1)]
-    public ShareChart Set(string label, decimal value) => Set(label, (double)value);
+    public ShareChart Set(StyledLine label, decimal value) => Set(label, (double)value);
 }
 
 public sealed partial class Gauge
@@ -92,13 +92,13 @@ public sealed partial class Gauge
 
     /// <summary>One exact value with a name.</summary>
     [OverloadResolutionPriority(-1)]
-    public Gauge(string label, decimal value) : this(label, (double)value)
+    public Gauge(StyledLine label, decimal value) : this(label, (double)value)
     {
     }
 
     /// <summary>One gauge for every item of a list, with exact values.</summary>
     [OverloadResolutionPriority(-1)]
-    public static Gauge From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, decimal> value)
+    public static Gauge From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, decimal> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return From(items, label, item => (double)value(item));
@@ -121,7 +121,7 @@ public abstract partial class PlotChart<TSelf>
 
     /// <summary>Marks an exact value with a line across the chart, for example a budget.</summary>
     [OverloadResolutionPriority(-1)]
-    public TSelf Limit(decimal value, string label = "", Tone tone = Tone.Error) => Limit((double)value, label, tone);
+    public TSelf Limit(decimal value, StyledLine? label = null, Tone tone = Tone.Error) => Limit((double)value, label, tone);
 }
 
 public sealed partial class LineChart
@@ -140,7 +140,7 @@ public sealed partial class LineChart
 
     /// <summary>Adds a line of exact values.</summary>
     [OverloadResolutionPriority(-1)]
-    public LineChart Add(string name, params IEnumerable<decimal> values)
+    public LineChart Add(StyledLine name, params IEnumerable<decimal> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         return Add(name, values.Select(value => (double)value));
@@ -148,7 +148,7 @@ public sealed partial class LineChart
 
     /// <summary>Adds a line of exact values in which some are missing. A <c>null</c> leaves a gap.</summary>
     [OverloadResolutionPriority(-1)]
-    public LineChart Add(string name, params IEnumerable<decimal?> values)
+    public LineChart Add(StyledLine name, params IEnumerable<decimal?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         return Add(name, values.Select(value => (double?)value));
@@ -156,7 +156,7 @@ public sealed partial class LineChart
 
     /// <summary>Adds one exact value at a time.</summary>
     [OverloadResolutionPriority(-1)]
-    public LineChart Add(string name, DateTime time, decimal value) => Add(name, time, (double)value);
+    public LineChart Add(StyledLine name, DateTime time, decimal value) => Add(name, time, (double)value);
 }
 
 public sealed partial class ScatterChart
@@ -168,7 +168,7 @@ public sealed partial class ScatterChart
 
     /// <summary>One point for every item, with a color for every group. Every kind of number works, for example a decimal for a price.</summary>
     [OverloadResolutionPriority(-1)]
-    public static ScatterChart From<T, TX, TY>(IEnumerable<T> items, Func<T, TX> x, Func<T, TY> y, Func<T, string> group) where TX : INumber<TX> where TY : INumber<TY>
+    public static ScatterChart From<T, TX, TY>(IEnumerable<T> items, Func<T, TX> x, Func<T, TY> y, Func<T, StyledLine> group) where TX : INumber<TX> where TY : INumber<TY>
     {
         ArgumentNullException.ThrowIfNull(x);
         ArgumentNullException.ThrowIfNull(y);
@@ -229,7 +229,7 @@ public sealed partial class Histogram
 
     /// <summary>Marks an exact value with an upright line.</summary>
     [OverloadResolutionPriority(-1)]
-    public Histogram Mark(decimal value, string label = "", Tone tone = Tone.Warning) => Mark((double)value, label, tone);
+    public Histogram Mark(decimal value, StyledLine? label = null, Tone tone = Tone.Warning) => Mark((double)value, label, tone);
 }
 
 public sealed partial class Sparkline
@@ -259,7 +259,7 @@ public sealed partial class StatCard
 {
     /// <summary>A card with a name and an exact number. 12.50 keeps its decimals.</summary>
     [OverloadResolutionPriority(-1)]
-    public StatCard(string name, decimal value) : this(name, ValueFormat.Number(value))
+    public StatCard(StyledLine name, decimal value) : this(name, ValueFormat.Number(value))
     {
     }
 

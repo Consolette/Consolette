@@ -35,7 +35,7 @@ public static class TextExamples
             },
             code: """
                 UI.Tags.Add("price", Tone.Success).Add("brand", "b #e879f9");
-                UI.Say("<brand>Harbor</> costs <price>9.50 €</> a month");
+                UI.Say($"<brand>Harbor</> costs <price>9.50 €</> a month");
                 """),
         Example.Of("Text", "Heading", "A heading and a quiet line below it.",
             () => new Stack(Lines.Heading("Release notes"), Lines.Muted("Version 2.0 is out.")),

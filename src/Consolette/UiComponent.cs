@@ -7,25 +7,25 @@ namespace Consolette;
 /// can stand wherever a component is expected: <c>new Stack("Servers", table, chart)</c>.
 /// For a component of your own take <see cref="UiPart"/> (made of other components) or <see cref="UiDrawing"/> (drawn with a pen).
 /// </summary>
-public abstract partial class UiComponent
+public partial class UiComponent
 {
-    /// <summary>A text is a component too. It is shown exactly as it is written, never as markup.</summary>
+    /// <summary>A text is a component too. It is shown exactly as it is written; in <c>$"…"</c> tags and formats work.</summary>
     public static implicit operator UiComponent(string text) => new StyledLine(text);
 
     /// <summary>
     /// Measures the size the component wants at the given maximum width.
     /// Returns (width, height) in characters.
     /// </summary>
-    public abstract (int Width, int Height) Measure(int availableWidth);
+    public virtual (int Width, int Height) Measure(int availableWidth) => AsText?.Measure(availableWidth) ?? (0, 0);
 
     /// <summary>
     /// Renders the component into the buffer at (x, y), using at most (width, height).
     /// Returns the number of rows actually used.
     /// </summary>
-    public abstract int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height);
+    public virtual int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) => AsText?.RenderComponent(buffer, x, y, width, height) ?? 0;
 
     /// <summary>The component as rows of styled text, for components that hold others.</summary>
-    internal virtual List<Row> RowsFor(int width) => RowKit.FromBuffer(Draw(width));
+    internal virtual List<Row> RowsFor(int width) => AsText?.RowsFor(width) ?? RowKit.FromBuffer(Draw(width));
 
     /// <summary>The component in a buffer of its own that is exactly as big as it needs.</summary>
     internal virtual ScreenBuffer Draw(int width)
@@ -55,17 +55,17 @@ public abstract partial class UiComponent
     public string ToHtml(int width = 80) => ScreenText.Html(PictureSheet.Without(() => Draw(width)), ThemeManager.Current);
 
     /// <summary>Puts a frame around the component.</summary>
-    public Pane InPane(string title = "", PaneStyle? style = null)
+    public Pane InPane(StyledLine? title = null, PaneStyle? style = null)
     {
         Pane pane = new Pane(this).Title(title);
         return style is null ? pane : pane.Style(style);
     }
 
     /// <summary>Puts other components to the right of this one. They move below it in a narrow window.</summary>
-    public Columns Beside(params UiComponent[] others) => new([this, .. others]);
+    public Columns Beside(params IEnumerable<UiComponent> others) => new([this, .. others]);
 
     /// <summary>Puts other components below this one.</summary>
-    public Stack Above(params UiComponent[] others) => new([this, .. others]);
+    public Stack Above(params IEnumerable<UiComponent> others) => new([this, .. others]);
 
     /// <summary>Leaves empty space around the component.</summary>
     public Place Pad(int sides, int rows = 0) => new Place(this).Pad(sides, rows);

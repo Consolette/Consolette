@@ -30,14 +30,14 @@ public sealed partial class HexView : UiBlock<HexView>
     }
 
     /// <summary>Colors some bytes and writes their name below.</summary>
-    public HexView Mark(long from, int count, string name = "", Tone tone = Tone.Default)
+    public HexView Mark(long from, int count, StyledLine? name = null, Tone tone = Tone.Default)
     {
-        if (count > 0) _marks.Add((from, from + count, CodeText.Clean(name).Trim(), tone));
+        if (count > 0) _marks.Add((from, from + count, CodeText.Clean(name.Plain()).Trim(), tone));
         return this;
     }
 
     /// <summary>Marks every place where these bytes stand.</summary>
-    public HexView Find(ReadOnlySpan<byte> bytes, string name = "", Tone tone = Tone.Default)
+    public HexView Find(ReadOnlySpan<byte> bytes, StyledLine? name = null, Tone tone = Tone.Default)
     {
         if (bytes.IsEmpty) return this;
         ReadOnlySpan<byte> all = _bytes.Span;

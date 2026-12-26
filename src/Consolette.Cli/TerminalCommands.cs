@@ -56,7 +56,7 @@ internal static class TerminalCommands
 
     private static int Notify(string[] words, string? title)
     {
-        if (UI.Notify(string.Join(' ', words), title ?? "")) return 0;
+        if ((title is null ? UI.Notify(string.Join(' ', words)) : UI.Notify(title, string.Join(' ', words)))) return 0;
         if (!LiveCommands.Screen.IsInteractive) return 1;
         (UI.Output.IsInteractive ? Console.Out : Console.Error).Write('\a');
         return 0;
@@ -68,6 +68,6 @@ internal static class TerminalCommands
         TerminalInfo? terminal = null;
         UI.WriteTo(fact is null ? UI.Output : LiveCommands.Screen, () => terminal = UI.Terminal);
         if (fact is null) Program.Print(terminal!);
-        else UI.Write(Facts[fact](terminal!));
+        else Program.Raw(Facts[fact](terminal!));
     }
 }

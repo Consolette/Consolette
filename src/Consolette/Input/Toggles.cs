@@ -23,11 +23,11 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
     }
 
     /// <summary>Adds a switch. The quiet text behind it is optional.</summary>
-    public Toggles Add(string name, bool on = false, string about = "")
+    public Toggles Add(string name, bool on = false, StyledLine? about = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (!_start.TryAdd(name, on)) throw new ArgumentException($"There is already a switch \"{name}\".", nameof(name));
-        _about[name] = about ?? string.Empty;
+        _about[name] = about.Plain();
         Items(name);
         // What the program sets is the answer of a user who changes nothing.
         return Default(new OrderedDictionary<string, bool>(_start, StringComparer.OrdinalIgnoreCase));

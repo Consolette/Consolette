@@ -29,9 +29,9 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     }
 
     /// <summary>The user has to type something.</summary>
-    public TextArea Required(string message = "Please type something")
+    public TextArea Required(StyledLine? message = null)
     {
-        _required = message;
+        _required = message.Or("Please type something");
         return this;
     }
 

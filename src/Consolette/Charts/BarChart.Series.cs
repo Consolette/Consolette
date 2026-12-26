@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -13,18 +14,26 @@ public sealed partial class BarChart
 
     /// <summary>Several values for every item, below each other or, with <see cref="Stacked"/>, in one bar:
     /// <c>BarChart.From(tests, t => t.Name, ("Passed", t => t.Passed), ("Failed", t => t.Failed)).Stacked()</c>.</summary>
-    public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, params (string Name, Func<T, double> Value)[] series)
+    public static BarChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, params (string Name, Func<T, double> Value)[] series)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(series);
-        var chart = new BarChart().Series([.. series.Select(s => s.Name)]);
+        var chart = new BarChart().Series(series.Select(s => s.Name));
         foreach (T item in items) chart.Add(label(item), [.. series.Select(s => s.Value(item))]);
         return chart;
     }
 
     /// <summary>The names of the values that every label has: <c>.Series("2025", "2026").Add("Shop", 40, 52)</c>.</summary>
-    public BarChart Series(params string[] names)
+    [OverloadResolutionPriority(1)]
+    public BarChart Series(params StyledLine[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return Series(names.Select(StyledLines.Plain));
+    }
+
+    /// <summary>The names of the values that every label has, from a list.</summary>
+    public BarChart Series(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         _series = [.. names.Select(RowKit.OneRow)];
@@ -40,15 +49,15 @@ public sealed partial class BarChart
     }
 
     /// <summary>Adds a label with one value for every series.</summary>
-    public BarChart Add(string label, params double[] values)
+    public BarChart Add(StyledLine label, params double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
         return values.Length == 1 ? Add(label, values[0], (UiColor?)null)
-            : Add(new ChartItem(label ?? string.Empty, values.Where(double.IsFinite).Sum(), null, Tone.Default, [.. values]));
+            : Add(new ChartItem(label.Plain(), values.Where(double.IsFinite).Sum(), null, Tone.Default, [.. values]));
     }
 
     /// <summary>Replaces the values of a label, or adds them: for charts that change while they are shown.</summary>
-    public BarChart Set(string label, params double[] values)
+    public BarChart Set(StyledLine label, params double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
         if (values.Length == 1) return base.Set(label, values[0]);

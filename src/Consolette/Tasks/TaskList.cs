@@ -57,7 +57,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     }
 
     /// <summary>Adds a step that does not run here, for a list that only shows how something went.</summary>
-    public TaskList Add(StyledLine title, WorkState state, double seconds = 0, string text = "") =>
+    public TaskList Add(StyledLine title, WorkState state, double seconds = 0, StyledLine? text = null) =>
         Add(new TaskStep(this, title, state, seconds, text));
 
     /// <summary>
@@ -133,9 +133,9 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     }
 
     /// <summary>Leaves out the step that was added last when it is not necessary.</summary>
-    public TaskList SkipIf(bool notNeeded, string reason = "")
+    public TaskList SkipIf(bool notNeeded, StyledLine? reason = null)
     {
-        if (_steps.Count > 0 && notNeeded) _steps[^1].NotNeeded = reason ?? string.Empty;
+        if (_steps.Count > 0 && notNeeded) _steps[^1].NotNeeded = reason.Plain();
         return this;
     }
 

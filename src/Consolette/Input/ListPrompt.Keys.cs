@@ -12,28 +12,28 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// so it can print and ask, for example <c>UI.Confirm</c>. Esc in such a question ends your code and goes back to the list. A single letter
     /// needs <c>.Filter(false)</c>.
     /// </summary>
-    public TSelf On(string key, string what, Action<TSelf, T> run)
+    public TSelf On(string key, StyledLine what, Action<TSelf, T> run)
     {
-        _own.Add(key, what, null, run ?? throw new ArgumentNullException(nameof(run)));
+        _own.Add(key, what.Plain(), null, run ?? throw new ArgumentNullException(nameof(run)));
         return (TSelf)this;
     }
 
     /// <summary>Your own key for the whole list, also when it has no items: <c>.On("F5", "reload", list => list.Replace(Load()))</c>.</summary>
-    public TSelf On(string key, string what, Action<TSelf> run)
+    public TSelf On(string key, StyledLine what, Action<TSelf> run)
     {
-        _own.Add(key, what, run ?? throw new ArgumentNullException(nameof(run)), null);
+        _own.Add(key, what.Plain(), run ?? throw new ArgumentNullException(nameof(run)), null);
         return (TSelf)this;
     }
 
     /// <summary>Your own key for the current item with work that is waited for: <c>.On("Ctrl+R", "restart", async (list, server) => await server.Restart())</c>.</summary>
-    public TSelf On(string key, string what, Func<TSelf, T, Task> run)
+    public TSelf On(string key, StyledLine what, Func<TSelf, T, Task> run)
     {
         ArgumentNullException.ThrowIfNull(run);
         return On(key, what, (list, item) => run(list, item).GetAwaiter().GetResult());
     }
 
     /// <summary>Your own key for the whole list with work that is waited for.</summary>
-    public TSelf On(string key, string what, Func<TSelf, Task> run)
+    public TSelf On(string key, StyledLine what, Func<TSelf, Task> run)
     {
         ArgumentNullException.ThrowIfNull(run);
         return On(key, what, list => run(list).GetAwaiter().GetResult());

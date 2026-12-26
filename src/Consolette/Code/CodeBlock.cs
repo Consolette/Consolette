@@ -10,7 +10,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     private readonly CodeLanguage.Kind _language;
     private readonly string _languageName;
     private readonly HashSet<int> _marked = [];
-    private readonly List<(int Line, int Column, string Text, Tone Tone)> _notes = [];
+    private readonly List<(int Line, int Column, StyledLine Text, Tone Tone)> _notes = [];
     private CodeStyle _style { get => UI.Plain ? CodeStyles.Plain : field; set; } = CodeStyles.Pane;
     private (CodePaint Paint, List<Row> Rows)? _drawn;
     private int _first = 1, _skip, _take = int.MaxValue;
@@ -66,7 +66,7 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     }
 
     /// <summary>Writes a message below a line and points to a column, like a compiler. Both numbers start at 1.</summary>
-    public CodeBlock Note(int line, int column, string text, Tone tone = Tone.Error)
+    public CodeBlock Note(int line, int column, StyledLine text, Tone tone = Tone.Error)
     {
         _notes.Add((line, Math.Max(1, column), text ?? string.Empty, tone));
         return this;
@@ -228,14 +228,14 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
             return row.Put(after, theme.BorderStyle);
         }
 
-        IEnumerable<Row> NoteRows(string text, UiStyle style, int column)
+        IEnumerable<Row> NoteRows(StyledLine text, UiStyle style, int column)
         {
-            if (UI.Plain) (text, column) = ("note: " + text, 0);
+            if (UI.Plain) (text, column) = (UI.Line("note: ").Append(text), 0);
             int beside = room - column - 2;
-            int needed = CharacterWidth.Width(text);
+            int needed = CharacterWidth.Width(text.PlainText);
             if (needed <= beside || beside >= 24)
             {
-                List<Row> lines = RowKit.Wrap(text, style, Math.Max(1, beside));
+                List<Row> lines = text.Layout(Math.Max(1, beside), style);
                 for (int i = 0; i < lines.Count; i++)
                     yield return Gutter(string.Empty, false).Put(RowKit.Space(column) + (i == 0 && !UI.Plain ? "▲ " : "  "), style.Bold()).Put(lines[i]);
                 yield break;
@@ -243,12 +243,12 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
 
             if (needed + 1 <= column)
             {
-                yield return Gutter(string.Empty, false).Put(RowKit.Space(column - needed - 1) + text + " ", style).Put("▲", style.Bold());
+                yield return Gutter(string.Empty, false).Put(RowKit.Space(column - needed - 1), style).Put(text.Row(theme, style)).Put(" ", style).Put("▲", style.Bold());
                 yield break;
             }
 
             yield return Gutter(string.Empty, false).Put(RowKit.Space(column) + "▲", style.Bold());
-            foreach (Row row in RowKit.Wrap(text, style, room)) yield return Gutter(string.Empty, false).Put(row);
+            foreach (Row row in text.Layout(room, style)) yield return Gutter(string.Empty, false).Put(row);
         }
     }
 

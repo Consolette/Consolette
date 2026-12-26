@@ -89,7 +89,7 @@ public sealed class FillCheckTests
     [Fact]
     public void Several_flags_stay_when_nobody_changes_them()
     {
-        Person person = Filled(() => UI.Fill(new Person(), "User"), keys => keys.Tab(3).See("Read, Write").Enter());
+        Person person = Filled(() => UI.Fill("User", new Person()), keys => keys.Tab(3).See("Read, Write").Enter());
         Assert.Equal(Rights.Read | Rights.Write, person.Rights);
         Assert.Null(person.Later);
     }
@@ -97,7 +97,7 @@ public sealed class FillCheckTests
     [Fact]
     public void Flags_are_chosen_one_by_one()
     {
-        Person person = Filled(() => UI.Fill(new Person(), "User"), keys => keys.Tab().Space().Down(2).Space().Tab().Space().Tab().Enter());
+        Person person = Filled(() => UI.Fill("User", new Person()), keys => keys.Tab().Space().Down(2).Space().Tab().Space().Tab().Enter());
         Assert.Equal(Rights.Write | Rights.Delete, person.Rights);
         Assert.Equal(Rights.Read, person.Later);
         PipeTests.With("Ann\nDelete, Read\n\n", () => Assert.Equal(Rights.Read | Rights.Delete, UI.Fill<Person>("User").Rights));
@@ -106,18 +106,18 @@ public sealed class FillCheckTests
     [Fact]
     public void A_flag_without_a_name_stays()
     {
-        Person person = Filled(() => UI.Fill(new Person { Rights = Rights.Read | (Rights)64 }, "User"), keys => keys.Tab(3).Enter());
+        Person person = Filled(() => UI.Fill("User", new Person { Rights = Rights.Read | (Rights)64 }), keys => keys.Tab(3).Enter());
         Assert.Equal(Rights.Read | (Rights)64, person.Rights);
     }
 
     [Fact]
     public void A_value_without_a_name_is_an_item_of_its_own()
     {
-        Assert.Equal(0, (int)Filled(() => UI.Fill(new Leveled(), "Item"), keys => keys.Enter().Enter()).Level);
+        Assert.Equal(0, (int)Filled(() => UI.Fill("Item", new Leveled()), keys => keys.Enter().Enter()).Level);
         Assert.Equal(Level.Low, Filled(() => UI.Fill<Leveled>("Item"), keys => keys.Enter().Enter()).Level); // here nobody has chosen the 0
         Assert.Equal(Rights.Read | Rights.Write, Filled(() => UI.Ask("Rights", Rights.Read | Rights.Write), keys => keys.See("❯ Read, Write").Enter()));
         Assert.Equal(Rights.Read | Rights.Write, Filled(() => new Select<Rights>("Rights").Default(Rights.Read | Rights.Write).Ask(), keys => keys.Enter()));
-        Assert.Equal(Rights.Read | Rights.Write, Filled(() => new Form<Person>(new Person(), "User").Select(p => p.Rights).Ask(), keys => keys.Tab().Enter()).Rights);
+        Assert.Equal(Rights.Read | Rights.Write, Filled(() => new Form<Person>("User", new Person()).Select(p => p.Rights).Ask(), keys => keys.Tab().Enter()).Rights);
     }
 
     [Fact]

@@ -80,7 +80,7 @@ internal static class GridOrder
     {
         string text => text,
         TableCell { Block: null } cell => cell.Text,
-        TableCell { Block: StyledLine line } => line.PlainText,
+        TableCell { Block.AsText: { } line } => line.PlainText,
         StyledLine line => line.PlainText,
         UiComponent component => component.ToText(),
         _ => RowKit.CellText(value),

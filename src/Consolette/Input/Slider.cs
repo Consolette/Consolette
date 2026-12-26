@@ -140,9 +140,9 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     }
 
     /// <summary>Shows a unit behind the value, for example "%" or "GB".</summary>
-    public TSelf Unit(string unit)
+    public TSelf Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return (TSelf)this;
     }
 
@@ -158,16 +158,17 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     }
 
     /// <summary>Writes a word at each end of the line: <c>.Ends("quiet", "loud")</c>.</summary>
-    public TSelf Ends(string low, string high)
+    public TSelf Ends(StyledLine low, StyledLine high)
     {
-        _ends = (RowKit.Clean(low ?? string.Empty), RowKit.Clean(high ?? string.Empty));
+        _ends = (low.Plain(), high.Plain());
         return (TSelf)this;
     }
 
     /// <summary>Says which text to show for a value: <c>.Show(x => x == 0 ? "off" : $"{x} min")</c>.</summary>
-    public TSelf Show(Func<T, string> text)
+    public TSelf Show(Func<T, StyledLine> text)
     {
-        _show = text ?? throw new ArgumentNullException(nameof(text));
+        ArgumentNullException.ThrowIfNull(text);
+        _show = value => text(value).Plain();
         return (TSelf)this;
     }
 

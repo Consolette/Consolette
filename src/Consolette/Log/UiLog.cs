@@ -144,40 +144,25 @@ public sealed class UiLog
     // ------------------------------------------------------------------ lines
 
     /// <summary>Writes something for the people who write the program.</summary>
-    public void Debug(string text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Debug, text, null, values);
-
-    /// <summary>Writes something for the people who write the program, with tags.</summary>
-    public void Debug(MarkupText text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Debug, UI.Markup(text), null, values);
+    public void Debug(StyledLine text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Debug, text, null, values);
 
     /// <summary>Writes that something normal happened.</summary>
-    public void Info(string text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Info, text, null, values);
-
-    /// <summary>Writes that something normal happened, with tags.</summary>
-    public void Info(MarkupText text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Info, UI.Markup(text), null, values);
+    public void Info(StyledLine text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Info, text, null, values);
 
     /// <summary>Writes that something went well.</summary>
-    public void Ok(string text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Success, text, null, values);
-
-    /// <summary>Writes that something went well, with tags.</summary>
-    public void Ok(MarkupText text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Success, UI.Markup(text), null, values);
+    public void Ok(StyledLine text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Success, text, null, values);
 
     /// <summary>Writes that something needs attention.</summary>
-    public void Warn(string text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Warning, text, null, values);
-
-    /// <summary>Writes that something needs attention, with tags.</summary>
-    public void Warn(MarkupText text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Warning, UI.Markup(text), null, values);
+    public void Warn(StyledLine text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Warning, text, null, values);
 
     /// <summary>Writes that something needs attention, with the error below it.</summary>
-    public void Warn(string text, Exception error, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Warning, text, error, values);
+    public void Warn(StyledLine text, Exception error, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Warning, text, error, values);
 
     /// <summary>Writes that something went wrong.</summary>
-    public void Error(string text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Error, text, null, values);
-
-    /// <summary>Writes that something went wrong, with tags.</summary>
-    public void Error(MarkupText text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Error, UI.Markup(text), null, values);
+    public void Error(StyledLine text, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Error, text, null, values);
 
     /// <summary>Writes that something went wrong, with the error below it.</summary>
-    public void Error(string text, Exception error, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Error, text, error, values);
+    public void Error(StyledLine text, Exception error, params ReadOnlySpan<(string Name, object? Value)> values) => Write(LogKind.Error, text, error, values);
 
     /// <summary>Writes a line of any kind. Use it to connect another log with this one.</summary>
     public void Write(LogKind kind, StyledLine text, Exception? error = null, params ReadOnlySpan<(string Name, object? Value)> values)

@@ -32,12 +32,12 @@ internal static class TogetherCommand
         UiOutput screen = LiveCommands.Screen;
         try
         {
-            await In(screen, () => UI.Together(items.Index(), text, async (item, token) =>
+            await In(screen, () => UI.Together(text, items.Index(), async (item, token) =>
             {
                 Ran one = await Start(command, item.Item, token).ConfigureAwait(false);
                 ran[item.Index] = one;
                 if (one.Code != 0) throw new UiAppException(Reason(one), one.Code); // the line below the bar becomes red
-            }, most ?? 0, item => item.Item, stop)).ConfigureAwait(false);
+            }, name: item => item.Item, most: most ?? 0, stop)).ConfigureAwait(false);
         }
         catch (AggregateException)
         {

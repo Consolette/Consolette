@@ -107,7 +107,7 @@ public sealed class Toast : UiBlock<Toast>
         var line = new StyledLine(string.Empty);
         if (SignText.Length > 0) line.Styled(SignText + " ", _tone);
         string title = TitleText;
-        if (_content is StyledLine text) return line.Append(title.Length > 0 ? new StyledLine(title + ": ") : null).Append(text);
+        if (_content.AsText is { } text) return line.Append(title.Length > 0 ? new StyledLine(title + ": ") : null).Append(text);
         return title.Length > 0 || SignText.Length > 0 ? new Stack(line.Text(title), _content) : _content;
     }
 

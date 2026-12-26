@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>
@@ -8,20 +10,26 @@ namespace Consolette;
 /// </summary>
 public sealed partial class Chips : UiBlock<Chips>
 {
-    private readonly List<(string Text, Tone Tone)> _items = [];
+    private readonly List<(StyledLine Text, Tone Tone)> _items = [];
     private readonly HashSet<string> _selected = [];
     private ChipsStyle _style = ChipsStyles.Soft;
     private int _maxRows;
 
     /// <summary>One chip for every text.</summary>
-    public Chips(params string[] texts)
+    [OverloadResolutionPriority(1)]
+    public Chips(params StyledLine[] texts)
     {
         ArgumentNullException.ThrowIfNull(texts);
-        foreach (string text in texts) Add(text);
+        foreach (StyledLine text in texts) Add(text);
+    }
+
+    /// <summary>One chip for every text of a list.</summary>
+    public Chips(IEnumerable<string> texts) : this([.. texts])
+    {
     }
 
     /// <summary>One chip for every item of a list. Without a tone every chip has a color of its own.</summary>
-    public static Chips From<T>(IEnumerable<T> items, Func<T, string> text, Func<T, Tone>? tone = null)
+    public static Chips From<T>(IEnumerable<T> items, Func<T, StyledLine> text, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(text);
@@ -31,9 +39,9 @@ public sealed partial class Chips : UiBlock<Chips>
     }
 
     /// <summary>Adds a chip. Without a tone it gets the next color of the theme.</summary>
-    public Chips Add(string text, Tone tone = Tone.Default)
+    public Chips Add(StyledLine text, Tone tone = Tone.Default)
     {
-        _items.Add((CodeText.Clean(text).Replace('\n', ' ').Trim(), tone));
+        _items.Add((text.IsPlain ? CodeText.Clean(text.PlainText).Replace('\n', ' ').Trim() : text.InOneRow(), tone));
         return this;
     }
 
@@ -69,7 +77,7 @@ public sealed partial class Chips : UiBlock<Chips>
         int used = 0, between = CharacterWidth.Width(_style.Between);
         for (int i = 0; i < _items.Count; i++)
         {
-            Row[] chip = Chip(_items[i].Text, ColorOf(i, theme), _selected.Contains(_items[i].Text), width, theme, ascii);
+            Row[] chip = Chip(_items[i].Text, ColorOf(i, theme), _selected.Contains(_items[i].Text.PlainText), width, theme, ascii);
             int size = chip[0].Columns();
             if (lines[^1].Count > 0 && used + between + size > width)
             {
@@ -137,16 +145,17 @@ public sealed partial class Chips : UiBlock<Chips>
 
     // ------------------------------------------------------------------ one chip
 
-    private Row[] Chip(string text, UiStyle color, bool on, int width, UiTheme theme, bool ascii)
+    private Row[] Chip(StyledLine text, UiStyle color, bool on, int width, UiTheme theme, bool ascii)
     {
         bool quiet = _selected.Count > 0 && !on;
         if (quiet) color = theme.MutedStyle;
+        Row words = text.Row(theme, default);
         // The sign says it without colors too. "#" stays at its word.
         string sign = !on ? string.Empty : ascii ? "x " : "✓ ", open = _style.Open;
         if (_style.Frame is null && _style.Close.Length == 0) open = sign + open;
-        else text = sign + text;
+        else words.Insert(0, new TextSegment(sign, default));
         int around = CharacterWidth.Width(open) + CharacterWidth.Width(_style.Close) + (_style.Frame is null ? 0 : 4);
-        text = RowKit.Shorten(text, Math.Max(1, width - around));
+        words = words.Cut(Math.Max(1, width - around));
 
         UiColor page = Rendering.ScreenText.PageColor(theme);
         UiStyle inside = _style.Fill switch
@@ -156,13 +165,15 @@ public sealed partial class Chips : UiBlock<Chips>
             ChipFill.None => on ? color.Bold() : color,
             _ => on ? RowKit.Filled(color.Foreground).Bold() : color.On(page.Mix(color.Foreground, theme.IsLight ? 0.14 : 0.24)),
         };
-        if (_style.Frame is { } frame) return [.. RowKit.Frame([RowKit.Of(text, on ? color.Bold() : quiet ? color : theme.TextStyle)], CharacterWidth.Width(text) + 4, frame, color, theme)];
+        if (_style.Frame is { } frame) return [.. RowKit.Frame([In(on ? color.Bold() : quiet ? color : theme.TextStyle)], words.Columns() + 4, frame, color, theme)];
 
         // Half blocks at both ends have the color of the inside.
         UiStyle edge = _style.Fill == ChipFill.None ? color : UiStyle.Plain.Color(inside.Background);
-        Row row = RowKit.Of(open, edge).Put(text, inside).Put(_style.Close, edge);
-        if (width < around + 1) row = RowKit.Of(text, inside);
+        Row row = RowKit.Of(open, edge).Put(In(inside)).Put(_style.Close, edge);
+        if (width < around + 1) row = In(inside);
         return Below(row, _style.Fill == ChipFill.None ? color : UiStyle.Plain.Color(inside.Background.Mix(theme.IsLight ? theme.Text : page, 0.45)));
+
+        Row In(UiStyle under) => [.. words.Select(part => part with { Style = part.Style.Over(under) })];
     }
 
     private Row[] Below(Row row, UiStyle color) => _style.Under is { } line ? [row, RowKit.Of(RowKit.Repeat(line, row.Columns()), color)] : [row];

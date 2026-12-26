@@ -30,9 +30,9 @@ public sealed class StatusIndicator : UiBlock<StatusIndicator>
     private string? _symbol;
 
     /// <summary>A message with its level.</summary>
-    public StatusIndicator(string message = "", StatusLevel level = StatusLevel.Info)
+    public StatusIndicator(StyledLine? message = null, StatusLevel level = StatusLevel.Info)
     {
-        _message = message;
+        _message = message ?? string.Empty;
         Level = level;
     }
 

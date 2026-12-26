@@ -12,58 +12,60 @@ public static partial class UI
     /// the other checks of .NET are used, also <c>[Compare]</c> and <c>IValidatableObject</c>. The flags of an enum are chosen one by one.
     /// With <see cref="Form{T}"/> you choose the fields yourself.
     /// </summary>
-    public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(string title, CancellationToken cancellationToken = default)
+    public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, CancellationToken cancellationToken = default)
         where T : notnull => new Form<T>(title).Ask(cancellationToken);
 
     /// <summary>
-    /// Shows the values of an object in a form, so that they can be changed: <c>UI.Fill(settings, "Settings")</c>. The same object is returned with
+    /// Shows the values of an object in a form, so that they can be changed: <c>UI.Fill("Settings", settings)</c>. The same object is returned with
     /// the new values; a record, which never changes, comes back as a new one. After Esc nothing has changed.
     /// </summary>
-    public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(T item, string title, CancellationToken cancellationToken = default)
-        where T : notnull => new Form<T>(item, title).Ask(cancellationToken);
+    public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, T item, CancellationToken cancellationToken = default)
+        where T : notnull => new Form<T>(title, item).Ask(cancellationToken);
 
     /// <summary>Asks for every property of a class or a record without blocking the thread.</summary>
-    public static Task<T> FillAsync<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(string title, CancellationToken cancellationToken = default)
+    public static Task<T> FillAsync<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, CancellationToken cancellationToken = default)
         where T : notnull => new Form<T>(title).AskAsync(cancellationToken);
 
     /// <summary>Shows the values of an object in a form without blocking the thread.</summary>
-    public static Task<T> FillAsync<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(T item, string title, CancellationToken cancellationToken = default)
-        where T : notnull => new Form<T>(item, title).AskAsync(cancellationToken);
+    public static Task<T> FillAsync<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, T item, CancellationToken cancellationToken = default)
+        where T : notnull => new Form<T>(title, item).AskAsync(cancellationToken);
 
     /// <summary>
     /// Asks before something that cannot be undone: <c>if (UI.Confirm("Delete the database?", mustType: "prod")) …</c>. Only the typed text
     /// says yes, Enter alone says no.
     /// </summary>
     [OverloadResolutionPriority(-1)] // null still means "no default"
-    public static bool Confirm(string question, string mustType, CancellationToken cancellationToken = default) =>
+    public static bool Confirm(StyledLine question, string mustType, CancellationToken cancellationToken = default) =>
         new Confirm(question).MustType(mustType).Ask(cancellationToken);
 
     /// <summary>Asks before something that cannot be undone, without blocking the thread. Only the typed text says yes.</summary>
     [OverloadResolutionPriority(-1)]
-    public static Task<bool> ConfirmAsync(string question, string mustType, CancellationToken cancellationToken = default) =>
+    public static Task<bool> ConfirmAsync(StyledLine question, string mustType, CancellationToken cancellationToken = default) =>
         new Confirm(question).MustType(mustType).AskAsync(cancellationToken);
 
     /// <summary>
     /// Waits for any key: <c>UI.WaitForKey();</c>. Returns true when one was pressed. In a pipe, in a scheduled job and on a build server nobody
     /// can press one, so the program goes on at once and the answer is false.
     /// </summary>
-    public static bool WaitForKey(string text = "Press any key to go on", CancellationToken cancellationToken = default) => WaitForKey(text, null, cancellationToken);
+    public static bool WaitForKey(StyledLine? text = null, CancellationToken cancellationToken = default) => WaitForKey(text ?? AnyKey, null, cancellationToken);
 
     /// <summary>
     /// Waits for any key, but not longer than this time: <c>if (UI.WaitForKey("Restarting, a key stops it", TimeSpan.FromSeconds(10))) return;</c>.
     /// A bar shows the time that is left. Returns true when a key was pressed, false when the time is over.
     /// </summary>
-    public static bool WaitForKey(string text, TimeSpan time, CancellationToken cancellationToken = default) => WaitForKey(text, (TimeSpan?)time, cancellationToken);
+    public static bool WaitForKey(StyledLine text, TimeSpan time, CancellationToken cancellationToken = default) => WaitForKey(text, (TimeSpan?)time, cancellationToken);
 
     /// <summary>Waits for any key without blocking the thread.</summary>
-    public static Task<bool> WaitForKeyAsync(string text = "Press any key to go on", CancellationToken cancellationToken = default) =>
-        Task.Run(() => WaitForKey(text, null, cancellationToken), cancellationToken);
+    public static Task<bool> WaitForKeyAsync(StyledLine? text = null, CancellationToken cancellationToken = default) =>
+        Task.Run(() => WaitForKey(text ?? AnyKey, null, cancellationToken), cancellationToken);
 
     /// <summary>Waits for any key, but not longer than this time, without blocking the thread.</summary>
-    public static Task<bool> WaitForKeyAsync(string text, TimeSpan time, CancellationToken cancellationToken = default) =>
+    public static Task<bool> WaitForKeyAsync(StyledLine text, TimeSpan time, CancellationToken cancellationToken = default) =>
         Task.Run(() => WaitForKey(text, (TimeSpan?)time, cancellationToken), cancellationToken);
 
-    private static bool WaitForKey(string text, TimeSpan? time, CancellationToken cancellationToken)
+    private const string AnyKey = "Press any key to go on";
+
+    private static bool WaitForKey(StyledLine text, TimeSpan? time, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
         cancellationToken.ThrowIfCancellationRequested();

@@ -52,18 +52,18 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     public ColorPicker Hues() => Add(new Page("Hues", _ => AllHues, IsSmooth: true));
 
     /// <summary>Adds a page with your own colors: <c>.Palette("Brand", "#0f766e", "#f59e0b")</c>.</summary>
-    public ColorPicker Palette(string name, params UiColor[] colors)
+    public ColorPicker Palette(StyledLine name, params UiColor[] colors)
     {
         ArgumentNullException.ThrowIfNull(colors);
         return Palette(name, colors.Select(color => (NameOf(color) ?? Hex(color), color)));
     }
 
     /// <summary>Adds a page with your own colors and their names.</summary>
-    public ColorPicker Palette(string name, IEnumerable<(string Name, UiColor Color)> colors)
+    public ColorPicker Palette(StyledLine name, IEnumerable<(string Name, UiColor Color)> colors)
     {
         ArgumentNullException.ThrowIfNull(colors);
         List<(string Name, UiColor Color)> all = [.. colors.Select(one => (RowKit.Clean(one.Name ?? string.Empty), one.Color))];
-        return all.Count == 0 ? this : Add(new Page(string.IsNullOrWhiteSpace(name) ? "Palette" : name, _ => all));
+        return all.Count == 0 ? this : Add(new Page(name.Or("Palette"), _ => all));
     }
 
     /// <summary>Applies a preset from <see cref="ColorPickerStyles"/>.</summary>

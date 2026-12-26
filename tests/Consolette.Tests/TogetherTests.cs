@@ -9,7 +9,7 @@ public sealed class TogetherTests
     {
         var screen = new MemoryScreen(60, 10);
         IReadOnlyList<int> squares = [];
-        await screen.Run(async () => squares = await UI.Together(Enumerable.Range(1, 20), "Counting", async (i, stop) =>
+        await screen.Run(async () => squares = await UI.Together("Counting", Enumerable.Range(1, 20), async (i, stop) =>
         {
             await Task.Delay(20 - i, stop);
             return i * i;
@@ -26,7 +26,7 @@ public sealed class TogetherTests
     {
         int now = 0, most = 0;
         Lock gate = new();
-        await new MemoryScreen().Run(() => UI.Together(Enumerable.Range(0, 30), "Working", async (_, stop) =>
+        await new MemoryScreen().Run(() => UI.Together("Working", Enumerable.Range(0, 30), async (_, stop) =>
         {
             lock (gate) most = Math.Max(most, ++now);
             await Task.Delay(2, stop);
@@ -41,7 +41,7 @@ public sealed class TogetherTests
         var screen = new MemoryScreen(70, 12);
         using var go = new SemaphoreSlim(0);
         using var ready = new CountdownEvent(3);
-        Task work = screen.Run(() => UI.Together(["a", "b", "c", "d"], "Uploading", async (file, task, stop) =>
+        Task work = screen.Run(() => UI.Together("Uploading", ["a", "b", "c", "d"], async (file, task, stop) =>
         {
             if (file == "b") throw new IOException("no connection\nsecond line");
             if (file == "c") task.Max(10).Advance(5);
@@ -69,7 +69,7 @@ public sealed class TogetherTests
     {
         using var stop = new CancellationTokenSource();
         var screen = new MemoryScreen(60, 10);
-        Task work = screen.Run(() => UI.Together([1, 2, 3], "Working", (_, token) => Task.Delay(Timeout.Infinite, token), cancellationToken: stop.Token));
+        Task work = screen.Run(() => UI.Together("Working", [1, 2, 3], (_, token) => Task.Delay(Timeout.Infinite, token), cancellationToken: stop.Token));
         stop.CancelAfter(50);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
         Assert.StartsWith("– Working", screen.Text);
@@ -80,7 +80,7 @@ public sealed class TogetherTests
     public async Task A_pipe_gets_the_errors_and_the_sum()
     {
         var pipe = MemoryScreen.Pipe();
-        await Assert.ThrowsAsync<AggregateException>(() => pipe.Run(() => UI.Together([1, 2, 3], "Working",
+        await Assert.ThrowsAsync<AggregateException>(() => pipe.Run(() => UI.Together("Working", [1, 2, 3],
             (i, _) => i == 2 ? throw new IOException("no") : Task.CompletedTask, most: 1)));
         Film.Shows("▸ Working\n✗ 2: no in 0 ms\n! Working: 3 of 3, 1 failed in 0 ms", pipe);
     }
@@ -89,7 +89,7 @@ public sealed class TogetherTests
     public async Task Nothing_to_do_is_done()
     {
         var pipe = MemoryScreen.Pipe();
-        await pipe.Run(() => UI.Together(Array.Empty<int>(), "Working", (_, _) => Task.CompletedTask));
+        await pipe.Run(() => UI.Together("Working", Array.Empty<int>(), (_, _) => Task.CompletedTask));
         Assert.StartsWith("✓ Working", pipe.Text.Split('\n')[^1]);
     }
 }

@@ -47,7 +47,7 @@ internal static class ToolCommands
         var themes = ThemeNames.All.Where(t => names.Length == 0 || names.Contains(t.Name)).ToList();
         if (UI.Output.Colors == ColorMode.None)
         {
-            foreach (var (name, _) in themes) UI.Write(name); // for scripts
+            foreach (var (name, _) in themes) Program.Raw(name); // for scripts
             return;
         }
 
@@ -70,7 +70,7 @@ internal static class ToolCommands
         {
             UI.Heading(name);
             sample.Print(name);
-            UI.Write("");
+            UI.Say();
         }
     }
 
@@ -82,10 +82,10 @@ internal static class ToolCommands
         {
             foreach (var (i, sample) in Samples.All.Where(s => command is null || s.Command == command).Index())
             {
-                if (i > 0) UI.Write("");
+                if (i > 0) UI.Say();
                 UI.Muted("# " + sample.What);
-                UI.Write(sample.Line);
-                UI.Write("");
+                Program.Raw(sample.Line);
+                UI.Say();
                 sample.Print(null);
             }
 
@@ -95,7 +95,7 @@ internal static class ToolCommands
         var pictures = new Dictionary<Sample, UiComponent>();
         Sample chosen = new SearchBox<Sample>("Examples").Items(Samples.All, s => s.Command).Groups(s => s.Section).Describe(s => s.What)
             .MaxRows(20).Placeholder("type to search, Enter copies the line").Preview(PictureOf).Answer();
-        UI.Write(chosen.Line);
+        Program.Raw(chosen.Line);
         if (UI.Output.IsInteractive && UI.Copy(chosen.Line)) UI.Muted("Copied. Paste it into your shell.");
 
         // The list draws the picture again with every key, and it is always the same one.
@@ -110,6 +110,6 @@ internal static class ToolCommands
             ?? throw new InvalidOperationException($"The functions for {name} are missing.");
         using var reader = new StreamReader(stream);
         string[] parts = reader.ReadToEnd().ReplaceLineEndings("\n").Split("# --keys\n", 2);
-        UI.Write(Program.App().CompletionScript(name) + "\n" + parts[0] + (keys ? "\n" + parts[1].TrimEnd('\n') : ""));
+        Program.Raw(Program.App().CompletionScript(name) + "\n" + parts[0] + (keys ? "\n" + parts[1].TrimEnd('\n') : ""));
     }
 }

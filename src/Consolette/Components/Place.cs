@@ -89,7 +89,7 @@ public sealed class Place : UiBlock<Place>
         bool wide = _across != TextAlignment.Left || _background.Kind != ColorKind.None;
         int inner = wide ? width - left - right : RowKit.Widest(rows);
         // Every row of a text stands in the middle; the rows of a table or a chart stay together.
-        bool alone = _content is StyledLine;
+        bool alone = _content.AsText is not null;
         int widest = RowKit.Widest(rows);
         int Before(Row row)
         {

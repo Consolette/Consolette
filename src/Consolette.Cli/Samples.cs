@@ -165,6 +165,6 @@ internal static class Samples
     private static DataGrid<string[]> Grid(string title)
     {
         string[][] rows = [["412", "12.5", "node"], ["98", "3.1", "postgres"], ["1207", "0.4", "sshd"]];
-        return new DataGrid<string[]>(rows, title).Column("PID", row => row[0], c => c.Right()).Column("CPU", row => row[1], c => c.Right()).Column("COMMAND", row => row[2]);
+        return new DataGrid<string[]>(title, rows).Column("PID", row => row[0], c => c.Right()).Column("CPU", row => row[1], c => c.Right()).Column("COMMAND", row => row[2]);
     }
 }

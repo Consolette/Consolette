@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Consolette.Rendering;
 
@@ -43,7 +44,11 @@ public sealed partial class Table : UiComponent
     private readonly Lock _gate = new(); // a table can be changed by several threads while it is shown; an entry itself never changes
 
     /// <summary>A table with these columns.</summary>
-    public Table(params string[] headers) => Columns(headers);
+    [OverloadResolutionPriority(1)]
+    public Table(params StyledLine[] headers) => Columns(headers);
+
+    /// <summary>A table with the columns of a list.</summary>
+    public Table(IEnumerable<string> headers) => Columns(headers);
 
     /// <summary>The number of rows.</summary>
     public int Count
@@ -82,24 +87,32 @@ public sealed partial class Table : UiComponent
     // ------------------------------------------------------------------ columns
 
     /// <summary>Adds columns.</summary>
-    public Table Columns(params string[] headers)
+    [OverloadResolutionPriority(1)]
+    public Table Columns(params StyledLine[] headers)
     {
         ArgumentNullException.ThrowIfNull(headers);
         return Change(() => _columns.AddRange(headers.Select(header => new ColumnSpec { Header = header })));
     }
 
+    /// <summary>Adds a column for every header of a list.</summary>
+    public Table Columns(IEnumerable<string> headers)
+    {
+        ArgumentNullException.ThrowIfNull(headers);
+        return Columns([.. headers]);
+    }
+
     /// <summary>Adds a column.</summary>
-    public Table Column(string header) => Columns(header);
+    public Table Column(StyledLine header) => Change(() => _columns.Add(new ColumnSpec { Header = header }));
 
     /// <summary>
     /// Sets how a column looks: <c>.Column("CPU", c => c.Right().Width(10))</c>. A column that does not exist yet is added.
     /// </summary>
-    public Table Column(string header, Action<TableColumn> configure)
+    public Table Column(StyledLine header, Action<TableColumn> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         return Change(() =>
         {
-            ColumnSpec? column = _columns.Find(c => c.Header.PlainText == header);
+            ColumnSpec? column = _columns.Find(c => c.Header.PlainText == header.PlainText);
             if (column is null) _columns.Add(column = new ColumnSpec { Header = header });
             configure(new TableColumn(column));
         });
@@ -114,6 +127,10 @@ public sealed partial class Table : UiComponent
     /// never as tags; for tags use <c>UI.Markup("...")</c>. Values without a header get a column without a name.
     /// </summary>
     public Table Row(params object?[] cells) => Add(new Entry { Cells = Cells(cells) });
+
+    /// <summary>Adds a row. A text can have formats and tags: <c>.Row("api-1", 41.5, $"&lt;b&gt;{size:bytes}&lt;/&gt;")</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public Table Row(params TableCell?[] cells) => Add(new Entry { Cells = Cells(cells) });
 
     private Table Add(Entry entry)
     {
@@ -130,6 +147,14 @@ public sealed partial class Table : UiComponent
         ArgumentNullException.ThrowIfNull(rows);
         List<Entry> all = [.. rows.Select(row => new Entry { Cells = Cells(row) })];
         return Change(() => _rows.AddRange(all));
+    }
+
+    /// <summary>Adds many rows at once. A text can have formats and tags: <c>.Rows([["api-1", $"{size:bytes}"], ["web-1", 0]])</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public Table Rows(IEnumerable<TableCell?[]> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return Rows(rows.Select(row => (object?[])row));
     }
 
     /// <summary>Adds a heading over the whole width, for the rows that follow.</summary>
@@ -157,6 +182,9 @@ public sealed partial class Table : UiComponent
         _rows[place] = new Entry { Cells = cells, Tone = entry.Tone };
     });
 
+    /// <summary>Replaces one cell with a text: <c>table.Set(0, 2, $"{size:bytes}")</c>.</summary>
+    public Table Set(int row, int column, StyledLine? text) => Set(row, column, text?.AsValue);
+
     /// <summary>Removes a row.</summary>
     public Table Remove(int row) => Change(() => _rows.RemoveAt(Place(row)));
 
@@ -169,6 +197,14 @@ public sealed partial class Table : UiComponent
 
     /// <summary>Adds a last row for sums.</summary>
     public Table Footer(params object?[] cells)
+    {
+        _footer = Cells(cells);
+        return Changed();
+    }
+
+    /// <summary>Adds a last row for sums. A text can have formats and tags.</summary>
+    [OverloadResolutionPriority(1)]
+    public Table Footer(params TableCell?[] cells)
     {
         _footer = Cells(cells);
         return Changed();

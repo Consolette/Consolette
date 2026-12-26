@@ -62,7 +62,7 @@ internal sealed class Follow : UiPart
 
         foreach (string line in lines ?? Pipe.Lines())
         {
-            if (next is null) UI.Write(line);
+            if (next is null) Program.Raw(line);
             else if (!next.Write(line)) return;
         }
     }

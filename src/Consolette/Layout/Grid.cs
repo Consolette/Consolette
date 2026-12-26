@@ -16,11 +16,12 @@ public sealed partial class Grid : UiBlock<Grid>
     private int? _gap, _rowGap;
 
     /// <summary>Adds a row. A text, a table, a chart or another grid: every cell takes any component.</summary>
-    public Grid Row(params UiComponent[] cells)
+    public Grid Row(params IEnumerable<UiComponent> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
-        foreach (UiComponent cell in cells) ArgumentNullException.ThrowIfNull(cell);
-        _rows.Add(cells);
+        UiComponent[] row = [.. cells];
+        foreach (UiComponent cell in row) ArgumentNullException.ThrowIfNull(cell, nameof(cells));
+        _rows.Add(row);
         return this;
     }
 

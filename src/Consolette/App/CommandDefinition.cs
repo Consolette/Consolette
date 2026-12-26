@@ -14,7 +14,7 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public CommandDefinition? Parent { get; } = parent;
 
-    public string? About { get; set; }
+    public StyledLine? About { get; set; }
 
     public string? Section { get; set; }
 

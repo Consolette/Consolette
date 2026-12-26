@@ -51,6 +51,21 @@ public static partial class ScreenText
         return text.ToString();
     }
 
+    /// <summary>A row with color codes and with the blanks at its end.</summary>
+    internal static string Ansi(Row row, ColorMode colors)
+    {
+        using var text = new RentedText(row.Columns() + 16);
+        UiStyle style = default;
+        foreach (TextSegment part in row)
+        {
+            Change(text, style, style = part.Style, colors);
+            text.Append(part.Text);
+        }
+
+        Change(text, style, default, colors);
+        return text.ToString();
+    }
+
     /// <summary>The codes from one style to the next. Every sequence starts from nothing, so only the end of all colors needs a reset.</summary>
     private static void Change(RentedText text, UiStyle from, UiStyle to, ColorMode colors)
     {

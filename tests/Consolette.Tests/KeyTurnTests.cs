@@ -296,7 +296,7 @@ public sealed class KeyTurnTests
     {
         using var person = new RemotePerson(60, 12);
         string taken = "";
-        Task program = person.Runs(() => taken = new DataGrid<string>(["a", "b"], "Which").On("Ctrl+D", "delete", (grid, item) =>
+        Task program = person.Runs(() => taken = new DataGrid<string>("Which", ["a", "b"]).On("Ctrl+D", "delete", (grid, item) =>
         {
             if (UI.Confirm($"Really delete {item}?")) grid.Remove(item);
         }).Ask());
@@ -314,7 +314,7 @@ public sealed class KeyTurnTests
     {
         using var person = new RemotePerson(60, 12);
         bool sure = false;
-        Task program = person.Runs(() => new DataGrid<string>(["a", "b"], "Which").On("Ctrl+R", "restart", async (_, item) =>
+        Task program = person.Runs(() => new DataGrid<string>("Which", ["a", "b"]).On("Ctrl+R", "restart", async (_, item) =>
         {
             await Task.Delay(20);
             sure = UI.Confirm($"Restart {item}?");
@@ -375,7 +375,7 @@ public sealed class KeyTurnTests
             {
                 go.Wait();
                 for (int i = 1; i <= 3; i++) UI.Ok($"tick {i}");
-                UI.Write("plain text");
+                UI.Say("plain text");
                 done.Set();
             });
             UI.FullScreen(new Pane("Hello").Expand());
@@ -444,7 +444,7 @@ public sealed class KeyTurnTests
     {
         Recording shown = UI.Test(() => UI.FullScreen(screen =>
         {
-            UI.Write("early");
+            UI.Say("early");
             UI.Ok("a line");
             screen.Show("picture");
             screen.ReadKey();
@@ -545,7 +545,7 @@ public sealed class KeyTurnTests
 
         Task program = person.Runs(() =>
         {
-            UI.Pager(Lines(), "Log").GetAwaiter().GetResult();
+            UI.Pager("Log", Lines()).GetAwaiter().GetResult();
             closed = true;
         });
         person.Sees("line 0").Types("q");

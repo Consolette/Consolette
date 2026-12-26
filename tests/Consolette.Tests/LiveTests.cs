@@ -84,8 +84,8 @@ public sealed class LiveTests
                 area.Show("picture");
                 screen.Wait(0.1);
                 UI.Say("one");
-                UI.Write("two");
-                area.Say("<b>three</>");
+                UI.Say("two");
+                area.Say($"<b>three</>");
                 screen.Wait(0.1);
                 Film.Shows("before\none\ntwo\nthree\npicture", screen);
                 UI.Say("last");
@@ -103,7 +103,7 @@ public sealed class LiveTests
         {
             for (int i = 1; i <= 30; i++)
             {
-                UI.Write($"line {i}");
+                UI.Say($"line {i}");
                 screen.Wait(0.05);
             }
 
@@ -222,7 +222,7 @@ public sealed class LiveTests
             {
                 Film.Shows("", screen);
                 Assert.True(screen.CursorVisible);
-                UI.Write("from another program");
+                UI.Say("from another program");
                 Film.Shows("from another program", screen);
             }
 
@@ -310,7 +310,7 @@ public sealed class LiveTests
                 for (int i = 0; i < 40; i++)
                 {
                     area.Show($"picture {t} {i}");
-                    UI.Write($"line {t} {i}");
+                    UI.Say($"line {t} {i}");
                 }
             }))];
             while (!Task.WaitAll(threads, 1)) screen.Wait(0.05);
@@ -328,7 +328,7 @@ public sealed class LiveTests
         pipe.Run(() => UI.Live(area =>
         {
             area.Show("one");
-            UI.Write("between");
+            UI.Say("between");
             area.Show("two");
         }));
         Film.Shows("between\ntwo", pipe);

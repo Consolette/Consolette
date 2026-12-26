@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -78,6 +79,14 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     }
 
     /// <summary>Checks the answer: return a message when it is not good, or null when it is.</summary>
+    [OverloadResolutionPriority(1)]
+    public TSelf Validate(Func<TResult, StyledLine?> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return Validate((Func<TResult, string?>)(answer => check(answer)?.PlainText));
+    }
+
+    /// <summary>Checks the answer with a method that returns a message or null: <c>.Validate(CheckName)</c>.</summary>
     public TSelf Validate(Func<TResult, string?> check)
     {
         _checks.Add(check ?? throw new ArgumentNullException(nameof(check)));
@@ -85,10 +94,10 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     }
 
     /// <summary>Checks the answer and shows <paramref name="message"/> when it is not good.</summary>
-    public TSelf Validate(Func<TResult, bool> isGood, string message)
+    public TSelf Validate(Func<TResult, bool> isGood, StyledLine message)
     {
         ArgumentNullException.ThrowIfNull(isGood);
-        return Validate(answer => isGood(answer) ? null : message);
+        return Validate(answer => isGood(answer) ? null : message.Plain());
     }
 
     /// <summary>

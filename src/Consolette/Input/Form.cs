@@ -30,22 +30,22 @@ public sealed partial class Form : FormPrompt<Form, FormAnswers>
     public Form Confirm(string name, StyledLine label, Action<Confirm>? more = null) => Add(name, new Confirm(label), more);
 
     /// <summary>Adds a field for one item of a list.</summary>
-    public Form Select<T>(string name, StyledLine label, IEnumerable<T> items, Func<T, string>? show = null, Action<Select<T>>? more = null) =>
+    public Form Select<T>(string name, StyledLine label, IEnumerable<T> items, Func<T, StyledLine>? show = null, Action<Select<T>>? more = null) =>
         Add(name, Filled(new Select<T>(label), show).Items(items), more);
 
     /// <summary>
     /// Adds a field for one item of a list that depends on the answers before it:
     /// <c>.Select("city", "City", a => CitiesOf(a.Text("country")))</c>. The function is called again only when an answer that it reads is another one.
     /// </summary>
-    public Form Select<T>(string name, StyledLine label, Func<FormAnswers, IEnumerable<T>> items, Func<T, string>? show = null, Action<Select<T>>? more = null) =>
+    public Form Select<T>(string name, StyledLine label, Func<FormAnswers, IEnumerable<T>> items, Func<T, StyledLine>? show = null, Action<Select<T>>? more = null) =>
         Add(name, Filled(new Select<T>(label), show), more, items);
 
     /// <summary>Adds a field for some items of a list.</summary>
-    public Form SelectMany<T>(string name, StyledLine label, IEnumerable<T> items, Func<T, string>? show = null, Action<MultiSelect<T>>? more = null) =>
+    public Form SelectMany<T>(string name, StyledLine label, IEnumerable<T> items, Func<T, StyledLine>? show = null, Action<MultiSelect<T>>? more = null) =>
         Add(name, Filled(new MultiSelect<T>(label), show).Items(items), more);
 
     /// <summary>Adds a field for some items of a list that depends on the answers before it.</summary>
-    public Form SelectMany<T>(string name, StyledLine label, Func<FormAnswers, IEnumerable<T>> items, Func<T, string>? show = null, Action<MultiSelect<T>>? more = null) =>
+    public Form SelectMany<T>(string name, StyledLine label, Func<FormAnswers, IEnumerable<T>> items, Func<T, StyledLine>? show = null, Action<MultiSelect<T>>? more = null) =>
         Add(name, Filled(new MultiSelect<T>(label), show), more, items);
 
     /// <summary>Adds a field for any other question: <c>.Question("price", new NumberBox&lt;decimal&gt;("Price").Unit("€"))</c>.</summary>

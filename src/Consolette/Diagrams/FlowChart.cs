@@ -34,17 +34,17 @@ public sealed partial class FlowChart : UiBlock<FlowChart>
     private (int Width, FlowSpace Space, FlowPlan? Plan)? _last; // finding the places is the work, so the last result stays
 
     /// <summary>One box for every item. <paramref name="next"/> gives the names of the boxes that come after it.</summary>
-    public static FlowChart From<T>(IEnumerable<T> items, Func<T, string> name, Func<T, IEnumerable<string>> next, Func<T, Tone>? tone = null)
+    public static FlowChart From<T>(IEnumerable<T> items, Func<T, StyledLine> name, Func<T, IEnumerable<string>> next, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(next);
         var chart = new FlowChart();
         T[] all = [.. items];
-        foreach (T item in all) chart.Box(name(item), tone: tone?.Invoke(item) ?? Tone.Default);
+        foreach (T item in all) chart.Box(name(item).Plain(), tone: tone?.Invoke(item) ?? Tone.Default);
         foreach (T item in all)
         {
-            foreach (string other in next(item) ?? []) chart.Link(name(item), other);
+            foreach (string other in next(item) ?? []) chart.Link(name(item).Plain(), other);
         }
 
         return chart;
@@ -61,12 +61,12 @@ public sealed partial class FlowChart : UiBlock<FlowChart>
     }
 
     /// <summary>Draws an arrow from one box to another. A box that is not there yet is added.</summary>
-    public FlowChart Link(string from, string to, string label = "", Tone tone = Tone.Default) =>
+    public FlowChart Link(string from, string to, StyledLine? label = null, Tone tone = Tone.Default) =>
         Link(from, to, label, tone, LineKind.Light, start: false, end: true);
 
-    internal FlowChart Link(string from, string to, string label, Tone tone, LineKind line, bool start, bool end)
+    internal FlowChart Link(string from, string to, StyledLine? label, Tone tone, LineKind line, bool start, bool end)
     {
-        var link = new FlowLink(Find(from), Find(to), Clean(label).Replace('\n', ' '), tone, line, start, end);
+        var link = new FlowLink(Find(from), Find(to), Clean(label.Plain()).Replace('\n', ' '), tone, line, start, end);
         // The same way twice is one line with both texts.
         int twin = _links.FindIndex(old => old.From == link.From && old.To == link.To && old.Line == line && old.End == end && old.Start == start);
         if (twin < 0) _links.Add(link);
@@ -76,10 +76,10 @@ public sealed partial class FlowChart : UiBlock<FlowChart>
     }
 
     /// <summary>Gives a box another text, a color or a shape. A box that is not there yet is added.</summary>
-    public FlowChart Box(string name, string text = "", Tone tone = Tone.Default, FlowShape shape = FlowShape.Step)
+    public FlowChart Box(string name, StyledLine? text = null, Tone tone = Tone.Default, FlowShape shape = FlowShape.Step)
     {
         FlowBox box = Find(name);
-        if (!string.IsNullOrEmpty(text)) box.Text = Clean(text);
+        if (text is { IsEmpty: false }) box.Text = Clean(text.PlainText);
         (box.Tone, box.Shape) = (tone, shape);
         _last = null;
         return this;

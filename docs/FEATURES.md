@@ -21,19 +21,22 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 
 | What | How | State |
 |---|---|---|
-| Tags for colors and effects | `UI.Say("<b>Ready</> in <success>23 ms</>")` | yes |
+| Tags for colors and effects | `UI.Say($"<b>Ready</> in <success>23 ms</>")` | yes |
 | Values inside a text are never read as tags | `UI.Say($"Copied <b>{names[0]}</>")` | yes, also as address or color of a tag: `<link={url}>` |
 | Numbers inside a text | `UI.Say($"{servers[0].Cpu} percent")` | yes, 1,234.5 and 0.0042; `{x:0.000}` shows more |
 | Numbers and dates the way the user writes them | `UI.Culture = System.Globalization.CultureInfo.GetCultureInfo("en-GB")` | yes; without it always 1,234.5 and 2026-12-31 |
 | Sizes, times, large numbers, money | `UI.Say($"{48_200_000:bytes} in {83:duration}, {12_400:short} readers, {9.5:money €}")` | yes, also with `UI.Text` and in tables and charts |
-| A text exactly as it is | `UI.Write("<b> stays as it is")` | yes |
-| A sign that would be a tag | `UI.Say(@"\<b> makes a text bold")` | yes |
-| Emoji by name | `UI.Say(":rocket: Started")` | yes, 511 names; `UI.Emoji = false` switches it off |
-| Links to click | `UI.Say("<link=https://example.com>Manual</>")` | partly: a pipe or a file gets only the word, not the address |
-| Bold, dim, italic, underline, strike, reverse | `UI.Write("old", UiStyle.Plain.Strike().Dim())` | yes |
+| A text exactly as it is | `UI.Say("<b> stays as it is")` | yes, everywhere: tags and formats are read only in `$"…"` |
+| The same in every title, question, cell and message | `new Pane($"Free <b>{48_200:bytes}</>").Title($"Disk <muted>{names[0]}</>").Print()` | yes, a test names every public method that would take a bare string |
+| Tags in a text from a file | `UI.Markup("<success>Ready</>").Print()` | yes |
+| Write without ending the line | `UI.Write("Copying ... "); UI.Say("done")` | yes, also in colors; it does not wrap |
+| A sign that would be a tag | `UI.Say($@"\<b> makes a text bold")` | yes |
+| Emoji by name | `UI.Say($":rocket: Started")` | yes, 511 names; `UI.Emoji = false` switches it off |
+| Links to click | `UI.Say($"<link=https://example.com>Manual</>")` | partly: a pipe or a file gets only the word, not the address |
+| Bold, dim, italic, underline, strike, reverse | `UI.Say("old", UiStyle.Plain.Strike().Dim())` | yes |
 | Double or wavy underline | – | no |
-| Any color, also as background | `UI.Say("<#ff8800>hot</> <white on red> stop </>")` | yes, it takes the nearest color that the terminal has; with only 16 colors that is often gray |
-| Color that flows from one to another | `UI.Say("<gradient=ocean>From sky to sea</>")` | yes |
+| Any color, also as background | `UI.Say($"<#ff8800>hot</> <white on red> stop </>")` | yes, it takes the nearest color that the terminal has; with only 16 colors that is often gray |
+| Color that flows from one to another | `UI.Say($"<gradient=ocean>From sky to sea</>")` | yes |
 | A line built step by step | `UI.Line("Took ").Success("23 ms").Muted(" cached").Print()` | yes |
 | Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
 | One row, the end is cut with "…" | `UI.Line("This stays in one row in every window").Shorten().Print()` | yes |
@@ -218,9 +221,9 @@ public static class MyUi
 | Progress bar | `UI.Progress("Copying", 3, task => { for (int i = 0; i < 3; i++) task.Advance(); })` | yes |
 | Several tasks, also below another task | `UI.Progress(p => { p.Add("Copy", 10).Value(10); p.Add("Pack", 5).Fail("no space"); })` | yes, with failed, skipped and a warning |
 | Other columns | `UI.Progress(p => p.Columns(c => c.Name().Bar().Bytes().Speed()).Add("Load", 100).Value(100))` | yes |
-| Go through a list | `foreach (string name in UI.Track(names, "Copying")) Thread.Sleep(5)` | yes |
-| A loop in a loop | `foreach (string zone in UI.Track(names, "Zones")) foreach (var server in UI.Track(servers, zone)) Thread.Sleep(2)` | yes, the inner line goes away at its end |
-| Many items at the same time | `await UI.Together(names, "Loading", (name, stop) => Task.Delay(5, stop), most: 2)` | yes, with results in the order of the items |
+| Go through a list | `foreach (string name in UI.Track("Copying", names)) Thread.Sleep(5)` | yes |
+| A loop in a loop | `foreach (string zone in UI.Track("Zones", names)) foreach (var server in UI.Track(zone, servers)) Thread.Sleep(2)` | yes, the inner line goes away at its end |
+| Many items at the same time | `await UI.Together("Loading", names, (name, stop) => Task.Delay(5, stop), most: 2)` | yes, with results in the order of the items |
 | Good and failed pieces in one bar | `UI.Progress("Test", 100, task => task.Advance(97).Advance(3, Tone.Error))` | yes, with the sum at the end |
 | Keys while it runs | `UI.Progress(p => p.On("s", "stop", () => { }).Add("Copy", 1).Advance())` | yes |
 | Read a file or a download | `new MemoryStream(new byte[9000]).TrackRead("Download").CopyTo(Stream.Null)` | yes, `UI.Download(address, path)` does it in one line |
@@ -296,8 +299,8 @@ public sealed class Member
 | Several of a list | `new MultiSelect<string>("Cities").Items(names).Min(1).Max(2).Ask()` | yes, groups too |
 | Search in many items | `UI.Search("City", names)` | yes |
 | Items from a server | `new SearchBox<string>("City").Source(async (text, stop) => { await Task.Delay(1, stop); return names; }).Ask()` | yes, the user goes on typing |
-| A row of a table | `var server = UI.Pick(servers, "Which server?")` | yes, 100,000 rows too; typing filters, Ctrl+S sorts |
-| Several rows of a table | `var some = UI.PickMany(servers, "Restart")` | yes |
+| A row of a table | `var server = UI.Pick("Which server?", servers)` | yes, 100,000 rows too; typing filters, Ctrl+S sorts |
+| Several rows of a table | `var some = UI.PickMany("Restart", servers)` | yes |
 | A day, days, a time | `DateOnly day = UI.PickDate("Delivery")` | yes, also `PickDates`, `PickTime` and `PickDateTime` |
 | A number on a line, two numbers | `int volume = UI.Slide("Volume", 0, 100)` | yes, `UI.SlideRange` for from and to |
 | A switch, several switches | `new Toggles("Settings").Add("Dark", true).Add("Sounds").Ask()` | yes, `UI.Toggle` for one |
@@ -311,7 +314,7 @@ public sealed class Member
 | A field only when it is needed | `new Form("App").Toggle("web", "Web?").Text("host", "Host").When(a => a.Yes("web")).Ask()` | yes, pages too |
 | A list that depends on an answer | `new Form("Trip").Select("city", "City", names).Select("part", "Part", a => a.Text("city").Split('a')).Ask()` | yes |
 | Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]`, `[Display]`, `[Compare]` and `IValidatableObject` are used, and `[Flags]` are chosen one by one |
-| Change an object, only some properties | `new Form<Member>(new Member(), "Profile").Text(m => m.Name).Select(m => m.Training).Ask()` | yes, a record comes back as a new one |
+| Change an object, only some properties | `new Form<Member>("Profile", new Member()).Text(m => m.Name).Select(m => m.Training).Ask()` | yes, a record comes back as a new one |
 | Your own question | `new Dice().Default(3).Validate(n => n < 6, "Too high").Ask()` | yes, three methods, `Dice` is shown above |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |
 | Cancel without an exception | `if (new TextBox("Name").TryAsk(out string? answer)) UI.Ok(answer)` | yes |
@@ -331,7 +334,7 @@ public sealed class Member
 | With `await` | `await UI.FullScreen(async s => { s.Show("Loading"); await Task.Delay(9, s.Stopped); s.Show("Ready"); await s.ReadKeyAsync(); })` | yes, and every thread can ask for a new picture with `Refresh` |
 | Mouse | – | partly: the wheel scrolls, there are no clicks |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
-| Read a long text | `UI.Pager(new Markdown("# Manual"), "Manual")` | yes, with search, and `o` shows the headings of a Markdown text |
+| Read a long text | `UI.Pager("Manual", new Markdown("# Manual"))` | yes, with search, and `o` shows the headings of a Markdown text |
 | Read a text that grows | `new Pager().Follow().Add("Started").Show()` | yes, it says how many new lines there are; `await UI.Pager(lines)` takes an `IAsyncEnumerable<string>` |
 | Ask from a key or from another thread | `UI.FullScreen(() => "Hello", keys => keys.On("n", "new", () => UI.Ask("Name")))` | yes, in the last rows of the picture; Esc goes back to it. What others print comes after the window |
 | A question on top of the picture | `UI.Dialog("Delete it?", "This cannot be undone.", tone: Tone.Error)` | yes, dialogs on dialogs too |
@@ -380,7 +383,7 @@ public sealed class Member
 | Light or dark by itself | `UI.Theme = UiThemes.Auto` | yes, it asks the terminal; not over ssh |
 | What the terminal can do | `UI.Terminal.Print()` | yes |
 | Copy to the clipboard | `if (UI.Copy("abc")) UI.Muted("Copied")` | yes, in terminals that can do it, over ssh too |
-| A message of the system | `UI.Notify("1,204 files are safe", "Backup")` | yes, in terminals that can do it |
+| A message of the system | `UI.Notify("Backup", "1,204 files are safe")` | yes, in terminals that can do it |
 | From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell, with questions, forms, tables, charts, logs and a pager. `cui examples` shows each with a picture |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |

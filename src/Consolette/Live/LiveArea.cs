@@ -26,13 +26,7 @@ public sealed class LiveArea : IDisposable
     /// </summary>
     public void Show(UiComponent component) => _shown = component ?? throw new ArgumentNullException(nameof(component));
 
-    /// <summary>Writes a line with tags above the picture. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
-    public void Say(MarkupText text) => _output.Print(UI.Markup(text));
-
-    /// <summary>Writes a line with tags above the picture.</summary>
-    public void Say(string text) => _output.Print(UI.Markup(text));
-
-    /// <summary>Writes a component above the picture.</summary>
+    /// <summary>Writes a text or a component above the picture. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
     public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
     /// <summary>Takes the picture away until the result is disposed, for example to start another program.</summary>

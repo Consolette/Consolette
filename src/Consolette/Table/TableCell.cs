@@ -1,14 +1,17 @@
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>
 /// A cell with settings of its own: <c>table.Row(new TableCell("Total").Span(2).Right(), 120)</c>.
 /// A plain value needs no cell object.
 /// </summary>
-public sealed class TableCell
+[InterpolatedStringHandler]
+public sealed partial class TableCell
 {
     internal string Text { get; private set; } = string.Empty;
-    internal readonly UiComponent? Block;
-    internal readonly bool IsNumber;
+    internal UiComponent? Block { get; private set; }
+    internal bool IsNumber { get; private set; }
     internal int Columns = 1;
     internal TextAlignment? Alignment;
     internal Tone Meaning;
@@ -23,7 +26,14 @@ public sealed class TableCell
     {
     }
 
-    internal TableCell(object? content, string? format)
+    /// <summary>A cell with a text: <c>new TableCell($"&lt;b&gt;{size:bytes}&lt;/&gt;").Span(2)</c>.</summary>
+    public TableCell(StyledLine? text) : this(text?.AsValue, null)
+    {
+    }
+
+    internal TableCell(object? content, string? format) => Fill(content, format);
+
+    private void Fill(object? content, string? format)
     {
         if (content is Half small && UI.Values.Of(content) is null) content = (double)small;
         if (content is UiComponent block)
@@ -70,18 +80,18 @@ public sealed class TableCell
     }
 
     /// <summary>True when the text would break a table in Markdown.</summary>
-    internal bool NeedsEscape => BreaksMarkdown(Block switch { null => Text, StyledLine line => line.PlainText, _ => Block.ToText(WidestBlock) });
+    internal bool NeedsEscape => BreaksMarkdown(Block switch { null => Text, { AsText: { } line } => line.PlainText, _ => Block.ToText(WidestBlock) });
 
     /// <summary>True for a text with "|" or a line break.</summary>
     internal static bool BreaksMarkdown(string text) => text.AsSpan().IndexOfAny('|', '\n', '\r') >= 0;
 
     /// <summary>The same cell for a table in Markdown. A component becomes a text, and a wide cell a normal one.</summary>
     internal TableCell Escaped() =>
-        new(Block switch { null => Escape(Text), StyledLine line => line.Change(Escape), _ => Escape(Block.ToText(WidestBlock)) }) { Alignment = Alignment ?? (IsNumber ? TextAlignment.Right : null), Meaning = Meaning, Own = Own };
+        new(Block switch { null => Escape(Text), { AsText: { } line } => line.Change(Escape), _ => Escape(Block.ToText(WidestBlock)) }) { Alignment = Alignment ?? (IsNumber ? TextAlignment.Right : null), Meaning = Meaning, Own = Own };
 
     internal static string Escape(string text) => text.Replace("|", "\\|").ReplaceLineEndings("<br>");
 
-    internal static TableCell From(object? content, string? format = null) => content as TableCell ?? new TableCell(content, format);
+    internal static TableCell From(object? content, string? format = null) => (content as TableCell)?.Ready() ?? new TableCell(content, format);
 
     /// <summary>The same cell with another text, for numbers that must look exactly as they were written.</summary>
     internal TableCell WithText(string text)
@@ -141,7 +151,7 @@ public sealed class TableCell
     internal int Natural(int limit)
     {
         // A component that takes all it gets would never end without a limit.
-        if (Block is not null) return Block.Measure(Block is StyledLine ? limit : Math.Min(limit, WidestBlock)).Width;
+        if (Block is not null) return Block.Measure(Block.AsText is not null ? limit : Math.Min(limit, WidestBlock)).Width;
         if (_width < 0) _width = Text.Contains('\n') ? Text.Split('\n').Max(CharacterWidth.Width) : CharacterWidth.Width(Text);
         return _width;
     }
@@ -150,8 +160,8 @@ public sealed class TableCell
     internal int LongestWord()
     {
         if (IsNumber && Block is null) return Natural(WidestBlock);
-        string text = Block switch { null => Text, StyledLine line => UI.Plain ? PlainRows.Of(line.PlainText) : line.PlainText, _ => string.Empty };
-        if (Block is not null and not StyledLine) return Math.Min(8, Natural(80));
+        string text = Block switch { null => Text, { AsText: { } line } => UI.Plain ? PlainRows.Of(line.PlainText) : line.PlainText, _ => string.Empty };
+        if (Block is { AsText: null }) return Math.Min(8, Natural(80));
         int longest = 0;
         foreach (Range word in text.AsSpan().SplitAny(' ', '\n')) longest = Math.Max(longest, CharacterWidth.Width(text[word]));
         return longest;

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>
@@ -26,15 +28,16 @@ public sealed partial class Steps : UiBlock<Steps>
     private int? _current;
 
     /// <summary>One step for every name, in their order.</summary>
-    public Steps(params string[] names) : this((IEnumerable<string>)names)
+    [OverloadResolutionPriority(1)]
+    public Steps(params StyledLine[] names)
     {
+        ArgumentNullException.ThrowIfNull(names);
+        foreach (StyledLine name in names) Add(name);
     }
 
     /// <summary>One step for every name of a list.</summary>
-    public Steps(IEnumerable<string> names)
+    public Steps(IEnumerable<string> names) : this([.. names])
     {
-        ArgumentNullException.ThrowIfNull(names);
-        foreach (string name in names) Add(name);
     }
 
     /// <summary>Adds a step with a name and, if you want, a short note or any other component below it.</summary>
@@ -46,7 +49,7 @@ public sealed partial class Steps : UiBlock<Steps>
     }
 
     /// <summary>One step for every item of a list: <c>Steps.From(stages, s => s.Name)</c>.</summary>
-    public static Steps From<T>(IEnumerable<T> items, Func<T, string> name, Func<T, UiComponent?>? note = null)
+    public static Steps From<T>(IEnumerable<T> items, Func<T, StyledLine> name, Func<T, UiComponent?>? note = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(name);
@@ -178,7 +181,7 @@ public sealed partial class Steps : UiBlock<Steps>
         int longest = 1;
         for (int i = 0; i < _steps.Count; i++)
         {
-            string text = _steps[i].Name.PlainText + (_steps[i].Note is StyledLine note ? " " + note.PlainText : string.Empty);
+            string text = _steps[i].Name.PlainText + (_steps[i].Note?.AsText is { } note ? " " + note.PlainText : string.Empty);
             longest = Math.Max(longest, text.Split(' ', '\n').Max(CharacterWidth.Width));
             if (_steps[i].Note is not (null or StyledLine)) longest = Math.Max(longest, 12);
         }

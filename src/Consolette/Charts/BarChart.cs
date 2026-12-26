@@ -13,7 +13,7 @@ public sealed partial class BarChart : ValueChart<BarChart>
     private bool _percent;
 
     /// <summary>One bar for every item of a list.</summary>
-    public static BarChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) =>
+    public static BarChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value) =>
         Fill(new BarChart(), items, label, value);
 
     /// <summary>One bar for every entry: <c>BarChart.From(countries).Sorted()</c> for a dictionary of names and numbers.</summary>

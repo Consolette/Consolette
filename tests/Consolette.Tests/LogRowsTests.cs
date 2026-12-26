@@ -111,7 +111,7 @@ public sealed class LogRowsTests
         UiRecorder file = UiOutput.Record();
         var writers = Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(() => UI.WriteTo(file, () =>
         {
-            for (int i = 0; i < 3000; i++) UI.Write("a line that is written");
+            for (int i = 0; i < 3000; i++) UI.Say("a line that is written");
         }))));
         while (!writers.IsCompleted) Assert.All(file.Text.Split('\n')[..^1], row => Assert.Equal("a line that is written", row));
         Assert.Equal(9000, file.Text.Count(c => c == '\n'));

@@ -50,60 +50,9 @@ public static partial class UI
         With(output, work);
     }
 
-    // ------------------------------------------------------------------ text
-
-    /// <summary>
-    /// Writes a line with tags: <c>UI.Say($"&lt;success&gt;{count}&lt;/&gt; files copied")</c>. Tags are colors, tones
-    /// (accent, success, warning, error, info, muted), b, i, u, s, dim, gradient and link=address; <c>&lt;/&gt;</c> ends the last one.
-    /// The values in it are never read as tags, so a file name with "&lt;" is safe.
-    /// Numbers are short (1,234.5 and 0.0042), <c>{x:0.000}</c> or <c>{size:bytes}</c> says how; see <see cref="Text"/>.
-    /// </summary>
-    [OverloadResolutionPriority(1)]
-    public static void Say(MarkupText text) => Print(Markup(text));
-
-    /// <summary>
-    /// Writes a line with tags. Use <c>$"..."</c> for texts with values. A backslash before "&lt;" keeps a tag as text,
-    /// and before ":" the name of an emoji: <c>UI.Say(@"\&lt;b&gt; makes a text bold")</c>.
-    /// </summary>
-    public static void Say(string text) => Print(Markup(text));
-
-    /// <summary>A text with tags, for every place that takes a text or a component.</summary>
-    [OverloadResolutionPriority(1)]
-    public static StyledLine Markup(MarkupText text) => new StyledLine(string.Empty).Markup(text);
-
-    /// <summary>A text with tags, for every place that takes a text or a component.</summary>
-    public static StyledLine Markup(string text) => new StyledLine(string.Empty).Markup(text);
-
-    /// <summary>Starts a styled line that you build with .Text(), .Accent(), .Success(), etc.</summary>
-    public static StyledLine Line(string text = "") => new(text);
-
-    /// <summary>Writes a text as it is, without tags.</summary>
-    public static void Write(string text) => Output.WriteLine(text);
-
-    /// <summary>Writes a text in this style. A color is a style too: <c>UI.Write("hot", UiColor.Orange)</c>.</summary>
-    public static void Write(string text, UiStyle style) => Print(new StyledLine(string.Empty).Styled(text, style));
-
-    /// <summary>Says that something went well.</summary>
-    public static void Ok(string message) => new StatusIndicator().Style(Said).Success(message).Print();
-
-    /// <summary>Says that something went wrong.</summary>
-    public static void Error(string message) => new StatusIndicator().Style(Said).Error(message).Print();
-
-    /// <summary>Says that something needs attention.</summary>
-    public static void Warn(string message) => new StatusIndicator().Style(Said).Warning(message).Print();
-
-    /// <summary>Writes a heading.</summary>
-    public static void Heading(string text) => Write(text, Theme.HeadingStyle);
-
-    /// <summary>Writes a quiet line, for things of less importance.</summary>
-    public static void Muted(string text) => Write(text, Theme.MutedStyle);
-
-    /// <summary>Writes a line over the whole width, with or without a title.</summary>
-    public static void Rule(string title = "", RuleStyle? style = null) => new Rule(title).Style(style ?? RuleStyles.Line).Print();
-
     // ------------------------------------------------------------------ components
 
-    /// <summary>Shows any component, or a text, at the current position. Returns the number of rows.</summary>
+    /// <summary>Shows any component at the current position and returns the number of rows. For a text there is <see cref="Say"/>.</summary>
     public static int Print(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
@@ -122,8 +71,16 @@ public static partial class UI
     public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(DataTable<T> table) => Print(table);
 
     /// <summary>Shows rows as a table.</summary>
-    public static int Table(string[] headers, IEnumerable<object?[]> rows, TableStyle? style = null) =>
+    public static int Table(IEnumerable<string> headers, IEnumerable<object?[]> rows, TableStyle? style = null) =>
         Print(style is null ? new Table(headers).Rows(rows) : new Table(headers).Rows(rows).Style(style));
+
+    /// <summary>Shows rows as a table: <c>UI.Table(["Name", "Free"], [["api-1", $"{size:bytes}"], ["web-1", 0]])</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public static int Table(StyledLine[] headers, IEnumerable<TableCell?[]> rows, TableStyle? style = null)
+    {
+        Table table = new Table(headers).Rows(rows);
+        return Print(style is null ? table : table.Style(style));
+    }
 
     /// <summary>Shows the result of a database query.</summary>
     public static int Table(System.Data.IDataReader reader) => Print(Consolette.Table.From(reader));

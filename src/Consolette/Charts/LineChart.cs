@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -78,7 +79,7 @@ public sealed partial class LineChart : PlotChart<LineChart>
     }
 
     /// <summary>Adds a line. When the name is already there, the values are added to the end of that line.</summary>
-    public LineChart Add(string name, params IEnumerable<double> values)
+    public LineChart Add(StyledLine name, params IEnumerable<double> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         Series series = Find(name);
@@ -87,21 +88,21 @@ public sealed partial class LineChart : PlotChart<LineChart>
     }
 
     /// <summary>Adds a line in which some values are missing. A <c>null</c> leaves a gap.</summary>
-    public LineChart Add(string name, params IEnumerable<double?> values)
+    public LineChart Add(StyledLine name, params IEnumerable<double?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         return Add(name, values.Select(v => v ?? double.NaN));
     }
 
     /// <summary>Adds a line of whole numbers or of any other kind of number.</summary>
-    public LineChart Add<T>(string name, IEnumerable<T> values) where T : struct, INumber<T>
+    public LineChart Add<T>(StyledLine name, IEnumerable<T> values) where T : struct, INumber<T>
     {
         ArgumentNullException.ThrowIfNull(values);
         return Add(name, values.Select(double.CreateSaturating));
     }
 
     /// <summary>Adds one point at a time, for charts that grow while they are shown.</summary>
-    public LineChart Add(string name, DateTime time, double value)
+    public LineChart Add(StyledLine name, DateTime time, double value)
     {
         _kind = ChartPositions.Time;
         Find(name).Put(time.Ticks, value);
@@ -109,7 +110,15 @@ public sealed partial class LineChart : PlotChart<LineChart>
     }
 
     /// <summary>The texts below the chart, one for every value.</summary>
-    public LineChart Labels(params IEnumerable<string> labels)
+    [OverloadResolutionPriority(1)]
+    public LineChart Labels(params StyledLine[] labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        return Labels(labels.Select(StyledLines.Plain));
+    }
+
+    /// <summary>The same with the texts of a list.</summary>
+    public LineChart Labels(IEnumerable<string> labels)
     {
         ArgumentNullException.ThrowIfNull(labels);
         _labels = [.. labels.Select(RowKit.OneRow)];
@@ -133,9 +142,9 @@ public sealed partial class LineChart : PlotChart<LineChart>
 
     // ------------------------------------------------------------------ data
 
-    private Series Find(string name)
+    private Series Find(StyledLine label)
     {
-        name = RowKit.OneRow(name);
+        string name = RowKit.OneRow(label.Plain());
         foreach (Series known in _series)
             if (known.Name == name) return known;
         var series = new Series(name);

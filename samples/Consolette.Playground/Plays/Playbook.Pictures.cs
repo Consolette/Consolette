@@ -89,10 +89,10 @@ public static partial class Playbook
         Play.Program("Export", k =>
             {
                 var chart = new BarChart().Add("London", 1280).Add("Leeds", 940);
-                if (k.On("Text")) UI.Write(chart.ToText(k.Number("Width")));
-                if (k.On("HTML")) UI.Write(chart.ToHtml(k.Number("Width")));
-                if (k.On("SVG")) UI.Write(chart.ToSvg(k.Number("Width")));
-                if (k.On("Markdown")) UI.Write(new Table("City", "Sold").Row("London", 1280).Row("Leeds", 940).Style(TableStyles.Markdown).ToText(k.Number("Width")));
+                if (k.On("Text")) UI.Say(chart.ToText(k.Number("Width")));
+                if (k.On("HTML")) UI.Say(chart.ToHtml(k.Number("Width")));
+                if (k.On("SVG")) UI.Say(chart.ToSvg(k.Number("Width")));
+                if (k.On("Markdown")) UI.Say(new Table("City", "Sold").Row("London", 1280).Row("Leeds", 940).Style(TableStyles.Markdown).ToText(k.Number("Width")));
             })
             .Toggle("Text", on: true)
             .Toggle("HTML")

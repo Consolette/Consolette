@@ -1,4 +1,6 @@
 // Written by tools/generate_commands.py. Change that file, not this one.
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>A command without values yet. Every option and argument that you add becomes one more parameter of <c>Do</c>.</summary>
@@ -15,57 +17,57 @@ public sealed class UiCommand : UiCommandBase<UiCommand>
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>Runs before every command of this one, with the values of the options so far. The place for shared options.</summary>
@@ -76,6 +78,7 @@ public sealed class UiCommand : UiCommandBase<UiCommand>
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand Before(Func<Task> work)
     {
         Definition.Before.Add(async v => await work().ConfigureAwait(false));
@@ -86,6 +89,7 @@ public sealed class UiCommand : UiCommandBase<UiCommand>
     public UiCommand Do(Action work) => Runs((v, _) => { work(); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand Do(Func<int> work) => Runs((v, _) => new(work()));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -98,6 +102,7 @@ public sealed class UiCommand : UiCommandBase<UiCommand>
     public UiCommand Do(Func<CancellationToken, Task> work) => Runs(async (v, stop) => { await work(stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand Do(Func<CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(stop)), handlesCancel: true);
 
     private UiCommand Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -124,64 +129,64 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1> Check(Func<T1, bool> ok, string message)
+    public UiCommand<T1> Check(Func<T1, bool> ok, StyledLine message)
     {
-        if (_p1.Compute is null) _p1.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p1)), message);
+        if (_p1.Compute is null) _p1.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p1)), message.Plain());
         return this;
     }
 
@@ -214,9 +219,9 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiOptions<TValue> As<TValue>(Func<T1, TValue> make) => new(v => make(v.Get(_p1)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1> Need(Func<T1, bool> ok, string message)
+    public UiCommand<T1> Need(Func<T1, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1)), message);
+        Definition.Need(v => ok(v.Get(_p1)), message.Plain());
         return this;
     }
 
@@ -228,6 +233,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1> Before(Func<T1, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1)).ConfigureAwait(false));
@@ -238,6 +244,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiCommand<T1> Do(Action<T1> work) => Runs((v, _) => { work(v.Get(_p1)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1> Do(Func<T1, int> work) => Runs((v, _) => new(work(v.Get(_p1))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -250,6 +257,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiCommand<T1> Do(Func<T1, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1> Do(Func<T1, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), stop)), handlesCancel: true);
 
     private UiCommand<T1> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -277,64 +285,64 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2> Check(Func<T2, bool> ok, string message)
+    public UiCommand<T1, T2> Check(Func<T2, bool> ok, StyledLine message)
     {
-        if (_p2.Compute is null) _p2.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p2)), message);
+        if (_p2.Compute is null) _p2.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p2)), message.Plain());
         return this;
     }
 
@@ -367,9 +375,9 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiOptions<TValue> As<TValue>(Func<T1, T2, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2> Need(Func<T1, T2, bool> ok, string message)
+    public UiCommand<T1, T2> Need(Func<T1, T2, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2)), message.Plain());
         return this;
     }
 
@@ -381,6 +389,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2> Before(Func<T1, T2, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2)).ConfigureAwait(false));
@@ -391,6 +400,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiCommand<T1, T2> Do(Action<T1, T2> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2> Do(Func<T1, T2, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -403,6 +413,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiCommand<T1, T2> Do(Func<T1, T2, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2> Do(Func<T1, T2, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -431,64 +442,64 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, T3, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, T3, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, T3, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, T3, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, T3, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, T3, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, T3, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, T3, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, T3, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, T3, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, T3, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, T3, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, T3, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, T3, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, T3, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, T3, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, T3, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, _p3, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, _p3, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3> Check(Func<T3, bool> ok, string message)
+    public UiCommand<T1, T2, T3> Check(Func<T3, bool> ok, StyledLine message)
     {
-        if (_p3.Compute is null) _p3.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p3)), message);
+        if (_p3.Compute is null) _p3.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p3)), message.Plain());
         return this;
     }
 
@@ -521,9 +532,9 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3> Need(Func<T1, T2, T3, bool> ok, string message)
+    public UiCommand<T1, T2, T3> Need(Func<T1, T2, T3, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3)), message.Plain());
         return this;
     }
 
@@ -535,6 +546,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3> Before(Func<T1, T2, T3, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3)).ConfigureAwait(false));
@@ -545,6 +557,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiCommand<T1, T2, T3> Do(Action<T1, T2, T3> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3> Do(Func<T1, T2, T3, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -557,6 +570,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiCommand<T1, T2, T3> Do(Func<T1, T2, T3, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3> Do(Func<T1, T2, T3, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -586,64 +600,64 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, T3, T4, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, T3, T4, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, T3, T4, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, T3, T4, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, T3, T4, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, T3, T4, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, T3, T4, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, T3, T4, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, T3, T4, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, _p3, _p4, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, _p3, _p4, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3, T4> Check(Func<T4, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4> Check(Func<T4, bool> ok, StyledLine message)
     {
-        if (_p4.Compute is null) _p4.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p4)), message);
+        if (_p4.Compute is null) _p4.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p4)), message.Plain());
         return this;
     }
 
@@ -676,9 +690,9 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, T4, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3, T4> Need(Func<T1, T2, T3, T4, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4> Need(Func<T1, T2, T3, T4, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)), message.Plain());
         return this;
     }
 
@@ -690,6 +704,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3, T4> Before(Func<T1, T2, T3, T4, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)).ConfigureAwait(false));
@@ -700,6 +715,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiCommand<T1, T2, T3, T4> Do(Action<T1, T2, T3, T4> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3, T4> Do(Func<T1, T2, T3, T4, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -712,6 +728,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiCommand<T1, T2, T3, T4> Do(Func<T1, T2, T3, T4, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3, T4> Do(Func<T1, T2, T3, T4, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3, T4> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -742,64 +759,64 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, T3, T4, T5, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, T3, T4, T5, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, T3, T4, T5, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, T3, T4, T5, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, _p3, _p4, _p5, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, _p3, _p4, _p5, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5> Check(Func<T5, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5> Check(Func<T5, bool> ok, StyledLine message)
     {
-        if (_p5.Compute is null) _p5.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p5)), message);
+        if (_p5.Compute is null) _p5.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p5)), message.Plain());
         return this;
     }
 
@@ -832,9 +849,9 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, T4, T5, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3, T4, T5> Need(Func<T1, T2, T3, T4, T5, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5> Need(Func<T1, T2, T3, T4, T5, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)), message.Plain());
         return this;
     }
 
@@ -846,6 +863,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3, T4, T5> Before(Func<T1, T2, T3, T4, T5, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)).ConfigureAwait(false));
@@ -856,6 +874,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiCommand<T1, T2, T3, T4, T5> Do(Action<T1, T2, T3, T4, T5> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3, T4, T5> Do(Func<T1, T2, T3, T4, T5, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -868,6 +887,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiCommand<T1, T2, T3, T4, T5> Do(Func<T1, T2, T3, T4, T5, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3, T4, T5> Do(Func<T1, T2, T3, T4, T5, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3, T4, T5> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -899,64 +919,64 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, _p3, _p4, _p5, _p6, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, _p3, _p4, _p5, _p6, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6> Check(Func<T6, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6> Check(Func<T6, bool> ok, StyledLine message)
     {
-        if (_p6.Compute is null) _p6.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p6)), message);
+        if (_p6.Compute is null) _p6.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p6)), message.Plain());
         return this;
     }
 
@@ -989,9 +1009,9 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, T4, T5, T6, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6> Need(Func<T1, T2, T3, T4, T5, T6, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6> Need(Func<T1, T2, T3, T4, T5, T6, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)), message.Plain());
         return this;
     }
 
@@ -1003,6 +1023,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3, T4, T5, T6> Before(Func<T1, T2, T3, T4, T5, T6, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)).ConfigureAwait(false));
@@ -1013,6 +1034,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiCommand<T1, T2, T3, T4, T5, T6> Do(Action<T1, T2, T3, T4, T5, T6> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3, T4, T5, T6> Do(Func<T1, T2, T3, T4, T5, T6, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -1025,6 +1047,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiCommand<T1, T2, T3, T4, T5, T6> Do(Func<T1, T2, T3, T4, T5, T6, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3, T4, T5, T6> Do(Func<T1, T2, T3, T4, T5, T6, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3, T4, T5, T6> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -1057,64 +1080,64 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     }
 
     /// <summary>A word that must be given, by its position: <c>&lt;name&gt;</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Argument<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Argument<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain()));
 
     /// <summary>A word that may be left out.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Argument<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Argument, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Argument<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Argument, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>All words that are left.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext[]> Arguments<TNext>(string name, string help, int atLeast = 0) =>
-        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
+        With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
     /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Option<TNext>(string name, string help) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Option<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
     /// <summary>An option with a value: <c>--count 3</c>, <c>--count=3</c>, <c>-n 3</c>. Without it the command gets the fallback.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Option<TNext>(string name, string help, TNext fallback) =>
-        With(new Parameter<TNext>(ParameterKind.Option, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Option<TNext>(string name, StyledLine help, TNext fallback) =>
+        With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>An option that may be given several times: <c>--tag a --tag b</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext[]> Options<TNext>(string name, string help) =>
-        With(new Parameter<TNext[]>(ParameterKind.Option, name, help, [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext[]> Options<TNext>(string name, StyledLine help) =>
+        With(new Parameter<TNext[]>(ParameterKind.Option, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Names with values: <c>--set color=red --set size=3</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, IReadOnlyDictionary<string, string>> Pairs(string name, string help) =>
-        With(CommandLine.Pairs(name, help));
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, IReadOnlyDictionary<string, string>> Pairs(string name, StyledLine help) =>
+        With(CommandLine.Pairs(name, help.Plain()));
 
     /// <summary>
     /// A switch: <c>--force</c>. <c>--no-force</c> switches it off. With the fallback <c>true</c> the help shows <c>--no-force</c>,
     /// so write there what happens without it.
     /// </summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, bool> Flag(string name, string help, bool fallback = false) =>
-        With(new Parameter<bool>(ParameterKind.Flag, name, help, fallback) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, bool> Flag(string name, StyledLine help, bool fallback = false) =>
+        With(new Parameter<bool>(ParameterKind.Flag, name, help.Plain(), fallback) { HasFallback = true });
 
     /// <summary>Counts how often it was given: <c>-vvv</c> is 3.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, int> Count(string name, string help) =>
-        With(new Parameter<int>(ParameterKind.Count, name, help) { HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, int> Count(string name, StyledLine help) =>
+        With(new Parameter<int>(ParameterKind.Count, name, help.Plain()) { HasFallback = true });
 
     /// <summary>Everything behind <c>--</c>, untouched. For the command line of another program.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, string[]> Rest(string name, string help) =>
-        With(new Parameter<string[]>(ParameterKind.Rest, name, help, [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, string[]> Rest(string name, StyledLine help) =>
+        With(new Parameter<string[]>(ParameterKind.Rest, name, help.Plain(), [], typeof(string), all => [.. all.Select(x => (string)x!)]) { IsMany = true, HasFallback = true });
 
     /// <summary>Several options that become one value. They get their own title in the help.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Group<TNext>(string title, Func<UiCommand, UiOptions<TNext>> build)
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Group<TNext>(StyledLine title, Func<UiCommand, UiOptions<TNext>> build)
     {
         ArgumentNullException.ThrowIfNull(build);
         string? before = Definition.NextParameterSection;
-        Definition.NextParameterSection = title;
+        Definition.NextParameterSection = title.Plain();
         UiOptions<TNext> options = build(new UiCommand(Definition));
         Definition.NextParameterSection = before;
-        return new(Definition, _p1, _p2, _p3, _p4, _p5, _p6, _p7, new Parameter<TNext>(ParameterKind.Group, "", title) { Compute = options.Make });
+        return new(Definition, _p1, _p2, _p3, _p4, _p5, _p6, _p7, new Parameter<TNext>(ParameterKind.Group, "", title.Plain()) { Compute = options.Make });
     }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Check(Func<T7, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Check(Func<T7, bool> ok, StyledLine message)
     {
-        if (_p7.Compute is null) _p7.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p7)), message);
+        if (_p7.Compute is null) _p7.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p7)), message.Plain());
         return this;
     }
 
@@ -1147,9 +1170,9 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, T4, T5, T6, T7, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Need(Func<T1, T2, T3, T4, T5, T6, T7, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Need(Func<T1, T2, T3, T4, T5, T6, T7, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)), message.Plain());
         return this;
     }
 
@@ -1161,6 +1184,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Before(Func<T1, T2, T3, T4, T5, T6, T7, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)).ConfigureAwait(false));
@@ -1171,6 +1195,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Do(Action<T1, T2, T3, T4, T5, T6, T7> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Do(Func<T1, T2, T3, T4, T5, T6, T7, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -1183,6 +1208,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Do(Func<T1, T2, T3, T4, T5, T6, T7, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> Do(Func<T1, T2, T3, T4, T5, T6, T7, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3, T4, T5, T6, T7> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)
@@ -1210,10 +1236,10 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     { _p1 = p1; _p2 = p2; _p3 = p3; _p4 = p4; _p5 = p5; _p6 = p6; _p7 = p7; _p8 = p8; }
 
     /// <summary>The value before must fulfill this. The message continues its name: <c>.Check(n => n > 0, "must be more than 0")</c>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Check(Func<T8, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Check(Func<T8, bool> ok, StyledLine message)
     {
-        if (_p8.Compute is null) _p8.Check(ok, message);
-        else Definition.Need(v => ok(v.Get(_p8)), message);
+        if (_p8.Compute is null) _p8.Check(ok, message.Plain());
+        else Definition.Need(v => ok(v.Get(_p8)), message.Plain());
         return this;
     }
 
@@ -1246,9 +1272,9 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     public UiOptions<TValue> As<TValue>(Func<T1, T2, T3, T4, T5, T6, T7, T8, TValue> make) => new(v => make(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)));
 
     /// <summary>Several values must fit together. Wrong ones end with the message and exit code 2.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Need(Func<T1, T2, T3, T4, T5, T6, T7, T8, bool> ok, string message)
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Need(Func<T1, T2, T3, T4, T5, T6, T7, T8, bool> ok, StyledLine message)
     {
-        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)), message);
+        Definition.Need(v => ok(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)), message.Plain());
         return this;
     }
 
@@ -1260,6 +1286,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     }
 
     /// <summary>Runs before every command of this one, and is waited for.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Before(Func<T1, T2, T3, T4, T5, T6, T7, T8, Task> work)
     {
         Definition.Before.Add(async v => await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)).ConfigureAwait(false));
@@ -1270,6 +1297,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Do(Action<T1, T2, T3, T4, T5, T6, T7, T8> work) => Runs((v, _) => { work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8)); return new(0); });
 
     /// <summary>What the command does. The result is the exit code.</summary>
+    [OverloadResolutionPriority(1)] // for a function that only throws: .Do(() => throw …)
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Do(Func<T1, T2, T3, T4, T5, T6, T7, T8, int> work) => Runs((v, _) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8))));
 
     /// <summary>What the command does, with <c>await</c>. The exit code is 0.</summary>
@@ -1282,6 +1310,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Do(Func<T1, T2, T3, T4, T5, T6, T7, T8, CancellationToken, Task> work) => Runs(async (v, stop) => { await work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8), stop).ConfigureAwait(false); return 0; }, handlesCancel: true);
 
     /// <summary>What the command does. The last parameter tells when somebody pressed Ctrl+C, the result is the exit code.</summary>
+    [OverloadResolutionPriority(1)]
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Do(Func<T1, T2, T3, T4, T5, T6, T7, T8, CancellationToken, Task<int>> work) => Runs((v, stop) => new(work(v.Get(_p1), v.Get(_p2), v.Get(_p3), v.Get(_p4), v.Get(_p5), v.Get(_p6), v.Get(_p7), v.Get(_p8), stop)), handlesCancel: true);
 
     private UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Runs(Func<CommandValues, CancellationToken, ValueTask<int>> handler, bool handlesCancel = false)

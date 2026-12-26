@@ -55,12 +55,12 @@ public sealed partial class Calendar : UiBlock<Calendar>
     /// A calendar of your items: <c>Calendar.From(releases, r => r.Day, r => r.Name)</c>. It begins with the month of
     /// the first item and has as many months as the items need, at most twelve.
     /// </summary>
-    public static Calendar From<T>(IEnumerable<T> items, Func<T, DateOnly> day, Func<T, string>? text = null, Func<T, Tone>? tone = null)
+    public static Calendar From<T>(IEnumerable<T> items, Func<T, DateOnly> day, Func<T, StyledLine>? text = null, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(day);
         List<Entry> entries = [.. items.Select(item => (Item: item, Day: day(item)))
-            .Select(x => new Entry(x.Day, x.Day, tone?.Invoke(x.Item) ?? Tone.Accent, text?.Invoke(x.Item) ?? string.Empty))];
+            .Select(x => new Entry(x.Day, x.Day, tone?.Invoke(x.Item) ?? Tone.Accent, text?.Invoke(x.Item).Plain() ?? string.Empty))];
         if (entries.Count == 0) throw new ArgumentException("A calendar needs at least one item to know its month.", nameof(items));
         DateOnly first = entries.Min(e => e.From), last = entries.Max(e => e.To);
         var calendar = new Calendar(first.Year, first.Month).Months(Math.Min(12, (last.Year - first.Year) * 12 + last.Month - first.Month + 1));
@@ -69,23 +69,23 @@ public sealed partial class Calendar : UiBlock<Calendar>
     }
 
     /// <summary>A calendar of your items, for items with a time.</summary>
-    public static Calendar From<T>(IEnumerable<T> items, Func<T, DateTime> day, Func<T, string>? text = null, Func<T, Tone>? tone = null)
+    public static Calendar From<T>(IEnumerable<T> items, Func<T, DateTime> day, Func<T, StyledLine>? text = null, Func<T, Tone>? tone = null)
     {
         ArgumentNullException.ThrowIfNull(day);
         return From(items, item => DateOnly.FromDateTime(day(item)), text, tone);
     }
 
     /// <summary>Marks a day. With a text it is also in the list below the calendar.</summary>
-    public Calendar Mark(DateOnly day, Tone tone = Tone.Accent, string text = "") => Add(day, day, tone, text);
+    public Calendar Mark(DateOnly day, Tone tone = Tone.Accent, StyledLine? text = null) => Add(day, day, tone, text);
 
     /// <summary>Marks a day. With a text it is also in the list below the calendar.</summary>
-    public Calendar Mark(DateTime day, Tone tone = Tone.Accent, string text = "") => Mark(DateOnly.FromDateTime(day), tone, text);
+    public Calendar Mark(DateTime day, Tone tone = Tone.Accent, StyledLine? text = null) => Mark(DateOnly.FromDateTime(day), tone, text);
 
     /// <summary>Marks a day of the first month: <c>.Mark(15, Tone.Success, "Release")</c>.</summary>
-    public Calendar Mark(int day, Tone tone = Tone.Accent, string text = "") => Mark(DayOf(day), tone, text);
+    public Calendar Mark(int day, Tone tone = Tone.Accent, StyledLine? text = null) => Mark(DayOf(day), tone, text);
 
     /// <summary>Marks several days that belong together.</summary>
-    public Calendar Mark(IEnumerable<DateOnly> days, Tone tone = Tone.Accent, string text = "")
+    public Calendar Mark(IEnumerable<DateOnly> days, Tone tone = Tone.Accent, StyledLine? text = null)
     {
         ArgumentNullException.ThrowIfNull(days);
         foreach (DateOnly day in days) Add(day, day, tone, text);
@@ -93,11 +93,11 @@ public sealed partial class Calendar : UiBlock<Calendar>
     }
 
     /// <summary>Marks all days from one to another, for example a holiday.</summary>
-    public Calendar Range(DateOnly from, DateOnly to, Tone tone = Tone.Accent, string text = "") =>
+    public Calendar Range(DateOnly from, DateOnly to, Tone tone = Tone.Accent, StyledLine? text = null) =>
         from <= to ? Add(from, to, tone, text) : Add(to, from, tone, text);
 
     /// <summary>Marks all days from one to another in the first month.</summary>
-    public Calendar Range(int from, int to, Tone tone = Tone.Accent, string text = "") => Range(DayOf(from), DayOf(to), tone, text);
+    public Calendar Range(int from, int to, Tone tone = Tone.Accent, StyledLine? text = null) => Range(DayOf(from), DayOf(to), tone, text);
 
     /// <summary>Sets the day that stands out as today. Only <c>new Calendar()</c> reads the clock.</summary>
     public Calendar Today(DateOnly day)
@@ -170,9 +170,9 @@ public sealed partial class Calendar : UiBlock<Calendar>
         return this;
     }
 
-    private Calendar Add(DateOnly from, DateOnly to, Tone tone, string text)
+    private Calendar Add(DateOnly from, DateOnly to, Tone tone, StyledLine? text)
     {
-        _entries.Add(new Entry(from, to, tone, text ?? string.Empty));
+        _entries.Add(new Entry(from, to, tone, text.Plain()));
         return this;
     }
 

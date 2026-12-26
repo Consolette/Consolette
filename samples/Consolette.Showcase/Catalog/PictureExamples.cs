@@ -155,10 +155,10 @@ public static class EmojiExamples
 {
     public static IReadOnlyList<Example> All { get; } =
     [
-        Example.Of("Emoji", "Names in a text", "UI.Say and UI.Markup know them.",
+        Example.Of("Emoji", "Names in a text", "$\"…\" and UI.Markup know them.",
             () => UI.Markup(":rocket: Version 2.4.1 is online :tada:"),
             code: """
-                UI.Say(":rocket: Version 2.4.1 is online :tada:");
+                UI.Say($":rocket: Version 2.4.1 is online :tada:");
                 """),
         Example.Of("Emoji", "Everything else stays text", "Times, addresses and unknown names are never touched. A backslash keeps a name as text.",
             () => UI.Markup("""
@@ -199,7 +199,7 @@ public static class ExportExamples
                 Recording report = UI.Record(() =>
                 {
                     Console.WriteLine("Checking 6 servers ...");
-                    UI.Say("<success>5</> are fine, <error>1</> is off");
+                    UI.Say($"<success>5</> are fine, <error>1</> is off");
                     BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu).Print();
                 }, width: 48);
                 report.Save("report.svg", title: "check-servers");
@@ -229,7 +229,7 @@ public static class ExportExamples
                 var table = Table.From(servers.Take(3));
                 foreach (string file in new[] { "servers.svg", "servers.html", "servers.md" }) table.Save(file);
                 table.Print();
-                UI.Say("<success>✓</> servers.svg, servers.html, servers.md");
+                UI.Say($"<success>✓</> servers.svg, servers.html, servers.md");
                 """),
         Example.Of("Export", "As a text", "ToText for logs and mails, ToAnsi with colors, ToHtml and ToSvg for pages.",
             () => UI.Line(Table.From(servers.Take(2)).Style(TableStyles.Markdown).ToText(60)),
@@ -272,7 +272,7 @@ public static class ExportExamples
     private static void Report()
     {
         Console.WriteLine("Checking 6 servers ...");
-        UI.Say("<success>5</> are fine, <error>1</> is off");
+        UI.Say($"<success>5</> are fine, <error>1</> is off");
         BarChart.From(servers.Take(3), s => s.Name, s => s.Cpu).Print();
     }
 

@@ -15,7 +15,7 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
     private int _height = 8;
 
     /// <summary>One column for every item of a list.</summary>
-    public static ColumnChart From<T>(IEnumerable<T> items, Func<T, string> label, Func<T, double> value) =>
+    public static ColumnChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value) =>
         Fill(new ColumnChart(), items, label, value);
 
     /// <summary>One bar for every entry: <c>ColumnChart.From(countries).Sorted()</c> for a dictionary of names and numbers.</summary>

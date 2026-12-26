@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Consolette;
 
 /// <summary>
@@ -23,7 +25,15 @@ public sealed class ValueBox<T> : WordPrompt<ValueBox<T>, T>
         return this;
     }
 
-    /// <summary>The text of a value, for the default, the suggestions and the answer.</summary>
+    /// <summary>The text of a value, for the default, the suggestions and the answer: <c>.Show(size => $"{size:bytes}")</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public ValueBox<T> Show(Func<T, StyledLine> show)
+    {
+        ArgumentNullException.ThrowIfNull(show);
+        return Show((Func<T, string>)(value => show(value).Plain()));
+    }
+
+    /// <summary>Names a method that gives the text of a value.</summary>
     public ValueBox<T> Show(Func<T, string> show)
     {
         _show = show ?? throw new ArgumentNullException(nameof(show));
@@ -31,9 +41,9 @@ public sealed class ValueBox<T> : WordPrompt<ValueBox<T>, T>
     }
 
     /// <summary>Sets the message for a text that is not such a value.</summary>
-    public ValueBox<T> WrongText(string message)
+    public ValueBox<T> WrongText(StyledLine message)
     {
-        _message = message;
+        _message = message.Plain();
         return this;
     }
 

@@ -29,9 +29,9 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     }
 
     /// <summary>The user has to type something.</summary>
-    public PasswordBox Required(string message = "Please type the password")
+    public PasswordBox Required(StyledLine? message = null)
     {
-        _required = message;
+        _required = message.Or("Please type the password");
         return this;
     }
 

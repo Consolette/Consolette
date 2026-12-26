@@ -9,10 +9,10 @@ public sealed partial class Badge
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
         var row = new Row();
-        foreach ((string label, string value, Tone tone) in _items)
+        foreach ((StyledLine? label, StyledLine value, Tone tone) in _items)
         {
             if (row.Count > 0) row.Put(", ", theme.MutedStyle);
-            row.Put(PlainLooks.Pair(label, RowKit.Of(value, tone.Style(theme)), theme));
+            row.Put(PlainLooks.Pair(label?.Row(theme, theme.TextStyle) ?? [], value.Row(theme, tone.Style(theme))));
         }
 
         return TextLayout.Wrap(row, width);
@@ -29,14 +29,14 @@ public sealed partial class StatCard
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        Row value = RowKit.Of(_value, theme.TextStyle.Bold());
+        Row value = _value.Row(theme, theme.TextStyle.Bold());
         if (_change is { } change)
         {
             string text = change == 0 ? "no change" : double.IsFinite(change) ? $"{(change > 0 ? "up" : "down")} {RowKit.Number(Math.Abs(change))}%" : "change unknown";
             value.Put(", ", theme.MutedStyle).Put(text, ChangeTone(change).Style(theme));
         }
 
-        if (_note.Length > 0) value.Put(", ", theme.MutedStyle).Put(RowKit.Clean(_note), theme.MutedStyle);
+        if (_note is { IsEmpty: false }) value.Put(", ", theme.MutedStyle).Put(_note.Row(theme, theme.MutedStyle));
         return TextLayout.Wrap(PlainLooks.Pair(TitleRow(theme, theme.TextStyle), value), width);
     }
 }
@@ -46,7 +46,7 @@ public sealed partial class KeyHelp
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
         // All keys are a list. The few keys at the end of a screen stand in one line.
-        Row[] keys = [.. _keys.Select(k => PlainLooks.Pair(PlainRows.Of(RowKit.Of(k.Key, theme.AccentStyle)), RowKit.Of(k.Text, theme.TextStyle)))];
+        Row[] keys = [.. _keys.Select(k => PlainLooks.Pair(k.Key.Row(theme, theme.AccentStyle), k.Text.Row(theme, theme.TextStyle)))];
         if (_all) return [.. keys.SelectMany(key => TextLayout.Wrap(key, width))];
         var row = new Row();
         foreach (Row key in keys) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(key);
@@ -162,9 +162,9 @@ public sealed partial class Picture
     private string _about = string.Empty;
 
     /// <summary>Says what the picture shows, for <see cref="UI.Plain"/>: <c>.Describe("The harbor at sunset")</c>.</summary>
-    public Picture Describe(string text)
+    public Picture Describe(StyledLine text)
     {
-        _about = text ?? string.Empty;
+        _about = text.Plain();
         return this;
     }
 
@@ -177,9 +177,9 @@ public sealed partial class Canvas
     private string _about = string.Empty;
 
     /// <summary>Says what the drawing shows, for <see cref="UI.Plain"/>. The texts of the drawing are always shown there.</summary>
-    public Canvas Describe(string text)
+    public Canvas Describe(StyledLine text)
     {
-        _about = text ?? string.Empty;
+        _about = text.Plain();
         return this;
     }
 
@@ -228,7 +228,8 @@ public sealed partial class Chips
     {
         if (_items.Count == 0) return RowKit.NoData(theme);
         var row = new Row();
-        foreach ((string text, _) in _items) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(_selected.Contains(text) ? text + " (on)" : text, theme.TextStyle);
+        foreach ((StyledLine text, _) in _items)
+            row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(text.Row(theme, theme.TextStyle)).Put(_selected.Contains(text.PlainText) ? " (on)" : string.Empty, theme.TextStyle);
         return TextLayout.Wrap(row, width);
     }
 }

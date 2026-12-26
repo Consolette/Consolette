@@ -120,7 +120,7 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     /// <summary>The sum of ids says nothing, so a column such as "Id" or "OrderId" has none by itself.</summary>
     internal bool HasTotal => _total ?? !IsId(Spec.Header.PlainText);
 
-    internal TableColumn(string header, Func<T, object?> value) : this(new ColumnSpec { Header = header }, value)
+    internal TableColumn(StyledLine header, Func<T, object?> value) : this(new ColumnSpec { Header = header }, value)
     {
     }
 
@@ -165,5 +165,12 @@ public sealed class TableColumn<T> : ColumnOptions<TableColumn<T>>
     {
         Shown = show;
         return this;
+    }
+
+    /// <summary>Shows a text instead of the value: <c>.Show(f => $"&lt;b&gt;{f.Size:bytes}&lt;/&gt;")</c>.</summary>
+    public TableColumn<T> Show(Func<T, StyledLine?> show)
+    {
+        ArgumentNullException.ThrowIfNull(show);
+        return Show((Func<T, object?>)(item => show(item)?.AsValue));
     }
 }

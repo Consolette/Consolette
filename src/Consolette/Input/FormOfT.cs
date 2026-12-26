@@ -31,10 +31,15 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     /// Creates a form that starts with the values of <paramref name="item"/>. After the answer the same object has the new values; a record,
     /// which never changes, comes back as a new one. After Esc nothing has changed.
     /// </summary>
-    public Form(T item, StyledLine? title = null, IInputReader? reader = null) : base(title, reader)
+    public Form(StyledLine? title, T item, IInputReader? reader = null) : base(title, reader)
     {
         ArgumentNullException.ThrowIfNull(item);
         _object = new ObjectMaker<T>(item, hasGiven: true);
+    }
+
+    /// <summary>Creates a form without a title that starts with the values of <paramref name="item"/>.</summary>
+    public Form(T item, IInputReader? reader = null) : this(null, item, reader)
+    {
     }
 
     // ------------------------------------------------------------------ fields
@@ -105,7 +110,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
         Add(code, facts => PropertyQuestion.Started<Select<TValue>, TValue>(facts, new Select<TValue>(facts.Label)), more);
 
     /// <summary>Adds a field for one item of a list: <c>.Select(u => u.City, cities, c => c.Name)</c>.</summary>
-    public Form<T> Select<TValue>(Func<T, TValue> property, IEnumerable<TValue> items, Func<TValue, string>? show = null, Action<Select<TValue>>? more = null,
+    public Form<T> Select<TValue>(Func<T, TValue> property, IEnumerable<TValue> items, Func<TValue, StyledLine>? show = null, Action<Select<TValue>>? more = null,
         [CallerArgumentExpression(nameof(property))] string code = "") =>
         Add(code, facts => PropertyQuestion.Started<Select<TValue>, TValue>(facts, Filled(new Select<TValue>(facts.Label), show).Items(items)), more);
 
@@ -113,7 +118,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     /// Adds a field for one item of a list that depends on the other answers: <c>.Select(u => u.City, u => CitiesOf(u.Country))</c>. The function is
     /// called again when another answer has changed.
     /// </summary>
-    public Form<T> Select<TValue>(Func<T, TValue> property, Func<T, IEnumerable<TValue>> items, Func<TValue, string>? show = null, Action<Select<TValue>>? more = null,
+    public Form<T> Select<TValue>(Func<T, TValue> property, Func<T, IEnumerable<TValue>> items, Func<TValue, StyledLine>? show = null, Action<Select<TValue>>? more = null,
         [CallerArgumentExpression(nameof(property))] string code = "")
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -125,7 +130,7 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     }
 
     /// <summary>Adds a field for some items of a list. The property can be an array, a <c>List</c>, a <c>HashSet</c> or an interface of them.</summary>
-    public Form<T> SelectMany<TValue>(Func<T, IEnumerable<TValue>?> property, IEnumerable<TValue> items, Func<TValue, string>? show = null,
+    public Form<T> SelectMany<TValue>(Func<T, IEnumerable<TValue>?> property, IEnumerable<TValue> items, Func<TValue, StyledLine>? show = null,
         Action<MultiSelect<TValue>>? more = null, [CallerArgumentExpression(nameof(property))] string code = "")
     {
         PropertyFacts facts = Of(code);

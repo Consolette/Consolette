@@ -79,7 +79,7 @@ internal sealed class CommandRunner(CommandDefinition root)
 
         if (line.WantsVersion)
         {
-            UI.Write(root.Version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0");
+            UI.Say(root.Version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0");
             return 0;
         }
 

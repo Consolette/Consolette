@@ -5,14 +5,14 @@ namespace Consolette;
 /// <summary>Names and values below each other, for settings and details. In a narrow window the value moves below its name.</summary>
 public sealed class KeyValueList : UiBlock<KeyValueList>
 {
-    private readonly record struct Item(string Key, string Text, UiComponent? Block, Tone Tone)
+    private readonly record struct Item(StyledLine Key, int KeyWidth, string Text, UiComponent? Block, Tone Tone)
     {
         public int Width(int room) => Block?.Measure(room).Width ?? CharacterWidth.Width(Text);
 
         public List<Row> Rows(int width, UiStyle color) => Block switch
         {
             null => RowKit.Wrap(Text, color, width),
-            StyledLine line => line.Layout(width, color),
+            { AsText: { } line } => line.Layout(width, color),
             _ => Block.RowsFor(width) is { Count: > 0 } rows ? rows : [[]],
         };
     }
@@ -23,14 +23,18 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
     /// <summary>
     /// Adds a line. The value can be a text, a number, a date and also any component, for example a badge or a bar.
     /// </summary>
-    public KeyValueList Add(string key, object? value, Tone tone = Tone.Default)
+    public KeyValueList Add(StyledLine key, object? value, Tone tone = Tone.Default)
     {
+        StyledLine name = key is null ? string.Empty : key.InOneRow();
         // A cell knows how every kind of value looks.
         TableCell? cell = value is UiComponent || UI.Values.Of(value) is not null ? new TableCell(value) : value as TableCell;
         if (tone == Tone.Default && cell is not null) tone = cell.Meaning;
-        _items.Add(new Item(RowKit.OneRow(key), cell is null ? RowKit.Expand(RowKit.Text(value)) : cell.Text, cell?.Block, tone));
+        _items.Add(new Item(name, CharacterWidth.Width(name.PlainText), cell is null ? RowKit.Expand(RowKit.Text(value)) : cell.Text, cell?.Block, tone));
         return this;
     }
+
+    /// <summary>Adds a line with a text: <c>.Add("Free", $"&lt;b&gt;{size:bytes}&lt;/&gt;")</c>.</summary>
+    public KeyValueList Add(StyledLine key, StyledLine? value, Tone tone = Tone.Default) => Add(key, value?.AsValue, tone);
 
     /// <summary>One line for every property of an object, with the same names as in a form, or for every entry of a dictionary.</summary>
     public static KeyValueList From<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T item) where T : notnull
@@ -71,7 +75,7 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
 
     private List<Row> Lines(int width, UiTheme theme)
     {
-        int keys = _items.Max(i => CharacterWidth.Width(i.Key));
+        int keys = _items.Max(i => i.KeyWidth);
         // The value stands beside its name when it gets at least 12 columns, or all it needs.
         int between = _style.Leader is null ? _style.Separator.Length : 5;
         int room = width - keys - between;
@@ -84,7 +88,8 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         var lines = new List<int>();
         foreach (Item item in _items)
         {
-            (string key, Tone tone) = (item.Key, item.Tone);
+            Tone tone = item.Tone;
+            Row key = item.Key.Row(theme, theme.AccentStyle);
             if (rows.Count > 0 && _style.RowLines)
             {
                 lines.Add(rows.Count);
@@ -94,13 +99,13 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
             UiStyle color = tone == Tone.Default ? theme.TextStyle : tone.Style(theme);
             if (!beside)
             {
-                rows.Add(RowKit.Of(key, theme.AccentStyle));
+                rows.Add(key);
                 rows.AddRange(item.Rows(Math.Max(1, width - 2), color).Select(row => RowKit.Of("  ", default).Put(row)));
                 continue;
             }
 
-            int free = keys - CharacterWidth.Width(key);
-            Row name = RowKit.Of(_style.KeysRight ? RowKit.Space(free) : "", default).Put(key, theme.AccentStyle);
+            int free = keys - item.KeyWidth;
+            Row name = RowKit.Of(_style.KeysRight ? RowKit.Space(free) : "", default).Put(key);
             if (_style.Leader is { } dot) name.Put(" " + RowKit.Repeat(dot, free + between - 2) + " ", theme.MutedStyle);
             else name.Put(_style.Separator, theme.MutedStyle).Put(_style.KeysRight ? "" : RowKit.Space(free), default);
             foreach (Row line in item.Rows(room, color))

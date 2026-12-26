@@ -9,17 +9,17 @@ public static partial class UI
     /// Runs another program: <c>if (!UI.Run("Installing", "npm", "install").Ok) return 1;</c>. While it runs its last lines stand
     /// below the title. After that one line with the time stays, and when it failed all of its output too. It throws nothing.
     /// </summary>
-    public static ProgramRun Run(string text, string program, params string[] arguments) => RunAsync(text, program, arguments).GetAwaiter().GetResult();
+    public static ProgramRun Run(StyledLine text, string program, params string[] arguments) => RunAsync(text, program, arguments).GetAwaiter().GetResult();
 
     /// <summary>Runs another program with a folder or variables of its own: <c>UI.Run("Building", new ProcessStartInfo("make") { WorkingDirectory = "src" })</c>.</summary>
-    public static ProgramRun Run(string text, ProcessStartInfo program) => RunAsync(text, program).GetAwaiter().GetResult();
+    public static ProgramRun Run(StyledLine text, ProcessStartInfo program) => RunAsync(text, program).GetAwaiter().GetResult();
 
     /// <summary>Runs another program and shows its last lines. Await the result.</summary>
-    public static Task<ProgramRun> RunAsync(string text, string program, params string[] arguments) =>
+    public static Task<ProgramRun> RunAsync(StyledLine text, string program, params string[] arguments) =>
         RunAsync(text, new ProcessStartInfo(program, arguments));
 
     /// <summary>Runs another program and shows its last lines. The program is ended when the token is cancelled.</summary>
-    public static async Task<ProgramRun> RunAsync(string text, ProcessStartInfo program, CancellationToken cancellationToken = default)
+    public static async Task<ProgramRun> RunAsync(StyledLine text, ProcessStartInfo program, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(program);
         using LiveStatus status = Status(text);

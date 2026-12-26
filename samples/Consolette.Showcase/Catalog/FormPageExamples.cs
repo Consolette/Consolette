@@ -57,12 +57,12 @@ public static class FormPageExamples
             () => new Form<Member>("New member").Type("Ann").Press(ConsoleKey.Enter).Type("12").Press(ConsoleKey.Enter),
             code: "using System.ComponentModel.DataAnnotations;\n\nMember member = UI.Fill<Member>(\"New member\");" + MemberCode),
         Example.Of("Form", "Change an object", "Every field starts with the value that is there. Only the properties that you name are asked.",
-            () => new Form<Member>(new Member("Ann", 34, DayOfWeek.Friday, false), "Profile").Number(m => m.Age).Select(m => m.Training).Press(ConsoleKey.Tab),
+            () => new Form<Member>("Profile", new Member("Ann", 34, DayOfWeek.Friday, false)).Number(m => m.Age).Select(m => m.Training).Press(ConsoleKey.Tab),
             code: """
                 using System.ComponentModel.DataAnnotations;
 
                 var ann = new Member("Ann", 34, DayOfWeek.Friday, SendNews: false);
-                ann = new Form<Member>(ann, "Profile").Number(m => m.Age).Select(m => m.Training).Ask();
+                ann = new Form<Member>("Profile", ann).Number(m => m.Age).Select(m => m.Training).Ask();
                 """ + MemberCode),
     ];
 }

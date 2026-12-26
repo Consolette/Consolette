@@ -18,7 +18,12 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     private bool _browses, _viewOnly;
 
     /// <summary>A grid with one row for every item. Without <c>.Column(...)</c> it has a column for every public property.</summary>
-    public DataGrid(IEnumerable<T> items, StyledLine? label = null, IInputReader? reader = null) : base(items, label, reader)
+    public DataGrid(IEnumerable<T> items, IInputReader? reader = null) : base(items, null, reader)
+    {
+    }
+
+    /// <summary>A grid with a question or a title above it: <c>new DataGrid&lt;Server&gt;("Servers", servers)</c>.</summary>
+    public DataGrid(StyledLine label, IEnumerable<T> items, IInputReader? reader = null) : base(items, label, reader)
     {
     }
 

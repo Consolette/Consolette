@@ -153,12 +153,12 @@ public sealed class ShellTests
         }
 
         return UI.App("shop", "Manages a small shop")
-            .Command("add", "Adds", c => c.Argument<string>("branch", "Its branch").Suggest(Fails).Do(UI.Write))
-            .Command("take", "Takes", c => c.Argument<string>("branch", "Its branch").OneOf(FailsLater).Do(UI.Write))
-            .Command("set", "Sets", c => c.Option<string>("server", "A server").OneOf(Fails).Do(UI.Write))
-            .Command("none", "Gives no list", c => c.Argument<string>("branch", "Its branch").Suggest(() => null!).Do(UI.Write))
-            .Command("ask", "Asks", c => c.Argument<string>("branch", "Which branch?").Suggest(Fails).Ask().Do(UI.Write))
-            .Command("check", "Checks", c => c.Argument<string>("word", "Word").Check(_ => throw new InvalidOperationException("bad rule"), "must fit").Do(UI.Write))
+            .Command("add", "Adds", c => c.Argument<string>("branch", "Its branch").Suggest(Fails).Do(word => UI.Say(word)))
+            .Command("take", "Takes", c => c.Argument<string>("branch", "Its branch").OneOf(FailsLater).Do(word => UI.Say(word)))
+            .Command("set", "Sets", c => c.Option<string>("server", "A server").OneOf(Fails).Do(word => UI.Say(word)))
+            .Command("none", "Gives no list", c => c.Argument<string>("branch", "Its branch").Suggest(() => null!).Do(word => UI.Say(word)))
+            .Command("ask", "Asks", c => c.Argument<string>("branch", "Which branch?").Suggest(Fails).Ask().Do(word => UI.Say(word)))
+            .Command("check", "Checks", c => c.Argument<string>("word", "Word").Check(_ => throw new InvalidOperationException("bad rule"), "must fit").Do(word => UI.Say(word)))
             .Command("list", "Shows all", c => c.Before(() => throw new InvalidOperationException("before")).Do(() => { }))
             .Command("three", "Gives 3", c => c.Do(() => 3))
             .After(code => code == 3 ? throw new InvalidOperationException("after") : code)

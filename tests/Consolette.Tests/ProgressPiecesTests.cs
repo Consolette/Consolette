@@ -175,9 +175,9 @@ public sealed class ProgressPiecesTests
         var screen = new MemoryScreen(60, 10);
         screen.Run(() =>
         {
-            foreach (string album in UI.Track(["Blue", "Red"], "Albums"))
+            foreach (string album in UI.Track("Albums", ["Blue", "Red"]))
             {
-                foreach (int song in UI.Track([1, 2, 3], album))
+                foreach (int song in UI.Track(album, [1, 2, 3]))
                 {
                     screen.Wait(0.25);
                     string[] rows = screen.Text.Split('\n');
@@ -191,7 +191,7 @@ public sealed class ProgressPiecesTests
                 Assert.DoesNotContain(album, screen.Text);
             }
 
-            foreach (int _ in UI.Track([1], "Alone")) { }
+            foreach (int _ in UI.Track("Alone", [1])) { }
         });
         Assert.Equal(2, screen.Text.Split('\n').Length);
         Assert.StartsWith("✓ Albums", screen.Text);
@@ -205,9 +205,9 @@ public sealed class ProgressPiecesTests
         var screen = new MemoryScreen(60, 10);
         await screen.Run(async () =>
         {
-            await foreach (int album in UI.Track(Later(2), "Albums", 2))
+            await foreach (int album in UI.Track("Albums", Later(2), 2))
             {
-                await foreach (int song in UI.Track(Later(3), $"Album {album}", 3))
+                await foreach (int song in UI.Track($"Album {album}", Later(3), 3))
                 {
                     await Task.Yield();
                     screen.Wait(0.1);
@@ -224,9 +224,9 @@ public sealed class ProgressPiecesTests
     {
         MemoryScreen screen = Play((s, p) =>
         {
-            foreach (int outer in p.Track([1, 2], "Outer"))
+            foreach (int outer in p.Track("Outer", [1, 2]))
             {
-                foreach (int _ in p.Track([1, 2], $"Inner {outer}")) s.Wait(0.1);
+                foreach (int _ in p.Track($"Inner {outer}", [1, 2])) s.Wait(0.1);
             }
 
             Assert.Single(p.Tasks);
@@ -240,9 +240,9 @@ public sealed class ProgressPiecesTests
         var pipe = MemoryScreen.Pipe();
         pipe.Run(() =>
         {
-            foreach (int album in UI.Track([1, 2], "Albums"))
+            foreach (int album in UI.Track("Albums", [1, 2]))
             {
-                foreach (int _ in UI.Track([1, 2], "Songs")) { }
+                foreach (int _ in UI.Track("Songs", [1, 2])) { }
             }
         });
         Film.Shows("▸ Albums\n✓ Albums: 2 of 2 in 0 ms", pipe);

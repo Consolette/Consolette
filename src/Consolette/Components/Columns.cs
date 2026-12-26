@@ -15,10 +15,7 @@ public sealed class Columns : UiBlock<Columns>
     private bool _sameHeight, _auto;
 
     /// <summary>Components side by side.</summary>
-    public Columns(params UiComponent[] items) => _items.AddRange(items);
-
-    /// <summary>The components of a list side by side.</summary>
-    public Columns(IEnumerable<UiComponent> items) => _items.AddRange(items);
+    public Columns(params IEnumerable<UiComponent> items) => _items.AddRange(items);
 
     /// <summary>The texts of a list side by side, usually with <see cref="Auto"/>.</summary>
     public Columns(IEnumerable<string> texts) => _items.AddRange(texts.Select(text => (UiComponent)text));

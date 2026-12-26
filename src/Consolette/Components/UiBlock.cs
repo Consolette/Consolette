@@ -46,8 +46,8 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// </summary>
     private protected virtual List<Row> PlainLayout(int width, UiTheme theme) => Layout(width, theme);
 
-    /// <summary>Sets the title: a text, or <c>UI.Markup("...")</c> for one with colors.</summary>
-    public TSelf Title(StyledLine title)
+    /// <summary>Sets the title. In <c>$"…"</c> tags and formats work.</summary>
+    public TSelf Title(StyledLine? title)
     {
         // A title in a frame or in a line has only one row.
         _title = DrawsTitle && title is not null && title.PlainText.AsSpan().ContainsAny('\r', '\n') ? title.Change(RowKit.OneRow) : title;

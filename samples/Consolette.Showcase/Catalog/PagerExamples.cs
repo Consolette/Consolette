@@ -9,7 +9,7 @@ public static class PagerExamples
     [
         Example.Of("Pager", "A long text", "Arrows and Space scroll, q closes it. What fits into the window is simply printed, and so is everything in a pipe or a file.",
             () => new Pager(serverLog).Title("server.log"),
-            code: "UI.Pager(File.ReadAllText(\"server.log\"), \"server.log\");"),
+            code: "UI.Pager(\"server.log\", File.ReadAllText(\"server.log\"));"),
         Shown("Search", "The key / looks for a text, n goes to the next match. Your program can start with a search.",
             () => new Pager(serverLog)
                 .Title("server.log")
@@ -28,7 +28,7 @@ public static class PagerExamples
         Example.Of("Pager", "Lines that come later", "The lines of an IAsyncEnumerable, for example of a server or a program. Closing the window stops the source.",
             () => new Pager().Title("build").Follow().Add("step 1").Add("step 2").Add("step 3"),
             code: """
-                await UI.Pager(Steps(), "build");
+                await UI.Pager("build", Steps());
 
                 static async IAsyncEnumerable<string> Steps()
                 {
@@ -41,7 +41,7 @@ public static class PagerExamples
                 """),
         Example.Of("Pager", "A long table", "Any component can be shown. The header of a table stays, and the arrows left and right show the columns that do not fit.",
             () => new Pager(Table.From(sales)).Title("Sales"),
-            code: "UI.Pager(Table.From(sales), \"Sales\");"),
+            code: "UI.Pager(\"Sales\", Table.From(sales));"),
         Shown("A text to read", "Lines that are too long are hard to read, so the text stands on a page in the middle. The key o shows the headings, ] and [ go to the next and the last one.",
             () => new Pager(new Markdown(readme)).Style(PagerStyles.Page)),
         Shown("Long lines", "Without wrapping every line is one row. The key w changes it.",

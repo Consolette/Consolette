@@ -70,7 +70,7 @@ internal static class ReportCommands
             GuidePiece.End => 1..,
             _ => (piece == GuidePiece.Part || look.Loose ? 1 : 2)..^2,
         };
-        foreach (string row in rows[part]) UI.Write(row);
+        foreach (string row in rows[part]) Program.Drawn(row);
     }
 
     // ------------------------------------------------------------------ log

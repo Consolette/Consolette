@@ -23,7 +23,7 @@ public static partial class Playbook
             .Toggle("Full width", t => t.Expand())
             .Number("Rows", 1, 6, (t, rows) => t.MaxRows(rows)),
 
-        Play.Ask("DataGrid", "Item chosen", k => new DataGrid<Item>(k.Items, k.Text("Question")).Column("Name", x => x.Name).Column(k.Head(1), x => x.Group).Column(k.Head(2), x => x.Value))
+        Play.Ask("DataGrid", "Item chosen", k => new DataGrid<Item>(k.Text("Question"), k.Items).Column("Name", x => x.Name).Column(k.Head(1), x => x.Group).Column(k.Head(2), x => x.Value))
             .Choice("Style", Looks<TableStyle>(typeof(TableStyles)), (g, style) => g.Style(style))
             .Data(DataSets.All)
             .Text("Question", "Which one?")

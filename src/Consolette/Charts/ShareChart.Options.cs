@@ -7,9 +7,10 @@ public sealed partial class ShareChart
     private string? _format;
 
     /// <summary>Changes the value of a part, or adds it when there is none with this name.</summary>
-    public ShareChart Set(string label, double value)
+    public ShareChart Set(StyledLine label, double value)
     {
-        int at = _items.FindIndex(item => item.Label == RowKit.OneRow(label));
+        string name = RowKit.OneRow(label.Plain());
+        int at = _items.FindIndex(item => item.Label == name);
         if (at < 0) return Add(label, value);
         _items[at] = _items[at] with { Value = value };
         return this;
@@ -33,9 +34,9 @@ public sealed partial class ShareChart
     }
 
     /// <summary>Writes a text behind every value, for example " GB".</summary>
-    public ShareChart Unit(string unit)
+    public ShareChart Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return this;
     }
 

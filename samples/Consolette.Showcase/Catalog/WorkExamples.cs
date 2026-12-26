@@ -8,7 +8,7 @@ internal static class WorkExamples
         Movie.Example("Progress", "Many at the same time", "UI.Together works on several items at once. Below the bar stands only what runs now. An item that fails stays there, and the others go on.",
             """
             string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "data.json"];
-            await UI.Together(files, "Uploading", async (file, stop) =>
+            await UI.Together("Uploading", files, async (file, stop) =>
             {
                 await Task.Delay(Random.Shared.Next(400, 1500), stop); // your work
                 if (file == "app.js") throw new IOException("the server closed the connection");
@@ -18,9 +18,9 @@ internal static class WorkExamples
         Movie.Example("Progress", "A loop in a loop", "The inner loop stands below the outer one and goes away at its end.",
             """
             string[] albums = ["Blue Train", "Kind of Blue"];
-            foreach (var album in UI.Track(albums, "Albums"))
+            foreach (var album in UI.Track("Albums", albums))
             {
-                foreach (var song in UI.Track(Enumerable.Range(1, 5), album))
+                foreach (var song in UI.Track(album, Enumerable.Range(1, 5)))
                 {
                     Thread.Sleep(200); // your work
                 }
@@ -28,9 +28,9 @@ internal static class WorkExamples
             """,
             wait =>
             {
-                foreach (string album in UI.Track(["Blue Train", "Kind of Blue"], "Albums"))
+                foreach (string album in UI.Track("Albums", ["Blue Train", "Kind of Blue"]))
                 {
-                    foreach (int _ in UI.Track(Enumerable.Range(1, 5), album)) wait(0.2);
+                    foreach (int _ in UI.Track(album, Enumerable.Range(1, 5))) wait(0.2);
                 }
             }, still: 0.7),
         Movie.Example("Progress", "Good and bad pieces", "Say how a piece of the work went. The bar shows it, and the sum stands at the end.",
@@ -189,7 +189,7 @@ internal static class WorkExamples
     {
         string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "data.json"];
         var parts = new Parts(files.Length);
-        Task work = UI.Together(Enumerable.Range(0, files.Length), "Uploading", (i, _) => parts.Begin(i), most: 3, name: i => files[i]);
+        Task work = UI.Together("Uploading", Enumerable.Range(0, files.Length), (i, _) => parts.Begin(i), most: 3, name: i => files[i]);
         for (int i = 0; i < files.Length; i++)
             parts.Play(i, Math.Min(files.Length, i + 3), 0.6, wait, i == 2 ? new IOException("the server closed the connection") : null);
         ((IAsyncResult)work).AsyncWaitHandle.WaitOne(); // its error is the one of app.js

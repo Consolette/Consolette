@@ -23,7 +23,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
     private int _start = 1, _gap;
 
     /// <summary>A list with these items: texts or any other components.</summary>
-    public BulletList(params UiComponent[] items)
+    public BulletList(params IEnumerable<UiComponent> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         foreach (UiComponent item in items) Add(item);
@@ -51,7 +51,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
                 {
                     if (way.Count >= DeepestLevel || !way.Add(item))
                     {
-                        list.Add(content is StyledLine line ? UI.Line().Muted("↺ ").Append(line) : content);
+                        list.Add(content.AsText is { } line ? UI.Line().Muted("↺ ").Append(line) : content);
                         continue;
                     }
 
@@ -68,7 +68,14 @@ public sealed partial class BulletList : UiBlock<BulletList>
         static UiComponent Shown(object? value) => value as UiComponent ?? (value is null ? null : UI.Values.Of(value)?.Look(value)) ?? RowKit.Text(value);
     }
 
-    /// <summary>Adds an item: a text, <c>UI.Markup("...")</c> or any component. With <paramref name="done"/> it gets a mark that says if it is done.</summary>
+    /// <summary>One item with a text for every item of a list: <c>BulletList.From(files, f => $"{f.Name} {f.Length:bytes}")</c>.</summary>
+    public static BulletList From<T>(IEnumerable<T> items, Func<T, StyledLine?> text, Func<T, IEnumerable<T>?>? children = null, Func<T, bool>? done = null, Func<T, Tone>? tone = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return From(items, (Func<T, object?>)(item => text(item)?.AsValue), children, done, tone);
+    }
+
+    /// <summary>Adds an item: a text or any component. With <paramref name="done"/> it gets a mark that says if it is done.</summary>
     public BulletList Add(UiComponent content, bool? done = null, Tone tone = Tone.Default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -105,9 +112,10 @@ public sealed partial class BulletList : UiBlock<BulletList>
     }
 
     /// <summary>Your own mark for every item of this list, made from its number: <c>.Mark(n => $"Day {n}:")</c>.</summary>
-    public BulletList Mark(Func<int, string> mark)
+    public BulletList Mark(Func<int, StyledLine> mark)
     {
-        _mark = mark ?? throw new ArgumentNullException(nameof(mark));
+        ArgumentNullException.ThrowIfNull(mark);
+        _mark = number => mark(number).Plain();
         return this;
     }
 

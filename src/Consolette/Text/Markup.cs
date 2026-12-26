@@ -47,8 +47,8 @@ internal static class Markup
         ["traffic"] = Consolette.Gradient.Traffic,
     };
 
-    /// <summary>A value that was put into the text. It is never read as a tag. A color, a tone or a style has a look.</summary>
-    internal readonly record struct Literal(int Start, int End, Paint? Look);
+    /// <summary>A value that was put into the text. It is never read as a tag. A color, a tone or a style has a look, a styled text its own pieces.</summary>
+    internal readonly record struct Literal(int Start, int End, Paint? Look, List<Piece>? Own = null);
 
     /// <summary>Reads the tags. <paramref name="values"/> are the places of the values, or null.</summary>
     public static List<Piece> Parse(string text, List<Literal>? values = null)
@@ -72,7 +72,13 @@ internal static class Markup
             while (next < count && values![next].End <= i) next++;
             if (next < count && values![next].Start <= i)
             {
-                plain.Append(text, i, values[next].End - i);
+                if (values[next].Own is { } own)
+                {
+                    Flush();
+                    foreach (Piece piece in own) pieces.Add(piece with { Paint = piece.Paint.On(paint) });
+                }
+                else plain.Append(text, i, values[next].End - i);
+
                 i = values[next].End;
                 continue;
             }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -77,7 +78,15 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     }
 
     /// <summary>The names of the rows, from the top.</summary>
-    public Heatmap Rows(params IEnumerable<string> names)
+    [OverloadResolutionPriority(1)]
+    public Heatmap Rows(params StyledLine[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return Rows(names.Select(StyledLines.Plain));
+    }
+
+    /// <summary>The same with the texts of a list.</summary>
+    public Heatmap Rows(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         _rows = [.. names.Select(RowKit.OneRow)];
@@ -85,7 +94,15 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     }
 
     /// <summary>The names of the columns, from the left.</summary>
-    public Heatmap Columns(params IEnumerable<string> names)
+    [OverloadResolutionPriority(1)]
+    public Heatmap Columns(params StyledLine[] names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return Columns(names.Select(StyledLines.Plain));
+    }
+
+    /// <summary>The same with the texts of a list.</summary>
+    public Heatmap Columns(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         _columns = [.. names.Select(RowKit.OneRow)];
@@ -128,9 +145,9 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     }
 
     /// <summary>Writes a unit behind the numbers of the legend: "%", " ms".</summary>
-    public Heatmap Unit(string unit)
+    public Heatmap Unit(StyledLine unit)
     {
-        _unit = unit ?? string.Empty;
+        _unit = unit.Plain();
         return this;
     }
 

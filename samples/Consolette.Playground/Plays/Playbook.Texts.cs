@@ -38,8 +38,8 @@ public static partial class Playbook
             .Choice("Style", Looks<CalloutStyle>(typeof(CalloutStyles)), (c, style) => c.Style(style))
             .Choice<Func<string, Callout>>("Kind",
             [
-                new("Info", Callout.Info, "Callout.Info"), new("Tip", Callout.Tip, "Callout.Tip"), new("Success", Callout.Success, "Callout.Success"),
-                new("Warning", Callout.Warning, "Callout.Warning"), new("Error", Callout.Error, "Callout.Error"),
+                new("Info", text => Callout.Info(text), "Callout.Info"), new("Tip", text => Callout.Tip(text), "Callout.Tip"), new("Success", text => Callout.Success(text), "Callout.Success"),
+                new("Warning", text => Callout.Warning(text), "Callout.Warning"), new("Error", text => Callout.Error(text), "Callout.Error"),
             ], "Warning")
             .Text("Text", "The certificate of shop.example.com ends in 5 days. Renew it before Friday.")
             .Text("Title", "", (c, title) => c.Title(title))

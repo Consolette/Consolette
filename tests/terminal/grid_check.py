@@ -24,15 +24,15 @@ string log = string.Join("\\n", Enumerable.Range(1, 200).Select(i => i % 50 == 0
 if (Console.IsOutputRedirected == false) Console.WriteLine("line before");
 switch (args[0])
 {
-    case "browse": UI.Browse(servers, "Servers"); Console.WriteLine("end"); break;
-    case "pick": Console.WriteLine("got " + UI.Pick(servers, "Server").Name); break;
-    case "many": Console.WriteLine("got " + string.Join(" ", UI.PickMany(servers, "Servers").Select(s => s.Name))); break;
+    case "browse": UI.Browse("Servers", servers); Console.WriteLine("end"); break;
+    case "pick": Console.WriteLine("got " + UI.Pick("Server", servers).Name); break;
+    case "many": Console.WriteLine("got " + string.Join(" ", UI.PickMany("Servers", servers).Select(s => s.Name))); break;
     case "catch":
-        try { UI.Pick(servers, "Server"); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
+        try { UI.Pick("Server", servers); } catch (OperationCanceledException) { Console.WriteLine("cleaned up"); }
         break;
     case "csv": UI.Browse(Table.FromCsv(Console.In.ReadToEnd())); Console.WriteLine("end"); break;
-    case "pager": UI.Pager(log, "app.log"); Console.WriteLine("end"); break;
-    case "short": UI.Pager("two\\nlines", "app.log"); Console.WriteLine("end"); break;
+    case "pager": UI.Pager("app.log", log); Console.WriteLine("end"); break;
+    case "short": UI.Pager("app.log", "two\\nlines"); Console.WriteLine("end"); break;
     case "less": UI.Pager(Console.In.ReadToEnd()); Console.WriteLine("end"); break;
 }
 record Server(string Name, string Region, double Load, bool Online);

@@ -153,14 +153,14 @@ public sealed class Guide
     // ------------------------------------------------------------------ questions
 
     /// <summary>Asks for a text.</summary>
-    public string Ask(string question, string? defaultValue = null, string? placeholder = null, Func<string, string?>? validate = null)
+    public string Ask(StyledLine question, string? defaultValue = null, StyledLine? placeholder = null, Func<string, string?>? validate = null)
     {
         Next();
         return UI.Ask(question, defaultValue, placeholder, validate);
     }
 
     /// <summary>Asks for a value of any type that can be read from a text: <c>int port = g.Ask("Port", 8080)</c>.</summary>
-    public T Ask<T>(string question, T defaultValue, Func<T, string?>? validate = null) where T : IParsable<T>
+    public T Ask<T>(StyledLine question, T defaultValue, Func<T, string?>? validate = null) where T : IParsable<T>
     {
         Next();
         return UI.Ask(question, defaultValue, validate);
@@ -175,28 +175,28 @@ public sealed class Guide
     }
 
     /// <summary>Asks for a password. It is not shown.</summary>
-    public string Password(string question = "Password", Func<string, string?>? validate = null)
+    public string Password(StyledLine? question = null, Func<string, string?>? validate = null)
     {
         Next();
         return UI.AskPassword(question, validate);
     }
 
     /// <summary>Asks yes or no.</summary>
-    public bool Confirm(string question, bool? defaultToYes = null)
+    public bool Confirm(StyledLine question, bool? defaultToYes = null)
     {
         Next();
         return UI.Confirm(question, defaultToYes);
     }
 
     /// <summary>Asks for one item of a list.</summary>
-    public T Select<T>(string question, IEnumerable<T> items, Func<T, string>? name = null)
+    public T Select<T>(StyledLine question, IEnumerable<T> items, Func<T, StyledLine>? name = null)
     {
         Next();
         return UI.Select(question, items, name);
     }
 
     /// <summary>Asks for some items of a list.</summary>
-    public IReadOnlyList<T> SelectMany<T>(string question, IEnumerable<T> items, Func<T, string>? name = null)
+    public IReadOnlyList<T> SelectMany<T>(StyledLine question, IEnumerable<T> items, Func<T, StyledLine>? name = null)
     {
         Next();
         return UI.SelectMany(question, items, name);
@@ -204,11 +204,8 @@ public sealed class Guide
 
     // ------------------------------------------------------------------ texts and work
 
-    /// <summary>Writes a line with tags such as <c>&lt;b&gt;</c>.</summary>
-    public Guide Say(string text) => Show(UI.Markup(text));
-
-    /// <summary>Writes a line with tags. The values in it are never read as tags.</summary>
-    public Guide Say(MarkupText text) => Show(UI.Markup(text));
+    /// <summary>Writes a line. In <c>$"…"</c> tags such as <c>&lt;b&gt;</c> work.</summary>
+    public Guide Say(StyledLine text) => Show(text);
 
     /// <summary>Shows any component: a table, a tree, a pane.</summary>
     public Guide Show(UiComponent component)
@@ -241,14 +238,14 @@ public sealed class Guide
     private Guide Said(StyledLine text, StatusLevel level) => Show(new StatusIndicator().Style(StatusStyles.Letters).Show(text, level));
 
     /// <summary>Shows a spinner while the work runs, and one line at the end.</summary>
-    public void Status(string text, Action<LiveStatus> work)
+    public void Status(StyledLine text, Action<LiveStatus> work)
     {
         Next();
         UI.Status(text, work);
     }
 
     /// <summary>Shows a spinner while the work runs, and returns its result.</summary>
-    public T Status<T>(string text, Func<LiveStatus, T> work)
+    public T Status<T>(StyledLine text, Func<LiveStatus, T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         T result = default!;
@@ -257,7 +254,7 @@ public sealed class Guide
     }
 
     /// <summary>Shows a spinner while the work runs. Await the result.</summary>
-    public Task Status(string text, Func<LiveStatus, Task> work)
+    public Task Status(StyledLine text, Func<LiveStatus, Task> work)
     {
         Next();
         return UI.Status(text, work);

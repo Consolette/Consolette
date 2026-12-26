@@ -42,7 +42,7 @@ switch (args[0])
         break;
     case "empty": Console.WriteLine(new Select<string>("Server").Items().WhenEmpty("No servers yet.").TryAsk(out _)); break;
     case "grid":
-        Console.WriteLine("got " + new DataGrid<City>(cities.Select((c, i) => new City(c, 9 - i)), "City").On("Ctrl+R", "remove", (grid, city) =>
+        Console.WriteLine("got " + new DataGrid<City>("City", cities.Select((c, i) => new City(c, 9 - i))).On("Ctrl+R", "remove", (grid, city) =>
         {
             if (!UI.Confirm($"Remove {city.Name}?")) return;
             UI.Ok($"{city.Name} is gone");

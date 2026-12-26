@@ -44,7 +44,7 @@ public sealed class Tree : UiBlock<Tree>
     }
 
     /// <summary>Adds branches with nothing below them and returns the tree.</summary>
-    public Tree Leaf(params UiComponent[] titles)
+    public Tree Leaf(params IEnumerable<UiComponent> titles)
     {
         _root.Leaf(titles);
         return this;
@@ -71,18 +71,17 @@ public sealed class Tree : UiBlock<Tree>
         return this;
     }
 
-    /// <summary>A tree from your own objects: <c>Tree.From(root, f => f.Name, f => f.Children)</c>. An item that is below itself ends with "↺".</summary>
-    public static Tree From<T>(T root, Func<T, string> name, Func<T, IEnumerable<T>?> children) where T : notnull
+    /// <summary>
+    /// A tree from your own objects: <c>Tree.From(root, f => f.Name, f => f.Children)</c>. A branch is a text or any component. An item that is below
+    /// itself begins with "↺".
+    /// </summary>
+    public static Tree From<T>(T root, Func<T, UiComponent> show, Func<T, IEnumerable<T>?> children) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(root);
-        return From([root], name, children);
+        return From([root], show, children);
     }
 
     /// <summary>A tree with several roots from your own objects.</summary>
-    public static Tree From<T>(IEnumerable<T> roots, Func<T, string> name, Func<T, IEnumerable<T>?> children) where T : notnull =>
-        From(roots, UiComponent (item) => name(item), children);
-
-    /// <summary>A tree from your own objects where every branch is a component, for example a text with colors.</summary>
     public static Tree From<T>(IEnumerable<T> roots, Func<T, UiComponent> show, Func<T, IEnumerable<T>?> children) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(roots);
@@ -104,7 +103,7 @@ public sealed class Tree : UiBlock<Tree>
 
             if (!way.Add(item))
             {
-                parent.Add(show(item) is StyledLine line ? UI.Line().Muted("↺ ").Append(line) : new Columns(UI.Line().Muted("↺"), show(item)).Gap(1));
+                parent.Add(show(item).AsText is { } line ? UI.Line().Muted("↺ ").Append(line) : new Columns(UI.Line().Muted("↺"), show(item)).Gap(1));
                 return;
             }
 
@@ -225,7 +224,7 @@ public sealed class TreeNode
     internal TreeNode(UiComponent title) => _title = title ?? throw new ArgumentNullException(nameof(title));
 
     /// <summary>The text of the branch without colors.</summary>
-    public string Title => _title is StyledLine line ? line.PlainText : _title.ToText();
+    public string Title => _title.AsText is { } line ? line.PlainText : _title.ToText();
 
     /// <summary>The branches below this one.</summary>
     public IReadOnlyList<TreeNode> Children => _children;
@@ -253,7 +252,7 @@ public sealed class TreeNode
     public TreeNode Leaf(IEnumerable<string> titles) => AddRange(titles);
 
     /// <summary>Adds branches with nothing below them and returns this branch.</summary>
-    public TreeNode Leaf(params UiComponent[] titles)
+    public TreeNode Leaf(params IEnumerable<UiComponent> titles)
     {
         ArgumentNullException.ThrowIfNull(titles);
         foreach (UiComponent title in titles) Add(title);
@@ -278,7 +277,7 @@ public sealed class TreeNode
     /// <summary>The rows of the title. A text wraps, or stays in one row and ends with "…".</summary>
     internal List<Row> Content(UiTheme theme, UiStyle style, int width, bool cut)
     {
-        if (_title is not StyledLine line) return _title.RowsFor(width) is { Count: > 0 } rows ? rows : [[]];
+        if (_title.AsText is not { } line) return _title.RowsFor(width) is { Count: > 0 } rows ? rows : [[]];
         return !cut || line.PlainText.Contains('\n') ? line.Layout(width, style) : [line.Row(theme, style).Cut(width)];
     }
 }

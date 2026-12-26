@@ -20,9 +20,9 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     private UiStyle? _fillStyle, _emptyStyle, _labelStyle;
 
     /// <summary>A bar with a text in front of it.</summary>
-    public ProgressBar(string label = "", double value = 0)
+    public ProgressBar(StyledLine? label = null, double value = 0)
     {
-        _label = label ?? string.Empty;
+        _label = label.Plain();
         Progress = value;
     }
 
@@ -62,9 +62,9 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     }
 
     /// <summary>Sets the text in front of the bar.</summary>
-    public ProgressBar Label(string label)
+    public ProgressBar Label(StyledLine label)
     {
-        _label = label ?? string.Empty;
+        _label = label.Plain();
         return this;
     }
 

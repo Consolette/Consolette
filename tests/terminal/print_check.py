@@ -83,11 +83,13 @@ switch (args[0])
     case "tasksmany": UI.Progress(p =>
         {
             var tasks = Enumerable.Range(1, 30).Select(i => p.Add($"task {i:00}", 4)).ToList();
-            Parallel.ForEach(tasks, t => { for (int i = 0; i < 4; i++) { Thread.Sleep(10); t.Advance(); UI.Write($"line of {t.Name}"); } });
+            Parallel.ForEach(tasks, t => { for (int i = 0; i < 4; i++) { Thread.Sleep(10); t.Advance(); UI.Say($"line of {t.Name}"); } });
         }); break;
     case "status": { using var status = UI.Status("Connecting"); Thread.Sleep(300); status.Ok("Connected"); status.Text("Loading"); Thread.Sleep(300); status.Error("No answer"); } break;
     case "statusask": UI.Status("Working", s => { Thread.Sleep(200); Console.WriteLine("answer " + UI.Confirm("Go on now?")); Thread.Sleep(600); }); break;
     case "steps": new TaskList().Add("Build", s => { s.Text("12 projects"); Thread.Sleep(200); }).Group("Test", g => g.Together().Add("a", () => Thread.Sleep(150)).Add("b", () => Thread.Sleep(100))).Add("Upload", () => throw new Exception("no answer")).Add("Restart", () => { }).Run(); break;
+    case "write": UI.Write("Copying ... "); UI.Write($"<success>{3}</> files of {1500:bytes} "); UI.Say("done"); break;
+    case "writelive": UI.Status("Working", s => { Thread.Sleep(150); UI.Write("wri"); Thread.Sleep(150); UI.Write($"<b>tt</>en\n"); Thread.Sleep(150); }); break;
     case "log": UI.Log.From("Web").Info("Server started and it is ready for a lot of people now", ("port", 5000)); break;
     case "stopped": case "crash": case "exit": UI.TabProgress = true; UI.Progress("Copy", 100, t =>
         {
@@ -135,6 +137,9 @@ CASES = [
     ("UI.Line is one line", "line", (24, 80), lambda l: l == [SENTENCE], "one sentence must be one line, without empty lines below it"),
     ("UI.Line wraps at 20 columns", "line", (24, 20), lambda l: words(l) == SENTENCE and len(l) == 2, "two full lines expected, wrapped between words"),
     ("UI.Print(UI.Line)", "printline", (24, 80), lambda l: l == [SENTENCE], "must show the same as .Print()"),
+    ("UI.Write stays in the line", "write", (24, 80), lambda l: l == ["Copying ... 3 files of 1.5 kB done"], "two UI.Write and one UI.Say are one line"),
+    ("UI.Write through a pipe", "write", None, lambda l: l == ["Copying ... 3 files of 1.5 kB done"], "the same line, without codes"),
+    ("UI.Write while something moves", "writelive", (24, 80), lambda l: l.count("written") == 1 and not any("wri" in x and x != "written" for x in l), "the line waits above the moving one until it is whole"),
     ("UI.Line through a pipe", "line", None, lambda l: l == [SENTENCE], "plain text in one line, no escape codes"),
     ("UI.Print(chart) has no empty lines", "chart", (40, 100), lambda l: len(l) == 20 and all("bar" in x for x in l), "20 bars must be 20 lines"),
     ("UI.Print(chart) through a pipe", "chart", None, lambda l: len(l) == 20 and "\x1b" not in "".join(l), "20 plain lines, no escape codes"),

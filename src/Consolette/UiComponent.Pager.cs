@@ -1,6 +1,6 @@
 namespace Consolette;
 
-public abstract partial class UiComponent
+public partial class UiComponent
 {
     /// <summary>
     /// True for a component that a <see cref="Pager"/> shows as wide as it wants to be, for example a table. The arrows move it sideways.

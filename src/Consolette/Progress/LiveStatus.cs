@@ -45,7 +45,7 @@ public sealed class LiveStatus : IDisposable
     /// Adds a line of output. The last ones stand below the text in a quiet color. They go away when the work is done; after
     /// <see cref="Error"/> all of them are shown.
     /// </summary>
-    public LiveStatus Log(string text)
+    public LiveStatus Log(StyledLine text)
     {
         _log.Add(text);
         return this;
@@ -72,11 +72,8 @@ public sealed class LiveStatus : IDisposable
         return this;
     }
 
-    /// <summary>Writes a line with tags above the spinner. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
-    public void Say(MarkupText text) => _output.Print(UI.Markup(text));
-
-    /// <summary>Writes a line with tags above the spinner.</summary>
-    public void Say(string text) => _output.Print(UI.Markup(text));
+    /// <summary>Writes a text or a component above the spinner. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
+    public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
     /// <summary>Takes the spinner away until the result is disposed, for example to start another program.</summary>
     public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
@@ -110,8 +107,8 @@ public sealed class LiveStatus : IDisposable
         bool open;
         lock (_lock) open = _part is not null || !_said;
         if (open && error is null) Ok();
-        else if (open && error is OperationCanceledException) Warn(UI.Line(_text.PlainText + " was cancelled"));
-        else if (open) Error(UI.Line(_text.PlainText + ": " + error!.Message));
+        else if (open && error is OperationCanceledException) Warn(UI.Line(_text).Text(" was cancelled"));
+        else if (open) Error(UI.Line(_text).Text(": " + error!.Message));
         Dispose();
     }
 
@@ -123,7 +120,7 @@ public sealed class LiveStatus : IDisposable
         else _stage.Begin(_part, _output);
     }
 
-    private void WriteBegin() => _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + _text.PlainText), wide: true);
+    private void WriteBegin() => _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" ").Append(_text), wide: true);
 
     private TimeSpan Elapsed => _output.Clock.GetElapsedTime(_began);
 

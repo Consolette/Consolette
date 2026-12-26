@@ -8,7 +8,7 @@ public sealed class GridPage : ShowcasePage
     private readonly DataGrid<Sale> _grid;
     private bool _hasRoom;
 
-    public GridPage() => _grid = new DataGrid<Sale>(SampleData.sales, "Sales of this year")
+    public GridPage() => _grid = new DataGrid<Sale>("Sales of this year", SampleData.sales)
         .Column("No.", s => s.Number)
         .Column("Customer", s => s.Customer)
         .Column("Day", s => s.Day)

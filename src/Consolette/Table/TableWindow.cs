@@ -51,7 +51,7 @@ public sealed partial class Table
             if (entry.Tone != Tone.Default) tones[cells] = entry.Tone;
         }
 
-        var grid = new DataGrid<TableCell[]>(rows, _title);
+        var grid = new DataGrid<TableCell[]>(_title ?? string.Empty, rows);
         for (int i = 0; i < columns.Count; i++)
         {
             int column = i;

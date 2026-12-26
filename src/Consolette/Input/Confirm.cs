@@ -24,16 +24,16 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     public bool? Result { get; private set; }
 
     /// <summary>Sets the text of the first answer. Its first letter is its key.</summary>
-    public Confirm Yes(string text)
+    public Confirm Yes(StyledLine text)
     {
-        _yes = string.IsNullOrWhiteSpace(text) ? "Yes" : text;
+        _yes = text.Or("Yes");
         return this;
     }
 
     /// <summary>Sets the text of the second answer. Its first letter is its key.</summary>
-    public Confirm No(string text)
+    public Confirm No(StyledLine text)
     {
-        _no = string.IsNullOrWhiteSpace(text) ? "No" : text;
+        _no = text.Or("No");
         return this;
     }
 
