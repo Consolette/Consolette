@@ -189,7 +189,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         if (_all.Exists(node => node.HasValue && string.Equals(node.Plain, text, StringComparison.OrdinalIgnoreCase))) return null;
         UiTheme theme = ThemeManager.Current;
         (_new ??= new Node { IsNew = true }).Plain = text;
-        _new.Name = RowKit.Of("+ ", theme.SuccessStyle).Put("new ", theme.MutedStyle).Put(RowKit.Clean(text), theme.TextStyle);
+        _new.Name = RowKit.Of("+ ", theme.SuccessStyle).Put(Said("new") + " ", theme.MutedStyle).Put(RowKit.Clean(text), theme.TextStyle);
         return _new;
     }
 

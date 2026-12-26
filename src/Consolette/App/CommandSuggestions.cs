@@ -48,8 +48,8 @@ internal sealed class CommandSuggestions(CommandDefinition root)
         _known = CommandCompletion.For(root, words[first..^1], seed, out _);
         if (words.Length - first == 1 && seed.Length == 0)
         {
-            if (root.Find("help") is null) _known.Add(("help", "Shows the commands"));
-            if (root.Find("exit") is null) _known.Add(("exit", "Leaves the shell"));
+            if (root.Find("help") is null) _known.Add(("help", Said("Shows the commands")));
+            if (root.Find("exit") is null) _known.Add(("exit", Said("Leaves the shell")));
         }
 
         _place = place;

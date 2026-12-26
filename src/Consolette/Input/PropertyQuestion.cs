@@ -79,7 +79,7 @@ internal static class PropertyQuestion
     {
         // A value that is not in the list is one more item, so Enter keeps it.
         if (facts.Start is Enum value && !choices.Contains(value)) choices = [value, .. choices];
-        Select<object?> list = facts.On(new Select<object?>(facts.Label)).Items(choices, one => one is null ? "(none)" : Answers.Text(one));
+        Select<object?> list = facts.On(new Select<object?>(facts.Label)).Items(choices, one => one is null ? Said("(none)") : Answers.Text(one));
         return facts.Start is { } start ? list.Default(start) : list;
     }
 

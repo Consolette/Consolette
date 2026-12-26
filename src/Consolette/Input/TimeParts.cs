@@ -67,10 +67,10 @@ internal sealed class TimeParts
     {
         get
         {
-            if (!IsAllowed(_value)) return $"Please choose a time from {Text(TimeOf(_min))} to {Text(TimeOf(_max))}";
+            if (!IsAllowed(_value)) return Said($"Please choose a time from {Text(TimeOf(_min))} to {Text(TimeOf(_max))}");
             int step = _step * 60, rest = _value % step;
             if (_step == 1 || rest == 0 || _value == _min || _value == _max) return null;
-            return $"Please choose a time in steps of {_step} minutes, for example {Text(TimeOf(_value - rest))} or {Text(TimeOf((_value - rest + step) % Day))}";
+            return Said($"Please choose a time in steps of {_step} minutes, for example {Text(TimeOf(_value - rest))} or {Text(TimeOf((_value - rest + step) % Day))}");
         }
     }
 

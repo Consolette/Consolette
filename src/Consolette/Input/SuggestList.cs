@@ -182,6 +182,6 @@ internal sealed class SuggestList
         const int most = 8;
         if (items.Count == 0) return string.Empty;
         string names = string.Join(", ", items.Take(most).Select(item => item.Text));
-        return items.Count <= most ? $"For example {names}." : string.Create(CultureInfo.InvariantCulture, $"For example {names} and {items.Count - most} more.");
+        return items.Count <= most ? Said($"For example {names}.") : Said($"For example {names} and {items.Count - most} more.");
     }
 }

@@ -29,20 +29,20 @@ internal static class ValueText
     {
         if (UI.Values.Find(type)?.Expected is { } own) return own;
         type = Nullable.GetUnderlyingType(type) ?? type;
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short)) return "a whole number";
-        if (type == typeof(byte)) return "a whole number from 0 to 255";
+        if (type == typeof(int) || type == typeof(long) || type == typeof(short)) return Said("a whole number");
+        if (type == typeof(byte)) return Said("a whole number from 0 to 255");
         return NameOf(type) switch
         {
-            "number" => "a number",
-            "yes|no" => "yes or no",
-            "date" => "a date like 2027-03-31",
-            "time" => "a time like 18:30",
-            "duration" => "a duration like 90s, 5m or 1h30m",
-            "address" => "an address like https://example.com",
-            "letter" => "one letter",
-            "color" => "a color like orange or #ff8800",
-            "id" => "an id like 3f2504e0-4f89-41d3-9a0c-0305e82c3301",
-            _ => "another text",
+            "number" => Said("a number"),
+            "yes|no" => Said("yes or no"),
+            "date" => Said("a date like 2027-03-31"),
+            "time" => Said("a time like 18:30"),
+            "duration" => Said("a duration like 90s, 5m or 1h30m"),
+            "address" => Said("an address like https://example.com"),
+            "letter" => Said("one letter"),
+            "color" => Said("a color like orange or #ff8800"),
+            "id" => Said("an id like 3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
+            _ => Said("another text"),
         };
     }
 

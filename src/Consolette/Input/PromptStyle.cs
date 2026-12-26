@@ -268,7 +268,7 @@ internal static class PromptLook
     /// <summary>What is wrong, with a sign, so that it can be seen without colors too.</summary>
     private static List<Row> Problem(string text, PromptStyle look, int room, UiTheme theme)
     {
-        if (UI.Plain) return RowKit.Wrap("error: " + text, theme.ErrorStyle, room);
+        if (UI.Plain) return RowKit.Wrap(PlainLooks.Error(text), theme.ErrorStyle, room);
         int indent = room < 8 ? 0 : CharacterWidth.Width(look.CancelMark) + 1;
         List<Row> rows = Indented(RowKit.Wrap(text, theme.ErrorStyle, Math.Max(1, room - indent)), indent);
         if (indent > 0) rows[0][0] = new TextSegment(look.CancelMark + " ", theme.ErrorStyle.Bold());
@@ -290,7 +290,7 @@ internal static class PromptLook
     {
         Row row = RowKit.Of(before, theme.AccentStyle.Bold(false));
         int used = row.Columns();
-        foreach (var (key, what) in keys)
+        foreach (var (key, what) in SaidKeys(keys))
         {
             string gap = used > 0 ? "   " : string.Empty;
             int columns = gap.Length + CharacterWidth.Width(key) + 1 + CharacterWidth.Width(what);

@@ -17,19 +17,19 @@ public sealed partial class Callout : UiBlock<Callout>
     }
 
     /// <summary>Something the reader should know.</summary>
-    public static Callout Info(StyledLine? text = null) => new(Tone.Accent, "i", "Info", text);
+    public static Callout Info(StyledLine? text = null) => new(Tone.Accent, "i", Said("Info"), text);
 
     /// <summary>Something that makes the work easier.</summary>
-    public static Callout Tip(StyledLine? text = null) => new(Tone.Default, "★", "Tip", text);
+    public static Callout Tip(StyledLine? text = null) => new(Tone.Default, "★", Said("Tip"), text);
 
     /// <summary>Something that worked.</summary>
-    public static Callout Success(StyledLine? text = null) => new(Tone.Success, "✓", "Done", text);
+    public static Callout Success(StyledLine? text = null) => new(Tone.Success, "✓", Said("Done"), text);
 
     /// <summary>Something that can become a problem.</summary>
-    public static Callout Warning(StyledLine? text = null) => new(Tone.Warning, "!", "Warning", text);
+    public static Callout Warning(StyledLine? text = null) => new(Tone.Warning, "!", Said("Warning"), text);
 
     /// <summary>Something that went wrong.</summary>
-    public static Callout Error(StyledLine? text = null) => new(Tone.Error, "✗", "Error", text);
+    public static Callout Error(StyledLine? text = null) => new(Tone.Error, "✗", Said("Error"), text);
 
     /// <summary>Adds a paragraph or any component, for example a table with the details.</summary>
     public Callout Add(UiComponent component)

@@ -72,7 +72,7 @@ public sealed partial class UiScreen : ITextCatcher
             _forgotten = 0;
         }
 
-        if (forgotten > 0) _output.Print(new StyledLine(string.Empty).Muted($"… {forgotten} earlier texts are left out"));
+        if (forgotten > 0) _output.Print(new StyledLine(string.Empty).Muted(Said($"… {forgotten} earlier texts are left out")));
         foreach (Action<UiOutput> write in texts)
         {
             if (_outer?.Keep(write) != true) write(_output); // below another window it goes on waiting

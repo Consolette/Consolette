@@ -59,7 +59,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     public TSelf Disable(params DayOfWeek[] days)
     {
         ArgumentNullException.ThrowIfNull(days);
-        return Disable(day => days.Contains(day.DayOfWeek) ? $"not possible on a {day.DayOfWeek}" : null);
+        return Disable(day => days.Contains(day.DayOfWeek) ? Said($"not possible on a {DateWords.Text(day.ToDateTime(default), "dddd")}") : null);
     }
 
     /// <summary>Marks a day. The text is shown when the user is on this day.</summary>
@@ -166,7 +166,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     private protected virtual (DateOnly From, DateOnly To)? Between => null;
 
     /// <summary>What Enter does now.</summary>
-    private protected virtual string EnterText => "choose";
+    private protected virtual string EnterText => Said("choose");
 
     /// <summary>Backspace without a typed text.</summary>
     private protected virtual bool Back() => false;
@@ -194,9 +194,9 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         {
             return (_min, _max) switch
             {
-                ({ } min, { } max) => $"Please choose a day from {TextOf(min)} to {TextOf(max)}",
-                ({ } min, _) => $"The first possible day is {TextOf(min)}",
-                (_, { } max) => $"The last possible day is {TextOf(max)}",
+                ({ } min, { } max) => Said($"Please choose a day from {TextOf(min)} to {TextOf(max)}"),
+                ({ } min, _) => Said($"The first possible day is {TextOf(min)}"),
+                (_, { } max) => Said($"The last possible day is {TextOf(max)}"),
                 _ => null,
             };
         }
@@ -218,7 +218,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     private protected override bool IsTyping => _typed.Text.Length > 0;
 
     private protected string TextOf(DateOnly day, int width = int.MaxValue) =>
-        _format is { } format ? day.ToString(format, _culture ?? CultureInfo.InvariantCulture) : Page(day).DayText(day, width);
+        _format is { } format ? _culture is null ? DateWords.Text(day.ToDateTime(default), format) : day.ToString(format, _culture) : Page(day).DayText(day, width);
 
     private protected override void Clear()
     {
@@ -296,7 +296,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     {
         if (IsTyping)
         {
-            string seen = "  " + (TypedProblem is null ? TextOf(Day) : "like 2026-12-28");
+            string seen = "  " + (TypedProblem is null ? TextOf(Day) : Said("like 2026-12-28"));
             return _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), seen);
         }
 
@@ -311,7 +311,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     {
         int left = room - row.Columns() - 2;
         if (left < 6) return row;
-        if (Why(Day) is { } why) return IsRefused ? row : row.Put("  ", default).Put(RowKit.Shorten(IsOutside(Day) ? "not possible" : why, left), theme.WarningStyle);
+        if (Why(Day) is { } why) return IsRefused ? row : row.Put("  ", default).Put(RowKit.Shorten(IsOutside(Day) ? Said("not possible") : why, left), theme.WarningStyle);
         foreach (Marked mark in Enumerable.Reverse(_marks))
         {
             if (mark.Text.Length > 0 && mark.From <= Day && Day <= mark.To) return row.Put("  ", default).Put(RowKit.Shorten(mark.Text, left), mark.Tone.Style(theme).Bold(false));

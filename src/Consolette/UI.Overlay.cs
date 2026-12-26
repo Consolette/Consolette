@@ -10,7 +10,7 @@ public static partial class UI
     /// </summary>
     public static bool Dialog(StyledLine title, UiComponent? content = null, StyledLine? yes = null, StyledLine? no = null, Tone tone = Tone.Accent)
     {
-        Dialog dialog = new Dialog(title).Button(yes ??= "Yes", tone).Button(no ?? "No");
+        Dialog dialog = new Dialog(title).Button(yes ??= Said("Yes"), tone).Button(no ?? Said("No"));
         if (content is not null) dialog.Show(content);
         return dialog.Ask() == yes.PlainText;
     }

@@ -158,7 +158,7 @@ internal static class ChartLabels
                 var time = new DateTime(at);
                 string format = step >= TimeSpan.TicksPerDay || (days && time.TimeOfDay.Ticks == 0) ? "MMM d"
                     : step < TimeSpan.TicksPerSecond ? "HH:mm:ss.fff" : step < TimeSpan.TicksPerMinute ? "HH:mm:ss" : "HH:mm";
-                labels.Add((at, time.ToString(format, UI.Culture)));
+                labels.Add((at, DateWords.Text(time, format)));
             }
 
             yield return labels;
@@ -172,7 +172,7 @@ internal static class ChartLabels
             {
                 var time = new DateTime(at / 12, at % 12 + 1, 1);
                 if (time > to || labels.Count > 300) break;
-                labels.Add((time.Ticks, time.ToString(step >= 12 || time.Month == 1 ? "yyyy" : "MMM", UI.Culture)));
+                labels.Add((time.Ticks, DateWords.Text(time, step >= 12 || time.Month == 1 ? "yyyy" : "MMM")));
             }
 
             yield return labels;

@@ -777,9 +777,29 @@ The user decides with variables, for every program:
 | `CONSOLETTE_PICTURES=blocks`, `kitty` or `sixel` | how pictures are drawn |
 | `CONSOLETTE_ASK=0` | never asks the terminal. A number is the longest time to wait in milliseconds, normally 100 |
 
+## Your own words and other languages
+
+The texts of the library itself, such as "Enter choose" or "Please type a number", are English. Change one of them, or bring another language:
+
+```csharp
+UI.Words["move"] = "go";                                                       // another word, in every language
+UI.Words.Add("es", new() { ["and {0} more rows"] = "y {0} {0|fila|filas} más" });
+UI.Language = "es";                                                            // or "auto" for the language of the user
+Table.From(new[] { "Manzana", "Pera", "Ciruela" }).Column("Fruta", name => name).MaxRows(1).Print();
+```
+
+```text
+Fruta
+───────
+Manzana
+ y 2 filas más
+```
+
+The English text is the key, and a text without a translation stays English. `{0|fila|filas}` is the word for the number `{0}`. Your own texts, exceptions and log files never change. [WORDS.md](docs/WORDS.md) has all texts of the library.
+
 ## See everything
 
-The showcase has a page for every component. Arrows go through the examples, `c` shows the code, `t` changes the theme. `Tab` goes to the right side, there you can try the component out: change its looks, numbers, texts and data, use it with your keys, and copy the code of what you see:
+The showcase has a page for every component. Arrows go through the examples, `c` shows the code, `t` changes the theme and `l` the language of the library. `Tab` goes to the right side, there you can try the component out: change its looks, numbers, texts and data, use it with your keys, and copy the code of what you see:
 
 ```bash
 dotnet run --project samples/Consolette.Showcase -c Release

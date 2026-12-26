@@ -65,7 +65,7 @@ public sealed class LiveArea : IDisposable
             if (hidden <= 1) return rows;
             // The window is too low. At the end all of it is written, and then the user can go up to the first rows.
             rows.RemoveRange(height - 1, hidden);
-            if (height > 1) rows.Add(RowKit.Of($"… {hidden} more rows", ThemeManager.Current.MutedStyle).Cut(width));
+            if (height > 1) rows.Add(RowKit.Of(Said($"… {hidden} more rows"), ThemeManager.Current.MutedStyle).Cut(width));
             return rows;
         }
 

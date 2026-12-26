@@ -31,7 +31,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     /// <summary>The user has to type something.</summary>
     public PasswordBox Required(StyledLine? message = null)
     {
-        _required = message.Or("Please type the password");
+        _required = message.Or(Said("Please type the password"));
         return this;
     }
 
@@ -39,16 +39,16 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
 
     private protected override bool IsSecret => true;
 
-    private protected override string Hint => HasDefault ? "Enter keeps the old one" : string.Empty;
+    private protected override string Hint => HasDefault ? Said("Enter keeps the old one") : string.Empty;
 
     private protected override bool TryRead(out string answer, out string problem)
     {
         answer = Text.Length == 0 && _first is null && HasDefault ? DefaultValue : Text;
-        problem = answer.Length == 0 && _required is not null ? _required : string.Empty;
+        problem = answer.Length == 0 && _required is not null ? Said(_required) : string.Empty;
         if (problem.Length == 0) problem = NotTwice();
         return problem.Length == 0;
     }
 
     private protected override Row Describe(string answer, UiTheme theme) =>
-        RowKit.Of(answer.Length == 0 ? "(empty)" : RowKit.Repeat(_mask.Length == 0 ? '•' : _mask[0], 8), theme.MutedStyle);
+        RowKit.Of(answer.Length == 0 ? Said("(empty)") : RowKit.Repeat(_mask.Length == 0 ? '•' : _mask[0], 8), theme.MutedStyle);
 }

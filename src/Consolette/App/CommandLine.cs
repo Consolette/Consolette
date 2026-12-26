@@ -62,7 +62,7 @@ internal sealed class CommandLine(CommandDefinition root)
         }
 
         if (Command.Arguments.Any()) return false;
-        throw new UsageError($"\"{Command.FullName}\" has no command \"{word}\".{Nearest.Hint(word, Command.Commands.Where(c => !c.IsHidden).Select(c => c.Name), Command.FullName + " ")}");
+        throw new UsageError(Said($"\"{Command.FullName}\" has no command \"{word}\".") + $"{Nearest.Hint(word, Command.Commands.Where(c => !c.IsHidden).Select(c => c.Name), Command.FullName + " ")}");
     }
 
     /// <summary>True when a secret can stand in this line, at its right place or by mistake at another one.</summary>
@@ -127,7 +127,7 @@ internal sealed class CommandLine(CommandDefinition root)
     {
         if (!option.TakesValue)
         {
-            if (value is not null && option.Kind == ParameterKind.Count) throw new UsageError($"{option.Label} takes no value.");
+            if (value is not null && option.Kind == ParameterKind.Count) throw new UsageError(Said($"{option.Label} takes no value."));
             Give(option, value ?? "yes");
         }
         else if (value is not null) Give(option, value);
@@ -145,7 +145,7 @@ internal sealed class CommandLine(CommandDefinition root)
         words.Add(word);
     }
 
-    private static UsageError NoValue(Parameter option) => new($"{option.Label} needs a value: {option.Label} <{option.ValueName}>");
+    private static UsageError NoValue(Parameter option) => new(Said($"{option.Label} needs a value: {option.Label} <{option.ValueName}>"));
 
     private UsageError Unknown(string shown, string typed)
     {
@@ -158,7 +158,7 @@ internal sealed class CommandLine(CommandDefinition root)
             shown = secret.Label + "…";
         }
 
-        return new UsageError($"\"{Command.FullName}\" has no option {shown}.{hint}");
+        return new UsageError(Said($"\"{Command.FullName}\" has no option {shown}.") + hint);
     }
 
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
@@ -173,7 +173,11 @@ internal sealed class CommandLine(CommandDefinition root)
             if (own.Length > 0) Given[argument] = [.. own];
         }
 
-        if (next < Words.Count) throw new UsageError($"{(CanHaveSecret ? "There is" : $"\"{Words[next]}\" is")} one word too many.{(Words[next].Contains(' ') ? "" : " A text with spaces needs quotes.")}");
+        if (next < Words.Count)
+        {
+            throw new UsageError((CanHaveSecret ? Said("There is one word too many.") : Said($"\"{Words[next]}\" is one word too many."))
+                + (Words[next].Contains(' ') ? "" : " " + Said("A text with spaces needs quotes.")));
+        }
 
         var values = new CommandValues();
         foreach (Parameter parameter in Command.Chain.SelectMany(c => c == Command ? c.Parameters : c.Options))
@@ -190,17 +194,17 @@ internal sealed class CommandLine(CommandDefinition root)
                 continue;
             }
 
-            if (words.Count < parameter.AtLeast) throw new UsageError($"{parameter.Label} needs at least {parameter.AtLeast}.");
+            if (words.Count < parameter.AtLeast) throw new UsageError(Said($"{parameter.Label} needs at least {parameter.AtLeast}."));
             try
             {
                 values.Set(parameter, parameter.Kind != ParameterKind.Count ? parameter.Read(words)
                     : variable is null ? words.Count
                     : ValueText.TryCount(words[0]!, out int count) ? count
-                    : throw new UsageError($"{parameter.Label} needs {ValueText.Expected(typeof(int))}{parameter.Not(words[0])}"));
+                    : throw parameter.Needs(ValueText.Expected(typeof(int)), words[0]));
             }
             catch (UsageError e) when (variable is not null)
             {
-                throw new UsageError($"{e.Message} It comes from the variable {variable}.", e.More);
+                throw new UsageError($"{e.Message} {Said($"It comes from the variable {variable}.")}", e.More);
             }
         }
 
@@ -208,7 +212,7 @@ internal sealed class CommandLine(CommandDefinition root)
         bool ask = missing.Count == 0 && asked.Count > 0 && MissingValues.CanAsk();
         if (!ask) missing.AddRange(asked.Where(p => !p.HasFallback));
         string[] names = [.. missing.Select(p => p.IsNamed ? $"{p.Label} <{p.ValueName}>" : p.Label)];
-        if (names.Length > 0) throw new UsageError(names.Length == 1 ? $"{names[0]} is missing." : $"These are missing: {string.Join(", ", names)}");
+        if (names.Length > 0) throw new UsageError(names.Length == 1 ? Said($"{names[0]} is missing.") : Said($"These are missing: {string.Join(", ", names)}"));
         foreach (Parameter parameter in asked) values.Set(parameter, ask ? MissingValues.Ask(parameter) : parameter.Fallback);
         foreach (CommandRule rule in Command.Chain.SelectMany(c => c == Command ? c.Rules : c.Rules.Where(r => !r.UsesArguments)))
             if (!Parameter.Holds(() => rule.Ok(values), CanHaveSecret)) throw new UsageError(rule.Message);
@@ -232,7 +236,8 @@ internal sealed class CommandLine(CommandDefinition root)
 
                 string word = (string)one!;
                 int at = word.IndexOf('=');
-                if (at <= 0) throw new UsageError($"--{name.Split('|')[0]} needs a name and a value: name=value{pairs.Not(word)}");
+                if (at <= 0) throw new UsageError(pairs.IsSecret ? Said($"--{name.Split('|')[0]} needs a name and a value: name=value.")
+                    : Said($"--{name.Split('|')[0]} needs a name and a value: name=value, not \"{word}\"."));
                 result[word[..at]] = word[(at + 1)..]; // the value may have more "="
             }
 

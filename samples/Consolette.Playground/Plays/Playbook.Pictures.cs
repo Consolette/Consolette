@@ -81,6 +81,18 @@ public static partial class Playbook
             .Text("Bottom", "*~*")
             .Number("CPU", 0, 100, 72, step: 5),
 
+        Play.Program("Languages", k =>
+            {
+                UI.Words.Add("es", new() { ["move"] = k.Text("move"), ["choose"] = k.Text("choose"), ["and {0} more rows"] = k.Text("more rows") });
+                UI.Language = "es";
+                Table.From(Enumerable.Range(1, k.Number("Rows"))).Column("No", n => n).MaxRows(3).Print();
+                UI.Select("Which city?", ["London", "Leeds", "Durham"]);
+            }, takesKeys: true)
+            .Text("move", "mover")
+            .Text("choose", "elegir")
+            .Text("more rows", "y {0} {0|fila|filas} más")
+            .Number("Rows", 1, 30, 8),
+
         Play.Of("Terminal", k => UI.Line(k.Text("Line")).Highlight())
             .Text("Line", "2026-03-14 10:41:12 WARN /var/log/shop.log is 1.2 GB, 91% full, ask 10.0.0.7:5432")
             .Text("Your word", "", (t, word) => t.Highlight(word, Tone.Error))

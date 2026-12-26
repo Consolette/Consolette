@@ -255,7 +255,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         int at = Find(line);
         if (at < 0 && line.Length == 1) at = ButtonOf(line[0]);
         if (at < 0 && Buttons.Count == 2 && Answers.YesOrNo(line) is { } yes) at = yes ? 1 - Way : Way;
-        if (at < 0) return $"Please use one of these: {string.Join(", ", Buttons.Select(button => button.Text))}.";
+        if (at < 0) return Said($"Please use one of these: {string.Join(", ", Buttons.Select(button => button.Text))}.");
         Go(at);
         return null;
     }
@@ -417,7 +417,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (_form is not null) return rows.GetRange(rows.Count - left, left);
         int shown = Math.Max(1, left - 1);
         List<Row> part2 = rows.GetRange(_top, shown);
-        if (left > 1) part2.Add(RowKit.Of(_top < _hidden ? $"↓ {_hidden - _top} more" : "↑ back", theme.MutedStyle));
+        if (left > 1) part2.Add(RowKit.Of(_top < _hidden ? Said($"↓ {_hidden - _top} more") : Said("↑ back"), theme.MutedStyle));
         return part2;
     }
 

@@ -154,7 +154,7 @@ public sealed class ProgressColumns
     };
 
     private static string CountText(ProgressTask.Moment now, string unit) =>
-        (now.Max is { } max ? $"{WorkText.Count(now.Value)} of {WorkText.Count(max)}" : WorkText.Count(now.Value))
+        (now.Max is { } max ? Said($"{WorkText.Count(now.Value)} of {WorkText.Count(max)}") : WorkText.Count(now.Value))
         + (unit.Length > 0 ? " " + unit : "");
 
     private static string BytesText(ProgressTask.Moment now) =>
@@ -186,11 +186,11 @@ public sealed class ProgressColumns
         UiStyle quiet = cell.Theme.MutedStyle;
         return cell.Now.State switch
         {
-            WorkState.Waiting => RowKit.Of("waiting", quiet),
-            WorkState.Paused => RowKit.Of("paused", cell.Theme.WarningStyle),
-            WorkState.Stopped => RowKit.Of("stopped", quiet),
+            WorkState.Waiting => RowKit.Of(Said("waiting"), quiet),
+            WorkState.Paused => RowKit.Of(Said("paused"), cell.Theme.WarningStyle),
+            WorkState.Stopped => RowKit.Of(Said("stopped"), quiet),
             WorkState.Running when cell.Now.Max is not null => cell.Task.Forecast.Left is { } left
-                ? RowKit.Of(WorkText.Left(left) + " left", quiet)
+                ? RowKit.Of(Said($"{WorkText.Left(left)} left"), quiet)
                 : [],
             WorkState.Running => RowKit.Of(WorkText.Clock(cell.Now.Elapsed), quiet),
             _ => RowKit.Of(WorkText.Took(cell.Now.Elapsed), quiet),

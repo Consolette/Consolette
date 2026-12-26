@@ -24,10 +24,10 @@ internal static class FilePreview
             }
         }
 
-        var facts = new KeyValueList().Add("Kind", item.IsFolder ? "folder" : Path.GetExtension(path) is { Length: > 1 } kind ? kind[1..].ToUpperInvariant() : "file");
-        if (link is not null) facts.Add("Link to", link);
-        if (size is { } bytes) facts.Add("Size", WorkText.Size(bytes));
-        if (changed is { } time) facts.Add("Changed", time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+        var facts = new KeyValueList().Add(Said("Kind"), item.IsFolder ? Said("folder") : Path.GetExtension(path) is { Length: > 1 } kind ? kind[1..].ToUpperInvariant() : Said("file"));
+        if (link is not null) facts.Add(Said("Link to"), link);
+        if (size is { } bytes) facts.Add(Said("Size"), WorkText.Size(bytes));
+        if (changed is { } time) facts.Add(Said("Changed"), time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
         return facts;
     }
 

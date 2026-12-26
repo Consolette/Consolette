@@ -63,7 +63,7 @@ public static partial class UI
     public static Task<bool> WaitForKeyAsync(StyledLine text, TimeSpan time, CancellationToken cancellationToken = default) =>
         Task.Run(() => WaitForKey(text, (TimeSpan?)time, cancellationToken), cancellationToken);
 
-    private const string AnyKey = "Press any key to go on";
+    private static string AnyKey => Said("Press any key to go on");
 
     private static bool WaitForKey(StyledLine text, TimeSpan? time, CancellationToken cancellationToken)
     {

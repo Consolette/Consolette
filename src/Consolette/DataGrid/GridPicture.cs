@@ -65,7 +65,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (airy) free--;
 
         List<Row> below = [];
-        if (_help && fills) below = Titled("Keys", new KeyHelp([.. AllKeys]).ShowAll().RowsFor(room), room, theme);
+        if (_help && fills) below = Titled(Said("Keys"), KeyHelp.Own([.. AllKeys]).ShowAll().RowsFor(room), room, theme);
         List<Row> rows;
         if (_showsDetails && !InForm && !_help && Current >= 0)
         {
@@ -111,7 +111,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (rows.Count > high)
         {
             int hidden = rows.Count - high + 1;
-            rows = [.. rows.Take(high - 1), RowKit.Of(string.Create(CultureInfo.InvariantCulture, $"… {hidden} more rows"), theme.MutedStyle)];
+            rows = [.. rows.Take(high - 1), RowKit.Of(Said($"… {hidden} more rows"), theme.MutedStyle)];
         }
 
         while (rows.Count < high) rows.Add([]);
@@ -185,7 +185,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             RowMarks.Bar(lines.GetRange(first, places.Rows[^1] - first + 1), Math.Min(gutter + width + 1, room - 1), _top, shown, count, theme, IsAscii || theme.Glyphs == ThemeGlyphs.Ascii);
         }
 
-        if (count == 0) lines.Add(RowKit.Of(RowKit.Space(gutter) + (data.Items.Length == 0 ? _whenEmpty ?? "(no data)" : $"Nothing matches \"{data.FilterText.Trim()}\""), theme.MutedStyle));
+        if (count == 0) lines.Add(RowKit.Of(RowKit.Space(gutter) + (data.Items.Length == 0 ? _whenEmpty ?? Said("(no data)") : Said($"Nothing matches \"{data.FilterText.Trim()}\"")), theme.MutedStyle));
         return lines.Count > free ? lines.GetRange(0, Math.Max(1, free)) : lines;
     }
 
@@ -473,18 +473,17 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             row.Put(FilterLine(theme, active, Math.Max(1, Math.Min(room, Math.Max(12, room / 3)))));
             if (Count.Length > 0) Add(Count, string.Empty);
-            Add(string.Create(CultureInfo.InvariantCulture, $"{count:N0} of {all:N0}"), string.Empty);
+            Add(Said($"{count:N0} of {all:N0}"), string.Empty);
         }
         else
         {
             if (Count.Length > 0) Add(Count, string.Empty);
-            if (count == 0 && all > 0) Add(string.Create(CultureInfo.InvariantCulture, $"0 of {all:N0}"), string.Empty);
-            else if (all > 0) Add(string.Create(CultureInfo.InvariantCulture, $"{_place + 1:N0} of {count:N0}"),
-                count == all ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" from {all:N0}"));
-            if (_shownColumns < data.Columns.Count) Add(string.Create(CultureInfo.InvariantCulture, $"{_shownColumns} of {data.Columns.Count}"), " columns");
+            if (count == 0 && all > 0) Add(Said($"{0} of {all:N0}"), string.Empty);
+            else if (all > 0) AddWhole(Said($"{_place + 1:N0} of {count:N0}"), count == all ? string.Empty : Said($"{_place + 1:N0} of {count:N0} from {all:N0}"));
+            if (_shownColumns < data.Columns.Count) AddWhole(Said($"{_shownColumns} of {data.Columns.Count}"), Said($"{_shownColumns} of {data.Columns.Count} columns"));
             // The arrow in the header says it too, and nobody can guess the keys of the program.
-            if (data.SortedBy >= 0 && (!_own.Any || room >= 110)) Add(string.Empty, "sorted by ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
-            if (data.FilterText.Trim().Length > 0) Add(string.Empty, "filter: ", data.FilterText.Trim());
+            if (data.SortedBy >= 0 && (!_own.Any || room >= 110)) Add(string.Empty, Said("sorted by") + " ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
+            if (data.FilterText.Trim().Length > 0) Add(string.Empty, Said("filter:") + " ", data.FilterText.Trim());
         }
 
         if (!KeysWanted || InForm) return row.Cut(room);
@@ -492,6 +491,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         Row keys = left < 8 ? [] : PromptLook.Keys(left, string.Empty, theme, [.. LineKeys]);
         if (keys.Count == 0) return row.Cut(room);
         return row.Pad(used + (used > 0 ? 4 : 0)).Put(keys);
+
+        // The words behind the numbers are quiet. In another language they can stand somewhere else.
+        void AddWhole(string strong, string whole) =>
+            Add(strong, whole.StartsWith(strong, StringComparison.Ordinal) ? whole[strong.Length..] : whole.Length == 0 ? whole : " " + whole);
 
         void Add(string strong, string quiet, string last = "")
         {
@@ -504,14 +507,14 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private Row FilterLine(UiTheme theme, bool active, int room) =>
         RowKit.Of("/", theme.AccentStyle).Put(_editor.Show(Math.Max(1, room - 1), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
-            _editor.Text.Length == 0 ? "words to look for" : string.Empty));
+            _editor.Text.Length == 0 ? Said("words to look for") : string.Empty));
 
     private IEnumerable<(string Key, string What)> LineKeys
     {
         get
         {
             string column = Data.Columns[_column].Spec.Header.PlainText;
-            if (_inHead) return [("Enter", "sort by " + column), ("←→", "column"), ("↓", "back")];
+            if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
             if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
             bool filtered = Data.FilterText.Length > 0;
             List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && (filtered || _filtering))), .. _own.Names];
@@ -519,8 +522,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
             if (_filtering) return [.. keys, ("↑↓", "move")];
             if (_shownColumns < Data.Columns.Count) keys.Add(("←→", "columns"));
-            return TypingFilters ? [.. keys, ("type", "to filter"), ("Ctrl+S", "sort by " + column), ("?", "all keys")]
-                : [.. keys, ("/", "filter"), ("s", "sort by " + column), ("?", "all keys")];
+            return TypingFilters ? [.. keys, ("type", "to filter"), ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
+                : [.. keys, ("/", "filter"), ("s", Said($"sort by {column}")), ("?", "all keys")];
         }
     }
 

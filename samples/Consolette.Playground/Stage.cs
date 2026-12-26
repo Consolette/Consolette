@@ -54,7 +54,7 @@ internal sealed class KeyStage<T>(T shown, Func<T, ConsoleKeyInfo, bool> press) 
 internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stage
 {
     private readonly List<ConsoleKeyInfo> _keys = [];
-    private (int Width, int Height, UiTheme? Theme, int Keys) _drawn = (80, 24, null, 0); // the usual size, until it is drawn
+    private (int Width, int Height, UiTheme? Theme, string Language, int Keys) _drawn = (80, 24, null, "", 0); // the usual size, until it is drawn
     private UiComponent _picture = UI.Line();
     private bool _hasEnded, _wasLeft;
     private string? _answer;
@@ -76,7 +76,7 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
 
     public override UiComponent Picture(int width, int height)
     {
-        (int, int, UiTheme?, int) wanted = (width, height, ThemeManager.Current, _keys.Count);
+        (int, int, UiTheme?, string, int) wanted = (width, height, ThemeManager.Current, UI.Language, _keys.Count);
         if (wanted != _drawn) (_picture, _drawn) = (Run(width, height), wanted);
         return _picture;
     }
@@ -84,6 +84,7 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
     private UiComponent Run(int width, int height)
     {
         Recording? window = null;
+        string language = UI.Language; // the program can choose another one for itself
         (_hasEnded, _wasLeft, _answer) = (false, false, null);
         try
         {
@@ -93,6 +94,10 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
         catch (InvalidOperationException) when (window is not null && !_hasEnded)
         {
             return window; // the program waits for the next key
+        }
+        finally
+        {
+            UI.Language = language;
         }
 
         void Whole()
@@ -142,7 +147,7 @@ internal sealed class FilmStage(Action<FilmClock> program) : Stage
     private const int StepMs = 100, Rows = 14;
 
     private List<UiComponent> _film = [];
-    private (int Width, UiTheme Theme)? _recorded;
+    private (int Width, UiTheme Theme, string Language)? _recorded;
     private int _highest;
     private double _time;
 
@@ -156,11 +161,11 @@ internal sealed class FilmStage(Action<FilmClock> program) : Stage
 
     public override UiComponent Picture(int width, int height)
     {
-        if (_recorded != (width, ThemeManager.Current))
+        if (_recorded != (width, ThemeManager.Current, UI.Language))
         {
             _film = Record(width);
             _highest = _film.Max(picture => picture.Measure(width).Height);
-            _recorded = (width, ThemeManager.Current);
+            _recorded = (width, ThemeManager.Current, UI.Language);
         }
 
         return new Place(_film[At]).Height(_highest); // what stands below it does not jump

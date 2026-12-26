@@ -96,7 +96,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         if (_startAt is { Length: > 0 }) start = Rules.Full(_base, _startAt, _files.Home);
         FileItem? found = _files.Find(start);
         // A folder that does not exist any more: the nearest one that does, and a word about it.
-        string note = found is null ? $"{Rules.NameOf(start)}: there is no such {(_startAt is { Length: > 0 } ? What : "folder")}" : string.Empty;
+        string note = found is null ? $"{Rules.NameOf(start)}: {(_startAt is { Length: > 0 } && Kind != FileKind.Folders ? Said("there is no such file") : Said("there is no such folder"))}" : string.Empty;
         if (found is not { IsFolder: true } || _startAt is { Length: > 0 }) (start, name) = (Rules.Parent(start) ?? start, Rules.NameOf(start));
         while (!GoTo(start, name))
         {
@@ -160,7 +160,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     {
         if (_files.Read(folder, out string problem) is not { } items)
         {
-            _note = $"{(folder.Length == 0 ? "The drives" : Rules.NameOf(folder))}: {problem}";
+            _note = $"{(folder.Length == 0 ? Said("The drives") : Rules.NameOf(folder))}: {problem}";
             return false;
         }
 
@@ -346,9 +346,9 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     {
         Open();
         path = _given ?? (Current is { IsOpen: true } node && CanCheck(node) ? PathOf(node.Value) : string.Empty);
-        problem = path.Length > 0 ? string.Empty : IsFiltered ? "Press Backspace to see more" : Kind == FileKind.Files ? "Please choose a file" : "Please choose a folder";
+        problem = path.Length > 0 ? string.Empty : IsFiltered ? Said("Press Backspace to see more") : Kind == FileKind.Files ? Said("Please choose a file") : Said("Please choose a folder");
         if (_files.IsDisk && problem.Length == 0 && _files.Find(path) is null)
-            problem = $"\"{Rules.NameOf(path)}\" {(_files.LinkOf(path) is null ? "does not exist any more" : "is a link that leads nowhere")}";
+            problem = _files.LinkOf(path) is null ? Said($"\"{Rules.NameOf(path)}\" does not exist any more") : Said($"\"{Rules.NameOf(path)}\" is a link that leads nowhere");
         path = _files.Answer(path);
         return problem.Length == 0;
     }
@@ -389,22 +389,22 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     {
         text = text.Trim();
         string path = Rules.Full(folder, text, _files.Home);
-        if (text.Length == 0) return $"There is no {What} \"\".";
+        if (text.Length == 0) return NotThere(string.Empty);
         if (ProblemWith(path, text) is { } problem) return problem;
         _given = path;
         if (_many) Choose(path, true);
         return null;
     }
 
-    private string What => Kind == FileKind.Folders ? "folder" : "file";
+    private string NotThere(string name) => Kind == FileKind.Folders ? Said($"There is no folder \"{name}\".") : Said($"There is no file \"{name}\".");
 
     /// <summary>Why this path cannot be chosen, or null. The name is how the message calls it.</summary>
     private string? ProblemWith(string path, string name)
     {
-        if (_files.Find(path) is not { } item) return $"There is no {What} \"{name}\".";
-        if (item.IsFolder && Kind == FileKind.Files) return $"\"{name}\" is a folder, not a file.";
-        if (!item.IsFolder && Kind == FileKind.Folders) return $"\"{name}\" is a file, not a folder.";
-        return item.IsFolder || Fits(item.Name) ? null : $"Only {Wanted} can be chosen.";
+        if (_files.Find(path) is not { } item) return NotThere(name);
+        if (item.IsFolder && Kind == FileKind.Files) return Said($"\"{name}\" is a folder, not a file.");
+        if (!item.IsFolder && Kind == FileKind.Folders) return Said($"\"{name}\" is a file, not a folder.");
+        return item.IsFolder || Fits(item.Name) ? null : Said($"Only {Wanted} can be chosen.");
     }
 
     public bool Exists(string text) => _files.Find(Rules.Full(Folder, text.Trim(), _files.Home)) is not null;
@@ -417,7 +417,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         (_folder, _given, _note, _touched) = (null, null, string.Empty, false);
     }
 
-    private string Wanted => string.Join(" or ", _patterns);
+    private string Wanted => string.Join($" {Said("or")} ", _patterns);
 
     private protected override bool TryRead(out IReadOnlyList<string> answer, out string problem) => TryMany(out answer, out problem);
 
@@ -433,12 +433,12 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
 
     private protected override (string Key, string What)[] KeyNames => [];
 
-    private protected override string Nothing => _patterns.Length > 0 && Kind != FileKind.Folders ? $"No {Wanted} in this folder"
-        : Kind == FileKind.Folders ? "No folders in this folder" : "This folder is empty";
+    private protected override string Nothing => _patterns.Length > 0 && Kind != FileKind.Folders ? Said($"No {Wanted} in this folder")
+        : Kind == FileKind.Folders ? Said("No folders in this folder") : Said("This folder is empty");
 
     private StyledLine NameInColor(FileItem item)
     {
-        if (ReferenceEquals(item, Here)) return UI.Line().Success(item.Name);
+        if (ReferenceEquals(item, Here)) return UI.Line().Success(Said("this folder"));
         // Folders end with the sign of a path, so they can be seen without colors too.
         return item.IsFolder ? UI.Line().Info(item.Name).Muted(Rules.Sign.ToString()) : item.IsHidden ? UI.Line().Muted(item.Name) : UI.Line(item.Name);
     }
@@ -482,7 +482,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
 
     private Row PathRow(UiTheme theme, int room)
     {
-        if (_folder!.Length == 0) return Indented("Drives", theme.MutedStyle, room);
+        if (_folder!.Length == 0) return Indented(Said("Drives"), theme.MutedStyle, room);
         int indent = room < 12 ? 0 : 2;
         string path = _folder.EndsWith(Rules.Sign) ? _folder : _folder + Rules.Sign;
         return RowKit.Of(RowKit.Space(indent), default).Put(InColor(path, room - indent));
@@ -508,7 +508,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         if (Rules.Parent(_folder!) is not null) keys.Add(("←", "up"));
         if (!opens && Current?.Value is { IsFolder: true } at && !ReferenceEquals(at, Here)) keys.Add(("→", "open"));
         keys.AddRange([("Esc", "cancel"), ("type", "to filter")]);
-        string count = _chosen.Count == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{_chosen.Count} chosen");
+        string count = _chosen.Count == 0 ? string.Empty : Said($"{_chosen.Count} chosen");
         return PromptLook.Keys(room, count, theme, [.. keys]);
     }
 

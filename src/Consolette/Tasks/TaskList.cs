@@ -349,7 +349,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private static Row TextOf(TaskStep.Moment now, UiTheme theme) => now.State switch
     {
         WorkState.Failed => [],
-        WorkState.Skipped => RowKit.Of(UI.Plain ? now.Text : now.Text.Length > 0 ? "skipped: " + now.Text : "skipped", theme.MutedStyle),
+        WorkState.Skipped => RowKit.Of(UI.Plain ? now.Text : now.Text.Length > 0 ? Said($"skipped: {now.Text}") : Said("skipped"), theme.MutedStyle),
         _ => RowKit.Of(now.Text, now.State == WorkState.Warning ? theme.WarningStyle : theme.MutedStyle),
     };
 

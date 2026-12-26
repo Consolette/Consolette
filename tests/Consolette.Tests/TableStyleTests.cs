@@ -43,7 +43,7 @@ public sealed class TableStyleTests
         return (string.Join('\n', rows), styles);
     }
 
-    // a full dump including style hashes — SequenceEqual on
+    // A full dump including style hashes — SequenceEqual on
     // List<int[]> compares int[] by REFERENCE, so the old distinctness test
     // could never fail. This compares by VALUE.
     private static string RenderDump(TableStyle style)
@@ -69,7 +69,7 @@ public sealed class TableStyleTests
     [Fact]
     public void Every_preset_renders_distinctly()
     {
-        // compares dumps BY VALUE (rune + style hash), not by array reference.
+        // Compares dumps BY VALUE (rune + style hash), not by array reference.
         // Use reflection to get preset names from TableStyles
         var allProps = typeof(TableStyles).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         var namedPresets = new List<(string name, TableStyle style)>();

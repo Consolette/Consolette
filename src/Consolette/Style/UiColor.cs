@@ -56,7 +56,7 @@ public readonly struct UiColor : IEquatable<UiColor>
     /// <summary>A 24-bit true color.</summary>
     public static UiColor Rgb(byte r, byte g, byte b) => new(r, g, b);
 
-    /// <summary>Equality operator .</summary>
+    /// <summary>Whether both are the same color.</summary>
     public static bool operator ==(UiColor left, UiColor right) => left.Equals(right);
 
     /// <summary>Inequality operator.</summary>

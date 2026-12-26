@@ -9,37 +9,37 @@ internal static class CommandHelp
         StyledLine title = UI.Line().Styled(command.FullName, UI.Theme.HeadingStyle).Text("  " + command.Help);
         page.Add(title);
         if (command.About is { } about) page.Add(about);
-        page.Add(Part("Usage", UI.Line(Usage(command))));
+        page.Add(Part(Said("Usage"), UI.Line(Usage(command))));
 
         List<CommandDefinition> commands = [.. command.Commands.Where(c => !c.IsHidden)];
         int width = commands.Count == 0 ? 0 : commands.Max(c => Names(c).Length);
-        foreach (var group in commands.GroupBy(c => c.Section ?? "Commands"))
+        foreach (var group in commands.GroupBy(c => c.Section ?? Said("Commands")))
             page.Add(Part(group.Key, Two(group.Select(c => (Names(c), Line(c.Help, []))), width)));
 
         Parameter[] arguments = [.. command.Parameters.Where(p => p.Kind is ParameterKind.Argument or ParameterKind.Rest && !p.IsHidden)];
-        if (arguments.Length > 0) page.Add(Part("Arguments", Two(arguments.Select(p => ($"<{p.Name}>", Line(p.Help, Notes(p)))))));
+        if (arguments.Length > 0) page.Add(Part(Said("Arguments"), Two(arguments.Select(p => ($"<{p.Name}>", Line(p.Help, Notes(p)))))));
 
         // The groups of options use the same width, so their texts stand below each other.
         Parameter[] own = [.. command.Options.Where(p => !p.IsHidden)], shared = [.. command.SharedOptions.Where(p => !p.IsHidden)];
         int wide = own.Concat(shared).Select(p => Left(p).Length).DefaultIfEmpty(0).Max();
-        foreach (var group in own.GroupBy(p => p.Section ?? "Options"))
+        foreach (var group in own.GroupBy(p => p.Section ?? Said("Options")))
             page.Add(Part(group.Key, Options(group, wide)));
-        if (shared.Length > 0) page.Add(Part("Options of every command", Options(shared, wide)));
+        if (shared.Length > 0) page.Add(Part(Said("Options of every command"), Options(shared, wide)));
 
         if (command.Examples.Count > 0)
         {
             var examples = new Stack();
             foreach (var (code, what) in command.Examples) examples.Add(UI.Line().Muted("# " + what)).Add(UI.Line().Accent(code));
-            page.Add(Part("Examples", examples));
+            page.Add(Part(Said("Examples"), examples));
         }
 
-        if (command.ExitCodes.Count > 0) page.Add(Part("Exit codes", Two(command.ExitCodes.Select(e => ($"{e.Code}", UI.Line(e.What))))));
+        if (command.ExitCodes.Count > 0) page.Add(Part(Said("Exit codes"), Two(command.ExitCodes.Select(e => ($"{e.Code}", UI.Line(e.What))))));
         if (command.Parent is null)
         {
             StyledLine more = UI.Line();
-            if (commands.Count > 0) more.Muted("More about a command: ").Text($"{command.Name} {commands[0].Name} --help");
-            else more.Muted("Tab completion: ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)");
-            page.Add(command.Shell is null ? more : new Stack().Add(more).Add(UI.Line().Muted("Many commands in a row: ").Text(command.Name)));
+            if (commands.Count > 0) more.Muted(Said("More about a command:") + " ").Text($"{command.Name} {commands[0].Name} --help");
+            else more.Muted(Said("Tab completion:") + " ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)");
+            page.Add(command.Shell is null ? more : new Stack().Add(more).Add(UI.Line().Muted(Said("Many commands in a row:") + " ").Text(command.Name)));
         }
 
         return page;
@@ -49,7 +49,7 @@ internal static class CommandHelp
     public static string Usage(CommandDefinition command)
     {
         var parts = new List<string> { command.FullName };
-        if (command.Commands.Count > 0) parts.Add(command.Handler is null ? "<command>" : "[command]");
+        if (command.Commands.Count > 0) parts.Add(command.Handler is null ? $"<{Said("command")}>" : $"[{Said("command")}]");
         foreach (Parameter p in command.Arguments.Where(p => !p.IsHidden))
         {
             string name = $"<{p.Name}>" + (p.IsMany ? "..." : "");
@@ -57,7 +57,7 @@ internal static class CommandHelp
         }
 
         parts.AddRange(command.Options.Where(p => !p.HasFallback && !p.IsHidden).Select(p => $"{p.Label} <{p.ValueName}>"));
-        if (command.Options.Concat(command.SharedOptions).Any(p => p.HasFallback && !p.IsHidden)) parts.Add("[options]");
+        if (command.Options.Concat(command.SharedOptions).Any(p => p.HasFallback && !p.IsHidden)) parts.Add($"[{Said("options")}]");
         if (command.Rest is { } rest) parts.Add($"-- <{rest.Name}>...");
         return string.Join(' ', parts);
     }
@@ -92,14 +92,14 @@ internal static class CommandHelp
     {
         if (p.OnlyChoices && (p.Kind == ParameterKind.Argument || Short(p) is null) && p.Offered() is { Length: > 0 } all)
         {
-            yield return all.Length <= 12 ? string.Join(", ", all) : string.Join(", ", all.Take(6)) + $" and {all.Length - 6} more";
+            yield return all.Length <= 12 ? string.Join(", ", all) : string.Join(", ", all.Take(6)) + " " + Said($"and {all.Length - 6} more");
         }
 
-        if (p.IsMany && p.IsNamed) yield return "can be repeated";
-        if (p.FallbackText.Length > 0 && !p.IsMany) yield return $"without it: {p.FallbackText}";
-        if (p.Environment is { } name) yield return $"or the variable {name}";
-        if (p.Question is not null) yield return "asked for if it is missing";
-        else if (!p.HasFallback && p.IsNamed) yield return "needed";
+        if (p.IsMany && p.IsNamed) yield return Said("can be repeated");
+        if (p.FallbackText.Length > 0 && !p.IsMany) yield return Said($"without it: {p.FallbackText}");
+        if (p.Environment is { } name) yield return Said($"or the variable {name}");
+        if (p.Question is not null) yield return Said("asked for if it is missing");
+        else if (!p.HasFallback && p.IsNamed) yield return Said("needed");
     }
 
     private static StyledLine Line(string help, IEnumerable<string> notes)

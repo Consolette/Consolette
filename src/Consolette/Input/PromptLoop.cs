@@ -79,7 +79,7 @@ internal static class PromptLoop
 
         using ShellStop? sleep = keys is null or StreamKeys || !region.KeepsLine || question.UsesWindow ? null : new ShellStop(Sleep, Wake);
         (turn.Aside, turn.Back) = (StepAside, ComeBack);
-        string end = "cancelled";
+        string end = Said("cancelled");
         try
         {
             if (live && question.UsesWindow) screen = new UiScreen(GuideOutput.Without(output));
@@ -106,7 +106,7 @@ internal static class PromptLoop
                 {
                     if (!question.TakeDefault(orCurrent: true))
                     {
-                        end = "no answer in time";
+                        end = Said("no answer in time");
                         throw new TimeoutException($"No answer to \"{question.Name}\" in time, and the question has no default.");
                     }
 
@@ -271,7 +271,7 @@ internal static class PromptLoop
         void Draw(int seconds)
         {
             window = output.Size;
-            string busy = check is null ? string.Empty : Moving[(int)(clock.GetElapsedTime(started).TotalMilliseconds / 80) % Moving.Length] + " checking";
+            string busy = check is null ? string.Empty : Moving[(int)(clock.GetElapsedTime(started).TotalMilliseconds / 80) % Moving.Length] + " " + Said("checking");
             if (screen is not null)
             {
                 DrawInWindow(busy, question.Patience is null ? -1 : seconds);
@@ -346,7 +346,7 @@ internal static class PromptLoop
         }
         catch (OperationCanceledException error) when (IsEscape(error))
         {
-            return "The check was cancelled";
+            return Said("The check was cancelled");
         }
     }
 

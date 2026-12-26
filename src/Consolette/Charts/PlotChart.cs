@@ -163,7 +163,7 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
         var below = empty ? [] : ChartLabels.Fit(kind, low, high, texts, plot, margin);
         Background(canvas, axis, marks, below, theme, ascii);
         if (!empty) Plot(canvas, axis, low, high, theme, ascii);
-        else if (plot >= 9) canvas.PutText((plot - 9) / 2, (_rows + 1) / 2, "(no data)", theme.MutedStyle);
+        else if (plot >= 9) canvas.PutText((plot - 9) / 2, (_rows + 1) / 2, Said("(no data)"), theme.MutedStyle);
         Limits(canvas, axis, theme, ascii);
 
         var rows = new List<Row>();

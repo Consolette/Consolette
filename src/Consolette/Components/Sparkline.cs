@@ -53,7 +53,7 @@ public sealed partial class Sparkline : UiBlock<Sparkline>
         string left = _label.Length == 0 ? "" : RowKit.Shorten(_label, Math.Max(1, width / 2)) + " ";
         if (real.Length == 0) return [RowKit.Of(left, theme.TextStyle).Put(RowKit.NoData(theme)[0])];
 
-        string right = _numbers ? $" {RowKit.Number(real[^1])} ({RowKit.Number(real.Min())} to {RowKit.Number(real.Max())})" : "";
+        string right = _numbers ? " " + Said($"{RowKit.Number(real[^1])} ({RowKit.Number(real.Min())} to {RowKit.Number(real.Max())})") : "";
         int label = RowKit.Of(left, default).Columns();
         if (width - label - right.Length < Math.Min(8, _values.Length)) right = "";
         List<Row> rows = Draw(_values, width - label - right.Length, _style, theme);

@@ -178,7 +178,8 @@ internal static class WorkExamples
         var error = new IOException("the server does not answer");
         parts.Play(0, 1, 0.8, wait);
         parts.Play(1, 2, 0.6, wait, error);
-        SpinWait.SpinUntil(() => list.ToText(80).Contains("next try", StringComparison.Ordinal));
+        string waits = UI.Words["next try in {0} s: {1}"]!.Split('{')[0]; // in the language that is on
+        SpinWait.SpinUntil(() => list.ToText(80).Contains(waits, StringComparison.Ordinal));
         wait(3);
         parts.Play(2, 3, 0.6, wait, error);
         parts.Play(3, 4, 0.6, wait);

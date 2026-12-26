@@ -123,8 +123,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>What a grid without rows says to somebody who wants to take one.</summary>
-    private protected string NoData => _whenEmpty ?? "There is nothing to choose from";
+    private protected string NoData => _whenEmpty ?? Said("There is nothing to choose from");
 
     private protected override string? NothingToAsk() =>
-        _own.Any || Data.Items.Length > 0 ? null : _whenEmpty ?? (LabelText.Length > 0 ? $"\"{LabelText}\" has no rows to choose from." : "There is nothing to choose from.");
+        _own.Any || Data.Items.Length > 0 ? null : _whenEmpty ?? (LabelText.Length > 0 ? Said($"\"{LabelText}\" has no rows to choose from.") : Said("There is nothing to choose from."));
 }

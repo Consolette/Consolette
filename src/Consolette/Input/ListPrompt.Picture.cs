@@ -117,10 +117,10 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         if (LoadProblem.Length > 0)
         {
             List<Row> problem = RowKit.Wrap(LoadProblem.ReplaceLineEndings(" "), theme.ErrorStyle.Bold(false), Math.Max(1, room - 4));
-            return [.. problem.Take(3).Select((row, i) => RowKit.Of(i == 0 ? "  ✗ " : "    ", theme.ErrorStyle).Put(row)), RowKit.Of("    Enter tries again", theme.MutedStyle)];
+            return [.. problem.Take(3).Select((row, i) => RowKit.Of(i == 0 ? "  ✗ " : "    ", theme.ErrorStyle).Put(row)), RowKit.Of("    " + Said("Enter tries again"), theme.MutedStyle)];
         }
 
-        string text = IsLoading ? Spinning + " loading" : _filter.Text.Length > 0 ? $"Nothing matches \"{_filter.Text}\"" : Nothing;
+        string text = IsLoading ? $"{Spinning} {Said("loading")}" : _filter.Text.Length > 0 ? Said($"Nothing matches \"{_filter.Text}\"") : Nothing;
         return [.. RowKit.Wrap(text, theme.MutedStyle, Math.Max(1, room - 2)).Select(row => RowKit.Of("  ", default).Put(row))];
     }
 

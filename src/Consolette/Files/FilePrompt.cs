@@ -132,7 +132,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override bool Ends(ConsoleKeyInfo key) => Browser.IsEnd(key);
 
-    private protected override string? EnterDoes => Browser.EnterOpens ? "open" : null;
+    private protected override string? EnterDoes => Browser.EnterOpens ? Said("open") : null;
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
@@ -144,7 +144,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override void Clear() => Browser.Restart();
 
-    private protected override Row Unanswered(UiTheme theme) => RowKit.Of("(choose)", theme.MutedStyle);
+    private protected override Row Unanswered(UiTheme theme) => RowKit.Of(Said("(choose)"), theme.MutedStyle);
 
     /// <summary>A path that is shortened in the middle, so that the name of the file stays. In a form there is only room for the name.</summary>
     private protected Row PathInColor(string path, UiTheme theme)

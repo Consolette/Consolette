@@ -34,7 +34,7 @@ internal static class TableSum
     {
         Int128 ticks = 0;
         foreach (object? value in values) ticks += value is TimeSpan time ? time.Ticks : 0;
-        return ticks > long.MaxValue || ticks < long.MinValue ? "too long" : new TimeSpan((long)ticks);
+        return ticks > long.MaxValue || ticks < long.MinValue ? Said("too long") : new TimeSpan((long)ticks);
     }
 
     private static double Fractions(List<object?> values)

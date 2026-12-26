@@ -406,12 +406,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         string name = text.Trim();
         found = Array.IndexOf(names, name);
         if (found < 0) found = Array.FindIndex(names, other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase));
-        if (found >= 0 || name.Length == 0) return found >= 0 ? null : "Please use the name of a row.";
+        if (found >= 0 || name.Length == 0) return found >= 0 ? null : Said("Please use the name of a row.");
         string start = Fuzzy.Fold(name);
         int[] some = [.. Enumerable.Range(0, items.Length).Where(row => Fuzzy.Fold(names[row]).StartsWith(start, StringComparison.Ordinal)).Take(2)];
         if (some.Length == 1) found = some[0];
         else if (int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= items.Length) found = number - 1;
-        return found >= 0 ? null : $"Please use one of these: {string.Join(", ", names.Take(8))}{(names.Length > 8 ? ", …" : string.Empty)}.";
+        return found >= 0 ? null : Said($"Please use one of these: {string.Join(", ", names.Take(8)) + (names.Length > 8 ? ", …" : string.Empty)}.");
     }
 
     private protected void GoToRow(int row) => _place = Math.Max(0, Data.PlaceOf(row));

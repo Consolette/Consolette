@@ -17,14 +17,14 @@ internal sealed class PropertyBox : WordPrompt<PropertyBox, object?>
         answer = null;
         problem = string.Empty;
         bool good = UI.Values.Find(_facts.Type) is { CanRead: true } own ? own.TryRead(text, out answer, out problem) : ValueText.TryRead(_facts.Type, text, out answer);
-        if (!good && problem.Length == 0) problem = (DateText.Knows(_facts.Type) ? DateText.TwoDays(text) : null) ?? $"Please type {ValueText.Expected(_facts.Type)}";
+        if (!good && problem.Length == 0) problem = (DateText.Knows(_facts.Type) ? DateText.TwoDays(text) : null) ?? Said($"Please type {ValueText.Expected(_facts.Type)}");
         return good;
     }
 
     private protected override bool TryEmpty(out object? answer, out string problem)
     {
         (answer, problem) = (null, _facts.MayBeEmpty ? string.Empty
-            : _facts.Missing ?? (ValueText.Knows(_facts.Type) ? $"Please type {ValueText.Expected(_facts.Type)}" : "Please type something"));
+            : _facts.Missing ?? (ValueText.Knows(_facts.Type) ? Said($"Please type {ValueText.Expected(_facts.Type)}") : Said("Please type something")));
         return _facts.MayBeEmpty;
     }
 

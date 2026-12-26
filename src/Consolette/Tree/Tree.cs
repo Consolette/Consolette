@@ -97,7 +97,7 @@ public sealed class Tree : UiBlock<Tree>
         {
             if (way.Count >= DeepestLevel)
             {
-                parent.Add(UI.Line().Muted("… more levels"));
+                parent.Add(UI.Line().Muted(Said("… more levels")));
                 return;
             }
 
@@ -170,7 +170,7 @@ public sealed class Tree : UiBlock<Tree>
             if (parent && level == DeepestLevel)
             {
                 // Paths can go deeper too, and the stack has an end.
-                rows.Add(new Row(below).Put(_style.End, LineStyle(level + 1)).Put("… more levels", theme.MutedStyle).Cut(width));
+                rows.Add(new Row(below).Put(_style.End, LineStyle(level + 1)).Put(Said("… more levels"), theme.MutedStyle).Cut(width));
                 return;
             }
 

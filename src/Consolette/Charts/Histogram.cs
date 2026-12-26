@@ -71,7 +71,7 @@ public sealed partial class Histogram : UiBlock<Histogram>
     }
 
     /// <summary>Marks the value in the middle: one half of all values is smaller, the other half is bigger.</summary>
-    public Histogram MarkMiddle(StyledLine? label = null, Tone tone = Tone.Warning) => _values.Length == 0 ? this : Mark(Tidy(Part(0.5)), label ?? "middle", tone);
+    public Histogram MarkMiddle(StyledLine? label = null, Tone tone = Tone.Warning) => _values.Length == 0 ? this : Mark(Tidy(Part(0.5)), label ?? Said("middle"), tone);
 
     /// <summary>Writes a line below the chart: how many values, the middle, and where 95 of 100 values end.</summary>
     public Histogram Summary(bool show = true)
@@ -108,8 +108,8 @@ public sealed partial class Histogram : UiBlock<Histogram>
         return rows;
     }
 
-    private string Words() => _values.Length == 1 ? $"1 value: {Number(_values[0])}"
-        : $"{RowKit.Number(_values.Length)} values, middle {Number(Tidy(Part(0.5)))}, 95 of 100 up to {Number(Tidy(Part(0.95)))}";
+    private string Words() => _values.Length == 1 ? Said($"1 value: {Number(_values[0])}")
+        : Said($"{RowKit.Number(_values.Length)} values, middle {Number(Tidy(Part(0.5)))}, 95 of 100 up to {Number(Tidy(Part(0.95)))}");
 
     /// <summary>Three digits are enough for a sentence.</summary>
     private static double Tidy(double value)

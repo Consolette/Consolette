@@ -53,7 +53,7 @@ internal sealed class CommandShell(CommandDefinition root, CommandRunner runner)
     private void Greet()
     {
         UI.Print(UI.Line().Styled(root.Name, UI.Theme.HeadingStyle).Text("  " + root.Help));
-        UI.Muted("Type help to see the commands, and exit to leave.");
+        UI.Muted(Said("Type help to see the commands, and exit to leave."));
     }
 
     /// <summary>A line of a pipe, or of a person whose terminal knows no codes.</summary>

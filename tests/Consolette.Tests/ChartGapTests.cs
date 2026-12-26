@@ -85,6 +85,22 @@ public class ChartGapTests
         Assert.Contains("■", Shown.Text(Heatmap.Days(first, first.AddDays(58), _ => 4))); // every day the same work
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(9998)]
+    [InlineData(9999)]
+    public void A_calendar_reaches_to_both_ends_of_time(int year)
+    {
+        foreach (int width in new[] { 12, 30, 80, 200 })
+        {
+            string text = Heatmap.Year(year, _ => 1).ToText(width);
+            Assert.Contains("Dec", text, StringComparison.Ordinal);
+            Assert.Equal(year % 4 == 0 ? 366 : 365, text.Count(c => c == '■') - Heatmap.Days(DateOnly.MinValue, DateOnly.MinValue, _ => 1).ToText(width).Count(c => c == '■') + 1);
+        }
+
+        Assert.Contains("■", Heatmap.Days(DateOnly.MaxValue.AddDays(-1), DateOnly.MaxValue, day => day.Day).ToText(60), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Many_bars_are_drawn_fast()
     {

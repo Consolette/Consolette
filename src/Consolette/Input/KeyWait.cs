@@ -36,7 +36,7 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
             // Pressed before the text was there.
         }
 
-        output.WriteLine(Name + (_time is { } time ? string.Create(CultureInfo.InvariantCulture, $" ({Math.Ceiling(time.TotalSeconds)} seconds)") : string.Empty));
+        output.WriteLine(Name + (_time is { } time ? " " + Said($"({(long)Math.Ceiling(time.TotalSeconds)} seconds)") : string.Empty));
         while (_time is null || clock.GetElapsedTime(started) < _time)
         {
             cancellationToken.ThrowIfCancellationRequested();

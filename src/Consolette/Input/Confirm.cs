@@ -7,7 +7,7 @@ namespace Consolette;
 public sealed partial class Confirm : Prompt<Confirm, bool>
 {
     private ConfirmStyle? _look;
-    private string _yes = "Yes", _no = "No";
+    private string? _ownYes, _ownNo;
     private bool? _moved; // null: nobody has moved the mark yet
 
     /// <summary>Creates the question.</summary>
@@ -26,14 +26,14 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     /// <summary>Sets the text of the first answer. Its first letter is its key.</summary>
     public Confirm Yes(StyledLine text)
     {
-        _yes = text.Or("Yes");
+        _ownYes = text.Or(string.Empty) is { Length: > 0 } own ? own : null;
         return this;
     }
 
     /// <summary>Sets the text of the second answer. Its first letter is its key.</summary>
     public Confirm No(StyledLine text)
     {
-        _no = text.Or("No");
+        _ownNo = text.Or(string.Empty) is { Length: > 0 } own ? own : null;
         return this;
     }
 
@@ -43,6 +43,10 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         _look = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
+
+    private string YesText => _ownYes ?? Said("Yes");
+
+    private string NoText => _ownNo ?? Said("No");
 
     /// <summary>The marked answer.</summary>
     private bool Value => _moved ?? (HasDefault && DefaultValue);
@@ -75,7 +79,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private protected override void Finished(bool answer) => Result = answer;
 
-    private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? _yes : _no, (answer ? theme.SuccessStyle : theme.TextStyle).Bold(false));
+    private protected override Row Describe(bool answer, UiTheme theme) => RowKit.Of(answer ? YesText : NoText, (answer ? theme.SuccessStyle : theme.TextStyle).Bold(false));
 
     private protected override PasteUse Paste => _typed is null ? PasteUse.Nothing : PasteUse.Typed;
 
@@ -102,8 +106,8 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     private bool? Letter(char typed)
     {
         typed = char.ToUpperInvariant(typed);
-        if (typed == char.ToUpperInvariant(_yes[0])) return true;
-        if (typed == char.ToUpperInvariant(_no[0])) return false;
+        if (typed == char.ToUpperInvariant(YesText[0])) return true;
+        if (typed == char.ToUpperInvariant(NoText[0])) return false;
         return typed switch { 'Y' => true, 'N' => false, _ => null };
     }
 
@@ -112,11 +116,11 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         line = line.Trim();
         if (_typed is not null) return ReadWord(line);
         if (line.Length == 0 && HasDefault) return null;
-        bool? yes = Answers.YesOrNo(line) ?? (string.Equals(line, _yes, StringComparison.OrdinalIgnoreCase) ? true
-            : string.Equals(line, _no, StringComparison.OrdinalIgnoreCase) ? false
+        bool? yes = Answers.YesOrNo(line) ?? (string.Equals(line, YesText, StringComparison.OrdinalIgnoreCase) ? true
+            : string.Equals(line, NoText, StringComparison.OrdinalIgnoreCase) ? false
             : line.Length == 1 ? Letter(line[0]) : null);
         _moved = yes ?? _moved;
-        return yes is null ? "Please answer yes or no." : null;
+        return yes is null ? Said("Please answer yes or no.") : null;
     }
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
@@ -124,7 +128,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         if (_typed is not null) return WordParts(theme, active);
         if (UI.Plain)
         {
-            Row choice = RowKit.Of(HasDefault ? $"({_yes} or {_no}, Enter is {(Value ? _yes : _no)})" : $"({_yes} or {_no})", theme.MutedStyle);
+            Row choice = RowKit.Of(HasDefault ? Said($"({YesText} or {NoText}, Enter is {(Value ? YesText : NoText)})") : Said($"({YesText} or {NoText})"), theme.MutedStyle);
             return With(theme, field: _ => choice, fieldRoom: choice.Columns(), gap: " ");
         }
 
@@ -133,7 +137,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         Row answers = shape switch
         {
             ConfirmShape.Letters => Letters(theme),
-            ConfirmShape.Buttons => PromptLook.Button(_yes, Value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(_no, !Value, theme, Shape.NoTone)),
+            ConfirmShape.Buttons => PromptLook.Button(YesText, Value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(NoText, !Value, theme, Shape.NoTone)),
             ConfirmShape.Toggle => Toggle(theme),
             _ => Radio(true, theme).Put("   ", default).Put(Radio(false, theme)),
         };
@@ -142,14 +146,14 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     }
 
     private Func<int, Row> Keys(UiTheme theme, string arrows) =>
-        room => PromptLook.Keys(room, string.Empty, theme, (arrows, "move"), ("Enter", "take"), ($"{char.ToLowerInvariant(_yes[0])}/{char.ToLowerInvariant(_no[0])}", "answer"));
+        room => PromptLook.Keys(room, string.Empty, theme, (arrows, "move"), ("Enter", "take"), ($"{char.ToLowerInvariant(YesText[0])}/{char.ToLowerInvariant(NoText[0])}", "answer"));
 
     private UiStyle Color(bool yes, UiTheme theme) => (yes ? Shape.YesTone : Shape.NoTone).Style(theme).Bold(false);
 
     /// <summary>[Y/n]: the big letter is the answer for Enter.</summary>
     private Row Letters(UiTheme theme)
     {
-        char yes = char.ToLowerInvariant(_yes[0]), no = char.ToLowerInvariant(_no[0]);
+        char yes = char.ToLowerInvariant(YesText[0]), no = char.ToLowerInvariant(NoText[0]);
         return RowKit.Of("[", theme.MutedStyle)
             .Put(Value ? char.ToUpperInvariant(yes).ToString() : yes.ToString(), Value ? Color(true, theme).Bold() : theme.MutedStyle)
             .Put("/", theme.MutedStyle)
@@ -157,21 +161,21 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
             .Put("]", theme.MutedStyle);
     }
 
-    private Row Toggle(UiTheme theme) => RowKit.Of(_no, Value ? theme.MutedStyle : theme.TextStyle.Bold())
+    private Row Toggle(UiTheme theme) => RowKit.Of(NoText, Value ? theme.MutedStyle : theme.TextStyle.Bold())
         .Put(" ", default)
         .Put(Value ? "━━●" : "●──", Value ? Color(true, theme) : theme.MutedStyle)
         .Put(" ", default)
-        .Put(_yes, Value ? Color(true, theme).Bold() : theme.MutedStyle);
+        .Put(YesText, Value ? Color(true, theme).Bold() : theme.MutedStyle);
 
     private Row Radio(bool yes, UiTheme theme)
     {
         bool on = yes == Value;
-        return RowKit.Of(on ? "◉ " : "○ ", on ? Color(yes, theme) : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
+        return RowKit.Of(on ? "◉ " : "○ ", on ? Color(yes, theme) : theme.MutedStyle).Put(yes ? YesText : NoText, on ? Color(yes, theme).Bold() : theme.TextStyle);
     }
 
     private Row Line(bool yes, UiTheme theme, bool active)
     {
         bool on = yes == Value;
-        return RowKit.Of(on ? "❯ " : "  ", active ? Color(yes, theme).Bold() : theme.MutedStyle).Put(yes ? _yes : _no, on ? Color(yes, theme).Bold() : theme.TextStyle);
+        return RowKit.Of(on ? "❯ " : "  ", active ? Color(yes, theme).Bold() : theme.MutedStyle).Put(yes ? YesText : NoText, on ? Color(yes, theme).Bold() : theme.TextStyle);
     }
 }

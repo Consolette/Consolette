@@ -93,7 +93,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     private List<Row> Noted(UiTheme theme, bool active, int room, int left)
     {
         if (!active || Editor.JoinedLines < 2 || left < 1) return Below(theme, active, room, left);
-        return [RowKit.Of(RowKit.Shorten(string.Create(CultureInfo.InvariantCulture, $"! {Editor.JoinedLines} lines became one"), room), theme.WarningStyle.Bold(false)), .. Below(theme, active, room, left - 1)];
+        return [RowKit.Of(RowKit.Shorten("! " + Said($"{Editor.JoinedLines} lines became one"), room), theme.WarningStyle.Bold(false)), .. Below(theme, active, room, left - 1)];
     }
 
     private protected Row Field(UiTheme theme, bool active, int room)

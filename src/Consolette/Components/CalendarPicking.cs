@@ -42,6 +42,17 @@ public sealed partial class Calendar
     /// <summary>The day as a text for people: "Fri, 15 Jan 2027", shorter when there are fewer columns.</summary>
     internal string DayText(DateOnly day, int width = int.MaxValue)
     {
+        if (!HasOwnNames && Phrases.Now?.Dates is { } dates && ReferenceEquals(_format, dates))
+        {
+            // Every language has its own order and signs: "pon, 28. pro 2026.".
+            foreach (string format in (ReadOnlySpan<string>)[Said("ddd, d MMM yyyy"), Said("d MMM yyyy"), Said("d MMM")])
+            {
+                if (day.ToString(format, dates) is var written && CharacterWidth.Width(written) <= width) return written;
+            }
+
+            return day.Day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         bool own = _format is null || HasOwnNames;
         string name = own ? Letters(_dayNames[((int)day.DayOfWeek + 6) % 7], 3) : _format!.GetAbbreviatedDayName(day.DayOfWeek);
         string month = own ? MonthName(day, 3) : _format!.GetAbbreviatedMonthName(day.Month);

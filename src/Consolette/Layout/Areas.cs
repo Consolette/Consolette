@@ -36,7 +36,7 @@ internal static class Areas
         int missing = rows.Count - height + 1;
         Row first = rows[0];
         rows.RemoveRange(height - 1, missing);
-        string note = $"… {missing} more rows";
+        string note = Said($"… {missing} more rows");
         if (height == 1) rows.Add(new Row().Put(first.Cut(Math.Max(1, width - 2))).Put(width > 2 ? " …" : "", theme.MutedStyle));
         else rows.Add(RowKit.Of(note.Length <= width ? note : "…", theme.MutedStyle));
     }

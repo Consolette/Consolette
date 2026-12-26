@@ -56,7 +56,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         return this;
     }
 
-    private protected override string EnterText => _onTime ? "take" : "go on";
+    private protected override string EnterText => _onTime ? Said("take") : Said("go on");
 
     private TimeParts Time
     {
@@ -121,7 +121,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         if (line.Length == 0 && HasDefault) return null;
         // A day without a time is only half of the answer.
         if (DateText.TryDay(line, Day, Now, out _) || !DateText.TryMoment(line, Day, Now, out DateTime moment))
-            return DateText.TwoDays(line, Day) ?? "Please type a date and a time like 2026-12-28 14:30.";
+            return DateText.TwoDays(line, Day) ?? Said("Please type a date and a time like 2026-12-28 14:30.");
         GoToTime();
         (Day, Time.Value) = (DateOnly.FromDateTime(moment), TimeOnly.FromDateTime(moment));
         return null;

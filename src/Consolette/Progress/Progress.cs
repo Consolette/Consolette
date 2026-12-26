@@ -80,7 +80,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     /// <summary>Adds a last row with the sum of all tasks.</summary>
     public Progress Total(StyledLine? label = null)
     {
-        _total = new ProgressTask(this, label ?? "Total", null);
+        _total = new ProgressTask(this, label ?? Said("Total"), null);
         return this;
     }
 
@@ -416,8 +416,8 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     private Row? Reason(Line line, UiTheme theme) => line.Now.State switch
     {
         _ when line.Task == _total || line.Now.Note.Length == 0 && line.Task.HasParts => null, // the bar says more
-        WorkState.Failed => RowKit.Of(line.Now.Note.Length > 0 ? line.Now.Note : "failed", theme.ErrorStyle),
-        WorkState.Skipped => RowKit.Of(UI.Plain ? line.Now.Note : line.Now.Note.Length > 0 ? "skipped: " + line.Now.Note : "skipped", theme.MutedStyle),
+        WorkState.Failed => RowKit.Of(line.Now.Note.Length > 0 ? line.Now.Note : Said("failed"), theme.ErrorStyle),
+        WorkState.Skipped => RowKit.Of(UI.Plain ? line.Now.Note : line.Now.Note.Length > 0 ? Said($"skipped: {line.Now.Note}") : Said("skipped"), theme.MutedStyle),
         _ => null,
     };
 

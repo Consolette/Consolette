@@ -199,7 +199,7 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
         {
             foreach (IGrouping<object?, T> group in items.GroupBy(_group))
             {
-                table.Section(group.Key switch { null => "(none)", bool yes => yes.ToString(), object key => RowKit.Text(key) });
+                table.Section(group.Key switch { null => Said("(none)"), bool yes => yes.ToString(), object key => RowKit.Text(key) });
                 foreach (T item in group) Add(item);
             }
         }
@@ -226,7 +226,7 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
             if (columns[c].HasTotal && TableSum.Of(items.ConvertAll(item => columns[c].Value(item))) is { } sum) sums[c] = new TableCell(sum, columns[c].Spec.Format);
         }
 
-        if (sums.Length > 0 && sums[0] is string) sums[0] = "Total";
+        if (sums.Length > 0 && sums[0] is string) sums[0] = Said("Total");
         return sums;
     }
 

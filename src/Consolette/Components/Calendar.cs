@@ -26,7 +26,7 @@ public sealed partial class Calendar : UiBlock<Calendar>
     private DateOnly? _today;
     private bool _weeks, _hideLegend;
     private DayOfWeek? _start;
-    private DateTimeFormatInfo? _format;
+    private DateTimeFormatInfo? _format { get => field ?? Phrases.Now?.Dates; set; } // the language of the library, when the program says nothing
     private string[] _monthNames = EnglishMonths, _dayNames = EnglishDays;
 
     /// <summary>A month of a year. January is 1.</summary>

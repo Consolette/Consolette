@@ -40,7 +40,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     public ShareChart Top(int count, StyledLine? others = null)
     {
         _top = Math.Max(1, count);
-        _others = others.Or("Others");
+        _others = others.Or(Said("Others"));
         return this;
     }
 

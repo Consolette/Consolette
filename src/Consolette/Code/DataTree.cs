@@ -98,7 +98,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
 
     private Row Value(DataNode node) => Part(node.Text, node.Part);
 
-    private Row More(DataNode node) => Part(node.Endless ? "… more" : $"… {node.Count - node.Children!.Count} more", CodePart.Comment);
+    private Row More(DataNode node) => Part(node.Endless ? Said("… more") : Said($"… {node.Count - node.Children!.Count} more"), CodePart.Comment);
 
     private Row Name(DataNode node) => Part(node.IsItem ? $"[{node.Name}]" : node.Name, node.IsItem ? CodePart.Sign : CodePart.Property);
 
@@ -107,7 +107,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     {
         var row = Part(node.Type == node.Name ? string.Empty : node.Type, CodePart.Type);
         if ((!size && !node.Folded) || node.Endless) return row;
-        string count = node.IsList ? node.Count == 1 ? "1 item" : $"{node.Count} items" : node.Count == 1 ? "1 value" : $"{node.Count} values";
+        string count = node.IsList ? node.Count == 1 ? Said("1 item") : Said($"{node.Count} items") : node.Count == 1 ? Said("1 value") : Said($"{node.Count} values");
         return row.Put(row.Count > 0 ? "  " : "", default).Put(node.Folded ? $"{Dots} {count}" : count, theme.MutedStyle);
     }
 

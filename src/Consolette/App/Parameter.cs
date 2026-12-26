@@ -118,7 +118,7 @@ internal abstract class Parameter
     }
 
     /// <summary>The end of a message: what was typed. Of a secret it says nothing, because an error goes into logs that many people read.</summary>
-    public string Not(string? word) => IsSecret ? "." : $", not \"{word}\".";
+    public UsageError Needs(string what, string? word) => new(IsSecret ? Said($"{Label} needs {what}.") : Said($"{Label} needs {what}, not \"{word}\"."));
 
     /// <summary>True when a rule is kept. The exception of a rule can have the value in its text, so for a secret it only means no.</summary>
     public static bool Holds(Func<bool> rule, bool secret)
@@ -219,7 +219,7 @@ internal sealed class Parameter<T> : Parameter
         }
 
         foreach (var (ok, message) in _checks)
-            if (!Holds(() => ok(value), IsSecret)) throw new UsageError($"{Label} {message}{Not(shown)}");
+            if (!Holds(() => ok(value), IsSecret)) throw new UsageError(IsSecret ? $"{Label} {message}." : Said($"{Label} {message}, not \"{shown}\"."));
         return value;
     }
 
@@ -230,7 +230,7 @@ internal sealed class Parameter<T> : Parameter
         {
             string[] choices = [.. Choices()];
             word = choices.FirstOrDefault(c => c.Equals(word, StringComparison.OrdinalIgnoreCase))
-                ?? throw (IsSecret ? Incorrect() : new UsageError($"{Label} cannot be \"{word}\".{Nearest.Hint(word, choices)}", $"Possible: {string.Join(", ", choices)}"));
+                ?? throw (IsSecret ? Incorrect() : new UsageError(Said($"{Label} cannot be \"{word}\".") + Nearest.Hint(word, choices), Said($"Possible: {string.Join(", ", choices)}")));
         }
 
         object? value;
@@ -246,23 +246,29 @@ internal sealed class Parameter<T> : Parameter
             }
             catch (Exception e) when (e is FormatException or ArgumentException or OverflowException or KeyNotFoundException)
             {
-                throw new UsageError($"{Label} cannot be \"{word}\": {e.Message}");
+                throw new UsageError(Said($"{Label} cannot be \"{word}\": {e.Message}"));
             }
         }
         else if (!ValueText.TryRead(_word, word, out value))
         {
-            throw new UsageError($"{Label} needs {ValueText.Expected(_word)}{Not(word)}");
+            throw Needs(ValueText.Expected(_word), word);
         }
 
         if (MustExist)
         {
             string path = ValueText.Home(word);
             if (Path == PathKind.Folder ? !Directory.Exists(path) : Path == PathKind.File ? !File.Exists(path) : !File.Exists(path) && !Directory.Exists(path))
-                throw new UsageError($"{Label}: there is no {(Path == PathKind.Folder ? "folder" : "file")}{(IsSecret ? "." : $" \"{word}\".")}");
+                throw new UsageError((Path == PathKind.Folder, IsSecret) switch
+                {
+                    (true, true) => Said($"{Label}: there is no folder."),
+                    (true, false) => Said($"{Label}: there is no folder \"{word}\"."),
+                    (false, true) => Said($"{Label}: there is no file."),
+                    _ => Said($"{Label}: there is no file \"{word}\"."),
+                });
         }
 
         return value;
     }
 
-    private UsageError Incorrect() => new($"{Label} is not correct.");
+    private UsageError Incorrect() => new(Said($"{Label} is not correct."));
 }

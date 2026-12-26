@@ -100,7 +100,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         (told.Tenth, told.At) = (tenth, progress.Clock.GetTimestamp());
         StyledLine line = UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text($" {task.Name}: {Math.Floor(part * 100 + 1e-9):0}%");
         if (!task.HasParts && columns.AmountText(now) is { } amount) line.Text(", " + amount);
-        if (task.Forecast.Left is { } left) line.Muted($", {WorkText.Left(left)} left");
+        if (task.Forecast.Left is { } left) line.Muted(", " + Said($"{WorkText.Left(left)} left"));
         Write(line);
     }
 
@@ -110,17 +110,17 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         string? amount = now.State is WorkState.Done or WorkState.Warning && !task.HasParts ? columns.AmountText(now) : null;
         if (now.State == WorkState.Stopped)
         {
-            line.Muted(now.Part is { } part ? $": stopped at {Math.Floor(part * 100):0}%" : ": stopped");
+            line.Muted(now.Part is { } part ? ": " + Said($"stopped at {Math.Floor(part * 100):0}%") : ": " + Said("stopped"));
         }
         else
         {
-            string note = now.State == WorkState.Skipped ? "skipped" + (now.Note.Length > 0 ? ", " + now.Note : "")
-                : now.State == WorkState.Failed && now.Note.Length == 0 ? "failed" : now.Note;
+            string note = now.State == WorkState.Skipped ? Said("skipped") + (now.Note.Length > 0 ? ", " + now.Note : "")
+                : now.State == WorkState.Failed && now.Note.Length == 0 ? Said("failed") : now.Note;
             line.Styled(string.Join(", ", new[] { note, amount, now.Tally(withGood: amount is null) }.Where(t => !string.IsNullOrEmpty(t))) is { Length: > 0 } text ? ": " + text : "",
                 now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Default);
         }
 
-        if (now.State is not WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed));
+        if (now.State is not WorkState.Skipped) line.Muted(" " + Said($"in {WorkText.Took(now.Elapsed)}"));
         Write(line);
         if (now.State == WorkState.Failed && !task.Lines.IsEmpty) output.Print(task.Lines.Whole(indent: 2), wide: true);
     }

@@ -155,6 +155,9 @@ public sealed class TaskListTests
     [InlineData(1, null, "2nd try")]
     [InlineData(2, null, "3rd try")]
     [InlineData(3, "12 files", "12 files, 4th try")]
+    [InlineData(11, null, "12th try")]
+    [InlineData(20, null, "21st try")]
+    [InlineData(21, null, "22nd try")]
     public void A_step_says_how_many_tries_it_took(int errors, string? text, string expected)
     {
         int tries = 0;
@@ -163,7 +166,7 @@ public sealed class TaskListTests
         {
             if (++tries <= errors) throw new IOException("timeout");
             if (text is not null) step.Text(text);
-        }).Retry(5).Run());
+        }).Retry(30).Run());
         Film.Shows("✓ Upload  0 ms  " + expected, screen);
     }
 

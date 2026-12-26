@@ -40,7 +40,7 @@ public sealed class ProgramRun
     internal bool Began => _problem is null;
 
     /// <summary>One short sentence about what went wrong.</summary>
-    internal string Problem => _problem ?? $"{Name} ended with code {Code}";
+    internal string Problem => _problem ?? Said($"{Name} ended with code {Code}");
 
     /// <summary>
     /// Starts the program and waits for its end. Every line that it writes is handed to <paramref name="line"/>. It has no
@@ -51,7 +51,7 @@ public sealed class ProgramRun
     {
         cancellationToken.ThrowIfCancellationRequested();
         var run = new ProgramRun(Path.GetFileName(start.FileName), line);
-        if (start.WorkingDirectory is { Length: > 0 } folder && !Directory.Exists(folder)) return run.Fails(126, $"There is no folder \"{folder}\"");
+        if (start.WorkingDirectory is { Length: > 0 } folder && !Directory.Exists(folder)) return run.Fails(126, Said($"There is no folder \"{folder}\""));
         start.FileName = Find(start.FileName);
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
@@ -67,7 +67,7 @@ public sealed class ProgramRun
         catch (Win32Exception error)
         {
             process.Dispose();
-            return File.Exists(start.FileName) ? run.Fails(126, $"\"{run.Name}\" could not begin: {error.Message}") : run.Fails(127, $"There is no program \"{run.Name}\"");
+            return File.Exists(start.FileName) ? run.Fails(126, Said($"\"{run.Name}\" could not begin: {error.Message}")) : run.Fails(127, Said($"There is no program \"{run.Name}\""));
         }
 
         process.StandardInput.Close();

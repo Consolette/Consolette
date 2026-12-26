@@ -49,7 +49,7 @@ internal sealed class SlowItems<T>(Func<string, CancellationToken, Task<IEnumera
         }
         catch (Exception e)
         {
-            Problem = e is OperationCanceledException ? "The request was stopped" : e.Message;
+            Problem = e is OperationCanceledException ? Said("The request was stopped") : e.Message;
             return [];
         }
     }

@@ -17,7 +17,7 @@ public sealed class Guide
 {
     private readonly StyledLine _title;
     private GuideStyle? _style;
-    private StyledLine _cancelled = "Cancelled";
+    private StyledLine? _cancelled;
     private GuideOutput? _output;
     private bool _ended;
 
@@ -108,7 +108,7 @@ public sealed class Guide
 
     private void Finish()
     {
-        if (!_ended) End("Done");
+        if (!_ended) End(Said("Done"));
     }
 
     private UiOutput Begin()
@@ -131,7 +131,7 @@ public sealed class Guide
 
     private void Cancel()
     {
-        if (!_ended) Last(_cancelled, Tone.Warning, null);
+        if (!_ended) Last(_cancelled ?? Said("Cancelled"), Tone.Warning, null);
     }
 
     private void Fail(Exception error)
@@ -227,15 +227,15 @@ public sealed class Guide
     }
 
     /// <summary>Says that something went well.</summary>
-    public Guide Ok(StyledLine text) => Said(text, StatusLevel.Success);
+    public Guide Ok(StyledLine text) => Tell(text, StatusLevel.Success);
 
     /// <summary>Says that something needs attention.</summary>
-    public Guide Warn(StyledLine text) => Said(text, StatusLevel.Warning);
+    public Guide Warn(StyledLine text) => Tell(text, StatusLevel.Warning);
 
     /// <summary>Says that something went wrong. The guide goes on.</summary>
-    public Guide Error(StyledLine text) => Said(text, StatusLevel.Error);
+    public Guide Error(StyledLine text) => Tell(text, StatusLevel.Error);
 
-    private Guide Said(StyledLine text, StatusLevel level) => Show(new StatusIndicator().Style(StatusStyles.Letters).Show(text, level));
+    private Guide Tell(StyledLine text, StatusLevel level) => Show(new StatusIndicator().Style(StatusStyles.Letters).Show(text, level));
 
     /// <summary>Shows a spinner while the work runs, and one line at the end.</summary>
     public void Status(StyledLine text, Action<LiveStatus> work)

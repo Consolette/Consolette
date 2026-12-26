@@ -6,7 +6,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
     /// <summary>The fields that stand on the screen together. A form without <see cref="Page"/> has one page.</summary>
     private sealed class FormPage(StyledLine? title)
     {
-        public StyledLine Title => title ?? "Start";
+        public StyledLine Title => title ?? Said("Start");
 
         public List<Field> Fields { get; } = [];
 

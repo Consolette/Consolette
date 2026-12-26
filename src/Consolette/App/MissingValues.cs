@@ -50,11 +50,11 @@ internal static class MissingValues
     // The same rules and texts as on the command line, without the name of the option: the question stands above it.
     private static string? Problem(Parameter parameter, string typed)
     {
-        if (typed.Trim().Length == 0) return parameter.HasFallback ? null : "Please type something";
+        if (typed.Trim().Length == 0) return parameter.HasFallback ? null : Said("Please type something");
         try
         {
             string[] words = Words(parameter, typed);
-            if (words.Length < parameter.AtLeast) return $"At least {parameter.AtLeast}, please";
+            if (words.Length < parameter.AtLeast) return Said($"At least {parameter.AtLeast}, please");
             parameter.Read(words);
             return null;
         }

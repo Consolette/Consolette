@@ -80,12 +80,34 @@ internal static class WorkText
         lines = [.. lines.Where((_, i) => chosen.Contains(i))];
         if (most == 1) return string.Empty;
 
-        List<(int Count, string State)> states = [.. hidden.GroupBy(stateOf).OrderByDescending(g => g.Key == WorkState.Running).ThenBy(g => g.Key)
-            .Select(g => (g.Count(), g.Key == WorkState.Warning ? "with a warning" : g.Key.ToString().ToLowerInvariant()))];
-        return states.Count == 1
-            ? $"… {hidden.Count} more {states[0].State}"
-            : $"… {hidden.Count} more: {string.Join(", ", states.Select(s => $"{s.Count} {s.State}"))}";
+        List<(int Count, WorkState State)> states = [.. hidden.GroupBy(stateOf).OrderByDescending(g => g.Key == WorkState.Running).ThenBy(g => g.Key).Select(g => (g.Count(), g.Key))];
+        return states.Count == 1 ? More(hidden.Count, states[0].State) : Said($"… {hidden.Count} more: {string.Join(", ", states.Select(s => Several(s.Count, s.State)))}");
     }
+
+    // Whole texts, because in other languages the word for the state changes with the number.
+    private static string More(int count, WorkState state) => state switch
+    {
+        WorkState.Waiting => Said($"… {count} more waiting"),
+        WorkState.Running => Said($"… {count} more running"),
+        WorkState.Paused => Said($"… {count} more paused"),
+        WorkState.Done => Said($"… {count} more done"),
+        WorkState.Warning => Said($"… {count} more with a warning"),
+        WorkState.Failed => Said($"… {count} more failed"),
+        WorkState.Skipped => Said($"… {count} more skipped"),
+        _ => Said($"… {count} more stopped"),
+    };
+
+    private static string Several(int count, WorkState state) => state switch
+    {
+        WorkState.Waiting => Said($"{count} waiting"),
+        WorkState.Running => Said($"{count} running"),
+        WorkState.Paused => Said($"{count} paused"),
+        WorkState.Done => Said($"{count} done"),
+        WorkState.Warning => Said($"{count} with a warning"),
+        WorkState.Failed => Said($"{count} failed"),
+        WorkState.Skipped => Said($"{count} skipped"),
+        _ => Said($"{count} stopped"),
+    };
 
     /// <summary>
     /// Of several lines the last one that says something. Without the codes of another program, they would break the picture.
@@ -110,7 +132,7 @@ internal static class WorkText
         < 60 => Text(Math.Floor(time.TotalSeconds), "0") + " s",
         < 3600 => Clock(time) + " min",
         < 360_000 => Clock(time) + " h",
-        _ => $"{Text(Math.Floor(time.TotalDays), "0")} days {time.Hours} h",
+        _ => $"{Days(time)} {time.Hours} h",
     };
 
     /// <summary>How long something runs already, in whole seconds, so that it is quiet to look at: "12 s", "1:05 min".</summary>
@@ -120,11 +142,13 @@ internal static class WorkText
     public static string Clock(TimeSpan time)
     {
         if (time < TimeSpan.Zero) time = TimeSpan.Zero;
-        if (time.TotalHours >= 100) return Text(Math.Floor(time.TotalDays), "0") + " days";
+        if (time.TotalHours >= 100) return Days(time);
         return time.TotalHours >= 1
             ? $"{Text(Math.Floor(time.TotalHours), "0")}:{Text(time.Minutes, "00")}:{Text(time.Seconds, "00")}"
             : $"{time.Minutes}:{Text(time.Seconds, "00")}";
     }
+
+    private static string Days(TimeSpan time) => Said($"{(long)time.TotalDays} days");
 
     /// <summary>The seconds that are left, rounded up, so that the last thing to see is "0:01".</summary>
     public static string Left(double seconds) => Clock(TimeSpan.FromSeconds(Math.Ceiling(Math.Clamp(seconds - 0.25, 0, 1e9))));
@@ -149,7 +173,7 @@ internal static class WorkText
     public static string Bytes(double bytes, double total)
     {
         int unit = UnitOf(total);
-        return $"{InUnit(bytes, unit, true)} of {InUnit(total, unit, false)} {Units[unit]}";
+        return Said($"{InUnit(bytes, unit, true)} of {InUnit(total, unit, false)} {Units[unit]}");
     }
 
     private static int UnitOf(double bytes)

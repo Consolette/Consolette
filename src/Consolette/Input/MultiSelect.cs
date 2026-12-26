@@ -88,7 +88,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         get
         {
             int items = All.Count(node => !node.IsGroup), chosen = Chosen().Count();
-            string text = string.Create(CultureInfo.InvariantCulture, $"{chosen} of {items} chosen");
+            string text = Said($"{chosen} of {items} chosen");
             return _warning.Length > 0 ? $"{text}, {_warning}" : text;
         }
     }
@@ -134,7 +134,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         Set([.. Below(node).Prepend(node).Where(one => one.IsOpen)]);
     }
 
-    private string AtMost => string.Create(CultureInfo.InvariantCulture, $"at most {_max}");
+    private string AtMost => Said($"at most {_max}");
 
     /// <summary>Chooses all of them, or none when all are chosen already.</summary>
     private void Set(List<Node> nodes)
@@ -157,8 +157,8 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
     {
         answer = SelectedItems;
         problem = answer.Count >= _min ? string.Empty
-            : _min == 1 ? "Please choose at least one"
-            : string.Create(CultureInfo.InvariantCulture, $"Please choose at least {_min}");
+            : _min == 1 ? Said("Please choose at least one")
+            : Said($"Please choose at least {_min}");
         return problem.Length == 0;
     }
 
@@ -177,7 +177,7 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         }
 
         int count = Chosen().Count();
-        return count > _max ? string.Create(CultureInfo.InvariantCulture, $"At most {_max} can be chosen, not {count}.") : null;
+        return count > _max ? Said($"At most {_max} can be chosen, not {count}.") : null;
     }
 
     private protected override void Clear()

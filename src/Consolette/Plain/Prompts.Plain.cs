@@ -9,7 +9,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>More items than this are not read to anybody. The others are found with their names.</summary>
     private const int MostPlainItems = 40;
 
-    private protected override string HowTo => (IsMulti ? "Type names or numbers with commas between them." : "Type a name or a number.") + (_makes is null ? "" : " A new name is possible too.");
+    private protected override string HowTo => (IsMulti ? Said("Type names or numbers with commas between them.") : Said("Type a name or a number.")) + (_makes is null ? "" : " " + Said("A new name is possible too."));
 
     private List<Row> PlainList(UiTheme theme, int room)
     {
@@ -27,22 +27,22 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
             if (node.IsNew || ++items > MostPlainItems) continue;
             row.Put(node.Number.ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle).Put(node.Name!);
-            if (HasKeys && node.Key != '\0') row.Put($", key {node.Key}", theme.MutedStyle);
-            if (node.IsChosen) row.Put(", chosen", theme.SuccessStyle.Bold(false));
-            if (node.Reason is { } reason) row.Put(", not possible: " + reason, theme.WarningStyle.Bold(false));
+            if (HasKeys && node.Key != '\0') row.Put(", " + Said($"key {node.Key}"), theme.MutedStyle);
+            if (node.IsChosen) row.Put(", " + Said("chosen"), theme.SuccessStyle.Bold(false));
+            if (node.Reason is { } reason) row.Put(", " + Said($"not possible: {reason}"), theme.WarningStyle.Bold(false));
             else if (node.Description.Length > 0) row.Put(", " + node.Description, theme.MutedStyle);
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 
-        if (items == 0) rows.AddRange(RowKit.Wrap(LoadProblem.Length > 0 ? "error: " + LoadProblem : Nothing.Trim('(', ')'), theme.MutedStyle, room));
-        if (items > MostPlainItems) rows.Add(RowKit.Of($"... {items - MostPlainItems} more, type the beginning of a name", theme.MutedStyle));
+        if (items == 0) rows.AddRange(RowKit.Wrap(LoadProblem.Length > 0 ? PlainLooks.Error(LoadProblem) : Nothing.Trim('(', ')'), theme.MutedStyle, room));
+        if (items > MostPlainItems) rows.Add(RowKit.Of(Said($"... {items - MostPlainItems} more, type the beginning of a name"), theme.MutedStyle));
         return rows;
     }
 }
 
 public sealed partial class Arrange<T>
 {
-    private protected override string HowTo => "Type names or numbers in the new order with commas between them. The others follow.";
+    private protected override string HowTo => Said("Type names or numbers in the new order with commas between them. The others follow.");
 }
 
 public abstract partial class FormPrompt<TSelf, TResult>
@@ -55,7 +55,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
         return at < 0 ? null : Place(pages, at);
     }
 
-    private static string Place(List<FormPage> pages, int at) => string.Create(CultureInfo.InvariantCulture, $"Page {at + 1} of {pages.Count}: {pages[at].Title.PlainText}");
+    private static string Place(List<FormPage> pages, int at) => Said($"Page {at + 1} of {pages.Count}: {pages[at].Title.PlainText}");
 
     /// <summary>"Name: Ann" for every field, with its mistake below it.</summary>
     private List<Row> PlainBody(UiTheme theme, int room)
@@ -74,7 +74,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
             IQuestion question = field.Question;
             rows.AddRange(TextLayout.Wrap(PlainLooks.Pair(question.Label(theme), question.Summary(theme)), room));
-            if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap("error: " + problem, theme.ErrorStyle.Bold(false), room));
+            if (question.Inside(theme, false).Problem is { Length: > 0 } problem) rows.AddRange(RowKit.Wrap(PlainLooks.Error(problem), theme.ErrorStyle.Bold(false), room));
         }
 
         return rows;
@@ -83,31 +83,31 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
 public abstract partial class FilePrompt<TSelf, TResult>
 {
-    private protected override string HowTo => "Type a path.";
+    private protected override string HowTo => Said("Type a path.");
 }
 
 public sealed partial class TextArea
 {
-    private protected override string HowTo => _enterSends ? string.Empty : OperatingSystem.IsWindows() ? "Ctrl+Z and Enter end the text." : "Ctrl+D ends the text.";
+    private protected override string HowTo => _enterSends ? string.Empty : OperatingSystem.IsWindows() ? Said("Ctrl+Z and Enter end the text.") : Said("Ctrl+D ends the text.");
 }
 
 public sealed partial class Toggles
 {
-    private protected override string HowTo => "Type names with on or off, for example name=off, and commas between them.";
+    private protected override string HowTo => Said("Type names with on or off, for example name=off, and commas between them.");
 }
 
 public sealed partial class Toggle
 {
     private protected override bool IsDrawn => true;
 
-    private protected override string HowTo => $"Type {_on} or {_off}.";
+    private protected override string HowTo => Said($"Type {_on} or {_off}.");
 }
 
 public sealed partial class Rating
 {
     private protected override bool IsDrawn => true;
 
-    private protected override string HowTo => string.Create(CultureInfo.InvariantCulture, $"Type a number from {_low} to {_high}.");
+    private protected override string HowTo => Said($"Type a number from {_low} to {_high}.");
 }
 
 public abstract partial class SliderPrompt<TSelf, T, TResult>
@@ -115,50 +115,50 @@ public abstract partial class SliderPrompt<TSelf, T, TResult>
     private protected override bool IsDrawn => true;
 
     private protected override string HowTo =>
-        (IsSpan ? "Type two numbers with a space between them, from " : "Type a number from ") + $"{TextOf(_low, withUnit: false)} to {TextOf(_high)}.";
+        IsSpan ? Said($"Type two numbers with a space between them, from {TextOf(_low, withUnit: false)} to {TextOf(_high)}.") : Said($"Type a number from {TextOf(_low, withUnit: false)} to {TextOf(_high)}.");
 }
 
 public sealed partial class ColorPicker
 {
     private protected override bool IsDrawn => true;
 
-    private protected override string HowTo => "Type a name like orange or a value like #ff9e3d.";
+    private protected override string HowTo => Said("Type a name like orange or a value like #ff9e3d.");
 }
 
 public sealed partial class TimePicker
 {
     private protected override bool IsDrawn => true;
 
-    private protected override string HowTo => "Type a time like 14:30.";
+    private protected override string HowTo => Said("Type a time like 14:30.");
 }
 
 public abstract partial class DatePrompt<TSelf, TResult>
 {
     private protected override bool IsDrawn => true;
 
-    private protected override string HowTo => "Type a date like 2026-12-28.";
+    private protected override string HowTo => Said("Type a date like 2026-12-28.");
 }
 
 public sealed partial class DateSpanPicker
 {
-    private protected override string HowTo => "Type two dates like 2026-12-28 2026-12-31.";
+    private protected override string HowTo => Said("Type two dates like 2026-12-28 2026-12-31.");
 }
 
 public sealed partial class DateTimePicker
 {
-    private protected override string HowTo => "Type a date and a time like 2026-12-28 14:30.";
+    private protected override string HowTo => Said("Type a date and a time like 2026-12-28 14:30.");
 }
 
 public sealed partial class Dialog
 {
-    private protected override string HowTo => $"Type {string.Join(" or ", Buttons.Select(button => button.Text))}.";
+    private protected override string HowTo => Said($"Type {string.Join($" {Said("or")} ", Buttons.Select(button => button.Text))}.");
 }
 
 public abstract partial class GridPrompt<TSelf, T, TResult>
 {
     private const int MostPlainRows = 40;
 
-    private protected override string HowTo => IsChosen(0) is null ? "Type a name or a number." : "Type names or numbers with commas between them.";
+    private protected override string HowTo => IsChosen(0) is null ? Said("Type a name or a number.") : Said("Type names or numbers with commas between them.");
 
     /// <summary>"1. api-1, Region: London, Load: 41.5" for every row.</summary>
     private List<Row> PlainRowsOf(UiTheme theme, int room)
@@ -176,12 +176,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
                 else row.Put(", ", theme.MutedStyle).Put(PlainLooks.Pair(Data.Columns[c].Spec.Header.PlainText, RowKit.Of(text, theme.TextStyle), theme));
             }
 
-            if (IsChosen(at) == true) row.Put(", chosen", theme.SuccessStyle.Bold(false));
+            if (IsChosen(at) == true) row.Put(", " + Said("chosen"), theme.SuccessStyle.Bold(false));
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 
-        if (visible.Length == 0) rows.AddRange(RowKit.Wrap(_whenEmpty ?? "nothing to choose", theme.MutedStyle, room));
-        if (visible.Length > MostPlainRows) rows.Add(RowKit.Of($"... {visible.Length - MostPlainRows} more, type the beginning of a name", theme.MutedStyle));
+        if (visible.Length == 0) rows.AddRange(RowKit.Wrap(_whenEmpty ?? Said("nothing to choose"), theme.MutedStyle, room));
+        if (visible.Length > MostPlainRows) rows.Add(RowKit.Of(Said($"... {visible.Length - MostPlainRows} more, type the beginning of a name"), theme.MutedStyle));
         return rows;
     }
 }

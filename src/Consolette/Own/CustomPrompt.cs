@@ -116,7 +116,7 @@ public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
 
         foreach (char c in line)
         {
-            if (!Use(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false))) return $"\"{c}\" is not possible here.";
+            if (!Use(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), false, false, false))) return Said($"\"{c}\" is not possible here.");
         }
 
         return null;

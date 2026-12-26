@@ -3,7 +3,7 @@ namespace Consolette;
 // A new password: it is typed two times, and the user can look at it.
 public sealed partial class PasswordBox
 {
-    private const string OnceMore = "Please type it once more";
+    private static string OnceMore => Said("Please type it once more");
 
     private string? _different, _first; // what was typed the first time; null: that is not finished yet
     private bool _peeks, _isShown, _isFirst;
@@ -14,7 +14,7 @@ public sealed partial class PasswordBox
     /// </summary>
     public PasswordBox Twice(StyledLine? message = null)
     {
-        _different = message.Or("The two are not the same. Type both again.");
+        _different = message.Or(Said("The two are not the same. Type both again."));
         return this;
     }
 
@@ -29,7 +29,7 @@ public sealed partial class PasswordBox
     private string NotTwice()
     {
         if (_different is null || _isFirst || (Text.Length == 0 && _first is null)) return string.Empty;
-        return _first is null || Text.Length == 0 ? OnceMore : Text == _first ? string.Empty : _different;
+        return _first is null || Text.Length == 0 ? OnceMore : Text == _first ? string.Empty : Said(_different);
     }
 
     private protected override bool NextPart()
@@ -47,7 +47,7 @@ public sealed partial class PasswordBox
 
         if (Text.Length == 0 || Text == _first) return false;
         Begin(null);
-        Refuse(_different);
+        Refuse(Said(_different));
         return true;
     }
 
@@ -103,16 +103,16 @@ public sealed partial class PasswordBox
     {
         const int Dots = 8;
         // In a form there is no row for the keys of one field, so the key stands behind it.
-        string key = InForm && active && _peeks ? $"  Ctrl+T {(_isShown ? "hides" : "shows")} it" : string.Empty;
+        string key = InForm && active && _peeks ? "  " + (_isShown ? Said("Ctrl+T hides it") : Said("Ctrl+T shows it")) : string.Empty;
         if (key.Length > 0 && key.Length + 16 > room) key = string.Empty;
         room -= key.Length;
         var row = new Row();
         if (_first is { } first)
         {
             string before = _isShown ? RowKit.Shorten(first, Math.Max(1, room / 3)) : _mask.Length == 0 ? string.Empty : string.Concat(Enumerable.Repeat(_mask, Dots));
-            if (UI.Plain) return row.Put("once more ", default).Put(Field(theme, active, room));
+            if (UI.Plain) return row.Put(Said("once more") + " ", default).Put(Field(theme, active, room));
             if (before.Length > 0 && RowKit.Of(before, default).Columns() + 14 <= room) row.Put(before, theme.MutedStyle).Put("  ", default);
-            if (room >= 14) row.Put("again ", theme.AccentStyle.Bold(false));
+            if (room >= 14) row.Put(Said("again") + " ", theme.AccentStyle.Bold(false));
         }
 
         return row.Put(Field(theme, active, room - row.Columns())).Put(key, theme.MutedStyle);

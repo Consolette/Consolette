@@ -26,12 +26,12 @@ public sealed partial class Confirm
 
     private bool IsTyped => string.Equals(_typed!.Text.Trim(), _word, StringComparison.Ordinal);
 
-    private protected override string Hint => _word is null ? string.Empty : $"type {_word} to say yes";
+    private protected override string Hint => _word is null ? string.Empty : Said($"type {_word} to say yes");
 
     private bool TryReadWord(out bool answer, out string problem)
     {
         answer = IsTyped;
-        problem = answer || string.IsNullOrWhiteSpace(_typed!.Text) ? string.Empty : $"Type {_word} to say yes, or nothing to say no.";
+        problem = answer || string.IsNullOrWhiteSpace(_typed!.Text) ? string.Empty : Said($"Type {_word} to say yes, or nothing to say no.");
         return problem.Length == 0;
     }
 

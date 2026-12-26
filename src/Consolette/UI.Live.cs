@@ -256,7 +256,7 @@ public static partial class UI
     }
 
     /// <summary>Goes through a list and shows how far it is: <c>foreach (var file in UI.Track(files))</c>.</summary>
-    public static IEnumerable<T> Track<T>(IEnumerable<T> items) => Track("Working", items);
+    public static IEnumerable<T> Track<T>(IEnumerable<T> items) => Track(Said("Working"), items);
 
     /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track("Import", rows))</c>.</summary>
     public static IAsyncEnumerable<T> Track<T>(StyledLine label, IAsyncEnumerable<T> items, double? total = null)
@@ -267,7 +267,7 @@ public static partial class UI
     }
 
     /// <summary>Goes through items that come one after another: <c>await foreach (var row in UI.Track(rows))</c>.</summary>
-    public static IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, double? total = null) => Track("Working", items, total);
+    public static IAsyncEnumerable<T> Track<T>(IAsyncEnumerable<T> items, double? total = null) => Track(Said("Working"), items, total);
 
     private static void CountColumns(ProgressColumns columns) => columns.Spinner().Name().Bar().Count().TimeLeft();
 

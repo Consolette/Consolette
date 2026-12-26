@@ -106,7 +106,7 @@ public sealed partial class Chips : UiBlock<Chips>
     {
         while (true)
         {
-            string text = $"+{_items.Count - shown} more";
+            string text = Said($"+{_items.Count - shown} more");
             if (line.Count == 0) text = RowKit.Shorten(text, width);
             if (line.Count == 0 || used + between + text.Length <= width)
             {

@@ -25,7 +25,7 @@ internal static class ObjectCheck
         if (item is not IValidatableObject own) return null;
         foreach (ValidationResult? wrong in own.Validate(new ValidationContext(item, name, null, null)))
         {
-            if (wrong is not null) return At(wrong, "Please check the answers"); // null is ValidationResult.Success
+            if (wrong is not null) return At(wrong, Said("Please check the answers")); // null is ValidationResult.Success
         }
 
         return null;

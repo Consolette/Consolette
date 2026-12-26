@@ -83,7 +83,7 @@ public static partial class TerminalSession
             // the input mode it needs and restores the exact state it found when
             // the console was first used — any termios changes we make here would
             // corrupt that saved state (the process would exit with OPOST off,
-            // ICANON off and no echo, breaking the shell prompt). 
+            // ICANON off and no echo, breaking the shell prompt).
             ApplyInputMode();
             ApplyCursor();
             ApplyColorReset();

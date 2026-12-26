@@ -10,7 +10,7 @@ internal static class Nearest
             .OrderBy(x => x.Steps).Select(x => x.Name).FirstOrDefault();
 
     /// <summary>" Did you mean --style?", or nothing.</summary>
-    public static string Hint(string typed, IEnumerable<string> names, string before = "") => To(typed, names) is { } best ? $" Did you mean {before}{best}?" : string.Empty;
+    public static string Hint(string typed, IEnumerable<string> names, string before = "") => To(typed, names) is { } best ? " " + Said($"Did you mean {before + best}?") : string.Empty;
 
     // Changed, missing, added and swapped letters count one each.
     private static int Distance(string a, string b)

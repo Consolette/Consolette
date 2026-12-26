@@ -380,6 +380,8 @@ public sealed class Member
 | Colors of the terminal | `UI.Output = UiOutput.Console.WithColors(ColorMode.TrueColor)` | partly: Windows and some terminals over ssh get only 16 colors by themselves, and then most themes show errors in gray; `UiThemes.Classic` keeps them red |
 | Only ASCII characters | `UI.Theme = UiThemes.Classic.WithAsciiGlyphs()` | yes, every component; you switch it on yourself |
 | Words and no drawings, for a screen reader | `UI.Plain = true` | yes, every component; `ACCESSIBLE=1` does it from outside |
+| Another word in the texts of the library | `UI.Words["move"] = "go"` | yes, every text; [WORDS.md](WORDS.md) has them all |
+| The texts of the library in another language | `UI.Words.Add("es", new() { ["move"] = "mover" })` | yes, you bring the words; `UI.Language = "es"` turns them on, `"auto"` takes the language of the user |
 | Light or dark by itself | `UI.Theme = UiThemes.Auto` | yes, it asks the terminal; not over ssh |
 | What the terminal can do | `UI.Terminal.Print()` | yes |
 | Copy to the clipboard | `if (UI.Copy("abc")) UI.Muted("Copied")` | yes, in terminals that can do it, over ssh too |

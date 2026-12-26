@@ -12,7 +12,7 @@ internal sealed partial class Movie(Func<int, List<UiComponent>> record)
     /// <summary>The website holds every picture once for every theme, so a long recording is shown in fewer pictures.</summary>
     private const int MostPictures = 14;
 
-    private readonly Dictionary<(int Width, UiTheme Theme), List<UiComponent>> _films = [];
+    private readonly Dictionary<(int Width, UiTheme Theme, string Language), List<UiComponent>> _films = [];
     private readonly Lock _lock = new();
 
     /// <summary>An example whose picture is a recording. <paramref name="still"/> is the picture that is shown first, from 0 to 1.</summary>
@@ -42,7 +42,7 @@ internal sealed partial class Movie(Func<int, List<UiComponent>> record)
     {
         lock (_lock)
         {
-            var key = (width, ThemeManager.Current);
+            var key = (width, ThemeManager.Current, UI.Language);
             if (_films.TryGetValue(key, out List<UiComponent>? film)) return film;
             return _films[key] = record(width);
         }

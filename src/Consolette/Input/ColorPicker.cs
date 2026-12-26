@@ -63,7 +63,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     {
         ArgumentNullException.ThrowIfNull(colors);
         List<(string Name, UiColor Color)> all = [.. colors.Select(one => (RowKit.Clean(one.Name ?? string.Empty), one.Color))];
-        return all.Count == 0 ? this : Add(new Page(name.Or("Palette"), _ => all));
+        return all.Count == 0 ? this : Add(new Page(name.Or(Said("Palette")), _ => all));
     }
 
     /// <summary>Applies a preset from <see cref="ColorPickerStyles"/>.</summary>
@@ -288,7 +288,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     private protected override bool TryRead(out UiColor answer, out string problem)
     {
         answer = Color;
-        problem = _typed.Text.Trim().Length > 0 && Find(_typed.Text) is null ? "Please type a name like \"orange\" or a value like \"#ff9e3d\"" : string.Empty;
+        problem = _typed.Text.Trim().Length > 0 && Find(_typed.Text) is null ? Said("Please type a name like \"orange\" or a value like \"#ff9e3d\"") : string.Empty;
         return problem.Length == 0;
     }
 
@@ -296,7 +296,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     {
         if (line.Trim().Length == 0 && HasDefault) return null;
         Place();
-        if (Find(line) is not { } color) return "Please write a name like \"orange\" or a value like \"#ff9e3d\".";
+        if (Find(line) is not { } color) return Said("Please write a name like \"orange\" or a value like \"#ff9e3d\".");
         GoTo(color);
         return null;
     }
@@ -317,7 +317,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         }
 
         row.Put(row.Count > 0 ? " " : string.Empty, default).Put(hex, style);
-        string near = "  near " + Named.MinBy(one => Distance(one.Color, color)).Name;
+        string near = "  " + Said($"near {Named.MinBy(one => Distance(one.Color, color)).Name}");
         return row.Columns() + near.Length <= room ? row.Put(near, theme.MutedStyle) : row.Cut(room);
     }
 
@@ -351,7 +351,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         if (Pages.Count > 1 && rows > 2)
         {
             var names = new Row();
-            for (int i = 0; i < Pages.Count; i++) names.Put(PromptLook.Button(Pages[i].Name, i == _page, theme, active ? Tone.Accent : Tone.Muted));
+            for (int i = 0; i < Pages.Count; i++) names.Put(PromptLook.Button(Said(Pages[i].Name), i == _page, theme, active ? Tone.Accent : Tone.Muted));
             if (names.Columns() <= room) picture.Add(names);
         }
 

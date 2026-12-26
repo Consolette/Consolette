@@ -119,8 +119,8 @@ public sealed partial class UiScreen
 
     private void ShowAllKeys(ScreenKeys keys)
     {
-        var names = new KeyHelp([.. keys.Names(), .. OfPart(keys), .. General(keys, all: true)]);
-        List<Row> rows = new Pane(names.ShowAll()).Title("Keys").Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
+        var names = KeyHelp.Own([.. keys.Names(), .. OfPart(keys), .. General(keys, all: true)]);
+        List<Row> rows = new Pane(names.ShowAll()).Title(Said("Keys")).Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
         if (_plain) _output.Print(names);
         else Lay(_allKeys = new Layer(OverlayStyles.Focus, Spot.Center, false) { Rows = rows });
     }
@@ -186,7 +186,7 @@ public sealed partial class UiScreen
             return band ? line.Pad(width).On(theme.Surface) : line;
         }
 
-        private KeyHelp Help((string Key, string Text)[] names) => new KeyHelp(names.Select(one => ((StyledLine)one.Key, (StyledLine)one.Text))).Style(keys.Look.Band ? keys.Look with { Band = false } : keys.Look);
+        private KeyHelp Help((string Key, string Text)[] names) => KeyHelp.Own(names).Style(keys.Look.Band ? keys.Look with { Band = false } : keys.Look);
 
         private Row One((string, string)[] names, int width) => Help(names).RowsFor(width) is [var row, ..] ? row : [];
 

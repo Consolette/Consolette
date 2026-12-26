@@ -70,7 +70,7 @@ public sealed class ObjectView : UiBlock<ObjectView>
 
         var data = new DataRows(theme, frame is null ? width : width - 4, json: false) { Dots = CodeText.Dots(theme, _style.Ascii), Guides = _style.Guides, Compact = _style.Compact };
         List<Row> rows = root.Children is { Count: 0 } && !root.Folded
-            ? [RowKit.Of(root.Type, CodePaint.For(theme)[CodePart.Type]).Put(root.IsList ? "  no items" : "  no values", theme.MutedStyle)]
+            ? [RowKit.Of(root.Type, CodePaint.For(theme)[CodePart.Type]).Put("  " + (root.IsList ? Said("no items") : Said("no values")), theme.MutedStyle)]
             : data.Of(root, _style.Shape);
         if (frame is null) return title.Count == 0 ? rows : [title, .. rows];
         int needed = Math.Max(RowKit.Widest(rows), title.Count == 0 ? 0 : title.Columns() + 2) + 4;

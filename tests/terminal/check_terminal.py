@@ -192,7 +192,7 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
     # Feed keys from this process while script runs.
     def pump():
         try:
-            # wait until the expected text appears in the log
+            # Wait until the expected text appears in the log
             # instead of a fixed sleep, then send the keys.
             deadline = time.time() + (10 if wait_text else 1.2)
             while time.time() < deadline:
@@ -375,7 +375,7 @@ def check_scenario(name, cmd, keys=None, expect=None, wait_text=None, screen_exp
           f"before={before[:3]} after={after[:3]}")
     check(f"{name}: pre-existing text intact",
           "PRE-EXISTING LINE 1" in out and "PRE-EXISTING LINE 2" in out)
-    # replay the log through a screen model and check the FINAL
+    # Replay the log through a screen model and check the FINAL
     # screen, row by row — text that was overwritten is gone.
     model = ScreenModel().feed(out)
     if screen_expect is None:

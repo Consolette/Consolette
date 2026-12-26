@@ -156,7 +156,7 @@ internal static class RowKit
         null => "-",
         string text => text,
         _ when UI.Values.Of(value)?.Text(value) is { } own => own,
-        bool yes => yes ? "yes" : "no",
+        bool yes => yes ? Said("yes") : Said("no"),
         DateTime { TimeOfDay.Ticks: 0 } day => ValueFormat.Day(DateOnly.FromDateTime(day)),
         DateTime time => ValueFormat.Minute(time),
         DateTimeOffset time => ValueFormat.Minute(time.DateTime),
@@ -241,7 +241,7 @@ internal static class RowKit
     public static string OneRow(string? text) => string.IsNullOrEmpty(text) ? string.Empty : Expand(text).ReplaceLineEndings(" ");
 
     /// <summary>What a component without data shows.</summary>
-    public static List<Row> NoData(UiTheme theme) => [Of("(no data)", theme.MutedStyle)];
+    public static List<Row> NoData(UiTheme theme) => [Of(Said("(no data)"), theme.MutedStyle)];
 
     public static UiColor Color(this Tone tone, UiTheme theme) => ToneResolver.Resolve(tone, theme).Foreground;
 

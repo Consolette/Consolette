@@ -18,7 +18,7 @@ public abstract partial class ValueChart<TSelf>
             ? string.Join(", ", parts.Select((value, i) => $"{(i < series.Length ? series[i] : string.Empty)} {Text(value)}".TrimStart()))
             : percent && sum > 0 && double.IsFinite(item.Value) ? $"{Text(item.Value)} ({ValueFormat.Percent(item.Value, sum, 0)})" : Text(item.Value), width, theme))];
 
-        string Text(double value) => double.IsFinite(value) ? Number(value) : "no value";
+        string Text(double value) => double.IsFinite(value) ? Number(value) : Said("no value");
     }
 }
 
@@ -35,7 +35,7 @@ public sealed partial class ShareChart
         if (parts.Count == 0) return RowKit.NoData(theme);
         int decimals = ChartNumbers.Decimals(parts.Select(part => part.Value));
         return [.. parts.SelectMany(part => PlainLooks.Line(part.Label,
-            double.IsFinite(part.Value) ? $"{Number(part.Value, decimals)} ({ValueFormat.Percent(part.Value, total, 1)})" : "no value", width, theme))];
+            double.IsFinite(part.Value) ? $"{Number(part.Value, decimals)} ({ValueFormat.Percent(part.Value, total, 1)})" : Said("no value"), width, theme))];
     }
 }
 
@@ -51,7 +51,7 @@ public abstract partial class PlotChart<TSelf>
         string Number(double value) => ChartAxis.Texts([value], _format, _unit)[0];
         List<Row> rows = [.. names.SelectMany((name, i) => PlainLooks.Line(name, Words(i, Number), width, theme))];
         foreach ((double value, string label, _) in _limits)
-            rows.AddRange(PlainLooks.Line("Limit", label.Length > 0 ? $"{Number(value)}, {label}" : Number(value), width, theme));
+            rows.AddRange(PlainLooks.Line(Said("Limit"), label.Length > 0 ? $"{Number(value)}, {label}" : Number(value), width, theme));
         return rows;
     }
 }
@@ -67,7 +67,7 @@ public sealed partial class LineChart
         {
             ChartPositions.Text => (int)line.At[first + i] is >= 0 and var at && at < _labels.Length ? _labels[at] : string.Empty,
             ChartPositions.Number => RowKit.Number(line.At[first + i]),
-            ChartPositions.Time => new DateTime((long)line.At[first + i]).ToString(days ? "MMM d" : "HH:mm", UI.Culture),
+            ChartPositions.Time => DateWords.Text(new DateTime((long)line.At[first + i]), days ? "MMM d" : "HH:mm"),
             ChartPositions.Duration => WorkText.Took(new TimeSpan((long)line.At[first + i])),
             _ => string.Empty,
         });
@@ -79,8 +79,8 @@ public sealed partial class ScatterChart
     private protected override string Words(int series, Func<double, string> number)
     {
         List<(double X, double Y)> points = _series[series].Points;
-        if (points.Count == 0) return "no data";
-        return string.Create(CultureInfo.InvariantCulture, $"{points.Count} points, across from {RowKit.Number(points.Min(p => p.X))} to {RowKit.Number(points.Max(p => p.X))}, up from {number(points.Min(p => p.Y))} to {number(points.Max(p => p.Y))}");
+        if (points.Count == 0) return Said("no data");
+        return Said($"{points.Count} points, across from {RowKit.Number(points.Min(p => p.X))} to {RowKit.Number(points.Max(p => p.X))}, up from {number(points.Min(p => p.Y))} to {number(points.Max(p => p.Y))}");
     }
 }
 
@@ -102,12 +102,12 @@ public sealed partial class Heatmap
             for (DateOnly at = day; at <= _lastDay; at = at.AddDays(1))
             {
                 double value = _values[0, at.DayNumber - day.DayNumber];
-                string name = at.ToString("MMMM yyyy", UI.Culture);
+                string name = DateWords.Text(at.ToDateTime(default), "MMMM yyyy");
                 if (months.Count == 0 || months[^1].Name != name) months.Add((name, 0, 0));
                 if (double.IsFinite(value) && value != 0) months[^1] = (name, months[^1].Sum + value, months[^1].Days + 1);
             }
 
-            return [.. months.SelectMany(month => PlainLooks.Line(month.Name, month.Days == 0 ? "nothing" : $"{Text(month.Sum)} on {month.Days} {(month.Days == 1 ? "day" : "days")}", width, theme))];
+            return [.. months.SelectMany(month => PlainLooks.Line(month.Name, month.Days == 0 ? Said("nothing") : month.Days == 1 ? Said($"{Text(month.Sum)} on 1 day") : Said($"{Text(month.Sum)} on {month.Days} days"), width, theme))];
         }
 
         var table = new Table(["", .. Enumerable.Range(0, columnCount).Select(x => x < _columns.Length ? _columns[x] : (x + 1).ToString(CultureInfo.InvariantCulture))]);
@@ -130,11 +130,11 @@ public sealed partial class Histogram
         for (int i = 0; i < steps.Counts.Length; i++)
         {
             if (steps.Counts[i] == 0) continue;
-            string name = steps.Single ? Number(steps.Edge(i)) : $"{RowKit.Number(steps.Edge(i))} to {Number(steps.Edge(i + 1))}";
+            string name = steps.Single ? Number(steps.Edge(i)) : Said($"{RowKit.Number(steps.Edge(i))} to {Number(steps.Edge(i + 1))}");
             rows.AddRange(PlainLooks.Line(name, RowKit.Number(steps.Counts[i]), width, theme));
         }
 
-        foreach ((double value, string label, _) in _marks) rows.AddRange(PlainLooks.Line(label.Length > 0 ? label : "mark", Number(value), width, theme));
+        foreach ((double value, string label, _) in _marks) rows.AddRange(PlainLooks.Line(label.Length > 0 ? label : Said("mark"), Number(value), width, theme));
         return rows;
     }
 }

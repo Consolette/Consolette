@@ -109,7 +109,7 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
     private protected override string? ReadLine(string line)
     {
         if (line.Trim().Length == 0 && HasDefault) return null;
-        if (!DateText.TryTime(line, out TimeOnly time)) return "Please type a time like 14:30.";
+        if (!DateText.TryTime(line, out TimeOnly time)) return Said("Please type a time like 14:30.");
         Begun().Value = time;
         return null;
     }

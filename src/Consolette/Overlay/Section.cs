@@ -316,5 +316,5 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
     }
 
     private static Row More(string arrow, int rows, UiTheme theme) =>
-        RowKit.Of($"  {arrow} {rows} more {(rows == 1 ? "row" : "rows")}", theme.MutedStyle);
+        RowKit.Of("  " + (rows == 1 ? Said($"{arrow} 1 more row") : Said($"{arrow} {rows} more rows")), theme.MutedStyle);
 }

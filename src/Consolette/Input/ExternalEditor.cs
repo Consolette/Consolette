@@ -24,13 +24,13 @@ internal static class ExternalEditor
             File.WriteAllText(file, text);
             using Process editor = Process.Start(StartInfo(command, file)) ?? throw new InvalidOperationException();
             editor.WaitForExit();
-            if (editor.ExitCode != 0) return $"The editor \"{command}\" ended with an error, so the text is as before";
+            if (editor.ExitCode != 0) return Said($"The editor \"{command}\" ended with an error, so the text is as before");
             text = Clean(File.ReadAllText(file));
             return null;
         }
         catch (Exception problem) when (problem is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            return $"The editor \"{command}\" does not start";
+            return Said($"The editor \"{command}\" does not start");
         }
         finally
         {

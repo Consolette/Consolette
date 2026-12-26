@@ -378,7 +378,7 @@ public sealed partial class Pager : UiBlock<Pager>
             rows.Add(row);
         }
 
-        if (count == 0 && head == 0) rows.Add(RowKit.Of("(no text)", theme.MutedStyle));
+        if (count == 0 && head == 0) rows.Add(RowKit.Of(Said("(no text)"), theme.MutedStyle));
         while (!still && rows.Count < free) rows.Add([]);
         if (bar > 0 && count > _page) RowMarks.Bar(rows.GetRange(head, rows.Count - head), width - 1, _top, _page, count, theme, IsAscii || theme.Glyphs == ThemeGlyphs.Ascii);
         return rows;
@@ -474,7 +474,7 @@ public sealed partial class Pager : UiBlock<Pager>
                 if (room < 4) return RowKit.Of(text, theme.MutedStyle).Cut(width);
                 Row line = RowKit.Of(RowKit.Space(margin), default).Put(RowKit.Repeat('━', done), _style.Tone.Style(theme).Bold(false))
                     .Put(RowKit.Repeat('─', room - done), theme.BorderStyle).Put(text.PadLeft(6), theme.MutedStyle);
-                return keys ? line.Put("   q", theme.TextStyle).Put(" close", theme.MutedStyle) : line;
+                return keys ? line.Put("   q", theme.TextStyle).Put(" " + Said("close"), theme.MutedStyle) : line;
             }
 
             case PagerLine.Progress:
@@ -497,20 +497,20 @@ public sealed partial class Pager : UiBlock<Pager>
         if (_typing)
         {
             row.Put("/", theme.AccentStyle).Put(_editor.Show(Math.Clamp(room / 3, 4, 40), true, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
-                _editor.Text.Length == 0 ? "text to look for" : string.Empty));
+                _editor.Text.Length == 0 ? Said("text to look for") : string.Empty));
         }
         else if (text.Rows.Count > 0)
         {
             int last = Math.Min(text.Rows.Count, _top + _page) - 1;
             Add(string.Create(CultureInfo.InvariantCulture, $"{text.LineOf(_top):N0}–{text.LineOf(last):N0}"),
-                string.Create(CultureInfo.InvariantCulture, $" of {text.LineCount:N0}"), theme.TextStyle);
-            if (NewLines is > 0 and var more) Add(more == 1 ? "1 new line" : string.Create(CultureInfo.InvariantCulture, $"{more:N0} new lines"), string.Empty, theme.AccentStyle);
-            else Add(string.Empty, _sticks && _follows ? "following" : Percent(part), default);
-            if (text.Columns > _room) Add(string.Empty, string.Create(CultureInfo.InvariantCulture, $"columns {_side + 1}–{Math.Min(text.Columns, _side + _room)} of {text.Columns}"), default);
+                " " + Said($"of {text.LineCount:N0}"), theme.TextStyle);
+            if (NewLines is > 0 and var more) Add(more == 1 ? Said("1 new line") : Said($"{more:N0} new lines"), string.Empty, theme.AccentStyle);
+            else Add(string.Empty, _sticks && _follows ? Said("following") : Percent(part), default);
+            if (text.Columns > _room) Add(string.Empty, Said($"columns {_side + 1}–{Math.Min(text.Columns, _side + _room)} of {text.Columns}"), default);
             if (_word.Length > 0) Add($"\"{_word}\"", string.Empty, theme.AccentStyle.Bold(false));
         }
 
-        if (_word.Length > 0) Add(_found.Count == 0 ? "not found" : string.Create(CultureInfo.InvariantCulture, $"{_at + 1:N0} of {_found.Count:N0}"), string.Empty,
+        if (_word.Length > 0) Add(_found.Count == 0 ? Said("not found") : Said($"{_at + 1:N0} of {_found.Count:N0}"), string.Empty,
             _found.Count == 0 ? theme.WarningStyle.Bold(false) : theme.TextStyle);
         int used = row.Columns() + (row.Count > 0 ? 4 : 0), left = room - used;
         if (!NamesKeys || left < 7 || PromptLook.Keys(left, string.Empty, theme, [.. LineKeys(text, left)]) is not { Count: > 0 } keys) return row.Cut(room);
@@ -538,11 +538,11 @@ public sealed partial class Pager : UiBlock<Pager>
 
     private static List<Row> Help(int width, int height, UiTheme theme, bool headings)
     {
-        KeyHelp names = new(("↑↓", "one line"), ("Space b", "one page"), ("d u", "half a page"), ("Home End", "start, end"), ("←→", "sideways"),
-            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), ("q", "close"));
-        if (headings) names.Add("o", "headings").Add("] [", "next, previous heading");
-        List<Row> keys = names.ShowAll().RowsFor(width);
-        Row line = RowKit.Of("── ", theme.BorderStyle).Put("Keys", theme.HeadingStyle).Put(" ", default);
+        List<(string, string)> names = [("↑↓", "one line"), ("Space b", "one page"), ("d u", "half a page"), ("Home End", "start, end"), ("←→", "sideways"),
+            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), ("q", "close")];
+        if (headings) names.AddRange([("o", "headings"), ("] [", "next, previous heading")]);
+        List<Row> keys = KeyHelp.Own([.. names]).ShowAll().RowsFor(width);
+        Row line = RowKit.Of("── ", theme.BorderStyle).Put(Said("Keys"), theme.HeadingStyle).Put(" ", default);
         return [.. new List<Row> { line.Put(RowKit.Repeat('─', width - line.Columns()), theme.BorderStyle) }.Concat(keys).Take(Math.Max(0, height - 3))];
     }
 }

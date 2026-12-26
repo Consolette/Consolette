@@ -367,7 +367,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected virtual (int Names, int Beside) Share(int columns, int names, int beside) => (Math.Min(names, columns), beside);
 
     /// <summary>What stands in a list without items.</summary>
-    private protected virtual string Nothing => _whenEmpty ?? "(nothing to choose)";
+    private protected virtual string Nothing => _whenEmpty ?? Said("(nothing to choose)");
 
     /// <summary>False when the program finds the items for a text itself. All of them are shown then, in their order.</summary>
     private protected virtual bool FiltersItself => true;
@@ -776,18 +776,18 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
                 // Somebody types and sees the answer, so the list gets shorter and the question comes again.
                 _filter.Set(text);
                 FilterChanged();
-                if (_view.Exists(node => !node.IsGroup)) return $"\"{text}\" is not one of the names. These are similar.";
+                if (_view.Exists(node => !node.IsGroup)) return Said($"\"{text}\" is not one of the names. These are similar.");
                 _filter.Set(string.Empty);
                 FilterChanged();
-                return $"Nothing matches \"{text}\".";
+                return Said($"Nothing matches \"{text}\".");
             }
 
             if (items.Count == 0) return Nothing;
-            string names = string.Join(", ", items.Take(8).Select(node => node.Plain));
-            return $"Please use one of these: {names}{(items.Count > 8 ? ", …" : string.Empty)}.";
+            string names = string.Join(", ", items.Take(8).Select(node => node.Plain)) + (items.Count > 8 ? ", …" : string.Empty);
+            return Said($"Please use one of these: {names}.");
         }
 
-        return found.Reason is { } reason ? $"\"{found.Plain}\" cannot be chosen: {reason}." : null;
+        return found.Reason is { } reason ? Said($"\"{found.Plain}\" cannot be chosen: {reason}.") : null;
     }
 
     /// <summary>Brings the items into this order. The cursor stays on its item.</summary>
@@ -845,5 +845,5 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
     /// <summary>What is wrong when no item can be taken.</summary>
     internal string WhyNothing() =>
-        _view.Exists(node => !node.IsGroup) ? "There is nothing that can be chosen" : IsFiltered ? "Press Backspace to see more items" : "There is nothing to choose";
+        _view.Exists(node => !node.IsGroup) ? Said("There is nothing that can be chosen") : IsFiltered ? Said("Press Backspace to see more items") : Said("There is nothing to choose");
 }

@@ -77,7 +77,7 @@ internal sealed class OutputLog
         lock (_gate) (text, lost) = (string.Join('\n', _lines), _lost);
         if (text.Length == 0) return [];
         List<Row> rows = new AnsiText(text).RowsFor(Math.Max(1, width));
-        if (lost > 0) rows.Insert(0, RowKit.Of($"… {WorkText.Count(lost)} lines before", ThemeManager.Current.MutedStyle));
+        if (lost > 0) rows.Insert(0, RowKit.Of(Said($"… {WorkText.Count(lost)} lines before"), ThemeManager.Current.MutedStyle));
         return rows;
     }
 

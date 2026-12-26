@@ -74,7 +74,7 @@ foreach (var (number, line) in Lines.All)
         Console.Out.Write("@@!" + e.GetType().Name + ": " + e.Message);
     }
     Console.SetOut(console);
-    (UI.Theme, UI.Output, UI.TabProgress) = (theme, output, tab);
+    (UI.Theme, UI.Output, UI.TabProgress, UI.Language) = (theme, output, tab, "en");
 }
 """
 

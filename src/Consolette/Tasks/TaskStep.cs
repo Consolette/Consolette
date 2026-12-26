@@ -76,7 +76,7 @@ public sealed class TaskStep
                 _ => _list.Clock.GetElapsedTime(_began, _ended),
             };
             string text = _text;
-            if (_nextTry is { } next) text = $"next try in {Math.Ceiling(Math.Max(0, _list.Clock.GetElapsedTime(_list.Clock.GetTimestamp(), next).TotalSeconds)):0} s: {text}";
+            if (_nextTry is { } next) text = Said($"next try in {Math.Ceiling(Math.Max(0, _list.Clock.GetElapsedTime(_list.Clock.GetTimestamp(), next).TotalSeconds)):0} s: {text}");
             return new(_title, _state, elapsed, text, _ended, _log);
         }
     }
@@ -186,7 +186,7 @@ public sealed class TaskStep
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                End(WorkState.Stopped, "stopped");
+                End(WorkState.Stopped, Said("stopped"));
                 lines?.End(this);
                 throw;
             }
@@ -204,9 +204,9 @@ public sealed class TaskStep
 
             Parts?.Reset();
             string reason = Now().Text.Split('\n', 2)[0];
-            if (Wait > TimeSpan.Zero) await Rest(reason.Length > 0 ? reason : "failed", token).ConfigureAwait(false);
+            if (Wait > TimeSpan.Zero) await Rest(reason.Length > 0 ? reason : Said("failed"), token).ConfigureAwait(false);
             _log.Clear();
-            lock (_lock) (_state, _text, _isOwnText) = (WorkState.Running, $"try {attempt + 1} of {Tries}" + (reason.Length > 0 ? ": " + reason : ""), true);
+            lock (_lock) (_state, _text, _isOwnText) = (WorkState.Running, Said($"try {attempt + 1} of {Tries}") + (reason.Length > 0 ? ": " + reason : ""), true);
         }
     }
 
@@ -216,7 +216,13 @@ public sealed class TaskStep
     /// <summary>The error of an old try does not count any more, but it is good to know that there was one.</summary>
     private string AfterTries(int tries)
     {
-        string number = tries switch { 2 => "2nd try", 3 => "3rd try", _ => $"{tries}th try" };
+        string number = (tries % 100 is >= 11 and <= 13 ? 0 : tries % 10) switch
+        {
+            1 => Said($"{tries}st try"),
+            2 => Said($"{tries}nd try"),
+            3 => Said($"{tries}rd try"),
+            _ => Said($"{tries}th try"),
+        };
         lock (_lock) return _isOwnText || _text.Length == 0 ? number : $"{_text}, {number}";
     }
 
@@ -253,15 +259,15 @@ public sealed class TaskStep
         }
 
         if (Undo is null || State is not (WorkState.Done or WorkState.Warning)) return;
-        lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, "taking back", true, _list.Clock.GetTimestamp());
+        lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, Said("taking back"), true, _list.Clock.GetTimestamp());
         try
         {
             await OnPool(Undo).ConfigureAwait(false);
-            End(WorkState.Stopped, "taken back");
+            End(WorkState.Stopped, Said("taken back"));
         }
         catch (Exception error)
         {
-            End(WorkState.Failed, "could not be taken back: " + error.Message);
+            End(WorkState.Failed, Said($"could not be taken back: {error.Message}"));
         }
 
         lines?.End(this);
@@ -289,16 +295,16 @@ internal sealed class TaskLines
 
     public void Begin(TaskStep step) => _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + step.Path), wide: true);
 
-    public void Missed(TaskStep step) => _output.Print(UI.Line().Muted($"{WorkState.Stopped.Sign()} {step.Path}: did not run"), wide: true);
+    public void Missed(TaskStep step) => _output.Print(UI.Line().Muted($"{WorkState.Stopped.Sign()} {step.Path}: {Said("did not run")}"), wide: true);
 
     public void End(TaskStep step)
     {
         TaskStep.Moment now = step.Now();
         StyledLine line = UI.Line().Styled(now.State.Sign(), now.State.Tone()).Text(" " + step.Path);
-        string text = now.State == WorkState.Skipped ? now.Text.Length > 0 ? "skipped, " + now.Text : "skipped"
+        string text = now.State == WorkState.Skipped ? now.Text.Length > 0 ? $"{Said("skipped")}, {now.Text}" : Said("skipped")
             : now.State is WorkState.Failed or WorkState.Warning or WorkState.Stopped ? now.Text : string.Empty;
         if (text.Length > 0) line.Styled(": " + text, now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : Tone.Muted);
-        if (now.State != WorkState.Skipped) line.Muted(" in " + WorkText.Took(now.Elapsed ?? default));
+        if (now.State != WorkState.Skipped) line.Muted(" " + Said($"in {WorkText.Took(now.Elapsed ?? default)}"));
         _output.Print(line, wide: true);
         if (now.State == WorkState.Failed && !now.Log.IsEmpty) _output.Print(now.Log.Whole(indent: 2), wide: true);
     }

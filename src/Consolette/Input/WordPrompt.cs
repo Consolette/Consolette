@@ -118,7 +118,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
             string typed = Text.Trim();
             int at = _only.FindIndex(only => string.Equals(TextOf(only), typed, StringComparison.OrdinalIgnoreCase));
             answer = at < 0 ? default! : _only[at];
-            problem = at < 0 ? $"Please type one of these: {string.Join(", ", _only.Select(TextOf))}" : string.Empty;
+            problem = at < 0 ? Said($"Please type one of these: {string.Join(", ", _only.Select(TextOf))}") : string.Empty;
             return at >= 0;
         }
 
@@ -126,7 +126,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     }
 
     private protected override Row Describe(TResult answer, UiTheme theme) =>
-        TextOf(answer) is { Length: > 0 } text ? RowKit.Of(RowKit.Clean(text), theme.AccentStyle.Bold(false)) : RowKit.Of("(empty)", theme.MutedStyle);
+        TextOf(answer) is { Length: > 0 } text ? RowKit.Of(RowKit.Clean(text), theme.AccentStyle.Bold(false)) : RowKit.Of(Said("(empty)"), theme.MutedStyle);
 
     private protected override void Clear()
     {
@@ -251,7 +251,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
         }
 
         if (!active || UI.Plain) return rows;
-        if (IsSearching && _list.IsEmpty) rows.Add(RowKit.Of(RowKit.Shorten($"No older answer has \"{Text}\"", room), theme.MutedStyle));
+        if (IsSearching && _list.IsEmpty) rows.Add(RowKit.Of(RowKit.Shorten(Said($"No older answer has \"{Text}\""), room), theme.MutedStyle));
         else if (_list.IsOpen || IsSearching) rows.AddRange(_list.Rows(theme, room, left - rows.Count));
         if (IsSearching && KeysShown) rows.Add(PromptLook.Keys(room, string.Empty, theme, ("Enter", "take"), ("Ctrl+R", "older"), ("Esc", "back")));
         return rows;

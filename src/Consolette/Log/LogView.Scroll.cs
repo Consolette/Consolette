@@ -43,7 +43,7 @@ public sealed partial class LogView
             var all = new List<Row>(_rows.Count + 1);
             if (view.TitleText.Length > 0) all.AddRange(TextLayout.Wrap(view.TitleRow(theme, theme.HeadingStyle), width));
             _head = all.Count;
-            if (_rows.Count == 0) all.Add(RowKit.Of("no lines yet", theme.MutedStyle));
+            if (_rows.Count == 0) all.Add(RowKit.Of(Said("no lines yet"), theme.MutedStyle));
             foreach (List<Row> rows in _rows) all.AddRange(rows);
             return all;
         }

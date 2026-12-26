@@ -342,12 +342,12 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     /// <summary>Why this value cannot be the answer, or null.</summary>
     private string? Why(decimal value)
     {
-        if (value < _low || value > _high) return $"Please choose a number from {TextOf(_low)} to {TextOf(_high)}";
-        if (!Decimals && value != Math.Floor(value)) return "Please choose a whole number";
+        if (value < _low || value > _high) return Said($"Please choose a number from {TextOf(_low)} to {TextOf(_high)}");
+        if (!Decimals && value != Math.Floor(value)) return Said("Please choose a whole number");
         if (_step == 0 || value == _low || value == _high) return null;
         if (HasDefault && Parts(DefaultValue) is var (from, to) && (value == Exact(from) || value == Exact(to))) return null;
         decimal below = _low + Math.Floor((value - _low) / _step) * _step;
-        return below == value ? null : $"Please choose {TextOf(below)} or {TextOf(Inside(below + _step))}";
+        return below == value ? null : Said($"Please choose {TextOf(below)} or {TextOf(Inside(below + _step))}");
     }
 
     private protected override bool TryRead(out TResult answer, out string problem)
@@ -355,8 +355,8 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         Place();
         answer = Answered(Number(_from), Number(_to));
         problem = _typed.Text.Length == 0 ? string.Empty
-            : Read(_typed.Text) is not { } typed ? "Please type a number"
-            : Why(typed) ?? (IsSpan && _onFirst && typed > _to ? $"Please choose {TextOf(_to)} or less" : IsSpan && !_onFirst && typed < _from ? $"Please choose {TextOf(_from)} or more" : string.Empty);
+            : Read(_typed.Text) is not { } typed ? Said("Please type a number")
+            : Why(typed) ?? (IsSpan && _onFirst && typed > _to ? Said($"Please choose {TextOf(_to)} or less") : IsSpan && !_onFirst && typed < _from ? Said($"Please choose {TextOf(_from)} or more") : string.Empty);
         if (problem.Length == 0 && Why(_from) is { } first && IsSpan) problem = first;
         if (problem.Length == 0 && Why(_to) is { } last) problem = last;
         return problem.Length == 0;
@@ -368,8 +368,8 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         if (line.Length == 0 && HasDefault) return null;
         Place();
         string[] parts = IsSpan ? line.Split([' ', ';', '…', '–'], StringSplitOptions.RemoveEmptyEntries) : [_unit.Length > 0 && line.EndsWith(_unit, StringComparison.OrdinalIgnoreCase) ? line[..^_unit.Length] : line];
-        if (IsSpan && (parts.Length != 2 || Read(parts[0]) is null || Read(parts[1]) is null)) return "Please write two numbers with a space between them.";
-        if (parts.Length == 0 || Read(parts[0]) is not { } first) return "Please type a number.";
+        if (IsSpan && (parts.Length != 2 || Read(parts[0]) is null || Read(parts[1]) is null)) return Said("Please write two numbers with a space between them.");
+        if (parts.Length == 0 || Read(parts[0]) is not { } first) return Said("Please type a number.");
         decimal second = IsSpan ? Read(parts[1])!.Value : first;
         if ((Why(first) ?? Why(second)) is { } problem) return problem + ".";
         (_from, _to) = first <= second ? (first, second) : (second, first);

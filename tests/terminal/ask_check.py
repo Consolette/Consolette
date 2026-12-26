@@ -37,6 +37,14 @@ switch (args[0])
         UI.Progress("Copy", 100, t => { for (int i = 0; i < 10; i++) { t.Advance(10); Thread.Sleep(20); } });
         UI.Live(l => { for (int i = 1; i < 4; i++) { l.Show(new Pane($"step {i}").Title("Job")); Thread.Sleep(50); } });
         break;
+    case "language":
+        UI.Words.Add("es", new() { ["Yes"] = "Sí", ["yes"] = "sí", ["move"] = "mover", ["cancel"] = "cancelar", ["Please type something"] = "Escribe algo" });
+        UI.Language = "auto";
+        bool all = UI.Confirm("Todo?");
+        string city = UI.Select("Ciudad", ["London", "Durham"]);
+        string more = new TextBox("Nombre").Required().Ask();
+        Console.WriteLine($"{UI.Language} {all} {city} {more} {new TextBox<DateOnly>("Fecha").Ask():yyyy-MM-dd}");
+        break;
     case "questions":
         Console.WriteLine("secret " + UI.AskPassword().Length);
         Console.WriteLine("city " + UI.Select("City", ["London", "Durham", "Leeds"]));
@@ -118,9 +126,9 @@ class Asked:
             except (ProcessLookupError, PermissionError):
                 break
             if end == signal.SIGTERM: time.sleep(0.05)
+        os.close(master)  # before the wait: macOS does not let a program end while nobody has read its last output
         process.wait()
         os.close(result)
-        os.close(master)
         self.text = re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
 
     def pictures(self):
@@ -178,6 +186,9 @@ CASES = [
     ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: b"\x1b]52;c;SGVsbG8=\x1b\\\x1b]777;notify;Backup;Done\x1b\\" in r.raw and "copied True told True" in r.text, "clipboard and message"),
     ("An unknown terminal", "copy", DARK, {}, lambda r: b"\x1b]52;c;" in r.raw and b"777" not in r.raw and "copied True told False" in r.text, "no message, it could be shown as text"),
     ("Clipboard and message into a pipe", "sh:{app} copy | cat; {app} copy > /dev/null", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: "copied False told False" not in r.text or b"\x1b]52" not in r.raw, "nothing into a pipe"),
+    ("The language of the user", "language", DARK, {"env": {"LC_ALL": "es_ES.UTF-8"}, "typed": [("Todo?", b"s"), ("cancelar", b"\x1b[B\r"), ("Nombre", b"\r"), ("Escribe algo", b"Ann\r"), ("Fecha", b"28.12.2026\r")]},
+     lambda r: "Todo? Sí" in re.sub(r"\s+", " ", r.text) and "↑↓ mover" in r.text and "es-es True Durham Ann 2026-12-28" in r.text, "LC_ALL chooses the language, and the answers are typed in it"),
+    ("The language of the messages", "language", DARK, {"env": {"LC_ALL": "", "LC_MESSAGES": "es_MX", "LANG": "fr_FR"}, "typed": [("Todo?", b"\x03")]}, lambda r: r.ended and r.code in (-2, 130) and r.same, "LC_MESSAGES comes before LANG, and Ctrl+C ends it as always"),
     ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("done: Writing", "done: Copy", "Job\nstep 3")) and "step 1" not in r.text, "one line for every change"),
     ("Plain: questions", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"Bolton\r"), ("error:", b"2\r"), ("Go on?", b"yes\r")]},
      lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text, "line by line, and the password is never seen"),

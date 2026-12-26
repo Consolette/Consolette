@@ -129,8 +129,8 @@ internal sealed class PropertyFacts
                     break;
                 case DisplayNameAttribute { DisplayName.Length: > 0 } name: Label = name.DisplayName; break;
                 case DescriptionAttribute { Description.Length: > 0 } text: Help ??= text.Description; break;
-                case RequiredAttribute required: (Missing, MayBeEmpty) = (required.ErrorMessage ?? "Please type something", false); break;
-                case System.Runtime.CompilerServices.RequiredMemberAttribute: (Missing, MayBeEmpty) = (Missing ?? "Please type something", false); break;
+                case RequiredAttribute required: (Missing, MayBeEmpty) = (required.ErrorMessage ?? Said("Please type something"), false); break;
+                case System.Runtime.CompilerServices.RequiredMemberAttribute: (Missing, MayBeEmpty) = (Missing ?? Said("Please type something"), false); break;
                 // The question has simple words and stops at the limits. Words of the program win, and a limit that is not possible itself needs the check.
                 case RangeAttribute { ErrorMessage: null, ErrorMessageResourceName: null, Minimum: int or double, MinimumIsExclusive: false, MaximumIsExclusive: false } range: Range = (range.Minimum, range.Maximum); break;
                 case DataTypeAttribute { DataType: DataType.Password }: IsSecret = true; break;

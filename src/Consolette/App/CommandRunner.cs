@@ -34,7 +34,7 @@ internal sealed class CommandRunner(CommandDefinition root)
             {
                 UI.Error(e.Message);
                 if (e.More is { } more) UI.Muted(more);
-                if (e is UsageError) UI.Muted($"Help: {line.Command.FullName} --help");
+                if (e is UsageError) UI.Muted(Said($"Help: {line.Command.FullName} --help"));
             });
             code = e.ExitCode;
         }
@@ -90,7 +90,7 @@ internal sealed class CommandRunner(CommandDefinition root)
         }
 
         if (command.Handler is null)
-            throw new UsageError($"\"{command.FullName}\" needs a command.", $"Possible: {string.Join(", ", command.Commands.Where(c => !c.IsHidden).Select(c => c.Name))}");
+            throw new UsageError(Said($"\"{command.FullName}\" needs a command."), Said($"Possible: {string.Join(", ", command.Commands.Where(c => !c.IsHidden).Select(c => c.Name))}"));
 
         CommandValues values = line.Resolve(Environment.GetEnvironmentVariable);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(outside);

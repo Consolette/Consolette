@@ -462,7 +462,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
             Problem = _problem,
             Refused = _refused,
-            Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ checking" : string.Empty,
+            Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ " + Said("checking") : string.Empty,
         };
     }
 
@@ -470,7 +470,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private Func<int, Row>? HowToAnswer(UiTheme theme)
     {
         if (!KeysWanted || HowTo.Length == 0) return null;
-        string text = ShowsAnswer && TryRead(out _, out _) ? HowTo + " Enter takes what is shown." : HowTo;
+        string text = ShowsAnswer && TryRead(out _, out _) ? HowTo + " " + Said("Enter takes what is shown.") : HowTo;
         return room => RowKit.Of(RowKit.Shorten(text, room), theme.MutedStyle);
     }
 
@@ -485,7 +485,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         return _stage switch
         {
             PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
-            PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), "cancelled", Look, theme)],
+            PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), Said("cancelled"), Look, theme)],
             _ when UI.Plain => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
             _ => Paint(theme, _focused ?? true, width, _limit),
         };

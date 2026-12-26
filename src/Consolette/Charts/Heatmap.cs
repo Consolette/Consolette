@@ -188,9 +188,9 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
         foreach (object key in keys) places[key] = places.Count;
         return (places, [.. keys.Select(k => k switch
         {
-            DayOfWeek day => day.ToString()[..3],
-            DateOnly day when !years => day.ToString("MMM d", UI.Culture),
-            DateTime { TimeOfDay.Ticks: 0 } day when !years => day.ToString("MMM d", UI.Culture),
+            DayOfWeek day => DateWords.Short(day),
+            DateOnly day when !years => DateWords.Text(day.ToDateTime(default), "MMM d"),
+            DateTime { TimeOfDay.Ticks: 0 } day when !years => DateWords.Text(day, "MMM d"),
             TimeOnly time => time.ToString("HH:mm", UI.Culture),
             _ => RowKit.Text(k),
         })]);
@@ -380,8 +380,9 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
             var start = new DateOnly(first.Year, first.Month, 1);
             for (int m = 0; m < months; m += beside)
             {
-                DateOnly from = start.AddMonths(m), to = from.AddMonths(Math.Min(beside, months - m)).AddDays(-1);
-                parts.Add((from < first ? first : from, to > _lastDay ? _lastDay : to));
+                // The calendar ends with the year 9999, so there may be no month behind the last one.
+                DateOnly from = start.AddMonths(m), to = m + beside >= months ? _lastDay : from.AddMonths(beside).AddDays(-1);
+                parts.Add((from < first ? first : from, to));
             }
 
             if (beside == 1 || parts.Max(p => WeeksOf(p.From, p.To)) <= width - margin) break;
@@ -395,20 +396,23 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
             int monday = from.DayNumber - Weekday(from), weeks = WeeksOf(from, to);
             var names = new List<(int Column, int Start, string Text)>();
             int free = 0;
-            for (DateOnly month = from; month <= to; month = new DateOnly(month.Year, month.Month, 1).AddMonths(1))
+            int count = (to.Year - from.Year) * 12 + to.Month - from.Month + 1;
+            for (int m = 0; m < count; m++)
             {
+                DateOnly month = m == 0 ? from : new DateOnly(from.Year, from.Month, 1).AddMonths(m);
                 int start = (month.DayNumber - monday) / 7 * cell;
                 if (start < free && names.Count == 1 && from.Day > 1) names.Clear(); // a few days of a month at the start
                 else if (start < free) continue;
-                if (start + 3 > weeks * cell) continue;
-                names.Add((start, start, month.ToString("MMM", UI.Culture)));
-                free = start + 4;
+                string name = DateWords.Text(month.ToDateTime(default), "MMM");
+                if (start + name.Length > weeks * cell) continue;
+                names.Add((start, start, name));
+                free = start + name.Length + 1;
             }
 
             if (names.Count > 0) rows.Add(ChartLabels.Row(names, margin, theme.MutedStyle));
             for (int day = 0; day < 7; day++)
             {
-                string name = day % 2 == 0 && day < 6 ? ((DayOfWeek)(((int)_weekStart + day) % 7)).ToString()[..3] : string.Empty;
+                string name = day % 2 == 0 && day < 6 ? DateWords.Short((DayOfWeek)(((int)_weekStart + day) % 7)) : string.Empty;
                 Row row = margin > 0 ? RowKit.Of(name, theme.MutedStyle).Pad(margin) : [];
                 for (int week = 0; week < weeks; week++)
                 {

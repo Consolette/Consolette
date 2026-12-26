@@ -48,9 +48,9 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private readonly List<FormPage> _pages = [new FormPage(null)];
     private Field? _slow;
-    private string? _submit;
+    private string? _submit; // empty: "Submit" in the language of the library
 
-    private protected FormPrompt(StyledLine? title, IInputReader? reader) : base(title, reader) => _submit = title is null ? null : "Submit";
+    private protected FormPrompt(StyledLine? title, IInputReader? reader) : base(title, reader) => _submit = title is null ? null : string.Empty;
 
     // ------------------------------------------------------------------ fields
 
@@ -64,7 +64,7 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
     /// <summary>Sets the text of the button.</summary>
     public TSelf Submit(StyledLine text)
     {
-        _submit = text.Or("Submit");
+        _submit = text.Or(string.Empty);
         return (TSelf)this;
     }
 

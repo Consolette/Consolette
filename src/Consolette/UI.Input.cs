@@ -96,11 +96,11 @@ public static partial class UI
 
     /// <summary>Asks for a password. It is never shown.</summary>
     public static string AskPassword(StyledLine? question = null, Func<string, string?>? validate = null, CancellationToken cancellationToken = default) =>
-        Checked(new PasswordBox(question ?? "Password"), validate).Ask(cancellationToken);
+        Checked(new PasswordBox(question ?? Said("Password")), validate).Ask(cancellationToken);
 
     /// <summary>Asks for a password without blocking the thread.</summary>
     public static Task<string> AskPasswordAsync(StyledLine? question = null, Func<string, string?>? validate = null, CancellationToken cancellationToken = default) =>
-        Checked(new PasswordBox(question ?? "Password"), validate).AskAsync(cancellationToken);
+        Checked(new PasswordBox(question ?? Said("Password")), validate).AskAsync(cancellationToken);
 
     /// <summary>Lets the user choose one item: <c>UI.Select("Server", servers, x => x.Name)</c>. Typing filters the list.</summary>
     public static T Select<T>(StyledLine question, IEnumerable<T> items, Func<T, StyledLine>? name = null, CancellationToken cancellationToken = default) =>

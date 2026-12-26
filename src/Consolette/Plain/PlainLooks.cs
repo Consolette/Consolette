@@ -12,17 +12,17 @@ internal static class PlainLooks
     public static readonly TableStyle Table = new() { Outer = LineKind.None, Inner = LineKind.None, Head = LineKind.None };
 
     /// <summary>What a message means, in words.</summary>
-    public static readonly StatusStyle Status = new() { Info = "info:", Success = "done:", Warning = "warning:", Error = "error:", ColorMessage = true };
+    public static StatusStyle Status => new() { Info = Said("info:"), Success = Said("done:"), Warning = Said("warning:"), Error = Said("error:"), ColorMessage = true };
 
     /// <summary>How a piece of work is, in words.</summary>
-    public static readonly TaskListStyle Tasks = new()
+    public static TaskListStyle Tasks => new()
     {
-        Waiting = "waiting:",
-        Running = "running:",
-        Done = "done:",
-        Warning = "warning:",
-        Failed = "failed:",
-        Skipped = "skipped:",
+        Waiting = Word(WorkState.Waiting),
+        Running = Word(WorkState.Running),
+        Done = Word(WorkState.Done),
+        Warning = Word(WorkState.Warning),
+        Failed = Word(WorkState.Failed),
+        Skipped = Word(WorkState.Skipped),
     };
 
     /// <summary>The levels of parts: only their distance from the left side.</summary>
@@ -37,15 +37,18 @@ internal static class PlainLooks
     /// <summary>The word for a state, for example in front of a task of a progress.</summary>
     public static string Word(this WorkState state) => state switch
     {
-        WorkState.Running => "running:",
-        WorkState.Paused => "paused:",
-        WorkState.Waiting => "waiting:",
-        WorkState.Done => "done:",
-        WorkState.Warning => "warning:",
-        WorkState.Failed => "failed:",
-        WorkState.Stopped => "stopped:",
-        _ => "skipped:",
+        WorkState.Running => Said("running:"),
+        WorkState.Paused => Said("paused:"),
+        WorkState.Waiting => Said("waiting:"),
+        WorkState.Done => Said("done:"),
+        WorkState.Warning => Said("warning:"),
+        WorkState.Failed => Said("failed:"),
+        WorkState.Stopped => Said("stopped:"),
+        _ => Said("skipped:"),
     };
+
+    /// <summary>"error: " and what is wrong.</summary>
+    public static string Error(string problem) => $"{Said("error:")} {problem}";
 
     /// <summary>"name: value". A name that ends with a sign of its own, such as a question, gets no colon.</summary>
     public static Row Pair(string name, Row value, UiTheme theme) => Pair(RowKit.Of(name, theme.TextStyle), value);
@@ -82,9 +85,9 @@ internal static class PlainLooks
             if (high < 0 || values[i] > values[high]) high = i;
         }
 
-        if (count == 0) return "no data";
+        if (count == 0) return Said("no data");
         if (count == 1) return text(values[last]);
-        string At(int i) => place?.Invoke(i) is { Length: > 0 } where ? $"{text(values[i])} at {where}" : text(values[i]);
-        return string.Create(CultureInfo.InvariantCulture, $"{count} values, lowest {At(low)}, highest {At(high)}, last {text(values[last])}");
+        string At(int i) => place?.Invoke(i) is { Length: > 0 } where ? Said($"{text(values[i])} at {where}") : text(values[i]);
+        return Said($"{count} values, lowest {At(low)}, highest {At(high)}, last {text(values[last])}");
     }
 }

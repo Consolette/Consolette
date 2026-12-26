@@ -43,15 +43,15 @@ internal sealed partial class DiskFiles : FileSource
         }
         catch (Exception e) when (e is UnauthorizedAccessException or SecurityException)
         {
-            problem = "no permission";
+            problem = Said("no permission");
         }
         catch (DirectoryNotFoundException)
         {
-            problem = "there is no such folder";
+            problem = Said("there is no such folder");
         }
         catch (IOException)
         {
-            problem = "it cannot be read";
+            problem = Said("it cannot be read");
         }
 
         return null;
@@ -63,7 +63,7 @@ internal sealed partial class DiskFiles : FileSource
         bool windows = OperatingSystem.IsWindows(), isHidden = windows ? (entry.Attributes & FileAttributes.Hidden) != 0 : name.StartsWith('.');
         // Asking is quick and never opens the folder. macOS would ask the user for permission when a program opens some of them.
         bool isClosed = !windows && entry.IsDirectory && access(entry.ToFullPath(), ReadAndEnter) != 0;
-        return new FileItem(name) { IsFolder = entry.IsDirectory, IsHidden = isHidden, Closed = isClosed ? "no permission" : null };
+        return new FileItem(name) { IsFolder = entry.IsDirectory, IsHidden = isHidden, Closed = isClosed ? Said("no permission") : null };
     }
 
     public override FileFacts Facts(string path, FileItem item)

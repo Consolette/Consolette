@@ -81,9 +81,9 @@ public sealed class ProgressTask : IDisposable, IProgress<double>
         public string Tally(bool withGood, bool onlyWorst = false)
         {
             if (!HasPieces) return string.Empty;
-            string text = withGood && State.IsEnd() ? $"{WorkText.Count(Value - Failed - Skipped)} of {WorkText.Count(Max ?? Value)}" : string.Empty;
-            if (Failed > 0) text += (text.Length > 0 ? ", " : "") + WorkText.Count(Failed) + " failed";
-            if (Skipped > 0 && !(onlyWorst && Failed > 0)) text += (text.Length > 0 ? ", " : "") + WorkText.Count(Skipped) + " skipped";
+            string text = withGood && State.IsEnd() ? Said($"{WorkText.Count(Value - Failed - Skipped)} of {WorkText.Count(Max ?? Value)}") : string.Empty;
+            if (Failed > 0) text += (text.Length > 0 ? ", " : "") + Said($"{WorkText.Count(Failed)} failed");
+            if (Skipped > 0 && !(onlyWorst && Failed > 0)) text += (text.Length > 0 ? ", " : "") + Said($"{WorkText.Count(Skipped)} skipped");
             return text;
         }
 

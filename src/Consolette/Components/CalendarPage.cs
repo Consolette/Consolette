@@ -454,6 +454,9 @@ public sealed partial class Calendar
         return rows;
     }
 
+    /// <summary>In many languages the day has a dot before the name of the month: "12. jan".</summary>
+    private bool HasDots => !HasOwnNames && _format is not null && ReferenceEquals(_format, Phrases.Now?.Dates) && Said("d MMM").StartsWith("d.", StringComparison.Ordinal);
+
     /// <summary>"5, 12, 19", or with the names of the months "5, 12 Jan, 2 Feb".</summary>
     private string DatesOf(List<DateOnly> days, bool months)
     {
@@ -462,6 +465,7 @@ public sealed partial class Calendar
         {
             bool end = i == days.Count - 1 || days[i + 1].Month != days[i].Month || days[i + 1].Year != days[i].Year;
             text.Append(i > 0 ? ", " : string.Empty).Append(CultureInfo.InvariantCulture, $"{days[i].Day}");
+            if (months && HasDots) text.Append('.');
             if (months && end) text.Append(' ').Append(MonthName(days[i], 3));
         }
 

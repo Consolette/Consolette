@@ -79,7 +79,7 @@ public sealed class DiffView : UiBlock<DiffView>
         Row title = TitleRow(theme, theme.HeadingStyle);
         if (Added + Removed == 0)
         {
-            string text = _lineEndsOnly ? "Only the line ends are different." : "No changes";
+            string text = _lineEndsOnly ? Said("Only the line ends are different.") : Said("No changes");
             List<Row> none = RowKit.Wrap(text, theme.MutedStyle, inner);
             return title.Count > 0 ? [title, .. none] : none;
         }
@@ -264,7 +264,7 @@ public sealed class DiffView : UiBlock<DiffView>
             if (line.Change == Change.File) return RowKit.Of(line.Text, _theme.HeadingStyle);
             if (line.Change != Change.Gap) return null;
             string dots = CodeText.Dots(_theme, _style.Ascii);
-            string text = line.New > 1 ? $"{dots} {line.New} lines" : line.New == 1 ? dots + " 1 line" : line.Text.Length > 0 ? dots : string.Empty;
+            string text = line.New > 1 ? $"{dots} {Said($"{line.New} lines")}" : line.New == 1 ? $"{dots} {Said("1 line")}" : line.Text.Length > 0 ? dots : string.Empty;
             if (text.Length == 0) return [];
             Row row = RowKit.Of(RowKit.Space(Math.Min(start, _width / 2)) + text, _theme.MutedStyle);
             return line.Text.Length > 0 ? row.Put("  " + line.Text, _theme.InfoStyle) : row;

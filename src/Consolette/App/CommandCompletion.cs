@@ -24,7 +24,7 @@ internal static class CommandCompletion
         string shell = (name ?? string.Empty).Trim().ToLowerInvariant();
         if (shell == "pwsh") shell = "powershell";
         if (Shells.Contains(shell)) return shell;
-        throw new UsageError(shell.Length == 0 ? "--completion needs the name of a shell." : $"There is no completion for \"{shell}\".{Nearest.Hint(shell, Shells)}", $"Possible: {string.Join(", ", Shells)}");
+        throw new UsageError(shell.Length == 0 ? Said("--completion needs the name of a shell.") : Said($"There is no completion for \"{shell}\".") + Nearest.Hint(shell, Shells), Said($"Possible: {string.Join(", ", Shells)}"));
     }
 
     // ------------------------------------------------------------------ the answer
@@ -144,7 +144,7 @@ internal static class CommandCompletion
             yield return (option.Names.Count == 0 ? $"-{option.Letters[0]}" : (off ? "--no-" : "--") + option.Names[0], option.Help);
         }
 
-        yield return ("--help", "Show the help");
+        yield return ("--help", Said("Show the help"));
     }
 
     private static List<(string, string)> Values(Parameter parameter, string current)

@@ -8,7 +8,7 @@ namespace Consolette;
 public sealed partial class Toggle : Prompt<Toggle, bool>
 {
     private ToggleStyle? _look;
-    private string _on = "on", _off = "off";
+    private string? _ownOn, _ownOff;
     private bool _value;
 
     /// <summary>Creates the question.</summary>
@@ -24,10 +24,14 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
     /// <summary>Sets the words for on and off: <c>.Words("dark", "light")</c>.</summary>
     public Toggle Words(StyledLine on, StyledLine off)
     {
-        _on = on.Or("on");
-        _off = off.Or("off");
+        _ownOn = on.Or(string.Empty) is { Length: > 0 } yes ? yes : null;
+        _ownOff = off.Or(string.Empty) is { Length: > 0 } no ? no : null;
         return this;
     }
+
+    private string _on => _ownOn ?? Said("on");
+
+    private string _off => _ownOff ?? Said("off");
 
     /// <summary>Applies a preset from <see cref="ToggleStyles"/>.</summary>
     public Toggle Style(ToggleStyle style)
@@ -98,7 +102,7 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
     {
         line = line.Trim();
         if (line.Length == 0 && HasDefault) return null;
-        if (ToggleText.Read(line, _on, _off) is not { } on) return $"Please write {_on} or {_off}.";
+        if (ToggleText.Read(line, _on, _off) is not { } on) return Said($"Please write {_on} or {_off}.");
         _value = on;
         return null;
     }

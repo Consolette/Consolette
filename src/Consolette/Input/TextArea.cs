@@ -31,7 +31,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     /// <summary>The user has to type something.</summary>
     public TextArea Required(StyledLine? message = null)
     {
-        _required = message.Or("Please type something");
+        _required = message.Or(Said("Please type something"));
         return this;
     }
 
@@ -99,7 +99,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private static bool Sends(ConsoleKeyInfo key) =>
         key is { Key: ConsoleKey.Enter, Modifiers: 0, KeyChar: not '\n' } && !(OperatingSystem.IsWindows() && (KeyBurst.Begins || KeyBurst.GoesOn));
 
-    private protected override string? EnterDoes => _enterSends ? null : "new line";
+    private protected override string? EnterDoes => _enterSends ? null : Said("new line");
 
     private protected override bool TakesLines => true;
 
@@ -182,7 +182,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private protected override bool Escaped()
     {
         if (_asksBack || InForm || Text.Length == 0 || Text == Given.Start) return false;
-        (_asksBack, _note) = (true, "Esc again throws the text away");
+        (_asksBack, _note) = (true, Said("Esc again throws the text away"));
         return true;
     }
 
@@ -204,8 +204,8 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         answer = Text.Length == 0 && HasDefault ? DefaultValue : Text;
         int over = answer.Length - Editor.MaxLength;
-        problem = _required is not null && string.IsNullOrWhiteSpace(answer) ? _required
-            : over > 0 ? string.Create(CultureInfo.InvariantCulture, $"The text is {over} {(over == 1 ? "character" : "characters")} too long") : string.Empty;
+        problem = _required is not null && string.IsNullOrWhiteSpace(answer) ? Said(_required)
+            : over > 0 ? over == 1 ? Said("The text is 1 character too long") : Said($"The text is {over} characters too long") : string.Empty;
         return problem.Length == 0;
     }
 
@@ -215,12 +215,12 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     private protected override Row Describe(string answer, UiTheme theme)
     {
-        if (string.IsNullOrWhiteSpace(answer)) return RowKit.Of("(empty)", theme.MutedStyle);
+        if (string.IsNullOrWhiteSpace(answer)) return RowKit.Of(Said("(empty)"), theme.MutedStyle);
         string[] lines = answer.ReplaceLineEndings("\n").Split('\n');
         string first = RowKit.Clean(Array.Find(lines, line => !string.IsNullOrWhiteSpace(line))!.Replace('\t', ' ').Trim());
         if (lines.Length == 1) return RowKit.Of(first, theme.AccentStyle.Bold(false));
         // The number of lines stays visible: the first line is made shorter for it.
-        string more = string.Create(CultureInfo.InvariantCulture, $" … {lines.Length} lines");
+        string more = " " + Said($"… {lines.Length} lines");
         int room = (Room > 0 ? Room : UI.Output.Width) - CharacterWidth.Width(LabelText) - 4 - more.Length;
         return RowKit.Of(RowKit.Shorten(first, Math.Max(12, room)).TrimEnd('…'), theme.AccentStyle.Bold(false)).Put(more, theme.MutedStyle);
     }

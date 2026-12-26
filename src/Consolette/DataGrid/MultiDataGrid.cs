@@ -72,7 +72,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     {
         get
         {
-            string text = string.Create(CultureInfo.InvariantCulture, $"{Chosen.Count:N0} chosen");
+            string text = Said($"{Chosen.Count:N0} chosen");
             return _warning.Length > 0 ? $"{text}, {_warning}" : text;
         }
     }
@@ -119,7 +119,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
         {
             if (chosen.Count >= _max && !chosen.Contains(row))
             {
-                _warning = string.Create(CultureInfo.InvariantCulture, $"at most {_max}");
+                _warning = Said($"at most {_max}");
                 return;
             }
 
@@ -131,8 +131,8 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     {
         answer = SelectedItems;
         problem = answer.Count >= _min ? string.Empty
-            : _min == 1 ? "Please choose at least one"
-            : string.Create(CultureInfo.InvariantCulture, $"Please choose at least {_min}");
+            : _min == 1 ? Said("Please choose at least one")
+            : Said($"Please choose at least {_min}");
         return problem.Length == 0;
     }
 
@@ -149,7 +149,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
         }
 
         _chosen = chosen;
-        return chosen.Count > _max ? string.Create(CultureInfo.InvariantCulture, $"At most {_max} can be chosen, not {chosen.Count}.") : null;
+        return chosen.Count > _max ? Said($"At most {_max} can be chosen, not {chosen.Count}.") : null;
     }
 
     private protected override void Clear()

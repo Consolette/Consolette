@@ -124,7 +124,7 @@ public sealed partial class Rating : Prompt<Rating, int>
     private protected override bool TryRead(out int answer, out string problem)
     {
         answer = _value;
-        problem = answer >= _low ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"Please choose 1 to {_high}");
+        problem = answer >= _low ? string.Empty : Said($"Please choose 1 to {_high}");
         return problem.Length == 0;
     }
 
@@ -132,13 +132,13 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override Row Describe(int answer, UiTheme theme)
     {
-        if (answer <= 0) return RowKit.Of("no answer", theme.MutedStyle);
+        if (answer <= 0) return RowKit.Of(Said("no answer"), theme.MutedStyle);
         string word = WordOf(answer);
         Row row = UI.Plain || StarLook.Shape == RatingShape.Numbers || _high > 10 ? RowKit.Of(Of(answer), theme.AccentStyle.Bold(false)) : Signs(answer, theme, true, 1);
         return word.Length > 0 ? row.Put("  " + word, theme.TextStyle) : row;
     }
 
-    private string Of(int points) => string.Create(CultureInfo.InvariantCulture, $"{points} of {_high}");
+    private string Of(int points) => Said($"{points} of {_high}");
 
     private protected override string? ReadLine(string line)
     {
@@ -147,7 +147,7 @@ public sealed partial class Rating : Prompt<Rating, int>
         int word = Array.FindIndex(_words, one => string.Equals(one, line, StringComparison.OrdinalIgnoreCase)) + 1;
         if (word > 0 && word <= _high) _value = word;
         else if (int.TryParse(line, NumberStyles.None, CultureInfo.InvariantCulture, out int points) && points >= _low && points <= _high) _value = points;
-        else return string.Create(CultureInfo.InvariantCulture, $"Please write a number from {_low} to {_high}.");
+        else return Said($"Please write a number from {_low} to {_high}.");
         return null;
     }
 
@@ -192,7 +192,7 @@ public sealed partial class Rating : Prompt<Rating, int>
         }
 
         // Too narrow for the signs: the number says it too.
-        string text = _value == 0 ? string.Create(CultureInfo.InvariantCulture, $"– of {_high}") : Of(_value);
+        string text = _value == 0 ? Said($"– of {_high}") : Of(_value);
         return RowKit.Of(RowKit.Shorten(text, room), _value == 0 ? theme.MutedStyle : ColorOf(_value, theme));
 
         Row WithWord(Row row)

@@ -128,7 +128,7 @@ public sealed partial class LogView(int rows = 0, TimeProvider? clock = null) : 
 
         parts.Reverse();
         List<Row> rows = [.. parts.SelectMany(p => p)];
-        if (rows.Count == 0 && !_fills) return [RowKit.Of("no lines yet", theme.MutedStyle)];
+        if (rows.Count == 0 && !_fills) return [RowKit.Of(Said("no lines yet"), theme.MutedStyle)];
         while (_fills && rows.Count < height) rows.Add([]);
         if (_fills) rows[0] = rows[0].Pad(width);
         return rows;

@@ -93,7 +93,7 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
 
     private protected override (DateOnly From, DateOnly To)? Between => _first is { } first ? (Ordered(first, _last ?? Day).From, Ordered(first, _last ?? Day).To) : null;
 
-    private protected override string EnterText => _first is null ? "first day" : "last day";
+    private protected override string EnterText => _first is null ? Said("first day") : Said("last day");
 
     private static DateSpan Ordered(DateOnly a, DateOnly b) => a <= b ? new DateSpan(a, b) : new DateSpan(b, a);
 
@@ -141,7 +141,7 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
         DateOnly first = _first ?? Day, last = _last ?? Day;
         answer = Ordered(first, last);
         problem = TypedProblem ?? Why(answer.From) ?? Why(answer.To)
-            ?? (answer.Days < _fewest ? $"Please choose at least {_fewest} days" : answer.Days > _most ? _most == 1 ? "Please choose one day" : $"Please choose at most {_most} days" : string.Empty);
+            ?? (answer.Days < _fewest ? Said($"Please choose at least {_fewest} days") : answer.Days > _most ? _most == 1 ? Said("Please choose one day") : Said($"Please choose at most {_most} days") : string.Empty);
         return problem.Length == 0;
     }
 
@@ -151,18 +151,19 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
     private Row Span(DateSpan span, UiStyle style, UiTheme theme, int room)
     {
         string first = TextOf(span.From), last = TextOf(span.To), year = $" {span.To.Year:0000}";
+        if (last.EndsWith('.')) year += "."; // some languages write "15. 1. 2027."
         // The year stands only once: "Fri, 15 Jan – Fri, 29 Jan 2027".
         if (span.From.Year == span.To.Year && first.EndsWith(year, StringComparison.Ordinal) && last.EndsWith(year, StringComparison.Ordinal)) first = first[..^year.Length];
         for (int wide = 16; wide >= 6 && first.Length + last.Length + 3 > room; wide -= 5) (first, last) = (TextOf(span.From, wide), TextOf(span.To, wide));
         Row row = RowKit.Of(first, style).Put(" – ", theme.MutedStyle).Put(last, style);
-        string days = span.Days == 1 ? "  1 day" : $"  {RowKit.Number(span.Days)} days";
+        string days = span.Days == 1 ? "  " + Said("1 day") : "  " + Said($"{RowKit.Number(span.Days)} days");
         return row.Columns() + days.Length <= room ? row.Put(days, theme.MutedStyle) : row;
     }
 
     private protected override string? ReadLine(string line)
     {
         if (line.Trim().Length == 0 && HasDefault) return null;
-        if (!DateText.TryDays(line, Day, Now, out DateOnly first, out DateOnly last)) return DateText.TwoDays(line, Day) ?? "Please write two dates like 2026-12-28 2026-12-31.";
+        if (!DateText.TryDays(line, Day, Now, out DateOnly first, out DateOnly last)) return DateText.TwoDays(line, Day) ?? Said("Please write two dates like 2026-12-28 2026-12-31.");
         (_first, _last) = (first, last);
         return null;
     }

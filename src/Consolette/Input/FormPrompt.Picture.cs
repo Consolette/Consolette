@@ -13,8 +13,8 @@ public abstract partial class FormPrompt<TSelf, TResult>
     {
         if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, room));
         Field? here = Here;
-        string enter = OnButton && PageBeside(1) is null ? "send"
-            : here?.Question.EnterDoes ?? (_at + 1 < Stops.Count || PageBeside(1) is null ? "next field" : "next page");
+        string enter = OnButton && PageBeside(1) is null ? Said("send")
+            : here?.Question.EnterDoes ?? (_at + 1 < Stops.Count || PageBeside(1) is null ? Said("next field") : Said("next page"));
         return With(theme, body: (room, rows) => Body(theme, active, room, rows),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", enter), ("Esc", "cancel"), ("Shift+Tab", "back")));
     }
@@ -81,7 +81,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
         if (HasButton)
         {
-            string text = $" {(PageBeside(1) is null ? _submit ?? "Submit" : "Next")} ";
+            string text = $" {(PageBeside(1) is null ? _submit is { Length: > 0 } ? _submit : Said("Submit") : Said("Next"))} ";
             Row button = OnButton && active ? PromptLook.Button(text, true, theme)
                 : RowKit.Of("[", theme.MutedStyle).Put(text, theme.TextStyle).Put("]", theme.MutedStyle);
             blocks.Add(new Block([RowKit.Of(OnButton && active ? "▸ " : "  ", theme.AccentStyle).Pad(column - 1).Put(button)], OnButton && active));
@@ -155,7 +155,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
     /// </summary>
     private List<Row> Fit(List<Block> blocks, int left, UiTheme theme)
     {
-        if (blocks.Count == 0) return [RowKit.Of("(no fields)", theme.MutedStyle)];
+        if (blocks.Count == 0) return [RowKit.Of(Said("(no fields)"), theme.MutedStyle)];
         // A message or an open list below a field is already a border to the next one.
         List<Row> rows = [];
         int all = blocks.Sum(block => block.Rows.Count) + blocks.Count - 1;
@@ -184,5 +184,5 @@ public abstract partial class FormPrompt<TSelf, TResult>
     }
 
     private static Row More(string arrow, int rows, UiTheme theme) =>
-        rows == 0 ? [] : RowKit.Of(string.Create(CultureInfo.InvariantCulture, $"  {arrow} {rows} more {(rows == 1 ? "row" : "rows")}"), theme.MutedStyle);
+        rows == 0 ? [] : RowKit.Of("  " + (rows == 1 ? Said($"{arrow} 1 more row") : Said($"{arrow} {rows} more rows")), theme.MutedStyle);
 }

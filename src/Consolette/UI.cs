@@ -15,7 +15,7 @@ namespace Consolette;
 /// </summary>
 public static partial class UI
 {
-    private static readonly StatusStyle Said = new() { Info = "i", Success = "✓", Warning = "!", Error = "✗", ColorMessage = true };
+    private static readonly StatusStyle Signs = new() { Info = "i", Success = "✓", Warning = "!", Error = "✗", ColorMessage = true };
     private static readonly AsyncLocal<UiOutput?> Redirected = new();
     private static UiOutput _output = UiOutput.Console;
 

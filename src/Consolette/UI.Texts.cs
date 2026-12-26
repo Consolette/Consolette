@@ -61,16 +61,16 @@ public static partial class UI
     public static StyledLine Line(StyledLine? text = null) => text is null ? new StyledLine(string.Empty) : text.Copy();
 
     /// <summary>Says that something went well.</summary>
-    public static void Ok(StyledLine message) => new StatusIndicator().Style(Said).Success(message).Print();
+    public static void Ok(StyledLine message) => new StatusIndicator().Style(Signs).Success(message).Print();
 
     /// <summary>Says that something went wrong.</summary>
-    public static void Error(StyledLine message) => new StatusIndicator().Style(Said).Error(message).Print();
+    public static void Error(StyledLine message) => new StatusIndicator().Style(Signs).Error(message).Print();
 
     /// <summary>Says that something needs attention.</summary>
-    public static void Warn(StyledLine message) => new StatusIndicator().Style(Said).Warning(message).Print();
+    public static void Warn(StyledLine message) => new StatusIndicator().Style(Signs).Warning(message).Print();
 
     /// <summary>Gives a hint.</summary>
-    public static void Info(StyledLine message) => new StatusIndicator().Style(Said).Info(message).Print();
+    public static void Info(StyledLine message) => new StatusIndicator().Style(Signs).Info(message).Print();
 
     /// <summary>Writes a heading.</summary>
     public static void Heading(StyledLine text) => Say(text, Theme.HeadingStyle);

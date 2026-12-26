@@ -12,7 +12,7 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
     private SlowItems<T>? _slow;
     private bool _answersLater;
     private Action<IReadOnlyList<T>>? _onFilter;
-    private string _hint = "type to search";
+    private string? _hint;
 
     /// <summary>Creates the question.</summary>
     public SearchBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
@@ -70,7 +70,7 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
 
     private protected override bool ShowsField => true;
 
-    private protected override string FieldHint => _hint;
+    private protected override string FieldHint => _hint ?? Said("type to search");
 
     private protected override (string, string)[] KeyNames => [("Enter", "choose"), ("Esc", "cancel")];
 
@@ -144,7 +144,7 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
     private protected override bool TryRead([MaybeNullWhen(false)] out T answer, out string problem)
     {
         if (!IsLoading && LoadProblem.Length == 0) return Select<T>.One(this, out answer, out problem);
-        (answer, problem) = (default, IsLoading ? "The items are not here yet" : LoadProblem);
+        (answer, problem) = (default, IsLoading ? Said("The items are not here yet") : LoadProblem);
         return false;
     }
 
@@ -157,7 +157,7 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
         {
             // The program knows best what fits. One item is the answer, of several the name decides.
             string problem = string.Empty;
-            if ((_slow is null ? _source!(line.Trim()) : _slow.Load(line.Trim(), out problem)) is not { } found) return $"The items could not be loaded: {problem}";
+            if ((_slow is null ? _source!(line.Trim()) : _slow.Load(line.Trim(), out problem)) is not { } found) return Said($"The items could not be loaded: {problem}");
             Fill(found);
             if (FilteredItems.Count == 1) return null;
         }

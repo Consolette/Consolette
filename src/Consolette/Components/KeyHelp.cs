@@ -35,6 +35,14 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
         return help;
     }
 
+    /// <summary>The keys of the library, in its language. The words of a program are never translated.</summary>
+    internal static KeyHelp Own((string Key, string Text)[] keys)
+    {
+        var help = new KeyHelp();
+        foreach (var (key, text) in SaidKeys(keys)) help.Add(key, text);
+        return help;
+    }
+
     /// <summary>Shows every key, in several rows and columns when one row is not enough.</summary>
     public KeyHelp ShowAll(bool all = true)
     {

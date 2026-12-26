@@ -78,11 +78,11 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
 
     private ToggleStyle Short => _look with { Words = false };
 
-    private protected override int SwitchWidth => ToggleText.Picture(Short, true, "on", "off", ThemeManager.Current).Columns();
+    private protected override int SwitchWidth => ToggleText.Picture(Short, true, Said("on"), Said("off"), ThemeManager.Current).Columns();
 
     private protected override Row Switch(Node node, UiTheme theme) => State(node) == 1
-        ? ToggleText.Picture(Short with { On = _look.Some, Buttons = false }, true, "on", "off", theme).Aligned(SwitchWidth, TextAlignment.Center)
-        : ToggleText.Picture(Short, node.IsGroup ? State(node) == 2 : node.IsChosen, "on", "off", theme);
+        ? ToggleText.Picture(Short with { On = _look.Some, Buttons = false }, true, Said("on"), Said("off"), theme).Aligned(SwitchWidth, TextAlignment.Center)
+        : ToggleText.Picture(Short, node.IsGroup ? State(node) == 2 : node.IsChosen, Said("on"), Said("off"), theme);
 
     private protected override (string, string)[] KeyNames => [(IsFiltered ? "Tab" : "Space", "switch"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
@@ -91,7 +91,7 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
         get
         {
             OrderedDictionary<string, bool> all = Switches();
-            return string.Create(CultureInfo.InvariantCulture, $"{all.Values.Count(on => on)} of {all.Count} on");
+            return Said($"{all.Values.Count(on => on)} of {all.Count} on");
         }
     }
 
@@ -147,11 +147,11 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
     private protected override Row Describe(IReadOnlyDictionary<string, bool> answer, UiTheme theme)
     {
         List<string> on = [.. answer.Where(one => one.Value).Select(one => one.Key)];
-        if (on.Count == 0) return RowKit.Of(answer.Count == 0 ? "(nothing)" : "all off", theme.MutedStyle);
+        if (on.Count == 0) return RowKit.Of(answer.Count == 0 ? Said("(nothing)") : Said("all off"), theme.MutedStyle);
         int shown = on.Count > 4 ? 3 : on.Count;
         Row row = RowKit.Of(RowKit.Clean(string.Join(", ", on.Take(shown))), theme.AccentStyle.Bold(false));
-        if (shown < on.Count) row.Put(string.Create(CultureInfo.InvariantCulture, $" and {on.Count - shown} more"), theme.MutedStyle);
-        return row.Put(" on", theme.MutedStyle);
+        if (shown < on.Count) row.Put(" " + Said($"and {on.Count - shown} more"), theme.MutedStyle);
+        return row.Put(" " + Said("on"), theme.MutedStyle);
     }
 
     /// <summary>In a pipe: "Dark mode=off, Sounds=on". A name alone means on, and the others stay.</summary>
@@ -162,8 +162,8 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
         {
             int at = part.LastIndexOf('=');
             if (Find(at < 0 ? part : part[..at], out Node? node) is { } problem) return problem;
-            if (at >= 0 && ToggleText.Read(part[(at + 1)..].Trim(), "on", "off") is null) return $"Please write {node!.Plain}=on or {node.Plain}=off.";
-            node!.IsChosen = at < 0 || ToggleText.Read(part[(at + 1)..].Trim(), "on", "off") == true;
+            if (at >= 0 && ToggleText.Read(part[(at + 1)..].Trim(), Said("on"), Said("off")) is null) return Said($"Please write {node!.Plain}=on or {node.Plain}=off.");
+            node!.IsChosen = at < 0 || ToggleText.Read(part[(at + 1)..].Trim(), Said("on"), Said("off")) == true;
         }
 
         return null;

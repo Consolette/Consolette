@@ -113,6 +113,6 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     {
         if (!FiltersItself || _makes is not null || _own.Any) return null;
         Build();
-        return _all.Exists(node => !node.IsGroup) ? null : _whenEmpty ?? (LabelText.Length > 0 ? $"\"{LabelText}\" has no items to choose from." : "There is nothing to choose from.");
+        return _all.Exists(node => !node.IsGroup) ? null : _whenEmpty ?? (LabelText.Length > 0 ? Said($"\"{LabelText}\" has no items to choose from.") : Said("There is nothing to choose from."));
     }
 }

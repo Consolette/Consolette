@@ -100,9 +100,9 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected override string Hint => HasDefault ? Written(DefaultValue) : (_min, _max) switch
     {
-        ({ } min, { } max) => $"{Written(min)} to {Written(max)}",
-        ({ } min, null) => $"from {Written(min)}",
-        (null, { } max) => $"up to {Written(max)}",
+        ({ } min, { } max) => Said($"{Written(min)} to {Written(max)}"),
+        ({ } min, null) => Said($"from {Written(min)}"),
+        (null, { } max) => Said($"up to {Written(max)}"),
         _ => string.Empty,
     };
 
@@ -129,15 +129,15 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
         problem = Inside(answer) == answer ? string.Empty
             : (_min, _max) switch
             {
-                ({ } min, { } max) => $"Please type a number from {Written(min)} to {Written(max)}",
-                ({ } min, _) => $"Please type {Written(min)} or more",
-                (_, { } max) => $"Please type {Written(max)} or less",
+                ({ } min, { } max) => Said($"Please type a number from {Written(min)} to {Written(max)}"),
+                ({ } min, _) => Said($"Please type {Written(min)} or more"),
+                (_, { } max) => Said($"Please type {Written(max)} or less"),
                 _ => string.Empty,
             };
         return problem.Length == 0;
     }
 
-    private protected override Row Describe(T answer, UiTheme theme) => IsNothing ? RowKit.Of("(empty)", theme.MutedStyle) :
+    private protected override Row Describe(T answer, UiTheme theme) => IsNothing ? RowKit.Of(Said("(empty)"), theme.MutedStyle) :
         RowKit.Of(Written(answer), theme.AccentStyle.Bold(false)).Put(_unit.Length > 0 ? " " + _unit : string.Empty, theme.MutedStyle);
 
     private static string Written(T value) => NumberText.Write(value);

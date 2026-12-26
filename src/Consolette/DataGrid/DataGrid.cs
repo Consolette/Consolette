@@ -93,7 +93,7 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     {
         int row = Current;
         answer = row < 0 ? default : Data.Items[row];
-        problem = row >= 0 ? string.Empty : Data.Items.Length == 0 ? NoData : "Press Esc to see all rows";
+        problem = row >= 0 ? string.Empty : Data.Items.Length == 0 ? NoData : Said("Press Esc to see all rows");
         return row >= 0;
     }
 

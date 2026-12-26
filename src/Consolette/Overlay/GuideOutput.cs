@@ -196,7 +196,7 @@ internal sealed class GuideRegion(GuideOutput guide) : PromptRegion(guide.Below)
         int room = guide.Width;
         string mark = look.DoneMark.Length == 0 || room < 8 ? string.Empty : (cancelled ? "✗" : look.DoneMark) + " ";
         Row name = RowKit.Of(mark, cancelled ? theme.ErrorStyle : theme.SuccessStyle).Put(question.Label(theme));
-        Row answer = cancelled ? RowKit.Of("cancelled", theme.MutedStyle) : question.ShowAnswer(theme);
+        Row answer = cancelled ? RowKit.Of(Said("cancelled"), theme.MutedStyle) : question.ShowAnswer(theme);
 
         List<Row> rows = [];
         int column = Math.Max(AnswerColumn, name.Columns() + 2);

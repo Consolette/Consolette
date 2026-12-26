@@ -78,7 +78,7 @@ internal sealed class ListedFiles : FileSource
 
     public override List<FileItem>? Read(string folder, out string problem)
     {
-        problem = "there is no such folder";
+        problem = Said("there is no such folder");
         return _folders.TryGetValue(folder, out List<FileItem>? items) ? items : null;
     }
 
@@ -105,7 +105,7 @@ internal sealed class AskedFiles(Func<string, IEnumerable<FileItem>?> folder) : 
 
     public override List<FileItem>? Read(string path, out string problem)
     {
-        problem = "there is no such folder";
+        problem = Said("there is no such folder");
         if (_last is { } last && last.Folder == path) return last.Items;
         List<FileItem>? items = folder(path) is { } found ? [.. found] : null;
         _last = (path, items);

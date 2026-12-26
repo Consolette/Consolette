@@ -48,6 +48,7 @@ static class Check
             }
         }
         catch (Exception e) { error = e.GetType().Name + ": " + e.Message; }
+        UI.Language = "en";
         Json.WriteStartObject(); Json.WriteNumber("number", number); Json.WriteString("first", first);
         Json.WriteString("second", second); Json.WriteString("error", error); Json.WriteEndObject();
     }

@@ -27,7 +27,7 @@ public static partial class UI
         {
             ProgramRun run = await ProgramRun.Do(program, line => status.Log(line), cancellationToken).ConfigureAwait(false);
             if (run.Ok) status.Ok();
-            else status.Error(Line(text).Muted(run.Began ? $"  code {run.Code}" : ""));
+            else status.Error(Line(text).Muted(run.Began ? "  " + Said($"code {run.Code}") : ""));
             return run;
         }
         catch (Exception error)

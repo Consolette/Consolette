@@ -107,7 +107,7 @@ public sealed class LiveStatus : IDisposable
         bool open;
         lock (_lock) open = _part is not null || !_said;
         if (open && error is null) Ok();
-        else if (open && error is OperationCanceledException) Warn(UI.Line(_text).Text(" was cancelled"));
+        else if (open && error is OperationCanceledException) Warn(UI.Line(Said($"{_text.PlainText} was cancelled")));
         else if (open) Error(UI.Line(_text).Text(": " + error!.Message));
         Dispose();
     }

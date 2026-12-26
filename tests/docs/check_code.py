@@ -151,8 +151,8 @@ def main():
         with open(os.path.join(work, "Program.cs"), "w") as f:
             f.write("".join(f'Console.Out.Write("\\n@@@{k}\\n"); Console.Out.Flush();\ntry {{ await Snippet{k}.Snippet.Run([]); }} '
                             f'catch (Exception e) {{ Console.Out.Write("\\n@@!" + e.GetType().Name + ": " + e.Message + "\\n"); }}\n'
-                            # An example that sets the theme must not change the ones after it.
-                            'Consolette.UI.Theme = Consolette.UiThemes.Auto;\n' for k in calls) or "return;\n")
+                            # An example that sets the theme or the language must not change the ones after it.
+                            'Consolette.UI.Theme = Consolette.UiThemes.Auto;\nConsolette.UI.Language = "en";\n' for k in calls) or "return;\n")
 
     # A snippet that does not compile must not hide the others: take it out and build again.
     for _ in range(3):

@@ -196,7 +196,7 @@ public sealed record LogStyle
         var rows = new List<Row>();
         for (Exception? one = error; one is not null && rows.Count < 5; one = one.InnerException)
         {
-            rows.Add(RowKit.Of(rows.Count > 0 ? "caused by " : string.Empty, theme.MutedStyle)
+            rows.Add(RowKit.Of(rows.Count > 0 ? Said("caused by") + " " : string.Empty, theme.MutedStyle)
                 .Put(one.GetType().Name, theme.ErrorStyle).Put(": ", theme.MutedStyle).Put(RowKit.Clean(ErrorText.Of(one)), theme.TextStyle));
         }
 
@@ -219,7 +219,7 @@ public sealed record LogStyle
             }
         }
 
-        if (all > shown) rows.Add(RowKit.Of($"… {(all - shown).ToString("N0", UI.Culture)} more", theme.MutedStyle));
+        if (all > shown) rows.Add(RowKit.Of(Said($"… {all - shown:N0} more"), theme.MutedStyle));
         return rows;
     }
 
@@ -230,7 +230,7 @@ public sealed record LogStyle
     /// <summary>A value that can be read again: in quotes when it has spaces or signs that would end it.</summary>
     private static string ValueText(object? value)
     {
-        string text = RowKit.Clean(value is null ? "null" : RowKit.Text(value));
+        string text = RowKit.Clean(value switch { null => "null", bool yes => yes ? "yes" : "no", _ => RowKit.Text(value) });
         return text.Length > 0 && !text.AsSpan().ContainsAny(Special)
             ? text : "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r\n", "\n").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"";
     }

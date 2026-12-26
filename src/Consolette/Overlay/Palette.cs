@@ -28,10 +28,10 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
 
     private PaletteStyle? _look;
     private string[] _keys = ["Ctrl+P"];
-    private string _hint = "type to search";
+    private string? _hint;
 
     /// <summary>Creates the list.</summary>
-    public Palette(StyledLine? title = null, IInputReader? reader = null) : base(title ?? "Commands", reader) => Show(command => command.Text);
+    public Palette(StyledLine? title = null, IInputReader? reader = null) : base(title ?? Said("Commands"), reader) => Show(command => command.Text);
 
     /// <summary>
     /// Adds a command. Its key works also while the list is closed, see <see cref="Run(ConsoleKeyInfo)"/>: "o", "Ctrl+S", "Alt+Enter" or
@@ -122,7 +122,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     // A program that has no commands yet shows an empty list, not a line on top of its picture.
     private protected override string? NothingToAsk() => null;
 
-    private protected override string FieldHint => _hint;
+    private protected override string FieldHint => _hint ?? Said("type to search");
 
     private protected override (string Key, string What)[] KeyNames => [("Enter", "run"), ("Esc", "close")];
 
@@ -213,7 +213,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     {
         var rows = new List<Row>();
         IReadOnlyList<Node> view = Visible;
-        if (view.Count == 0 && count > 0) rows.Add(RowKit.Of("  Nothing found", theme.MutedStyle).Cut(inner));
+        if (view.Count == 0 && count > 0) rows.Add(RowKit.Of("  " + Said("Nothing found"), theme.MutedStyle).Cut(inner));
         int first = FirstOf(Math.Max(1, count));
         bool bar = view.Count > count && count > 1 && inner > 8;
         for (int i = first; i < Math.Min(view.Count, first + count); i++) rows.Add(ItemRow(theme, look, view[i], bar ? inner - 1 : inner));

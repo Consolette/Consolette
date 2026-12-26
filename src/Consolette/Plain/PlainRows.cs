@@ -71,7 +71,7 @@ internal static class PlainRows
             char c = text[i];
             if (c is '←' or '↑' && i + 1 < text.Length && text[i + 1] == (c == '↑' ? '↓' : '→'))
             {
-                plain.Append(c == '↑' ? "up/down" : "left/right"); // the names of two keys
+                plain.Append(c == '↑' ? Said("up/down") : Said("left/right")); // the names of two keys
                 i++;
             }
             else if (c is >= '\u2500' and <= '\u259f' or >= '\u2800' and <= '\u28ff' or >= '\u23a2' and <= '\u23bd' or '‖' or '▰' or '▱' or '▬')
@@ -88,14 +88,14 @@ internal static class PlainRows
 
     private static string? Word(char c) => c switch
     {
-        '✓' or '✔' => "ok",
-        '✗' or '✘' or '✖' => "failed",
-        '⚠' => "warning:",
-        'ℹ' => "info:",
+        '✓' or '✔' => Said("ok"),
+        '✗' or '✘' or '✖' => Said("failed"),
+        '⚠' => Said("warning:"),
+        'ℹ' => Said("info:"),
         '→' or '⇒' or '➜' => "->",
         '←' => "<-",
-        '↑' or '▲' or '△' or '⬆' => "up",
-        '↓' or '▼' or '▽' or '⬇' => "down",
+        '↑' or '▲' or '△' or '⬆' => Said("up"),
+        '↓' or '▼' or '▽' or '⬇' => Said("down"),
         '↵' or '⏎' => "Enter",
         '…' => "...",
         '–' or '—' or '•' or '●' or '○' or '◦' or '▪' or '■' or '□' or '◆' or '◇' or '·' or '∙' or '◉' or '◯' => "-",

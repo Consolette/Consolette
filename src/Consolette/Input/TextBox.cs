@@ -20,7 +20,7 @@ public sealed class TextBox : WordPrompt<TextBox, string>
     /// <summary>The user has to type something.</summary>
     public TextBox Required(StyledLine? message = null)
     {
-        _required = message.Or("Please type something");
+        _required = message.Or(Said("Please type something"));
         return this;
     }
 
@@ -44,13 +44,13 @@ public sealed class TextBox : WordPrompt<TextBox, string>
 
     private protected override string Clean(string text) => Shape?.Typed(text) ?? text;
 
-    private protected override string HowTo => Shape is null ? base.HowTo : $"Like {Shape.Example}.";
+    private protected override string HowTo => Shape is null ? base.HowTo : Said($"Like {Shape.Example}.");
 
     private protected override bool TryParse(string text, out string answer, out string problem)
     {
         answer = text;
-        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? _required
-            : text.Length > 0 && Shape is { } shape && !shape.IsWhole(Editor.Text) ? $"Please type all of it, like {shape.Example}" : string.Empty;
+        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? Said(_required)
+            : text.Length > 0 && Shape is { } shape && !shape.IsWhole(Editor.Text) ? Said($"Please type all of it, like {shape.Example}") : string.Empty;
         return problem.Length == 0;
     }
 
@@ -107,10 +107,10 @@ internal static class Answers
     /// <summary>The names of the chosen things: "ham, corn", or the first three "and 4 more".</summary>
     public static Row Names(IEnumerable<string> names, int count, UiTheme theme)
     {
-        if (count == 0) return RowKit.Of("(nothing)", theme.MutedStyle);
+        if (count == 0) return RowKit.Of(Said("(nothing)"), theme.MutedStyle);
         int shown = count > 5 ? 3 : count;
         Row row = RowKit.Of(RowKit.Clean(string.Join(", ", names.Take(shown))), theme.AccentStyle.Bold(false));
-        return shown == count ? row : row.Put(string.Create(CultureInfo.InvariantCulture, $" and {count - shown:N0} more"), theme.MutedStyle);
+        return shown == count ? row : row.Put(" " + Said($"and {count - shown:N0} more"), theme.MutedStyle);
     }
 
     /// <summary>Reads a value. Numbers and dates are read the same way in every question.</summary>
@@ -158,7 +158,7 @@ internal static class Answers
             throw new InvalidOperationException($"Nobody said how a text becomes a {typeof(T).Name}. Use UI.Values.For<{typeof(T).Name}>().Read(text => …), or .Read(…) on the question.");
         if (!ValueText.TryRead(typeof(T), text, out object? value))
         {
-            problem = $"Please type {ValueText.Expected(typeof(T))}";
+            problem = Said($"Please type {ValueText.Expected(typeof(T))}");
             return false;
         }
 
@@ -168,7 +168,7 @@ internal static class Answers
         // The words of the program are better than those of an exception.
         static bool Wrong(ValueKind kind, ref string problem)
         {
-            if (kind.Expected is { } expected) problem = $"Please type {expected}";
+            if (kind.Expected is { } expected) problem = Said($"Please type {expected}");
             return false;
         }
     }
@@ -182,6 +182,16 @@ internal static class Answers
         if (UI.Values.Find(typeof(T)) is { HasChoices: true } kind) return [.. kind.Choices().Cast<T>()];
         Type type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
         return type.IsEnum ? [.. EnumChoices.Named(type).Cast<T>()] : null;
+    }
+
+    /// <summary>"28.12.2026 14:30", "tomorrow 9:00" or only the day.</summary>
+    private static bool TryMoment(string text, out DateTime moment)
+    {
+        int gap = text.IndexOf(' ');
+        TimeOnly time = default;
+        bool good = DateText.TryWhole(gap < 0 ? text : text[..gap], out DateOnly day) && (gap < 0 || DateText.TryTime(text[gap..], out time));
+        moment = good ? day.ToDateTime(time) : default;
+        return good;
     }
 
     /// <summary>Reads with a function of the program.</summary>
@@ -205,7 +215,7 @@ internal static class Answers
         null => string.Empty,
         string text => text,
         _ when UI.Values.Of(value)?.Text(value) is { } own => own,
-        bool yes => yes ? "yes" : "no",
+        bool yes => yes ? Said("yes") : Said("no"),
         DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DateTime time => time.ToString(time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
         TimeOnly time => time.ToString(time.Second == 0 ? "HH:mm" : "HH:mm:ss", CultureInfo.InvariantCulture),
@@ -217,26 +227,33 @@ internal static class Answers
 
     /// <summary>What the user should type for this type.</summary>
     public static string Wanted(Type type) =>
-        UI.Values.Find(type)?.Expected is { } own ? $"Please type {own}"
-        : IsWhole(type) ? "Please type a whole number"
-        : IsDecimal(type) ? "Please type a number"
-        : type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) ? "Please type a date like 2026-12-28"
-        : type == typeof(TimeOnly) ? "Please type a time like 14:30"
-        : type == typeof(TimeSpan) ? "Please type a duration like 90s, 15m or 1h 30m"
-        : type == typeof(bool) ? "Please type yes or no"
-        : type == typeof(char) ? "Please type one character"
-        : type == typeof(Guid) ? "Please type an ID like 0f8fad5b-d9cb-469f-a165-70867728950e"
-        : type == typeof(string) ? "Please type something"
-        : type.Name == "IPAddress" ? "Please type an IP address like 192.168.1.10"
-        : $"Please type a value of the kind {type.Name}";
+        UI.Values.Find(type)?.Expected is { } own ? Said($"Please type {own}")
+        : IsWhole(type) ? Said("Please type a whole number")
+        : IsDecimal(type) ? Said("Please type a number")
+        : type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) ? Said("Please type a date like 2026-12-28")
+        : type == typeof(TimeOnly) ? Said("Please type a time like 14:30")
+        : type == typeof(TimeSpan) ? Said("Please type a duration like 90s, 15m or 1h 30m")
+        : type == typeof(bool) ? Said("Please type yes or no")
+        : type == typeof(char) ? Said("Please type one character")
+        : type == typeof(Guid) ? Said("Please type an ID like 0f8fad5b-d9cb-469f-a165-70867728950e")
+        : type == typeof(string) ? Said("Please type something")
+        : type.Name == "IPAddress" ? Said("Please type an IP address like 192.168.1.10")
+        : Said($"Please type a value of the kind {type.Name}");
 
-    /// <summary>"yes", "y", "true", "on" and "1", or the opposite of them.</summary>
+    /// <summary>"yes", "y", "true", "on" and "1", or the opposite of them. The words of <see cref="UI.Language"/> count too.</summary>
     public static bool? YesOrNo(string text) => text.Trim().ToLowerInvariant() switch
     {
         "y" or "yes" or "true" or "on" or "1" => true,
         "n" or "no" or "false" or "off" or "0" => false,
+        var word when Phrases.Now is null || word.Length == 0 => null,
+        var word when Is(word, Said("yes")) || word.Equals(Said("on"), StringComparison.OrdinalIgnoreCase) => true,
+        var word when Is(word, Said("no")) || word.Equals(Said("off"), StringComparison.OrdinalIgnoreCase) => false,
         _ => null,
     };
+
+    /// <summary>The whole word, or its first letter: "yes" and "y".</summary>
+    private static bool Is(string typed, string word) =>
+        typed.Equals(word, StringComparison.OrdinalIgnoreCase) || (typed.Length == 1 && word.StartsWith(typed, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsWhole(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(sbyte)
         || type == typeof(Int128) || type == typeof(System.Numerics.BigInteger) || IsPositive(type);

@@ -79,7 +79,7 @@ public sealed partial class Table
                 : (0, 0, _style.Compact ? 1 : 2, 0);
 
             var notes = new List<StyledLine>(2);
-            if (hidden > 0) notes.Add($"and {hidden} more {(hidden == 1 ? "row" : "rows")}");
+            if (hidden > 0) notes.Add(hidden == 1 ? Said("and 1 more row") : Said($"and {hidden} more rows"));
             if (table._caption is { } caption) notes.Add(caption);
             _room = available;
             int budget = available - _lead - _tail - 2 * _pad * _columns.Count - _sep * (_columns.Count - 1);

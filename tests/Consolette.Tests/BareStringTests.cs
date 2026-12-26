@@ -67,6 +67,8 @@ public sealed class BareStringTests
         "FilePrompt.Only.names",
         // the texts of a list of strings; single texts go in as components
         "Columns.new.texts", "Stack.new.texts",
+        // a dictionary of a language
+        "UiWords.Add.words",
         // data of a log
         "LogView.Add.from", "LogView.Add.values", "UiLog.With.name", "UiLog.WithData.values", "UiLog.Debug.values", "UiLog.Info.values",
         "UiLog.Ok.values", "UiLog.Warn.values", "UiLog.Error.values", "UiLog.Write.values",

@@ -32,7 +32,7 @@ public sealed partial class StatCard
         Row value = _value.Row(theme, theme.TextStyle.Bold());
         if (_change is { } change)
         {
-            string text = change == 0 ? "no change" : double.IsFinite(change) ? $"{(change > 0 ? "up" : "down")} {RowKit.Number(Math.Abs(change))}%" : "change unknown";
+            string text = change == 0 ? Said("no change") : !double.IsFinite(change) ? Said("change unknown") : change > 0 ? Said($"up {RowKit.Number(change)}%") : Said($"down {RowKit.Number(-change)}%");
             value.Put(", ", theme.MutedStyle).Put(text, ChangeTone(change).Style(theme));
         }
 
@@ -59,7 +59,7 @@ public sealed partial class Callout
     /// <summary>"Warning: Disk almost full", then the text. The kind stands there also when the title is the user's own.</summary>
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        string kind = _tone switch { Tone.Success => "Done", Tone.Warning => "Warning", Tone.Error => "Error", Tone.Default => "Tip", _ => "Info" };
+        string kind = _tone switch { Tone.Success => Said("Done"), Tone.Warning => Said("Warning"), Tone.Error => Said("Error"), Tone.Default => Said("Tip"), _ => Said("Info") };
         UiStyle color = _tone.Style(theme).Bold();
         Row head = string.Equals(kind, TitleText, StringComparison.OrdinalIgnoreCase) || TitleText.Length == 0 ? RowKit.Of(kind, color)
             : PlainLooks.Pair(RowKit.Of(kind, color), RowKit.Of(TitleText, color));
@@ -79,7 +79,7 @@ public sealed partial class Steps
         for (int i = 0; i < _steps.Count; i++)
         {
             State state = StateOf(i);
-            string word = state switch { State.Done => "done", State.Failed => "failed", State.Skipped => "skipped", State.Current => "now", _ => "waiting" };
+            string word = state switch { State.Done => Said("done"), State.Failed => Said("failed"), State.Skipped => Said("skipped"), State.Current => Said("now"), _ => Said("waiting") };
             Row row = RowKit.Of((i + 1).ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle)
                 .Put(PlainLooks.Pair(NameRow(i, theme), RowKit.Of(word, Color(state, theme))));
             List<Row> note = NoteRows(i, Math.Max(1, width - 3), theme);
@@ -101,13 +101,13 @@ public sealed partial class Banner
 public sealed partial class Spinner
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
-        TextLayout.Wrap(_label.PlainText.Length == 0 ? RowKit.Of("working ...", theme.TextStyle) : new Row(_label.Row(theme, theme.TextStyle)).Put(" ...", theme.MutedStyle), width);
+        TextLayout.Wrap(_label.PlainText.Length == 0 ? RowKit.Of(Said("working") + " ...", theme.TextStyle) : new Row(_label.Row(theme, theme.TextStyle)).Put(" ...", theme.MutedStyle), width);
 }
 
 public sealed partial class ProgressBar
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme) => _noEnd
-        ? RowKit.Wrap(_label.Length == 0 ? "working ..." : _label + " ...", theme.TextStyle, width)
+        ? RowKit.Wrap(_label.Length == 0 ? Said("working") + " ..." : _label + " ...", theme.TextStyle, width)
         : PlainLooks.Line(_label, string.Create(CultureInfo.InvariantCulture, $"{Math.Floor(Math.Clamp(Progress / Total, 0, 1) * 100 + 1e-9):0}%"), width, theme);
 }
 
@@ -120,7 +120,7 @@ public sealed partial class TabBar
         for (int i = 0; i < _tabs.Count; i++)
         {
             if (i > 0) bar.Put(", ", theme.MutedStyle);
-            bar.Put(RowKit.OneRow(_tabs[i].Name), i == _selected ? theme.AccentStyle : theme.MutedStyle).Put(i == _selected ? " (open)" : string.Empty, theme.AccentStyle);
+            bar.Put(RowKit.OneRow(_tabs[i].Name), i == _selected ? theme.AccentStyle : theme.MutedStyle).Put(i == _selected ? " " + Said("(open)") : string.Empty, theme.AccentStyle);
         }
 
         List<Row> rows = TextLayout.Wrap(bar, width);
@@ -168,8 +168,8 @@ public sealed partial class Picture
         return this;
     }
 
-    private protected override List<Row> PlainLayout(int width, UiTheme theme) => PlainLooks.Line("Picture",
-        _about.Length > 0 ? _about : string.Create(CultureInfo.InvariantCulture, $"{_data.Width} x {_data.Height} pixels"), width, theme);
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => PlainLooks.Line(Said("Picture"),
+        _about.Length > 0 ? _about : Said($"{_data.Width} x {_data.Height} pixels"), width, theme);
 }
 
 public sealed partial class Canvas
@@ -185,8 +185,8 @@ public sealed partial class Canvas
 
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        List<Row> rows = _about.Length > 0 || _texts.Count == 0 ? PlainLooks.Line("Drawing",
-            _about.Length > 0 ? _about : string.Create(CultureInfo.InvariantCulture, $"{_width} x {_height} points"), width, theme) : [];
+        List<Row> rows = _about.Length > 0 || _texts.Count == 0 ? PlainLooks.Line(Said("Drawing"),
+            _about.Length > 0 ? _about : Said($"{_width} x {_height} points"), width, theme) : [];
         foreach ((_, _, StyledLine text) in _texts.OrderBy(text => text.Y).ThenBy(text => text.X)) rows.AddRange(TextLayout.Wrap(text.Row(theme, theme.TextStyle), width));
         return rows;
     }
@@ -213,7 +213,7 @@ internal sealed partial class Folds
         {
             Row title = RowKit.Of(HasFocus && sections.Count > 1 && section == sections[At] ? "> " : string.Empty, theme.AccentStyle).Put(section.NameRow(theme, theme.TextStyle.Bold()));
             if (section.NoteRow(theme) is { Count: > 0 } note) title.Put(", ", theme.MutedStyle).Put(note);
-            if (!section.IsOpen) title.Put(", closed", theme.MutedStyle);
+            if (!section.IsOpen) title.Put(", " + Said("closed"), theme.MutedStyle);
             rows.AddRange(TextLayout.Wrap(title, width));
             if (section.IsOpen) rows.AddRange(section.ContentRows(width - indent).Select(row => RowKit.Of(RowKit.Space(indent), default).Put(row)));
         }
@@ -229,12 +229,12 @@ public sealed partial class Chips
         if (_items.Count == 0) return RowKit.NoData(theme);
         var row = new Row();
         foreach ((StyledLine text, _) in _items)
-            row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(text.Row(theme, theme.TextStyle)).Put(_selected.Contains(text.PlainText) ? " (on)" : string.Empty, theme.TextStyle);
+            row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(text.Row(theme, theme.TextStyle)).Put(_selected.Contains(text.PlainText) ? " " + Said("(on)") : string.Empty, theme.TextStyle);
         return TextLayout.Wrap(row, width);
     }
 }
 
 public sealed partial class Skeleton
 {
-    private protected override List<Row> PlainLayout(int width, UiTheme theme) => RowKit.Wrap("loading ...", theme.MutedStyle, width);
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => RowKit.Wrap(Said("loading") + " ...", theme.MutedStyle, width);
 }

@@ -151,9 +151,10 @@ internal static class ValueFormat
         long whole = (long)Math.Round(seconds);
         return whole switch
         {
-            < 3600 => Two(whole / 60, "min", whole % 60, "s"),
-            < 86400 => Two(whole / 3600, "h", whole % 3600 / 60, "min"),
-            _ => Two(whole / 86400, whole < 2 * 86400 ? "day" : "days", whole % 86400 / 3600, "h"),
+            < 3600 => Two($"{whole / 60} min", whole % 60, "s"),
+            < 86400 => Two($"{whole / 3600} h", whole % 3600 / 60, "min"),
+            < 2 * 86400 => Two(Said("1 day"), whole % 86400 / 3600, "h"),
+            _ => Two(Said($"{whole / 86400:#,0} days"), whole % 86400 / 3600, "h"),
         };
     }
 
@@ -163,11 +164,10 @@ internal static class ValueFormat
         if (!double.IsFinite(seconds)) return seconds.ToString(Culture) + " s";
         if (Math.Abs(seconds) < TimeSpan.MaxValue.TotalSeconds) return Duration(TimeSpan.FromSeconds(seconds));
         double days = seconds / 86400;
-        return days.ToString(Math.Abs(days) < 1e15 ? "#,0" : Tiny, Culture) + " days";
+        return Said($"{days.ToString(Math.Abs(days) < 1e15 ? "#,0" : Tiny, Culture)} days");
     }
 
-    private static string Two(long large, string largeUnit, long small, string smallUnit) =>
-        small == 0 ? $"{large.ToString("#,0", Culture)} {largeUnit}" : $"{large.ToString("#,0", Culture)} {largeUnit} {small} {smallUnit}";
+    private static string Two(string large, long small, string unit) => small == 0 ? large : $"{large} {small} {unit}";
 
     // ------------------------------------------------------------------ amounts
 

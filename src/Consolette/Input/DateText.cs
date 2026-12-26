@@ -7,13 +7,13 @@ namespace Consolette;
 internal static class DateText
 {
     /// <summary>What to say when the text is not a day.</summary>
-    public const string Wanted = "Please type a date like 2026-12-28, or +3 for three days later";
+    public static string Wanted => Said("Please type a date like 2026-12-28, or +3 for three days later");
 
     /// <summary>True for the types that <see cref="TryRead"/> reads.</summary>
     public static bool Knows(Type type) => type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeOnly);
 
     /// <summary>The order that a field for this type expects, as a quiet example, or an empty text.</summary>
-    public static string OrderOf(Type type) => type == typeof(DateOnly) ? "year-month-day" : type == typeof(DateTime) || type == typeof(DateTimeOffset) ? "year-month-day hour:minute" : string.Empty;
+    public static string OrderOf(Type type) => type == typeof(DateOnly) ? Said("year-month-day") : type == typeof(DateTime) || type == typeof(DateTimeOffset) ? Said("year-month-day hour:minute") : string.Empty;
 
     /// <summary>
     /// Reads a day, a moment or a time. This is the only place that does it, so the same text is the same day in a text field, in a calendar, in a form, in a
@@ -100,7 +100,8 @@ internal static class DateText
             || first is < 1 or > 12 || second is < 1 or > 12) return null;
         int year = from?.Year ?? UI.Output.Clock.GetLocalNow().Year;
         if (parts.Length == 3 && (parts[2].Length != 4 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out year))) return null;
-        return string.Create(CultureInfo.InvariantCulture, $"\"{day}\" can be two days. Please type {year:0000}-{first:00}-{second:00} or {year:0000}-{second:00}-{first:00}");
+        string one = string.Create(CultureInfo.InvariantCulture, $"{year:0000}-{first:00}-{second:00}"), other = string.Create(CultureInfo.InvariantCulture, $"{year:0000}-{second:00}-{first:00}");
+        return Said($"\"{day}\" can be two days. Please type {one} or {other}");
     }
 
     /// <summary>
@@ -111,12 +112,12 @@ internal static class DateText
     {
         text = text.Trim().ToLowerInvariant();
         day = from;
-        switch (text)
+        if (text.Length == 0) return false;
+        int? away = text == "today" || text == Said("today") ? 0 : text == "tomorrow" || text == Said("tomorrow") ? 1 : text == "yesterday" || text == Said("yesterday") ? -1 : null;
+        if (away is { } days)
         {
-            case "": return false;
-            case "today": day = today; return true;
-            case "tomorrow": day = Moved(today, 1); return true;
-            case "yesterday": day = Moved(today, -1); return true;
+            day = Moved(today, days);
+            return true;
         }
 
         if (text[0] is '+' or '-') return TryStep(text, from, out day);
@@ -179,10 +180,20 @@ internal static class DateText
         return new DateOnly(year, month, Math.Min(day.Day, DateTime.DaysInMonth(year, month)));
     }
 
+    /// <summary>" to " in the language of the library: " do ".</summary>
+    private static string Between => Said("{0} to {1}").Replace("{0}", " ").Replace("{1}", " ").Replace("  ", " ");
+
+    /// <summary>True for a day that is written completely, "28.12.2026" or "today", not only a part of it such as "28".</summary>
+    public static bool TryWhole(string text, out DateOnly day)
+    {
+        DateOnly today = DateOnly.FromDateTime(UI.Output.Clock.GetLocalNow().DateTime);
+        return TryDay(text, today, today, out day) && (char.IsLetter(text.Trim()[0]) || text.AsSpan().CountAny('.', '-', '/') >= 2);
+    }
+
     /// <summary>Reads two days: "2027-01-11 2027-01-15", "2027-01-11..2027-01-15", "11 to 15" or "2027-01-11 +4".</summary>
     public static bool TryDays(string text, DateOnly from, DateOnly today, out DateOnly first, out DateOnly last)
     {
-        string[] parts = text.ToLowerInvariant().Replace("..", " ").Replace(" to ", " ").Replace('–', ' ').Replace(" - ", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = text.ToLowerInvariant().Replace("..", " ").Replace(" to ", " ").Replace(Between, " ").Replace('–', ' ').Replace(" - ", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         first = last = from;
         if (parts.Length is 0 or > 2 || !TryDay(parts[0], from, today, out first)) return false;
         last = first;

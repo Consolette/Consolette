@@ -34,9 +34,9 @@ internal static class NumberText
         number = default!;
         if (!TryPlain(text, decimals, out string plain, out problem)) return false;
         bool good = T.TryParse(plain, CultureInfo.InvariantCulture, out number!) && IsFinite(number);
-        if (!good && positive && plain[0] == '-') problem = "Please type a number that is not below 0";
-        else if (decimals && plain.AsSpan().ContainsAnyInRange('1', '9') && (!good ? plain.Contains("E-") : IsZero(number))) problem = "This number is too small";
-        else if (!good) problem = "This number is too big";
+        if (!good && positive && plain[0] == '-') problem = Said("Please type a number that is not below 0");
+        else if (decimals && plain.AsSpan().ContainsAnyInRange('1', '9') && (!good ? plain.Contains("E-") : IsZero(number))) problem = Said("This number is too small");
+        else if (!good) problem = Said("This number is too big");
         else return true;
         return false;
     }
@@ -61,7 +61,7 @@ internal static class NumberText
     /// <summary>Brings a number into the form that every type can read: "-1234.5".</summary>
     public static bool TryPlain(string text, bool decimals, out string plain, out string problem)
     {
-        (plain, problem) = (string.Empty, decimals ? "Please type a number" : "Please type a whole number");
+        (plain, problem) = (string.Empty, decimals ? Said("Please type a number") : Said("Please type a whole number"));
         ReadOnlySpan<char> rest = text.AsSpan().Trim();
         bool minus = rest.Length > 0 && IsMinus(rest[0]);
         if (minus || rest.StartsWith("+")) rest = rest[1..];
@@ -110,7 +110,7 @@ internal static class NumberText
         }
 
         ReadOnlySpan<char> whole = text[..point], places = text[(point + 1)..];
-        problem = $"\"{text}\" can be two numbers. Please type {whole}{places} or {whole}{Point}{places}0";
+        problem = Said($"\"{text.ToString()}\" can be two numbers. Please type {$"{whole}{places}"} or {$"{whole}{Point}{places}0"}");
         return false;
     }
 

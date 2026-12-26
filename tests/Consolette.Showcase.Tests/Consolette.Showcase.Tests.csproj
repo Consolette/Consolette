@@ -15,6 +15,10 @@
     <ProjectReference Include="../../samples/Consolette.Showcase/Consolette.Showcase.csproj" />
   </ItemGroup>
 
+  <!-- The language of the tests, which is made from the source of the library. -->
+  <ItemGroup>
+    <Compile Include="../Consolette.Tests/SaidTexts.cs;../Consolette.Tests/TestLanguage.cs" LinkBase="Shared" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
