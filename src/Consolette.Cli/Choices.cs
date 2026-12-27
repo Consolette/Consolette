@@ -77,7 +77,7 @@ internal sealed record Choices(string? File, string From, string? Columns, strin
     public TList Fill<TList, TResult>(ListPrompt<TList, Choice, TResult> list, List<Choice> items) where TList : ListPrompt<TList, Choice, TResult>
     {
         list.Show(c => c.More.Length > 0 ? UI.Line(c.Name).Muted("  " + c.More) : UI.Line(c.Name));
-        if (Group is not null) list.Groups(c => c.Group.Length > 0 ? c.Group : "Other");
+        if (Group is not null) list.GroupBy(c => c.Group.Length > 0 ? c.Group : "Other");
         if (Hint is not null) list.Describe(c => c.Hint);
         return list.Items(items);
     }

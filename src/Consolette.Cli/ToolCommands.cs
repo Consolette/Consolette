@@ -93,7 +93,7 @@ internal static class ToolCommands
         }
 
         var pictures = new Dictionary<Sample, UiComponent>();
-        Sample chosen = new SearchBox<Sample>("Examples").Items(Samples.All, s => s.Command).Groups(s => s.Section).Describe(s => s.What)
+        Sample chosen = new SearchBox<Sample>("Examples").Items(Samples.All, s => s.Command).GroupBy(s => s.Section).Describe(s => s.What)
             .MaxRows(20).Placeholder("type to search, Enter copies the line").Preview(PictureOf).Answer();
         Program.Raw(chosen.Line);
         if (UI.Output.IsInteractive && UI.Copy(chosen.Line)) UI.Muted("Copied. Paste it into your shell.");

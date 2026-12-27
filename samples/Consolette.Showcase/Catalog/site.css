@@ -174,7 +174,8 @@ details.sample > .codebox { margin-top: .5rem; }
 .pager .next { text-align: right; }
 
 /* ---------------------------------------------------------------- pages of text */
-.text { max-width: 760px; }
+.text { max-width: 1080px; }
+.text > :not(.tablebox) { max-width: 760px; }
 .text > .screen { margin: -.4rem 0 1.6rem; }
 main > .screen { margin: 0 0 1.4rem; }
 .text h3 { margin: 2rem 0 .5rem; }
@@ -243,8 +244,8 @@ th { font-weight: 600; color: var(--soft); font-size: .92rem; }
 .pairs .screen pre.term { font-size: clamp(8px, calc(100cqi / (var(--n) * .61)), 15px); }
 .parts h3 { font-size: 1.05rem; color: var(--soft); margin: 2rem 0 .8rem; }
 .speed td:first-child { font-weight: 600; }
-.bar { display: block; height: 7px; margin-top: .3rem; border-radius: 2px; background: color-mix(in oklab, var(--soft) 55%, var(--paper)); }
-td.time { min-width: 9rem; font-variant-numeric: tabular-nums; }
+.bar { display: block; width: calc(9rem * var(--part)); height: 7px; margin-top: .3rem; border-radius: 2px; background: color-mix(in oklab, var(--soft) 55%, var(--paper)); }
+td.time { min-width: 10rem; font-variant-numeric: tabular-nums; }
 td:first-child + td .bar { background: var(--accent); }
 
 /* The living example, before and after it lives. */

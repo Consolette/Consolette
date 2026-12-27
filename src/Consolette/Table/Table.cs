@@ -185,6 +185,16 @@ public sealed partial class Table : UiComponent
     /// <summary>Replaces one cell with a text: <c>table.Set(0, 2, $"{size:bytes}")</c>.</summary>
     public Table Set(int row, int column, StyledLine? text) => Set(row, column, text?.AsValue);
 
+    /// <summary>Adds a row in front of another one: 0 is the first row, and the number of rows is the end.</summary>
+    public Table Insert(int row, params object?[] cells) => InsertRow(row, Cells(cells));
+
+    /// <summary>Adds a row in front of another one. A text can have formats and tags: <c>table.Insert(0, "api-3", $"{size:bytes}")</c>.</summary>
+    [OverloadResolutionPriority(1)]
+    public Table Insert(int row, params TableCell?[] cells) => InsertRow(row, Cells(cells));
+
+    private Table InsertRow(int row, TableCell[] cells) => Change(() =>
+        _rows.Insert(row == _rows.Count(entry => entry.Kind == RowKind.Data) ? _rows.Count : Place(row), new Entry { Cells = cells }));
+
     /// <summary>Removes a row.</summary>
     public Table Remove(int row) => Change(() => _rows.RemoveAt(Place(row)));
 

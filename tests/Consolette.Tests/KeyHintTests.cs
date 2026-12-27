@@ -30,6 +30,13 @@ public class KeyHintTests
         Assert.Equal("2 of 9   Enter choose   Esc cancel", Shown(40, "2 of 9", Select));
 
     [Theory]
+    [InlineData(44, "0 of 5 chosen   Space choose   Enter done")]
+    [InlineData(40, "Space choose   Enter done   Esc cancel")]
+    [InlineData(20, "↑↓ move   Enter done")]
+    public void How_to_finish_is_worth_more_than_the_text_in_front(int width, string expected) =>
+        Assert.Equal(expected, Shown(width, "0 of 5 chosen", [("↑↓", "move"), ("Space", "choose"), ("Enter", "done"), ("Esc", "cancel")]));
+
+    [Theory]
     [InlineData(TestLanguage.Long)]
     [InlineData(TestLanguage.Small)]
     public void No_line_is_wider_than_the_window(string language)

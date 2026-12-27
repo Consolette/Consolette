@@ -293,7 +293,7 @@ public sealed class ListWorkTests
     [Fact]
     public void Groups_open_and_close_with_the_arrows()
     {
-        Select<Server> list = List().Groups(s => s.Region).Folded();
+        Select<Server> list = List().GroupBy(s => s.Region).Folded();
         Shown.Is("""
             ? Server
             ❯ ▸ Oxford  2
@@ -320,7 +320,7 @@ public sealed class ListWorkTests
     [Fact]
     public void Branches_have_signs_in_simple_terminals_too()
     {
-        string text = List().Groups(s => s.Region).Folded().Style(SelectStyles.Ascii).Press(ConsoleKey.RightArrow).ToText();
+        string text = List().GroupBy(s => s.Region).Folded().Style(SelectStyles.Ascii).Press(ConsoleKey.RightArrow).ToText();
         Assert.Contains("> - Oxford  2", text);
         Assert.Contains("  + Leeds  1", text);
         Assert.All(text.Where(c => c != '\n'), c => Assert.InRange(c, ' ', '~'));
@@ -329,13 +329,13 @@ public sealed class ListWorkTests
     [Fact]
     public void Typing_finds_items_in_closed_groups_and_they_stay_visible()
     {
-        Select<Server> list = List().Groups(s => s.Region).Folded().Type("work");
+        Select<Server> list = List().GroupBy(s => s.Region).Folded().Type("work");
         Assert.Contains("❯     worker-1", list.ToText());
         for (int i = 0; i < 4; i++) list.Press(ConsoleKey.Backspace);
         string text = list.ToText();
         Assert.Contains("❯     worker-1", text);
         Assert.Contains("▸ Oxford", text);
-        Assert.Equal("db-1", List().Groups(s => s.Region).Folded().Default(Servers[2]).Press(ConsoleKey.Enter).Answer!.Name);
+        Assert.Equal("db-1", List().GroupBy(s => s.Region).Folded().Default(Servers[2]).Press(ConsoleKey.Enter).Answer!.Name);
     }
 
     [Fact]
@@ -376,7 +376,7 @@ public sealed class ListWorkTests
     [Fact]
     public void A_closed_group_can_be_chosen_as_a_whole()
     {
-        MultiSelect<Server> list = new MultiSelect<Server>().Items(Servers, s => s.Name).Groups(s => s.Region).Folded().Preselect(Servers[3]).Press(ConsoleKey.Spacebar);
+        MultiSelect<Server> list = new MultiSelect<Server>().Items(Servers, s => s.Name).GroupBy(s => s.Region).Folded().Preselect(Servers[3]).Press(ConsoleKey.Spacebar);
         Assert.Equal(["api-1", "db-1", "worker-1"], list.SelectedItems.Select(s => s.Name));
         Assert.Contains("▸ ■ Oxford  2", list.ToText());
         Assert.Equal(4, list.Press(ConsoleKey.A, Control).SelectedItems.Count);

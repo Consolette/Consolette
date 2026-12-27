@@ -27,6 +27,8 @@ db-1      Bolton  78.4
 
 There is no width to choose and no buffer to create. Numbers go to the right, long text breaks between words.
 
+[What Consolette can do](docs/FEATURES.md) has one line of code for every task.
+
 The same components make whole screens:
 
 ![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
@@ -98,6 +100,7 @@ Numbers and dates are easy to read without a format, and they look the same on e
 
 Every place that shows a text, from a title to a question and a cell, reads tags such as `<b>…</>` and formats such as `{size:bytes}` in `$"…"`, and a
 value in `{…}` is never read as a tag. A string without the `$` is shown exactly as it is; `UI.Markup(text)` reads the tags of a string from a file.
+C# makes a plain string of `ok ? $"…" : $"…"`, so there every half needs its own line: `UI.Say(ok ? UI.Line($"<success>up</>") : UI.Line($"<error>down</>"))`.
 
 ```csharp
 UI.Say($"Sent {48_200_000:bytes} in {TimeSpan.FromSeconds(83)} to {12_400:short} readers for {99.5m:money €}");
@@ -318,6 +321,12 @@ string message = new TextArea("You").EnterSends().Ask(); // a chat: Enter sends,
 string picture = UI.PickFile("Which picture?", "*.png"); // also UI.PickFiles and UI.PickFolder
 ```
 
+A check returns what is wrong, or `null` when the answer is good. The question stays until it is:
+
+```csharp
+string version = UI.Ask("Version", validate: v => Version.TryParse(v, out _) ? null : "Please type a version like 1.2.3");
+```
+
 With `new` you build a question step by step. `Ask()` asks it, `Print()` only draws it, and it fits into every
 other component.
 
@@ -330,8 +339,22 @@ new Select<string>("Region")
     .Print();
 ```
 
-Every list filters while the user types, and it takes any type: functions give the text, the quiet text, the group and
-the preview of an item. Your own keys work on the current item while the list stays open:
+Every list filters while the user types, and it takes any type. Functions say what the list shows of an item:
+
+```csharp
+Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Leeds", 93.2), new("db-2", "Leeds", 12)];
+
+Server target = new Select<Server>("Server")
+    .Items(servers, s => s.Name)
+    .Describe(s => $"{s.Cpu} %")
+    .GroupBy(s => s.City)
+    .Preview(s => new Pane(new ProgressBar("CPU", s.Cpu)).Title(s.Name))
+    .Ask();
+
+public sealed record Server(string Name, string City, double Cpu);
+```
+
+Your own keys work on the current item while the list stays open:
 
 ```csharp
 string branch = new Select<string>("Branch")
@@ -538,6 +561,33 @@ window["log"].Show(UI.Line(File.ReadAllText("app.log")).Scroll());
 UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 ```
 
+For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
+the picture follows. In a grid the order, the filter and the cursor stay where they are:
+
+```csharp
+var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");
+var jobs = new DataGrid<Job>("Jobs", Job.All());
+var log = new LogView();
+var board = new Split("load", "jobs", "log").Area("log", a => a.Size(5));
+board["load"].Show(load);
+board["jobs"].Show(jobs);
+board["log"].Show(log);
+
+using var clock = new Timer(_ =>
+{
+    load.Add("CPU", 40 + Random.Shared.Next(50));
+    jobs.Replace(Job.All());
+    log.Add(LogKind.Info, $"Read at {DateTime.Now:HH:mm:ss}");
+}, null, dueTime: 0, period: 500);
+
+UI.FullScreen(board, keys => keys.On("c", "clear", () => log.Clear()));
+
+public sealed record Job(string Name, int Waiting)
+{
+    public static Job[] All() => [.. "mail pictures backup".Split(' ').Select(name => new Job(name, Random.Shared.Next(20)))];
+}
+```
+
 With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading …"); … })`, and `await UI.Pager(lines)` shows lines while they come.
 
 ### On top of the screen
@@ -662,12 +712,13 @@ Console.WriteLine(shown.Contains("Hello Ann!"));
 True
 ```
 
-When a key is missing or left over, the message shows the screen.
+When a key is missing or left over, the message shows the screen. Your code needs no interface that is handed around: it calls `UI`, and a test
+catches that, `Console.WriteLine` and the error stream, also when several tests run at the same time.
 
 ### A program with commands
 
 Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab
-completion for zsh, bash, fish and PowerShell come with it.
+completion for zsh, bash, fish and PowerShell come with it; `shop --completion zsh` prints the script for a shell.
 
 ```csharp
 using Consolette;

@@ -19,17 +19,20 @@ public abstract class UiCommandBase
     public Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default) =>
         new CommandRunner(Definition.Root).RunAsync(args, UiOutput.Error, cancellationToken);
 
-    /// <summary>Runs a command line in memory, for tests: <c>app.Test("add apple --count 3").Output</c>.</summary>
+    /// <summary>
+    /// Runs a command line in memory, for tests: <c>app.Test("add apple --count 3").Output</c>. What it writes with
+    /// <c>Console.WriteLine</c> is in the result too.
+    /// </summary>
     public UiAppResult Test(string commandLine) => Test(CommandLine.Split(commandLine));
 
     /// <summary>Runs words in memory, for tests.</summary>
     public UiAppResult Test(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        UiRecorder errors = UiOutput.Record();
+        UiRecorder output = UiOutput.Record(), errors = UiOutput.Record();
         int code = 0;
-        string output = UI.Capture(() => code = new CommandRunner(Definition.Root).RunAsync(args, errors, default).GetAwaiter().GetResult());
-        return new UiAppResult(code, Trimmed(output), Trimmed(errors.Text));
+        UI.RunIn(output, errors, null, () => code = new CommandRunner(Definition.Root).RunAsync(args, errors, default).GetAwaiter().GetResult());
+        return new UiAppResult(code, Trimmed(output.Text), Trimmed(errors.Text));
 
         static string Trimmed(string text) => string.Join('\n', text.ReplaceLineEndings("\n").Split('\n').Select(l => l.TrimEnd())).TrimEnd('\n');
     }

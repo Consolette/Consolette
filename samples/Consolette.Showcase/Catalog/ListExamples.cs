@@ -17,7 +17,7 @@ public static class ListExamples
             () => new Select<DayOfWeek>("Backup on").Default(DayOfWeek.Friday),
             code: "DayOfWeek day = UI.Select(\"Backup on\", DayOfWeek.Friday);"),
         Asked.Of("Select", "Groups that open", "→ opens, ← closes, and typing finds the items in closed groups too.", "Server server",
-            () => new Select<Server>("Server").Items(servers, s => s.Name).Groups(s => s.Region).Folded(),
+            () => new Select<Server>("Server").Items(servers, s => s.Name).GroupBy(s => s.Region).Folded(),
             x => x.Press(ConsoleKey.RightArrow).Press(ConsoleKey.DownArrow)),
         Asked.Of("Select", "Your own keys", "The list stays open. Your code can ask, print and change the list.", "string branch",
             () => new Select<string>("Branch")

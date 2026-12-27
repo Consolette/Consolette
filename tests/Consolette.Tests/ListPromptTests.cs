@@ -50,7 +50,7 @@ public sealed class ListPromptTests
             web-us    2 cores
             cache-us  4 cores
           ↑↓ move   Enter choose   Esc cancel   type to filter
-        """, new Select<Server>("Server").Items(Servers, x => x.Name).Groups(x => x.Region).Describe(x => x.Size)
+        """, new Select<Server>("Server").Items(Servers, x => x.Name).GroupBy(x => x.Region).Describe(x => x.Size)
             .Disable(x => x.Name == "web-2" ? "is down" : null).Press(ConsoleKey.DownArrow)); // jumps over web-2
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class ListPromptTests
         {
             foreach (UiComponent list in new UiComponent[]
             {
-                new Select<Server>("Which server do you want?").Items(Servers, x => x.Name).Groups(x => x.Region).Describe(x => x.Size).Style(style),
+                new Select<Server>("Which server do you want?").Items(Servers, x => x.Name).GroupBy(x => x.Region).Describe(x => x.Size).Style(style),
                 new MultiSelect<int>("Numbers").Items(Enumerable.Range(1, 30)).Style(style),
                 new SearchBox<string>("City").Items("London", "東京").Preview(x => new Pane(x)).Style(style),
             })

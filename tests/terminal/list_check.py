@@ -35,7 +35,7 @@ switch (args[0])
             .TryAsk(out string? user) ? "got " + user : "nothing");
         break;
     case "many": Console.WriteLine("got " + string.Join("+", UI.SelectMany("City", cities))); break;
-    case "folded": Console.WriteLine("got " + new Select<string>("City").Items(cities).Groups(c => c[..1]).Folded().Ask()); break;
+    case "folded": Console.WriteLine("got " + new Select<string>("City").Items(cities).GroupBy(c => c[..1]).Folded().Ask()); break;
     case "order": Console.WriteLine("got " + string.Join(" ", UI.Arrange("First", ["one", "two", "three"]))); break;
     case "cards":
         Console.WriteLine("got " + new Select<int>("Server").Items(Enumerable.Range(1, 40), i => $"srv-{i}").Describe(i => i % 5 == 0 ? string.Join(' ', Enumerable.Repeat("words", 30)) : "short").Style(SelectStyles.Cards).Ask());

@@ -145,8 +145,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         return Restructured();
     }
 
-    /// <summary>Makes groups from the items themselves: <c>.Groups(x => x.Region)</c>. More than one makes groups in groups.</summary>
-    public TSelf Groups(params Func<T, StyledLine>[] by)
+    /// <summary>Makes groups from the items themselves: <c>.GroupBy(x => x.Region)</c>. More than one makes groups in groups.</summary>
+    public TSelf GroupBy(params Func<T, StyledLine>[] by)
     {
         ArgumentNullException.ThrowIfNull(by);
         _groupBy = [.. by.Select(one => (Func<T, string>)(item => one(item).Plain()))];

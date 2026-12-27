@@ -286,30 +286,45 @@ internal static class PromptLook
     }
 
     /// <summary>
-    /// The keys and what they do: "↑↓ move   Enter choose   Esc cancel". What does not fit is left out. The way to leave is worth more
-    /// than the arrows, which everybody tries, and more than the third key.
+    /// The keys and what they do: "↑↓ move   Enter choose   Esc cancel". What does not fit is left out. How to finish and how to leave are
+    /// worth more than the arrows, which everybody tries; the way to finish is worth more than the text in front too.
     /// </summary>
     public static Row Keys(int width, string before, UiTheme theme, params (string Key, string What)[] keys)
     {
         Row row = RowKit.Of(before, theme.AccentStyle.Bold(false));
         int used = row.Columns();
         (string Key, string What)[] said = [.. SaidKeys(keys)];
-        var shown = new List<int>(said.Length);
-        for (int i = 0; i < said.Length; i++)
+        int finish = Array.FindIndex(keys, key => key.Key == "Enter"), leave = Array.FindIndex(keys, key => key.Key == "Esc");
+        List<int> shown = Fitting(arrows: true);
+        if (Misses(finish) && Columns(finish) - Gap.Length <= width)
         {
-            if (Used(shown) + Columns(i) <= width) shown.Add(i);
+            shown = Fitting(arrows: false);
+            if (Misses(finish) && before.Length > 0) return Keys(width, string.Empty, theme, keys);
         }
 
-        int leave = Array.FindIndex(keys, key => key.Key == "Esc");
-        if (leave >= 0 && !shown.Contains(leave))
+        if (Misses(leave))
         {
-            List<int> others = [.. shown.Where(i => keys[i].What != "move")];
+            List<int> others = Fitting(arrows: false);
+            others.Remove(leave);
             while (others.Count > 2 && Used(others) + Columns(leave) > width) others.RemoveAt(others.Count - 1);
             if (others.Count > 0 && Used(others) + Columns(leave) <= width) shown = [.. others.Append(leave).Order()];
         }
 
         foreach (int i in shown) row.Put(row.Count > 0 ? Gap : string.Empty, default).Put(said[i].Key, theme.TextStyle).Put(" " + said[i].What, theme.MutedStyle);
         return row;
+
+        bool Misses(int key) => key >= 0 && !shown.Contains(key);
+
+        List<int> Fitting(bool arrows)
+        {
+            var some = new List<int>(said.Length);
+            for (int i = 0; i < said.Length; i++)
+            {
+                if ((arrows || keys[i].What != "move") && Used(some) + Columns(i) <= width) some.Add(i);
+            }
+
+            return some;
+        }
 
         // Every key has its gap here. Without a text in front of it the first one has none, so there is more room.
         int Columns(int i) => Gap.Length + CharacterWidth.Width(said[i].Key) + 1 + CharacterWidth.Width(said[i].What);

@@ -114,7 +114,7 @@ public sealed class PinBox() : CustomPrompt<string>("PIN")
 
 In a form it is one field more: `new Form("New card").Text("name", "Name").Question("pin", new PinBox())`.
 
-What you can add when you need it: `Start(value)` puts the question at its default, `Show(answer)` is the text of an answer, `Keys` are the names of the keys below the question, `Words` says how to answer in plain mode, and `AnswerNow()` answers without Enter.
+What you can add when you need it: `Start(value)` puts the question at its default, `Show(answer)` is the text of an answer, `Keys` are the names of the keys below the question (`protected override IReadOnlyList<(string Key, string What)> Keys => [("←→", "change")];`), `Words` says how to answer in plain mode, and `AnswerNow()` answers without Enter.
 
 ## A part that takes keys
 
@@ -155,7 +155,7 @@ That is the picture for a pipe. In a window a ▸ stands before the part with th
 
 ## Looks
 
-Every look is a record. Take a preset and change what you want with `with`, once for the whole program:
+Every look is a record. Take a preset, change what you want with `with`, and keep it in one place of your program:
 
 ```csharp
 PaneStyle stars = PaneStyle.From("*~*", "| |", "*~*") with { BorderTone = Tone.Warning };

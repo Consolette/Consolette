@@ -63,7 +63,7 @@ public sealed record TreeStyle
 public static class TreeStyles
 {
     /// <summary>Thin lines with round ends. The default.</summary>
-    public static TreeStyle Round { get; } = new();
+    public static TreeStyle Rounded { get; } = new();
 
     /// <summary>Every level has its own color.</summary>
     public static TreeStyle Rainbow { get; } = new() { Paint = TreePaint.Levels };
@@ -100,5 +100,5 @@ public static class TreeStyles
 
     /// <summary>Every preset.</summary>
     public static IReadOnlyList<TreeStyle> All { get; } =
-        [Round, Rainbow, Folders, Stations, Numbered, Heavy, Double, Dotted, Guides, Arrows, Flat, Ascii];
+        [Rounded, Rainbow, Folders, Stations, Numbered, Heavy, Double, Dotted, Guides, Arrows, Flat, Ascii];
 }

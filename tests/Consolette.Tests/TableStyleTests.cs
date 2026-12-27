@@ -146,7 +146,7 @@ public sealed class TableStyleTests
 
     private static string StyleName(TreeStyle style) => style switch
     {
-        _ when ReferenceEquals(style, TreeStyles.Round) => "Round",
+        _ when ReferenceEquals(style, TreeStyles.Rounded) => "Rounded",
         _ when ReferenceEquals(style, TreeStyles.Rainbow) => "Rainbow",
         _ when ReferenceEquals(style, TreeStyles.Folders) => "Folders",
         _ when ReferenceEquals(style, TreeStyles.Stations) => "Stations",

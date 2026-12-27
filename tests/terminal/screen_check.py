@@ -270,6 +270,10 @@ def check_page(job):
         try: p.wait(limit); return True
         except subprocess.TimeoutExpired: return False
 
+    def last_words():
+        pump(master, screen, quiet=0.2, limit=1)
+        return f"code {p.returncode}: " + " / ".join(r.strip() for r in text(screen) if r.strip())[-600:]
+
     def selected():
         # Only the list: beside it is a picture of the page, and some of them move or have arrows of their own.
         return next((menu for menu in (r.split("\u2502")[0] for r in text(screen)) if "\u25b6" in menu), None)
@@ -290,7 +294,7 @@ def check_page(job):
         if not on_entry(): problems.append(f"the entry {title!r} is not selected in the menu, but {menu!r}")
         press([b"\r"], until=on_page)
         if ended():
-            problems.append("the program ended after Enter")
+            problems.append(f"the program ended after Enter, {last_words()}")
             return name, problems
         page = text(screen)
         if in_menu(): problems.append("Enter did not open the page")
@@ -305,7 +309,7 @@ def check_page(job):
         for attempt in ("first", "second"):
             press([b"\x1b"], quiet=0.5, until=lambda: in_menu() and selected() == menu)
             if ended():
-                problems.append(f"the program ended after Esc ({attempt} time)")
+                problems.append(f"the program ended after Esc ({attempt} time), {last_words()}")
                 return name, problems
             if not in_menu():
                 problems.append(f"Esc did not go back to the menu ({attempt} time)")

@@ -18,15 +18,22 @@ public sealed class MarkupText(int literalLength, int formattedCount)
     /// <summary>Used by the compiler: the text between the values.</summary>
     public void AppendLiteral(string text) => _text.Append(RowKit.Clean(text));
 
-    /// <summary>Used by the compiler: a value in the text. Tags in it stay normal text, and a color or a tone is a tag.</summary>
+    /// <summary>
+    /// Used by the compiler: a value in the text. Tags in it stay normal text, and a color or a tone is a tag. As in every text of C#
+    /// null is nothing: <c>$"main{(isDefault ? " (default)" : null)}"</c>.
+    /// </summary>
     public void AppendFormatted<T>(T value)
     {
+        if (value is null) return;
         if (value is UiComponent { AsText: { } line }) Append(line, 0);
         else Append(RowKit.Text(value), LookOf(value));
     }
 
     /// <summary>Used by the compiler: a value with a format.</summary>
-    public void AppendFormatted<T>(T value, string? format) => Append(RowKit.Text(value, format), null);
+    public void AppendFormatted<T>(T value, string? format)
+    {
+        if (value is not null) Append(RowKit.Text(value, format), null);
+    }
 
     /// <summary>Used by the compiler: a value with a width and a format.</summary>
     public void AppendFormatted<T>(T value, int alignment, string? format = null)
@@ -37,7 +44,7 @@ public sealed class MarkupText(int literalLength, int formattedCount)
             return;
         }
 
-        string text = RowKit.Text(value, format);
+        string text = value is null ? string.Empty : RowKit.Text(value, format);
         string space = RowKit.Space(Math.Abs(alignment) - CharacterWidth.Width(text));
         Append(alignment < 0 ? text + space : space + text, null);
     }

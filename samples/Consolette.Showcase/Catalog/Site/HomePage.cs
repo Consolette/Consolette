@@ -240,14 +240,14 @@ internal sealed partial class SiteWriter
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         string html = SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]);
-        // A bar below every time: the longest one of a row is the whole cell.
+        // A bar below every time. Both columns have the same measure (site.css), whatever their width is, or one library looks faster than it is.
         html = BodyRow().Replace(html, row =>
         {
             List<double?> times = [.. BodyCell().Matches(row.Value).Select(c => Milliseconds(c.Groups[1].Value))];
             double longest = times.Max() ?? 0;
             int cell = 0;
             return longest <= 0 ? row.Value : BodyCell().Replace(row.Value, c =>
-                times[cell++] is { } time ? $"<td class=\"time\">{c.Groups[1].Value}<span class=\"bar\" style=\"width:{Math.Max(1, time / longest * 100).ToString("0.#", CultureInfo.InvariantCulture)}%\"></span></td>" : c.Value);
+                times[cell++] is { } time ? $"<td class=\"time\">{c.Groups[1].Value}<span class=\"bar\" style=\"--part:{Math.Max(0.01, time / longest).ToString("0.###", CultureInfo.InvariantCulture)}\"></span></td>" : c.Value);
         });
         return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}</section>";
     }

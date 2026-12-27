@@ -15,6 +15,12 @@ public sealed class Rule : UiBlock<Rule>
         return this;
     }
 
+    /// <summary>Sets where the title stands in the line.</summary>
+    public Rule TitleAt(TextAlignment alignment) => Style(_style with { Alignment = alignment });
+
+    /// <summary>The title stands in the middle. The line has the whole width in any case.</summary>
+    public new Rule Center() => TitleAt(TextAlignment.Center);
+
     private protected override bool DrawsTitle => true;
 
     private protected override bool IsAscii => _style.Ascii;

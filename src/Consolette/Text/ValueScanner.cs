@@ -255,9 +255,10 @@ internal static class ValueScanner
 
         // The unit stands directly behind the number or after one space.
         int from = end < text.Length && text[end] is ' ' or '\u00a0' or '\u202f' ? end + 1 : end, unit = 0;
+        char first = from < text.Length ? text[from] : '\0';
         foreach (string name in Units)
         {
-            if (name.Length > unit && text[from..].StartsWith(name) && (from == end || StandsAlone(name)) &&
+            if (name[0] == first && name.Length > unit && text[from..].StartsWith(name) && (from == end || StandsAlone(name)) &&
                 (!IsWord(name[^1]) || Ends(text, from + name.Length)) && !(from + name.Length < text.Length && text[from + name.Length] is '/' or '-' && from + name.Length + 1 < text.Length && IsWord(text[from + name.Length + 1]))) unit = name.Length;
         }
 
@@ -343,7 +344,7 @@ internal static class ValueScanner
     private static int Network(ReadOnlySpan<char> text, int at)
     {
         int end = at, parts = 0;
-        while (Digits(text, end) is >= 1 and <= 3 and var digits && int.Parse(text.Slice(end, digits)) <= 255)
+        while (Digits(text, end) is >= 1 and <= 3 and var digits && (digits < 3 || int.Parse(text.Slice(end, digits)) <= 255))
         {
             end += digits;
             if (++parts == 4 || end >= text.Length || text[end] != '.') break;

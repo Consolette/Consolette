@@ -93,7 +93,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Narrow windows | `Console.WriteLine(Table.From(servers).ToText(20))` | yes, long texts wrap, then every row becomes a small list |
 | Rows of a database | `Table.From(new System.Data.DataTable()).Print()` | yes, also from a reader: `Table.From(command.ExecuteReader())` |
 | CSV and JSON | `Table.FromCsv("name;cpu\napi-1;41.5").Print()` | yes, a file with `Table.FromCsv(File.ReadAllText("sales.csv"))`; `Table.FromJson` too |
-| Change it while it is shown | `UI.Live(new Table("Job", "State").Row("Build", "wait"), () => { })` | yes, with `Set`, `Row`, `Remove` and `Clear` |
+| Change it while it is shown | `UI.Live(new Table("Job", "State").Row("Build", "wait"), () => { })` | yes, with `Set`, `Row`, `Insert`, `Remove` and `Clear` |
 | Markdown | `Table.From(servers).Style(TableStyles.Markdown).Print()` | yes |
 
 ## Charts

@@ -10,13 +10,16 @@ public static partial class UI
 
     /// <summary>The keys of <see cref="Test"/> while a program runs in it.</summary>
     internal static UiKeys? TestKeys => Keys.Value;
+    /// <summary>What stands for the two streams of the program while it is recorded or tested.</summary>
+    private static readonly AsyncLocal<(UiOutput Out, UiOutput Error)?> Streams = new();
+
     private static readonly Lock WriterGate = new();
-    private static TextWriter? _consoleWriter;
+    private static TextWriter? _consoleWriter, _errorWriter;
     private static int _recordings;
 
     /// <summary>
-    /// Runs <paramref name="work"/> and returns a picture of everything it wrote, also with <c>Console.WriteLine</c>. Nothing is
-    /// shown. <c>UI.Record(() => Report()).Save("report.svg")</c>
+    /// Runs <paramref name="work"/> and returns a picture of everything it wrote, also with <c>Console.WriteLine</c> and on the error
+    /// stream. Nothing is shown. <c>UI.Record(() => Report()).Save("report.svg")</c>
     /// </summary>
     public static Recording Record(Action work, int width = 80)
     {
@@ -28,7 +31,8 @@ public static partial class UI
 
     /// <summary>
     /// Runs a program or a part of it in a terminal in memory, with the keys of <paramref name="keys"/>, and returns what it showed:
-    /// <c>UI.Test(() => Program.Run(), keys => keys.Type("Ann").Enter()).Contains("Hello Ann")</c>.
+    /// <c>UI.Test(() => Program.Run(), keys => keys.Type("Ann").Enter()).Contains("Hello Ann")</c>. As in every terminal the error
+    /// stream is a part of it.
     /// It works in every test framework, and several tests can run at the same time.
     /// </summary>
     public static Recording Test(Action program, Action<UiKeys>? keys = null, int width = 80, int height = 24)
@@ -51,7 +55,7 @@ public static partial class UI
     internal static void With(UiOutput? output, Action work)
     {
         UiOutput? before = Redirected.Value;
-        Redirected.Value = output;
+        Redirected.Value = Reached(output);
         try
         {
             work();
@@ -62,18 +66,26 @@ public static partial class UI
         }
     }
 
-    private static void RunIn(MemoryOutput output, UiKeys? keys, Action work)
+    /// <summary>The console and its error stream are somewhere else while a program is recorded. Every other place is itself.</summary>
+    private static UiOutput? Reached(UiOutput? output) => Streams.Value is not { } streams ? output
+        : ReferenceEquals(output, UiOutput.Error) ? streams.Error
+        : ReferenceEquals(output, UiOutput.Console) ? streams.Out : output;
+
+    private static void RunIn(MemoryOutput output, UiKeys? keys, Action work) => RunIn(output, output, keys, work);
+
+    /// <summary>Runs a program with other places for its two streams.</summary>
+    internal static void RunIn(UiOutput output, UiOutput errors, UiKeys? keys, Action work)
     {
-        (UiOutput? before, UiKeys? keysBefore) = (Redirected.Value, Keys.Value);
+        (UiOutput? before, UiKeys? keysBefore, var streamsBefore) = (Redirected.Value, Keys.Value, Streams.Value);
         CatchConsole();
-        (Redirected.Value, Keys.Value) = (output, keys ?? keysBefore);
+        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? keysBefore, (output, errors));
         try
         {
             work();
         }
         finally
         {
-            (Redirected.Value, Keys.Value) = (before, keysBefore);
+            (Redirected.Value, Keys.Value, Streams.Value) = (before, keysBefore, streamsBefore);
             LeaveConsole();
         }
     }
@@ -84,8 +96,9 @@ public static partial class UI
         lock (WriterGate)
         {
             if (_recordings++ > 0) return;
-            _consoleWriter = Console.Out;
-            ConsoleWriters.Put(error: false, new RecordedWriter(_consoleWriter));
+            (_consoleWriter, _errorWriter) = (Console.Out, Console.Error);
+            ConsoleWriters.Put(error: false, new RecordedWriter(_consoleWriter, error: false));
+            ConsoleWriters.Put(error: true, new RecordedWriter(_errorWriter, error: true));
         }
     }
 
@@ -93,7 +106,9 @@ public static partial class UI
     {
         lock (WriterGate)
         {
-            if (--_recordings == 0) Console.SetOut(_consoleWriter!);
+            if (--_recordings > 0) return;
+            Console.SetOut(_consoleWriter!);
+            Console.SetError(_errorWriter!);
         }
     }
 
@@ -101,7 +116,7 @@ public static partial class UI
     /// The writer of the console while something is recorded. Only the code that runs in the recording is recorded; other threads
     /// still write to the console.
     /// </summary>
-    private sealed class RecordedWriter(TextWriter console) : TextWriter
+    private sealed class RecordedWriter(TextWriter console, bool error) : TextWriter
     {
         public override Encoding Encoding => console.Encoding;
 
@@ -116,10 +131,11 @@ public static partial class UI
         }
 
         /// <summary>The place in memory that this code writes to. A guide draws its line only for this library, as on a real console.</summary>
-        private static UiOutput? Recorded(UiOutput? output) => output switch
+        private UiOutput? Recorded(UiOutput? output) => output switch
         {
             MemoryOutput or UiScreen.Output { Below: MemoryOutput } => output,
             GuideOutput guide => Recorded(guide.Below),
+            _ when Streams.Value is { } streams && (ReferenceEquals(output, streams.Out) || ReferenceEquals(output, streams.Error)) => error ? streams.Error : streams.Out,
             _ => null,
         };
 

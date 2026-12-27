@@ -112,7 +112,7 @@ public sealed class PlainTests : IDisposable
     public void Lists_that_do_more_are_lists_of_words()
     {
         Shown.Is("City\nEurope:\n  1. London\nAsia:\n  2. Tokyo\nType a name or a number. A new name is possible too.",
-            new Select<string>("City").Items("London", "Tokyo").Groups(c => c == "Tokyo" ? "Asia" : "Europe").Folded().OrNew(text => text));
+            new Select<string>("City").Items("London", "Tokyo").GroupBy(c => c == "Tokyo" ? "Asia" : "Europe").Folded().OrNew(text => text));
         Shown.Is("Folder\n1. src\n  2. src/a\nType a name or a number.", new Select<string>("Folder").Items("src").Children(f => f == "src" ? ["src/a"] : []).Folded());
         Shown.Is("First\n1. speed\n2. looks\nType names or numbers in the new order with commas between\nthem. The others follow.", new Arrange<string>("First").Items("speed", "looks"));
         Shown.Is("Server\nNo servers yet.\nType a name or a number.", new Select<string>("Server").Items().WhenEmpty("No servers yet."));

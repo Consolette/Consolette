@@ -148,7 +148,7 @@ public static class SelectExamples
         Asked.Of("Select", "Your own objects", "Groups, a text beside the item, and items that cannot be chosen now.", "Server server",
             () => new Select<Server>("Restart which server?")
                 .Items(servers, s => s.Name)
-                .Groups(s => s.Region)
+                .GroupBy(s => s.Region)
                 .Describe(s => $"{s.Cpu}% busy")
                 .Disable(s => s.Online ? null : "is offline"),
             x => x.Selected(2)),
@@ -184,7 +184,7 @@ public static class MultiSelectExamples
         Asked.Of("MultiSelect", "Choose whole groups", "Space on a group chooses all its items.", "IReadOnlyList<Server> chosen",
             () => new MultiSelect<Server>("Update which servers?")
                 .Items(servers, s => s.Name)
-                .Groups(s => s.Region)
+                .GroupBy(s => s.Region)
                 .Disable(s => s.Online ? null : "is offline")
                 .Preselect(s => s.Region == "London"),
             x => x.Selected(2)),

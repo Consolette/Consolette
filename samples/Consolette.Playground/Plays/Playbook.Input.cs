@@ -43,7 +43,7 @@ public static partial class Playbook
             .Choice("Style", Looks<SelectStyle>(typeof(SelectStyles)), (q, style) => q.Style(style))
             .Text("Question", "Which city?")
             .Toggle("Descriptions", q => q.Describe(x => x == "London" ? "the capital" : "by the sea or a river"))
-            .Toggle("Groups", q => q.Groups(x => x is "London" or "Bolton" ? "Inland" : "Coast"))
+            .Toggle("Groups", q => q.GroupBy(x => x is "London" or "Bolton" ? "Inland" : "Coast"))
             .Toggle("Letters as keys", q => q.Shortcuts())
             .Toggle("One is closed", q => q.Disable(x => x == "Durham" ? "full" : null))
             .Toggle("Preview", q => q.Preview(x => new Pane($"{x} has {x.Length} letters").Title(x)))
@@ -56,7 +56,7 @@ public static partial class Playbook
             .Toggle("Some are chosen", q => q.Preselect("Tests", "Docs"))
             .Number("At least", 0, 4, (q, items) => q.Min(items), 0)
             .Number("At most", 1, 4, (q, items) => q.Max(items))
-            .Toggle("Groups", q => q.Groups(x => x is "Docs" or "Samples" ? "To read" : "To run"))
+            .Toggle("Groups", q => q.GroupBy(x => x is "Docs" or "Samples" ? "To read" : "To run"))
             .Toggle("Keys", q => q.ShowKeys(false), on: true),
 
         Play.Ask("SearchBox", "string city", k => new SearchBox<string>(k.Text("Question")).Items(

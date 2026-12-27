@@ -287,6 +287,10 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
             Assert.Contains($"<td>{cells[0]}</td><td class=\"time\">{cells[1]}<span class=\"bar\"", speed);
         }
 
+        // The same time has the same length in both columns, also when one column is wider.
+        Assert.DoesNotContain("class=\"bar\" style=\"width", speed);
+        Assert.Contains(".bar { display: block; width: calc(9rem * var(--part));", File.ReadAllText(Path.Combine(site.Online, "site.css")));
+
         // The reader must know on what machine and when.
         Assert.Contains("Medians on one Mac on", speed);
     }

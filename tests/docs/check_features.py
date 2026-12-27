@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Compiles and runs every line in the column "How" of docs/FEATURES.md.
+"""Compiles and runs every line in the middle column of docs/FEATURES.md.
 
 usage: python3 tests/docs/check_features.py [--show]
 
-The first C# block of the page has the names that all lines use, a block with a class stands beside them. Every line
+The first C# block of a page has the names that all its lines use, a block with a class stands beside them. Every line
 runs alone, in a terminal in memory and without keys: a line that asks something or waits for a key passes when it
 gets that far. A line passes when it compiles, ends without another error and does not print a type name.
 Commands for a shell (they start with one of SHELL) are not run. Needs a finished Release build of the library.
@@ -11,26 +11,27 @@ Commands for a shell (they start with one of SHELL) are not run. Needs a finishe
 import os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-PAGE = os.path.join(ROOT, "docs", "FEATURES.md")
+PAGES = [os.path.join(ROOT, "docs", "FEATURES.md")]
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
 SHELL = ("shop ", "cui ", "echo ", "CI=", "NO_COLOR=", "dotnet ")
 STATES = re.compile(r"(yes|partly|no)\b|\.NET 10 only")
 
 
-def read_page():
+def read_page(path, has_state):
     """Returns (setup, classes, [(line number, what, code)], problems)."""
-    source = open(PAGE, encoding="utf-8").read()
+    source = open(path, encoding="utf-8").read()
     blocks = re.findall(r"```csharp\n(.*?)```", source, re.S)
     rows, problems, seen = [], [], {}
-    for number, line in enumerate(source.split("\n"), 1):
-        if not line.startswith("| ") or line.startswith("| What |"):
+    lines = source.split("\n")
+    for number, line in enumerate(lines, 1):
+        if not line.startswith("| ") or lines[number].startswith("|--"):  # the line below a head
             continue
         cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
         if len(cells) != 3:
             problems.append(f"line {number}: {len(cells)} cells and not 3")
             continue
         what, how, state = cells
-        if not STATES.match(state):
+        if has_state and not STATES.match(state):
             problems.append(f"line {number}: the state is not yes, partly or no: {state}")
         if state in ("no", "partly") and how != "–":
             problems.append(f"line {number}: no reason for '{state}'")
@@ -82,7 +83,19 @@ foreach (var (number, line) in Lines.All)
 def main():
     if not os.path.exists(LIBRARY):
         sys.exit("check_features: build the solution first (dotnet build Consolette.slnx -c Release)")
-    setup, classes, rows, problems = read_page()
+    problems = []
+    for page in PAGES:
+        rows, found = check(page, has_state=page == PAGES[0])
+        problems += found
+        for problem in found:
+            print(f"FAIL {os.path.basename(page)} {problem}")
+        print(f"check_features: {os.path.basename(page)}: {rows} lines of code, {len(found)} problems")
+    sys.exit(1 if problems else 0)
+
+
+def check(page, has_state):
+    """Runs the lines of one page. Returns (how many, problems)."""
+    setup, classes, rows, problems = read_page(page, has_state)
     work = os.path.realpath(tempfile.mkdtemp(prefix="consolette-features-"))
     try:
         with open(os.path.join(work, "features.csproj"), "w") as f:
@@ -108,7 +121,7 @@ def main():
         if built.returncode != 0:
             errors = dict.fromkeys(re.findall(r"FEATURES\.md\((\d+),\d+\): error (.*?)(?: \[|$)", built.stdout, re.M))
             for number, message in errors:
-                print(f"FAIL line {number}: {message}")
+                print(f"FAIL {os.path.basename(page)} line {number}: {message}")
             sys.exit("check_features: does not compile" if errors else built.stdout[-3000:])
         try:
             out = subprocess.run(["dotnet", os.path.join(work, "bin", "Release", "net10.0", "features.dll")], cwd=work,
@@ -127,10 +140,7 @@ def main():
                 problems.append(f"line {number}: {body.split('@@!')[1].strip()[:200]}")
             elif re.search(r"\b(Consolette|System)\.[A-Z]\w+", body):
                 problems.append(f"line {number}: prints a type name")
-        for problem in problems:
-            print("FAIL " + problem)
-        print(f"check_features: {len(rows)} lines of code, {len(problems)} problems")
-        sys.exit(1 if problems else 0)
+        return len(rows), problems
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

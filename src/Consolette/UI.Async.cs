@@ -40,12 +40,12 @@ public static partial class UI
         return With(output, work);
     }
 
-    private static Task With(UiOutput output, Func<Task> work) => Started(() => Redirected.Value = output, work, static () => { });
+    private static Task With(UiOutput output, Func<Task> work) => Started(() => Redirected.Value = Reached(output), work, static () => { });
 
     private static Task RunIn(MemoryOutput output, UiKeys? keys, Func<Task> work) => Started(() =>
     {
         CatchConsole();
-        (Redirected.Value, Keys.Value) = (output, keys ?? Keys.Value);
+        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? Keys.Value, (output, output));
     }, work, LeaveConsole);
 
     /// <summary>
@@ -54,7 +54,7 @@ public static partial class UI
     /// </summary>
     private static Task Started(Action begin, Func<Task> work, Action end)
     {
-        (UiOutput? output, UiKeys? keys) = (Redirected.Value, Keys.Value);
+        (UiOutput? output, UiKeys? keys, var streams) = (Redirected.Value, Keys.Value, Streams.Value);
         begin();
         Task task;
         try
@@ -68,7 +68,7 @@ public static partial class UI
         }
         finally
         {
-            (Redirected.Value, Keys.Value) = (output, keys);
+            (Redirected.Value, Keys.Value, Streams.Value) = (output, keys, streams);
         }
 
         return Ended(task, end);
