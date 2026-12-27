@@ -369,6 +369,8 @@ class View {
   }
 
   close() {
+    cancelAnimationFrame(this.#drawing); // a picture that is still to come would write the address again
+    this.#drawing = 0;
     this.#section.hidden = true;
     history.replaceState(null, '', location.pathname + location.search);
     this.#site.closed();

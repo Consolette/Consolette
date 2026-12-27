@@ -827,12 +827,16 @@ The same picture from both libraries, from building it to the finished text with
 
 | | Consolette | memory |
 |---|---|---|
-| Table, 1,000 rows and 6 columns | 1.1 ms | 3.9 MB |
-| Bar chart, 100 bars | 0.33 ms | 0.4 MB |
-| Tree, 930 branches | 0.35 ms | 3.1 MB |
-| Table in panes in columns | 16 µs | 74 KB |
+| Table, 1,000 rows and 6 columns | 0.9 ms | 4.2 MB |
+| Bar chart, 100 bars | 0.1 ms | 0.4 MB |
+| Tree, 930 branches | 0.3 ms | 2.2 MB |
+| Table in panes in columns | 9 µs | 52 KB |
+| The first message of a new program | 17 ms | |
+| The first small table of a new program | 25 ms | |
 
-Medians on one Mac on 28 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
+The last two are the time of .NET for code that runs for the first time. A program that is published with Native AOT does not have it: the whole command `cui` starts, draws a table and ends in 5 ms.
+
+Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
 
 While something moves, only the cells that changed are written.
 

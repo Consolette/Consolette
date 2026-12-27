@@ -68,6 +68,12 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("\\.(S\\w+)\\{")] private static partial Regex ClassRule();
     [GeneratedRegex("<b class=(S[0-9a-z]+)>")] private static partial Regex ClassUse();
     [GeneratedRegex("(--c\\w+):")] private static partial Regex VariableValue();
+    [GeneratedRegex("""\.(S[0-9a-z]+)\{[^}]*background:currentColor""")]
+    private static partial Regex FilledClass();
+
+    [GeneratedRegex("""<b class=(S[0-9a-z]+)>(.*?)</b>""", RegexOptions.Singleline)]
+    private static partial Regex ClassText();
+
     [GeneratedRegex("var\\((--c\\w+)\\)")] private static partial Regex VariableUse();
 
     [Fact]
@@ -128,6 +134,20 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         {
             var taken = HeadingText().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value).Intersect(wanted);
             Assert.True(!taken.Any(), $"{Path.GetFileName(file)}: {string.Join(", ", taken)}");
+        }
+    }
+
+    [Fact]
+    public void Only_the_blocks_of_a_bar_are_filled()
+    {
+        // Full blocks have the color of the text behind them. A space after them once got it too, and the last bar of a trend became as wide as its card.
+        string css = string.Concat(Directory.GetFiles(site.Online, "*.css", SearchOption.AllDirectories).Select(File.ReadAllText));
+        HashSet<string> filled = [.. FilledClass().Matches(css).Select(m => m.Groups[1].Value)];
+        Assert.NotEmpty(filled);
+        foreach (string file in Directory.GetFiles(site.Online, "*.html"))
+        {
+            foreach (Match m in ClassText().Matches(File.ReadAllText(file)))
+                if (filled.Contains(m.Groups[1].Value)) Assert.True(m.Groups[2].Value.Trim('█').Length == 0, $"{Path.GetFileName(file)}: \"{m.Value}\"");
         }
     }
 

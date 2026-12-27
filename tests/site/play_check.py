@@ -85,6 +85,12 @@ class Checks:
         page.click(".tools button:nth-child(1)")
         self.ok("Reset takes everything back", page.wait(f"!({CODE}).includes('.Totals()') && !document.getElementById('knob-totals').checked", 5), page.run(CODE))
         self.ok("the theme is in the address", page.run("location.hash") == "#try?in=Paper", page.run("location.hash"))
+        # A change that is not drawn yet must not write its address after the end.
+        left = page.run("(() => { const s = document.getElementById('knob-style'); s.value = 'Rounded'; s.dispatchEvent(new Event('change')); document.querySelector('.tools button:nth-child(3)').click();"
+                        " return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(location.hash)))); })()")
+        self.ok("nothing is written into the address after Close", left == "", left)
+        page.click("[data-start]")
+        self.ok("Try it opens it again", page.wait("!document.getElementById('try').hidden && location.hash.startsWith('#try')", 10), page.run("location.hash"))
         page.click(".tools button:nth-child(3)")
         self.ok("Close brings the button back", page.run("document.getElementById('try').hidden && document.activeElement.matches('[data-start]') && !location.hash"), page.run(FOCUSED))
         self.end(page, "table.html")

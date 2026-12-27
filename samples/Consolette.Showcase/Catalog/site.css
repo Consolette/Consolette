@@ -122,7 +122,8 @@ pre.term i.w { width: 2ch; }
 
 .example { margin: 2.2rem 0; }
 .example .head { display: flex; flex-wrap: wrap; align-items: end; gap: .3rem 1rem; margin-bottom: .7rem; }
-.example .head > .desc { flex: 1 1 100%; order: 3; }
+/* Always a line of its own, also when the text is short or as wide as a text may be. */
+.example .head > .desc { flex: 0 0 100%; order: 3; max-width: none; padding-right: max(0px, 100% - 44rem); }
 .playbar { display: flex; align-items: center; gap: .6rem; margin-left: auto; }
 .frameno { color: var(--soft); font-size: .82rem; font-variant-numeric: tabular-nums; }
 .playbtn, .copybtn, .use, .keys button { background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: .15rem .65rem; font-size: .85rem; }
@@ -222,7 +223,7 @@ th { font-weight: 600; color: var(--soft); font-size: .92rem; }
 .pads { grid-column: 1 / 3; }
 .pads legend { margin-bottom: .5rem; }
 .pads legend span { color: var(--ink); font-weight: 600; margin-left: .3rem; }
-.pads > div { display: flex; flex-wrap: wrap; gap: 6px 4.4px; }
+.pads > div { display: grid; grid-template-columns: repeat(auto-fill, 26px); gap: 8px; max-width: 570px; }
 .pads .pad { display: block; }
 .pads input:checked + .pad { outline: 2px solid var(--accent); outline-offset: 2px; }
 

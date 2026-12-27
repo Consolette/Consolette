@@ -91,7 +91,7 @@ public sealed class ToggleTests
           Updates           ─●─
             Every night     ━━●  at 3 o'clock
             Beta versions   ●──
-          2 of 4 on   Space switch   Enter done   ↑↓ move
+          2 of 4 on   Space switch   Enter done   Esc cancel
         """, Settings());
 
     [Fact]

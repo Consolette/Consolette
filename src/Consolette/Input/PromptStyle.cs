@@ -285,22 +285,38 @@ internal static class PromptLook
         return rows;
     }
 
-    /// <summary>The keys and what they do: "Enter choose   Esc cancel". What does not fit is left out.</summary>
+    /// <summary>
+    /// The keys and what they do: "↑↓ move   Enter choose   Esc cancel". What does not fit is left out. The way to leave is worth more
+    /// than the arrows, which everybody tries, and more than the third key.
+    /// </summary>
     public static Row Keys(int width, string before, UiTheme theme, params (string Key, string What)[] keys)
     {
         Row row = RowKit.Of(before, theme.AccentStyle.Bold(false));
         int used = row.Columns();
-        foreach (var (key, what) in SaidKeys(keys))
+        (string Key, string What)[] said = [.. SaidKeys(keys)];
+        var shown = new List<int>(said.Length);
+        for (int i = 0; i < said.Length; i++)
         {
-            string gap = used > 0 ? "   " : string.Empty;
-            int columns = gap.Length + CharacterWidth.Width(key) + 1 + CharacterWidth.Width(what);
-            if (used + columns > width) continue;
-            row.Put(gap, default).Put(key, theme.TextStyle).Put(" " + what, theme.MutedStyle);
-            used += columns;
+            if (Used(shown) + Columns(i) <= width) shown.Add(i);
         }
 
+        int leave = Array.FindIndex(keys, key => key.Key == "Esc");
+        if (leave >= 0 && !shown.Contains(leave))
+        {
+            List<int> others = [.. shown.Where(i => keys[i].What != "move")];
+            while (others.Count > 2 && Used(others) + Columns(leave) > width) others.RemoveAt(others.Count - 1);
+            if (others.Count > 0 && Used(others) + Columns(leave) <= width) shown = [.. others.Append(leave).Order()];
+        }
+
+        foreach (int i in shown) row.Put(row.Count > 0 ? Gap : string.Empty, default).Put(said[i].Key, theme.TextStyle).Put(" " + said[i].What, theme.MutedStyle);
         return row;
+
+        // Every key has its gap here. Without a text in front of it the first one has none, so there is more room.
+        int Columns(int i) => Gap.Length + CharacterWidth.Width(said[i].Key) + 1 + CharacterWidth.Width(said[i].What);
+        int Used(List<int> some) => used + some.Sum(Columns) - (used == 0 ? Gap.Length : 0);
     }
+
+    private const string Gap = "   ";
 
     /// <summary>A button. The chosen one is filled and has solid ends, so that it is a button without colors too.</summary>
     public static Row Button(string text, bool chosen, UiTheme theme, Tone tone = Tone.Accent)

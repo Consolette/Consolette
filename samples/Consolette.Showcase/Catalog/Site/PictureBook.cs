@@ -140,7 +140,7 @@ internal sealed class PictureBook
                 if (link.Length > 0) html.Append($"<a href=\"{link}\">");
                 if (name.Length > 0) html.Append($"<b class={name}>"); // short, because half of the site is these tags
                 open = key;
-                openIsFlat = flat;
+                openIsFlat = flat && !IsBar(part); // a bar has a background here, and a space behind it must not get it
             }
 
             HtmlCells.Append(html, part[0].Text);
@@ -182,6 +182,8 @@ internal sealed class PictureBook
 
     // ------------------------------------------------------------------ colors
 
+    private static bool IsBar(Run[] part) => part[0].Text.AsSpan().Trim('█').IsEmpty;
+
     private string ClassOf(List<Drawing> drawings, Run[] part)
     {
         var css = new StringBuilder();
@@ -195,7 +197,7 @@ internal sealed class PictureBook
         if (!textColor) css.Append($"color:{Value(drawings, i => part[i].Front.Length == 0 ? drawings[i].Front : part[i].Front)};");
         if (!noBack) css.Append($"background:{Value(drawings, i => part[i].Back.Length == 0 ? "transparent" : part[i].Back)};");
         // Full blocks in a row must look like one bar, without fine lines between the characters.
-        if (noBack && part[0].Text.AsSpan().Trim('█').IsEmpty) css.Append("background:currentColor;");
+        if (noBack && IsBar(part)) css.Append("background:currentColor;");
         css.Append(part[0].Effects);
         if (css.Length == 0) return "";
         string rule = css.ToString();
