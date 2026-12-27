@@ -104,7 +104,8 @@ public sealed partial class Table
             BuildLines();
             foreach (StyledLine note in notes) _caption.AddRange(note.Layout(Math.Max(1, available - 1), _theme.MutedStyle));
             if (_caption.Count > 0 && _style.Markdown) _lines.Add(new Line { Part = Part.Gap, Height = 1, First = true }); // else it would be a row
-            Height = _lines.Sum(line => line.Height) + _caption.Count;
+            Height = _caption.Count;
+            foreach (Line one in _lines) Height += one.Height;
             if (_caption.Count > 0) Width = Math.Max(Width, Math.Min(available, 1 + RowKit.Widest(_caption)));
         }
 
@@ -124,7 +125,7 @@ public sealed partial class Table
                 if (_style.Markdown) _widths[i] = Math.Max(3, _widths[i]);
             }
 
-            int free = budget - _widths.Sum();
+            int free = budget - Total(_widths);
             if (free < 0 && _document) return true;
             if (free < 0)
             {
@@ -136,9 +137,18 @@ public sealed partial class Table
             }
 
             if (_framed) free = MakeRoomForHeadings(free);
-            free = Give(free, [.. _columns.Select(c => c.Share)]);
+            var shares = new double[_columns.Count];
+            for (int i = 0; i < shares.Length; i++) shares[i] = _columns[i].Share;
+            free = Give(free, shares);
             if (_table._expand) Give(free, [.. _columns.Select((c, i) => c.Width > 0 ? 0.0 : _widths[i])]);
             return true;
+        }
+
+        private static int Total(int[] widths)
+        {
+            int sum = 0;
+            foreach (int width in widths) sum += width;
+            return sum;
         }
 
         /// <summary>
@@ -232,7 +242,7 @@ public sealed partial class Table
             int widest = 0;
             foreach (Entry row in _rows)
                 if (row.Kind == RowKind.Section) widest = Math.Max(widest, row.Cells[0].Natural(_widest));
-            int missing = Math.Min(free, widest - _widths.Sum() - (_widths.Length - 1) * (2 * _pad + _sep));
+            int missing = Math.Min(free, widest - Total(_widths) - (_widths.Length - 1) * (2 * _pad + _sep));
             for (int i = _widths.Length - 1; i >= 0 && missing > 0; i--)
             {
                 int more = _columns[i].Width > 0 ? 0 : Math.Min(missing, _columns[i].Most - _widths[i]);
@@ -284,7 +294,7 @@ public sealed partial class Table
         /// </summary>
         private static void Shrink(int[] widths, int[] words, int[] narrow, int budget)
         {
-            int missing = widths.Sum() - budget;
+            int missing = Total(widths) - budget;
             for (int round = 0; round < 3 && missing > 0; round++)
             {
                 while (missing > 0)

@@ -15,7 +15,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private readonly List<TableColumn<T>> _columns = [];
     private readonly List<(Func<T, bool> When, Tone Tone)> _rowTones = [];
     private readonly LineEditor _editor = new();
-    private TableStyle _style = TableStyles.Airy;
+    private TableStyle _style = TableStyle.Standard;
     private SelectStyle? _look;
     private Func<T, UiComponent?>? _details;
     private (string Header, bool Descending)? _firstSort;

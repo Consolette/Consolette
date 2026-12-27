@@ -4,7 +4,7 @@ namespace Consolette;
 public static class TableStyles
 {
     /// <summary>The default: an accent header over a thin line, no frame.</summary>
-    public static TableStyle Airy { get; } = new();
+    public static TableStyle Airy { get; } = TableStyle.Standard;
 
     /// <summary>Thin lines, round corners.</summary>
     public static TableStyle Rounded { get; } = new() { Outer = LineKind.Light, Round = true, ColumnLines = true };

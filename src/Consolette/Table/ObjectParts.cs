@@ -72,9 +72,13 @@ internal static class ObjectParts
         type = Nullable.GetUnderlyingType(type) ?? type;
         return type == typeof(string) || type == typeof(byte[]) || type.IsPrimitive || type.IsEnum || type == typeof(Uri) || type == typeof(Version)
             || (type.Namespace is "System" or "System.Numerics" && typeof(IFormattable).IsAssignableFrom(type))
-            || typeof(UiComponent).IsAssignableFrom(type) || type == typeof(TableCell) || typeof(JsonValue).IsAssignableFrom(type)
+            || typeof(UiComponent).IsAssignableFrom(type) || type == typeof(TableCell) || (type.Namespace is "System.Text.Json.Nodes" && IsJson(type))
             || (type.IsValueType && UI.Values.Find(type) is not null);
     }
+
+    /// <summary>A method of its own: only a program with JSON has to load the part of .NET for it.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsJson(Type type) => typeof(JsonValue).IsAssignableFrom(type);
 
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = Trimmed)]
     private static bool IsDictionary(Type type) =>

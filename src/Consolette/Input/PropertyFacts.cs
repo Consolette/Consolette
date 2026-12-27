@@ -29,8 +29,29 @@ internal sealed class PropertyFacts
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Without the constructor, for example after trimming, only the attributes of the property count.")]
     public static string LabelOf(PropertyInfo property)
     {
-        ParameterInfo? parameter = property.DeclaringType?.GetConstructors().SelectMany(one => one.GetParameters()).FirstOrDefault(one => one.Name == property.Name);
-        return new PropertyFacts(property, parameter, null).Label;
+        ParameterInfo? parameter = null;
+        foreach (ConstructorInfo maker in property.DeclaringType?.GetConstructors() ?? [])
+        {
+            parameter ??= Array.Find(maker.GetParameters(), one => one.Name == property.Name);
+        }
+
+        return SaysSomething(property.GetCustomAttributes(inherit: true)) || (parameter is not null && SaysSomething(parameter.GetCustomAttributes(inherit: true)))
+            ? new PropertyFacts(property, parameter, null).Label
+            : EnumNames.Words(property.Name);
+    }
+
+    /// <summary>Most properties have no words of their own. Then the part of .NET with <c>[Display]</c> is not loaded at all.</summary>
+    private static bool SaysSomething(object[] attributes)
+    {
+        foreach (object attribute in attributes)
+        {
+            for (Type? type = attribute.GetType(); type is not null && type != typeof(Attribute); type = type.BaseType)
+            {
+                if (type.Namespace?.StartsWith("System.ComponentModel", StringComparison.Ordinal) == true) return true;
+            }
+        }
+
+        return false;
     }
 
     public PropertyInfo Property { get; }

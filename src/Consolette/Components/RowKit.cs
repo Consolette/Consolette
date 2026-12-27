@@ -25,7 +25,12 @@ internal static class RowKit
 
     public static int Columns(this Row row) => TextLayout.WidthOf(row);
 
-    public static int Widest(IEnumerable<Row> rows) => rows.Select(Columns).DefaultIfEmpty(0).Max();
+    public static int Widest(IEnumerable<Row> rows)
+    {
+        int widest = 0;
+        foreach (Row row in rows) widest = Math.Max(widest, row.Columns());
+        return widest;
+    }
 
     /// <summary>Fills the row with spaces to the right.</summary>
     public static Row Pad(this Row row, int width, UiStyle style = default) => row.Put(Space(width - row.Columns()), style);

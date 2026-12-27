@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Consolette;
 
@@ -229,7 +230,11 @@ internal static class ValueFormat
         value is double or float or decimal or int or long or short or byte or uint or ulong or ushort or sbyte or nint or nuint || IsLarge(value) || value is Half;
 
     /// <summary>True for a whole number that can be too large for a decimal.</summary>
-    public static bool IsLarge(object? value) => value is BigInteger or Int128 or UInt128;
+    public static bool IsLarge(object? value) => value is Int128 or UInt128 || (value is IFormattable && value.GetType().Name == nameof(BigInteger) && IsBig(value));
+
+    /// <summary>A method of its own: only a program with such numbers has to load the part of .NET for them.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsBig(object value) => value is BigInteger;
 
     /// <summary>One of the numbers of <see cref="IsNumber"/> as a double.</summary>
     public static double ToDouble(object value) => value switch

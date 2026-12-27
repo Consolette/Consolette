@@ -295,6 +295,14 @@ public static class UiThemes
             return color;
         }
 
+        // Every program makes its theme at the start, so nothing here needs the compiler for long: loops, no Select.
+        UiColor[] All(UiColor[] colors)
+        {
+            var clear = new UiColor[colors.Length];
+            for (int i = 0; i < colors.Length; i++) clear[i] = Readable(colors[i], 3);
+            return clear;
+        }
+
         return new UiTheme
         {
             Name = name,
@@ -311,8 +319,8 @@ public static class UiThemes
             Warning = Readable(warning),
             Error = Readable(error),
             Info = Readable(info),
-            Series = [.. series.Select(color => Readable(color, 3))],
-            Gradient = new Gradient([.. gradient.Select(color => Readable(color, 3))]),
+            Series = All(series),
+            Gradient = new Gradient(All(gradient)),
         };
     }
 }

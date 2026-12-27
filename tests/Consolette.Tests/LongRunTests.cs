@@ -60,7 +60,7 @@ public class LongRunTests
     [Fact]
     public void Links_that_nobody_uses_any_more_need_no_memory()
     {
-        Many(0, 20_000);
+        FillTables();
         long before = Used();
         Many(20_000, 220_000);
         long more = Used() - before;
@@ -78,12 +78,24 @@ public class LongRunTests
     {
         var buffer = ScreenBuffer.Create(20, 2);
         buffer.WriteText(0, 1, "first", UiStyle.Plain.Link("https://shop.example/first"));
+        FillTables();
         long before = Used();
         for (int i = 0; i < 200_000; i++) buffer.WriteText(0, 0, "order", UiStyle.Plain.Link($"https://shop.example/a/quite/long/address/over/{i}"));
         long more = Used() - before;
         Assert.True(more < 8_000_000, $"{more:N0} bytes more after 200,000 links");
         Assert.Equal("https://shop.example/first", buffer.ReadCell(4, 1).Style.LinkAddress);
         Assert.Equal("https://shop.example/a/quite/long/address/over/199999", buffer.ReadCell(4, 0).Style.LinkAddress);
+    }
+
+    /// <summary>
+    /// 200,000 links live at the same time, so the tables have their full size before something is measured. Without it they grow while
+    /// a busy computer is late with the garbage, and that looks like lost memory. Links that are really lost need 50 MB.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void FillTables()
+    {
+        UiStyle[] all = [.. Enumerable.Range(0, 200_000).Select(i => UiStyle.Plain.Link($"https://shop.example/all/at/once/{i}"))];
+        GC.KeepAlive(all);
     }
 
     private static long Used()

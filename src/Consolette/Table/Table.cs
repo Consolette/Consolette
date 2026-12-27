@@ -35,7 +35,7 @@ public sealed partial class Table : UiComponent
     private TableCell[]? _footer;
     private StyledLine? _title, _caption;
     private TextAlignment _titleAlignment = TextAlignment.Left;
-    private TableStyle _style = TableStyles.Airy;
+    private TableStyle _style = TableStyle.Standard;
     private int _maxWidth = int.MaxValue, _maxRows = int.MaxValue;
     private bool _expand, _header = true, _numbered, _keepColumns;
     private int _hidden; // rows that a list has, but not this table

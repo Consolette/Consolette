@@ -102,6 +102,13 @@ switch (args[0])
     case "flow": UI.Markdown("```mermaid\nflowchart LR\nBuild --> Test\nTest -->|ok| Deploy\nTest -->|failed| Fix\n```"); break;
     case "hex": UI.Hex("Hello, London!!!"u8.ToArray()); break;
     case "skeleton": UI.Live(live => { live.Show(new Skeleton(2)); Thread.Sleep(700); WaitForTheCheck(); live.Show("12 orders"); }); break;
+    // A program that shows a message and a table must not load the parts of .NET for JSON, the web and forms: that is time at every start.
+    case "loads":
+        UI.Say($"<b>Ready</> in <success>23 ms</>");
+        UI.Table(new[] { new Item("api", 41.5) });
+        Console.WriteLine("too much: " + string.Join(" ", AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).Where(name =>
+            name!.StartsWith("System.Text.Json") || name.StartsWith("System.Net") || name.StartsWith("System.Component") || name.StartsWith("System.Data") || name.StartsWith("System.Xml") || name.Contains("Regular"))));
+        break;
     case "growwide": var wide = ScreenBuffer.Create(); wide.WriteText(0, 0, "日本語", UiStyle.Plain); Console.WriteLine(wide.Width); break;
 }
 Console.WriteLine("B");
@@ -140,6 +147,7 @@ CASES = [
     ("UI.Write stays in the line", "write", (24, 80), lambda l: l == ["Copying ... 3 files of 1.5 kB done"], "two UI.Write and one UI.Say are one line"),
     ("UI.Write through a pipe", "write", None, lambda l: l == ["Copying ... 3 files of 1.5 kB done"], "the same line, without codes"),
     ("UI.Write while something moves", "writelive", (24, 80), lambda l: l.count("written") == 1 and not any("wri" in x and x != "written" for x in l), "the line waits above the moving one until it is whole"),
+    ("A message and a table load nothing else", "loads", None, lambda l: l[-1] == "too much:", "parts of .NET are loaded that a message and a table do not need"),
     ("UI.Line through a pipe", "line", None, lambda l: l == [SENTENCE], "plain text in one line, no escape codes"),
     ("UI.Print(chart) has no empty lines", "chart", (40, 100), lambda l: len(l) == 20 and all("bar" in x for x in l), "20 bars must be 20 lines"),
     ("UI.Print(chart) through a pipe", "chart", None, lambda l: len(l) == 20 and "\x1b" not in "".join(l), "20 plain lines, no escape codes"),

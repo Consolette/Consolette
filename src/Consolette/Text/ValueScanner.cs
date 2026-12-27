@@ -25,15 +25,20 @@ internal static class ValueScanner
         "°C", "°F", "K", "k", "M", "x", "×", "€", "$", "£", "EUR", "USD", "CHF", "%", "‰",
     ];
 
+    /// <summary>The signs that close a quote.</summary>
+    private const string Closing = "\"`”»'";
+
     // One letter behind a space is more often a word or a name than a unit: "2 m high", but also "2 A" and "3 x".
     private static bool StandsAlone(ReadOnlySpan<char> unit) => unit.Length > 1 || unit[0] is 's' or 'h' or 'd' or 'B' or 'm' or 'W' or 'V' or '€' or '$' or '£' or '%' or '‰';
 
     /// <summary>Adds everything that is found, in the order of the text.</summary>
     public static void Scan(ReadOnlySpan<char> text, List<FoundValue> found)
     {
+        Span<int> looked = stackalloc int[Closing.Length];
+        looked.Clear();
         for (int i = 0; i < text.Length;)
         {
-            int length = At(text, i, found);
+            int length = At(text, i, found, looked);
             if (length > 0)
             {
                 i += length;
@@ -72,7 +77,11 @@ internal static class ValueScanner
     private static bool Ends(ReadOnlySpan<char> text, int at) => at >= text.Length || !IsWord(text[at]);
 
     /// <summary>What begins at this place. Returns its length, or 0.</summary>
-    private static int At(ReadOnlySpan<char> text, int at, List<FoundValue> found)
+    /// <param name="text">The whole text.</param>
+    /// <param name="at">The place.</param>
+    /// <param name="found">Gets what is found.</param>
+    /// <param name="looked">For every sign in <see cref="Closing"/>: up to where there is none.</param>
+    private static int At(ReadOnlySpan<char> text, int at, List<FoundValue> found, Span<int> looked)
     {
         char c = text[at];
         int Add(int length, FoundKind kind)
@@ -86,9 +95,9 @@ internal static class ValueScanner
             case ' ':
                 return 0;
             case '"' or '`' or '“' or '„' or '«':
-                return Add(Quote(text, at, c switch { '“' or '„' => '”', '«' => '»', _ => c }), FoundKind.Quote);
+                return Add(Quote(text, at, c switch { '“' or '„' => '”', '«' => '»', _ => c }, looked), FoundKind.Quote);
             case '\'' when at == 0 || !IsWord(text[at - 1]):
-                return Add(Quote(text, at, '\''), FoundKind.Quote);
+                return Add(Quote(text, at, '\'', looked), FoundKind.Quote);
             case '/' or '~' or '\\' or '.' when Path(text, at) is > 0 and var path:
                 return Add(path, FoundKind.Path);
             case ':' when Network(text, at) is > 0 and var local:
@@ -158,15 +167,18 @@ internal static class ValueScanner
     }
 
     /// <summary>A text in quotes, on one line. An apostrophe as in "don't" is not the end.</summary>
-    private static int Quote(ReadOnlySpan<char> text, int at, char close)
+    private static int Quote(ReadOnlySpan<char> text, int at, char close, Span<int> looked)
     {
         const int Most = 1000; // a longer one is a sign that stands alone
-        for (int i = at + 1; i < Math.Min(text.Length, at + Most) && text[i] != '\n'; i++)
+        ref int from = ref looked[Closing.IndexOf(close)];
+        int i = Math.Max(at + 1, from); // many signs that open and none that closes: every place is looked at once
+        for (; i < Math.Min(text.Length, at + Most) && text[i] != '\n'; i++)
         {
             if (text[i] == '\\') i++;
             else if (text[i] == close && (close != '\'' || Ends(text, i + 1))) return i > at + 1 ? i + 1 - at : 0;
         }
 
+        from = i;
         return 0;
     }
 

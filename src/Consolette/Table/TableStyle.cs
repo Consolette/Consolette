@@ -8,6 +8,9 @@ namespace Consolette;
 /// </summary>
 public sealed record TableStyle
 {
+    /// <summary>The style that a table has at the start. It is not in <see cref="TableStyles"/>, so a program that shows one table does not make all of them.</summary>
+    internal static readonly TableStyle Standard = new();
+
     /// <summary>The frame around the table.</summary>
     public LineKind Outer { get; init; }
 

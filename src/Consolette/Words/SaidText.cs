@@ -42,11 +42,21 @@ internal ref struct SaidText
         else Keep(new SaidValue(text ?? string.Empty, null));
     }
 
-    public void AppendFormatted<T>(T value, string? format = null)
+    /// <summary>A method of its own, so that English calls exactly what the compiler calls for a normal text.</summary>
+    public void AppendFormatted<T>(T value)
+    {
+        if (_key is null) _text.AppendFormatted(value);
+        else Keep(value, null);
+    }
+
+    public void AppendFormatted<T>(T value, string? format)
     {
         if (_key is null) _text.AppendFormatted(value, format);
-        else Keep(new SaidValue(value is IFormattable number ? number.ToString(format, UI.Culture) : value?.ToString() ?? string.Empty, value switch { int whole => whole, long whole => whole, _ => null }));
+        else Keep(value, format);
     }
+
+    private void Keep<T>(T value, string? format) =>
+        Keep(new SaidValue(value is IFormattable number ? number.ToString(format, UI.Culture) : value?.ToString() ?? string.Empty, value switch { int whole => whole, long whole => whole, _ => null }));
 
     private void Keep(SaidValue value)
     {

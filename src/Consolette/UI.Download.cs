@@ -6,7 +6,11 @@ namespace Consolette;
 // Files from the web.
 public static partial class UI
 {
-    private static readonly Lazy<HttpClient> Web = new(() => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
+    /// <summary>A class of its own: only a program that downloads has to load the part of .NET for the web.</summary>
+    private static class Web
+    {
+        public static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
+    }
 
     /// <summary>
     /// Downloads a file and shows a bar: <c>await UI.Download("https://example.com/tool.zip", "tool.zip");</c>. While it runs the file is
@@ -33,7 +37,7 @@ public static partial class UI
         try
         {
             task = Alone(name, null, ByteColumns);
-            using HttpResponseMessage answer = await (client ?? Web.Value).GetAsync(from, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using HttpResponseMessage answer = await (client ?? Web.Client).GetAsync(from, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             answer.EnsureSuccessStatusCode();
             if (answer.Content.Headers.ContentLength is { } size) task.Max(size);
             using (Stream source = await answer.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
