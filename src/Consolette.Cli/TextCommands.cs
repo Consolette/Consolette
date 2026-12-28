@@ -18,7 +18,8 @@ internal static class TextCommands
             .Arguments<string>("text", "The text")
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Do((words, file) => Program.Print(UI.Markup(Source.TextOf(words, file))))
-            .Example("cui say \"Deploy <bold success>finished</> in <accent>12 s</>\"", "Colors by meaning or by name"));
+            .Example("cui say \"Deploy <bold success>finished</> in <accent>12 s</>\"", "Colors by meaning or by name")
+            .About("Only this command and \"cui guide say\" read tags. For a real \"<\" write \"\\<\": cui say 'List\\<b>'"));
 
         Line("ok", "Says that something worked", text => Program.Print(() => UI.Ok(text)), "cui ok \"12 files copied\"");
         Line("warn", "Says that something needs attention", text => Program.Print(() => UI.Warn(text)), "cui warn \"The disk is almost full\"");
@@ -104,7 +105,7 @@ internal static class TextCommands
             .Option<QuoteStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<QuoteStyle>(typeof(QuoteStyles))).Called("name")
             .Do((words, by, style) =>
             {
-                var quote = new Quote(Colored(Source.TextOf(words, null), tags: words.Length > 0));
+                var quote = new Quote(UI.Ansi(Source.TextOf(words, null)));
                 if (by is not null) quote.Author(UI.Line(by));
                 Program.Print(quote.Style(style ?? QuoteStyles.Bar));
             })
@@ -129,9 +130,6 @@ internal static class TextCommands
             .Example(example, "In a script"));
     }
 
-    // Text with the colors of another program keeps them, other text can have tags.
-    public static UiComponent Colored(string text, bool tags) => text.Contains('\x1b') || !tags ? UI.Ansi(text) : UI.Markup(text);
-
     private static void Note(string[] words, string? file, string? title, NoteKind kind, CalloutStyle? style)
     {
         Callout note = kind switch
@@ -142,8 +140,8 @@ internal static class TextCommands
             NoteKind.Error => Callout.Error(),
             _ => Callout.Info(),
         };
-        note.Add(Colored(Source.TextOf(words, file), tags: words.Length > 0));
-        if (title is not null) note.Title(UI.Markup(title));
+        note.Add(UI.Ansi(Source.TextOf(words, file)));
+        if (title is not null) note.Title(title);
         if (style is not null) note.Style(style);
         Program.Print(note);
     }
@@ -203,7 +201,7 @@ internal static class TextCommands
             else timeline.Add(UI.Line(line.Trim()));
         }
 
-        if (title is not null) timeline.Title(UI.Markup(title));
+        if (title is not null) timeline.Title(title);
         if (style is not null) timeline.Style(style);
         Program.Print(timeline);
     }
@@ -245,9 +243,9 @@ internal static class TextCommands
 
     private static void Frame(string[] words, string? file, string? title, string? footer, Tone? tone, bool expand, PaneStyle? style)
     {
-        Pane pane = new Pane(Colored(Source.TextOf(words, file), tags: words.Length > 0)).Expand(expand);
-        if (title is not null) pane.Title(UI.Markup(title));
-        if (footer is not null) pane.Footer(UI.Markup(footer));
+        Pane pane = new Pane(UI.Ansi(Source.TextOf(words, file))).Expand(expand);
+        if (title is not null) pane.Title(title);
+        if (footer is not null) pane.Footer(footer);
         if (style is not null) pane.Style(style);
         if (tone is not null) pane.Border(tone.Value);
         Program.Print(pane);

@@ -25,6 +25,10 @@ public class FormTests
     public void Esc_prints_nothing_so_that_a_script_can_end() => Assert.Equal((130, ""), Cui.Ask(k => k.Type("Ann").Escape(), "form", "New", "name"));
 
     [Fact]
+    public void A_field_can_have_a_pattern() => Assert.Equal((0, "version=1.2"),
+        Cui.Ask(k => k.Type("abc").Enter().Enter().See("Write it like 1.2").Backspace(3).Type("1.2").Enter().Enter(), "form", "Release", "version", "--match", "version=^[0-9.]+$", "--hint", "version=Write it like 1.2"));
+
+    [Fact]
     public void Mistakes_in_the_fields_are_explained()
     {
         Assert.Contains("Did you mean number?", Cui.Wrong("form", "New", "port:numbr"));
@@ -34,6 +38,8 @@ public class FormTests
         Assert.Contains("cannot be the name of a variable", Cui.Wrong("form", "New", "first-name"));
         Assert.Contains("cannot be the name of a variable", Cui.Wrong("form", "New", "x;rm"));
         Assert.Contains("There are two fields", Cui.Wrong("form", "New", "a", "a"));
+        Assert.Equal("✗ The fields \"path\" and \"PATH\" are the same for a form: capital letters make no\n  difference in a name.", Cui.Wrong("form", "New", "path=/x", "PATH=1"));
+        Assert.Contains("--match is for a text, and \"port\" is a number.", Cui.Wrong("form", "New", "port:number", "--match", "port=^8"));
         Assert.Contains("Did you mean name?", Cui.Wrong("form", "New", "name", "--required", "nme"));
     }
 }

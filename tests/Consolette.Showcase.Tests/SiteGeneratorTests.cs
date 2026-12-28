@@ -296,6 +296,20 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     }
 
     [Fact]
+    public void A_page_with_a_long_title_stands_in_the_text_of_the_start_page_and_not_in_its_menu()
+    {
+        string folder = Path.Combine(site.Online, "..", "long");
+        SiteGenerator.Generate(folder, texts: [("SHELLS.md", "# In your shell\n\nShort."), ("LONG.md", "# Coming from another library\n\nBoth names beside each other.\n")]);
+        string html = File.ReadAllText(Path.Combine(folder, "index.html"));
+        const string Link = "<a href=\"long.html\"", Short = "<a href=\"shells.html\"";
+        int end = html.IndexOf("</nav>", StringComparison.Ordinal);
+        Assert.Contains(Short, html[..end]);
+        Assert.DoesNotContain(Link, html[..end]);
+        Assert.Contains("<p>" + Link + ">Coming from another library</a>: Both names beside each other.</p>", html[end..]);
+        Assert.Contains(Link, File.ReadAllText(Path.Combine(folder, "gallery.html"))); // the menu at the side has room for it
+    }
+
+    [Fact]
     public void Incomplete_and_strange_entries_break_nothing()
     {
         string folder = Path.Combine(site.Plain, "strange");

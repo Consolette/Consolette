@@ -72,6 +72,12 @@ internal static class ChartCommands
     private static void Line(string[] words, Source source, string? title, string? unit, int? height, LineChartStyle? style)
     {
         Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })), rows => rows.WithFirstLine());
+        if (data.IsEmpty)
+        {
+            DataCommands.SayNoData();
+            return;
+        }
+
         // One line of numbers in the pipe: "3 7 4 9".
         if (data.Headers.Count == 1 && data.Rows.Count == 1) data = Data.Of(["Value"], DataCommands.Numbers(data.Rows[0][0] ?? "").Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) }));
         var numeric = Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric).ToList();
@@ -88,7 +94,7 @@ internal static class ChartCommands
         var chart = new LineChart();
         foreach (int c in numeric) chart.Add(numeric.Count > 1 ? data.Headers[c] : "", data.Rows.Select(row => Data.TryNumber(row[c] ?? "", out double n) ? n : (double?)null));
         if (names >= 0) chart.Labels(data.Rows.Select(row => row[names] ?? ""));
-        if (title is not null) chart.Title(UI.Markup(title));
+        if (title is not null) chart.Title(title);
         if (unit is not null) chart.Unit(unit);
         if (height is not null) chart.Height(height.Value);
         if (style is not null) chart.Style(style);
@@ -105,7 +111,7 @@ internal static class ChartCommands
             gauge.Add(at < 0 ? "" : word[..at], DataCommands.Need(word[(at + 1)..]));
         }
 
-        if (title is not null) gauge.Title(UI.Markup(title));
+        if (title is not null) gauge.Title(title);
         if (style is not null) gauge.Style(style);
         Program.Print(gauge);
     }
@@ -113,13 +119,19 @@ internal static class ChartCommands
     private static void Often(string[] words, Source source, int? steps, string? unit, bool middle, string? title, HistogramStyle? style)
     {
         Data data = source.DataOf(words, w => Data.Of(["Value"], DataCommands.Numbers(string.Join(' ', w)).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) })), rows => rows.WithFirstLine());
+        if (data.IsEmpty)
+        {
+            DataCommands.SayNoData();
+            return;
+        }
+
         // Several numbers in one line: "3 7 4 9".
         if (data.Headers.Count == 1 && !data.IsNumeric(0)) data = Data.Of(["Value"], data.Rows.SelectMany(row => DataCommands.Numbers(row[0] ?? "")).Select(n => new string?[] { n.ToString(CultureInfo.InvariantCulture) }));
         int column = Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric).DefaultIfEmpty(-1).First();
         if (column < 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         Histogram chart = Histogram.From(data.Rows.Where(row => !Data.IsMissing(row[column])), row => Data.ToNumber(row[column]));
         if (middle) chart.MarkMiddle();
-        Program.Print(chart.If(steps, (bars, count) => bars.Steps(count)).If(unit, (bars, text) => bars.Unit(text)).If(title, (bars, text) => bars.Title(UI.Markup(text))).If(style, (bars, look) => bars.Style(look)));
+        Program.Print(chart.If(steps, (bars, count) => bars.Steps(count)).If(unit, (bars, text) => bars.Unit(text)).If(title, (bars, text) => bars.Title(text)).If(style, (bars, look) => bars.Style(look)));
     }
 
     private static void Flow(string[] words, string? file, bool down, string? title, FlowChartStyle? style)
@@ -127,7 +139,7 @@ internal static class ChartCommands
         string text = Source.AreGiven(words) ? string.Join('\n', words) : Source.TextOf(words, file, "links");
         FlowChart chart = text.TrimStart() is { } start && (start.StartsWith("graph", StringComparison.Ordinal) || start.StartsWith("flowchart", StringComparison.Ordinal)) ? Mermaid(text) : Links(text);
         if (down) chart.Down();
-        Program.Print(chart.If(title, (boxes, name) => boxes.Title(UI.Markup(name))).If(style, (boxes, look) => boxes.Style(look)));
+        Program.Print(chart.If(title, (boxes, name) => boxes.Title(name)).If(style, (boxes, look) => boxes.Style(look)));
     }
 
     private static FlowChart Mermaid(string text)
@@ -179,7 +191,7 @@ internal static class ChartCommands
             map = Heatmap.From(cells, c => c.Row, c => c.Column, c => c.Value);
         }
 
-        if (title is not null) map.Title(UI.Markup(title));
+        if (title is not null) map.Title(title);
         if (style is not null) map.Style(style);
         Program.Print(map);
     }

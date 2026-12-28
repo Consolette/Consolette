@@ -5,7 +5,8 @@ usage: python3 tests/terminal/live_check.py [--show]
 
   1. "kill", a closed window and a crash leave a visible cursor and the same settings as before: in a question, in a full
      screen, in a progress, and also after a question when the program goes on;
-  2. keys that are pressed while something moves do not break the picture, and the next question gets them;
+  2. keys that are pressed while something moves do not break the picture, and the next question gets them; the same when the input is a
+     pipe and when another program that was started has the terminal, and the terminal shows typed keys again after every end;
   3. text of other threads goes above an open question, whole and in its order;
   4. text without a line end before a picture stays;
   5. a program that catches its own output with Console.SetOut gets it, and nothing is on the screen;
@@ -39,6 +40,21 @@ switch (args[0])
     case "bar": Console.WriteLine(id); UI.Progress("Work", 100, task => Slowly(task, 200)); break;
     case "bars": UI.Progress("Work", 40, task => Slowly(task, 25)); break;
     case "status": UI.Status("Working", () => Thread.Sleep(1200)); break;
+    case "child":
+        int code = 0;
+        UI.Status("Working", () => code = Child("read a; read b; sleep 0.3; test $a$b = abcd && exit 7"));
+        Console.WriteLine("code " + code);
+        break;
+    case "child-long": UI.Status("Working", () => Child("sleep 20")); break;
+    case "paused":
+        using (LiveStatus work = UI.Status("Working"))
+        {
+            Thread.Sleep(300);
+            using (work.Pause()) Console.WriteLine("code " + Child("stty -a < /dev/tty | grep -q -- ' -echo '"));
+            Thread.Sleep(300);
+        }
+        break;
+    case "inside": UI.Status("Working", () => { Thread.Sleep(300); UI.Ask("Name"); Thread.Sleep(300); }); break;
     case "next": UI.Progress("Work", 30, task => Slowly(task, 25)); Console.WriteLine("got " + UI.Ask("Name")); break;
     case "crash": UI.Progress("Work", 100, task => { task.Advance(50); Thread.Sleep(400); new Thread(() => throw new InvalidOperationException("boom")).Start(); Thread.Sleep(5000); }); break;
     case "screen": UI.FullScreen(screen => { screen.Show(id); screen.ReadKey(); }); break;
@@ -175,6 +191,13 @@ static Action Step(int time) => () => Thread.Sleep(time);
 
 Action Back(string name) => () => File.AppendAllText(args[1], name + " ");
 
+static int Child(string line)
+{
+    using var child = System.Diagnostics.Process.Start("sh", ["-c", line]);
+    child.WaitForExit();
+    return child.ExitCode;
+}
+
 [DllImport("libc")] static extern int setpgid(int process, int group);
 
 static async IAsyncEnumerable<string> Answer()
@@ -269,6 +292,55 @@ def cases(app):
         t.end()
         lines = t.lines()
         return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Working  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
+
+    def lines_for_another_program_that_has_the_terminal():
+        t = LiveTool(app, "child", need="Working")
+        t.keys("ab" + "\r", "cd" + "\r")
+        t.end()
+        lines = t.lines()
+        return t.problems((len(lines) == 2 and re.fullmatch(r"✓ Working  [\d.]+ s", lines[0]), f"not one whole line: {lines}"), (lines[-1] == "code 7", "the other program has not its lines"))
+
+    def ctrl_c_while_another_program_runs():
+        t = LiveTool(app, "child-long", need="Working")
+        t.keys(ENTER)
+        shown = t.lines()
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems((len(shown) == 1, f"the key is in the picture: {shown}"), (t.process.returncode == 130, f"the exit code is {t.process.returncode}"))
+
+    def enter_while_the_input_is_a_pipe():
+        t = LiveTool(app, "bars", need="Work", stdin="")
+        t.send(ENTER + b"x" + ENTER + ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Work  ━+  100%  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
+
+    def kill_while_the_input_is_a_pipe():
+        t, checks = killed("bar", signal.SIGTERM, "Work", ["x"], stdin="")
+        return t.problems(*checks)
+
+    def ctrl_c_while_the_input_is_a_pipe():
+        t = LiveTool(app, "bar", need="Work", stdin="")
+        t.keys("x", CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"),)
+
+    def crash_while_the_input_is_a_pipe():
+        t = LiveTool(app, "crash", need="Work", rows=30, cols=100, stdin="")
+        t.end()
+        return t.problems((t.process.returncode == 134, f"the exit code is {t.process.returncode}"),)
+
+    def a_pause_gives_the_echo_back():
+        t = LiveTool(app, "paused", need="code", stdin="")
+        t.end()
+        return t.problems((t.lines() == ["code 1"], f"another program would not see what is typed: {t.lines()}"),)
+
+    def a_question_inside_while_the_input_is_a_pipe():
+        t = LiveTool(app, "inside", "tty", need="? Name", stdin="")
+        t.keys("Ann", ENTER)
+        t.end()
+        lines = t.lines()
+        return t.problems((len(lines) == 2 and lines[0] == "✓ Name  Ann" and lines[1].startswith("✓ Working"), f"not two whole lines: {lines}"),)
 
     def keys_typed_ahead_belong_to_the_next_question():
         t = LiveTool(app, "next", need="Work")

@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -81,6 +82,36 @@ internal static class Pipe
         int pipe = Copy(0);
         if (pipe >= 0 && CopyTo(keyboard, 0) == 0) _moved = new FileStream(new SafeFileHandle(pipe, ownsHandle: true), FileAccess.Read, bufferSize: 0);
         _ = Close(keyboard);
+    }
+
+    /// <summary>
+    /// Makes one pipe for the output and the errors of the program that <paramref name="start"/> starts, and returns the end to read. .NET
+    /// only knows two pipes, so for this moment the pipe stands in the place of the own streams, and the new program gets them.
+    /// </summary>
+    public static Stream ForBoth(Action start)
+    {
+        var pipe = new AnonymousPipeServerStream(PipeDirection.In);
+        int end = (int)pipe.ClientSafePipeHandle.DangerousGetHandle(), output = Copy(1), errors = Copy(2);
+        try
+        {
+            _ = CopyTo(end, 1);
+            _ = CopyTo(end, 2);
+            start();
+        }
+        finally
+        {
+            PutBack(output, 1);
+            PutBack(errors, 2);
+            pipe.DisposeLocalCopyOfClientHandle(); // else the end of the program would not be the end of the text
+        }
+
+        return pipe;
+
+        static void PutBack(int copy, int number)
+        {
+            _ = copy < 0 ? Close(number) : CopyTo(copy, number); // it was closed before
+            if (copy >= 0) _ = Close(copy);
+        }
     }
 
     [DllImport("libc", EntryPoint = "isatty")]

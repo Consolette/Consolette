@@ -233,7 +233,7 @@ internal sealed partial class SiteWriter
     // ------------------------------------------------------------------ speed
 
     /// <summary>The table and the sentence about speed, taken from README.md so there is only one place with numbers.</summary>
-    private static string SpeedHtml()
+    private string SpeedHtml()
     {
         string readme = SiteGenerator.ReadEmbedded("README.md").ReplaceLineEndings("\n");
         int start = readme.IndexOf("\n## Speed\n", StringComparison.Ordinal);
@@ -249,7 +249,9 @@ internal sealed partial class SiteWriter
             return longest <= 0 ? row.Value : BodyCell().Replace(row.Value, c =>
                 times[cell++] is { } time ? $"<td class=\"time\">{c.Groups[1].Value}<span class=\"bar\" style=\"--part:{Math.Max(0.01, time / longest).ToString("0.###", CultureInfo.InvariantCulture)}\"></span></td>" : c.Value);
         });
-        return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}</section>";
+        return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</section>";
+
+        static string LinkTo(TextPage text) => $"<p><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a>: {SiteText.Escape(text.Page.Description)}</p>";
     }
 
     private static double? Milliseconds(string cell) => TimeText().Match(cell) is { Success: true } time

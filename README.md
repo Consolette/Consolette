@@ -762,6 +762,7 @@ program that starts in a few milliseconds:
 df -h | cui table --style Rounded
 git ls-files | cui tree --title "My project"
 branch=$(git branch --format='%(refname:short)' | cui select --title Branch)
+version=$(cui ask "Version" --match '^[0-9.]+$' --hint "Write it like 1.2")
 cui confirm "Deploy to production?" && ui_run "Deploy" ./deploy.sh
 cui examples
 ```

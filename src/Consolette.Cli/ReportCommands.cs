@@ -24,12 +24,12 @@ internal static class ReportCommands
             .Example("cui guide start \"New project\"", "The title")
             .Example("cui guide ok \"12 files\"; cui guide warn \"No tests yet\"", "What happened")
             .Example("cui guide end \"Ready\"", "The last words")
-            .About("Set CUI_GUIDE to the name of a look, so that all lines of a script have the same one."));
+            .About("Set CUI_GUIDE to the name of a look, so that all lines of a script have the same one. The text of \"say\" can have tags, as in cui say."));
 
         cui.AddCommand("log", "Writes a line of a log, with the time and values", c => c
             .Argument<string?>("text", "The text; without it every line of the pipe", null)
             .Arguments<string>("values", "Values like port=5000")
-            .Option("kind|k", "What it is about", LogKind.Info)
+            .Option("kind|level|k", "What it is about", LogKind.Info).OneOf("debug", "info", "success", "warning", "warn", "error").ParseWith(Kind)
             .Option<string?>("category", "The part of the program that says it", null).Called("name")
             .Option<LogStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<LogStyle>(typeof(LogStyles))).Called("name").FromEnvironment("CUI_LOG")
             .Do(Log)
@@ -55,7 +55,7 @@ internal static class ReportCommands
             switch (piece)
             {
                 case GuidePiece.Part: guide.Part(text); break;
-                case GuidePiece.Say: guide.Show(TextCommands.Colored(text, tags: words.Length > 0)); break;
+                case GuidePiece.Say: guide.Show(words.Length > 0 && !text.Contains('\x1b') ? UI.Markup(text) : UI.Ansi(text)); break;
                 case GuidePiece.Ok: guide.Ok(text); break;
                 case GuidePiece.Warn: guide.Warn(text); break;
                 case GuidePiece.Error: guide.Error(text); break;
@@ -74,6 +74,10 @@ internal static class ReportCommands
     }
 
     // ------------------------------------------------------------------ log
+
+    // The lines of the log call it "warn", so this word works too.
+    private static LogKind Kind(string word) =>
+        word == "warn" ? LogKind.Warning : Enum.Parse<LogKind>(word, ignoreCase: true);
 
     private static void Log(string? text, string[] values, LogKind kind, string? category, LogStyle? style)
     {

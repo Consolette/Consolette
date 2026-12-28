@@ -17,7 +17,16 @@ internal sealed class ConsoleGuard : IDisposable
     {
         Action signal = () => stage.Rescue(); // the program can still say that it goes on
         _end = new LastMoment(() => stage.Rescue(ends: true), signal).On(PosixSignal.SIGINT, signal);
-        _stop = new ShellStop(signal, stage.Continue);
+        bool stopped = false;
+        _stop = new ShellStop(() =>
+        {
+            stopped = true;
+            signal();
+        }, () =>
+        {
+            stage.Continue(stopped);
+            stopped = false;
+        });
         _console = new CaughtConsole(stage);
     }
 

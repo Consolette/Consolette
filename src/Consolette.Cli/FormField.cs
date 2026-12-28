@@ -28,12 +28,19 @@ internal sealed record FormField(string Name, string Kind, string Value)
     private string Label => char.ToUpperInvariant(Name[0]) + Name[1..].Replace('_', ' ');
 
     /// <summary>Puts the question into the form.</summary>
-    public void AddTo(Form form, string? label, bool required)
+    public void AddTo(Form form, string? label, bool required, Func<string, string?>? check)
     {
+        if (check is not null && Kind is not ("text" or "password" or "long")) throw new UiAppException($"--match is for a text, and \"{Name}\" is a {Kind}.", 2);
         StyledLine text = label ?? Label;
         switch (Kind)
         {
-            case "password": form.Password(Name, text, box => Set(required, () => box.Required())); break;
+            case "password":
+                form.Password(Name, text, box =>
+                {
+                    Set(required, () => box.Required());
+                    Set(check is not null, () => box.Validate(check!));
+                });
+                break;
             case "number": form.Question(Name, Value.Length > 0 ? new NumberBox<decimal>(text).Default(Number(Value)) : new NumberBox<decimal>(text)); break;
             case "toggle": form.Toggle(Name, text, Value.Length > 0 && (ValueCommands.IsOn(Value) ?? throw Wrong("on or off"))); break;
             case "list": form.Select(Name, text, Items); break;
@@ -43,12 +50,18 @@ internal sealed record FormField(string Name, string Kind, string Value)
             case "color": form.Color(Name, text, box => Set(Value.Length > 0, () => box.Default(Read(UiColor.Parse, "teal or #ff8800")))); break;
             case "slide": form.Slider(Name, text, more: box => Set(Value.Length > 0, () => Range(box))); break;
             case "rate": form.Rating(Name, text, box => Set(Value.Length > 0, () => box.Default((int)Number(Value)))); break;
-            case "long": form.Question(Name, required ? new TextArea(text).StartWith(Value).Required() : new TextArea(text).StartWith(Value)); break;
+            case "long":
+                TextArea area = new TextArea(text).StartWith(Value);
+                Set(required, () => area.Required());
+                Set(check is not null, () => area.Validate(check!));
+                form.Question(Name, area);
+                break;
             default:
                 form.Text(Name, text, box =>
                 {
                     Set(required, () => box.Required());
                     Set(Value.Length > 0, () => box.Default(Value));
+                    Set(check is not null, () => box.Validate(check!));
                 });
                 break;
         }

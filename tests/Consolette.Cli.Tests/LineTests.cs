@@ -38,6 +38,33 @@ public class LineTests
         Assert.DoesNotContain("3 ┤", line);
     }
 
+    [Theory]
+    [InlineData("note")]
+    [InlineData("pane")]
+    [InlineData("quote")]
+    [InlineData("ok")]
+    [InlineData("rule")]
+    public void Signs_like_a_tag_are_shown_too(string command) => Assert.Contains("Vec<b> 1", Cui.Run(command, "Vec<b> 1"));
+
+    [Theory]
+    [InlineData("note", "x")]
+    [InlineData("pane", "x")]
+    [InlineData("table", "a,b", "1,2")]
+    [InlineData("list", "a=1")]
+    [InlineData("chart", "a=1")]
+    [InlineData("tree", "a/b")]
+    [InlineData("timeline", "a")]
+    [InlineData("line", "1", "2")]
+    [InlineData("histogram", "1", "2")]
+    public void Titles_are_shown_as_they_are(params string[] words) => Assert.Contains("List<b> 1", Cui.Run([.. words, "--title", "List<b> 1"]));
+
+    [Fact]
+    public void Say_reads_tags_and_can_show_a_real_sign()
+    {
+        Assert.Equal("Vec 1", Cui.Run("say", "Vec<b> 1</>"));
+        Assert.Equal("Vec<b> 1", Cui.Run("say", "Vec\\<b> 1"));
+    }
+
     [Fact]
     public void The_value_of_a_fact_can_have_more_signs() => Assert.Equal("""
         URL ···· https://example.com/?q=1

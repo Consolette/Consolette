@@ -114,18 +114,20 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     private void MakeRaw()
     {
         if (_raw) return;
-        fixed (byte* before = _before)
-        {
-            if (tcgetattr(_in, before) != 0) return;
-            byte[] raw = (byte[])_before.Clone();
-            fixed (byte* changed = raw)
+        lock (QuietKeys.Gate) // what was before is with the echo, also when something moves
+            fixed (byte* before = _before)
             {
-                cfmakeraw(changed);
-                bool wide = OperatingSystem.IsMacOS();
-                _before.AsSpan(wide ? 8 : 4, wide ? 8 : 4).CopyTo(raw.AsSpan(wide ? 8 : 4));
-                _raw = tcsetattr(_in, Now, changed) == 0;
+                QuietKeys.End();
+                if (tcgetattr(_in, before) != 0) return;
+                byte[] raw = (byte[])_before.Clone();
+                fixed (byte* changed = raw)
+                {
+                    cfmakeraw(changed);
+                    bool wide = OperatingSystem.IsMacOS();
+                    _before.AsSpan(wide ? 8 : 4, wide ? 8 : 4).CopyTo(raw.AsSpan(wide ? 8 : 4));
+                    _raw = tcsetattr(_in, Now, changed) == 0;
+                }
             }
-        }
     }
 
     public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => TypedAhead.PutBack(early);

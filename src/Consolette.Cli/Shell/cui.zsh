@@ -29,19 +29,26 @@ ui_run() {
   fi
   ( # in a shell of its own, so nothing here changes the settings of the script; the names cannot hide those of a function
     zmodload zsh/parameter
-    local _cui_text=$1 _cui_exit=$options[errexit] _cui_return=$options[errreturn] _cui_log _cui_code
+    local _cui_text=$1 _cui_exit=$options[errexit] _cui_return=$options[errreturn] _cui_log _cui_code _cui_stop
     shift
     setopt no_err_exit no_err_return
     _cui_log=$(mktemp "${TMPDIR:-/tmp}/cui.XXXXXX") || exit
     trap 'rm -f -- "$_cui_log"' EXIT
-    trap 'exit 130' INT
+    trap '_cui_stop=1' INT
     (
+      trap : INT
       ( options[errexit]=$_cui_exit; options[errreturn]=$_cui_return; "$@" ) >|"$_cui_log" 2>&1 </dev/null
       _cui_code=$?
       print -r -- $_cui_code
       exit $_cui_code
     ) | cui spin "$_cui_text" --wait --log "$_cui_log"
-    exit $pipestatus[1]
+    _cui_code=$pipestatus[1]
+    if [[ -n $_cui_stop ]]; then # Ctrl+C: this shell ends by the same signal, or the script would go on with its next line
+      rm -f -- "$_cui_log"
+      trap - EXIT INT
+      kill -INT "$(exec sh -c 'echo $PPID')"
+    fi
+    exit $_cui_code
   )
 }
 

@@ -85,7 +85,7 @@ internal static class CodeCommands
         }
 
         if (mark is not null) code.Highlight([.. mark.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(m => Line(m, 1))]);
-        if (title is not null) code.Title(UI.Markup(title));
+        if (title is not null) code.Title(title);
         Program.Print(code);
     }
 
@@ -108,7 +108,7 @@ internal static class CodeCommands
 
         if (depth is not null) view.Depth(depth.Value);
         if (hide is not null) view.Hide(hide.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-        if (title is not null) view.Title(UI.Markup(title));
+        if (title is not null) view.Title(title);
         if (style is not null) view.Style(style);
         Program.Print(view);
     }

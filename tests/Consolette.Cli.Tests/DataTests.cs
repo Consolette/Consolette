@@ -20,11 +20,43 @@ public class DataTests
     [InlineData("[12:30] started\n[12:31] done, all good", "lines")]
     [InlineData("Hello, world\nThis is a text without, really, any columns", "lines")]
     [InlineData("", "lines")]
+    [InlineData("name,load\napi,41\nworker,12,", "csv")]
+    [InlineData("name;load\napi;41\nworker\ndb;7", "csv")]
+    [InlineData("name\tload\napi\t41\nworker\ndb\t7", "tsv")]
+    [InlineData("city,2024,2025\nLondon,1,2\nLeeds,3", "csv")]
+    [InlineData("Hello all, this is\na text, with commas\nand more", "lines")]
+    [InlineData("Dear Ann,\nthank you,\nsee you", "lines")]
+    [InlineData("08:30,start\n08:31,build\n08:32 done", "lines")]
+    [InlineData("name,load\napi,41\nx\ny", "lines")]
     public void The_format_is_found(string text, string format) => Assert.Equal(format, Data.Guess(text));
 
     [Fact]
     public void Csv_keeps_what_is_in_quotes() =>
         Assert.Equal("name|note\na,b|say \"hi\"\nc|two\nlines\nd|", Show(Data.Parse("name,note\r\n\"a,b\",\"say \"\"hi\"\"\"\r\nc,\"two\nlines\"\nd,\"\"\n")));
+
+    [Theory]
+    [InlineData("name,load\napi,41\nworker,12,\n", "name|load\napi|41\nworker|12", "Line 3 has 3 values, the head has 2")]
+    [InlineData("name,load\n\"a\nb\",41\n\nworker\ndb,7,x\nweb,3\nx,1\n", "name|load|\na\nb|41|\nworker||\ndb|7|x\nweb|3|\nx|1|", "Line 5 has 1 value, the head has 2 (1 more like this)")]
+    [InlineData("name,load\napi,41\n", "name|load\napi|41", null)]
+    public void A_line_that_is_too_long_or_too_short_is_said(string text, string shown, string? said)
+    {
+        Data data = Data.Parse(text);
+        Assert.Equal((shown, said), (Show(data), data.Uneven));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("")]
+    [InlineData("\n")]
+    public void Nothing_is_an_empty_table_and_no_mistake(string text) => Cui.File(text, file =>
+    {
+        Assert.Equal("name  CPU\n─────────", Cui.Run("table", "--file", file, "--columns", "name,cpu:CPU", "--sort", "-cpu", "--limit", "10"));
+        Assert.Equal("(no data)", Cui.Run("table", "--file", file));
+        Assert.Equal("(no data)", Cui.Run("table", "--file", file, "--no-header", "--total", "--from", "json"));
+        Assert.Equal("(no data)", Cui.Run("line", "--file", file));
+        Assert.Equal("(no data)", Cui.Run("histogram", "--file", file));
+        return 0;
+    });
 
     [Fact]
     public void Json_keeps_numbers_as_they_are() =>

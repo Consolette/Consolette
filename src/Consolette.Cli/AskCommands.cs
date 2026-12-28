@@ -18,11 +18,12 @@ internal static class AskCommands
             .Option<string?>("placeholder", "An example, shown while the answer is empty", null).Called("text")
             .Option<string?>("suggest", "Words that Tab completes", null).Called("a,b")
             .Flag("password", "Do not show the answer")
-            .Flag("required", "Do not take an empty answer")
+            .Group("Good answers", AnswerCheck.Options)
             .Option<PromptStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<PromptStyle>(typeof(PromptStyles))).Called("name")
             .Do(Ask)
             .Example("name=$(cui ask \"Your name\" --default Ann)", "Into a variable")
             .Example("token=$(cui ask Token --password)", "Nobody can read along")
+            .Example("version=$(cui ask Version --match '^[0-9]+\\.[0-9]+$' --hint 'Write it like 1.2')", "Only a good answer")
             .ExitCode(Questions.CancelledCode, Questions.Cancelled));
 
         cui.AddCommand("write", "Asks for a long text, with more than one line", c => c
@@ -62,19 +63,20 @@ internal static class AskCommands
             .ExitCode(0, "yes, or a button of your own").ExitCode(1, "no").ExitCode(Questions.CancelledCode, "cancelled with Ctrl+C"));
     }
 
-    private static void Ask(string question, string? standard, string? value, string? placeholder, string? suggest, bool password, bool required, PromptStyle? style)
+    private static void Ask(string question, string? standard, string? value, string? placeholder, string? suggest, bool password, AnswerCheck good, PromptStyle? style)
     {
+        Func<string, string?>? fits = good.Fits();
         if (password)
         {
             var secret = new PasswordBox(question);
-            if (required) secret.Required();
-            Program.Raw(secret.If(standard, (box, text) => box.Default(text)).If(style, (box, look) => box.Style(look)).Answer());
+            if (good.Required) secret.Required();
+            Program.Raw(secret.If(fits, (box, check) => box.Validate(check)).If(standard, (box, text) => box.Default(text)).If(style, (box, look) => box.Style(look)).Answer());
             return;
         }
 
         var name = new TextBox(question);
-        if (required) name.Required();
-        Program.Raw(name.Placeholder(placeholder ?? "").Suggest(Source.Parts(suggest))
+        if (good.Required) name.Required();
+        Program.Raw(name.Placeholder(placeholder ?? "").Suggest(Source.Parts(suggest)).If(fits, (box, check) => box.Validate(check))
             .If(standard, (box, text) => box.Default(text)).If(value, (box, text) => box.StartWith(text)).If(style, (box, look) => box.Style(look)).Answer());
     }
 
@@ -89,14 +91,14 @@ internal static class AskCommands
     private static int Confirm(string question, YesNo? standard, string? yes, string? no, string? type, ConfirmStyle? style) =>
         new Confirm(question)
             .If(standard, (box, word) => box.Default(word == YesNo.Yes)).If(yes, (box, word) => box.Yes(word)).If(no, (box, word) => box.No(word))
-            .If(type, (box, word) => box.MustType(word)).If(style, (box, look) => box.Style(look)).Answer() ? 0 : 1;
+            .If(type, (box, word) => box.MustType(word)).If(style, (box, look) => box.Style(look)).Answer(prints: false) ? 0 : 1;
 
     private static int Dialog(string title, string[] text, string[] buttons, Tone tone, DialogStyle? style)
     {
         const string Yes = "Yes", No = "No";
         bool own = buttons.Length > 0;
         Dialog dialog = new Dialog(title).If(style, (box, look) => box.Style(look));
-        if (text.Length > 0) dialog.Show(TextCommands.Colored(Source.TextOf(text, null), tags: Source.AreGiven(text)));
+        if (text.Length > 0) dialog.Show(UI.Ansi(Source.TextOf(text, null)));
         foreach (var (i, button) in (own ? buttons : [Yes, No]).Index()) dialog.Button(button, i == 0 ? tone : Tone.Accent);
         string answer = dialog.Answer();
         if (own) Program.Raw(answer);

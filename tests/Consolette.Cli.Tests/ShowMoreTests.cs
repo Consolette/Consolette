@@ -52,6 +52,8 @@ public class ShowMoreTests
         string line = Cui.Run("log", "Server started", "port=5000", "user=Ann M", "--category", "web");
         Assert.Matches("^\\d\\d:\\d\\d:\\d\\d  info   web +Server started  port=5000  user=\"Ann M\"$", line);
         Assert.Contains("warn", Cui.Run("log", "Slow", "--kind", "warning"));
+        Assert.Contains("warn", Cui.Run("log", "Slow", "--level", "warn"));
+        Assert.Contains("error", Cui.Run("log", "Slow", "--level", "Error"));
         Assert.Contains("needs a name and a value", Cui.Wrong("log", "Server", "started"));
     }
 

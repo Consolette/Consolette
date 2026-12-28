@@ -47,7 +47,14 @@ internal static class LiveCommands
         NextProgram? next = NextProgram.Find();
         UI.WriteTo(Screen, () =>
         {
-            using LiveStatus status = UI.Status(text);
+            // zsh does not wait for the programs of a pipe. The next prompt could already stand where this line would come.
+            bool alone = wait || (next is null && !Pipe.IsThere);
+            LiveStatus? shown = null;
+            using var stop = new CtrlC(() =>
+            {
+                if (alone) shown?.Error(UI.Line(text).Muted("  cancelled"));
+            });
+            using LiveStatus status = stop.Begin(() => shown = UI.Status(text));
             if (style is not null) status.Spinner(style);
             // The log of a build server would keep every line, so there the command says only how it ended.
             bool moves = Screen.IsInteractive && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"));
@@ -62,9 +69,13 @@ internal static class LiveCommands
                 else status.Text(line.Length > 0 ? UI.Line(text).Muted("  " + line) : UI.Line(text));
             }
 
-            code = wait ? WaitForPipe(Now) : Start(command, said, Now, next);
-            if (code == 0 || next is { HasEnded: true }) status.Ok(text);
-            else status.Error(UI.Line(text).Muted(code is null ? "  no exit code came" : $"  code {code}"));
+            code = wait ? WaitForPipe(Now) : Start(command, said, Now, next, status);
+            if (code is null or Questions.CancelledCode) stop.WaitForSignal();
+            stop.Once(() =>
+            {
+                if (code == 0 || next is { HasEnded: true }) status.Ok(text);
+                else status.Error(UI.Line(text).Muted(code is null ? "  no exit code came" : $"  code {code}"));
+            });
         });
 
         // "… | head -1" has what it wants. That the command could not write any more is no mistake.
@@ -89,14 +100,33 @@ internal static class LiveCommands
         return int.TryParse(last, out int code) ? code : null;
     }
 
-    private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next)
+    private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next, LiveStatus status)
     {
+        // A person reads both streams as one text, so they stay in the order in which the command wrote them.
+        if (next is null && !OperatingSystem.IsWindows())
+        {
+            (Process one, StreamReader both) = InOrder();
+            using (one)
+            using (both)
+            {
+                Read(both);
+                one.WaitForExit();
+                return one.ExitCode;
+            }
+        }
+
         using Process process = Programs.Start(command);
         Task output = next is not null ? Pass(process.StandardOutput) : Task.Run(() => Read(process.StandardOutput));
         Task errors = Task.Run(() => Read(process.StandardError));
         process.WaitForExit();
         Task.WaitAll(output, errors);
         return process.ExitCode;
+
+        (Process, StreamReader) InOrder()
+        {
+            using IDisposable pause = status.Pause(); // nobody else may write in this moment
+            return Programs.StartWithOnePipe(command);
+        }
 
         void Read(StreamReader reader)
         {

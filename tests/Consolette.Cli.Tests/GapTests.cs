@@ -110,12 +110,12 @@ public class GapTests
     }
 
     [Fact]
-    public void Short_rows_have_empty_cells() => Assert.Equal("""
+    public void Short_rows_have_empty_cells() => Assert.Equal(new UiAppResult(0, """
         name  age
         ─────────
         ann
         bo      3
-        """.ReplaceLineEndings("\n"), Run("name,age\nann\nbo,3\n", "table", "--from", "csv"));
+        """.ReplaceLineEndings("\n"), "! Line 2 has 1 value, the head has 2"), Try("name,age\nann\nbo,3\n", "table", "--from", "csv"));
 
     public static TheoryData<string> Commands => ["table", "table --total", "list", "chart", "chart --share", "chart --standing", "line", "heatmap", "select", "search --columns 1"];
 

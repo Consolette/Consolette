@@ -9,11 +9,16 @@ internal static class Questions
     public const int CancelledCode = 130;
     public const string Cancelled = "cancelled with Esc or Ctrl+C";
 
-    /// <summary>Asks on the terminal. Without one, for example in a scheduled job, the answer is the default or an error.</summary>
-    public static TResult Answer<TPrompt, TResult>(this Prompt<TPrompt, TResult> prompt) where TPrompt : Prompt<TPrompt, TResult>
+    /// <summary>
+    /// Asks on the terminal. Without one, for example in a scheduled job, the answer is a line of the input, the default or an error.
+    /// </summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="prints">False: the answer is only the exit code.</param>
+    public static TResult Answer<TPrompt, TResult>(this Prompt<TPrompt, TResult> prompt, bool prints = true) where TPrompt : Prompt<TPrompt, TResult>
     {
-        // On a terminal the answer stands below the question anyway, so the question leaves nothing there.
-        prompt.LeaveNothing(UI.Output.IsInteractive);
+        // On a terminal the printed answer stands below the question anyway, so the question leaves nothing there.
+        prompt.LeaveNothing(prints && UI.Output.IsInteractive);
+        OwnLine.Use();
         try
         {
             return prompt.Ask();

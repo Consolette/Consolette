@@ -201,8 +201,8 @@ internal sealed partial class SiteWriter
         html.Append(Link("gallery.html", "Gallery"));
         // "#try" says that somebody wants to play: the page begins at once.
         if (HasProgram) html.Append(Link(PlaygroundFile, "Playground").Replace(PlaygroundFile, PlaygroundFile + "#try", StringComparison.Ordinal));
-        foreach (TextPage text in _texts) html.Append(Link(text.File, text.Page.Title));
-        // The home page has a list of all components in its text, so its menu stays short.
+        // The home page has a list of all components in its text, so its menu stays short and in one row.
+        foreach (TextPage text in _texts.Where(text => kind != Kind.Home || !IsLong(text))) html.Append(Link(text.File, text.Page.Title));
         if (kind == Kind.Home)
             foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) html.Append(Link(topic.File, topic.Name));
         html.Append("</div>");
@@ -212,6 +212,9 @@ internal sealed partial class SiteWriter
                 html.Append($"<div><h2>{SiteText.Escape(group.Key)}</h2>").AppendJoin("", group.Select(t => kind == Kind.Play ? PlayLink(t) : Link(t.File, t.Name))).Append("</div>");
         return html.Append("</nav></details>").ToString();
     }
+
+    /// <summary>A page whose title is too long for the menu of the home page. It has a link in the text there.</summary>
+    private static bool IsLong(TextPage text) => text.Page.Title.Length > 20;
 
     private void Index(string title, string address, string kind, string text = "") =>
         _index.Add($"[{Quote(title)},{Quote(address)},{Quote(kind)},{Quote(text)}]");

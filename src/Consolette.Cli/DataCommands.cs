@@ -80,6 +80,12 @@ internal static class DataCommands
     private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool header, bool expand)
     {
         Data data = source.Rows(words, header ? null : rows => rows.WithoutHeader());
+        if (data.Headers.Count == 0)
+        {
+            SayNoData();
+            return;
+        }
+
         Table table = new Table([.. data.Headers]).ShowHeader(header).Numbered(numbered).Expand(expand);
         for (int c = 0; c < data.Headers.Count; c++)
             if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
@@ -90,10 +96,13 @@ internal static class DataCommands
                 data.IsNumeric(c) ? data.Sum(c) : c == 0 ? "Total" : "")]);
         }
 
-        if (title is not null) table.Title(UI.Markup(title));
+        if (title is not null) table.Title(title);
         if (style is not null) table.Style(style);
         Program.Print(table);
     }
+
+    /// <summary>A server without entries is no mistake, so a script goes on.</summary>
+    public static void SayNoData() => Program.Print(UI.Line().Muted("(no data)"));
 
     private static void List(string[] words, Source source, string? title, KeyValueListStyle? style)
     {
@@ -103,7 +112,7 @@ internal static class DataCommands
         // One row with many columns, or many rows with a name and a value.
         if (data.Rows.Count == 1 && data.Headers.Count > 2) foreach (var (i, name) in data.Headers.Index()) list.Add(name, data.Rows[0][i]);
         else foreach (string?[] row in data.Rows) list.Add(row[0] ?? "", string.Join("  ", row.Skip(1)));
-        if (title is not null) list.Title(UI.Markup(title));
+        if (title is not null) list.Title(title);
         if (style is not null) list.Style(style);
         Program.Print(list);
     }
@@ -137,7 +146,7 @@ internal static class DataCommands
         else Show(BarChart.From(values, v => v.Name, v => v.Value).If(style, (chart, name) => chart.Style(Lying[name]!)));
 
         void Show<TChart>(TChart chart)
-            where TChart : UiBlock<TChart> => Program.Print(title is null ? chart : chart.Title(UI.Markup(title)));
+            where TChart : UiBlock<TChart> => Program.Print(title is null ? chart : chart.Title(title));
     }
 
     // The columns of lines that begin with the number.
@@ -148,7 +157,7 @@ internal static class DataCommands
     {
         // In data without names of columns, for example the output of "du", the first line is data too.
         Data data = source.DataOf(words, PairsWithNumbers, rows => rows.Headers.Count == 1 ? OfLines(rows) : rows.WithFirstLine());
-        if (data.Format.Length == 0 && data.Rows.Count == 0) return []; // no lines
+        if (data.IsEmpty) return [];
         int[] numeric = [.. Enumerable.Range(0, data.Headers.Count).Where(data.IsNumeric)];
         if (numeric.Length == 0) throw new UiAppException("There is no column with numbers.", 2) { More = $"Columns: {string.Join(", ", data.Headers)}" };
         int name = Enumerable.Range(0, data.Headers.Count).Except(numeric).DefaultIfEmpty(-1).First();
@@ -224,7 +233,7 @@ internal static class DataCommands
         Tree tree = text.TrimStart() is ['{' or '[', ..]
             ? JsonTree(text)
             : Tree.FromPaths(text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        if (title is not null) tree.Title(UI.Markup(title));
+        if (title is not null) tree.Title(title);
         if (style is not null) tree.Style(style);
         Program.Print(tree);
     }

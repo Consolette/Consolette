@@ -18,6 +18,12 @@ internal sealed class Data
     /// <summary>False when the first line had no names, so the columns have numbers.</summary>
     public bool HasNames { get; private init; } = true;
 
+    /// <summary>What to say about a CSV whose lines do not all have as many values as the first one. Null when they do.</summary>
+    public string? Uneven { get; private init; }
+
+    /// <summary>True when nothing came: an empty list or an empty text. There can be columns that somebody has asked for.</summary>
+    public bool IsEmpty => Rows.Count == 0 && Format.Length == 0;
+
     public static string[] Formats { get; } = ["auto", "json", "csv", "tsv", "columns", "lines"];
 
     /// <summary>Reads a text in one of the <see cref="Formats"/>. "auto" looks at the text.</summary>
@@ -28,8 +34,9 @@ internal sealed class Data
         Data data = format switch
         {
             "json" => FromJson(text),
-            "csv" => FromRecords(Csv(text, CsvMark(text) ?? ',')),
-            "tsv" => FromRecords(Csv(text, '\t')),
+            "csv" => FromCsv(text, CsvMark(text) ?? AlmostCsvMark(text) ?? ','),
+            "tsv" => FromCsv(text, '\t'),
+            _ when text.Length == 0 => new Data(),
             "columns" => FromRecords(Aligned(text)),
             _ => new Data { Headers = ["Value"], Rows = [.. text.Split('\n').Where(line => line.Length > 0).Select(line => new string?[] { line })] },
         };
@@ -58,19 +65,20 @@ internal sealed class Data
 
         // Columns have wide gaps in the first line. A sentence does not.
         string head = text.Split('\n', 2)[0].Trim();
-        return head.Contains("  ", StringComparison.Ordinal) && Aligned(text) is { Count: > 1 } rows && rows[0].Length > 1 ? "columns" : "lines";
+        return head.Contains("  ", StringComparison.Ordinal) && Aligned(text) is { Count: > 1 } rows && rows[0].Length > 1 ? "columns"
+            : AlmostCsvMark(text) is { } almost ? almost == '\t' ? "tsv" : "csv" : "lines";
     }
 
     /// <summary>Only these columns, in this order. "cpu:Load" gives a column another name.</summary>
     public Data Pick(string columns)
     {
-        var picked = columns.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(part =>
-        {
-            string[] names = part.Split(':', 2);
-            return (At: Column(names[0]), Name: names.Length > 1 ? names[1] : null);
-        }).ToList();
-        return With([.. picked.Select(p => p.Name ?? Headers[p.At])], Rows.Select(row => picked.Select(p => row[p.At]).ToArray()));
+        var picked = NamesOf(columns).Select(one => (At: Column(one.Name), one.Title)).ToList();
+        return With([.. picked.Select(p => p.Title ?? Headers[p.At])], Rows.Select(row => picked.Select(p => row[p.At]).ToArray()));
     }
+
+    /// <summary>The words of "name,cpu:Load": the columns and their other names.</summary>
+    public static IEnumerable<(string Name, string? Title)> NamesOf(string? columns) =>
+        Source.Parts(columns).Select(part => part.Split(':', 2)).Select(names => (names[0], names.Length > 1 ? names[1] : null));
 
     /// <summary>All columns but these. The last one stays.</summary>
     public Data Without(params int[] columns)
@@ -96,7 +104,7 @@ internal sealed class Data
     private Data With(List<string> headers, IEnumerable<string?[]> rows) => new() { Headers = headers, Rows = [.. rows], Format = Format, HasNames = HasNames };
 
     /// <summary>The first line is data too; the columns get numbers as names.</summary>
-    public Data WithoutHeader() => new() { Headers = [.. Headers.Select((_, i) => $"{i + 1}")], Rows = [[.. Headers], .. Rows], Format = Format, HasNames = false };
+    public Data WithoutHeader() => Headers.Count == 0 ? this : new() { Headers = [.. Headers.Select((_, i) => $"{i + 1}")], Rows = [[.. Headers], .. Rows], Format = Format, HasNames = false };
 
     /// <summary>The same rows. When the first line has data and no names, it is a row too.</summary>
     public Data WithFirstLine() => StartsWithData() ? WithoutHeader() : this;
@@ -185,15 +193,45 @@ internal sealed class Data
     }
 
     // Every row gets a cell for every column, so nobody has to look how long a row is.
-    private static Data FromRecords(List<string[]> records)
+    private static Data FromRecords(List<string[]> records, string? uneven = null)
     {
         if (records.Count == 0) return new Data();
-        int columns = records.Max(r => r.Length);
-        string[] Full(string[] record) => record.Length == columns ? record : [.. record, .. Enumerable.Repeat(string.Empty, columns - record.Length)];
-        return new Data { Headers = [.. Full(records[0])], Rows = [.. records.Skip(1).Select(Full)] };
+        // Marks too many at the end of a line are no columns.
+        int first = records[0].Length, columns = records.Max(r => r.Length <= first ? first : Array.FindLastIndex(r, cell => cell.Length > 0) + 1);
+        columns = Math.Max(first, columns);
+        string[] Full(string[] record) => record.Length >= columns ? record[..columns] : [.. record, .. Enumerable.Repeat(string.Empty, columns - record.Length)];
+        return new Data { Headers = [.. Full(records[0])], Rows = [.. records.Skip(1).Select(Full)], Uneven = uneven };
     }
 
     // ------------------------------------------------------------------ CSV
+
+    private static Data FromCsv(string text, char mark)
+    {
+        var lines = new List<int>();
+        List<string[]> records = Csv(text, mark, lines);
+        int[] wrong = [.. Enumerable.Range(0, records.Count).Where(i => records[i].Length != records[0].Length)];
+        if (wrong.Length == 0) return FromRecords(records);
+        int count = records[wrong[0]].Length;
+        return FromRecords(records, $"Line {lines[wrong[0]]} has {count} value{(count == 1 ? "" : "s")}, the head has {records[0].Length}"
+            + (wrong.Length > 1 ? $" ({wrong.Length - 1} more like this)" : ""));
+    }
+
+    // The mark of a CSV in which a few lines have too many or too few values. Texts have commas too, so the first line needs real names,
+    // more than half of the lines have to fit, and in those no space comes after a mark, as it does in a sentence.
+    private static char? AlmostCsvMark(string text)
+    {
+        foreach (char mark in "\t,;|")
+        {
+            List<string[]> records = Csv(text, mark);
+            if (records.Count < 3 || records[0].Length < 2 || !Array.TrueForAll(records[0], IsColumnName)) continue;
+            List<string[]> fitting = records.FindAll(r => r.Length == records[0].Length);
+            if (fitting.Count * 2 > records.Count && fitting.TrueForAll(r => !Array.Exists(r, cell => cell.StartsWith(' ')))) return mark;
+        }
+
+        return null;
+    }
+
+    private static bool IsColumnName(string text) => text.Length > 0 && (char.IsLetter(text[0]) || text[0] is '_' or '#' or '%' || IsYear(text));
 
     // The mark that stands equally often in every line, or null.
     private static char? CsvMark(string text)
@@ -215,8 +253,10 @@ internal sealed class Data
         return null;
     }
 
-    private static List<string[]> Csv(string text, char mark)
+    // Into <lines> goes the number of the line in which each record begins.
+    private static List<string[]> Csv(string text, char mark, List<int>? lines = null)
     {
+        int line = 1, began = 1;
         var records = new List<string[]>();
         var record = new List<string>();
         var field = new StringBuilder();
@@ -224,6 +264,7 @@ internal sealed class Data
         for (int i = 0; i <= text.Length; i++)
         {
             char c = i < text.Length ? text[i] : '\n';
+            if (c == '\n') line++;
             if (quoted && i == text.Length) break;
             if (quoted && c == '"' && i + 1 < text.Length && text[i + 1] == '"') field.Append(text[++i]);
             else if (c == '"' && (quoted || field.Length == 0)) quoted = !quoted;
@@ -233,14 +274,25 @@ internal sealed class Data
                 record.Add(field.ToString());
                 field.Clear();
                 if (c == mark) continue;
-                if (record.Count > 1 || record[0].Length > 0) records.Add([.. record]);
+                if (record.Count > 1 || record[0].Length > 0)
+                {
+                    records.Add([.. record]);
+                    lines?.Add(began);
+                }
+
                 record.Clear();
+                began = line;
             }
             else field.Append(c);
         }
 
         // The last quote is missing: keep what is there.
-        if (quoted) records.Add([.. record, field.ToString()]);
+        if (quoted)
+        {
+            records.Add([.. record, field.ToString()]);
+            lines?.Add(began);
+        }
+
         return records;
     }
 
@@ -318,6 +370,7 @@ internal sealed class Data
             throw new UiAppException($"This is not correct JSON (line {(e.LineNumber ?? 0) + 1}).", 2);
         }
 
+        if (items.Count == 0) return new Data(); // an empty list has no columns
         if (items is [{ ValueKind: JsonValueKind.Object } one] && !text.TrimStart().StartsWith('['))
             return new Data { Headers = ["Name", "Value"], Rows = [.. one.EnumerateObject().Select(p => new[] { p.Name, Cell(p.Value) })] };
 

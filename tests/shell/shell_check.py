@@ -253,6 +253,7 @@ gives 0 ui_run A early
 gives 5 ui_run A own
 gives 6 ui_run A other
 gives 137 ui_run A killed
+gives 130 ui_run A sh -c 'exit 130'
 gives 127 ui_run A no-such-program
 gives 0 ui_run A names
 (set -C; gives 0 ui_run A true)
@@ -278,7 +279,7 @@ def runs(name):
         text = f'eval "$(cui init {name})"\n' + RUNS + (RUNS_BASH if name == "bash" else "")
         r = subprocess.run([name, *(["-f"] if name == "zsh" else []), "-c", text], capture_output=True, text=True, timeout=90, env=env, cwd=home, stdin=subprocess.DEVNULL)
         stops = re.findall(r"stopped: (\d+)", r.stdout)
-        check(f"{name}: ui_run gives the code of its command in every case", "WRONG" not in r.stdout and r.stdout.count("right:") == (14 if name == "bash" else 13) and "handled: 1" in r.stdout, r.stdout + r.stderr[-1500:])
+        check(f"{name}: ui_run gives the code of its command in every case", "WRONG" not in r.stdout and r.stdout.count("right:") == (15 if name == "bash" else 14) and "handled: 1" in r.stdout, r.stdout + r.stderr[-1500:])
         check(f"{name}: a script with set -e stops after a failure", stops == ["1", "1", "3", "1"] + (["3", "9"] if name == "bash" else []), str(stops))
         greens = len(re.findall("✓ A", r.stderr))
         check(f"{name}: only what worked is green", greens == 7, f"{greens} {r.stderr[-3000:]}")
@@ -287,13 +288,40 @@ def runs(name):
         shutil.rmtree(home, ignore_errors=True)
 
 
+def stops(name):
+    """Ctrl+C ends the whole script and not only the command behind the spinner, whatever the command does with it."""
+    home = new_home(name)
+    words = [name, *(["-f"] if name == "zsh" else ["--norc", "--noprofile"]), "-c"]
+    try:
+        for what, line in (("a program", "ui_run Deploy sleep 20"), ("a function", "deploy() { sleep 20; }; ui_run Deploy deploy"), ("a handled failure", "ui_run Deploy sleep 20 || true"),
+                           ("a command that tidies up", "deploy() { trap 'sleep 0.3; echo tidy > tidy; exit 1' INT; sleep 20; }; ui_run Deploy deploy"),
+                           ("cui spin", "cui spin Deploy -- sleep 20")):
+            shell = Shell([*words, f'eval "$(cui init {name})"; for i in 1 2; do {line}; done; echo it went on'], home)
+            try:
+                shell.read("Deploy", 20)
+                shell.send("\x03")
+                until = time.time() + 10
+                while shell.process.poll() is None and time.time() < until:
+                    shell.read("no such text", 0.1)  # a program cannot end while its last text waits in the terminal
+                code = shell.process.poll()
+                check(f"{name}: Ctrl+C ends a script with {what}", code == -signal.SIGINT and "it went on" not in shell.shown(), f"{code} {shell.shown()}")
+                check(f"{name}: the spinner says that {what} was cancelled", re.fullmatch(r"✗ Deploy  cancelled  [\d.]+ m?s", shell.shown().strip()), shell.shown())
+            finally:
+                shell.close()
+        check(f"{name}: a function can tidy up after Ctrl+C, and no file stays behind", os.path.exists(home + "/tidy") and not glob.glob(home + "/cui.*"), str(os.listdir(home)))
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def zsh():
     runs("zsh")
+    stops("zsh")
     posix("zsh", ["zsh", "-f", "-i"], 'PS1="> "; autoload -Uz compinit; compinit -D -u; eval "$(cui init zsh)"')
 
 
 def bash():
     runs("bash")
+    stops("bash")
     posix("bash", ["bash", "--norc", "--noprofile", "-i"], 'PS1="> "; eval "$(cui init bash)"')
 
 
@@ -411,6 +439,13 @@ def pipes():
     check("pipe: spin --wait without a code is a failure", got == ("", 1), str(got))
     got = ends("seq 1 20000 | cui progress Work | tail -1")
     check("pipe: progress passes every line on", got == ("20000\n", 0), str(got))
+    # Every question of a script is another program, and each one takes only its own line.
+    got = ends("printf 'Ann\\nyes\\nLeeds\\nthe rest\\n' | { cui ask Name; cui confirm Sure && cui ask City; cat; }")
+    check("pipe: every question takes one line of the answers", got == ("Ann\nLeeds\nthe rest\n", 0), str(got))
+    got = ends("printf 'name,load\\napi,41\\nworker,12,\\n' | cui table 2>&1 >/dev/null")
+    check("pipe: a line of a CSV that does not fit is said on the error stream", got == ("! Line 3 has 3 values, the head has 2\n", 0), str(got))
+    got = ends("cui table Name,Load api,41 worker 2>&1 >/dev/null")
+    check("pipe: rows that a script gives as words can be short", got == ("", 0), str(got))
     # A pipe can be set so that it does not wait for its reader. Nothing may be lost then.
     got = ends("{ python3 -c 'import os; os.set_blocking(1, False)'; seq 1 50000 | cui progress Work; } | { sleep 1; tail -1; }")
     check("pipe: progress waits for a slow reader", got == ("50000\n", 0), str(got))
@@ -440,6 +475,8 @@ def asks():
         answers("a long text begins with the pipe", "echo first | cui write Text | sed 's/^/got /'", "got first line", [("first", " line\x04")])
         answers("the answers of a form are safe for eval", "x=$(cui form New name docker=on) && eval \"$x\"; echo \"got <$name> $docker\"", "got <it's; $(ls) `ls`> true",
                 [("Name", "it's; $(ls) `ls`" + enter), ("Docker", enter), ("Submit", enter)])
+        got, code = shell.run("cui confirm 'Deploy now?' && echo yes", keys=[("Deploy now", "y")])
+        check("sh: the line of a yes stays", "\n✓ Deploy now?  Yes\nyes\n" in shell.shown(), shell.shown())
         got, code = shell.run("x=$(cui form New name) || echo \"stopped with $?, got <$x>\"", keys=[("Name", "Ann" + escape)])
         check("sh: Esc in a form gives nothing", "stopped with 130, got <>" in got, got[-300:])
         answers("--plain takes the answer from the keyboard and the items from the pipe", "x=$(printf 'one\\ntwo\\n' | cui select --plain); echo \"got <$x>\"", "got <two>", [("2. two", "2" + enter)])
@@ -476,6 +513,17 @@ def shows():
         check("sh: Ctrl+C ends a pager that follows", "it ended" in got, got[-600:])
         got, code = shell.run("cui spin Build --lines -- sh -c 'echo line one; echo line two; exit 3'")
         check("sh: spin shows the lines, and all of them once after a failure", code == "3" and shell.shown().count("line one") == 1 + shell.shown().count("echo line one"), shell.shown())
+        shell.run("clear")
+        got, code = shell.run("cui spin Order -- sh -c 'for i in 1 2 3 4 5 6; do echo out $i; echo err $i >&2; done; exit 3'")
+        check("sh: both streams of a command stay in their order", "".join(f"out {i}\nerr {i}\n" for i in range(1, 7)) in shell.shown(), shell.shown())
+        for what, ready, line in (("spin", "Work  begun", "cui spin Work -- sh -c 'echo begun; read x; test $x = abc'"),
+                                 ("progress", "1 of 2", "{ echo 1; read x < /dev/tty; echo 2; } | cui progress Work --total 2")):
+            shell.run("clear")
+            got, code = shell.run(line, keys=[(ready, "abc\r")])
+            check(f"sh: Enter does not break the picture of {what}, and the command gets the line", code == "0" and len(re.findall("Work", shell.shown().split(line)[-1])) == 1
+                  and re.search(r"\n✓ Work .*\nMARK", shell.shown()), shell.shown())
+        got, code = shell.run("stty -a | grep -c ' -echo '")
+        check("sh: after a spinner the terminal shows typed keys again", "\n0\n" in got, got[-300:])
         got, code = shell.run("printf 'c\\nb\\na\\n' | cui together Work -- sh -c 'echo \"$1 is ready\"' sh | cat")
         check("sh: together gives the output in the order of the items", code == "0" and "c is ready\nb is ready\na is ready\n" in got, got[-400:])
         got, code = shell.run("printf 'c\\nb\\n' | cui together Work -- sh -c '[ $1 = c ] || { echo no luck >&2; exit 4; }' sh")

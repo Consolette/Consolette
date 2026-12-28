@@ -47,7 +47,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     private volatile int _questions;
     private bool _hidden, _cursorHidden, _startsFresh;
     private volatile bool _broken, _silent, _over; // over: the program ends, and nothing is drawn any more
-    private long _promptAt, _silentSince;
+    private long _promptAt, _silentSince, _beat;
     private long _started;
     private int _restRows;
     private TabState _tab;
@@ -115,6 +115,12 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
         _guard?.Dispose();
         _guard = null;
+        GiveKeysBack();
+    }
+
+    private void GiveKeysBack()
+    {
+        if (HasKeys) QuietKeys.End();
     }
 
     /// <summary>Takes a part away. Its last rows stay in the output, above everything that still moves.</summary>
@@ -265,6 +271,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             Paint(_window);
             _painter.Put(Rest());
             Send();
+            GiveKeysBack();
         }
         finally
         {
@@ -454,6 +461,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         foreach (WaitingText text in waiting) Write(text);
         if (_cursorHidden || _tab.State != 0) _painter.Put(Rest());
         Send();
+        GiveKeysBack();
     }
 
     private sealed class Resume(LiveStage stage) : IDisposable
@@ -477,6 +485,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         while (!run.Wait(wait))
         {
             long before = Environment.TickCount64;
+            Volatile.Write(ref _beat, before);
             try
             {
                 Tick();
@@ -535,6 +544,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             _cursorHidden = true;
         }
 
+        if (HasKeys && frame.Height > 0) QuietKeys.Keep();
         _painter.Draw(frame);
         TabState tab = UI.TabProgress ? _parts.Select(p => p.Tab).FirstOrDefault(t => t.State != 0) : default;
         if (tab != _tab) _painter.Put(tab.Codes);
@@ -681,6 +691,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
                 (_silentSince, _silent, _over) = (Clock.GetTimestamp(), true, _over || ends);
                 _target.WriteRaw(Encoding.ASCII.GetBytes("\x1b[?25h" + default(TabState).Codes));
                 (_cursorHidden, _tab) = (false, default);
+                GiveKeysBack();
                 return;
             }
 
@@ -689,6 +700,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             _painter.Put(Rest());
             if (ends) WriteLast();
             Send();
+            GiveKeysBack();
             (_silentSince, _silent) = (Clock.GetTimestamp(), true);
         }
         catch (Exception)
@@ -731,9 +743,13 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         foreach (WaitingText text in _texts.TakeRest()) Write(text);
     }
 
-    /// <summary>After "fg" in the shell other text stands below the old picture, so a new one begins.</summary>
-    public void Continue()
+    /// <summary>
+    /// After "fg" in the shell other text stands below the old picture, so a new one begins. zsh also says "go on" to a program that never
+    /// stopped, after Ctrl+C. Its picture is still the last thing on the screen. <paramref name="stopped"/>: it did stop.
+    /// </summary>
+    public void Continue(bool stopped)
     {
+        if (!stopped && Environment.TickCount64 - Volatile.Read(ref _beat) < 4 * FrameMs) return;
         lock (_gate)
         {
             _painter.Forget();

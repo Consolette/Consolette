@@ -77,6 +77,9 @@ du -sk * | cui chart --columns 2,1 --title "Size of folders"
 
 `name:Title` gives a column another title, `--sort -name` starts with the largest.
 
+An empty list is no mistake: `cui table` shows the names of `--columns`, or `(no data)`, with the exit code 0.
+When a line of a CSV has too many or too few values, the table is there and the error stream says which line it is.
+
 ## Charts and days
 
 ```sh
@@ -121,18 +124,25 @@ inside `$(...)` and between pipes.
 ```sh
 name=$(cui ask "Your name" --default Ann)
 token=$(cui ask "Token" --password)
+version=$(cui ask "Version" --match '^[0-9]+\.[0-9]+$' --hint "Write it like 1.2")
 cui write "What did you change?" | git commit -F -
 cui confirm "Delete everything?" --default no || exit
 cui confirm "Delete the server?" --type web-1 || exit
 answer=$(cui dialog "Save the changes?" "2 files are not saved." -b Save -b Discard -b Cancel)
 ```
 
-| Exit code | Meaning                                |
-|-----------|----------------------------------------|
-| 0         | an answer, or "yes"                    |
-| 1         | "no"                                   |
-| 2         | the command was written wrong          |
-| 130       | cancelled with Esc or Ctrl+C           |
+| Exit code | Meaning                                                                                |
+|-----------|----------------------------------------------------------------------------------------|
+| 0         | an answer, or "yes"                                                                    |
+| 1         | "no", or nobody could answer: there is no terminal, no line in the pipe and no default |
+| 2         | the command was written wrong                                                          |
+| 130       | cancelled with Esc or Ctrl+C                                                           |
+
+`--match` takes a regular expression and asks again until the answer fits it. In a form it is for one field:
+`cui form Release version --match version='^[0-9]+$' --hint version="Only digits"`.
+
+Without a terminal, for example in a test, the answers come from a file or a pipe: `./deploy.sh < answers.txt`.
+Every question takes one line, as `read` does, and leaves the rest for the next one.
 
 ### Choose from a list, a table or files
 
@@ -199,8 +209,11 @@ ls *.png | cui together "Shrinking" -- convert {} -resize 50% small/{}
 items at the same time. Items that fail stay red, and the others go on.
 
 `cui spin` and `ui_run` end with the exit code of the command, also in a script with `set -e` or `pipefail`
-and when a function ends with `exit`. When the output is not a terminal, for example in
-a build on a server, there is no animation, only one line for the start and one for the end.
+and when a function ends with `exit`. In bash and zsh Ctrl+C ends the command and the whole script; in fish
+and PowerShell this is not tested yet. When the output is not a terminal, for example in a build on a
+server, there is no animation, only one line for the start and one for the end.
+
+Keys that somebody presses meanwhile are not shown. A command that reads from the terminal still gets its lines.
 
 Both pass the output on to the next command of a pipe. When that one stops reading, as `head` does, they
 stop too, with the exit code 141.
@@ -211,7 +224,7 @@ stop too, with the exit code 141.
 cui ok "Deployed"
 cui warn "The disk is almost full"
 cui error "No connection"
-cui note "Everything is <bold>up to date</>." --title "Status"
+cui note "Everything is up to date." --title "Status"
 cui rule "Tests"
 cui say "<bold>Done</> in <green>12 s</>"
 cui banner Release --style Gradient
@@ -220,11 +233,16 @@ git log -8 --format='%as=%s' | cui timeline --style Compact
 cui qr https://example.com --caption "Scan me"
 cui chips Travel Food Music --chosen Food
 cui log "Server started" port=5000 --category web
+cui log "The disk is almost full" --kind warning
 make 2>&1 | cui log --category build --style Short
 ```
 
 The words are shown as they are, so a path such as `C:\new` stays a path. For a new line write a real one:
 `$'one\ntwo'` in zsh and bash, `one\ntwo` without quotes in fish, `` "one`ntwo" `` in PowerShell.
+
+Only `cui say` and `cui guide say` read tags such as `<bold>`; a real `<` is written `\<` there: `cui say 'List\<b>'`.
+
+The kinds of `cui log` are `debug`, `info`, `success`, `warning` and `error`, and `--level` is another name for `--kind`.
 
 `cui guide` puts the lines of a script on one line, from the start to the end:
 

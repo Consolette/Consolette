@@ -24,6 +24,34 @@ public class AskTests
     }
 
     [Fact]
+    public void Ask_can_want_a_pattern()
+    {
+        Assert.Equal((0, "1.2"), Run(k => k.Type("abc").Enter().See("Write it like 1.2").Backspace(3).Type("1.2").Enter(), "ask", "Version", "--match", "^[0-9.]+$", "--hint", "Write it like 1.2"));
+        Assert.Equal((0, "12"), Run(k => k.Type("x").Enter().See("The answer has to fit ^[0-9]+$").Backspace().Type("12").Enter(), "ask", "Pin", "--password", "--match", "^[0-9]+$"));
+        Assert.Contains("is no correct pattern", Cui.Wrong("ask", "Version", "--match", "["));
+        Assert.Contains("--hint needs --match", Cui.Wrong("ask", "Version", "--hint", "x"));
+    }
+
+    [Fact]
+    public void Confirm_leaves_its_line_because_it_prints_nothing()
+    {
+        Assert.Equal((0, "✓ Deploy?  Yes"), Run(k => k.Type("y"), "confirm", "Deploy?"));
+        Assert.Equal((1, "✓ Deploy?  No"), Run(k => k.Type("n"), "confirm", "Deploy?"));
+        Assert.Equal((130, "✗ Deploy?  cancelled"), Run(k => k.Escape(), "confirm", "Deploy?"));
+    }
+
+    [Fact]
+    public void Every_question_takes_only_its_line()
+    {
+        using var input = new MemoryStream("\ufeffAnn É\r\n\nLeeds\nthe rest\nof it"u8.ToArray());
+        Assert.Equal("Ann É", new OwnLine(input).ReadLine());
+        Assert.Equal("", new OwnLine(input).ReadLine());
+        Assert.Equal("Leeds", new OwnLine(input).ReadLine());
+        Assert.Equal("the rest\nof it", new OwnLine(input).ReadToEnd());
+        Assert.Null(new OwnLine(input).ReadLine());
+    }
+
+    [Fact]
     public void Confirm_speaks_with_its_exit_code()
     {
         Assert.Equal(0, Run(k => k.Type("y"), "confirm", "Sure?").Code);

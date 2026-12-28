@@ -40,14 +40,21 @@ ui_run() {
     set +e
     _cui_log=$(mktemp "${TMPDIR:-/tmp}/cui.XXXXXX") || exit
     trap 'rm -f -- "$_cui_log"' EXIT
-    trap 'exit 130' INT
+    trap : INT
     (
+      trap : INT
       ( eval "$_cui_trap"; case $_cui_set in *e*) set -e ;; esac; "$@" ) >|"$_cui_log" 2>&1 </dev/null
       _cui_code=$?
       echo "$_cui_code"
       exit "$_cui_code"
     ) | cui spin "$_cui_text" --wait --log "$_cui_log"
-    exit "${PIPESTATUS[0]}"
+    _cui_code=${PIPESTATUS[*]}
+    if [ "${_cui_code#* }" = 130 ]; then # Ctrl+C: this shell ends by the same signal, or the script would go on with its next line
+      rm -f -- "$_cui_log"
+      trap - EXIT INT
+      kill -INT "$(exec sh -c 'echo $PPID')"
+    fi
+    exit "${_cui_code% *}"
   )
 }
 

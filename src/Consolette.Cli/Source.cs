@@ -84,7 +84,8 @@ internal sealed record Source(string? File, string From, string? Columns, string
         Data data = AreGiven(words)
             ? fromWords(words)
             : Data.Parse(Piped(File) ?? throw new UiAppException("There is no data. Send it through a pipe, or give it as words.", 2), From);
-        if (data.Headers.Count == 0) return data;
+        if (data.Headers.Count == 0) return Data.Of([.. Data.NamesOf(Columns).Select(one => one.Title ?? one.Name)], []); // nothing came, and that is no mistake
+        if (data.Uneven is not null && !AreGiven(words)) UI.WriteTo(UiOutput.Error, () => UI.Warn(data.Uneven));
         if (shape is not null) data = shape(data);
         // Sort first: the column can be one that is not shown.
         if (Sort is not null) data = data.Sort(Sort);

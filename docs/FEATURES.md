@@ -394,6 +394,6 @@ public sealed class Member
 | A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |
 | macOS and Linux | – | yes, tested in real terminals |
 | Windows | – | partly: the tests run there, but no one has looked at it in a real window |
-| One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, about 4 MB for a small program |
+| One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, about 3 MB for a small program |
 | .NET versions | – | .NET 10 only |
 | NuGet package | – | no, add the project from the repository |
