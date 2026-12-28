@@ -23,6 +23,8 @@ public sealed class Select<T> : ListPrompt<Select<T>, T, T>
 
     private protected override (string, string)[] KeyNames => [("Enter", "choose"), ("Esc", "cancel")];
 
+    private protected override string? ArrowsDo => "choose";
+
     private protected override void DefaultChanged(T value) => GoTo(value);
 
     private protected override Node? AtStart(List<Node> items) => HasDefault ? ItemWith(DefaultValue, items) : null;

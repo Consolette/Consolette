@@ -97,6 +97,8 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         return true;
     }
 
+    private protected override string? ArrowsDo => _onTime ? "change" : base.ArrowsDo;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (!_onTime) return key.Key == ConsoleKey.Tab || key.KeyChar == ' ' ? GoToTime() : base.Use(key);

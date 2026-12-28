@@ -12,22 +12,25 @@ public sealed class LiveStatus : IDisposable
     private readonly Lock _lock = new();
     private readonly OutputLog _log = new();
     private Part? _part;
-    private StyledLine _text;
+    private StyledLine _text, _first; // _first: the one that the step began with
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
     private StatusStyle _signs = StatusStyles.Letters;
-    private bool _showsTime = true, _said, _disposed;
+    private bool _showsTime = true, _said, _disposed, _leavesNothing;
     private long _began;
 
     internal LiveStatus(StyledLine text)
     {
-        _text = text;
+        _text = _first = text;
         _stage = _output.Stage;
         Begin();
     }
 
     // ------------------------------------------------------------------ while it runs
 
-    /// <summary>Changes the text. After <see cref="Ok"/> or <see cref="Error"/> it begins the next step.</summary>
+    /// <summary>
+    /// Changes the text. After <see cref="Ok"/> or <see cref="Error"/> it begins the next step. <c>UI.Status("Restoring", s => …)</c> ends
+    /// with its first text and the whole time, when the work did not say how it went.
+    /// </summary>
     public LiveStatus Text(StyledLine text)
     {
         lock (_lock)
@@ -72,6 +75,16 @@ public sealed class LiveStatus : IDisposable
         return this;
     }
 
+    /// <summary>
+    /// Removes the spinner at the end, also after <c>UI.Status("Loading", work)</c>. Without this a line says how it went. What
+    /// <see cref="Ok"/>, <see cref="Error"/> and <see cref="Warn"/> write stays.
+    /// </summary>
+    public LiveStatus LeaveNothing(bool nothing = true)
+    {
+        _leavesNothing = nothing;
+        return this;
+    }
+
     /// <summary>Writes a text or a component above the spinner. <c>UI.Say</c> and <c>Console.WriteLine</c> go there too.</summary>
     public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
@@ -105,8 +118,8 @@ public sealed class LiveStatus : IDisposable
     internal void Close(Exception? error)
     {
         bool open;
-        lock (_lock) open = _part is not null || !_said;
-        if (open && error is null) Ok();
+        lock (_lock) open = (_part is not null || !_said) && !(_leavesNothing && _stage is not null); // a pipe keeps every line
+        if (open && error is null) Ok(_first); // the last text is only the end of the work, and the time is the one of all
         else if (open && error is OperationCanceledException) Warn(UI.Line(Said($"{_text.PlainText} was cancelled")));
         else if (open) Error(UI.Line(_text).Text(": " + error!.Message));
         Dispose();
@@ -115,6 +128,7 @@ public sealed class LiveStatus : IDisposable
     private void Begin()
     {
         _began = _output.Clock.GetTimestamp();
+        _first = _text;
         _part = new Part(this);
         if (_stage is null) WriteBegin();
         else _stage.Begin(_part, _output);

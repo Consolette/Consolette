@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Consolette;
 
-/// <summary>Asks for a whole number: <c>new NumberBox("Port").Range(1, 65535).Ask()</c>. Up and down change it by one step.</summary>
+/// <summary>Asks for a whole number: <c>new NumberBox("Port").Range(1, 65535).Ask()</c>. Up and down change it by one step; in a form they go to the next field.</summary>
 public sealed class NumberBox : NumberPrompt<NumberBox, long>
 {
     /// <summary>Creates the question.</summary>
@@ -108,10 +108,11 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected override bool Use(ConsoleKeyInfo key) => key.Key switch
     {
-        ConsoleKey.UpArrow => Move(1),
-        ConsoleKey.DownArrow => Move(-1),
-        ConsoleKey.PageUp => Move(10),
-        ConsoleKey.PageDown => Move(-10),
+        // In a form the arrows go from field to field. Somebody who walks through it must not change a number on the way.
+        ConsoleKey.UpArrow when !InForm => Move(1),
+        ConsoleKey.DownArrow when !InForm => Move(-1),
+        ConsoleKey.PageUp when !InForm => Move(10),
+        ConsoleKey.PageDown when !InForm => Move(-10),
         _ => base.Use(key),
     };
 

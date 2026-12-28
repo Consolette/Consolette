@@ -7,12 +7,13 @@ namespace Consolette.Tests;
 public class BarChartTests
 {
     [Fact]
-    public void Empty_chart_renders_nothing()
+    public void Empty_chart_says_that_there_is_no_data()
     {
         var chart = new BarChart();
         var buffer = ScreenBuffer.Create(80, 24);
         int rows = chart.Render(buffer);
-        Assert.Equal(0, rows);
+        Assert.Equal(1, rows);
+        Assert.Equal("(no data)", chart.ToText());
     }
 
     [Fact]

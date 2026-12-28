@@ -85,6 +85,13 @@ public sealed partial class Pager
         }
     }
 
+    /// <summary>Everything as rows, when the window it stands in is written into a pipe.</summary>
+    private List<Row> Printed(int width)
+    {
+        if (_lines is null) return _content.RowsFor(width);
+        lock (_lines) return [.. _lines.SelectMany(line => new AnsiText(line).RowsFor(width))];
+    }
+
     /// <summary>Shows the lines while they come, until the user closes the pager.</summary>
     internal static async Task ShowAsync(IAsyncEnumerable<string> lines, string title, CancellationToken cancellationToken)
     {

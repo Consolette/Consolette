@@ -2,7 +2,8 @@ namespace Consolette;
 
 /// <summary>
 /// Program code in colors: <c>new CodeBlock(code, "csharp").Title("Program.cs").LineNumbers().Highlight(3, 5)</c>.
-/// A language that is not known is shown as plain text.
+/// A language that is not known is shown as plain text. In a pipe or a file a look without a frame, such as <see cref="CodeStyles.Plain"/>,
+/// does not break long lines, so another program can read them.
 /// </summary>
 public sealed class CodeBlock : UiBlock<CodeBlock>
 {
@@ -89,6 +90,9 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
     private protected override bool DrawsTitle => _style.Frame is not null || _style.Rules is not null || _style.Header || _style.Window;
 
     private protected override bool IsAscii => _style.Ascii;
+
+    private protected override List<Row>? RowsOfData(UiTheme theme) =>
+        !_cut && _style is { Frame: null, Rules: null, Bar: null, Filled: false } ? Lines(int.MaxValue, theme, narrow: false) : null;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => CodeText.Fit(width, room => Arrange(room, theme));
 

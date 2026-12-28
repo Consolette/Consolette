@@ -259,7 +259,7 @@ public sealed partial class StatCard
 {
     /// <summary>A card with a name and an exact number. 12.50 keeps its decimals.</summary>
     [OverloadResolutionPriority(-1)]
-    public StatCard(StyledLine name, decimal value) : this(name, ValueFormat.Number(value))
+    public StatCard(StyledLine name, decimal value) : this(name, ValueFormat.Number(value), (double)value)
     {
     }
 

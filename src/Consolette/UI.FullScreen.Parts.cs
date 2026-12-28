@@ -39,8 +39,15 @@ public sealed partial class UiScreen
     /// <summary>The window that is drawn now, or null outside of one.</summary>
     internal static UiScreen? Drawing => _meeting?.Screen;
 
-    /// <summary>True while the last line of the window names the keys, so the parts do not do it too.</summary>
-    internal static bool NamesKeys => _meeting is { NamesKeys: true };
+    /// <summary>True while the last picture is written into a pipe. Nobody can press a key there, so a list or a table is only what is in it.</summary>
+    [field: ThreadStatic]
+    internal static bool IsForPipe { get; private set; }
+
+    /// <summary>True while the last line of the window names the keys, or nobody has keys, so the parts do not name them.</summary>
+    internal static bool NamesKeys => IsForPipe || _meeting is { NamesKeys: true };
+
+    /// <summary>True when letters are keys of the program, so a list or a table is filtered only after "/".</summary>
+    internal static bool LettersAreTaken => _meeting?.Screen._keys is { HasLetters: true };
 
     /// <summary>True when there are several parts, so everybody has to see which one gets the keys.</summary>
     internal static bool ShowsFocus => _meeting is { Several: true };
@@ -174,6 +181,20 @@ public sealed partial class UiScreen
         }
 
         return changed;
+    }
+
+    private static void PrintForPipe(Func<UiComponent> draw)
+    {
+        bool before = IsForPipe;
+        IsForPipe = true;
+        try
+        {
+            UI.Print(draw());
+        }
+        finally
+        {
+            IsForPipe = before;
+        }
     }
 
     /// <summary>Goes on with what the questions in the picture load beside the keys. True while it is not finished.</summary>

@@ -45,8 +45,8 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
     // ------------------------------------------------------------------ fields
 
     /// <summary>
-    /// Adds a field that fits the type of the property: a text, a number, a yes/no switch, a list for an enum, a day, a time, and your own types
-    /// that <c>UI.Values</c> knows.
+    /// Adds a field that fits the type of the property: a text, a number, a yes/no switch, a list for an enum, a day, a time, several texts or
+    /// numbers with commas between them, and your own types that <c>UI.Values</c> knows.
     /// </summary>
     /// <param name="property">The property, for example <c>u => u.Name</c>.</param>
     /// <param name="code">Comes from the compiler.</param>

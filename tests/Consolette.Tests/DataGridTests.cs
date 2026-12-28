@@ -580,8 +580,8 @@ public sealed class DataGridTests
             return message;
         }
 
-        Assert.Contains("standard input is redirected and has no more lines for \"Server\"", Error("", () => UI.Pick("Server", Servers)));
-        Assert.Contains("standard input is redirected and has no more lines", Error("", () => UI.PickMany(Servers)));
+        Assert.Contains("\"Server\" needs an answer, but there is no terminal", Error("", () => UI.Pick("Server", Servers)));
+        Assert.Contains("\"Question\" needs an answer, but there is no terminal", Error("", () => UI.PickMany(Servers)));
         Assert.Contains("\"mars\"", Error("mars\n", () => UI.Pick("Server", Servers)));
         Assert.Contains("at least 2", Error("srv-1\n", () => new MultiDataGrid<Server>("Servers", Servers).Min(2).Ask()));
     }

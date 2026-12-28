@@ -36,7 +36,7 @@ public sealed class ProgressPiecesTests
             Assert.Equal([22, 22], lengths[3..]);
             task.Advance(50);
         });
-        Assert.Equal(44, Full(screen.Text)); // full at once
+        Assert.Equal(42, Full(screen.Text)); // full at once, beside the sign of the end
     }
 
     [Fact]

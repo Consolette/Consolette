@@ -9,6 +9,12 @@ public partial class UiComponent
     internal virtual bool WantsHeight => false;
 
     /// <summary>
+    /// True for a component that can also be higher or lower than it is alone: a chart without a height of its own, and everything with one
+    /// inside. In an area it gets the rows that are left, when nothing there wants the height.
+    /// </summary>
+    internal virtual bool CanGrow => WantsHeight;
+
+    /// <summary>
     /// The rows in an area of this size. A frame goes around all of it, a text stays as high as it is.
     /// There can be more rows than fit: the area cuts them and says so.
     /// </summary>

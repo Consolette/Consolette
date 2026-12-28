@@ -63,7 +63,7 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         (List<(string Label, double Value, UiColor? Color)> items, double total) = Shown(theme.Muted);
-        if (items.Count == 0) return [];
+        if (items.Count == 0) return RowKit.NoData(theme);
         if (_style.OneBar) return OneBar(items, total, width, theme);
 
         int decimals = ChartNumbers.Decimals(items.Select(item => item.Value));

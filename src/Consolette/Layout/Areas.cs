@@ -10,6 +10,28 @@ internal static class Areas
     [ThreadStatic]
     internal static bool HeightIsFree;
 
+    /// <summary>
+    /// True while something is drawn as high as what stands beside it. A frame grows with its neighbours, but a chart keeps its own
+    /// height: beside a table of 60 rows it would become 60 rows high.
+    /// </summary>
+    [ThreadStatic]
+    internal static bool HeightIsOfNeighbours;
+
+    /// <summary>A component as high as its neighbours.</summary>
+    public static List<Row> AsHighAsOthers(UiComponent cell, int width, int height)
+    {
+        bool outside = HeightIsOfNeighbours;
+        HeightIsOfNeighbours = !cell.WantsHeight;
+        try
+        {
+            return cell.Fill(width, height);
+        }
+        finally
+        {
+            HeightIsOfNeighbours = outside;
+        }
+    }
+
     /// <summary>Moves the rows as one block to the middle or to the right of the width.</summary>
     public static List<Row> Across(List<Row> rows, int width, TextAlignment alignment)
     {

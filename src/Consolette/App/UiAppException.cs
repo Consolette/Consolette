@@ -21,6 +21,6 @@ public class UiAppException(string message, int exitCode = 1) : Exception(messag
     public static UiAppException Unknown(string kind, string typed, IEnumerable<string> possible)
     {
         string[] all = [.. possible];
-        return new UiAppException($"There is no {kind} \"{typed}\".{Nearest.Hint(typed, all)}", 2) { More = $"Possible: {string.Join(", ", all)}" };
+        return new UiAppException(Said($"There is no {kind} \"{typed}\".") + Nearest.Hint(typed, all), 2) { More = Said($"Possible: {string.Join(", ", all)}") };
     }
 }

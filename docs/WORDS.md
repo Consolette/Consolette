@@ -183,6 +183,7 @@ Press Backspace to see more
 Press Backspace to see more items
 Press Esc to see all rows
 Press any key to go on
+Question
 Shift
 Show the help
 Shows the commands
@@ -191,6 +192,9 @@ Space
 Start
 Submit
 Tab completion:
+The answer "{0}" to {1} is not possible.
+The answer to {0} is not possible.
+The answers to {0} are not complete.
 The check was cancelled
 The drives
 The editor "{0}" does not start
@@ -209,6 +213,7 @@ There is no file "{0}".
 There is no folder "{0}"
 There is no folder "{0}".
 There is no program "{0}"
+There is no {0} "{1}".
 There is nothing that can be chosen
 There is nothing to choose
 There is nothing to choose from
@@ -393,6 +398,7 @@ start, end
 stopped
 stopped at {0}%
 stopped:
+stopping
 switch
 tab
 take
@@ -419,6 +425,7 @@ waiting
 waiting:
 warning:
 week
+with commas between them
 without it: {0}
 words to look for
 working
@@ -444,7 +451,11 @@ yesterday
 {0} left
 {0} lines
 {0} lines became one
+{0} must be from {1} to {2}, not "{3}".
+{0} must be from {1} to {2}.
 {0} needs a value: {1} <{2}>
+{0} needs an answer, but the input has ended.
+{0} needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.
 {0} needs at least {1}.
 {0} needs {1}, not "{2}".
 {0} needs {1}.

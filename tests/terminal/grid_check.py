@@ -125,12 +125,12 @@ def cases(app):
         t = Tool(app, "pick", stdin="", need="srv-1 ", env={"CI": ""})
         t.keys(DOWN, ENTER)
         t.end()
-        return t.problems((any("srv-2" in line for line in t.lines()), "the row that was chosen is not there"), (b"Cannot read" not in t.raw, "an error"))
+        return t.problems((any("srv-2" in line for line in t.lines()), "the row that was chosen is not there"), (b"needs an answer" not in t.raw, "an error"))
 
     def no_answer_on_a_build_server():
-        t = Tool(app, "pick", stdin="", need="Cannot", rows=40, env={"CI": "true"})
+        t = Tool(app, "pick", stdin="", need="needs an answer", rows=40, env={"CI": "true"})
         t.end(limit=10)
-        return t.problems(("Cannot read a prompt" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
+        return t.problems(("needs an answer, but there is no terminal" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
 
     def simple_terminal():
         t = Tool(app, "browse", env={"TERM": "dumb", "COLORTERM": ""}, need="end", rows=400)

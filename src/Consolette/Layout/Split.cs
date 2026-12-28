@@ -100,6 +100,19 @@ public sealed partial class Split : UiBlock<Split>
         return Areas.Divide([.. parts.Select(p => turned ? new Areas.Want(0, 1, 0) : new Areas.Want(p.Fixed, p.Weight, p.Least))], space);
     }
 
+    /// <summary>An area that gets no row or no column disappears together with one of its lines. Else two lines would touch each other.</summary>
+    private static int[] WithoutEmpty(List<SplitArea> parts, Func<int[]> divide)
+    {
+        int[] sizes = divide();
+        while (parts.Count > 1 && Array.LastIndexOf(sizes, 0) is >= 0 and var empty)
+        {
+            parts.RemoveAt(empty);
+            sizes = divide();
+        }
+
+        return sizes;
+    }
+
     /// <summary>
     /// Finds the rectangle of every area. Without <paramref name="natural"/> the height is shared by the sizes that the
     /// areas have. With it every area is as high as its content, and together they are at least <paramref name="height"/> high.
@@ -117,7 +130,7 @@ public sealed partial class Split : UiBlock<Split>
         if (SideBySide(area, parts, width))
         {
             int gap = Between(true);
-            int[] widths = Shares(area, parts, true, width - gap * (parts.Count - 1));
+            int[] widths = WithoutEmpty(parts, () => Shares(area, parts, true, width - gap * (parts.Count - 1)));
             for (int pass = natural ? 0 : 1; pass < 2; pass++)
             {
                 // The first pass finds the highest area, which gives the height for all.
@@ -145,9 +158,12 @@ public sealed partial class Split : UiBlock<Split>
         {
             // Too little height: the last areas go first.
             while (parts.Count > 1 && parts.Count + between * (parts.Count - 1) > height) parts.RemoveAt(parts.Count - 1);
-            int space = height - between * (parts.Count - 1);
-            heights = Shares(area, parts, false, space);
-            if (Areas.HeightIsFree) heights = Enough(area, parts, heights, [.. parts.Select(p => Needed(area, p, x, width, whole))], space);
+            heights = WithoutEmpty(parts, () =>
+            {
+                int space = height - between * (parts.Count - 1);
+                int[] shares = Shares(area, parts, false, space);
+                return Areas.HeightIsFree ? Enough(area, parts, shares, [.. parts.Select(p => Needed(area, p, x, width, whole))], space) : shares;
+            });
         }
 
         for (int i = 0; i < parts.Count; i++)

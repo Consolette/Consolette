@@ -78,7 +78,10 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
     public CommandDefinition? Find(string name) => Commands.Find(c => c.Names.Contains(name, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>Adds a rule for the values so far.</summary>
-    public void Need(Func<CommandValues, bool> ok, string message) => Rules.Add(new CommandRule(ok, message, Arguments.Any()));
+    public void Need(Func<CommandValues, bool> ok, string message) => Need(ok, () => message);
+
+    /// <summary>The same with a message in the language of the user.</summary>
+    public void Need(Func<CommandValues, bool> ok, Func<string> message) => Rules.Add(new CommandRule(ok, message, Arguments.Any()));
 
     public void Add(Parameter parameter)
     {
@@ -101,4 +104,4 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 }
 
 /// <summary>What the values of a command must fulfill. A rule that looks at arguments counts only when the command itself runs: a command below has other arguments.</summary>
-internal readonly record struct CommandRule(Func<CommandValues, bool> Ok, string Message, bool UsesArguments);
+internal readonly record struct CommandRule(Func<CommandValues, bool> Ok, Func<string> Message, bool UsesArguments);

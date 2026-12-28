@@ -145,7 +145,13 @@ internal sealed class CommandLine(CommandDefinition root)
         words.Add(word);
     }
 
-    private static UsageError NoValue(Parameter option) => new(Said($"{option.Label} needs a value: {option.Label} <{option.ValueName}>"));
+    private static UsageError NoValue(Parameter option)
+    {
+        string value = CommandHelp.Value(option);
+        // Many words do not stand in the option itself, so they get a line of their own.
+        string[] words = option.OnlyChoices && value == option.ValueName ? option.Offered() : [];
+        return new(Said($"{option.Label} needs a value: {option.Label} <{value}>"), words.Length > 0 ? Said($"Possible: {string.Join(", ", words)}") : null);
+    }
 
     private UsageError Unknown(string shown, string typed)
     {
@@ -211,11 +217,11 @@ internal sealed class CommandLine(CommandDefinition root)
         // Ask only when the rest is right, so nobody answers for nothing.
         bool ask = missing.Count == 0 && asked.Count > 0 && MissingValues.CanAsk();
         if (!ask) missing.AddRange(asked.Where(p => !p.HasFallback));
-        string[] names = [.. missing.Select(p => p.IsNamed ? $"{p.Label} <{p.ValueName}>" : p.Label)];
+        string[] names = [.. missing.Select(p => p.IsNamed ? $"{p.Label} <{CommandHelp.Value(p)}>" : p.Label)];
         if (names.Length > 0) throw new UsageError(names.Length == 1 ? Said($"{names[0]} is missing.") : Said($"These are missing: {string.Join(", ", names)}"));
         foreach (Parameter parameter in asked) values.Set(parameter, ask ? MissingValues.Ask(parameter) : parameter.Fallback);
         foreach (CommandRule rule in Command.Chain.SelectMany(c => c == Command ? c.Rules : c.Rules.Where(r => !r.UsesArguments)))
-            if (!Parameter.Holds(() => rule.Ok(values), CanHaveSecret)) throw new UsageError(rule.Message);
+            if (!Parameter.Holds(() => rule.Ok(values), CanHaveSecret)) throw new UsageError(rule.Message());
         return values;
     }
 

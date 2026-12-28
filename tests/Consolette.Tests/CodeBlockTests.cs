@@ -5,6 +5,19 @@ public class CodeBlockTests
     private const string Code = "int a = 1;\nint b = 2;\nreturn a + b;";
 
     [Fact]
+    public void In_a_pipe_code_without_a_frame_keeps_its_lines()
+    {
+        string line = "var names = new[] { " + string.Join(", ", Enumerable.Repeat("\"name …\"", 20)) + " };", code = $"// one\n{line}\n";
+        Assert.Equal(code, UI.Capture(() => UI.Print(new CodeBlock(code, "csharp").Style(CodeStyles.Plain))));
+        Assert.Equal($"1 │ // one\n2 │ {line}\n", UI.Capture(() => UI.Print(new CodeBlock(code, "csharp").Style(CodeStyles.Numbered))));
+        Assert.Equal($"Names\n// one\n{line}\n", UI.Capture(() => UI.Print(new CodeBlock(code, "csharp").Style(CodeStyles.Plain).Title("Names"))));
+        // A frame is a picture, and Shorten() is what somebody wants.
+        Assert.Contains("↪", UI.Capture(() => UI.Code(code, "csharp")));
+        Assert.All(UI.Capture(() => UI.Print(new CodeBlock(code, "csharp").Style(CodeStyles.Plain).Shorten())).Split('\n'), row => Assert.InRange(row.Length, 0, 80));
+    }
+
+
+    [Fact]
     public void Shows_code_in_a_pane() => Shown.Is("""
         ╭─ Sum.cs ──────╮
         │ int a = 1;    │

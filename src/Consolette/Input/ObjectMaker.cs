@@ -61,8 +61,10 @@ internal sealed class ObjectMaker<[DynamicallyAccessedMembers(Members)] T> where
     private (bool IsKnown, object? Value) StartOf(PropertyInfo property) =>
         _example is not null ? (true, property.GetValue(_example)) : ParameterOf(property) is { HasDefaultValue: true } parameter ? (true, parameter.DefaultValue) : (false, null);
 
-    /// <summary>An empty field changes nothing when there was no text before.</summary>
-    private object? Kept(PropertyInfo property, object? value) => value is "" && StartOf(property) is (true, null) ? null : value;
+    /// <summary>An empty field changes nothing when there was no text and no list before.</summary>
+    private object? Kept(PropertyInfo property, object? value) => IsEmpty(value) && StartOf(property) is (true, null) ? null : value;
+
+    private static bool IsEmpty(object? value) => value is "" or System.Collections.ICollection { Count: 0 };
 
     /// <summary>0, no and an empty text of a new object are no values that somebody has chosen.</summary>
     private static bool IsNothing(object? value) => value switch
@@ -126,7 +128,7 @@ internal sealed class ObjectMaker<[DynamicallyAccessedMembers(Members)] T> where
             if (!CanSet(property) || ParameterOf(property) is not null) continue;
             if (values.TryGetValue(property.Name, out object? value))
             {
-                if (value is not "" || property.GetValue(made) is not null) Set(property, made, value);
+                if (!IsEmpty(value) || property.GetValue(made) is not null) Set(property, made, value);
             }
             else if (_hasGiven) Set(property, made, property.GetValue(_given));
         }

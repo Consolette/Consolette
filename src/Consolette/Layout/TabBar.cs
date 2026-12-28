@@ -120,6 +120,8 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
     // The content of the open tab gets the height of the window or the area.
     internal override bool WantsHeight => _tabs.Count > 0 && _tabs[_selected].Content is { WantsHeight: true };
 
+    internal override bool CanGrow => _tabs.Count > 0 && _tabs[_selected].Content is { CanGrow: true };
+
     private protected override List<Row> Layout(int width, UiTheme theme) => Picture(width, 0, theme);
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme) => Picture(width, height, theme);

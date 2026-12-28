@@ -45,7 +45,12 @@ public sealed class ProgressColumns
     internal Column Tally => field ??= new(Kind.Tally, 7, false,
         c => RowKit.Of(c.Now.Tally(withGood: !HasAmount && c.Room >= 60, onlyWorst: c.Room < 44), c.Now.Failed > 0 ? c.Theme.ErrorStyle.Bold(false) : c.Theme.MutedStyle));
 
+    /// <summary>The sign of a task that has ended, for columns that have none. Nobody could see without colors that it failed.</summary>
+    internal static Column EndSign { get; } = new(Kind.Sign, 0, false, _ => []);
+
     internal static ProgressColumns Usual() => new ProgressColumns().Spinner().Name().Bar().Percent().TimeLeft().Note();
+
+    internal static ProgressColumns Sizes() => new ProgressColumns().Spinner().Name().Bar().Percent().Bytes().Speed().TimeLeft().Note();
 
     private ProgressColumns Add(Kind kind, int rank, bool right, Func<Cell, Row> draw, Func<Cell, int>? least = null)
     {
@@ -53,7 +58,7 @@ public sealed class ProgressColumns
         return this;
     }
 
-    /// <summary>A spinner while the task runs, then a sign that says how it went.</summary>
+    /// <summary>A spinner while the task runs, then a sign that says how it went. Without this column the sign comes in front at the end.</summary>
     public ProgressColumns Spinner(SpinnerStyle? style = null)
     {
         SpinnerLook = style;

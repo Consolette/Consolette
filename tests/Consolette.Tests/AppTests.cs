@@ -84,6 +84,7 @@ public class AppTests
               remote    Works with other shops
 
             More about a command: shop add --help
+            Tab completion: shop --completion zsh (bash, fish, powershell)
             """.ReplaceLineEndings("\n"), Shop([]).Test("").Output);
         string add = """
             shop add  Adds an item
@@ -102,6 +103,57 @@ public class AppTests
         Assert.Equal(add, Shop([]).Test("add --help").Output);
         Assert.Equal(add, Shop([]).Test("help add").Output);
         Assert.Equal(add, Shop([]).Test("add -h").Output);
+    }
+
+    [Fact]
+    public void Every_program_says_how_Tab_completion_is_switched_on()
+    {
+        string line = "Tab completion: a --completion zsh (bash, fish, powershell)";
+        Assert.EndsWith($"\n\n{line}", UI.App("a", "A").Do(() => { }).Test("--help").Output);
+        UiCommand app = UI.App("a", "A").Command("x", "X", c => c.Do(() => { }));
+        Assert.EndsWith($"\n\nMore about a command: a x --help\n{line}", app.Test("--help").Output);
+        Assert.DoesNotContain(line, app.Test("x --help").Output);
+        Assert.EndsWith($"\n{line}\nMany commands in a row: a", app.Shell("> ").Test("--help").Output);
+    }
+
+    [Fact]
+    public void An_option_whose_type_can_be_null_may_be_left_out()
+    {
+        (DateOnly?, int?, DayOfWeek?)? got = null;
+        UiCommandBase app = UI.App("t", "Test").Option<DateOnly?>("due|d", "The last day").Option<int?>("count", "How many").Range(1, 5).Option<DayOfWeek?>("day", "Day").Do((due, count, day) => got = (due, count, day));
+        Assert.Equal(0, app.Test("").ExitCode);
+        Assert.Equal((null, null, null), got);
+        Assert.Equal(0, app.Test("--due 2027-03-31 --count 3 --day friday").ExitCode);
+        Assert.Equal((new DateOnly(2027, 3, 31), 3, DayOfWeek.Friday), got);
+        Assert.DoesNotContain("needed", app.Test("--help").Output);
+        Assert.Contains("  t [options]\n", app.Test("--help").Output);
+        Assert.Equal("✗ --count must be from 1 to 5, not \"9\".", app.Test("--count 9").Errors.Split('\n')[0]);
+        Assert.Equal("✗ --count <number> is missing.\nHelp: t --help", UI.App("t", "Test").Option<int>("count", "How many").Do(_ => { }).Test("").Errors); // int must be given
+    }
+
+    [Theory]
+    [InlineData("--color", "✗ --color needs a value: --color <red|dark-blue>\nHelp: t --help")]
+    [InlineData("--color red --day", "✗ --day needs a value: --day <text>\nPossible: sunday, monday, tuesday, wednesday, thursday, friday, saturday\nHelp: t --help")]
+    [InlineData("--color red --name", "✗ --name needs a value: --name <text>\nHelp: t --help")]
+    [InlineData("", "✗ --color <red|dark-blue> is missing.\nHelp: t --help")]
+    public void A_missing_value_shows_the_words_that_are_possible(string line, string errors) =>
+        Assert.Equal(errors, UI.App("t", "Test").Option<Color>("color", "The color").Option("day", "The day", DayOfWeek.Monday).Option("name", "The name", "").Do((_, _, _) => { }).Test(line).Errors);
+
+    [Theory]
+    [InlineData("Ann\n40\n", "✗ The answer \"40\" to \"Effort\" is not possible. Please type a number from 1 to 10")]
+    [InlineData("Ann\n", "✗ \"Effort\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.")]
+    public void An_answer_of_a_pipe_that_is_wrong_or_missing_is_one_line_and_the_code_2(string input, string errors)
+    {
+        UiAppResult result = null!;
+        UiCommand app = UI.App("t", "Test").Do(() => new Form("New").Text("name", "Name").Number("effort", "Effort", x => x.Range(1, 10)).Ask());
+        PipeTests.With(input, () => result = app.Test(""));
+        Assert.Equal((2, errors), (result.ExitCode, result.Errors));
+        // The program can still decide about it, and an error of its own code keeps the place in the code.
+        PipeTests.With(input, () => result = app.OnError(e => e is InvalidOperationException ? 7 : null).Test(""));
+        Assert.Equal(7, result.ExitCode);
+        result = UI.App("t", "Test").Do(() => { throw new InvalidOperationException("My own"); }).Test("");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("InvalidOperationException", result.Errors);
     }
 
     [Fact]

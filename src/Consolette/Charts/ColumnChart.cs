@@ -12,7 +12,7 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
     private const string Eighths = "▁▂▃▄▅▆▇";
 
     private ColumnChartStyle _style = ColumnChartStyles.Solid;
-    private int _height = 8;
+    private int _height; // 0: 8 rows, or what its area has
 
     /// <summary>One column for every item of a list.</summary>
     public static ColumnChart From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value) =>
@@ -29,7 +29,7 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
         return this;
     }
 
-    /// <summary>Sets how many rows the columns can grow. The default is 8.</summary>
+    /// <summary>Sets how many rows the columns can grow. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public ColumnChart Height(int rows)
     {
         _height = Math.Max(1, rows);
@@ -38,12 +38,17 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
 
     private protected override bool IsAscii => _style.Ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    internal override bool CanGrow => _height == 0 && !Areas.HeightIsOfNeighbours;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int area, UiTheme theme)
     {
+        if (!CanGrow) area = 0;
         List<ChartItem> all = Shown();
         (double low, double high) = Range(all);
         double range = high - low;
-        if (all.Count == 0) return [];
+        if (all.Count == 0) return RowKit.NoData(theme);
         bool flat = range <= 0; // all values are 0: only the numbers, the line and the names
 
         // The scale at the left, when there is enough space.
@@ -56,19 +61,23 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
         List<(ChartItem Item, int Index)> items = [.. all.Select((item, i) => (item, i))];
         if (joined) items = Joined(items, room);
 
-        int below = flat ? 0 : low < 0 ? Math.Clamp((int)Math.Round(-low / range * _height), 1, Math.Max(1, _height - 1)) : 0;
-        int above = high > 0 ? Math.Max(1, _height - below) : 0;
         // Numbers never touch each other: when they are too wide, first the decimals go, then the numbers.
         bool Fit(Func<double, string> text) => items.All(i => CharacterWidth.Width(text(i.Item.Value)) < cell + gap);
         Func<double, string> number = Fit(Number) ? Number : Rounded;
         bool numbers = _style.ShowValues && Fit(number);
 
+        // The columns of an area get the rows that the line, the names and the numbers leave.
+        List<Row> labels = _style.ShowLabels ? Labels() : [];
+        int sides = low < 0 && high > 0 ? 2 : 1, height = _height > 0 ? _height : area > 0 ? area - 1 - labels.Count - (numbers ? sides : 0) : 8;
+        if (area > 0 && height < sides) (numbers, height) = (false, Math.Max(sides, area - 1 - labels.Count)); // a very low area
+        int below = flat ? 0 : low < 0 ? Math.Clamp((int)Math.Round(-low / range * height), 1, Math.Max(1, height - 1)) : 0;
+        int above = high > 0 ? Math.Max(1, height - below) : 0;
+
         var rows = new List<Row>();
         for (int y = above + (numbers && (flat || above > 0) ? 1 : 0); y >= 1; y--) rows.Add(Line(y, true));
         rows.Add(Base());
         for (int y = 1; y <= below + (numbers && below > 0 ? 1 : 0); y++) rows.Add(Line(y, false));
-        if (_style.ShowLabels) rows.AddRange(Labels());
-        return rows;
+        return [.. rows, .. labels];
 
         Row Line(int y, bool up)
         {
@@ -99,6 +108,7 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
                     text = Middle(number(item.Value), cell);
                     style = theme.MutedStyle;
                 }
+                else if (numbers && y == 1 && up == (above > 0 || flat) && !double.IsFinite(item.Value)) (text, style) = (Middle("–", cell), theme.MutedStyle);
 
                 row.Put(text, style).Put(RowKit.Space(cell - CharacterWidth.Width(text)), default);
             }

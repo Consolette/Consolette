@@ -358,6 +358,7 @@ internal static class ValueScanner
         }
 
         // The long kind: groups of hexadecimal digits. Without "::" it has eight of them, else it could be a time.
+        if (IsInGroups(text, at)) return 0;
         (end, parts) = (at, 0);
         bool gap = false;
         while (end < text.Length)
@@ -381,5 +382,14 @@ internal static class ValueScanner
         }
 
         return (gap ? parts is > 0 and < 8 : parts == 8) && Ends(text, end) ? end - at : 0;
+    }
+
+    /// <summary>True behind a group and a colon: the groups were already looked at from the first one, and they are no address.</summary>
+    private static bool IsInGroups(ReadOnlySpan<char> text, int at)
+    {
+        if (at < 2 || text[at] == ':' || text[at - 1] != ':') return false;
+        int start = at - 1;
+        while (start > 0 && at - start <= 5 && char.IsAsciiHexDigit(text[start - 1])) start--;
+        return at - 1 - start is >= 1 and <= 4 && (start == 0 || !(IsWord(text[start - 1]) || text[start - 1] is '.' or '-'));
     }
 }

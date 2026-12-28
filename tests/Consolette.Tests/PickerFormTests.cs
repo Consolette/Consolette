@@ -39,7 +39,7 @@ public sealed class PickerFormTests
         │                                                         │
         │          [ Submit ]                                     │
         ╰─────────────────────────────────────────────────────────╯
-          Tab next   Enter next field   Esc cancel
+          Tab next   Enter next field   ↑↓ week   Esc cancel
         """, Party());
 
     [Fact]

@@ -30,6 +30,12 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     /// <summary>Esc in a window takes the filter away. False when there is none.</summary>
     private protected virtual bool ShowsAll() => false;
 
+    /// <summary>The question without its mark, for a pipe.</summary>
+    private protected List<Row> LabelRows(int width, UiTheme theme) => IsBare ? [] : TextLayout.Wrap(PlainLabel(theme), width);
+
+    /// <summary>True for Backspace in a filter without a text: it ends the filter like Esc.</summary>
+    private protected virtual bool LeavesFilter(ConsoleKeyInfo key) => false;
+
     /// <summary>The user comes to this question with Tab.</summary>
     private protected virtual void Entered()
     {
@@ -57,7 +63,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         IQuestion question = this;
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (control && key.Key == ConsoleKey.C) return false;
-        if (key.Key == ConsoleKey.Escape) return Escaped() || ShowsAll();
+        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Escaped() || ShowsAll();
         if (key.Key == ConsoleKey.Tab && !TakesTab) return false; // it goes to the next part of the window
         if (Ends(key)) return TakeEnter();
 
@@ -103,20 +109,54 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     }
 }
 
-public abstract partial class ListPrompt<TSelf, T, TResult>
+/// <summary>A list that typing filters. Where letters are keys of the program, "/" begins the filter.</summary>
+internal interface IFilteredByTyping
 {
+    /// <summary>From now on letters are typed, until Esc. False when this list has no filter, or shows its field already.</summary>
+    bool BeginFilter();
+}
+
+public abstract partial class ListPrompt<TSelf, T, TResult> : IFilteredByTyping
+{
+    private bool _slash; // the user has begun the filter with "/"
+
+    bool IFilteredByTyping.BeginFilter()
+    {
+        if (ShowsField || !TypingFilters || !TakesText) return false;
+        return _slash = true;
+    }
+
     private protected override bool IsTyping => ShowsField || _filter.Text.Length > 0;
+
+    private protected override bool LeavesFilter(ConsoleKeyInfo key) => _slash && key.Key == ConsoleKey.Backspace && _filter.Text.Length == 0;
 
     private protected override bool ShowsAll()
     {
-        if (_filter.Text.Length == 0) return false;
+        if (!_slash && _filter.Text.Length == 0) return false;
+        _slash = false;
         _filter.Set(string.Empty);
         FilterChanged();
         return true;
     }
 
     private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        KeysFor("↑↓").Where(key => key.Key is not ("Enter" or "Esc")).Append(("Esc", "show all")).Where(key => key.Item1 != "Esc" || _filter.Text.Length > 0);
+        KeysFor("↑↓").Where(key => key.Key is not ("Enter" or "Esc")).Append(("Esc", "show all")).Where(key => key.Item1 != "Esc" || _slash || _filter.Text.Length > 0);
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => UiScreen.IsForPipe && !UI.Plain ? Printed(width, theme) : base.Layout(width, theme);
+
+    /// <summary>The question and all items for a pipe. Nobody moves there, so there is no pointer and no bar.</summary>
+    private List<Row> Printed(int width, UiTheme theme)
+    {
+        Build();
+        MeasureNames();
+        SelectStyle look = ListLook with { Filled = false, Rest = string.Empty };
+        int inner = Math.Max(1, width - 2);
+        (int names, int second) = Share(inner, _nameWidth, _describedWidth);
+        bool beside = second > 0 && inner - names - 2 >= Math.Min(second, 16);
+        List<Row> rows = LabelRows(width, theme);
+        rows.AddRange(_view.Count == 0 ? EmptyRows(theme, width) : _view.Select(node => ItemRow(theme, look, node, 2, names, beside, width)));
+        return rows;
+    }
 }
 
 public abstract partial class GridPrompt<TSelf, T, TResult>

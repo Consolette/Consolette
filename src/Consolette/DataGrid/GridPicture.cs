@@ -43,9 +43,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override string Hint => string.Empty;
 
     // A grid fills the window or the area it stands in. Without one it is a picture of the first rows.
-    internal override bool WantsHeight => true;
+    internal override bool WantsHeight => !UiScreen.IsForPipe;
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => ((IQuestion)this).Picture(width, height, string.Empty, -1);
+    private protected override List<Row> Layout(int width, UiTheme theme) => UiScreen.IsForPipe ? ToTable().RowsFor(width) : base.Layout(width, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) =>
+        UiScreen.IsForPipe ? ToTable().RowsFor(width) : ((IQuestion)this).Picture(width, height, string.Empty, -1);
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
@@ -516,21 +519,23 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             string column = Data.Columns[_column].Spec.Header.PlainText;
             if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
             if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
-            bool filtered = Data.FilterText.Length > 0;
-            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && (filtered || _filtering))), .. _own.Names];
+            bool filtered = _filtering || Data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
+            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. _own.Names];
             if (filtered) keys.Add(("Esc", "show all"));
             else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
             if (_filtering) return [.. keys, ("↑↓", "move")];
             if (_shownColumns < Data.Columns.Count) keys.Add(("←→", "columns"));
-            return TypingFilters ? [.. keys, ("type", "to filter"), ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
+            return TypingFilters ? [.. keys, FilterKey, ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
                 : [.. keys, ("/", "filter"), ("s", Said($"sort by {column}")), ("?", "all keys")];
         }
     }
 
+    private static (string Key, string What) FilterKey => (UiScreen.LettersAreTaken ? "/" : "type", "to filter");
+
     private IEnumerable<(string Key, string What)> AllKeys =>
     [
         .. MainKeys, .. MoreKeys, .. _own.Names, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
-        TypingFilters ? ("Ctrl+S", "sort") : ("s", "sort"), TypingFilters ? ("type", "to filter") : ("/", "filter"), TypingFilters ? ("Ctrl+D", "details") : ("d", "details"), ("Esc", "back"),
+        TypingFilters ? ("Ctrl+S", "sort") : ("s", "sort"), TypingFilters ? FilterKey : ("/", "filter"), TypingFilters ? ("Ctrl+D", "details") : ("d", "details"), ("Esc", "back"),
     ];
 }
 

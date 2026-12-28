@@ -2,7 +2,7 @@ namespace Consolette;
 
 /// <summary>
 /// A progress for a pipe, a file or a build server: one line when a task begins, one when it ends, and between them one
-/// for every tenth, but at most one in a second.
+/// for every tenth, but at most one in a second. The tasks begin in the order in which they were added.
 /// </summary>
 internal sealed class ProgressLines(Progress progress, UiOutput output)
 {
@@ -12,6 +12,8 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         public bool Known { get; set; }
 
         public bool Begin { get; set; }
+
+        public bool Waits { get; set; }
 
         public WorkState? End { get; set; }
 
@@ -56,25 +58,46 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
                 return;
             }
 
-            if (_new.Count > 0 && !(_new.Count == 1 && _new[0] == task)) SayNew(columns, but: task);
-            for (ProgressTask? one = task; one is not null; one = one.Parent) Look(one, columns);
+            ProgressTask[] said = SayNew(columns);
+            for (ProgressTask? one = task; one is not null; one = one.Parent)
+            {
+                if (!said.Contains(one)) Look(one, columns);
+            }
         }
     }
 
-    private void SayNew(ProgressColumns columns, ProgressTask? but = null)
+    /// <summary>One that is new may have ended already, but all of them began before.</summary>
+    private ProgressTask[] SayNew(ProgressColumns columns)
     {
+        if (_new.Count == 0) return [];
         ProgressTask[] tasks = [.. _new];
         _new.Clear();
+        foreach (ProgressTask task in tasks) Begin(task, task.Now().State);
         foreach (ProgressTask task in tasks)
         {
-            if (task != but) Look(task, columns);
+            if (task.Now().State.IsEnd()) Look(task, columns);
         }
+
+        return tasks;
+    }
+
+    /// <summary>Says that a task begins, once. One that was not necessary or never had its turn did not begin.</summary>
+    private void Begin(ProgressTask task, WorkState state)
+    {
+        Told told = task.Told;
+        if (state == WorkState.Waiting) told.Waits = true;
+        if (told.Begin || task.IsGuest || state is WorkState.Waiting or WorkState.Skipped || state == WorkState.Stopped && told.Waits) return;
+        if (task.Parent is { } parent) Begin(parent, parent.Now().State);
+        (told.Begin, told.At) = (true, progress.Clock.GetTimestamp());
+        Write(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + task.Name));
     }
 
     private void Look(ProgressTask task, ProgressColumns columns)
     {
         ProgressTask.Moment now = task.Now();
         Told told = task.Told;
+        bool known = told.Begin;
+        Begin(task, now.State);
         if (now.State == WorkState.Waiting) return;
         if (now.State.IsEnd())
         {
@@ -85,15 +108,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         }
 
         told.End = null;
-        if (!told.Begin)
-        {
-            told.Begin = true;
-            told.At = progress.Clock.GetTimestamp();
-            Write(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" " + task.Name));
-            return;
-        }
-
-        if (now.Part is not { } part) return;
+        if (!known || now.Part is not { } part) return;
         task.Forecast.See(now);
         int tenth = (int)(part * 10 + 1e-9);
         if (tenth <= told.Tenth || progress.Clock.GetElapsedTime(told.At) < TimeSpan.FromSeconds(1)) return;

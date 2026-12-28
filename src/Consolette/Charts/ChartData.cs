@@ -57,6 +57,9 @@ internal static class ChartNumbers
         return Array.ConvertAll(values, value => (double)value);
     }
 
+    /// <summary>The sum of several values. When all of them are missing, it is missing too.</summary>
+    public static double Sum(double[] values) => Array.Exists(values, double.IsFinite) ? values.Where(double.IsFinite).Sum() : double.NaN;
+
     /// <summary>A value as a part of a whole: nothing for a negative one, and for one that is no number.</summary>
     public static double Part(double value) => value > 0 && double.IsFinite(value) ? value : 0;
 
@@ -174,9 +177,9 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
         return (TSelf)this;
     }
 
-    /// <summary>All numbers of a chart have the same number of decimals, enough for the smallest one.</summary>
+    /// <summary>All numbers of a chart have the same number of decimals, enough for the smallest one. A missing value is "–".</summary>
     private protected string Number(double value) =>
-        ChartNumbers.Text(value, _format, _decimals ??= ChartNumbers.Decimals(Items.SelectMany(item => (double[])[item.Value, .. item.Parts ?? []]))) + _unit;
+        !double.IsFinite(value) ? "–" : ChartNumbers.Text(value, _format, _decimals ??= ChartNumbers.Decimals(Items.SelectMany(item => (double[])[item.Value, .. item.Parts ?? []]))) + _unit;
 
     /// <summary>The number without decimals, for places that are too narrow. A format of the user stays, and small numbers stay too.</summary>
     private protected string Rounded(double value) =>

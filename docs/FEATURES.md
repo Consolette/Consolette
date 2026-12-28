@@ -59,7 +59,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Tags and filters | `new Chips("Travel", "Food", "Music").Selected("Food").Print()` | yes, they wrap to the next row |
 | Names with values | `new KeyValueList().Add("Server", "api-1").Add("Port", 5000).Print()` | yes, a value can be any component |
 | All values of one object | `KeyValueList.From(servers[0]).Print()` | yes, with the names that a form shows, also from `[Display]` |
-| One important number | `new StatCard("Users", 1234).Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
+| One important number | `new StatCard("Load", 71).Unit("%").Change(12.5).Trend(3, 5, 4, 8).Print()` | yes |
 | Quote | `new Quote("Simple is hard.", "Ann").Print()` | yes |
 | What happened when | `new Timeline().Add("08:00", "Start").Add("09:30", "Deploy", Tone.Success).Print()` | yes |
 | Where you are in a process | `new Steps("Cart", "Address", "Payment").Current("Address").Print()` | yes |
@@ -184,7 +184,7 @@ public static class MyUi
 | Code in colors | `UI.Code("var x = 1; // one", "csharp")` | yes, 30 languages |
 | Your own language for code | `CodeLanguages.Add("hcl", l => l.Keywords("resource module").Comments("#"))` | yes, `Like("csharp")` starts with a known one |
 | Line numbers, marked lines, notes | `new CodeBlock("int a;\nint b;", "csharp").LineNumbers().Highlight(2).Note(2, 5, "not used").Print()` | yes |
-| JSON | `UI.Json(json)` | yes, a mistake gets a mark |
+| JSON | `UI.Json(json)` | yes, a mistake gets a mark; into a pipe or a file it stays valid JSON |
 | JSON of an object | `UI.Json(System.Text.Json.JsonSerializer.Serialize(servers[0]))` | partly: you make the text yourself |
 | Any object with everything in it | `UI.Dump(servers)` | yes, with depth, hidden names and circles |
 | What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
@@ -217,9 +217,11 @@ public static class MyUi
 |---|---|---|
 | Spinner with a result | `UI.Status("Connecting", () => Thread.Sleep(50))` | yes, `await` works too |
 | Quiet bars where the content will be | `UI.Live(live => { live.Show(new Skeleton(3)); live.Show("ready"); })` | yes, also in the shape of a component: `Skeleton.Of` |
+| Spinner that leaves no line | `UI.Status("Connecting", status => status.LeaveNothing())` | yes |
 | Spinner that you end yourself | `using (var status = UI.Status("Connecting")) status.Ok("Connected")` | yes |
 | Progress bar | `UI.Progress("Copying", 3, task => { for (int i = 0; i < 3; i++) task.Advance(); })` | yes |
 | Several tasks, also below another task | `UI.Progress(p => { p.Add("Copy", 10).Value(10); p.Add("Pack", 5).Fail("no space"); })` | yes, with failed, skipped and a warning |
+| Sizes for a download | `UI.Progress(p => p.Bytes().Add("app.zip", 48_200_000).Value(48_200_000))` | yes, with the speed and the time that is left |
 | Other columns | `UI.Progress(p => p.Columns(c => c.Name().Bar().Bytes().Speed()).Add("Load", 100).Value(100))` | yes |
 | Go through a list | `foreach (string name in UI.Track("Copying", names)) Thread.Sleep(5)` | yes |
 | A loop in a loop | `foreach (string zone in UI.Track("Zones", names)) foreach (var server in UI.Track(zone, servers)) Thread.Sleep(2)` | yes, the inner line goes away at its end |
@@ -313,7 +315,7 @@ public sealed class Member
 | Pages, and a way back | `new Form("App").Page("Basics").Text("name", "Name").Page("Place").Text("city", "City").Ask()` | yes, each page is checked before the next one |
 | A field only when it is needed | `new Form("App").Toggle("web", "Web?").Text("host", "Host").When(a => a.Yes("web")).Ask()` | yes, pages too |
 | A list that depends on an answer | `new Form("Trip").Select("city", "City", names).Select("part", "Part", a => a.Text("city").Split('a')).Ask()` | yes |
-| Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]`, `[Display]`, `[Compare]` and `IValidatableObject` are used, and `[Flags]` are chosen one by one |
+| Fill a class or a record of your own | `Member member = UI.Fill<Member>("New member")` | yes, the types choose the questions; `[Required]`, `[Range]`, `[Display]`, `[Compare]` and `IValidatableObject` are used, `[Flags]` are chosen one by one, and a list of simple values is a line with commas |
 | Change an object, only some properties | `new Form<Member>("Profile", new Member()).Text(m => m.Name).Select(m => m.Training).Ask()` | yes, a record comes back as a new one |
 | Your own question | `new Dice().Default(3).Validate(n => n < 6, "Too high").Ask()` | yes, three methods, `Dice` is shown above |
 | Your own words, keys and time limit | `new Confirm("Go?").Yes("Ship it").No("Wait").Timeout(TimeSpan.FromSeconds(9)).Default(true).Ask()` | yes |

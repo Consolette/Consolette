@@ -53,7 +53,7 @@ public sealed partial class BarChart
     {
         ArgumentNullException.ThrowIfNull(values);
         return values.Length == 1 ? Add(label, values[0], (UiColor?)null)
-            : Add(new ChartItem(label.Plain(), values.Where(double.IsFinite).Sum(), null, Tone.Default, [.. values]));
+            : Add(new ChartItem(label.Plain(), ChartNumbers.Sum(values), null, Tone.Default, [.. values]));
     }
 
     /// <summary>Replaces the values of a label, or adds them: for charts that change while they are shown.</summary>
@@ -61,7 +61,7 @@ public sealed partial class BarChart
     {
         ArgumentNullException.ThrowIfNull(values);
         if (values.Length == 1) return base.Set(label, values[0]);
-        return Change(label, values.Where(double.IsFinite).Sum(), [.. values]) ? this : Add(label, values);
+        return Change(label, ChartNumbers.Sum(values), [.. values]) ? this : Add(label, values);
     }
 
     /// <summary>
@@ -78,9 +78,8 @@ public sealed partial class BarChart
     {
         int count = Math.Max(items.Max(i => i.Parts?.Length ?? 1), 1);
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
-        var rows = new List<Row>();
-        if (_series.Any(s => s.Length > 0))
-            rows.AddRange(ChartLabels.Legend(_series.Take(count).Select((name, s) => (Cells(s, _stacked ? 2 : 1, theme, ascii, !_stacked), name)), width, theme));
+        List<Row> legend = !_series.Any(s => s.Length > 0) ? []
+            : [.. ChartLabels.Legend(_series.Take(count).Select((name, s) => (Cells(s, _stacked ? 2 : 1, theme, ascii, !_stacked), name)), width, theme), []];
 
         if (!_stacked)
         {
@@ -97,10 +96,7 @@ public sealed partial class BarChart
                 }
             }
 
-            List<Row> bars = Bars(flat, width, theme, count);
-            if (bars.Count == 0) return [];
-            if (rows.Count > 0) rows.Add([]);
-            return [.. rows, .. bars];
+            return [.. legend, .. Bars(flat, width, theme, count)];
         }
 
         double high = 0, low = 0;
@@ -112,35 +108,37 @@ public sealed partial class BarChart
         }
 
         if (_full) low = 0;
-        if (Limit is { } limit && !_full) high = limit;
-        if (items.Count == 0 || high < low) return [];
+        else if (Limit is { } limit) high = Math.Max(0, limit);
         string[] numbers = [.. items.Select(i => _style.ShowValues ? Number(i.Value) : string.Empty)];
         int number = numbers.Max(CharacterWidth.Width);
-        int label = Math.Min(items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
-        if (width - label - 2 - number < 6) number = 0;
-        int room = Math.Max(1, width - label - 1 - (number > 0 ? number + 1 : 0));
-        int left = low < 0 ? Math.Clamp((int)Math.Round(-low / (high - low) * room), 1, Math.Max(1, room - 2)) : 0;
-        int right = Math.Max(1, room - left - (left > 0 ? 1 : 0));
-        if (rows.Count > 0) rows.Add([]);
-
+        BarRoom room = Share(width, items.Max(i => CharacterWidth.Width(i.Label)), low, high, 0, number > 0 ? number + 1 : 0);
+        List<Row> rows = room.HasBars ? legend : [];
         for (int i = 0; i < items.Count; i++)
         {
-            List<Row> names = Label(items[i].Label, label, _style.LabelColor is { } l ? l : theme.TextStyle);
-            Row row = names[0].Pad(label + 1);
-            (double up, double down) = Sums(items[i], count);
-            if (left > 0)
-            {
-                Row bar = Stack(items[i], count, down, low, left, theme, ascii);
-                row.Put(RowKit.Space(left - bar.Columns()), default).Put(bar).Put("│", theme.BorderStyle);
-            }
-
-            row.Put(Stack(items[i], count, up, _full ? up : high, right, theme, ascii));
-            if (number > 0) row.Put(" " + numbers[i], _style.ValueColor is { } v ? v : theme.MutedStyle);
-            rows.Add(row);
-            rows.AddRange(names.Skip(1));
+            List<Row> names = Label(items[i].Label, room.Name, _style.LabelColor is { } l ? l : theme.TextStyle);
+            string text = room.Number > 0 ? numbers[i] : string.Empty;
+            rows.Add(OneStack(names[0], items[i], count, text, room, theme, ascii));
+            rows.AddRange(names.Skip(1).Select(name => Empty(name, room, theme)));
         }
 
         return rows;
+    }
+
+    private Row OneStack(Row name, ChartItem item, int count, string number, BarRoom room, UiTheme theme, bool ascii)
+    {
+        UiStyle style = _style.ValueColor is { } v ? v : theme.MutedStyle;
+        if (!room.HasBars) return name.Pad(room.Name + room.Number - CharacterWidth.Width(number)).Put(number, style);
+
+        (double up, double down) = Sums(item, count);
+        Row row = name.Pad(room.Name + 1);
+        if (room.Left > 0)
+        {
+            Row bar = Stack(item, count, down, room.Length(down), room.Left, theme, ascii);
+            row.Put(RowKit.Space(room.Before - bar.Columns()), default).Put(bar).Put("│", theme.BorderStyle);
+        }
+
+        row.Put(Stack(item, count, up, _full ? room.Right : room.Length(up), room.Right, theme, ascii));
+        return number.Length > 0 ? row.Put(" " + number, style) : row;
     }
 
     private UiColor ColorOf(UiTheme theme, int series) =>
@@ -164,11 +162,11 @@ public sealed partial class BarChart
     }
 
     /// <summary>The parts of one side of a bar. Every part that is not zero gets a cell as long as there is room.</summary>
-    private Row Stack(ChartItem item, int count, double sum, double end, int room, UiTheme theme, bool ascii)
+    private Row Stack(ChartItem item, int count, double sum, double length, int room, UiTheme theme, bool ascii)
     {
         var row = new Row();
-        if (sum == 0 || end == 0) return row;
-        int all = Math.Clamp((int)Math.Round(sum / end * room), 1, room), used = 0;
+        if (sum == 0 || length == 0) return row;
+        int all = Math.Clamp((int)Math.Round(length), 1, room), used = 0;
         double before = 0;
         bool toTheLeft = sum < 0;
         int waiting = Enumerable.Range(0, count).Count(s => double.IsFinite(PartOf(item, s)) && PartOf(item, s) != 0 && PartOf(item, s) < 0 == toTheLeft);

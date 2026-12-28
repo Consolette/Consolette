@@ -53,13 +53,26 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         }
     }
 
-    /// <summary>Chooses the columns: <c>.Columns(c => c.Name().Bar().Bytes().Speed())</c>.</summary>
+    /// <summary>
+    /// Chooses the columns: <c>.Columns(c => c.Name().Bar().Bytes().Speed())</c>. A task that has ended gets its sign in front, when no
+    /// <see cref="ProgressColumns.Spinner"/> draws it.
+    /// </summary>
     public Progress Columns(Action<ProgressColumns> choose)
     {
         ArgumentNullException.ThrowIfNull(choose);
         var columns = new ProgressColumns();
         choose(columns);
         lock (_lock) _columns = columns;
+        return this;
+    }
+
+    /// <summary>
+    /// For downloads and files: the numbers are sizes in bytes, and size, speed and time left stand beside the bar:
+    /// <c>UI.Progress(p => { var image = p.Bytes().Add("app image", 48_200_000); … })</c>.
+    /// </summary>
+    public Progress Bytes()
+    {
+        lock (_lock) _columns = ProgressColumns.Sizes();
         return this;
     }
 
@@ -213,7 +226,8 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
 
     // ------------------------------------------------------------------ the picture
 
-    private readonly record struct Line(ProgressTask Task, ProgressTask.Moment Now, int Depth);
+    /// <summary>One task in the picture. Below: the reason why it failed has no room beside the name.</summary>
+    private readonly record struct Line(ProgressTask Task, ProgressTask.Moment Now, int Depth, bool Below = false);
 
     /// <summary>A picture that moves shows the last lines of the work, the last one shows all lines of a task that failed.</summary>
     private bool IsStill => _ended || _part is null;
@@ -245,21 +259,23 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         List<Row> rows = Table(columns, all, width, theme, time);
         if (more.Length > 0) rows.Insert(lines.Count, RowKit.Of(more, theme.MutedStyle));
         if (keys.Count > 0) rows.Add(keys);
-        PutLogs(rows, lines, width, theme);
+        PutBelow(rows, all, width, theme);
         return rows;
     }
 
-    /// <summary>Puts the output of the work below its tasks, as much as the window has room for.</summary>
-    private void PutLogs(List<Row> rows, List<Line> lines, int width, UiTheme theme)
+    /// <summary>Puts long reasons and the output of the work below the tasks, as much as the window has room for.</summary>
+    private void PutBelow(List<Row> rows, List<Line> lines, int width, UiTheme theme)
     {
         int left = _room - rows.Count;
         for (int i = lines.Count - 1; i >= 0; i--) // from below, so the places above stay right
         {
             Line line = lines[i];
-            if (line.Now.State is not (WorkState.Running or WorkState.Failed) || line.Task.Lines.IsEmpty || left <= 0) continue;
+            if (line.Now.State is not (WorkState.Running or WorkState.Failed) || line.Task.Lines.IsEmpty && !line.Below || left <= 0) continue;
             int indent = line.Depth * 2 + 2;
+            if (width - indent < 10) indent = 0;
             List<Row> log = IsStill && line.Now.State == WorkState.Failed ? line.Task.Lines.All(width - indent)
                 : line.Task.Lines.Tail(Math.Min(OutputLog.Few, left), width - indent, theme);
+            if (line.Below) log.InsertRange(0, RowKit.Wrap(RowKit.Clean(line.Now.Note).TrimEnd(), theme.ErrorStyle, width - indent));
             left -= log.Count;
             rows.InsertRange(i + 1, log.Indented(indent));
         }
@@ -274,6 +290,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         foreach (ProgressTask guest in task.Guests()) Collect(lines, guest, depth + 1);
     }
 
+    /// <summary>The rows of the tasks. It marks the lines whose reason has to stand below them.</summary>
     private List<Row> Table(ProgressColumns columns, List<Line> lines, int width, UiTheme theme, TimeSpan time)
     {
         List<ProgressColumns.Column> shown = [.. columns.All];
@@ -281,6 +298,8 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         if (!columns.HasNote) shown.Add(ProgressColumns.WarningNote); // what Warn says must never get lost
         if (lines.Exists(line => line.Now.HasPieces)) shown.Insert(shown.FindLastIndex(column => column.Rank != 1) + 1, columns.Tally);
         if (UI.Plain) shown.RemoveAll(column => column.Kind == ProgressColumns.Kind.Bar);
+        bool signsEnd = !shown.Exists(column => column.Kind == ProgressColumns.Kind.Sign);
+        if (signsEnd && lines.Exists(line => line.Now.State.IsEnd() && line.Task != _total)) shown.Insert(0, ProgressColumns.EndSign);
 
         SpinnerStyle spinner = columns.SpinnerLook ?? _spinner;
         // In ASCII the full and the empty part of most looks would be the same sign.
@@ -295,10 +314,11 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
             int widest = 0;
             foreach (Line line in lines)
             {
-                var cell = new ProgressColumns.Cell(line.Task, line.Now, theme, time, ReferenceEquals(line.Task, _total), width);
+                ProgressTask.Moment now = line.Below ? line.Now with { Note = string.Empty } : line.Now;
+                var cell = new ProgressColumns.Cell(line.Task, now, theme, time, ReferenceEquals(line.Task, _total), width);
                 Row row = column.Kind switch
                 {
-                    ProgressColumns.Kind.Sign => Sign(line.Now, spinner, time, theme, cell.IsSum),
+                    ProgressColumns.Kind.Sign => signsEnd && !now.State.IsEnd() ? [] : Sign(now, spinner, time, theme, cell.IsSum),
                     ProgressColumns.Kind.Name => RowKit.Of(RowKit.Space(line.Depth * 2), default).Put(column.Draw(cell)),
                     // Something small that runs inside of a task often counts nothing.
                     ProgressColumns.Kind.Amount when line.Task.IsGuest && line.Now is { Max: null, Value: 0 } => [],
@@ -318,6 +338,8 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
 
         ProgressColumns.Column? bar = shown.Find(c => c.Kind == ProgressColumns.Kind.Bar);
         int name = shown.FindIndex(c => c.Kind == ProgressColumns.Kind.Name);
+        int beside = name < 0 ? 0 : width - shown.Take(name + 1).Sum(c => widths[c] + Gap(c));
+        if (IsStill && LiveStage.Moment is null && MovesBelow(lines, beside, theme)) return Table(columns, lines, width, theme, time);
         var rows = new List<Row>(lines.Count);
         for (int i = 0; i < lines.Count; i++)
         {
@@ -343,6 +365,20 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         }
 
         return rows;
+    }
+
+    /// <summary>At the end the whole reason is there: one that is wider than this room goes below its task. True when there is a new one.</summary>
+    private bool MovesBelow(List<Line> lines, int room, UiTheme theme)
+    {
+        bool moves = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Now is not { State: WorkState.Failed, Note.Length: > 0 } || Reason(lines[i], theme) is not { } reason || reason.Columns() <= room) continue;
+            lines[i] = lines[i] with { Below = true };
+            moves = true;
+        }
+
+        return moves;
     }
 
     /// <summary>The widest cell of this column so far. Another thread may draw the last picture at the same time.</summary>
@@ -415,7 +451,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     /// <summary>Why a task failed or was skipped. It stands in the place of the bar.</summary>
     private Row? Reason(Line line, UiTheme theme) => line.Now.State switch
     {
-        _ when line.Task == _total || line.Now.Note.Length == 0 && line.Task.HasParts => null, // the bar says more
+        _ when line.Below || line.Task == _total || line.Now.Note.Length == 0 && line.Task.HasParts => null, // the bar says more
         WorkState.Failed => RowKit.Of(line.Now.Note.Length > 0 ? line.Now.Note : Said("failed"), theme.ErrorStyle),
         WorkState.Skipped => RowKit.Of(UI.Plain ? line.Now.Note : line.Now.Note.Length > 0 ? Said($"skipped: {line.Now.Note}") : Said("skipped"), theme.MutedStyle),
         _ => null,

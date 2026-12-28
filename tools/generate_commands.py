@@ -69,7 +69,10 @@ public sealed class {this} : UiCommandBase<{this}>
     public {fixed('TNext[]')} Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) {{ IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 }});
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public {next_} Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -123,8 +126,12 @@ public sealed class {this} : UiCommandBase<{this}>
     }}
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public {this} Range(T{n} least, T{n} most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {{ValueText.Write(least)}} to {{ValueText.Write(most)}}");
+    public {this} Range(T{n} least, T{n} most)
+    {{
+        if (_p{n}.Compute is null) _p{n}.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p{n}), least, most), () => _p{n}.NotInRange(least, most, null));
+        return this;
+    }}
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public {this} ParseWith(Func<string, T{n}> parse)

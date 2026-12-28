@@ -302,7 +302,7 @@ public static partial class UI
         Status(text, _ => work());
     }
 
-    /// <summary>Shows a spinner while <paramref name="work"/> runs. The work can change the text.</summary>
+    /// <summary>Shows a spinner while <paramref name="work"/> runs. The work can change the text. At the end one line stays, with the first text and the whole time.</summary>
     public static void Status(StyledLine text, Action<LiveStatus> work)
     {
         ArgumentNullException.ThrowIfNull(work);

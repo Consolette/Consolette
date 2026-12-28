@@ -73,6 +73,8 @@ public sealed class Place : UiBlock<Place>
 
     internal override bool WantsHeight => _content.WantsHeight;
 
+    internal override bool CanGrow => _across == TextAlignment.Left && _down == TextAlignment.Left && _content.CanGrow;
+
     private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, _height, fill: false);
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme) => Layout(width, Math.Max(height, _height), fill: true);

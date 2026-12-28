@@ -68,6 +68,9 @@ public sealed class ScreenKeys
 
     internal bool Any => _commands.Count > 0;
 
+    /// <summary>True when a letter or a digit is a key of the program, so it does not begin to filter a list.</summary>
+    internal bool HasLetters => _commands.Exists(command => Array.Exists(command.Names, name => name.Length == 1 && char.IsLetterOrDigit(name[0])));
+
     // ------------------------------------------------------------------ what the program says
 
     /// <summary>

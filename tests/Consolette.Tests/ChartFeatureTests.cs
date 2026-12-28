@@ -40,8 +40,8 @@ public sealed class ChartFeatureTests
         Shown.Is("""
             ██ In   ▒▒ Out   ░░ Tax
 
-            Jan        ░░▒▒▒▒▒▒│████████████████ 68
-            Feb ░▒▒▒▒▒▒▒▒▒▒▒▒▒▒│████████████ -14
+            Jan        ░░▒▒▒▒▒│████████████████ 68
+            Feb ░▒▒▒▒▒▒▒▒▒▒▒▒▒│████████████ -14
             """, new BarChart().Series("In", "Out", "Tax").Add("Jan", 120, -40, -12).Add("Feb", 90, -95, -9).Stacked(), 40);
 
     [Fact]
@@ -49,19 +49,19 @@ public sealed class ChartFeatureTests
         Shown.Is("""
             ■ In   ■ Out
 
-            Jan               │█████████████████ 120
-                      -40 ████│
-                              │
-            Feb               │████████████▊ 90
-                -95 ██████████│
+            Jan                 │███████████████ 120
+                       -40 █████│
+                                │
+            Feb                 │███████████ 90
+                -95 ████████████│
             """, new BarChart().Series("In", "Out").Add("Jan", 120, -40).Add("Feb", 90, -95), 40);
 
     [Fact]
     public void Negative_values() =>
         Shown.Is("""
-            Jan              │███████████████████ 12
-            Feb -8 ██████████│
-            Mar              │ 0
+            Jan                │█████████████████ 12
+            Feb -8 ▐███████████│
+            Mar                │ 0
             """, new BarChart().Add("Jan", 12).Add("Feb", -8).Add("Mar", 0), 40);
 
     [Fact]

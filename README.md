@@ -139,7 +139,7 @@ November ███████████████████████�
 December ██████████████████████████████████████████████████████████████████ 92.0
 ```
 
-Lines, points, heatmaps and gauges work the same way.
+Lines, points, heatmaps and gauges work the same way. The names can be texts, days, numbers or an `enum`, and a value that is `null` is a gap.
 
 ```csharp
 new LineChart()
@@ -225,7 +225,7 @@ UI.Progress("Copying", files.Length, task =>
 });
 ```
 
-For a list there is a shorter way. Several tasks stand below each other, and any thread can move them. What you print meanwhile goes above the bars. A pipe or a build server gets short lines instead.
+For a list there is a shorter way. Several tasks stand below each other, and any thread can move them. What you print meanwhile goes above the bars. A pipe or a build server gets short lines instead. `p.Bytes()` shows the size, the speed and the time that is left, for downloads.
 
 ```csharp
 string[] photos = ["a.jpg", "b.jpg", "c.jpg"];
@@ -270,7 +270,7 @@ bool ok = new TaskList()
     .Run();
 ```
 
-`.Retry(3, wait: TimeSpan.FromSeconds(2))` tries a step again, and `.Undo(Restore)` takes it back when a later step fails.
+`.Retry(3, wait: TimeSpan.FromSeconds(2))` tries a step again, and `.Undo(Restore)` takes it back when a later step fails or the user presses Ctrl+C. Give `step.Token` to work that takes long, so that it stops at once.
 
 The same list can show work that ran somewhere else.
 
@@ -421,7 +421,8 @@ FormAnswers project = new Form("New project")
 ```
 
 A class or a record of your own needs no names in quotes. The types choose the questions, the names of the properties
-are the labels, and `[Required]`, `[Range]` and `[Display]` are used:
+are the labels, and `[Required]`, `[Range]` and `[Display]` are used. A list of simple values such as `List<string>` is
+one line with commas, and a value with a comma in it stands in quotes:
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -551,7 +552,7 @@ q quit
 
 `UI.FullScreen(() => screen)` shows it in the whole window until you press `q`. The terminal is restored afterwards, also after an error or Ctrl+C. For rows and columns without lines there is `Grid`.
 
-Lists, fields, tables and long texts work in it, and Tab goes from one to the next. Say a key once: it works, it stands in the last line, `?` shows all keys and Ctrl+P finds them by name.
+Lists, fields, tables and long texts work in it, and Tab goes from one to the next. Say a key once: it works, it stands in the last line, `?` shows all keys and Ctrl+P finds them by name. When letters are keys of your program, `/` begins to filter a list.
 
 ```csharp
 var window = Split.Columns("menu", "log").Area("menu", a => a.Size(16));
@@ -562,7 +563,7 @@ UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 ```
 
 For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
-the picture follows. In a grid the order, the filter and the cursor stay where they are:
+the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
 
 ```csharp
 var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");

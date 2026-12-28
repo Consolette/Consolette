@@ -52,78 +52,81 @@ public sealed partial class BarChart : ValueChart<BarChart>
     /// <summary>One row for every item. A free row stands between two groups.</summary>
     private List<Row> Bars(List<ChartItem> items, int width, UiTheme theme, int group = 1)
     {
+        if (items.Count == 0) return RowKit.NoData(theme);
         (double low, double high) = Range(items);
-        double range = high - low;
-        if (items.Count == 0) return [];
+        string[] numbers = Numbers(items);
+        BarRoom room = Share(width, items.Max(i => CharacterWidth.Width(i.Label)), low, high, Widest(true), Widest(false));
 
-        double total = _percent ? items.Sum(i => ChartNumbers.Part(i.Value)) : 0;
-        string[] numbers = [.. items.Select(i => !_style.ShowValues ? string.Empty
-            : total > 0 && double.IsFinite(i.Value) ? $"{Number(i.Value)} ({ValueFormat.Percent(i.Value, total, 0)})" : Number(i.Value))];
-        int number = numbers.Max(CharacterWidth.Width);
-        int label = Math.Min(items.Max(i => CharacterWidth.Width(i.Label)), Math.Max(1, width / 3));
-        if (width - label - 2 - number < 6) number = 0; // in a very narrow window the bar says more than the number
-        int room = Math.Max(1, width - label - 1 - (number > 0 ? number + 1 : 0));
-        int left = low < 0 ? Math.Clamp((int)Math.Round(-low / range * room), 1, Math.Max(1, room - 1)) : 0;
-        if (low < 0 && number > 0) // the numbers of negative bars stand left of them
-            (room, left) = (Math.Max(2, room), Math.Min(room - 1, Math.Max(left, number + 2)));
-        int right = Math.Max(1, room - left - (left > 0 ? 1 : 0));
-
-        UiStyle labelStyle = _style.LabelColor is { } l ? l : theme.TextStyle;
-        UiStyle valueStyle = _style.ValueColor is { } v ? v : theme.MutedStyle;
         double largest = 1e-12; // for the color of every bar
         foreach (ChartItem item in items)
             if (double.IsFinite(item.Value)) largest = Math.Max(largest, Math.Abs(item.Value));
         var rows = new List<Row>();
         for (int i = 0; i < items.Count; i++)
         {
-            ChartItem item = items[i];
-            string value = number > 0 ? numbers[i] : string.Empty;
-            double size = !double.IsFinite(item.Value) ? 0 : item.Value >= 0 ? Math.Min(1, high > 0 ? item.Value / high : 0) : Math.Min(1, item.Value / low);
-            if (group > 1 && i > 0 && i % group == 0) rows.Add(left > 0 ? RowKit.Of(RowKit.Space(label + 1 + left), default).Put("│", theme.BorderStyle) : []);
-            List<Row> names = Label(item.Label, label, labelStyle);
-            Row row = names[0].Pad(label + 1);
-            if (left > 0)
-            {
-                int free = left - (value.Length > 0 && item.Value < 0 ? CharacterWidth.Width(value) + 1 : 0);
-                Row bar = item.Value < 0 ? Bar(item, i, size, largest, Math.Max(1, free), theme, true) : [];
-                string text = item.Value < 0 && value.Length > 0 ? value + " " : string.Empty;
-                row.Put(RowKit.Space(left - bar.Columns() - CharacterWidth.Width(text)), default).Put(text, valueStyle).Put(bar);
-                row.Put("│", theme.BorderStyle);
-            }
-
-            if (item.Value >= 0 || left == 0)
-            {
-                Row bar = Bar(item, i, Math.Max(0, item.Value) == 0 ? 0 : size, largest, right, theme, false);
-                if (_style.Inside && value.Length > 0 && bar.Columns() >= CharacterWidth.Width(value) + 2) row.Put(Inside(bar, value));
-                else row.Put(bar).Put(value.Length > 0 ? " " + value : string.Empty, valueStyle);
-            }
-
-            rows.Add(row);
-            rows.AddRange(names.Skip(1).Select(name => left > 0 ? name.Pad(label + 1 + left).Put("│", theme.BorderStyle) : name));
+            if (group > 1 && i > 0 && i % group == 0) rows.Add(Empty([], room, theme));
+            List<Row> names = Label(items[i].Label, room.Name, _style.LabelColor is { } l ? l : theme.TextStyle);
+            rows.Add(OneBar(names[0], items[i], i, room.Number > 0 ? numbers[i] : string.Empty, largest, room, theme));
+            rows.AddRange(names.Skip(1).Select(name => Empty(name, room, theme)));
         }
 
         return rows;
+
+        // The numbers of negative bars stand left of them.
+        int Widest(bool negative)
+        {
+            int widest = 0;
+            for (int i = 0; i < items.Count; i++)
+                if (items[i].Value < 0 == negative) widest = Math.Max(widest, CharacterWidth.Width(numbers[i]));
+            return widest > 0 ? widest + 1 : 0;
+        }
+    }
+
+    private string[] Numbers(List<ChartItem> items)
+    {
+        if (!_style.ShowValues) return [.. items.Select(_ => string.Empty)];
+        double total = _percent ? items.Sum(i => ChartNumbers.Part(i.Value)) : 0;
+        return [.. items.Select(i => total > 0 && double.IsFinite(i.Value) ? $"{Number(i.Value)} ({ValueFormat.Percent(i.Value, total, 0)})" : Number(i.Value))];
+    }
+
+    private Row OneBar(Row name, ChartItem item, int index, string value, double largest, BarRoom room, UiTheme theme)
+    {
+        UiStyle style = _style.ValueColor is { } v ? v : theme.MutedStyle;
+        int size = CharacterWidth.Width(value);
+        if (!room.HasBars) return name.Pad(room.Name + room.Number - size).Put(value, item.Color is { } own ? own : style);
+
+        Row row = name.Pad(room.Name + 1), bar = Bar(item, index, largest, room, theme);
+        if (item.Value < 0)
+        {
+            string text = size > 0 ? value + " " : string.Empty;
+            return row.Put(RowKit.Space(room.Before - bar.Columns() - CharacterWidth.Width(text)), default).Put(text, style).Put(bar).Put("│", theme.BorderStyle);
+        }
+
+        row = Empty(row, room, theme);
+        return _style.Inside && size > 0 && bar.Columns() >= size + 2 ? row.Put(Inside(bar, value)) : row.Put(bar).Put(size > 0 ? " " + value : string.Empty, style);
     }
 
     /// <summary>The label in one row, or in several ones when it may wrap.</summary>
     private List<Row> Label(string text, int width, UiStyle style) =>
         Wraps ? RowKit.Wrap(text, style, width) : [RowKit.Of(RowKit.Shorten(text, width), style)];
 
-    private Row Bar(ChartItem item, int index, double size, double largest, int room, UiTheme theme, bool toTheLeft)
+    private Row Bar(ChartItem item, int index, double largest, BarRoom room, UiTheme theme)
     {
-        double share = Limit is > 0 || size == 0 ? size : Math.Abs(item.Value) / largest;
+        bool toTheLeft = item.Value < 0;
+        int most = toTheLeft ? room.Left : room.Right;
+        double length = room.Length(item.Value), size = room.Part(item.Value), share = Limit is > 0 || size == 0 ? size : Math.Abs(item.Value) / largest;
         string full = _glyph?.ToString() ?? _style.Bar;
-        string text = Fill(size * room, full, toTheLeft ? string.Empty : _style.Ends, toTheLeft ? string.Empty : _style.Tip, size > 0);
+        string text = Fill(length, full, EndsOf(room, toTheLeft, theme), toTheLeft ? string.Empty : _style.Tip, length > 0);
+        if (toTheLeft && text.Length > 1 && text[^1] != full[0]) text = text[^1] + text[..^1]; // the part of a cell is at the other end
         Row bar;
         if (_style.Paint == ChartPaint.Gradient && item.Color is null && item.Tone == Tone.Default)
-            bar = RowKit.Paint(text, theme.Gradient, default, 0, room);
+            bar = RowKit.Paint(text, theme.Gradient, default, 0, most);
         else
         {
             UiStyle style = UiStyle.Plain.Color(_style.BarColor is { } own && item.Color is null ? own : item.Paint(_style.Paint, theme, index, share, size));
             bar = RowKit.Of(text, _style.Dim ? style.Dim() : style);
         }
 
-        int free = room - CharacterWidth.Width(text);
+        int free = most - CharacterWidth.Width(text);
         if (toTheLeft || free <= 0) return bar;
         if (_style.Track.Length > 0) return bar.Put(RowKit.Repeat(_style.Track[0], free), theme.BorderStyle);
         return _style.Trough ? bar.On(theme.Surface).Put(RowKit.Space(free), UiStyle.Plain.On(theme.Surface)) : bar;

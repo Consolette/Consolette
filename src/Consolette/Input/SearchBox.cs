@@ -116,6 +116,8 @@ public sealed class SearchBox<T> : ListPrompt<SearchBox<T>, T, T>
         else base.Enter();
     }
 
+    private protected override string? ArrowsDo => "choose";
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         _answersLater = false;

@@ -28,7 +28,7 @@ public sealed class MotionEndTests
         MemoryScreen terminal = Play(Work);
         Assert.Matches("^✓ Copying  ━+  100%  0 ms$", terminal.Text);
         Film.IsGivenBack(terminal);
-        Film.Shows("✓ Copying in 0 ms", Play(Work, MemoryScreen.Pipe()));
+        Film.Shows("▸ Copying\n✓ Copying in 0 ms", Play(Work, MemoryScreen.Pipe()));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class MotionEndTests
     {
         var screen = MemoryScreen.Pipe();
         await screen.Run(() => UI.Progress("Copying", 0, async task => await Task.Yield()));
-        Film.Shows("✓ Copying in 0 ms", screen);
+        Film.Shows("▸ Copying\n✓ Copying in 0 ms", screen);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class MotionEndTests
             string path = Path.Combine(folder, "empty.bin");
             await pipe.Run(() => UI.Download("https://example.com/empty.bin", path, client));
             Assert.Empty(await File.ReadAllBytesAsync(path));
-            Film.Shows("✓ empty.bin: 0 B in 0 ms", pipe);
+            Film.Shows("▸ empty.bin\n✓ empty.bin: 0 B in 0 ms", pipe);
         }
         finally
         {
@@ -276,7 +276,7 @@ public sealed class MotionEndTests
             p.Add("Copy", 1).Advance();
             p.Add("Pack", 1).Advance();
         }));
-        Film.Shows("Backup\n✓ Copy in 0 ms\n✓ Pack in 0 ms", pipe);
+        Film.Shows("Backup\n▸ Copy\n✓ Copy in 0 ms\n▸ Pack\n✓ Pack in 0 ms", pipe);
     }
 
     // ------------------------------------------------------------------ other programs

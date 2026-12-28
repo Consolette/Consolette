@@ -9,7 +9,7 @@ public static partial class UI
     /// <summary>Writes code in colors: <c>UI.Code("var x = 1;", "csharp")</c>.</summary>
     public static int Code(string code, string language = "") => Print(new CodeBlock(code, language));
 
-    /// <summary>Writes JSON in colors. Broken JSON is shown with a mark at the mistake.</summary>
+    /// <summary>Writes JSON in colors. In a pipe or a file it stays JSON that another program can read. Broken JSON is shown with a mark at the mistake.</summary>
     public static int Json(string json) => Print(JsonView.From(json));
 
     /// <summary>Writes JSON in colors.</summary>

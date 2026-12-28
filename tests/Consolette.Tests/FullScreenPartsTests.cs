@@ -194,6 +194,50 @@ public sealed class FullScreenPartsTests
         Assert.Equal(["beta", "gamma"], chosen); // Enter takes the first match
     }
 
+    // ------------------------------------------------------------------ typing where letters are keys of the program
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Where_letters_are_keys_of_the_program_a_slash_begins_the_filter(bool isGrid)
+    {
+        int saves = 0;
+        string[] towns = ["Bury", "Leeds", "Bolton"];
+        UiComponent part = isGrid ? new DataGrid<string>("Towns", towns).Column("Name", x => x) : new Select<string>("Towns").Items(towns);
+        Test(() => part, keys => keys
+            .Look(w => Assert.Contains("/ to filter", Last(w))).Look(w => Assert.DoesNotContain("type to filter", w.Text))
+            .Type("?").Look(w => Assert.Matches("/ +to filter", w.Text)).Look(w => Assert.DoesNotMatch("type +to filter", w.Text)).Escape()
+            .Type("s").Look(_ => Assert.Equal(1, saves))
+            .Type("/").See("Bury").Look(w => Assert.Contains("Esc show all", Last(w)))
+            .Type("lee").Look(w => Assert.DoesNotContain("Bury", w.Text)).See("Leeds").See("lee")
+            .Escape().See("Bury").Look(w => Assert.Contains("/ to filter", Last(w)))
+            .Type("/").Backspace().Type("s").Look(_ => Assert.Equal(2, saves))
+            .Type("q"), names => names.On("s", "save", () => saves++), 110);
+        Assert.Equal(2, saves);
+    }
+
+    [Fact]
+    public void Without_letters_of_the_program_typing_filters_at_once()
+    {
+        var list = new Select<string>("Paths").Items(["/usr", "bin"]);
+        Test(() => list, keys => keys.Look(w => Assert.Contains("type to filter", Last(w))).Type("/u").See("/usr").Look(w => Assert.DoesNotContain("bin", w.Text)).Escape().Type("q"),
+            names => names.On("F5", "reload", () => { }).On("+", "more", () => { }), 90);
+    }
+
+    [Fact]
+    public void A_table_that_names_its_own_keys_knows_the_letters_of_the_program_too()
+    {
+        var grid = new DataGrid<string>("Towns", ["Bury", "Leeds"]).Column("Name", x => x);
+        Test(() => grid, keys => keys.See("/ to filter").Look(w => Assert.DoesNotContain("type to filter", w.Text)).Type("q"), names => names.On("s", "save", () => { }).ShowKeys(false), 110);
+    }
+
+    [Fact]
+    public void A_field_that_is_always_there_needs_no_slash()
+    {
+        var box = new SearchBox<string>("Search").Items(["a/b", "s"]);
+        Test(() => box, keys => keys.Type("/").See("a/b").Look(w => Assert.DoesNotContain("  s", w.Text)).Type("s").Press(ConsoleKey.F12), names => names.On("s", "save", () => Assert.Fail("It was typed.")).On("F12", "leave", names.Close), 90);
+    }
+
     private sealed class Server
     {
         public string Name { get; set; } = "web";
@@ -202,6 +246,8 @@ public sealed class FullScreenPartsTests
     }
 
     public static TheoryData<string> Kinds => [.. Questions.Keys];
+
+    internal static UiComponent QuestionOf(string kind) => Questions[kind](static () => { });
 
     private static readonly Dictionary<string, Func<Action, UiComponent>> Questions = new()
     {

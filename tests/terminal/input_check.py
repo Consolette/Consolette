@@ -270,9 +270,9 @@ def cases(app):
         return t.problems((any("Ann" in line for line in was), "the answer of the pipe is lost"), (t.lines()[-1] == "got Ann 34 Developer False", "wrong answers"))
 
     def no_answer_on_a_build_server():
-        t = Tool(app, "ask", stdin="", need="Cannot", rows=40, env={"CI": "true"})
+        t = Tool(app, "ask", stdin="", need="needs an answer", rows=40, env={"CI": "true"})
         t.end(limit=10)
-        return t.problems(("Cannot read a prompt" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
+        return t.problems(("needs an answer, but there is no terminal" in "".join(t.lines()), "no clear error"), (t.process.returncode != 0, "the exit code is 0"))
 
     def pages_with_a_way_back():
         t = Tool(app, "pages", need="cancel", cols=80)

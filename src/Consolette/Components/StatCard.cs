@@ -4,8 +4,10 @@ namespace Consolette;
 public sealed partial class StatCard : UiBlock<StatCard>
 {
     private readonly StyledLine _value;
+    private readonly double? _number;
     private double? _change;
     private bool _downIsGood;
+    private StyledLine? _unit;
     private double[] _trend = [];
     private StyledLine? _note;
     private bool _expand;
@@ -19,8 +21,17 @@ public sealed partial class StatCard : UiBlock<StatCard>
     }
 
     /// <summary>A card with a name and a number.</summary>
-    public StatCard(StyledLine name, double value) : this(name, RowKit.Number(value))
+    public StatCard(StyledLine name, double value) : this(name, RowKit.Number(value), value)
     {
+    }
+
+    private StatCard(StyledLine name, StyledLine value, double number) : this(name, value) => _number = number;
+
+    /// <summary>Writes a unit behind the value: "%", " MB".</summary>
+    public StatCard Unit(StyledLine unit)
+    {
+        _unit = unit?.InOneRow();
+        return this;
     }
 
     /// <summary>The change in percent. Up is green and down is red, or the other way round, for example for errors.</summary>
@@ -66,25 +77,42 @@ public sealed partial class StatCard : UiBlock<StatCard>
     private Tone ChangeTone(double change) =>
         change == 0 || !double.IsFinite(change) ? Tone.Muted : change > 0 != _downIsGood ? Tone.Success : Tone.Error;
 
+    /// <summary>The value and the change beside it. A part of a number would be another number: a change without room goes below the value, or away.</summary>
+    private List<Row> Numbers(int room, UiTheme theme)
+    {
+        Row value = Value(_value, theme);
+        if (value.Columns() > room && _number is { } number) value = Value(RowKit.Text(number, "short"), theme);
+        if (_change is not { } change) return [value];
+        string arrow = change == 0 ? "" : change > 0 ? "▲ " : "▼ ";
+        Row text = RowKit.Of(double.IsFinite(change) ? $"{arrow}{RowKit.Number(Math.Abs(change))}%" : "–", ChangeTone(change).Style(theme));
+        if (value.Columns() + 2 + text.Columns() <= room) return [value.Put("  ", default).Put(text)];
+        return text.Columns() <= room ? [value, text] : [value];
+    }
+
+    private Row Value(StyledLine value, UiTheme theme)
+    {
+        UiStyle style = theme.TextStyle.Bold();
+        Row row = value.Row(theme, style);
+        return _unit is null ? row : row.Put(_unit.Row(theme, style));
+    }
+
+    /// <summary>What the frame needs beside the content.</summary>
+    private int Around => _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
+
+    /// <summary>The least width with the whole value.</summary>
+    internal int ValueWidth => Value(_value, ThemeManager.Current).Columns() + Around;
+
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
-        int around = _style.Frame is not null ? 4 : _style.Side is not null ? 2 : 0;
-        int room = Math.Max(1, width - around);
+        int room = Math.Max(1, width - Around);
 
-        Row number = _value.Row(theme, theme.TextStyle.Bold());
-        if (_change is { } change)
-        {
-            string arrow = change == 0 ? "" : change > 0 ? "▲ " : "▼ ";
-            string text = double.IsFinite(change) ? $"{arrow}{RowKit.Number(Math.Abs(change))}%" : "–";
-            number.Put("  ", default).Put(text, ChangeTone(change).Style(theme));
-        }
-
+        List<Row> numbers = Numbers(room, theme);
         List<Row> note = _note is null || _note.IsEmpty ? [] : _note.Layout(room, theme.MutedStyle);
         Row name = TitleRow(theme, _style.Frame is null ? theme.MutedStyle : theme.AccentStyle);
         // As wide as its content, but wide enough that a row of cards looks calm.
-        int inner = _expand ? room : Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([number, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
+        int inner = _expand ? room : Math.Min(room, Math.Max(16, Math.Max(RowKit.Widest([.. numbers, .. note]), name.Columns() + (_style.Frame is null ? 0 : 2))));
 
-        List<Row> rows = [number.Cut(inner)];
+        List<Row> rows = [.. numbers.Select(row => row.Cut(inner))];
         if (_trend.Length > 0) rows.AddRange(Sparkline.Draw(_trend, inner, _style.Ascii ? SparklineStyles.Ascii : SparklineStyles.Bars, theme));
         rows.AddRange(note);
         if (_style.Frame is { } frame)

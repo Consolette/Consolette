@@ -58,6 +58,8 @@ public abstract class UiPart : UiComponent
 
     internal sealed override bool WantsHeight => Content(Width).WantsHeight;
 
+    internal sealed override bool CanGrow => Content(Width).CanGrow;
+
     internal sealed override bool IsWide => Content(Width).IsWide;
 
     internal sealed override int HeadRows(int width) => Content(width).HeadRows(width);

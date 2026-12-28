@@ -137,6 +137,12 @@ public abstract class UiOutput
             return 1;
         }
 
+        if (!IsInteractive && this is not MemoryOutput && PlainText.Draw(Colors == ColorMode.None, component.LinesForFile) is { } lines)
+        {
+            WriteLine(string.Join(Environment.NewLine, lines.Select(row => Colors == ColorMode.None ? string.Concat(row.Select(part => part.Text)).TrimEnd() : ScreenText.Ansi(row, Colors))));
+            return lines.Count;
+        }
+
         ScreenBuffer frame = PictureSheet.Draw(this, () => PlainText.Draw(Colors == ColorMode.None, () => component.Draw(wide && !IsInteractive ? int.MaxValue : Width)), out byte[]? pixels);
         if (frame.Height > 0) WriteFrame(frame, after: pixels);
         return frame.Height;

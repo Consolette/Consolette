@@ -28,7 +28,10 @@ public sealed class UiCommand : UiCommandBase<UiCommand>
     public UiCommand<TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -140,7 +143,10 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiCommand<T1, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -191,8 +197,12 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1> Range(T1 least, T1 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1> Range(T1 least, T1 most)
+    {
+        if (_p1.Compute is null) _p1.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p1), least, most), () => _p1.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1> ParseWith(Func<string, T1> parse)
@@ -296,7 +306,10 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiCommand<T1, T2, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -347,8 +360,12 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2> Range(T2 least, T2 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2> Range(T2 least, T2 most)
+    {
+        if (_p2.Compute is null) _p2.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p2), least, most), () => _p2.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2> ParseWith(Func<string, T2> parse)
@@ -453,7 +470,10 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiCommand<T1, T2, T3, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, T3, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -504,8 +524,12 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3> Range(T3 least, T3 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3> Range(T3 least, T3 most)
+    {
+        if (_p3.Compute is null) _p3.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p3), least, most), () => _p3.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3> ParseWith(Func<string, T3> parse)
@@ -611,7 +635,10 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiCommand<T1, T2, T3, T4, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, T3, T4, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -662,8 +689,12 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4> Range(T4 least, T4 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3, T4> Range(T4 least, T4 most)
+    {
+        if (_p4.Compute is null) _p4.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p4), least, most), () => _p4.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4> ParseWith(Func<string, T4> parse)
@@ -770,7 +801,10 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiCommand<T1, T2, T3, T4, T5, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, T3, T4, T5, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -821,8 +855,12 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5> Range(T5 least, T5 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3, T4, T5> Range(T5 least, T5 most)
+    {
+        if (_p5.Compute is null) _p5.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p5), least, most), () => _p5.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5> ParseWith(Func<string, T5> parse)
@@ -930,7 +968,10 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiCommand<T1, T2, T3, T4, T5, T6, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -981,8 +1022,12 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6> Range(T6 least, T6 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3, T4, T5, T6> Range(T6 least, T6 most)
+    {
+        if (_p6.Compute is null) _p6.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p6), least, most), () => _p6.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6> ParseWith(Func<string, T6> parse)
@@ -1091,7 +1136,10 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext[]> Arguments<TNext>(string name, StyledLine help, int atLeast = 0) =>
         With(new Parameter<TNext[]>(ParameterKind.Argument, name, help.Plain(), [], typeof(TNext), all => [.. all.Select(x => (TNext)x!)]) { IsMany = true, AtLeast = atLeast, HasFallback = atLeast == 0 });
 
-    /// <summary>An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>.</summary>
+    /// <summary>
+    /// An option with a value that must be given: <c>--name value</c>. A letter goes behind a line: <c>"name|n"</c>. One with a type like
+    /// <c>int?</c> or <c>DateOnly?</c> may be left out, then the command gets null.
+    /// </summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, TNext> Option<TNext>(string name, StyledLine help) =>
         With(new Parameter<TNext>(ParameterKind.Option, name, help.Plain()));
 
@@ -1142,8 +1190,12 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Range(T7 least, T7 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7> Range(T7 least, T7 most)
+    {
+        if (_p7.Compute is null) _p7.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p7), least, most), () => _p7.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> ParseWith(Func<string, T7> parse)
@@ -1244,8 +1296,12 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     }
 
     /// <summary>The value before must be from <paramref name="least"/> to <paramref name="most"/>.</summary>
-    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Range(T8 least, T8 most) =>
-        Check(x => ValueText.IsBetween(x, least, most), $"must be from {ValueText.Write(least)} to {ValueText.Write(most)}");
+    public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> Range(T8 least, T8 most)
+    {
+        if (_p8.Compute is null) _p8.Range(least, most);
+        else Definition.Need(v => ValueText.IsBetween(v.Get(_p8), least, most), () => _p8.NotInRange(least, most, null));
+        return this;
+    }
 
     /// <summary>Reads the word before with your own function. A <see cref="FormatException"/> becomes a message for the user.</summary>
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> ParseWith(Func<string, T8> parse)

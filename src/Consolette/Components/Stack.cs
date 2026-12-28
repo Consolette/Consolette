@@ -38,6 +38,8 @@ public sealed class Stack : UiBlock<Stack>
 
     internal override bool WantsHeight => _items.Any(item => item.WantsHeight);
 
+    internal override bool CanGrow => _items.Any(item => item.CanGrow);
+
     private protected override List<Row> Layout(int width, UiTheme theme) => Join([.. _items.Select(item => item.RowsFor(width))], width);
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
@@ -46,22 +48,23 @@ public sealed class Stack : UiBlock<Stack>
         var parts = new List<Row>[_items.Count];
         int[] above = new int[_items.Count];
         int open = 0;
+        bool[] growing = [.. _items.Select(item => item.WantsHeight)];
+        if (!growing.Contains(true)) growing = [.. _items.Select(item => item.CanGrow)]; // without a log or a grid the charts get the rows
         for (int i = 0; i < parts.Length; i++)
         {
             above[i] = UiScreen.Met;
-            bool grows = _items[i].WantsHeight;
-            if (grows) open++;
-            parts[i] = grows ? [] : _items[i].RowsFor(width);
+            if (growing[i]) open++;
+            parts[i] = growing[i] ? [] : _items[i].RowsFor(width);
         }
 
         int free = height - parts.Sum(p => p.Count) - _gap * Math.Max(0, _items.Count - 1);
         // As in a split: when there are enough rows for all of them, nothing is hidden to make the shares equal.
-        int[] needed = Areas.HeightIsFree && open > 1 ? [.. _items.Select(item => item.WantsHeight ? item.RowsFor(width).Count : 0)] : [];
+        int[] needed = Areas.HeightIsFree && open > 1 ? [.. _items.Select((item, i) => growing[i] ? item.RowsFor(width).Count : 0)] : [];
         int later = needed.Sum();
         if (later > free) needed = [];
         for (int i = 0; i < parts.Length; i++)
         {
-            if (!_items[i].WantsHeight) continue;
+            if (!growing[i]) continue;
             int rows = Math.Max(1, free / open--);
             if (needed.Length > 0) rows = Math.Clamp(rows, needed[i], free - (later -= needed[i]));
             int before = UiScreen.Met;

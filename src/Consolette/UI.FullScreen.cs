@@ -63,7 +63,8 @@ public static partial class UI
     /// Shows a picture in the whole window and draws it again after every key, after a new size of the window and, with
     /// <paramref name="every"/>, again and again. <paramref name="key"/> gets the keys and returns false to end; without it q, Esc and
     /// Ctrl+C end. <c>UI.FullScreen(() => Dashboard(), every: TimeSpan.FromSeconds(1))</c> Lists, fields, tables and all other parts in the
-    /// picture that can use a key (<see cref="IKeyTaker"/>) get it first, and Tab goes from one to the next.
+    /// picture that can use a key (<see cref="IKeyTaker"/>) get it first, and Tab goes from one to the next. <paramref name="draw"/> is called for
+    /// every picture, also after every key. What it changes itself comes with the next picture and does not ask for one.
     /// </summary>
     [OverloadResolutionPriority(1)] // a function that only throws fits to the keys with names too
     public static bool FullScreen(Func<UiComponent> draw, Func<ConsoleKeyInfo, bool>? key = null, TimeSpan? every = null)
@@ -159,9 +160,15 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>True when somebody else has opened the window before and closes it later.</summary>
     internal bool IsInside { get; }
 
-    /// <summary>True when the picture has to be drawn again: another size, or something else was written over it.</summary>
-    internal bool IsOutdated =>
-        _dirty || _stale || _shown is null || (_shown.Width, _shown.Height) != (Width, Height) || (_outer is not null && _outer._opened != _seen);
+    /// <summary>
+    /// True when the picture has to be drawn again now. Nobody sees more than one picture in 16 ms, however often somebody asks for one. A test
+    /// does not wait.
+    /// </summary>
+    internal bool IsOutdated => IsUnknown || (_stale && (_output is MemoryOutput || Environment.TickCount64 - _drawnAt >= Pause));
+
+    /// <summary>True after another size and after something else was written over the picture. Then all of it is drawn, not only what is different.</summary>
+    private bool IsUnknown =>
+        _dirty || _shown is null || (_shown.Width, _shown.Height) != (Width, Height) || (_outer is not null && _outer._opened != _seen);
 
     /// <summary>True when the work was ended on purpose.</summary>
     internal bool HasEnded { get; private set; }
@@ -201,7 +208,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
         _turn?.WaitForOthers();
-        if (_draw is not null && !_plain && IsOutdated) Draw(); // keys of a test do not wait
+        if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw(); // keys of a test do not wait
         Take();
         return Taken();
     }
@@ -218,7 +225,7 @@ public sealed partial class UiScreen : IDisposable
     private bool TakeFrom(IKeySource keys)
     {
         if (_turn is { HasKeys: false } || !keys.PeekKey()) return false;
-        if (_draw is not null && !_plain && IsOutdated) Draw();
+        if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw(); // the user has to see what the key does
         return _turn is null ? Look() : _turn.Read(Look);
 
         bool Look()
@@ -266,8 +273,8 @@ public sealed partial class UiScreen : IDisposable
             while (true)
             {
                 if (Looks(keys, wait)) return true;
-                if (wait.Left <= 0) return false;
-                Thread.Sleep((int)Math.Ceiling(Math.Min(Pause, wait.Left)));
+                if (wait.Rest is not (> 0 and var rest)) return false;
+                Thread.Sleep(rest);
             }
         }
         finally
@@ -329,7 +336,7 @@ public sealed partial class UiScreen : IDisposable
             ScreenBuffer frame = WithToasts(page);
             (int Column, int Row)? cursor = _output.HasCursor ? Caret.Take(frame) : null;
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
-            bool all = IsOutdated || _shown!.Width != frame.Width || _shown.Height != frame.Height;
+            bool all = IsUnknown || _shown!.Width != frame.Width || _shown.Height != frame.Height;
             _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
             (_shown, _dirty, _seen) = (frame, false, _outer?._opened ?? 0);
             if (_diff.Length == 0 && !all) return;
@@ -463,7 +470,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (_draw is null) return;
         if (_plain) Speak();
-        else if (!_interactive) UI.Print(_draw());
+        else if (!_interactive) PrintForPipe(_draw);
     }
 
     /// <summary>Rows for the whole window.</summary>

@@ -46,6 +46,11 @@ internal sealed class CommandRunner(CommandDefinition root)
         {
             code = own;
         }
+        catch (Exception e) when (PromptLoop.IsWrongAnswer(e))
+        {
+            UI.WriteTo(errors, () => UI.WrongAnswer(e)); // like a wrong option: the program itself is fine
+            code = 2;
+        }
         catch (Exception e)
         {
             code = Show(e, errors);

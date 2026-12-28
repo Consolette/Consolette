@@ -14,6 +14,7 @@ public static partial class UI
     /// The first line of a program: from now on an error that nobody catches is shown in the look of <see cref="ExceptionView"/> on the
     /// error stream, and the program ends with exit code 1. It works for every thread, and also while something moves.
     /// <c>UI.CatchErrors(e => e.Code().Hide("Dapper"))</c> says how errors look, also in <see cref="Error(Exception)"/> and <see cref="App"/>.
+    /// An answer from a pipe that is wrong or missing is one line without a place in the code: it is a mistake in the input, not in the program.
     /// With a debugger nothing changes, so that it can stop at the error.
     /// </summary>
     public static void CatchErrors(Action<ExceptionView>? look = null)
@@ -45,12 +46,22 @@ public static partial class UI
         Environment.Exit(1);
     }
 
+    /// <summary>An answer that is wrong or missing. In a pipe or a log it stays one line, also a long one.</summary>
+    internal static void WrongAnswer(Exception error, bool wide = true) => Output.Print(new StatusIndicator().Style(Signs).Error(error.Message), wide);
+
+    private static void ShowCrash(object error, bool wide)
+    {
+        if (error is not Exception known) Print(new ExceptionView(new InvalidOperationException(error.ToString())));
+        else if (PromptLoop.IsWrongAnswer(known)) WrongAnswer(known, wide); // a mistake in the input, so no place in the code helps
+        else Print(ErrorView(known));
+    }
+
     private static void WriteCrash(object error)
     {
         try
         {
             UiOutput output = UiOutput.Error;
-            string text = Capture(() => Print(error is Exception known ? ErrorView(known) : new ExceptionView(new InvalidOperationException(error.ToString()))), output.Width, output.Colors);
+            string text = Capture(() => ShowCrash(error, wide: !output.IsInteractive), output.Width, output.Colors);
             text = (output.IsInteractive && !Plain ? UiOutput.FreshLine(output.Width) : string.Empty) + text.ReplaceLineEndings(Environment.NewLine);
             if (output.Stage is { KeepsText: true }) output.WriteRaw(Encoding.UTF8.GetBytes(text)); // no next picture comes any more
             else output.WriteText(text);

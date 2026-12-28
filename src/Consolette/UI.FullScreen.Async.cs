@@ -103,17 +103,25 @@ public sealed partial class UiScreen
 
     private readonly Lock _drawing = new();
     private int _waits, _questions;
+    private volatile int _keysThread; // the one that looked for a key last
+    private volatile bool _asked; // the same as _stale, but it cannot wait until somebody waits for a key
     private long _drawnAt;
     private bool _loads;
-    private ITimer? _watch;
+    private ITimer? _watch, _late;
 
     /// <summary>How long somebody waits for a key.</summary>
-    private readonly struct Waiting(TimeSpan? timeout)
+    internal readonly struct Waiting(TimeSpan? timeout)
     {
         private readonly long _start = Environment.TickCount64;
 
-        /// <summary>The milliseconds that are left.</summary>
-        public double Left => timeout is { } time && time != Timeout.InfiniteTimeSpan ? time.TotalMilliseconds - (Environment.TickCount64 - _start) : Pause;
+        /// <summary>
+        /// The milliseconds until the next look, 0 when the time is over. Ask only once for each look: the clock goes on between two questions, and a
+        /// rest below zero is an error, or for ever.
+        /// </summary>
+        public int Rest => RestAfter(Environment.TickCount64 - _start);
+
+        internal int RestAfter(long passed) =>
+            timeout is { } time && time != Timeout.InfiniteTimeSpan ? (int)Math.Ceiling(Math.Clamp(time.TotalMilliseconds - passed, 0, Pause)) : Pause;
     }
 
     /// <summary>
@@ -135,8 +143,8 @@ public sealed partial class UiScreen
         {
             while (!Looks(keys, wait))
             {
-                if (wait.Left <= 0) return null;
-                await Task.Delay((int)Math.Ceiling(Math.Min(Pause, wait.Left)), cancellationToken).ConfigureAwait(false);
+                if (wait.Rest is not (> 0 and var rest)) return null;
+                await Task.Delay(rest, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -150,6 +158,7 @@ public sealed partial class UiScreen
     /// <summary>One look while somebody waits: true when it has taken a key. The picture is drawn again when it is old.</summary>
     private bool Looks(IKeySource? keys, in Waiting wait)
     {
+        _keysThread = Environment.CurrentManagedThreadId;
         ThrowIfStopped();
         if (keys is not null && TakeFrom(keys)) return true;
         bool loads = Load();
@@ -167,37 +176,60 @@ public sealed partial class UiScreen
     public void Refresh()
     {
         if (_drawing.IsHeldByCurrentThread) return; // from the function that makes the picture
-        _stale = true;
-        // Somebody who waits for a key sees it in a moment. So thousands of calls in a second do no harm.
-        if (_interactive && !_plain && _open && _draw is not null && Volatile.Read(ref _waits) == 0) Draw();
+        _stale = _asked = true;
+        if (!_interactive || _plain || !_open || _draw is null) return;
+        // Somebody who waits for a key sees it in a moment. So thousands of calls in a second do no harm. And the thread that reads the keys draws
+        // only once, or it would never come back to them while the others ask again and again.
+        while (_asked && Volatile.Read(ref _waits) == 0 && Draw() && _keysThread != Environment.CurrentManagedThreadId)
+        {
+        }
     }
 
-    /// <summary>Marks the picture as old. Whoever waits for a key draws it.</summary>
-    internal void Wake() => _stale = true;
+    /// <summary>
+    /// Marks the picture as old. Whoever waits for a key draws it. What the function for the picture changes itself is in this picture or comes with
+    /// the next one: asking for it at once would never end.
+    /// </summary>
+    internal void Wake()
+    {
+        if (!_drawing.IsHeldByCurrentThread) _stale = true;
+    }
 
     /// <summary>
-    /// Draws now. When another thread draws at this moment, that one draws once more, so nobody waits here: a program can call this
-    /// while it holds a lock that the function for the picture needs too.
+    /// Draws one picture now. When another thread draws at this moment nobody waits here: a program can call this while it holds a lock that the
+    /// function for the picture needs too. What was asked for meanwhile comes a moment later, so the keys are read between two pictures.
     /// </summary>
     /// <param name="asks">A question comes or goes. It has to be seen, also when a key of the program waits for its answer.</param>
-    private void Draw(bool asks = false)
+    /// <returns>False when nothing was drawn.</returns>
+    private bool Draw(bool asks = false)
     {
-        if (_drawing.IsHeldByCurrentThread) return;
-        _stale = true;
-        if (Volatile.Read(ref _questions) > 0) return; // the picture would cover the question below it
-        while (_stale && _drawing.TryEnter())
+        if (_drawing.IsHeldByCurrentThread) return false;
+        _stale = _asked = true;
+        if (Volatile.Read(ref _questions) > 0) return false; // the picture would cover the question below it
+        if (!_drawing.TryEnter()) return false;
+        try
         {
-            try
-            {
-                if (!asks && _handing is not 0 and var thread && thread != Environment.CurrentManagedThreadId) return; // it draws after the key
-                _stale = false;
-                _drawnAt = Environment.TickCount64;
-                DrawNow();
-            }
-            finally
-            {
-                _drawing.Exit();
-            }
+            if (!asks && _handing is not 0 and var thread && thread != Environment.CurrentManagedThreadId) return false; // it draws after the key
+            _stale = _asked = false;
+            _drawnAt = Environment.TickCount64;
+            DrawNow();
+        }
+        finally
+        {
+            _drawing.Exit();
+        }
+
+        if (_asked) DrawLater();
+        return true;
+    }
+
+    /// <summary>Somebody asked for a picture while another one was drawn, and maybe nobody waits for a key soon.</summary>
+    private void DrawLater()
+    {
+        lock (_gate)
+        {
+            if (_isGone) return;
+            _late ??= _output.Clock.CreateTimer(_ => LookAround(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _late.Change(TimeSpan.FromMilliseconds(Pause), Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -223,12 +255,17 @@ public sealed partial class UiScreen
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             // The program changes its data at this moment. The next look tries it again, and the program sees the error in its own call.
+            _stale = true;
         }
     }
 
     private void EndWatch()
     {
-        _watch?.Dispose();
-        _watch = null;
+        lock (_gate)
+        {
+            _watch?.Dispose();
+            _late?.Dispose();
+            (_watch, _late) = (null, null);
+        }
     }
 }

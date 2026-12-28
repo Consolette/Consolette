@@ -27,6 +27,12 @@ public partial class UiComponent
     /// <summary>The component as rows of styled text, for components that hold others.</summary>
     internal virtual List<Row> RowsFor(int width) => AsText?.RowsFor(width) ?? RowKit.FromBuffer(Draw(width));
 
+    /// <summary>
+    /// The lines of data that another program may read in a pipe or a file, such as JSON. None of them is broken or changed. Null for everything
+    /// that is a picture for people.
+    /// </summary>
+    internal virtual List<Row>? LinesForFile() => null;
+
     /// <summary>The component in a buffer of its own that is exactly as big as it needs.</summary>
     internal virtual ScreenBuffer Draw(int width)
     {

@@ -70,6 +70,9 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     /// <summary>What fits into one row stays in one row.</summary>
     public bool Compact { get; init; }
 
+    /// <summary>A long line stays whole, for a pipe. Only what is folded looks at the width.</summary>
+    public bool Whole { get; init; }
+
     public List<Row> Of(DataNode root, DataShape shape)
     {
         if (root.Children is null)
@@ -94,7 +97,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     /// <summary>The sign for something that is left out.</summary>
     public string Dots { get; init; } = "…";
 
-    private Row Part(string text, CodePart part) => RowKit.Of(Dots.Length > 1 ? text.Replace("…", Dots, StringComparison.Ordinal) : text, _paint[part]);
+    private Row Part(string text, CodePart part) => RowKit.Of(Dots.Length > 1 && !Whole ? text.Replace("…", Dots, StringComparison.Ordinal) : text, _paint[part]);
 
     private Row Value(DataNode node) => Part(node.Text, node.Part);
 
@@ -224,6 +227,12 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     /// <summary>A line of code that is too long: it goes on behind a small sign.</summary>
     private void Long(Row lead, Row line)
     {
+        if (Whole)
+        {
+            _rows.Add(new Row().Put(lead).Put(line));
+            return;
+        }
+
         bool first = true;
         foreach (var (part, _, _) in CodeText.Wrap(line, Math.Max(1, width - lead.Columns()), theme.MutedStyle))
         {

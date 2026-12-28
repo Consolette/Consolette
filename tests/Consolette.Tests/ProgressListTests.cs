@@ -100,7 +100,7 @@ public sealed class ProgressListTests : IDisposable
             Assert.EndsWith("0:04  <5>", s.Text);
             Assert.Contains(" MB/s", s.Text);
         }), width: 70);
-        Assert.StartsWith("a.zip", screen.Text);
+        Assert.StartsWith("– a.zip   4.0 of 10 MB  ██", screen.Text);
     }
 
     [Theory]

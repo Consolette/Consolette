@@ -82,6 +82,8 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override PasteUse Paste => PasteUse.Line;
 
+    private protected override string? ArrowsDo => IsList ? "choose" : null;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         int typed = _typed;

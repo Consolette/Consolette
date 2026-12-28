@@ -10,6 +10,10 @@ public static partial class UI
     /// Asks for every property of a class or a record on one screen and returns the new object: <c>User user = UI.Fill&lt;User&gt;("New user");</c>.
     /// The type of a property chooses the question, its name is the label, and <c>[Required]</c>, <c>[Range]</c>, <c>[Display]</c> and
     /// the other checks of .NET are used, also <c>[Compare]</c> and <c>IValidatableObject</c>. The flags of an enum are chosen one by one.
+    /// A list of texts, numbers or enum values is one line with commas between them: <c>red, dark blue</c>. A value that has a comma itself
+    /// stands in quotes: <c>"Paris, France", Rome</c>.
+    /// Not asked, and left as it is, is a property whose type nobody can type: an object, a list of objects, a dictionary, bytes. Neither is one
+    /// that cannot be set or has <c>[Display(AutoGenerateField = false)]</c>. <c>UI.Values.For&lt;T&gt;().Read(…)</c> makes a type known.
     /// With <see cref="Form{T}"/> you choose the fields yourself.
     /// </summary>
     public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, CancellationToken cancellationToken = default)
@@ -18,6 +22,7 @@ public static partial class UI
     /// <summary>
     /// Shows the values of an object in a form, so that they can be changed: <c>UI.Fill("Settings", settings)</c>. The same object is returned with
     /// the new values; a record, which never changes, comes back as a new one. After Esc nothing has changed.
+    /// Lists of simple values have commas between them. A property that nobody can type, such as a list of objects, is not shown and stays as it is.
     /// </summary>
     public static T Fill<[DynamicallyAccessedMembers(ObjectMaker<object>.Members)] T>(StyledLine title, T item, CancellationToken cancellationToken = default)
         where T : notnull => new Form<T>(title, item).Ask(cancellationToken);

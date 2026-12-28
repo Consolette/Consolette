@@ -15,8 +15,10 @@ public abstract partial class FormPrompt<TSelf, TResult>
         Field? here = Here;
         string enter = OnButton && PageBeside(1) is null ? Said("send")
             : here?.Question.EnterDoes ?? (_at + 1 < Stops.Count || PageBeside(1) is null ? Said("next field") : Said("next page"));
+        // Only here the arrows do not go to the next field, and somebody who walks with them must know it.
+        (string, string)[] arrows = here?.Question.ArrowsDo is { } change ? [("↑↓", change)] : [];
         return With(theme, body: (room, rows) => Body(theme, active, room, rows),
-            keys: room => PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", enter), ("Esc", "cancel"), ("Shift+Tab", "back")));
+            keys: room => PromptLook.Keys(room, string.Empty, theme, [("Tab", "next"), ("Enter", enter), .. arrows, ("Esc", "cancel"), ("Shift+Tab", "back")]));
     }
 
     /// <summary>One field with everything that belongs to it.</summary>

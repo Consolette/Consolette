@@ -43,7 +43,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         all.InsertRange(IsMulti ? 2 : Math.Min(1, all.Count), [.. FoldKeys, .. _own.Names]);
         all.Insert(IsMulti ? 2 : 0, (arrows, "move"));
         if (HasKeys) all.Add(("letter", "choose at once"));
-        else if (_canFilter && !ShowsField && TakesText) all.Add(("type", "to filter"));
+        else if (_canFilter && !ShowsField && TakesText) all.Add((UiScreen.LettersAreTaken ? "/" : "type", "to filter"));
         return [.. all];
     }
 

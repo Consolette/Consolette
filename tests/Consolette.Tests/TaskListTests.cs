@@ -277,7 +277,7 @@ public sealed class TaskListTests
             .Run());
         Film.Shows("""
             ▸ Restore
-            ✓ Restore in 0 ms
+            ✓ Restore: 184 packages in 0 ms
             ▸ Test
             ▸ Test / Unit
             ✓ Test / Unit in 1.5 s

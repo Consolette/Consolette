@@ -53,6 +53,30 @@ public sealed class FormTests
     }
 
     [Fact]
+    public void The_arrows_walk_through_a_form_and_change_no_number()
+    {
+        Form form = new Form("Data").Text("name", "Name").Number("effort", "Effort", x => x.Range(1, 10).StartWith("3")).Question("due", new ValueBox<DateOnly>("Due")).Submit("Save");
+        foreach (int field in new[] { 1, 2, 3, 3 }) Assert.Equal(field, form.Press(ConsoleKey.DownArrow).FocusedFieldIndex);
+        foreach (int field in new[] { 2, 1, 0, 0 }) Assert.Equal(field, form.Press(ConsoleKey.UpArrow).FocusedFieldIndex);
+        form.Press(ConsoleKey.Tab).Press(ConsoleKey.PageUp).Press(ConsoleKey.PageDown);
+        Assert.Equal(3, form.FocusedField is NumberBox effort ? effort.Value : 0);
+        Assert.Equal(4, new NumberBox("Effort").StartWith("3").Press(ConsoleKey.UpArrow).Value); // alone the arrows still change it
+    }
+
+    [Fact]
+    public void The_last_line_names_the_arrows_where_they_change_the_answer()
+    {
+        (IFormInput Field, string Keys)[] all =
+        [
+            (new TextBox("A"), ""), (new NumberBox("A"), ""), (new Toggle("A"), ""), (new Slider("A"), ""), (new Rating("A"), ""), (new Confirm("A"), ""), (new MultiSelect<string>("A").Items("a", "b"), ""),
+            (new Select<string>("A").Items("a", "b"), "↑↓ choose   "), (new SearchBox<string>("A").Items("a", "b"), "↑↓ choose   "), (new ColorPicker("A"), "↑↓ choose   "),
+            (new DatePicker("A"), "↑↓ week   "), (new DateTimePicker("A"), "↑↓ week   "), (new TimePicker("A"), "↑↓ change   "),
+        ];
+        foreach ((IFormInput field, string keys) in all)
+            Assert.Equal($"  Tab next   Enter next field   {keys}Esc cancel   Shift+Tab back", Shown.Text(new Form("Data").Question("a", field).Text("b", "B").Submit("Save").Width(100), 100).Split('\n')[^1]);
+    }
+
+    [Fact]
     public void The_button_checks_everything_and_goes_to_the_first_problem()
     {
         Form form = User().Press(ConsoleKey.Tab, ConsoleModifiers.Shift);

@@ -115,9 +115,49 @@ public sealed class SmallComponentTests
         Shown.Is("Same\n3  0%", new StatCard("Same", 3).Change(0).Style(StatCardStyles.Plain));
         Shown.Is("""
             ╭─ Revenue… ──╮
-            │ € 18,204  … │
+            │ € 18,204    │
+            │ ▲ 2%        │
             ╰─────────────╯
             """, new StatCard("Revenue this year", "€ 18,204").Change(2), 15);
+    }
+
+    [Fact]
+    public void StatCard_never_cuts_a_number()
+    {
+        Shown.Is("""
+            ╭─ Sales ─────────╮  ╭─ Users ─────────╮
+            │ 1,000,000       │  │ 1,234           │
+            │ ▼ 12.5%         │  ╰─────────────────╯
+            ╰─────────────────╯
+            """, new Columns(new StatCard("Sales", 1_000_000).Change(-12.5), new StatCard("Users", 1234)), 40);
+        // Cards whose numbers do not fit side by side stand below each other.
+        Shown.Is("""
+            ╭─ Sales ──────────╮
+            │ 1,234,567,890.12 │
+            ╰──────────────────╯
+
+            ╭─ Users ──────────╮
+            │ 1,234,567,890.12 │
+            ╰──────────────────╯
+            """, new Columns(new StatCard("Sales", 1_234_567_890.12m), new StatCard("Users", 1_234_567_890.12m)), 40);
+        Shown.Is("A\n5\n▲ 7%", new StatCard("A", 5).Change(7).Style(StatCardStyles.Plain), 5);
+        Shown.Is("A\n5", new StatCard("A", 5).Change(-1234.5).Style(StatCardStyles.Plain), 5);
+        Shown.Is("A\n1.2M", new StatCard("A", 1_234_567).Style(StatCardStyles.Plain), 5);
+    }
+
+    [Fact]
+    public void Cards_of_different_widths_keep_their_numbers_side_by_side()
+    {
+        var cards = new Columns(new StatCard("Sales", 1_234_567_890.12m).Note("a long note below the card that wants much room"), new StatCard("Users", 12).Note("another long note that wants much room too"));
+        for (int width = 40; width < 100; width++) Assert.Contains("1,234,567,890.12 ", Shown.Text(cards, width));
+        Assert.Equal(2, Shown.Text(cards, 42).Split('\n')[0].Count(c => c == '╭'));
+    }
+
+    [Fact]
+    public void StatCard_writes_a_unit_behind_the_value()
+    {
+        Shown.Is("CPU\n41%  ▲ 2%", new StatCard("CPU", 41.0).Unit("%").Change(2).Style(StatCardStyles.Plain));
+        Shown.Is("Disk\n12.5 GB", new StatCard("Disk", 12.5m).Unit(" GB").Style(StatCardStyles.Plain));
     }
 
     [Fact]

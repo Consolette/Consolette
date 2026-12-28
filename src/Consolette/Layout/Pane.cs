@@ -123,6 +123,8 @@ public sealed class Pane : UiBlock<Pane>
 
     internal override bool WantsHeight => _height == 0 && _content.WantsHeight;
 
+    internal override bool CanGrow => _height == 0 && _content.CanGrow;
+
     private protected override List<Row> Layout(int width, UiTheme theme) => Build(width, _expand, _height, theme);
 
     // In an area the frame goes around all of it.

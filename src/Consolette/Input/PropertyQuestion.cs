@@ -23,7 +23,7 @@ internal static class PropertyQuestion
             if (type == typeof(UiColor)) return Started<ColorPicker, UiColor>(facts, new ColorPicker(facts.Label));
         }
 
-        return ValueText.Knows(type) ? facts.On(new PropertyBox(facts)) : null;
+        return ValueText.Knows(type) ? facts.On(new PropertyBox(facts)) : ValuesBox.For(facts);
     }
 
     public static TextBox Text(PropertyFacts facts)

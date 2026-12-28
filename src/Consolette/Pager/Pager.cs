@@ -288,11 +288,12 @@ public sealed partial class Pager : UiBlock<Pager>
     private protected override bool IsAscii => _style.Ascii;
 
     // A pager fills the window or the area it stands in. Without one it is a picture of its first rows.
-    internal override bool WantsHeight => true;
+    internal override bool WantsHeight => !UiScreen.IsForPipe;
 
     // Some layouts of a window ask for the natural height first. The place of the reader does not change by that.
-    private protected override List<Row> Layout(int width, UiTheme theme) =>
-        (_isInArea && UiScreen.Drawing is not null ? (Pager)MemberwiseClone() : this).Picture(width, int.MaxValue, theme);
+    private protected override List<Row> Layout(int width, UiTheme theme) => UiScreen.IsForPipe
+        ? Printed(width)
+        : (_isInArea && UiScreen.Drawing is not null ? (Pager)MemberwiseClone() : this).Picture(width, int.MaxValue, theme);
 
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {

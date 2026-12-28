@@ -9,11 +9,12 @@ namespace Consolette;
 public sealed partial class Histogram : UiBlock<Histogram>
 {
     private const string Eighths = "▁▂▃▄▅▆▇█";
+    private const int MostRows = 200;
 
     private readonly double[] _values;
     private readonly List<(double Value, string Label, Tone Tone)> _marks = [];
     private HistogramStyle _style = HistogramStyles.Solid;
-    private int _rows = 8, _steps;
+    private int _height, _steps; // a height of 0: 8 rows, or what the area has
     private double _step;
     private string _unit = string.Empty;
     private bool _summary;
@@ -49,10 +50,10 @@ public sealed partial class Histogram : UiBlock<Histogram>
         return this;
     }
 
-    /// <summary>Sets how many rows the chart is high, without the axis. The default is 8.</summary>
+    /// <summary>Sets how many rows the chart is high, without the axis. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public Histogram Height(int rows)
     {
-        _rows = Math.Clamp(rows, 1, 200);
+        _height = Math.Clamp(rows, 1, MostRows);
         return this;
     }
 
@@ -99,11 +100,25 @@ public sealed partial class Histogram : UiBlock<Histogram>
 
     private string Number(double value) => RowKit.Number(value) + _unit;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    internal override bool CanGrow => _height == 0 && !Areas.HeightIsOfNeighbours && _style.Shape is not (HistogramShape.Lying or HistogramShape.Strip);
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Picture(width, _height > 0 ? _height : 8, theme);
+
+    /// <summary>The columns of an area get the rows that the axis and the words leave.</summary>
+    private protected override List<Row> Layout(int width, int height, UiTheme theme)
+    {
+        if (!CanGrow || _values.Length == 0) return Layout(width, theme);
+        int rows = Math.Clamp(height - 2 - (_marks.Count > 0 ? 1 : 0) - (_summary ? 1 : 0), 1, MostRows);
+        List<Row> picture = Picture(width, rows, theme);
+        int better = Math.Clamp(rows + height - picture.Count, 1, MostRows);
+        return better == rows ? picture : Picture(width, better, theme);
+    }
+
+    private List<Row> Picture(int width, int height, UiTheme theme)
     {
         if (_values.Length == 0) return RowKit.NoData(theme);
         bool ascii = _style.Ascii || theme.Glyphs == ThemeGlyphs.Ascii;
-        List<Row> rows = _style.Shape == HistogramShape.Lying ? Lying(width, theme, ascii) : Standing(width, theme, ascii);
+        List<Row> rows = _style.Shape == HistogramShape.Lying ? Lying(width, theme, ascii) : Standing(width, height, theme, ascii);
         if (_summary) rows.AddRange(TextLayout.Wrap(RowKit.Of(Words(), theme.MutedStyle), width));
         return rows;
     }
@@ -169,16 +184,16 @@ public sealed partial class Histogram : UiBlock<Histogram>
 
     // ------------------------------------------------------------------ standing
 
-    private List<Row> Standing(int width, UiTheme theme, bool ascii)
+    private List<Row> Standing(int width, int height, UiTheme theme, bool ascii)
     {
         HistogramSteps steps = Count(Math.Max(1, width - 1));
         int most = steps.Counts.Max();
-        bool scaled = _style.Shape is not (HistogramShape.Strip or HistogramShape.Mirror) && _rows > 1;
-        ChartAxis axis = ChartAxis.Fit(0, most, _rows, 0);
-        int rows = _style.Shape == HistogramShape.Strip ? 1 : _rows;
+        bool scaled = _style.Shape is not (HistogramShape.Strip or HistogramShape.Mirror) && height > 1;
+        ChartAxis axis = ChartAxis.Fit(0, most, height, 0);
+        int rows = _style.Shape == HistogramShape.Strip ? 1 : height;
         // One value is one mark, as long as there is room for all of them.
-        if (_style.Shape == HistogramShape.Dots && most <= _rows) (rows, axis) = (most, new ChartAxis(0, most, most > 4 ? 2 : 1, most));
-        else if (axis.Step < 1) axis = new ChartAxis(0, most, 1, _rows); // there is no half value
+        if (_style.Shape == HistogramShape.Dots && most <= height) (rows, axis) = (most, new ChartAxis(0, most, most > 4 ? 2 : 1, most));
+        else if (axis.Step < 1) axis = new ChartAxis(0, most, 1, height); // there is no half value
 
         List<(int Row, double Value)> marks = axis.Marks();
         string[] numbers = ChartAxis.Texts([.. marks.Select(mark => mark.Value)], null, string.Empty);
@@ -198,7 +213,7 @@ public sealed partial class Histogram : UiBlock<Histogram>
         switch (_style.Shape)
         {
             case HistogramShape.Outline: picture.Outline(_style.Paint); break;
-            case HistogramShape.Dots: picture.Dots(_style.Glyph, _style.Paint, most > _rows); break;
+            case HistogramShape.Dots: picture.Dots(_style.Glyph, _style.Paint, most > height); break;
             case HistogramShape.Curve: picture.Curve(_values, _style.Paint); break;
             case HistogramShape.Mirror: picture.Mirror(_style.Paint, ascii); break;
             case HistogramShape.Strip: picture.Strip(ascii); break;

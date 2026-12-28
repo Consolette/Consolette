@@ -338,7 +338,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected virtual SelectStyle ListLook => _look ?? UI.Prompts.ListStyle;
 
     /// <summary>True for a list with a visible field for the filter.</summary>
-    private protected virtual bool ShowsField => false;
+    private protected virtual bool ShowsField => _slash;
 
     private protected virtual string FieldHint => string.Empty;
 

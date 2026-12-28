@@ -22,8 +22,10 @@ public enum ChartLegend
 /// <summary>The common part of the charts with two axes: <see cref="LineChart"/> and <see cref="ScatterChart"/>.</summary>
 public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : PlotChart<TSelf>
 {
+    private const int MostRows = 200;
+
     private readonly List<(double Value, string Label, Tone Tone)> _limits = [];
-    private int _rows = 8;
+    private int _height; // 0: 8 rows, or what the area has
     private double? _min, _max;
     private string? _format;
     private string _unit = string.Empty;
@@ -34,10 +36,10 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
     {
     }
 
-    /// <summary>Sets how many rows the plot is high, without the axis. The default is 8.</summary>
+    /// <summary>Sets how many rows the plot is high, without the axis. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public TSelf Height(int rows)
     {
-        _rows = Math.Clamp(rows, 1, 200);
+        _height = Math.Clamp(rows, 1, MostRows);
         return (TSelf)this;
     }
 
@@ -124,7 +126,26 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
     private protected (double Value, UiColor Color)? OnlyLimit(UiTheme theme) =>
         _limits.Count == 1 ? (_limits[0].Value, _limits[0].Tone.Color(theme)) : null;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    internal override bool CanGrow => _height == 0 && !Areas.HeightIsOfNeighbours;
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Picture(width, _height > 0 ? _height : 8, theme);
+
+    /// <summary>The plot of an area gets the rows that the axis and the names leave.</summary>
+    private protected override List<Row> Layout(int width, int height, UiTheme theme)
+    {
+        if (!CanGrow || Names.Count == 0) return Layout(width, theme);
+        int around = 1 + (Positions.Kind == ChartPositions.Order ? 0 : 1) + (LegendOf(Names) is ChartLegend.None or ChartLegend.Beside ? 0 : 1);
+        int rows = Math.Clamp(height - around, 1, MostRows);
+        List<Row> picture = Picture(width, rows, theme);
+        int better = Math.Clamp(rows + height - picture.Count, 1, MostRows); // the names can have several rows
+        if (better != rows) picture = Picture(width, better, theme);
+        return picture.Count > height ? Picture(width, better, theme, named: false) : picture; // a very low area
+    }
+
+    private ChartLegend LegendOf(IReadOnlyList<string> names) =>
+        !names.Any(n => n.Length > 0) || (_legend == ChartLegend.Auto && names.Count == 1 && TitleText.Length > 0) ? ChartLegend.None : _legend;
+
+    private List<Row> Picture(int width, int height, UiTheme theme, bool named = true)
     {
         // Series without a value yet: the empty axes, so a live chart has its height from the start.
         bool empty = Values is null;
@@ -132,12 +153,12 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
         (double Low, double High) values = Values ?? (_min ?? 0, _max ?? 1);
         bool ascii = IsAscii || theme.Glyphs == ThemeGlyphs.Ascii;
         foreach ((double value, _, _) in _limits) values = (Math.Min(values.Low, value), Math.Max(values.High, value));
-        ChartAxis axis = ChartAxis.Fit(values.Low, values.High, _rows, _min, _max);
+        ChartAxis axis = ChartAxis.Fit(values.Low, values.High, height, _min, _max);
 
         // The scale at the left goes away first when the window is narrow, then the labels below.
         List<(int Row, double Value)> marks = axis.Marks();
         string[] numbers = ChartAxis.Texts([.. marks.Select(m => m.Value)], _format, _unit);
-        var scale = new (string Text, UiStyle Style)[_rows + 1];
+        var scale = new (string Text, UiStyle Style)[height + 1];
         for (int i = 0; i < numbers.Length && (!empty || _max is not null); i++) scale[marks[i].Row] = (numbers[i], theme.MutedStyle);
         // A limit writes its exact value beside its line, also when the line had to move to the nearest row.
         foreach ((double value, _, Tone tone) in _limits)
@@ -146,30 +167,29 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
         int margin = width - number - 2 >= 10 ? number + 2 : 0;
 
         IReadOnlyList<string> names = Names;
-        bool named = names.Any(n => n.Length > 0);
         int beside = 0;
-        ChartLegend legend = !named || (_legend == ChartLegend.Auto && names.Count == 1 && TitleText.Length > 0) ? ChartLegend.None : _legend;
+        ChartLegend legend = named ? LegendOf(names) : ChartLegend.None;
         if (legend == ChartLegend.Beside)
         {
             int longest = Math.Min(names.Max(CharacterWidth.Width), 20);
-            if (width - margin - longest - 1 >= 20 && names.Count <= _rows + 1) beside = longest + 1;
+            if (width - margin - longest - 1 >= 20 && names.Count <= height + 1) beside = longest + 1;
         }
 
         int plot = width - margin - beside;
         (ChartPositions kind, double low, double high, IReadOnlyList<string> texts) = Positions;
         if (!empty && RoundPositions && kind == ChartPositions.Number) (low, high) = ChartAxis.Around(low, high, plot / 12);
 
-        var canvas = new ChartCanvas(plot, _rows + 1);
+        var canvas = new ChartCanvas(plot, height + 1);
         var below = empty ? [] : ChartLabels.Fit(kind, low, high, texts, plot, margin);
         Background(canvas, axis, marks, below, theme, ascii);
         if (!empty) Plot(canvas, axis, low, high, theme, ascii);
-        else if (plot >= 9) canvas.PutText((plot - 9) / 2, (_rows + 1) / 2, Said("(no data)"), theme.MutedStyle);
+        else if (plot >= 9) canvas.PutText((plot - 9) / 2, (height + 1) / 2, Said("(no data)"), theme.MutedStyle);
         Limits(canvas, axis, theme, ascii);
 
         var rows = new List<Row>();
         if (legend is ChartLegend.Auto or ChartLegend.Top || (legend == ChartLegend.Beside && beside == 0)) rows.AddRange(Legends(names, width, margin, theme, ascii));
-        int[] ends = beside > 0 ? NamesBeside(names, axis) : [];
-        for (int y = _rows; y >= 0; y--)
+        int[] ends = beside > 0 ? NamesBeside(names, axis, height) : [];
+        for (int y = height; y >= 0; y--)
         {
             Row row = [];
             if (margin > 0)
@@ -233,16 +253,16 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
         ChartLabels.Legend(names.Select((name, i) => (RowKit.Of(Mark(i, ascii), ColorOf(i, theme)), name)), width, theme, margin);
 
     /// <summary>Every name stands in the row of the last value. When two want the same row, they move apart.</summary>
-    private int[] NamesBeside(IReadOnlyList<string> names, ChartAxis axis)
+    private int[] NamesBeside(IReadOnlyList<string> names, ChartAxis axis, int height)
     {
-        var ends = new int[_rows + 1];
+        var ends = new int[height + 1];
         Array.Fill(ends, -1);
         var wanted = Enumerable.Range(0, names.Count).Where(i => LastValue(i) is not null).Select(i => (Series: i, Place: axis.Place(LastValue(i)!.Value))).OrderBy(n => n.Place).ToList();
         int next = 0;
         for (int i = 0; i < wanted.Count; i++)
         {
             // As high as its value, but above the name before and with room for the names after.
-            int row = Math.Min(Math.Max(next, (int)Math.Round(wanted[i].Place)), _rows + 1 - (wanted.Count - i));
+            int row = Math.Min(Math.Max(next, (int)Math.Round(wanted[i].Place)), height + 1 - (wanted.Count - i));
             ends[row] = wanted[i].Series;
             next = row + 1;
         }

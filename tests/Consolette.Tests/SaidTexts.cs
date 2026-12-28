@@ -49,17 +49,64 @@ internal static partial class SaidTexts
     private static SortedDictionary<string, string> Read(string folder)
     {
         var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+        foreach ((string place, string code) in Sources(folder))
         {
-            string place = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            if (place.StartsWith("obj/", StringComparison.Ordinal) || place.StartsWith("bin/", StringComparison.Ordinal)) continue;
-            string code = string.Join('\n', File.ReadLines(file).Select(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal) ? "" : Comment().Replace(line, "")));
             foreach (Match call in SaidCall().Matches(code)) found.TryAdd(Key(code, call.Index + call.Length), place);
             foreach (Match text in Waiting().Matches(code)) found.TryAdd(text.Groups[1].Value + text.Groups[2].Value, place);
             foreach (Match pair in Pair().Matches(code)) Labels(code, pair.Index, label => found.TryAdd(label, place));
         }
 
         return found;
+    }
+
+    private static IEnumerable<(string Place, string Code)> Sources(string folder)
+    {
+        foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+        {
+            string place = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            if (place.StartsWith("obj/", StringComparison.Ordinal) || place.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            yield return (place, string.Join('\n', File.ReadLines(file).Select(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal) ? "" : Comment().Replace(line, ""))));
+        }
+    }
+
+    /// <summary>
+    /// The English sentences that a person gets without <c>Said</c>: a text in a message, such as <c>Check(ok, "must be …")</c>. The names of the
+    /// methods say that somebody reads it. The other exceptions are for the programmer and stay English.
+    /// </summary>
+    public static IEnumerable<string> Unsaid(string folder)
+    {
+        foreach ((string place, string code) in Sources(folder))
+        {
+            foreach (Match call in Message().Matches(code))
+            {
+                foreach (string text in TextsOf(code, call.Index + call.Length).Where(text => Sentence().IsMatch(text))) yield return $"{place}: {text}";
+            }
+        }
+    }
+
+    [GeneratedRegex("""\b(?:new UsageError|new UiAppException|WrongAnswer|Check|Need|Needs|UI\.(?:Error|Warn|Ok|Info|Muted|Say))\(|\bMore = """)]
+    private static partial Regex Message();
+
+    [GeneratedRegex("[A-Za-z]{2,}:? ([a-z]{2,}|\\{)")]
+    private static partial Regex Sentence();
+
+    /// <summary>The texts up to the end of the call or of the statement, without those in <c>Said(…)</c>.</summary>
+    private static IEnumerable<string> TextsOf(string code, int from)
+    {
+        int depth = 0;
+        for (int i = from; i < code.Length; i++)
+        {
+            if (code[i] == '\'') i = EndOfLetter(code, i) - 1;
+            else if (IsText(code, i))
+            {
+                yield return Key(code, i);
+                i = End(code, i) - 1;
+            }
+            else if (code.AsSpan(i).StartsWith("Said(") && IsText(code, i + 5)) i = End(code, i + 5); // the bracket behind it
+            else if (code[i] is '(' or '[' or '{') depth++;
+            else if (code[i] is ')' or ']' or '}' && --depth < 0) break;
+            else if (code[i] == ';' && depth == 0) break;
+        }
     }
 
     /// <summary>In <c>(many ? "Tab" : "Space", "choose")</c> every text before the comma is a key, and the ones behind it are labels.</summary>

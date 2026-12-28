@@ -15,7 +15,9 @@ usage: python3 tests/terminal/live_check.py [--show]
   9. half a download goes away at Ctrl+C, and it goes on when the program does; Markdown that arrives in pieces is whole at the end,
      also when it scrolls;
   10. what a program prints in its handler for Ctrl+C is there, also when it ends or goes on;
-  11. text without a line end is there after a moment, and it stands in its order; a bar that is full becomes a line.
+  11. text without a line end is there after a moment, and it stands in its order; a bar that is full becomes a line;
+  12. Ctrl+C takes back the finished steps of a list and ends the program with 130, the second one ends it at once; a program that
+     handles the key itself goes on, and without Undo nothing changes.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
@@ -143,7 +145,35 @@ switch (args[0])
         await UI.Download($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/tool.zip", args[1]);
         break;
     case "markdown": await UI.Markdown(Answer()); Console.WriteLine("the end"); break;
+    case "undo": Deploy().Run(); Console.WriteLine("goes on"); break;
+    case "undo-app": return UI.App("tool", "A tool").Do(() => { Deploy().Run(); Console.WriteLine("goes on"); }).Run([]);
+    case "undo-token":
+        return await UI.App("tool", "A tool").Do(async stop =>
+        {
+            try { await Deploy().RunAsync(stop); }
+            finally { Console.WriteLine($"the program cleans up {stop.IsCancellationRequested}"); }
+        }).RunAsync([]);
+    case "undo-goes-on": Console.CancelKeyPress += (_, e) => e.Cancel = true; Deploy().Run(); Console.WriteLine("goes on"); break;
+    case "undo-two":
+        TaskList inner = new TaskList().Add("Pack", Step(100)).Undo(Back("pack")).Add("Send", step => Task.Delay(Timeout.Infinite, step.Token));
+        TaskList outer = new TaskList().Add("Copy", Step(100)).Undo(Back("copy")).Add("Deploy", () => { inner.Run(); });
+        await Task.WhenAll(outer.RunAsync(), Deploy("other").RunAsync());
+        break;
 }
+
+return 0;
+
+// The second step does not look at its token, as most work.
+TaskList Deploy(string name = "first")
+{
+    TaskList list = new TaskList().Add("Copy", Step(100));
+    if (args[^1] != "without") list.Undo(Back(name));
+    return list.Add("Publish", args[^1] == "long" ? Step(60_000) : Step(4000)).Add("Announce", Step(0));
+}
+
+static Action Step(int time) => () => Thread.Sleep(time);
+
+Action Back(string name) => () => File.AppendAllText(args[1], name + " ");
 
 [DllImport("libc")] static extern int setpgid(int process, int group);
 
@@ -361,6 +391,63 @@ def cases(app):
     def text_of_a_handler_that_goes_on():
         return handler("goes-on", 0)
 
+    def undo(mode, *more, stops=False, twice=False, code=130, undone="first ", need="Publish", **streams):
+        """A list with a step that is done and one that runs, when Ctrl+C is pressed."""
+        with tempfile.TemporaryDirectory(prefix="consolette-undo-") as folder:
+            path = os.path.join(folder, "undone.txt")
+            t = LiveTool(app, mode, path, *more, need=need, **streams)
+            t.wait(limit=0.3)
+            t.keys(CTRL_C)
+            if stops:
+                t.wait(need="stopping", limit=5)  # after the key the picture stands still for a moment
+            asked = t.lines()
+            if twice:
+                t.keys(CTRL_C)
+            began = time.time()
+            t.end()
+            took = time.time() - began
+            got = open(path).read() if os.path.exists(path) else ""
+        return t, asked, [(t.process.returncode == code, f"the exit code is {t.process.returncode}"), (sorted(got.split()) == sorted(undone.split()), f"taken back: {got!r}"),
+                          ("nhandled" not in t.raw.decode("utf-8", "ignore") + t.error, "it ends with an error of .NET"), (not twice or took < 20, f"the second key needs {took:.0f} s")]
+
+    def undone_list(mode, *more):
+        t, asked, checks = undo(mode, *more, stops=True)
+        lines = [re.sub(" {2,}", "  ", line) for line in t.lines()]
+        return t.problems(*checks, (any(re.search("Publish.*stopping", line) for line in asked), f"nobody sees that the key arrived: {asked}"),
+                          (lines[0] == "– Copy  taken back" and re.fullmatch(r"✓ Publish  [\d.]+ s", lines[1]) and lines[2] == "– Announce", f"not the end of the list: {lines}"),
+                          ("goes on" not in lines, "the program goes on"), (mode != "undo-token" or lines[-1] == "the program cleans up True", f"the program did not end by itself: {lines}"))
+
+    def ctrl_c_takes_back_a_list():
+        return undone_list("undo")
+
+    def ctrl_c_takes_back_a_list_of_a_command():
+        return undone_list("undo-app")
+
+    def ctrl_c_takes_back_a_list_with_the_token_of_the_command():
+        return undone_list("undo-token")
+
+    def ctrl_c_takes_back_a_list_whose_output_goes_into_a_pipe():
+        t, _, checks = undo("undo", need=None, stdout=False)
+        said = [re.sub(r"[\d.]+ m?s$", "0 s", line) for line in t.out.splitlines()]
+        want = ["▸ Copy", "✓ Copy in 0 s", "▸ Publish", "✓ Publish in 0 s", "– Announce: did not run", "– Copy: taken back in 0 s"]
+        return t.problems(*checks, (said == want, f"not its lines: {t.out!r}"))
+
+    def ctrl_c_twice_ends_a_list_at_once():
+        t, _, checks = undo("undo", "long", twice=True, undone="")
+        return t.problems(*checks)
+
+    def ctrl_c_takes_back_lists_in_lists_and_beside_each_other():
+        t, _, checks = undo("undo-two", undone="pack copy other", need="Send")
+        return t.problems(*checks)
+
+    def ctrl_c_in_a_list_without_undo_ends_it_at_once():
+        t, _, checks = undo("undo", "without", undone="")
+        return t.problems(*checks, ("Announce" in t.lines()[-1] and not any("stopp" in line for line in t.lines()), f"something changed: {t.lines()}"))
+
+    def ctrl_c_in_a_list_is_for_the_program_that_handles_it():
+        t, _, checks = undo("undo-goes-on", code=0, undone="")
+        return t.problems(*checks, (t.lines()[-1] == "goes on", f"it did not go on: {t.lines()}"))
+
     def text_without_an_end_while_something_moves():
         t = LiveTool(app, "rest", need="Reading ...")
         first = t.lines()
@@ -389,7 +476,7 @@ def cases(app):
         parts = [f"Part number {i} of 30" for i in range(1, 31)]
         return t.problems((t.lines() == parts[-9:] + ["the end"], f"not the end of the text: {t.lines()}"),)
 
-    helpers = {killed, handler}
+    helpers = {killed, handler, undo, undone_list}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 

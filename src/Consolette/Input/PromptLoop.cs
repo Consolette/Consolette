@@ -26,10 +26,24 @@ internal static class PromptLoop
         // The pipe has no answer, but there can be a person at the terminal.
         using PromptTerminal? late = PromptTerminal.OpenAfterPipe(question.Name, cancellationToken);
         if (late is not null) return Ask(question, late, cancellationToken);
-        throw new InvalidOperationException(
-            $"Cannot read a prompt: standard input is redirected and has no more lines for \"{missing.Name}\". " +
-            "Run the application in an interactive terminal, write the answer into the input or give the question a default.");
+        throw WrongAnswer(TerminalDetection.IsInputInteractive() ? Said($"{NameOf(missing)} needs an answer, but the input has ended.")
+            : Said($"{NameOf(missing)} needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question."));
     }
+
+    private static string NameOf(IQuestion question) => $"\"{(question.Name.Length > 0 ? question.Name : Said("Question"))}\"";
+
+    private static readonly object InInput = new(); // marks the exceptions that are about the input and not about the program
+
+    /// <summary>The exception for a pipe or a file whose answer is wrong or missing.</summary>
+    private static InvalidOperationException WrongAnswer(string message)
+    {
+        var error = new InvalidOperationException(message.TrimEnd());
+        error.Data[InInput] = true;
+        return error;
+    }
+
+    /// <summary>True for an answer of a pipe that is wrong or missing. Whoever sends it needs the message only, without the place in the code.</summary>
+    public static bool IsWrongAnswer(Exception error) => error.Data.Contains(InInput);
 
     /// <summary>Asks on this terminal. Returns false when the user pressed Esc.</summary>
     public static bool Ask(IQuestion question, PromptTerminal terminal, CancellationToken cancellationToken)
@@ -386,7 +400,7 @@ internal static class PromptLoop
                     // The answers do not fit together. A person gets the field with the problem again, or all of them when it belongs to none.
                     IQuestion? wrong = question.Parts.FirstOrDefault(one => one.Problem.Length > 0);
                     string why = wrong?.Problem ?? question.Problem;
-                    if (!person || ended) throw new InvalidOperationException($"The answers to \"{question.Name}\" are not complete. {why}".TrimEnd());
+                    if (!person || ended) throw WrongAnswer(Said($"The answers to {NameOf(question)} are not complete.") + " " + why);
                     if (wrong is not null)
                     {
                         asked.Remove(wrong);
@@ -466,8 +480,8 @@ internal static class PromptLoop
             string? problem = drawn && !all && string.IsNullOrWhiteSpace(line) ? question.Accept(finish: true) ? null : question.Problem : question.TakeLine(line);
             if (problem is null) return true;
             if (person) continue;
-            string typed = question.IsSecret ? string.Empty : $"\"{RowKit.Shorten(line.ReplaceLineEndings(" "), 200)}\" "; // a password must not get into a log
-            throw new InvalidOperationException($"The answer {typed}to \"{question.Name}\" is not possible. {problem}".TrimEnd());
+            throw WrongAnswer((question.IsSecret ? Said($"The answer to {NameOf(question)} is not possible.") // a password must not get into a log
+                : Said($"The answer \"{RowKit.Shorten(line.ReplaceLineEndings(" "), 200)}\" to {NameOf(question)} is not possible.")) + " " + problem);
         }
     }
 
@@ -520,7 +534,7 @@ internal static class PromptLoop
         string? problem = question.CheckSlowly(cancellationToken)?.GetAwaiter().GetResult();
         question.EndCheck(problem);
         if (question.Stage == PromptStage.Done) return true;
-        return again ? false : throw new InvalidOperationException($"The answer to \"{question.Name}\" is not possible. {problem}".TrimEnd());
+        return again ? false : throw WrongAnswer(Said($"The answer to {NameOf(question)} is not possible.") + " " + problem);
     }
 
     /// <summary>True when the user left a question with Esc or Ctrl+C. Work that took too long throws the same kind of exception.</summary>

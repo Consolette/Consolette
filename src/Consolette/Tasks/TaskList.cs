@@ -112,7 +112,9 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
 
     /// <summary>
     /// Says how to take back the step that was added last: <c>.Add("Migrate", Migrate).Undo(Restore)</c>. When a later step fails or the
-    /// list is cancelled, all finished steps are taken back, from the last one to the first one. With <see cref="KeepGoing"/> nothing is.
+    /// list is cancelled, all finished steps are taken back, from the last one to the first one. Ctrl+C does it too: the step that runs
+    /// is asked to stop, see <see cref="TaskStep.Token"/>, the finished ones are taken back, and the program ends with exit code 130. A
+    /// second Ctrl+C ends it at once. With <see cref="KeepGoing"/> nothing is taken back.
     /// </summary>
     public TaskList Undo(Func<Task> work)
     {
@@ -148,7 +150,10 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
 
     // ------------------------------------------------------------------ running
 
-    /// <summary>Runs the steps and shows them. Returns true when all of them went well, see <see cref="Error"/>.</summary>
+    /// <summary>
+    /// Runs the steps and shows them. Returns true when all of them went well, see <see cref="Error"/>. Ctrl+C ends the program; when a
+    /// step has an <see cref="Undo(Action)"/>, the finished steps are taken back before.
+    /// </summary>
     public bool Run(CancellationToken cancellationToken = default) => RunAsync(cancellationToken).GetAwaiter().GetResult();
 
     /// <summary>
@@ -156,6 +161,22 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     /// everything else that takes a token.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken cancellationToken = default)
+    {
+        if (_keepsGoing || !HasUndo || OperatingSystem.IsBrowser()) return await RunAll(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var key = new CtrlCWatch(cancellationToken);
+            return await RunAll(key.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken); // the program looks for its own token
+        }
+    }
+
+    private bool HasUndo => _steps.Exists(step => step.Undo is not null || step.Parts is { HasUndo: true });
+
+    private async Task<bool> RunAll(CancellationToken cancellationToken)
     {
         UiOutput output = UI.Output;
         LiveStage? stage = output.Stage;

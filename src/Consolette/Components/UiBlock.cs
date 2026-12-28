@@ -71,6 +71,19 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
 
     internal override List<Row> RowsFor(int width) => Rows(width, 0);
 
+    /// <summary>The rows when they are data for other programs too, such as JSON or code without a frame, else null.</summary>
+    private protected virtual List<Row>? RowsOfData(UiTheme theme) => null;
+
+    internal override List<Row>? LinesForFile()
+    {
+        if (_maxWidth < int.MaxValue) return null; // somebody wants this width
+        using DrawPass pass = DrawPass.Begin();
+        UiTheme theme = ThemeManager.Current;
+        List<Row>? rows = RowsOfData(theme);
+        if (TitleLine is { } title) rows?.Insert(0, title.Row(theme, theme.HeadingStyle));
+        return rows;
+    }
+
     internal override List<Row> Fill(int width, int height) => Rows(width, Math.Max(1, height));
 
     /// <summary>The rows with the title; a height of 0 means as high as the content.</summary>

@@ -75,7 +75,7 @@ public sealed class PipeTests
             () => new Form("Data").Text("name", "Name").Ask(),
         })
         {
-            Assert.Contains("standard input is redirected and has no more lines for \"Name\"", Fails("", ask).Message);
+            Assert.Equal("\"Name\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.", Fails("", ask).Message);
         }
     }
 

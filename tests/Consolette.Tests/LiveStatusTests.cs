@@ -82,7 +82,7 @@ public sealed class LiveStatusTests
             return "text";
         }));
         Assert.Equal("text", await work!);
-        Film.Shows("▸ Reading\n▸ Reading more\n✓ Reading more  0 ms", pipe);
+        Film.Shows("▸ Reading\n▸ Reading more\n✓ Reading  0 ms", pipe);
         Assert.DoesNotContain('\x1b', pipe.Codes);
     }
 

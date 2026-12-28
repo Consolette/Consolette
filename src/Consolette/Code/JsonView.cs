@@ -6,7 +6,8 @@ namespace Consolette;
 
 /// <summary>
 /// JSON that people can read: <c>JsonView.From(text).Print()</c>. A text that is not correct JSON is shown with a mark
-/// at the place of the mistake. It never throws.
+/// at the place of the mistake. It never throws. In a terminal a long text goes on in the next row. In a pipe or a file no line is broken, so
+/// another program can read it as JSON.
 /// </summary>
 public sealed class JsonView : UiBlock<JsonView>
 {
@@ -102,6 +103,10 @@ public sealed class JsonView : UiBlock<JsonView>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    private protected override List<Row>? RowsOfData(UiTheme theme) =>
+        _json is { } json && _style is { Frame: null, Guides: false, Shape: DataShape.Braces or DataShape.Paths } && !(_numbers ?? _style.Numbers)
+            ? Rows(json, UI.Output.Width, theme, whole: true) : null;
+
     private protected override List<Row> Layout(int width, UiTheme theme) => CodeText.Fit(width, room => Arrange(room, theme));
 
     private List<Row> Arrange(int width, UiTheme theme)
@@ -115,7 +120,7 @@ public sealed class JsonView : UiBlock<JsonView>
         return RowKit.Frame(rows, Math.Min(width, needed), frame, null, theme, title);
     }
 
-    private List<Row> Rows(JsonElement json, int width, UiTheme theme)
+    private List<Row> Rows(JsonElement json, int width, UiTheme theme, bool whole = false)
     {
         // The tree is read once. It is read again only when a setting was changed.
         if (_read is not { } read || (read.Depth, read.Items, read.Hidden) != (_depth, _items, _hidden.Count))
@@ -125,7 +130,7 @@ public sealed class JsonView : UiBlock<JsonView>
         for (int digits = numbers ? 2 : 0; ; digits++)
         {
             int gutter = numbers ? digits + 3 : 0;
-            var data = new DataRows(theme, width - gutter, json: true) { Dots = CodeText.Dots(theme, _style.Ascii), Guides = _style.Guides, Compact = _compact ?? _style.Compact };
+            var data = new DataRows(theme, width - gutter, json: true) { Dots = CodeText.Dots(theme, _style.Ascii), Guides = _style.Guides, Compact = _compact ?? _style.Compact, Whole = whole };
             List<Row> rows = data.Of(read.Root, _style.Shape);
             if (!numbers) return rows;
             int last = rows.Count - data.Followers.Count;

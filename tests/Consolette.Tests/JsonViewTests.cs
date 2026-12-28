@@ -26,6 +26,34 @@ public partial class JsonViewTests
         }
         """, JsonView.From(Json));
 
+    [Theory, InlineData(false), InlineData(true)]
+    public void In_a_pipe_no_text_is_broken_so_it_stays_json(bool plain)
+    {
+        string text = string.Join(" ", Enumerable.Repeat("word …", 30)), numbers = string.Join(",", Enumerable.Range(0, 60));
+        string json = $$"""{"text":"{{text}}","list":["{{text}}",1],"numbers":[{{numbers}}]}""";
+        UI.Plain = plain;
+        try
+        {
+            string piped = UI.Capture(() => UI.Json(json));
+            Assert.Equal(["{", $"  \"text\": \"{text}\",", "  \"list\": [", $"    \"{text}\",", "    1", "  ],", "  \"numbers\": [", "    0,"], piped.Split('\n')[..8]);
+            Assert.True(JsonElement.DeepEquals(JsonDocument.Parse(json).RootElement, JsonDocument.Parse(piped).RootElement));
+            Assert.Contains("customer.text = ", UI.Capture(() => UI.Print(JsonView.From($$"""{"customer":{{json}}}""").Style(JsonStyles.Paths))).Split('\n')[0]);
+        }
+        finally
+        {
+            UI.Plain = false;
+        }
+    }
+
+    [Fact]
+    public void In_a_window_and_with_a_width_of_its_own_a_long_text_goes_on_in_the_next_row()
+    {
+        JsonView json = JsonView.From($$"""{"text":"{{string.Join(" ", Enumerable.Repeat("word", 30))}}"}""");
+        Assert.Contains("↪ word", Shown.Text(json, 80));
+        Assert.Contains("↪ word", UI.Record(() => UI.Print(json)).ToText());
+        Assert.Contains("↪ word", UI.Capture(() => UI.Print(json.Width(60))));
+    }
+
     [Fact]
     public void Depth_folds_what_is_deeper() => Shown.Is("""
         {

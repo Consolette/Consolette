@@ -137,7 +137,7 @@ public sealed class UiFacadeTests
 
     [Fact]
     public void Ask_throws_when_input_is_redirected() =>
-        PipeTests.With("", () => Assert.Contains("standard input is redirected", Assert.Throws<InvalidOperationException>(() => UI.Ask("name?")).Message));
+        PipeTests.With("", () => Assert.Contains("\"name?\" needs an answer, but there is no terminal", Assert.Throws<InvalidOperationException>(() => UI.Ask("name?")).Message));
 
     [Fact]
     public void Confirm_throws_when_input_is_redirected() =>

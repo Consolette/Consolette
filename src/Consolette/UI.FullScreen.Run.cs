@@ -56,7 +56,7 @@ public sealed partial class UiScreen
             while (!known.IsClosed)
             {
                 Show(() => new KeyLine(draw(), this, known));
-                TimeSpan? wait = known.IsBusy ? TimeSpan.FromMilliseconds(80) : every;
+                TimeSpan? wait = known.IsBusy ? TimeSpan.FromMilliseconds(80) : Often(every);
                 if ((wait is { } time ? ReadKey(time) : ReadKey()) is { } key) Press(key, known);
                 known.Settle();
             }
@@ -80,8 +80,11 @@ public sealed partial class UiScreen
 
         _handsOut = true;
         do Show(draw);
-        while ((every is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || key(pressed));
+        while ((Often(every) is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || key(pressed));
     }
+
+    /// <summary>More pictures than a screen can show help nobody, and without a pause the program would only draw.</summary>
+    private static TimeSpan? Often(TimeSpan? every) => every is { Ticks: >= 0 } time && time.TotalMilliseconds < Pause ? TimeSpan.FromMilliseconds(Pause) : every;
 
     /// <summary>
     /// Who gets the key: Ctrl and Alt and the F keys belong to the program, and letters too as long as nobody writes a text. The arrows, Enter, Esc and
@@ -99,6 +102,7 @@ public sealed partial class UiScreen
         bool typing = Focused() is { IsTyping: true }, sign = key.KeyChar > ' ' && key.KeyChar != '\x7f' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0;
         bool first = typing ? !sign && IsChord(key) : sign || IsChord(key);
         if (first && Command(key, keys)) return;
+        if (!typing && key.KeyChar == '/' && keys.HasLetters && Focused() is IFilteredByTyping list && list.BeginFilter()) return;
         if (Use(key) || first || (typing && sign)) return;
         Command(key, keys);
     }
@@ -126,7 +130,12 @@ public sealed partial class UiScreen
     }
 
     /// <summary>The keys of the active part, without the ones that the program uses for something else.</summary>
-    private IEnumerable<(string Key, string Text)> OfPart(ScreenKeys keys) => Focused()?.Keys.Where(key => !keys.Uses(key.Key)) ?? [];
+    private IEnumerable<(string Key, string Text)> OfPart(ScreenKeys keys)
+    {
+        if (Focused() is not { } here) return [];
+        bool slash = keys.HasLetters && !here.IsTyping; // "type" would start the commands of the program
+        return here.Keys.Select(key => slash && key.Key == "type" ? ("/", key.Text) : key).Where(key => !keys.Uses(key.Item1));
+    }
 
     /// <summary>The keys that every window has. The shortest way out is the last one, at the right side.</summary>
     internal IEnumerable<(string Key, string Text)> General(ScreenKeys keys, bool all)

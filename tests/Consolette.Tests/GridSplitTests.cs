@@ -221,6 +221,63 @@ public sealed class GridSplitTests
 
             """, new Split("a", "b").Area("a", a => a.Size(2)).Show("a", "1\n2\n3\n4").Show("b", "x").Height(5), 20);
 
+    private static Split Four() => new Split("a", "b", "c", "d").Area("a", x => x.Size(3).Show("AAA")).Area("b", x => x.Size(3).Show("BBB"))
+        .Area("c", x => x.Show("CCC")).Area("d", x => x.Size(3).Show("DDD"));
+
+    [Fact]
+    public void An_area_without_a_row_disappears_with_one_of_its_lines()
+    {
+        Shown.Is("""
+            AAA
+
+
+            ────────────
+            BBB
+
+
+            ────────────
+            DDD
+
+
+
+            """, Four().Height(12), 12);
+        Shown.Is("""
+            AAA
+
+
+            ────────────
+            BBB
+
+
+            ────────────
+            CCC
+            ────────────
+            DDD
+
+
+            """, Four().Height(13), 12);
+        for (int height = 1; height < 20; height++)
+        {
+            string text = Four().Style(SplitStyles.Lines with { Frame = true }).Height(height).ToText(12);
+            Assert.DoesNotContain("┬", text);
+            Assert.DoesNotContain("┴", text);
+        }
+    }
+
+    [Fact]
+    public void In_a_low_window_an_area_without_a_row_disappears_too() =>
+        UI.Test(() => UI.FullScreen(Four()), keys => keys.Look(window =>
+        {
+            Assert.Equal(2, window.Text.Split('\n').Count(row => row == new string('─', 12)));
+            Assert.DoesNotContain("┬", window.Text);
+        }).Type("q"), 12, 10);
+
+    [Fact]
+    public void An_area_without_a_column_disappears_with_one_of_its_lines() => Shown.Is("""
+        AAA                 │ CCC
+                            │
+        """, Split.Columns("a", "b", "c").Area("a", x => x.Share(100).Show("AAA")).Area("b", x => x.Share(1).Show("B")).Area("c", x => x.Share(100).Show("CCC")).Height(2), 40);
+
     [Fact]
     public void Titles_stand_in_the_lines()
     {

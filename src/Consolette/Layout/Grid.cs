@@ -203,7 +203,7 @@ public sealed partial class Grid : UiBlock<Grid>
                 (UiComponent cell, int first, int wide) = table[r][c];
                 int columns = Math.Max(1, Width(first, wide));
                 GridColumn column = Column(first);
-                List<Row> own = parts[r][c].Count == heights[r] && cell is not Pane ? parts[r][c] : cell.Fill(columns, Math.Max(1, heights[r]));
+                List<Row> own = parts[r][c].Count == heights[r] && cell is not Pane ? parts[r][c] : Areas.AsHighAsOthers(cell, columns, Math.Max(1, heights[r]));
                 own = Areas.Down(Areas.Across(own, columns, column.Across), heights[r], column.Down);
                 cells[c] = own;
             }
@@ -298,7 +298,7 @@ public sealed partial class Grid : UiBlock<Grid>
             foreach (UiComponent cell in _rows[r])
             {
                 List<Row> all = cell.RowsFor(Math.Max(1, width - 2 * inside));
-                if (_columns.Any(c => c.Weight > 0)) all = cell.Fill(Math.Max(1, width - 2 * inside), Math.Max(1, all.Count)); // frames stay as wide as the window
+                if (_columns.Any(c => c.Weight > 0)) all = Areas.AsHighAsOthers(cell, Math.Max(1, width - 2 * inside), Math.Max(1, all.Count)); // frames stay as wide as the window
                 foreach (Row own in all)
                 {
                     Row row = new Row().Put(RowKit.Space(inside), default).Put(own);

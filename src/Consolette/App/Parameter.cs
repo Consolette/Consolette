@@ -50,7 +50,7 @@ internal abstract class Parameter
     public string Name => Names.Count > 0 ? Names[0] : Letters.Count > 0 ? Letters[0].ToString() : string.Empty;
 
     /// <summary>How a message calls it.</summary>
-    public string Label => Kind is ParameterKind.Argument or ParameterKind.Rest ? $"<{Name}>" : Names.Count > 0 ? "--" + Name : "-" + Name;
+    public string Label => Kind == ParameterKind.Group ? Help : Kind is ParameterKind.Argument or ParameterKind.Rest ? $"<{Name}>" : Names.Count > 0 ? "--" + Name : "-" + Name;
 
     public bool IsNamed => Kind is ParameterKind.Option or ParameterKind.Flag or ParameterKind.Count;
 
@@ -145,7 +145,7 @@ internal sealed class Parameter<T> : Parameter
     private readonly T? _fallback;
     private readonly Type _word;
     private readonly Func<object?[], T>? _join;
-    private readonly List<(Func<T, bool> Ok, string Message)> _checks = [];
+    private readonly List<(Func<T, bool> Ok, Func<string?, string> Problem)> _checks = []; // the problem gets what was typed, or null for a secret
     private readonly Func<IEnumerable<string>>? _enumNames;
     private Func<string, object?>? _parse;
     private T? _alone;
@@ -162,6 +162,7 @@ internal sealed class Parameter<T> : Parameter
         _fallback = fallback;
         _word = word ?? typeof(T);
         _join = join;
+        HasFallback = kind == ParameterKind.Option && Nullable.GetUnderlyingType(typeof(T)) is not null; // the type says that the value may be missing
         ValueName = ValueText.NameOf(_word);
         if (ValueText.Choices(_word) is { } names2)
         {
@@ -181,7 +182,17 @@ internal sealed class Parameter<T> : Parameter
 
     public override string FallbackText => HasFallback && !IsSecret && Kind is not (ParameterKind.Flag or ParameterKind.Count) ? ValueText.Write(_fallback) : string.Empty;
 
-    public void Check(Func<T, bool> ok, string message) => _checks.Add((ok, message));
+    public void Check(Func<T, bool> ok, string message) =>
+        _checks.Add((ok, typed => typed is null ? $"{Label} {message}." : Said($"{Label} {message}, not \"{typed}\".")));
+
+    public void Range(T least, T most) => _checks.Add((value => ValueText.IsBetween(value, least, most), typed => NotInRange(least, most, typed)));
+
+    /// <summary>The message is one sentence in every language, so it is made only when somebody has to read it.</summary>
+    public string NotInRange(T least, T most, string? typed)
+    {
+        (string from, string to) = (ValueText.Write(least), ValueText.Write(most));
+        return typed is null ? Said($"{Label} must be from {from} to {to}.") : Said($"{Label} must be from {from} to {to}, not \"{typed}\".");
+    }
 
     public void ParseWith(Func<string, T> parse) => _parse = word => parse(word);
 
@@ -218,8 +229,8 @@ internal sealed class Parameter<T> : Parameter
             value = (T)One(shown)!;
         }
 
-        foreach (var (ok, message) in _checks)
-            if (!Holds(() => ok(value), IsSecret)) throw new UsageError(IsSecret ? $"{Label} {message}." : Said($"{Label} {message}, not \"{shown}\"."));
+        foreach (var (ok, problem) in _checks)
+            if (!Holds(() => ok(value), IsSecret)) throw new UsageError(problem(IsSecret ? null : shown));
         return value;
     }
 

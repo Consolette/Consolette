@@ -36,10 +36,11 @@ internal static class CommandHelp
         if (command.ExitCodes.Count > 0) page.Add(Part(Said("Exit codes"), Two(command.ExitCodes.Select(e => ($"{e.Code}", UI.Line(e.What))))));
         if (command.Parent is null)
         {
-            StyledLine more = UI.Line();
-            if (commands.Count > 0) more.Muted(Said("More about a command:") + " ").Text($"{command.Name} {commands[0].Name} --help");
-            else more.Muted(Said("Tab completion:") + " ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)");
-            page.Add(command.Shell is null ? more : new Stack().Add(more).Add(UI.Line().Muted(Said("Many commands in a row:") + " ").Text(command.Name)));
+            var more = new Stack();
+            if (commands.Count > 0) more.Add(UI.Line().Muted(Said("More about a command:") + " ").Text($"{command.Name} {commands[0].Name} --help"));
+            more.Add(UI.Line().Muted(Said("Tab completion:") + " ").Text($"{command.Name} --completion zsh").Muted(" (bash, fish, powershell)"));
+            if (command.Shell is not null) more.Add(UI.Line().Muted(Said("Many commands in a row:") + " ").Text(command.Name));
+            page.Add(more);
         }
 
         return page;
@@ -78,8 +79,8 @@ internal static class CommandHelp
         return names + (option.MayBeAlone ? $"[=<{Value(option)}>]" : $" <{Value(option)}>");
     }
 
-    // Few choices are shown at the option itself, many ones behind the text.
-    private static string Value(Parameter option) => Short(option) ?? option.ValueName;
+    /// <summary>What stands for the value: few choices at the option itself, many ones behind the text.</summary>
+    public static string Value(Parameter option) => Short(option) ?? option.ValueName;
 
     private static string? Short(Parameter option)
     {

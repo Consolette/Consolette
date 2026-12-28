@@ -38,6 +38,10 @@ public sealed class LanguageTests : IDisposable
         Assert.Equal(texts, written);
     }
 
+    /// <summary>The check above knows only what goes through Said. This one finds what does not: a sentence for a person that would stay English.</summary>
+    [Fact]
+    public void Every_message_to_a_person_goes_through_Said() => Nothing(SaidTexts.Unsaid(SaidTexts.Folder));
+
     /// <summary>The message has the whole list, so that nobody has to look for it.</summary>
     private static void Nothing(IEnumerable<string> texts)
     {
@@ -47,6 +51,7 @@ public sealed class LanguageTests : IDisposable
 
     [Theory]
     [InlineData("en", "--max must be from 1 to 9, not \"50\".", "<size> must be from 1.5 to 2.5, not \"3\".", "--token must be from a to c.")]
+    [InlineData(TestLanguage.Small, "\"50\" is wrong for --max, 1 to 9 is right.", "\"3\" is wrong for <size>, 1.5 to 2.5 is right.", "a to c is right for --token.")]
     public void The_message_of_a_range_is_one_sentence(string language, string option, string argument, string secret)
     {
         // Also when the language is chosen after the commands are made.
@@ -55,6 +60,14 @@ public sealed class LanguageTests : IDisposable
         Assert.Equal("✗ " + option, app.Test("--max 50").Errors.Split('\n')[0]);
         Assert.Equal("✗ " + argument, app.Test("3").Errors.Split('\n')[0]);
         Assert.Equal("✗ " + secret, app.Test("--token x").Errors.Split('\n')[0]);
+    }
+
+    [Fact]
+    public void A_name_that_does_not_exist_has_its_message_in_every_language()
+    {
+        TestLanguage.Use(TestLanguage.Small);
+        UiAppException error = UiAppException.Unknown("column", "sise", ["name", "size"]);
+        Assert.Equal(("\"sise\" is no column. Or size?", "Ready: name, size"), (error.Message, error.More));
     }
 
     // ---------- the pictures ----------

@@ -94,6 +94,73 @@ public sealed class TypedFormTests
         Assert.Equal(new User("Ann", 30, Role.SuperAdmin, true), user);
     }
 
+    public sealed class Trip
+    {
+        public List<string> Tags { get; set; } = ["old", "Paris, France", "a \"b\"", " x"];
+
+        public string[]? Names { get; set; }
+
+        public int[] Sizes { get; set; } = [1204, 2];
+
+        public IReadOnlyList<decimal> Prices { get; set; } = [1.5m];
+
+        public HashSet<string> Colors { get; set; } = [];
+
+        public List<DayOfWeek> Days { get; set; } = [DayOfWeek.Monday];
+
+        public Role[] Roles { get; set; } = [];
+
+        // Nobody can type these.
+        public byte[] Picture { get; set; } = [1, 2];
+
+        public List<Point> Points { get; set; } = [new()];
+
+        public Dictionary<string, string> More { get; set; } = [];
+
+        public Lazy<string>? Late { get; set; }
+    }
+
+    public sealed record Tagged(string Name, List<string> Tags, [MinLength(2, ErrorMessage = "Two, please")] string[] Two);
+
+    [Fact]
+    public void A_list_of_simple_values_is_one_line_with_commas()
+    {
+        var trip = new Trip();
+        List<string> tags = trip.Tags;
+        Recording shown = UI.Test(() => UI.Fill("Trip", trip), keys => keys
+            .See("Tags     old, \"Paris, France\", a \"b\",").See("Names    with commas between them").See("Sizes    1204, 2").See("Prices   1.5").See("Days     Monday")
+            .Look(window => Assert.All(new[] { "Picture", "Points", "More", "Late" }, name => Assert.False(window.Contains(name))))
+            .Enter().Enter() // Tags and Names stay as they are
+            .Type(", x").Enter().See("\"x\": Please type a whole number").Backspace().Type("7,").Enter()
+            .Type(", 2").Enter()
+            .Type("red, \"dark, blue\", red").Enter()
+            .Type(", sunday").Enter()
+            .Type("boss").Enter().See("\"boss\": Please type one of these: ").Backspace(4).Type("super-admin, User").Enter()
+            .Enter());
+        Assert.Same(tags, trip.Tags);
+        Assert.Equal(["old", "Paris, France", "a \"b\"", " x"], tags);
+        Assert.Null(trip.Names);
+        Assert.Equal([1204, 2, 7], trip.Sizes);
+        Assert.Equal([1.5m, 2m], trip.Prices);
+        Assert.Equal(["red", "dark, blue"], trip.Colors);
+        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Sunday], trip.Days);
+        Assert.Equal([Role.SuperAdmin, Role.User], trip.Roles);
+    }
+
+    [Fact]
+    public void An_empty_line_is_an_empty_list_and_the_checks_of_the_property_count()
+    {
+        Tagged made = Asked(() => UI.Fill<Tagged>("New"), keys => keys.Type("Ann").Enter().Enter().Type("a").Enter().See("Two, please").Type(", b").Enter().Enter());
+        Assert.Equal("Ann", made.Name);
+        Assert.Empty(made.Tags);
+        Assert.Equal(["a", "b"], made.Two);
+        var trip = new Trip();
+        Asked(() => new Form<Trip>("Trip", trip).Field(t => t.Sizes).Ask(), keys => keys.Backspace(7).Enter().Enter());
+        Assert.Empty(trip.Sizes);
+        PipeTests.With("a,\"b, c\" , \"\", \"d\" e,,\n", () => trip = new Form<Trip>("Trip").Field(t => t.Tags).Ask());
+        Assert.Equal(["a", "b, c", "", "\"d\" e"], trip.Tags);
+    }
+
     [Fact]
     public void The_fields_can_be_chosen_with_the_properties()
     {
@@ -106,7 +173,7 @@ public sealed class TypedFormTests
     public void An_object_that_can_change_gets_the_values_itself()
     {
         var settings = new Settings { Host = "db1", Limit = 5 };
-        Settings same = Asked(() => UI.Fill("Settings", settings), keys => keys.See("db1").Type("81").Backspace(2).Type("8").Enter().Type("0").Enter().Enter().Backspace().Enter().Enter());
+        Settings same = Asked(() => UI.Fill("Settings", settings), keys => keys.See("db1").Type("81").Backspace(2).Type("8").Enter().Type("0").Enter().Enter().Enter().Backspace().Enter().Enter());
         Assert.Same(settings, same);
         Assert.Equal((808, "db10", null, null, 7), (settings.Port, settings.Host, settings.Limit, settings.Proxy, settings.Id));
     }
