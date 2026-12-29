@@ -109,6 +109,14 @@ def test_messages():
         check(f"refused: {message.splitlines()[0]}", code != 0 and why in said, said)
 
 
+def test_check():
+    """tools/check.sh starts its parts in one place and reads the results in another one."""
+    text = open(os.path.join(ROOT, "tools", "check.sh")).read()
+    started = re.findall(r"^run (\w+)", text, re.M)
+    looked = re.search(r"^for name in (.+); do$", text, re.M)[1].split()
+    check("check.sh looks at the result of every part", len(started) > 20 and sorted(started) == sorted(looked), f"only on one side: {set(started) ^ set(looked)}")
+
+
 def test_release():
     folder = repository("release")
     commit(folder, "feat: draw a table\n\n- add Table")
@@ -139,7 +147,7 @@ def test_release():
 
 
 try:
-    test_notes(), test_messages(), test_release()
+    test_check(), test_notes(), test_messages(), test_release()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")

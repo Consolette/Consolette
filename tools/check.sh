@@ -63,7 +63,7 @@ run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen crash input typing files grid list live layer ask features plays play shells release size; do
+for name in format tests terminal screen code resize print fullscreen crash input typing files turn grid list live layer ask features plays play shells release size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else
