@@ -23,7 +23,9 @@ dotnet run --project samples/Consolette.Showcase -c Release
 The first line turns on the checks before every commit: formatting, unit tests, real terminals in several sizes, and every example in the README and on the website. They need two or three minutes. `tools/check.sh` runs them without a commit, `tools/format.sh` formats the code.
 
 - [How to add a component](docs/NEW_COMPONENT.md) lists the parts it needs.
-- A change in `src/` comes with a test that fails without it.
+- Every new feature comes with tests, and every repair with a test that fails without it.
+- Commit messages follow [Conventional Commits](AGENTS.md#commits). A hook checks them, and the release notes are made from them.
+- [AGENTS.md](AGENTS.md) has all rules for the code, also for coding agents.
 - Nobody should have to give a size. A component finds out by itself how much room there is, and works from 1 to 200 columns.
 - What a user writes should read like a sentence. When you need a comment to explain a call, the call needs a better name.
 - Speed counts. `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick` shows in a few seconds whether something got slower.

@@ -57,9 +57,9 @@ Closes #42
 
 | Type | For | In the release notes | Version |
 |---|---|---|---|
-| `feat` | something new for users | ✨ New | minor |
+| `feat` | something new for users | ⭐ New | minor |
 | `fix` | a bug | 🐛 Fixed | patch |
-| `perf` | the same, but faster or smaller | ⚡ Faster | patch |
+| `perf` | the same, but faster or smaller | ⚡ Faster and smaller | patch |
 | `docs` | documents, examples and the website | 📚 Documents | – |
 | `refactor` | other code, same behaviour | – | – |
 | `test` | only tests | – | – |
@@ -72,11 +72,18 @@ Closes #42
 - After an empty line comes a list of what was done, one line for each thing, at most 72 characters wide. Say why when the reason is not obvious.
 - One commit does one thing. Code, its tests and its documents belong together.
 - A change that breaks programs has a `!` after the type, and a footer `BREAKING CHANGE: <what to write instead>`. It makes a new major version, before 1.0 a new minor version.
-- Every commit builds and is green. Never use `--no-verify`.
+- Every commit builds and is green. A hook checks the message too. Never use `--no-verify`.
 
 ## Versions
 
-Consolette follows [Semantic Versioning](https://semver.org). The version comes from the tag `v1.2.3`, nobody writes it into a file.
+Consolette follows [Semantic Versioning](https://semver.org). The commits since the last release decide the next version.
+
+```bash
+python3 tools/release_notes.py   # what the next release would say
+tools/release.sh                 # makes the release, asks first
+```
+
+`tools/release.sh` writes `CHANGELOG.md` and the version, sends the commit to `main` and sets the tag. GitHub then builds the files and publishes the release with its notes. Nobody writes a version or the changelog by hand, and only a maintainer makes a release.
 
 ## Before you push
 

@@ -48,6 +48,9 @@ jobs:
         run: |
           dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --program "$RUNNER_TEMP/program"
           python3 tests/docs/check_code.py "$RUNNER_TEMP/site"
+      - name: Release notes and commit messages
+        if: runner.os == 'Linux'
+        run: python3 tests/tools/release_check.py
       - name: Resize checks (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll

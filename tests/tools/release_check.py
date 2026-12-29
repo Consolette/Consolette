@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Tries tools/release_notes.py, tools/release.sh and the hook for commit messages in small repositories of their own.
+
+usage: python3 tests/tools/release_check.py
+
+Nothing leaves this computer: "GitHub" is a folder, and tools/ship.sh is replaced by a plain push.
+"""
+import os, re, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+WORK = os.path.realpath(tempfile.mkdtemp(prefix="consolette-release-"))
+ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+       "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.com"}
+failures, count = [], 0
+
+
+def check(name, good, more=""):
+    global count
+    count += 1
+    if not good:
+        failures.append(name)
+        print(f"[FAIL] {name}\n{more}")
+
+
+def run(folder, *command, keys=""):
+    done = subprocess.run(command, cwd=folder, env=ENV, input=keys, capture_output=True, text=True, encoding="utf-8")
+    return done.returncode, done.stdout + done.stderr
+
+
+def repository(name):
+    """A copy of the tools with a remote beside it."""
+    folder, remote = os.path.join(WORK, name), os.path.join(WORK, name + ".git")
+    os.makedirs(os.path.join(folder, "tools"))
+    os.makedirs(os.path.join(folder, ".githooks"))
+    for file in ("tools/release_notes.py", "tools/release.sh", ".githooks/commit-msg", "Directory.Build.props"):
+        shutil.copy(os.path.join(ROOT, file), os.path.join(folder, file))
+    with open(os.path.join(folder, "CHANGELOG.md"), "w", encoding="utf-8") as file:
+        file.write("# Changelog\n\nThe newest version first.\n")
+    with open(os.path.join(folder, "tools", "ship.sh"), "w") as file:
+        file.write("#!/bin/sh\nexec git push --quiet origin HEAD:main\n")
+    os.chmod(os.path.join(folder, "tools", "ship.sh"), 0o755)
+    run(WORK, "git", "init", "--quiet", "--bare", "-b", "main", remote)
+    run(folder, "git", "init", "--quiet", "-b", "main")
+    run(folder, "git", "config", "core.hooksPath", ".githooks")
+    run(folder, "git", "remote", "add", "origin", remote)
+    run(folder, "git", "add", "-A")
+    code, said = run(folder, "git", "commit", "--quiet", "-m", "build: set up the project\n\n- add the tools")
+    check(f"{name}: the first commit", code == 0, said)
+    return folder
+
+
+def commit(folder, message):
+    code, said = run(folder, "git", "commit", "--quiet", "--allow-empty", "-m", message)
+    check(f'commit "{message.splitlines()[0]}"', code == 0, said)
+
+
+def notes(folder, *args):
+    code, said = run(folder, sys.executable, "tools/release_notes.py", *args)
+    check(f"release_notes {' '.join(args)} ends well", code == 0, said)
+    return re.sub(r"\(\[[0-9a-f]{7,}\]\(https://github\.com/fihorvat/Consolette/commit/[0-9a-f]{7,}\)\)", "(link)", said).strip()
+
+
+def test_notes():
+    folder = repository("notes")
+    commit(folder, "feat(table): group rows\n\n- add GroupBy")
+    commit(folder, "fix: keep the cursor visible\n\n- show it after an error")
+    commit(folder, "test: cover the table\n\n- add tests")
+    check("the first version", notes(folder, "--next") == "0.1.0")
+    first = notes(folder)
+    check("the first notes", first == "### ⭐ New\n\n- **table**: group rows (link)\n\n### 🐛 Fixed\n\n- keep the cursor visible (link)\n\n"
+          "🔧 And 2 changes inside of the project: tests, builds and tidying up.", first)
+    run(folder, "git", "tag", "v0.1.0")
+    check("nothing new", notes(folder) == "Nothing has changed.", notes(folder))
+    commit(folder, "perf(text): break lines faster\n\n- measure once")
+    check("a repair or more speed is a small step", notes(folder, "--next") == "0.1.1")
+    commit(folder, "docs: explain the colors\n\n- add a page")
+    commit(folder, "feat(chart): add a map\n\n- add Heatmap")
+    check("a feature is a bigger one", notes(folder, "--next") == "0.2.0")
+    commit(folder, "refactor(input)!: rename a method\n\n- use one name\n\nBREAKING CHANGE: Look is Style now, in every\ncomponent.\n\nCloses #7")
+    check("before 1.0 a break is like a feature", notes(folder, "--next") == "0.2.0")
+    second = notes(folder)
+    check("the order of the parts", re.findall("^### (.+)$", second, re.M) == ["💥 You have to change something", "⭐ New", "⚡ Faster and smaller", "📚 Documents"], second)
+    check("what has to change stands there", "- **input**: rename a method (link)\n  Look is Style now, in every component.\n" in second, second)
+    check("a break is not counted a second time", "🔧" not in second, second)
+    check("a link to everything", second.endswith("[All changes since v0.1.0](https://github.com/fihorvat/Consolette/compare/v0.1.0...HEAD)"), second)
+    run(folder, "git", "tag", "v1.4.2")
+    released = notes(folder, "v1.4.2")
+    check("the notes of a tag", released == second.replace("...HEAD", "...v1.4.2"), released)
+    check("the notes of the first tag", notes(folder, "v0.1.0") == first)
+    commit(folder, "fix(cli)!: end with 2\n\n- change the code\n\nBREAKING CHANGE: a wrong option ends with 2")
+    check("after 1.0 a break makes a big step", notes(folder, "--next") == "2.0.0")
+
+
+def test_messages():
+    folder = repository("messages")
+    good = ["feat(table): group rows\n\n- add GroupBy", "fix: repair a crash\n\n- ask the clock once\n  and only then\n\nCloses #12",
+            "docs: link https\n\n- https://example.com/a/very/long/address/that/nobody/can/break/into/two/lines/at/all", "Merge branch 'main'", 'Revert "feat: x"',
+            "refactor!: rename\n\n- use one name\n\nBREAKING CHANGE: Look is Style"]
+    bad = {"Add a table": "has to look like", "feature(table): add rows\n\n- add": "is no type", "feat(table): add rows": "a list", "feat: Add rows\n\n- add": "small letter",
+           "feat: add rows.\n\n- add": "period", "feat: add rows\n- add": "empty line", "feat: " + "a" * 70 + "\n\n- add": "76 characters",
+           "fix!: rename\n\n- use one name": "BREAKING CHANGE", "fix: repair\n\n- " + "word " * 20: "more than 72"}
+    for message in good:
+        code, said = run(folder, "git", "commit", "--quiet", "--allow-empty", "-m", message)
+        check(f"accepted: {message.splitlines()[0]}", code == 0, said)
+    for message, why in bad.items():
+        code, said = run(folder, "git", "commit", "--quiet", "--allow-empty", "-m", message)
+        check(f"refused: {message.splitlines()[0]}", code != 0 and why in said, said)
+
+
+def test_release():
+    folder = repository("release")
+    commit(folder, "feat: draw a table\n\n- add Table")
+    run(folder, "git", "push", "--quiet", "origin", "main")
+    before = run(folder, "git", "rev-parse", "HEAD")[1]
+    code, said = run(folder, "sh", "tools/release.sh", keys="\n")
+    check("without a yes nothing happens", code == 1 and "nothing was changed" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
+    code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
+    check("a release", code == 0 and "v0.1.0 is on its way" in said, said)
+    check("the tag is on GitHub", "refs/tags/v0.1.0" in run(folder, "git", "ls-remote", "origin")[1])
+    check("the commit is on main", run(folder, "git", "rev-parse", "HEAD")[1] == run(folder, "git", "rev-parse", "origin/main")[1])
+    changelog = open(os.path.join(folder, "CHANGELOG.md"), encoding="utf-8").read()
+    check("the changelog", re.search(r"^The newest version first\.\n\n## 0\.1\.0 – \d{4}-\d\d-\d\d\n\n### ⭐ New\n\n- draw a table ", changelog, re.M), changelog)
+    commit(folder, "fix: keep the frame\n\n- close it")
+    code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
+    check("a commit that is not on GitHub is refused", code == 1 and "not the same as on GitHub" in said, said)
+    run(folder, "git", "push", "--quiet", "origin", "main")
+    code, said = run(folder, "sh", "tools/release.sh", "v1.0.0", keys="yes\n")
+    check("a version of your own", code == 0 and "refs/tags/v1.0.0" in run(folder, "git", "ls-remote", "origin")[1], said)
+    changelog = open(os.path.join(folder, "CHANGELOG.md"), encoding="utf-8").read()
+    check("the newest version stands first", re.findall(r"^## (\S+)", changelog, re.M) == ["1.0.0", "0.1.0"] and changelog.count("keep the frame") == 1, changelog)
+    project = open(os.path.join(folder, "Directory.Build.props"), encoding="utf-8").read()
+    check("the version of the packages", project.count("<Version>1.0.0</Version>") == 1)
+    code, said = run(folder, "sh", "tools/release.sh", "1.0.0", keys="y\n")
+    check("the same version twice is refused", code == 1 and "exists already" in said, said)
+    code, said = run(folder, sys.executable, "tools/release_notes.py", "--release", "one")
+    check("a word is no version", code == 1 and "is no version" in said, said)
+
+
+try:
+    test_notes(), test_messages(), test_release()
+finally:
+    shutil.rmtree(WORK, ignore_errors=True)
+print(f"release_check: {count} checks, {len(failures)} FAILED")
+sys.exit(1 if failures else 0)

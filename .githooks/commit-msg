@@ -1,0 +1,3 @@
+#!/bin/sh
+# Every message has the form that AGENTS.md describes, because the release notes are made from them.
+exec python3 "$(git rev-parse --show-toplevel)/tools/release_notes.py" --check "$1"

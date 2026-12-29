@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Writes what has changed since the last release, made from the commit messages (the rules stand in AGENTS.md).
+
+  python3 tools/release_notes.py                 what the next release would say
+  python3 tools/release_notes.py v0.2.0          what this release said
+  python3 tools/release_notes.py --next          the next version: a feature makes 0.3.0 of 0.2.4, a repair makes 0.2.5
+  python3 tools/release_notes.py --release 0.3.0 writes the version and its changes into CHANGELOG.md and Directory.Build.props
+  python3 tools/release_notes.py --check <file>  checks one commit message (used by .githooks/commit-msg)
+"""
+import datetime, os, re, subprocess, sys
+
+REPOSITORY = "https://github.com/fihorvat/Consolette"
+SECTIONS = [("breaking", "💥 You have to change something"), ("feat", "⭐ New"), ("fix", "🐛 Fixed"), ("perf", "⚡ Faster and smaller"),
+            ("docs", "📚 Documents"), ("revert", "⏪ Taken back")]
+INSIDE = ("refactor", "test", "build", "ci", "style", "chore")
+TYPES = tuple(kind for kind, _ in SECTIONS[1:]) + INSIDE
+TITLE = re.compile(r"(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<breaking>!)?: (?P<text>\S.*)")
+BREAKING = re.compile(r"^BREAKING[ -]CHANGE: (.+(?:\n(?!\n|[\w-]+: ).+)*)", re.M)
+VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
+WIDTH = 72
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def tag_before(commit):
+    """The last release that is part of this commit, None before the first one."""
+    found = subprocess.run(["git", "describe", "--tags", "--match", "v[0-9]*", "--abbrev=0", commit], capture_output=True, text=True)
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def commits(since, until):
+    """(short hash, type, scope, text, what breaks or None), the newest first. A free title has the type None."""
+    log = git("log", "--no-merges", "--format=%h%x1f%s%x1f%b%x1e", f"{since}..{until}" if since else until)
+    for entry in filter(None, (e.strip("\n") for e in log.split("\x1e"))):
+        short, title, body = entry.split("\x1f")
+        match, says = TITLE.fullmatch(title), BREAKING.search(body)
+        breaks = " ".join(says.group(1).split()) if says else ""
+        if match and match["type"] in TYPES:
+            yield short, match["type"], match["scope"], match["text"], breaks if says or match["breaking"] else None
+        else:
+            yield short, None, None, title, breaks if says else None
+
+
+def notes(since, until, name):
+    """The text of a release in Markdown."""
+    found, inside = {kind: [] for kind, _ in SECTIONS}, 0
+    for short, kind, scope, text, breaks in commits(since, until):
+        line = f"- {f'**{scope}**: ' if scope else ''}{text} ([{short}]({REPOSITORY}/commit/{short}))"
+        if breaks is not None:
+            found["breaking"].append(line + (f"\n  {breaks}" if breaks else ""))
+        if kind in found:
+            found[kind].append(line)
+        elif breaks is None:
+            inside += 1
+    parts = [f"### {head}\n\n" + "\n".join(found[kind]) for kind, head in SECTIONS if found[kind]]
+    if inside:
+        parts.append(f"🔧 And {inside} {'change' if inside == 1 else 'changes'} inside of the project: tests, builds and tidying up.")
+    if not parts:
+        return "Nothing has changed."
+    if since:
+        parts.append(f"[All changes since {since}]({REPOSITORY}/compare/{since}...{name})")
+    return "\n\n".join(parts)
+
+
+def next_version(since, until):
+    if since is None:
+        return "0.1.0"
+    major, minor, patch = (int(part) for part in since[1:].split("-")[0].split("."))
+    all_of_them = list(commits(since, until))
+    if any(breaks is not None for *_, breaks in all_of_them):
+        return f"{major + 1}.0.0" if major else f"0.{minor + 1}.0"
+    if any(kind == "feat" for _, kind, *_ in all_of_them):
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def release(version):
+    """Writes both files. The commit and the tag are the work of tools/release.sh."""
+    if not VERSION.fullmatch(version):
+        sys.exit(f"release_notes: \"{version}\" is no version, write it like 1.2.3")
+    root = git("rev-parse", "--show-toplevel").strip()
+    changelog, project = os.path.join(root, "CHANGELOG.md"), os.path.join(root, "Directory.Build.props")
+    before = open(changelog, encoding="utf-8").read()
+    if f"\n## {version} " in before:
+        sys.exit(f"release_notes: CHANGELOG.md has {version} already")
+    head, _, older = before.partition("\n## ")
+    entry = f"## {version} – {datetime.date.today().isoformat()}\n\n{notes(tag_before('HEAD'), 'HEAD', 'v' + version)}\n"
+    with open(changelog, "w", encoding="utf-8", newline="\n") as file:
+        file.write(head.rstrip("\n") + "\n\n" + entry + (f"\n## {older}" if older else ""))
+    text, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", open(project, encoding="utf-8").read())
+    if count != 1:
+        sys.exit("release_notes: Directory.Build.props needs exactly one <Version>")
+    with open(project, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
+def problems(message):
+    """What is wrong with a commit message, in words."""
+    lines = [line.rstrip() for line in message.split("\n") if not line.startswith("#")]
+    while lines and not lines[-1]:
+        lines.pop()
+    if not lines or not lines[0]:
+        return ["the title is missing"]
+    title, body, found = lines[0], lines[1:], []
+    if re.match(r"(Merge|Revert|fixup!|squash!) ?", title):
+        return []
+    match = TITLE.fullmatch(title)
+    if not match:
+        return [f'the title has to look like "feat(table): group rows and show totals", not "{title}"']
+    if match["type"] not in TYPES:
+        found.append(f'"{match["type"]}" is no type, take one of: {", ".join(TYPES)}')
+    if len(title) > WIDTH:
+        found.append(f"the title has {len(title)} characters, {WIDTH} is the most")
+    if title.endswith("."):
+        found.append("the title ends without a period")
+    if re.match(r"[A-Z][a-z]", match["text"]):
+        found.append("the title goes on with a small letter after the colon")
+    if body and body[0]:
+        found.append("an empty line has to stand below the title")
+    if not any(line.startswith("- ") for line in body):
+        found.append('below the title a list says what was done, every line begins with "- "')
+    found += [f"this line has more than {WIDTH} characters: {line}" for line in body if len(line) > WIDTH and " " in line.strip("- ") and "://" not in line]
+    if match["breaking"] and not BREAKING.search("\n".join(body)):
+        found.append('a title with "!" needs a line "BREAKING CHANGE: what to write instead"')
+    return found
+
+
+def main(args):
+    if args[:1] == ["--check"] and len(args) == 2:
+        found = problems(open(args[1], encoding="utf-8").read())
+        if found:
+            sys.exit("commit-msg: commit REFUSED, the rules stand in AGENTS.md\n" + "\n".join(f"  - {what}" for what in found))
+    elif args == ["--next"]:
+        print(next_version(tag_before("HEAD"), "HEAD"))
+    elif args[:1] == ["--release"] and len(args) == 2:
+        release(args[1])
+    elif not args:
+        print(notes(tag_before("HEAD"), "HEAD", "HEAD"))
+    elif len(args) == 1 and not args[0].startswith("-"):
+        print(notes(tag_before(args[0] + "^"), args[0], args[0]))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main(sys.argv[1:])
