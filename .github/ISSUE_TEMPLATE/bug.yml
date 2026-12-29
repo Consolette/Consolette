@@ -1,24 +1,47 @@
-name: Something is wrong
+name: 🐛 Something is wrong
 description: It looks wrong, it crashes, or it does something else than it says
+title: "fix: "
 labels: [bug]
 body:
   - type: textarea
     id: code
     attributes:
       label: The smallest program that shows it
+      description: For the command cui, the line that you typed.
       render: csharp
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: What happens, and what you expected
+      label: What happens
       description: A picture of the window helps when something looks wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options: [Windows, macOS, Linux, Another one]
     validations:
       required: true
   - type: textarea
     id: terminal
     attributes:
       label: Your terminal
-      description: The output of UI.Terminal.Print(), and the system you use.
+      description: "The output of `UI.Terminal.Print()` or `cui terminal`. It says which terminal you have and what was found about it."
       render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The version of the package, the output of `cui --version`, or the commit."
+      placeholder: 0.1.0
+    validations:
+      required: true

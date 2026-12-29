@@ -1,0 +1,18 @@
+name: 📚 Something is hard to understand
+description: A page or an example is wrong, missing or not clear
+title: "docs: "
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: https://fihorvat.github.io/Consolette/table.html
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: What did you want to know, and what does the page say?
+    validations:
+      required: true

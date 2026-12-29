@@ -1,0 +1,31 @@
+name: ⭐ An idea
+description: Something that is missing or could be easier
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do in your program?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: How would you like to write it?
+      description: Code that does not work yet is fine.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: What should it look like?
+      description: Draw it with characters, or add a picture.
+      render: text
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Do you want to build it?
+      options:
+        - label: I would like to try it myself
