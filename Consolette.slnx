@@ -5,6 +5,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Consolette.Playground/Consolette.Playground.csproj" />
     <Project Path="samples/Consolette.Showcase/Consolette.Showcase.csproj" />
+    <Project Path="samples/Consolette.TryOut/Consolette.TryOut.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Consolette/Consolette.csproj" />

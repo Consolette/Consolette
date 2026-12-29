@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../samples/Consolette.Showcase/Consolette.Showcase.csproj" />
+    <ProjectReference Include="../../samples/Consolette.TryOut/Consolette.TryOut.csproj" />
   </ItemGroup>
 
   <!-- The language of the tests, which is made from the source of the library. -->

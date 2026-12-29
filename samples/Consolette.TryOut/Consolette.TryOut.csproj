@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Short tries for a person in a real window. The result is a text file to send along. One file without .NET:
+       dotnet publish samples/Consolette.TryOut -c Release -r win-x64 -p:PublishSingleFile=true -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Consolette.TryOut</RootNamespace>
+    <AssemblyName>consolette-try</AssemblyName>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishTrimmed Condition="'$(RuntimeIdentifier)' != ''">true</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+    <!-- An error text goes into the result, and there the folders of the builder mean nothing. -->
+    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Consolette.Showcase.Tests" />
+  </ItemGroup>
+
+</Project>

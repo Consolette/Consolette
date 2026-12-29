@@ -22,6 +22,8 @@ dotnet run --project samples/Consolette.Showcase -c Release
 
 The first line turns on the checks before every commit: formatting, unit tests, real terminals in several sizes, and every example in the README and on the website. They need two or three minutes. `tools/check.sh` runs them without a commit, `tools/format.sh` formats the code.
 
+Tests do not see if a picture flickers. `dotnet run --project samples/Consolette.TryOut -c Release` leads you through eight short tries in your own terminal and writes the result into a file. That file helps a lot in a report about a terminal that we do not have.
+
 - [How to add a component](docs/NEW_COMPONENT.md) lists the parts it needs.
 - Every new feature comes with tests, and every repair with a test that fails without it.
 - Commit messages follow [Conventional Commits](AGENTS.md#commits). A hook checks them, and the release notes are made from them.
