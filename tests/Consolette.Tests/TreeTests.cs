@@ -257,4 +257,19 @@ public class TreeTests
                 Assert.All(Shown.Text(new Tree("語語").Add(new Pane("👩‍💻 text"), b => b.Add("deep")).Style(style), width).Split('\n'),
                     row => Assert.True(CharacterWidth.Width(row) <= width));
     }
+
+    /// <summary>Nobody can make a file wider, so a name that is too long goes on in the next row there.</summary>
+    [Fact]
+    public void A_pipe_and_a_file_get_the_whole_name()
+    {
+        MemoryScreen pipe = MemoryScreen.Pipe(24);
+        pipe.Run(() => new Tree("shop").Add("src", b => b.Leaf("a-very-long-name-of-a-file.cs")).Leaf("README.md").Print());
+        Assert.Equal("""
+            shop
+            ├─ src
+            │  ╰─ a-very-long-name-o
+            │     f-a-file.cs
+            ╰─ README.md
+            """.Replace("\r\n", "\n"), pipe.Text.TrimEnd());
+    }
 }

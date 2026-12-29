@@ -279,6 +279,27 @@ public sealed class ListPromptTests
         Shown.Is("✓ Toppings  Bacon", list.Press(ConsoleKey.Enter));
     }
 
+    /// <summary>The blank between two words belongs to the filter as long as a word can follow. Then it chooses.</summary>
+    [Fact]
+    public void A_blank_between_two_words_does_not_choose_an_item()
+    {
+        MultiSelect<string> list = new MultiSelect<string>("City").Items("New York", "Newark", "New Delhi", "Oxford").Type("new ");
+        Assert.Empty(list.SelectedItems);
+        list.Type("d");
+        Assert.Empty(list.SelectedItems);
+        Assert.DoesNotContain("New York", list.ToText(80));
+        Assert.Contains("❯ □ New Delhi", list.ToText(80));
+        Assert.Equal(["New Delhi"], list.Type(" ").SelectedItems);
+        Shown.Is("✓ City  New Delhi", list.Press(ConsoleKey.Enter));
+    }
+
+    [Fact]
+    public void A_blank_after_a_whole_name_chooses_it()
+    {
+        MultiSelect<string> list = new MultiSelect<string>("City").Items("New York", "Newark", "Oxford").Type("ox ");
+        Assert.Equal(["Oxford"], list.SelectedItems);
+    }
+
     [Fact]
     public void All_items_are_chosen_and_released_with_one_key()
     {
