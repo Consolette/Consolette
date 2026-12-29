@@ -117,3 +117,22 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: tests/shell/windows_check.ps1 src/Consolette.Cli/bin/Release/net10.0
+
+  # pages.yml publishes the website only after the same test. Here it shows an error before the commit is on main.
+  website:
+    if: github.ref_name == 'try' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: ${{ github.ref_name == 'try' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the website
+        run: |
+          dotnet build samples/Consolette.Showcase -c Release /p:TreatWarningsAsErrors=true
+          dotnet publish samples/Consolette.Web -c Release -o "$RUNNER_TEMP/program" /p:TreatWarningsAsErrors=true
+          dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --program "$RUNNER_TEMP/program"
+      - name: Test the website in Chrome
+        run: python3 tests/site/site_check.py "$RUNNER_TEMP/site"

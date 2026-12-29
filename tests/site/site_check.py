@@ -3,13 +3,14 @@
 
 usage: site_check.py <site folder>       (exit code 1 on any FAIL)
 
-Chrome is started ONCE per run: every start shows an icon in the macOS Dock. All pages
-load as frames of one harness page, at desktop and at phone width, a few at a time.
+On a Mac Chrome is started ONCE per run: every start shows an icon in the Dock. All pages
+load as frames of one harness page, at desktop and at phone width, a few at a time. Frames
+from the disk share one processor, so elsewhere several Chromes divide the pages.
 Every picture is in the page once and takes its colors from CSS variables, so the contrast is
 measured for every kind of text after each of the themes was chosen like a visitor does it.
 A site that was made with --program also gets the checks of play_check.py, with a second start of Chrome.
 """
-import glob, html, json, os, re, shutil, subprocess, sys, tempfile
+import concurrent.futures, glob, html, json, os, platform, re, shutil, subprocess, sys, tempfile, time
 import play_check
 
 CHROME = next((c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -197,6 +198,26 @@ def broken_links(site):
                 yield f"{name}: no part {part} in {target}"
 
 
+CHROMES = 1 if platform.system() == "Darwin" else max(1, min(4, os.cpu_count() or 1))
+SECONDS = 300  # a computer of GitHub needs about four times as long as a Mac
+
+
+def look_at(jobs, folder, number):
+    """What the pages say about themselves. A page that is missing in the answer did not finish."""
+    harness = os.path.join(folder, f"harness{number}.html")
+    open(harness, "w", encoding="utf-8").write(HARNESS.replace("JOBS", json.dumps(jobs), 1))
+    try:
+        dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
+                              f"--user-data-dir={folder}/profile{number}", "--window-size=1400,1000",
+                              "--virtual-time-budget=200000", "--dump-dom", "file://" + harness],
+                             capture_output=True, text=True, timeout=SECONDS).stdout
+    except subprocess.TimeoutExpired:
+        print(f"[FAIL] Chrome {number} was not ready after {SECONDS} seconds")
+        return []
+    found = re.search(r'<pre id="site-check">(.*?)</pre>', dom, re.S)
+    return json.loads(html.unescape(found.group(1))) if found else []
+
+
 def main():
     if not CHROME:
         sys.exit("Chrome or Chromium not found")
@@ -216,16 +237,9 @@ def main():
                 jobs.append({"id": f"job{len(jobs)}-{scheme}", "page": os.path.basename(page), "width": width, "height": height, "scheme": scheme})
         if not jobs:
             sys.exit(f"no pages in {source}")
-        harness = os.path.join(tmp, "harness.html")
-        open(harness, "w", encoding="utf-8").write(HARNESS.replace("JOBS", json.dumps(jobs), 1))
-        dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
-                              f"--user-data-dir={tmp}/profile", "--window-size=1400,1000",
-                              "--virtual-time-budget=200000", "--dump-dom", "file://" + harness],
-                             capture_output=True, text=True, timeout=120).stdout
-        found = re.search(r'<pre id="site-check">(.*?)</pre>', dom, re.S)
-        if not found:
-            sys.exit("[FAIL] the test did not finish")
-        answers = json.loads(html.unescape(found.group(1)))
+        start = time.monotonic()
+        with concurrent.futures.ThreadPoolExecutor(CHROMES) as pool:
+            answers = [job for part in pool.map(lambda n: look_at(jobs[n::CHROMES], tmp, n), range(CHROMES)) for job in part]
         done = {job["id"]: job["results"] for job in answers}
         for job in jobs:
             name = f"{job['page']} {job['width']}px"
@@ -236,7 +250,7 @@ def main():
                 if not passed:
                     print(f"[FAIL] {name}: {label} ({detail})"); failed += 1
         dark = sum(1 for job in answers if job.get("dark"))
-        print(f"site check: {len(glob.glob(os.path.join(site, '*.html')))} pages, {len(jobs) - dark} times light and {dark} times dark")
+        print(f"site check: {len(glob.glob(os.path.join(site, '*.html')))} pages, {len(jobs) - dark} times light and {dark} times dark, {time.monotonic() - start:.0f} s with {CHROMES} x Chrome")
     if os.path.exists(os.path.join(source, "play", "dotnet.js")):
         failed += play_check.run(CHROME, source)
     else:
