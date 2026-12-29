@@ -163,7 +163,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private Row Toggle(UiTheme theme) => RowKit.Of(NoText, Value ? theme.MutedStyle : theme.TextStyle.Bold())
         .Put(" ", default)
-        .Put(Value ? "━━●" : "●──", Value ? Color(true, theme) : theme.MutedStyle)
+        .Put(Value ? ToggleStyles.Line.On : ToggleStyles.Line.Off, Value ? Color(true, theme) : theme.MutedStyle)
         .Put(" ", default)
         .Put(YesText, Value ? Color(true, theme).Bold() : theme.MutedStyle);
 

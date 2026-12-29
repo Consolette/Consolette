@@ -14,10 +14,10 @@ public sealed class ToggleTests
     public void A_switch_stands_beside_the_question()
     {
         Shown.Is("""
-            ? Dark mode  ●──  off
+            ? Dark mode  ●○  off
               Space switch   Enter take
             """, new Toggle("Dark mode"));
-        Shown.Is("? Dark mode  ━━●  on\n  Space switch   Enter take", new Toggle("Dark mode").Default(true));
+        Shown.Is("? Dark mode  ○●  on\n  Space switch   Enter take", new Toggle("Dark mode").Default(true));
     }
 
     [Fact]
@@ -81,16 +81,58 @@ public sealed class ToggleTests
         }
     }
 
+    /// <summary>
+    /// A knob from one set of signs on a line from another one is never exactly in the middle: fonts put ● and ─ at different heights, and
+    /// many terminals draw the line themselves. So all signs of a switch come from one set in which every font has the same middle.
+    /// </summary>
+    [Fact]
+    public void All_parts_of_a_switch_have_the_same_middle()
+    {
+        string[] sets = ["●○", "■□", "█▓▒░", "─━═╸╺"];
+        foreach (ToggleStyle style in ToggleStyles.All)
+        {
+            foreach (string picture in new[] { style.On, style.Off, style.Some })
+            {
+                string signs = string.Concat(picture.Where(sign => sign > '~'));
+                // One sign alone, such as a check mark, stands on nothing.
+                Assert.True(signs.Distinct().Count() < 2 || sets.Any(set => signs.All(set.Contains)), $"The parts of \"{picture}\" do not fit together.");
+                Assert.Equal(style.On.Length, picture.Length); // the switch does not move when it turns
+            }
+        }
+
+        // On, off and "some" are three pictures, so nobody needs a color.
+        Assert.All(ToggleStyles.All, style => Assert.Equal(3, new[] { style.On, style.Off, style.Some }.Distinct().Count()));
+    }
+
+    /// <summary>In a form a question with yes or no stands beside switches.</summary>
+    [Fact]
+    public void A_question_with_yes_or_no_has_the_same_switch()
+    {
+        foreach (bool on in new[] { true, false })
+        {
+            string picture = on ? ToggleStyles.Line.On : ToggleStyles.Line.Off;
+            Shown.Is($"? Deploy?  No {picture} Yes\n  ←→ move   Enter take   y/n answer", new Confirm("Deploy?").Default(on).Style(ConfirmStyles.Toggle));
+        }
+    }
+
+    [Fact]
+    public void A_switch_can_be_read_without_special_signs()
+    {
+        using var scope = ThemeManager.Use(UiThemes.Aurora.WithAsciiGlyphs());
+        Shown.Is("? Dark mode  *o  off\n  Space switch   Enter take", new Toggle("Dark mode"));
+        Shown.Is("? Dark mode  o*  on\n  Space switch   Enter take", new Toggle("Dark mode").Default(true));
+    }
+
     // ---------- many switches ----------
 
     [Fact]
     public void All_settings_are_on_one_screen() => Shown.Is("""
         ? Settings
-        ❯ Dark mode         ━━●
-          Sounds            ●──
-          Updates           ─●─
-            Every night     ━━●  at 3 o'clock
-            Beta versions   ●──
+        ❯ Dark mode         ○●
+          Sounds            ●○
+          Updates           ●●
+            Every night     ○●  at 3 o'clock
+            Beta versions   ●○
           2 of 4 on   Space switch   Enter done   Esc cancel
         """, Settings());
 

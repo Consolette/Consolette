@@ -31,7 +31,7 @@ public sealed class PickerFormTests
         │                                                         │
         │   Guests   ●───────────────────────────────────────   2 │
         │                                                         │
-        │   Music    ━━●  on                                      │
+        │   Music    ○●  on                                       │
         │                                                         │
         │   Mood     ☆ ☆ ☆ ☆ ☆                                    │
         │                                                         │

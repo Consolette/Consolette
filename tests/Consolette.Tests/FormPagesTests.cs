@@ -115,7 +115,7 @@ public sealed class FormPagesTests
         │                                                     │
         │ ▸ Name                                              │
         │                                                     │
-        │   Docker?   No ●── Yes                              │
+        │   Docker?   No ●○ Yes                               │
         │                                                     │
         │           [ Next ]                                  │
         ╰─────────────────────────────────────────────────────╯

@@ -368,7 +368,7 @@ public sealed class PromptTests
         Shown.Presets<ConfirmStyle>(typeof(ConfirmStyles), style => new Confirm("Deploy?").Style(style));
         Assert.True(ConfirmStyles.All.Count >= 5);
         Shown.Is("""
-            ? Deploy?  No ━━● Yes
+            ? Deploy?  No ○● Yes
               ←→ move   Enter take   y/n answer
             """, new Confirm("Deploy?").Default(true).Style(ConfirmStyles.Toggle));
     }

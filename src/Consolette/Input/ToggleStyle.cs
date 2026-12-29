@@ -5,14 +5,16 @@ namespace Consolette;
 /// </summary>
 public sealed record ToggleStyle
 {
+    // No round knob on a line here: a circle and a line come from two sets of signs, and every font and every terminal puts
+    // them at another height. ● and ○ are a pair, and so are ■ and □: they had the same middle in all 7 fonts we measured.
     /// <summary>The picture of a switch that is on.</summary>
-    public string On { get; init; } = "━━●";
+    public string On { get; init; } = "○●";
 
     /// <summary>The picture of a switch that is off.</summary>
-    public string Off { get; init; } = "●──";
+    public string Off { get; init; } = "●○";
 
     /// <summary>The picture of a group in <see cref="Toggles"/> with some switches on.</summary>
-    public string Some { get; init; } = "─●─";
+    public string Some { get; init; } = "●●";
 
     /// <summary>The picture is a filled field.</summary>
     public bool Filled { get; init; }
@@ -39,7 +41,7 @@ public sealed record ToggleStyle
 /// <summary>Ready-made looks for switches.</summary>
 public static class ToggleStyles
 {
-    /// <summary>A knob on a line. The default.</summary>
+    /// <summary>Two places in a line, the knob is on the left or on the right one. The default.</summary>
     public static ToggleStyle Line { get; } = new();
 
     /// <summary>A filled switch, like on a phone.</summary>
@@ -57,8 +59,8 @@ public static class ToggleStyles
     /// <summary>The two words beside each other, the chosen one is a button.</summary>
     public static ToggleStyle Buttons { get; } = new() { On = "✓", Off = "·", Some = "–", Buttons = true };
 
-    /// <summary>The switch stands in a frame, the question in its line.</summary>
-    public static ToggleStyle Boxed { get; } = new() { On = "══◉", Off = "◉══", Some = "═◉═", Question = PromptStyles.Boxed };
+    /// <summary>A square switch in a frame, the question stands in its line.</summary>
+    public static ToggleStyle Boxed { get; } = new() { On = "□■", Off = "■□", Some = "■■", Question = PromptStyles.Boxed };
 
     /// <summary>ASCII characters only.</summary>
     public static ToggleStyle Ascii { get; } = new() { On = "[--O]", Off = "[O--]", Some = "[-O-]", Question = PromptStyles.Ascii, Ascii = true };

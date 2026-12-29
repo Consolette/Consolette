@@ -17,7 +17,7 @@ public sealed class FormTests
         │                                                   │
         │   Role    Developer ▼                             │
         │                                                   │
-        │   News?   No ●── Yes                              │
+        │   News?   No ●○ Yes                               │
         │                                                   │
         │         [ Create ]                                │
         ╰───────────────────────────────────────────────────╯
@@ -48,7 +48,7 @@ public sealed class FormTests
     public void Letters_answer_yes_and_no_without_leaving_the_form()
     {
         Form form = new Form("Data").Confirm("ok", "Good?").Text("name", "Name").Type("y");
-        Assert.Contains("No ━━● Yes", form.ToText());
+        Assert.Contains("No ○● Yes", form.ToText());
         Assert.Equal(0, form.FocusedFieldIndex);
     }
 
