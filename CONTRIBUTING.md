@@ -28,3 +28,19 @@ The first line turns on the checks before every commit: formatting, unit tests, 
 - What a user writes should read like a sentence. When you need a comment to explain a call, the call needs a better name.
 - Speed counts. `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick` shows in a few seconds whether something got slower.
 - The library has no dependencies, and it works with trimming and native AOT.
+
+## The website
+
+```bash
+dotnet run --project samples/Consolette.Showcase -c Release -- --site site
+```
+
+Then open `site/index.html`. `docs/SHELLS.md` and every file in `docs/pages` become pages of it. With the playground, which runs the library in the browser, it needs one program more and a web server:
+
+```bash
+dotnet publish samples/Consolette.Web -c Release -o artifacts/program
+dotnet run --project samples/Consolette.Showcase -c Release -- --site site --program artifacts/program
+python3 -m http.server --directory site --bind 127.0.0.1
+```
+
+GitHub publishes it after every green build of `main` (`pages.yml`).
