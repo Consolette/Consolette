@@ -84,6 +84,8 @@ public sealed class TypingTests
     }
 
     [Theory]
+    [InlineData("\e[", "A")]
+    [InlineData("\e[", "<65;10;5M")]
     [InlineData("\e[13", ";2u")]
     [InlineData("\e[1;", "5C")]
     [InlineData("\e[<0;1", "0;5M")]
@@ -128,6 +130,65 @@ public sealed class TypingTests
         Thread.Sleep(60);
         decoder.Pause();
         Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
+    }
+
+    [Fact]
+    public void Where_clicks_can_come_a_code_can_be_cut_after_its_Esc()
+    {
+        var decoder = new KeyDecoder { TellsMouse = true };
+        decoder.Add("\e[<0;3;1M\e"u8);
+        Assert.NotNull(MouseReport.Of(decoder.Next()));
+        Thread.Sleep(50);
+        decoder.Pause();
+        Assert.False(decoder.HasKey);
+        decoder.Add("[<65;3;1M"u8);
+        Assert.NotNull(MouseReport.Of(decoder.Next()));
+        Assert.False(decoder.HasKey);
+
+        decoder.Add([0x1b]);
+        Thread.Sleep(150);
+        decoder.Pause();
+        Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
+    }
+
+    [Theory]
+    [InlineData("[<65;10;5M", "wheel")]
+    [InlineData("[<0;3;1m", "nothing")] // a button that goes up
+    [InlineData("[<35;10;5M", "nothing")] // a movement
+    [InlineData("[", "[")]
+    [InlineData("[x", "[x")]
+    [InlineData("[<b>", "[<b>")]
+    [InlineData("[<0;3M", "[<0;3M")]
+    [InlineData("[<0;3;M", "[<0;3;M")]
+    [InlineData("[<65;10;5Mq", "wheel q")]
+    [InlineData("[\e[A", "[UpArrow")]
+    [InlineData("[<\e[<65;10;5Mq", "[<wheel q")]
+    [InlineData("‹65;10;5Mq", "wheel q")]
+    [InlineData("‹35;10;5Mq", "nothingq")]
+    [InlineData("‹", "F7")]
+    [InlineData("‹q", "F7q")]
+    [InlineData("‹1a", "F71a")]
+    public void Where_clicks_can_come_a_message_without_its_beginning_is_no_text(string typed, string seen)
+    {
+        // .NET reads 1,024 bytes at once. When they end after "Esc [" it gives "[", and after "Esc [ <" Ctrl+Shift+F7, here ‹.
+        TypedAhead.TellsMouse = true;
+        try
+        {
+            var f7 = new ConsoleKeyInfo('\0', ConsoleKey.F7, shift: true, alt: false, control: true);
+            var keys = new Queue<ConsoleKeyInfo>(Letters(typed).Select(key => key.KeyChar == '‹' ? f7 : key));
+            string all = "";
+            while (TypedAhead.TryTake(out ConsoleKeyInfo key) || keys.Count > 0)
+            {
+                if (key == default) key = KeyCodes.Whole(keys.Dequeue(), () => keys.Count > 0, keys.Dequeue);
+                all += MouseReport.Of(key) is { Action: MouseAction.WheelDown } ? "wheel " : key == default ? "nothing" : key.KeyChar == '\0' ? key.Key : key.KeyChar;
+            }
+
+            Assert.Equal(seen, all.TrimEnd());
+        }
+        finally
+        {
+            TypedAhead.TellsMouse = false;
+        }
     }
 
     // ---------- the cursor ----------

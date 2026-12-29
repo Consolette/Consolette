@@ -4,7 +4,7 @@ more. That holds for the normal end, an exception, Environment.Exit, Ctrl+C, "ki
 
   python3 tests/terminal/mouse_check.py [--show]     build the solution first (Release)
 """
-import multiprocessing, os, re, shutil, signal, subprocess, sys, tempfile
+import multiprocessing, os, re, shutil, signal, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SHOW = "--show" in sys.argv
 import fullscreen_check as fc  # sets sys.argv for the next one
@@ -112,17 +112,22 @@ def check(job):
         expect(lambda: count("count 40,") == 1, "clicks are lost")
         send("\x1b[<65;10;5M" * 3)
         send("\x1b[<64;10;5M" * 30 + "\x1b[<35;10;5M" * 200)
+        # .NET reads 1,024 bytes at once, so it cuts a report. Longer ones in front move the cut to every place of a report.
+        for longer in range(11):
+            send("\x1b[<35;100;5M" * longer + "\x1b[<35;10;5M" * (180 - longer))
+        expect(lambda: count("Nothing matches") == 0 and count("count 40,") == 1, "a part of a report became text")
         r.keys("q")
         end = "line after True, 40,"
     elif name == "cut in the middle":
-        # Over a slow line a report comes in two pieces.
+        # Over a slow line a report comes in two pieces, and on a busy computer the rest needs a moment.
         y = next(i for i, l in enumerate(r.lines()) if "add one" in l)
-        for piece in ("\x1b[<0;", f"3;{y + 1}", "M", "\x1b[<0;3", f";{y + 1}m"):
+        for piece, pause in (("\x1b[<0;", 0.02), (f"3;{y + 1}", 0.02), ("M", 0.02), ("\x1b[<0;3", 0.02), (f";{y + 1}m", 0.02),
+                             ("\x1b", 0.05), (f"[<0;3;{y + 1}M\x1b[", 0.05), (f"<0;3;{y + 1}m", 0.02), ("\x1b[", 0.05), ("<65;10;5M\x1b[<35;10;5M", 0.02)):
             os.write(r.master, piece.encode())
-            r.wait(quiet=0.01, limit=0.02)
-        expect(lambda: count("count 1,") == 1, "a click in pieces does not arrive")
+            time.sleep(pause)
+        expect(lambda: count("count 2,") == 1, "a click in pieces does not arrive")
         r.keys("q")
-        end = "line after True, 1,"
+        end = "line after True, 2,"
     elif name == "question":
         r.keys("d")
         expect(lambda: count("Really?") == 1, "the question is not there")
