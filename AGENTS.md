@@ -23,6 +23,7 @@ The hook runs `tools/check.sh` before every commit: formatting, unit tests, real
 
 - One component is two files: `X.cs` and `XStyle.cs`. No file of the library has more than 850 lines.
 - One thing has one name everywhere. The table is in [How to add a component](docs/NEW_COMPONENT.md).
+- Examples, tests and documents use English names of people and towns, such as Ann, Evan, London and Leeds.
 - Nobody has to give a size. A component works from 1 to 200 columns.
 - Every public member has a `/// <summary>` of one or two short sentences.
 - The library has no dependencies, uses no reflection except where it says so, and works with trimming and Native AOT.
