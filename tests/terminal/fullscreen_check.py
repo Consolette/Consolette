@@ -94,12 +94,17 @@ async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.Enumerator
 
 
 # Without a shell nobody could bring a stopped program back, so the system does not stop it. This is the smallest shell: it hands
-# the signals on to its job.
+# the signals on to its job. Like every shell it brings the job back only after it has really stopped: the normal screen is there
+# a moment earlier, and a SIGCONT in between would get lost.
 JOB = [sys.executable, "-c", """
 import os, signal, subprocess, sys
 job = subprocess.Popen(sys.argv[1:], process_group=0)
+def hand_on(number, _):
+    if number == signal.SIGCONT:
+        os.waitpid(job.pid, os.WUNTRACED)
+    os.killpg(job.pid, number)
 for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH):
-    signal.signal(number, lambda s, _: os.killpg(job.pid, s))
+    signal.signal(number, hand_on)
 sys.exit(job.wait())
 """]
 

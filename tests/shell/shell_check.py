@@ -422,7 +422,7 @@ def ends(line, limit=20):
     finally:
         try:  # what still runs in the pipe would run for ever
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):  # it ended just now, macOS says "not permitted" then
             pass
         process.wait()
 
