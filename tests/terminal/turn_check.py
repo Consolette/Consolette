@@ -139,6 +139,8 @@ def stopped(name, app):
     expect(lambda: state() not in ("T", "") and (r.screen.alt is not None) == window and r.lines() and count(there) >= 1, "the picture is not back after fg")
     if window and any("from-42" in l or "Stopped" in l for l in r.lines()):
         problems.append("text of the shell stands in the window")
+    if mode == "progress":  # the shell writes the command before the program goes on, and the new picture stands below it
+        expect(lambda: there in "".join(l.ljust(60) for l in r.lines()).rpartition("shell> fg")[2].partition(command)[2], "the picture is drawn into the text of the shell")
     if after:
         r.keys(after)
     expect(lambda: count(end) == 1 and state() == "", f"'{end}' does not come at the end")

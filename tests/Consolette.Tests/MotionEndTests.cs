@@ -210,6 +210,27 @@ public sealed class MotionEndTests
     }
 
     [Fact]
+    public void After_Ctrl_Z_nothing_is_drawn_until_the_shell_lets_it_go_on()
+    {
+        var screen = new MemoryScreen(40, 10);
+        screen.Run(() =>
+        {
+            using LiveStatus status = UI.Status("Working");
+            screen.Wait(0.1);
+            screen.Stage!.Stop();
+            Assert.True(screen.CursorVisible);
+            string codes = screen.Codes;
+            screen.Wait(3); // "fg" comes much later, and the text of the shell stands below the picture now
+            UI.Say("next");
+            Assert.Equal(codes, screen.Codes);
+            screen.Stage.Continue(stopped: true);
+            screen.Wait(0.1);
+            Assert.False(screen.CursorVisible);
+            Assert.Matches("\nnext\n. Working  0:03$", screen.Text);
+        });
+    }
+
+    [Fact]
     public void Text_after_the_last_picture_stands_below_it()
     {
         var screen = new MemoryScreen(40, 10);

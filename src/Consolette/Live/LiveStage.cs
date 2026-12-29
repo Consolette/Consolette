@@ -47,6 +47,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     private volatile int _questions;
     private bool _hidden, _cursorHidden, _startsFresh;
     private volatile bool _broken, _silent, _over; // over: the program ends, and nothing is drawn any more
+    private volatile bool _stopped; // by Ctrl+Z, until "fg"
     private long _promptAt, _silentSince, _beat, _rescued;
     private long _started;
     private int _restRows;
@@ -64,7 +65,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     /// <summary>True when text has to wait for the next picture. False: it can be written at once.</summary>
     public bool KeepsText => _texts.IsOpen && !_drawsPrompt && !(_silent && _questions > 0 && IsSilent);
 
-    private bool IsSilent => _silent && Clock.GetElapsedTime(Volatile.Read(ref _silentSince)) < SignalRest;
+    private bool IsSilent => _stopped || (_silent && Clock.GetElapsedTime(Volatile.Read(ref _silentSince)) < SignalRest);
 
     private bool IsPlain => _target.Colors == ColorMode.None;
 
@@ -270,7 +271,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         if (!_gate.TryEnter(200)) return;
         try
         {
-            if (!_silent || !CanDraw) return;
+            if (!_silent || _stopped || !CanDraw) return;
             Paint(_window);
             _painter.Put(Rest());
             Send();
@@ -723,6 +724,16 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     }
 
     /// <summary>
+    /// Ctrl+Z: gives the terminal back and draws nothing until <see cref="Continue"/>. After "fg" the thread of the pictures runs before anybody
+    /// has said so, and what it writes would stand in the text of the shell.
+    /// </summary>
+    public void Stop()
+    {
+        Rescue();
+        _stopped = true;
+    }
+
+    /// <summary>
     /// Makes the last picture. Components are code of the program and can wait for something that never comes. So another thread
     /// asks them, and after a moment the old rows are good enough.
     /// </summary>
@@ -764,7 +775,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         lock (_gate)
         {
             _painter.Forget();
-            _silent = false;
+            _silent = _stopped = false;
             if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
         }
     }

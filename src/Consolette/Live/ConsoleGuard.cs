@@ -21,7 +21,7 @@ internal sealed class ConsoleGuard : IDisposable
         _stop = new ShellStop(() =>
         {
             stopped = true;
-            signal();
+            stage.Stop();
         }, () =>
         {
             stage.Continue(stopped);
