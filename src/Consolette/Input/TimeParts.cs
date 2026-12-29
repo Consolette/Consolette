@@ -195,18 +195,57 @@ internal sealed class TimeParts
 
     // ------------------------------------------------------------------ pictures
 
+    // The items of a click: a part in a row of the wheel, where the time itself is the row 0, or a minute on the line of the day.
+    private const int FirstPart = -20, PartsInRow = 4, RowsAround = 2, FirstMinute = -2000;
+
+    /// <summary>The question that gets the clicks.</summary>
+    public IKeyTaker? Owner { get; set; }
+
+    private IKeyTaker? Clickable => Owner is { } owner && UiScreen.TakesClicks(owner) ? owner : null;
+
+    private static int ItemOf(int part, int up = 0) => FirstPart - (up + RowsAround) * PartsInRow - part;
+
+    /// <summary>A click goes to a part, takes a value of the wheel or a time of the line of the day. False when it hit something else.</summary>
+    public bool Click(UiClick click)
+    {
+        if (click.IsBehind) return false;
+        if (FirstMinute - click.Item is >= 0 and <= Day / 60 and var minute)
+        {
+            int step = _step * 60, seconds = Math.Min((minute * 60 + step / 2) / step * step, (LastSecond - 59) / step * step);
+            return Set(IsAllowed(seconds) ? seconds : Math.Abs(seconds - _min) <= Math.Abs(seconds - _max) ? _min : _max);
+        }
+
+        int place = FirstPart - click.Item;
+        if (place < 0 || place >= PartsInRow * (2 * RowsAround + 1)) return false;
+        GoTo(place % PartsInRow);
+        int up = place / PartsInRow - RowsAround;
+        for (int i = 0; i < Math.Abs(up); i++) Change(Math.Sign(up));
+        return true;
+    }
+
+    /// <summary>The time as one text, with a place to click for every part.</summary>
+    public Row Marked(Row text)
+    {
+        if (Clickable is not { } part) return text;
+        string all = string.Concat(text.Select(piece => piece.Text));
+        return ClickMap.Each(text, part, column => ItemOf(Math.Min(Parts.Length - 1, all[..Math.Min(column, all.Length)].Count(c => c is ':' or ' '))));
+    }
+
     /// <summary>The time in one row. The part that the keys change is filled. It has always the same width, so nothing jumps.</summary>
     public Row Line(UiTheme theme, bool active, Tone tone, int room)
     {
-        if (!active || room < Parts.Length * 5 - 1) return RowKit.Of(Text(), tone.Style(theme).Bold(active));
+        if (!active || room < Parts.Length * 5 - 1) return Marked(RowKit.Of(Text(), tone.Style(theme).Bold(active)));
         var row = new Row();
+        IKeyTaker? part = Clickable;
         UiStyle color = tone.Style(theme).Bold(false);
         for (int i = 0; i < Parts.Length; i++)
         {
             if (i > 0) row.Put(Parts[i] == Part.Half ? " " : ":", theme.MutedStyle);
             string text = TextOf(_value, Parts[i]);
+            int from = row.Count;
             if (i == At) row.Put("▐", color).Put(text, RowKit.Filled(color.Foreground).Bold()).Put("▌", color);
             else row.Put($" {text} ", theme.TextStyle);
+            if (part is not null) ClickMap.MarkFrom(row, from, part, ItemOf(i));
         }
 
         return row;
@@ -242,9 +281,14 @@ internal sealed class TimeParts
                 bottom.Put(" ", default);
             }
 
+            int from = middle.Count, edge = top.Count;
             top.Put(here ? "┏━━━━┓" : "╭────╮", line);
             middle.Put(here ? "┃ " : "│ ", line).Put(TextOf(_value, Parts[i]), here ? tone.Style(theme).Bold() : theme.TextStyle).Put(here ? " ┃" : " │", line);
             bottom.Put(here ? "┗━━━━┛" : "╰────╯", line);
+            if (Clickable is not { } part) continue;
+            ClickMap.MarkFrom(middle, from, part, ItemOf(i));
+            ClickMap.MarkFrom(top, edge, part, ItemOf(i));
+            ClickMap.MarkFrom(bottom, edge, part, ItemOf(i));
         }
 
         return [top, middle, bottom];
@@ -259,7 +303,7 @@ internal sealed class TimeParts
         {
             if (y == 0)
             {
-                Row chosen = active ? Line(theme, true, tone, int.MaxValue) : RowKit.Of($" {Text()} ", theme.TextStyle);
+                Row chosen = active ? Line(theme, true, tone, int.MaxValue) : RowKit.Of(" ", default).Put(Marked(RowKit.Of(Text(), theme.TextStyle))).Put(" ", default);
                 rows.Add(RowKit.Of("▸ ", color).Put(chosen.OnSelection(theme)).Put(" ◂", color));
                 continue;
             }
@@ -274,7 +318,11 @@ internal sealed class TimeParts
                 for (int step = 1; step < Math.Abs(y); step++) before = Next(before, Parts[i], Math.Sign(y));
                 bool none = value == before || (Parts[i] == Part.Half && Math.Abs(y) > 1);
                 UiStyle style = Math.Abs(y) > 1 ? theme.BorderStyle : active && i == At ? theme.TextStyle : theme.MutedStyle;
-                row.Put(i > 0 ? "  " : " ", default).Put(none ? "  " : TextOf(value, Parts[i]), style).Put(" ", default);
+                row.Put(i > 0 ? "  " : " ", default);
+                int from = row.Count;
+                row.Put(none ? "  " : TextOf(value, Parts[i]), style);
+                if (!none && Clickable is { } part) ClickMap.MarkFrom(row, from, part, ItemOf(i, y));
+                row.Put(" ", default);
             }
 
             rows.Add(row);
@@ -297,8 +345,10 @@ internal sealed class TimeParts
                 bool here = active && i == At;
                 int wide = Math.Max(Parts[i] == Part.Half ? 0 : 7, RowKit.Widest(letters[i]));
                 if (i > 0) row.Put(y < colon.Count && Parts[i] != Part.Half ? new Row().Put(" ", default).Put(colon[y]).Pad(3) : RowKit.Of("   ", default));
+                int from = row.Count;
                 if (y == height) row.Put(RowKit.Repeat(here ? '▔' : ' ', wide), tone.Style(theme).Bold(false));
                 else row.Put(new Row().Put(letters[i][y]).Pad(wide).OnStyle(here ? tone.Style(theme).Bold(false) : theme.TextStyle));
+                if (Clickable is { } part) ClickMap.MarkFrom(row, from, part, ItemOf(i));
             }
 
             picture.Add(row);
@@ -366,6 +416,7 @@ internal sealed class TimeParts
             scale.Pad(Math.Clamp(hour * cell - (hour is 0 ? 0 : text.Length / 2), 0, size - text.Length)).Put(text, theme.MutedStyle);
         }
 
+        if (Clickable is { } part) line = ClickMap.Each(line, part, x => FirstMinute - (int)((long)x * (Day / 60) / (size - 1)));
         return [line, scale];
     }
 }

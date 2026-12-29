@@ -55,6 +55,13 @@ public sealed class MenuPage : ShowcasePage
         }
     }
 
+    /// <summary>A click chooses the page, and one more opens it.</summary>
+    private void Click(int index)
+    {
+        if (index == _selected) _opened = Selected;
+        else _selected = index;
+    }
+
     private void Move(int step) => _selected = Math.Clamp(_selected + step, 0, Math.Max(0, _found.Count - 1));
 
     private void Search(string text, bool searching)
@@ -88,7 +95,7 @@ public sealed class MenuPage : ShowcasePage
             .Show("foot", _searching || SearchText.Length > 0
                 ? Keys(width, ("↑/↓", "move"), ("Enter", "open"), ("Esc", "clear the search"))
                 : Keys(width, ("↑/↓", "move"), ("Enter", "open"), ("/", "search"), ("←/→", "theme"), (":", "go to"), ("q", "quit")));
-        if (wide) screen.Area("list", list => list.Size(ListWidth + 2)).Show("preview", new Place(PreviewOf(Selected, room, rows)).Pad(0, 0, 1, 0));
+        if (wide) screen.Area("list", list => list.Size(ListWidth + 2)).Show("preview", new Place(PreviewOf(Selected, room, rows)).Pad(0, 0, 1, 0).OnClick(() => _opened = Selected));
         return screen.Height(height);
     }
 
@@ -126,7 +133,7 @@ public sealed class MenuPage : ShowcasePage
 
             if (i == _selected) at = lines.Count;
             string text = describe && width >= 50 ? page.Title.PadRight(names) + "  " + page.Description : page.Title;
-            lines.Add(ListLine.Of(text, i == _selected, width));
+            lines.Add(ListLine.Of(text, i == _selected, width).OnClick(() => Click(i)));
         }
 
         // The first page is shown together with the name of its group.

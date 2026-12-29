@@ -310,7 +310,8 @@ internal static class PromptLook
             if (others.Count > 0 && Used(others) + Columns(leave) <= width) shown = [.. others.Append(leave).Order()];
         }
 
-        foreach (int i in shown) row.Put(row.Count > 0 ? Gap : string.Empty, default).Put(said[i].Key, theme.TextStyle).Put(" " + said[i].What, theme.MutedStyle);
+        foreach (int i in shown)
+            row.Put(row.Count > 0 ? Gap : string.Empty, default).Put(ClickMap.Key(RowKit.Of(said[i].Key, theme.TextStyle).Put(" " + said[i].What, theme.MutedStyle), keys[i].Key));
         return row;
 
         bool Misses(int key) => key >= 0 && !shown.Contains(key);

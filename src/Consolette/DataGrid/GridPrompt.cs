@@ -280,6 +280,44 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return _filtering || (TypingFilters && BeginsText(key)) ? Typed(key) : Command(key);
     }
 
+    private protected override int WheelSteps => 3;
+
+    private const int FirstHead = ClickMap.Nothing - 1; // a click on the first column; the second one has one less
+
+    private T[]? _clickable; // the data of the last picture: a program can load it again between a picture and a click
+
+    /// <summary>A click goes to a row, and in a table with check marks it switches it. Two quick clicks take the row. A click on a head sorts.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_help)
+        {
+            _help = false;
+            return true;
+        }
+
+        if (_editor.Click(click)) return true;
+        if (click.Item <= FirstHead)
+        {
+            if (FirstHead - click.Item >= Data.Columns.Count) return false;
+            _column = FirstHead - click.Item;
+            Sort();
+            return true;
+        }
+
+        if (click.Item < 0 || !ReferenceEquals(Data.Items, _clickable) || Data.PlaceOf(click.Item) is not (>= 0 and var place)) return false;
+        bool moved = place != _place || _inHead;
+        Go(place);
+        if (IsChosen(click.Item) is not null)
+        {
+            Space();
+            return true;
+        }
+
+        if (!click.IsDouble) return moved;
+        if (!TakesWhileFiltering) _filtering = false;
+        return TakeEnter() || moved;
+    }
+
     /// <summary>The user writes the filter, so the arrows to the sides and Home and End move in this text.</summary>
     private bool InText => _filtering && !_inHead;
 

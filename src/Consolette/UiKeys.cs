@@ -12,7 +12,7 @@ namespace Consolette;
 public sealed class UiKeys : IInputReader
 {
     // A key, or a look at the screen between two keys.
-    private readonly Queue<(ConsoleKeyInfo Key, Action<Recording>? Look)> _steps = new();
+    private readonly Queue<(ConsoleKeyInfo Key, Action<Recording>? Look, Func<Recording, MouseReport>? Point)> _steps = new();
     private readonly MemoryOutput _screen;
     private readonly UiOutput? _outside;
     private ExceptionDispatchInfo? _failed;
@@ -34,7 +34,7 @@ public sealed class UiKeys : IInputReader
                 _ when char.IsAsciiLetter(c) => ConsoleKey.A + (char.ToUpperInvariant(c) - 'A'),
                 _ => ConsoleKey.None,
             };
-            _steps.Enqueue((new ConsoleKeyInfo(c, key, char.IsAsciiLetterUpper(c), alt: false, control: false), null));
+            _steps.Enqueue((new ConsoleKeyInfo(c, key, char.IsAsciiLetterUpper(c), alt: false, control: false), null, null));
         }
 
         return this;
@@ -56,7 +56,7 @@ public sealed class UiKeys : IInputReader
             _ => '\0',
         };
         var info = new ConsoleKeyInfo(typed, key, with.HasFlag(ConsoleModifiers.Shift), with.HasFlag(ConsoleModifiers.Alt), with.HasFlag(ConsoleModifiers.Control));
-        for (int i = 0; i < times; i++) _steps.Enqueue((info, null));
+        for (int i = 0; i < times; i++) _steps.Enqueue((info, null, null));
         return this;
     }
 
@@ -87,6 +87,39 @@ public sealed class UiKeys : IInputReader
     /// <summary>Presses the arrow to the right.</summary>
     public UiKeys Right(int times = 1) => Press(ConsoleKey.RightArrow, times);
 
+    /// <summary>
+    /// Clicks on this text, in a window with <see cref="UiScreen.Mouse"/>: <c>keys.Click("Save")</c>. The first place from the top that shows it is
+    /// taken. When it is not there, the test ends with a message that shows the window.
+    /// </summary>
+    public UiKeys Click(string text, int times = 1)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        // The second click hits the same place, also when the first one has changed the window.
+        MouseReport? place = null;
+        return Point(times, window => place ??= Find(window));
+
+        MouseReport Find(Recording window)
+        {
+            string[] rows = window.Text.Split('\n');
+            int row = Array.FindIndex(rows, line => line.Contains(text, StringComparison.Ordinal));
+            if (row < 0) Fail(new InvalidOperationException($"Cannot click on \"{text}\", it is not on the screen.{Shown(window)}"));
+            return new MouseReport(MouseAction.Press, CharacterWidth.Width(rows[row][..rows[row].IndexOf(text, StringComparison.Ordinal)]), row);
+        }
+    }
+
+    /// <summary>Clicks on a place of the window. Column and row are counted from 0.</summary>
+    public UiKeys Click(int column, int row, int times = 1) => Point(times, _ => new MouseReport(MouseAction.Press, column, row));
+
+    /// <summary>Turns the wheel over a place of the window, down with a number above 0 and up with one below.</summary>
+    public UiKeys Wheel(int column, int row, int steps = 1) =>
+        Point(Math.Abs(steps), _ => new MouseReport(steps < 0 ? MouseAction.WheelUp : MouseAction.WheelDown, column, row));
+
+    private UiKeys Point(int times, Func<Recording, MouseReport> where)
+    {
+        for (int i = 0; i < times; i++) _steps.Enqueue((default, null, where));
+        return this;
+    }
+
     /// <summary>Waits before the next key, so that the viewer of a <see cref="Film"/> can read. A test does not wait.</summary>
     public UiKeys Wait(double seconds) => Look(_ => _screen.Pass(TimeSpan.FromSeconds(Math.Max(0, seconds))));
 
@@ -94,7 +127,7 @@ public sealed class UiKeys : IInputReader
     public UiKeys Look(Action<Recording> look)
     {
         ArgumentNullException.ThrowIfNull(look);
-        _steps.Enqueue((default, look));
+        _steps.Enqueue((default, look, null));
         return this;
     }
 
@@ -112,7 +145,8 @@ public sealed class UiKeys : IInputReader
         cancellationToken.ThrowIfCancellationRequested();
         LookNow();
         if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but {Name} has no more keys.{Shown(_screen.Window())}"));
-        key = _steps.Dequeue().Key;
+        var step = _steps.Dequeue();
+        key = step.Point is { } point ? point(_screen.Window()).ToKey() : step.Key;
         _screen.BeforeKey(key);
         return true;
     }

@@ -142,6 +142,15 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         return used;
     }
 
+    private protected override bool Clicked(UiClick click)
+    {
+        bool used = Browser.Click(click, out bool answers);
+        AnswersNow = answers;
+        return used;
+    }
+
+    private protected override int WheelSteps => 3;
+
     private protected override void Clear() => Browser.Restart();
 
     private protected override Row Unanswered(UiTheme theme) => RowKit.Of(Said("(choose)"), theme.MutedStyle);
@@ -156,6 +165,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
+        Browser.Question = this;
         PromptParts list = Browser.View(theme, active);
         return With(theme, field: list.Field, body: list.Body, keys: room => Browser.KeyRow(theme, room));
     }

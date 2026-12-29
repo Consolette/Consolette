@@ -66,6 +66,9 @@ jobs:
       - name: Errors that nobody catches (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/crash_check.py
+      - name: Clicks in a real terminal
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/mouse_check.py
       - name: Two questions at the same time, and Ctrl+Z (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/turn_check.py

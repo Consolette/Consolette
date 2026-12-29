@@ -62,7 +62,7 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         if (_keys.Count == 0) return [];
-        Row[] keys = [.. _keys.Select(k => One(k.Key, k.Text, theme))];
+        Row[] keys = [.. _keys.Select(k => ClickMap.Key(One(k.Key, k.Text, theme), k.Key.PlainText))];
         List<Row> rows = _all ? Several(keys, width, theme) : [OneRow(keys, width, theme)];
         if (_style.Band) rows = [.. rows.Select(r => new Row().Put(" ", default).Put(r).Cut(width).Pad(width).On(theme.Surface))];
         return rows;
@@ -147,7 +147,8 @@ public sealed partial class KeyHelp : UiBlock<KeyHelp>
         {
             Row row = One(key, string.Empty, theme);
             row.Put(RowKit.Space(widest - CharacterWidth.Width(key.PlainText)), default);
-            return row.Put(_style.AfterKey, theme.MutedStyle).Put(text.Row(theme, _style.Band ? theme.TextStyle : theme.MutedStyle));
+            row.Put(_style.AfterKey, theme.MutedStyle).Put(text.Row(theme, _style.Band ? theme.TextStyle : theme.MutedStyle));
+            return ClickMap.Key(row, key.PlainText);
         }
     }
 }

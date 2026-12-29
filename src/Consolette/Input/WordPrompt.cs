@@ -199,6 +199,17 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
         return true;
     }
 
+    /// <summary>A click takes a suggestion into the line.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (click.Item < 0) return base.Clicked(click);
+        if (_list.GoTo(click.Item) is not { } line) return false;
+        Walk(line);
+        if (IsSearching) return EndSearch(takes: true);
+        _list.Close();
+        return true;
+    }
+
     private void Walk((string Line, int Cursor) to)
     {
         string line = Clean(to.Line);
@@ -252,7 +263,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
 
         if (!active || UI.Plain) return rows;
         if (IsSearching && _list.IsEmpty) rows.Add(RowKit.Of(RowKit.Shorten(Said($"No older answer has \"{Text}\""), room), theme.MutedStyle));
-        else if (_list.IsOpen || IsSearching) rows.AddRange(_list.Rows(theme, room, left - rows.Count));
+        else if (_list.IsOpen || IsSearching) rows.AddRange(_list.Rows(theme, room, left - rows.Count, this));
         if (IsSearching && KeysShown) rows.Add(PromptLook.Keys(room, string.Empty, theme, ("Enter", "take"), ("Ctrl+R", "older"), ("Esc", "back")));
         return rows;
     }

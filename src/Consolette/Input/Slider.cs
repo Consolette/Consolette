@@ -328,6 +328,25 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         else _to = Math.Max(value, _from);
     }
 
+    /// <summary>The knob goes to the place of a click, on the next step. With two knobs it is the nearer one.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_typed.Click(click)) return true;
+        if (click.Item is SliderPicture.FirstKnob or SliderPicture.LastKnob && !click.IsBehind)
+        {
+            if (_onFirst != (click.Item == SliderPicture.FirstKnob)) Turn();
+            return true;
+        }
+
+        if (SliderPicture.PlaceOf(click) is not { } place) return false;
+        Place();
+        decimal value = _low + (_high - _low) * (decimal)place, step = OneStep;
+        if (place is > 0 and < 1) value = Inside(Origin + Math.Round((value - Origin) / step, MidpointRounding.AwayFromZero) * step);
+        decimal toFirst = Math.Abs(value - _from), toLast = Math.Abs(value - _to);
+        if (IsSpan && (toFirst != toLast || _from == _to)) _onFirst = _from == _to ? value < _from : toFirst < toLast;
+        return Set(value);
+    }
+
     /// <summary>From a value between two steps the first key goes to the next step.</summary>
     private bool Move(int steps)
     {
@@ -427,6 +446,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         Ends = look.Shape == SliderShape.Scale ? (string.Empty, string.Empty) : _ends,
         Value = Text,
         ValueWidth = TextWidth,
+        Owner = UiScreen.TakesClicks(this) ? this : null,
         Marks = look.Shape == SliderShape.Scale ? Marks() : [],
     };
 
@@ -462,6 +482,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         Place();
+        _typed.Owner = this;
         SliderStyle look = SlideLook;
         // A dial has only one hand.
         if (IsSpan && look.Shape == SliderShape.Gauge) look = look with { Shape = look.Gauge.Shape == GaugeShape.Bar ? SliderShape.Bar : SliderShape.Line, Bar = ProgressBarStyles.Solid };
@@ -497,6 +518,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         if (round && (high < 3 || room < 12)) return null;
         var gauge = new Gauge(_show is null ? string.Empty : Text, (double)_to).Range((double)_low, (double)_high).Style(look).Unit(_unit is "%" or "°" || _unit.Length == 0 ? _unit : " " + _unit)
             .Zones([.. _zones.Select(zone => ((double)zone.From, zone.Tone))]);
+        gauge.Owner = UiScreen.TakesClicks(this) ? this : null;
         if (high > 0) gauge.Height(high);
         List<Row> picture = gauge.RowsFor(room);
         return picture.Count <= rows ? picture : null;

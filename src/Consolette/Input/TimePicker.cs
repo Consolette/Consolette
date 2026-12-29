@@ -99,6 +99,8 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
         return true;
     }
 
+    private protected override bool Clicked(UiClick click) => Begun().Click(click);
+
     private protected override bool TryRead(out TimeOnly answer, out string problem)
     {
         answer = Time;
@@ -119,6 +121,7 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         TimeParts time = Begun();
+        time.Owner = this;
         TimePickerStyle look = TimeLook;
         // Large digits, boxes and the wheel are the time itself, so it is not written a second time.
         bool alone = look.Shape is TimePickerShape.Boxes or TimePickerShape.Wheel or TimePickerShape.Big;

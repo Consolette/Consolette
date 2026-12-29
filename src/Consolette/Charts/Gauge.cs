@@ -32,6 +32,9 @@ public sealed partial class Gauge : ValueChart<Gauge>
     /// <summary>One gauge for every item of a list. They stand below or beside each other.</summary>
     public static Gauge From<T>(IEnumerable<T> items, Func<T, StyledLine> label, Func<T, double> value) => Fill(new Gauge(), items, label, value);
 
+    /// <summary>The slider that uses this gauge as its picture and gets the clicks on its bar, or null.</summary>
+    internal IKeyTaker? Owner { get; set; }
+
     /// <summary>The lowest and the highest value. The default is 0 to 100.</summary>
     public Gauge Range(double low, double high)
     {
@@ -139,7 +142,9 @@ public sealed partial class Gauge : ValueChart<Gauge>
             ChartItem item = items[i];
             Row row = label > 0 ? RowKit.Of(RowKit.Shorten(item.Label, label - 1), theme.TextStyle).Pad(label) : [];
             row.Put(look.Open, theme.BorderStyle);
-            Bar(row, item, numbers[i], room, look, theme);
+            var bar = new Row();
+            Bar(bar, item, numbers[i], room, look, theme);
+            row.Put(SliderPicture.Marked(bar, bar.Columns(), Owner));
             row.Put(look.Close, theme.BorderStyle);
             if (number > 0) row.Put(RowKit.Space(number - CharacterWidth.Width(numbers[i])) + numbers[i], UiStyle.Plain.Color(ColorAt(item, Part(item.Value), theme)).Bold());
             rows.Add(row);

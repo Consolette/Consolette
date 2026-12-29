@@ -155,6 +155,27 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         return true;
     }
 
+    private protected override bool Holds(IKeyTaker part) => _form is not null && (ReferenceEquals(_form.Inner, part) || _form.Inner.Holds(part));
+
+    private protected override int WheelSteps => _hidden > 0 && _form is null ? 3 : 0;
+
+    /// <summary>A click presses a button, or goes into the form.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (click.Inner is { } inner)
+        {
+            bool before = _inForm;
+            _inForm = true;
+            return _form!.Inner.Click(ReferenceEquals(_form.Inner, inner) ? click with { Inner = null } : click, TakeEnter) || !before;
+        }
+
+        if (click.Item < 0 || click.Item >= Buttons.Count) return false;
+        _inForm = false;
+        Go(click.Item);
+        TakeEnter();
+        return true;
+    }
+
     private void ToForm(bool last)
     {
         _inForm = true;
@@ -424,10 +445,11 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private List<Row> ButtonRows(UiTheme theme, bool active, int room, DialogStyle look, int limit)
     {
         List<int> letters = _form is null ? Letters() : [.. Buttons.Select(_ => -1)];
-        List<List<Row>> all = [.. Buttons.Select((button, i) => One(button, letters[i], i == At, active, theme, look.Buttons == ButtonShape.Framed && limit < 9 ? ButtonShape.Solid : look.Buttons))];
+        bool clicks = UiScreen.TakesClicks(this);
+        List<List<Row>> all = [.. Buttons.Select((_, i) => Button(i, look.Buttons == ButtonShape.Framed && limit < 9 ? ButtonShape.Solid : look.Buttons))];
         int gap = look.Buttons == ButtonShape.Framed ? 1 : 2, width = all.Sum(button => RowKit.Widest(button)) + gap * (all.Count - 1);
         Lined = look.Buttons == ButtonShape.Rows || width > room;
-        if (Lined) return [.. Buttons.SelectMany((button, i) => One(button, letters[i], i == At, active, theme, ButtonShape.Rows))];
+        if (Lined) return [.. Buttons.SelectMany((_, i) => Button(i, ButtonShape.Rows))];
 
         var rows = new List<Row>();
         for (int y = 0; y < all[0].Count; y++)
@@ -438,6 +460,13 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         }
 
         return rows;
+
+        List<Row> Button(int i, ButtonShape shape)
+        {
+            List<Row> one = One(Buttons[i], letters[i], i == At, active, theme, shape);
+            if (clicks) ClickMap.Mark(one, this, i);
+            return one;
+        }
     }
 
     private static List<Row> One(Choice button, int letter, bool chosen, bool active, UiTheme theme, ButtonShape shape)

@@ -75,6 +75,8 @@ public sealed partial class ObjectView : ILevelView
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => Levels.Take(key);
 
+    bool IKeyTaker.TakeClick(UiClick click) => Levels.Click(click);
+
     IEnumerable<(string Key, string Text)> IKeyTaker.Keys => Levels.Keys;
 
     LevelList ILevelView.Levels => Fresh();

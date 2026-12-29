@@ -17,6 +17,7 @@ public static class App
         Palette commands = Commands(opened => page = opened, menu);
         UI.FullScreen(screen =>
         {
+            screen.Mouse();
             while (true)
             {
                 screen.Show(() => page.View(screen.Width, screen.Height));

@@ -42,11 +42,13 @@ internal abstract partial class LevelList
     {
         int room = height > 0 ? height : Math.Max(1, UiScreen.Drawing?.Height ?? 24);
         Prepare(width, theme);
+        _clicks = Owner is { } owner && UiScreen.TakesClicks(owner);
         (bool follows, bool fromBelow) = (_follows, _comesFromBelow);
         _isFree = height == 0;
         List<Row> rows = InWindow(width, room, theme);
         if (_isFree) (_follows, _comesFromBelow) = (follows, fromBelow);
         _drawn.Clear();
+        _clickable = _clicks ? [.. _lines] : [];
         return rows;
     }
 
@@ -190,7 +192,8 @@ internal abstract partial class LevelList
     private List<Row> Look(int line, int width, UiTheme theme)
     {
         if (!_drawn.TryGetValue(line, out LineRows known)) _drawn[line] = known = DrawLine(line, width, theme);
-        return line == _line && HasFocus ? known.Rows.ConvertAll(row => Selected(row, known.Start, width, theme)) : known.Rows;
+        List<Row> rows = line == _line && HasFocus ? known.Rows.ConvertAll(row => Selected(row, known.Start, width, theme)) : known.Rows;
+        return _clicks ? rows.ConvertAll(row => ClickMap.Mark(row, Owner!, line)) : rows;
     }
 
     private static Row Selected(Row row, int start, int width, UiTheme theme)

@@ -11,6 +11,7 @@ public sealed class Place : UiBlock<Place>
     private TextAlignment _down = TextAlignment.Left;
     private int _left, _right, _top, _bottom, _height;
     private UiColor _background;
+    private ClickWork? _click;
 
     /// <summary>Moves a component inside of its room.</summary>
     public Place(UiComponent content) => _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -54,6 +55,24 @@ public sealed class Place : UiBlock<Place>
         return this;
     }
 
+    /// <summary>Does this when somebody clicks on the component, or on its background when it has one. It needs a window with <see cref="UiScreen.Mouse"/>.</summary>
+    public new Place OnClick(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return OnClick(() =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>The same for work that waits. The window goes on, and a new picture is drawn at the end.</summary>
+    public new Place OnClick(Func<Task> action)
+    {
+        _click = new ClickWork(action ?? throw new ArgumentNullException(nameof(action)));
+        return this;
+    }
+
     /// <summary>The columns of a <see cref="Grid"/> that the component goes over.</summary>
     internal int Columns { get; private set; } = 1;
 
@@ -88,6 +107,8 @@ public sealed class Place : UiBlock<Place>
         List<Row> rows = fill || (height > 0 && _content.WantsHeight)
             ? _content.Fill(width - left - right, Math.Max(1, height - _top - _bottom))
             : _content.RowsFor(width - left - right);
+        IKeyTaker? click = _click is not null && UiScreen.IsForMouse && UiScreen.Asked is null ? _click : null;
+        if (click is not null) rows = [.. rows.Select(row => ClickMap.Mark(row, click))];
         bool wide = _across != TextAlignment.Left || _background.Kind != ColorKind.None;
         int inner = wide ? width - left - right : RowKit.Widest(rows);
         // Every row of a text stands in the middle; the rows of a table or a chart stay together.
@@ -112,7 +133,9 @@ public sealed class Place : UiBlock<Place>
 
         placed.AddRange(Enumerable.Range(0, _bottom + free - above).Select(_ => new Row()));
         if (_background.Kind == ColorKind.None) return placed;
-        return [.. placed.Select(row => row.Pad(width).On(_background))];
+        List<Row> filled = [.. placed.Select(row => row.Pad(width).On(_background))];
+        if (click is not null) ClickMap.Mark(filled, click);
+        return filled;
     }
 
     private Place Across(TextAlignment alignment)

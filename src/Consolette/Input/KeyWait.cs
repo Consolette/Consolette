@@ -71,6 +71,8 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
 
     private protected override bool Use(ConsoleKeyInfo key) => _pressed = AnswersNow = true;
 
+    private protected override bool Clicked(UiClick click) => _pressed = AnswersNow = true;
+
     private void Press()
     {
         _pressed = true;

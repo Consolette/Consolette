@@ -67,13 +67,15 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => _folds.Take(key);
 
+    bool IKeyTaker.TakeClick(UiClick click) => _folds.Click(click.Item);
+
     private protected override bool IsAscii => _folds.Style.Ascii;
 
     internal override bool WantsHeight => _folds.HasFocus;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme);
+    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme, this);
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme);
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme, this);
 
     internal Row NameRow(UiTheme theme, UiStyle style) => _name.Row(theme, style);
 
@@ -146,13 +148,15 @@ public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => _folds.Take(key);
 
+    bool IKeyTaker.TakeClick(UiClick click) => _folds.Click(click.Item);
+
     private protected override bool IsAscii => _folds.Style.Ascii;
 
     internal override bool WantsHeight => _folds.HasFocus;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme);
+    private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme, this);
 
-    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme);
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) => _folds.Draw(width, height, theme, this);
 }
 
 /// <summary>Draws one or more sections and moves through them. The keys and the scrolling are here only once.</summary>
@@ -190,6 +194,14 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
         }
     }
 
+    /// <summary>A click on a title opens or closes its section.</summary>
+    public bool Click(int item)
+    {
+        if (item < 0 || item >= sections.Count) return false;
+        _at = item;
+        return Set(!sections[item].IsOpen);
+    }
+
     private bool Set(bool open)
     {
         if (open && OnlyOne)
@@ -220,13 +232,19 @@ internal sealed partial class Folds(IReadOnlyList<Section> sections)
 
     // ------------------------------------------------------------------ the picture
 
-    public List<Row> Draw(int width, int height, UiTheme theme)
+    public List<Row> Draw(int width, int height, UiTheme theme, IKeyTaker owner)
     {
+        bool clicks = UiScreen.TakesClicks(owner);
         var rows = new List<Row>();
         var titles = new List<int>(); // the row of every title
         SectionShape shape = Style.Shape;
         if (width < 12 && shape is SectionShape.Card or SectionShape.Band or SectionShape.Line) shape = SectionShape.Plain;
-        for (int i = 0; i < sections.Count; i++) Add(rows, titles, i, shape, width, theme);
+        for (int i = 0; i < sections.Count; i++)
+        {
+            Add(rows, titles, i, shape, width, theme);
+            if (clicks) rows[titles[i]] = ClickMap.Mark(rows[titles[i]], owner, i);
+        }
+
         if (shape == SectionShape.Card && sections.Count > 0) rows.Add(Edge('╰', '╯', width, theme));
         return Fit(rows, titles, height, theme);
     }

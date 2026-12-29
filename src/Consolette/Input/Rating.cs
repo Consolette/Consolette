@@ -115,6 +115,15 @@ public sealed partial class Rating : Prompt<Rating, int>
         return true;
     }
 
+    /// <summary>One click chooses, and two quick ones answer.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (click.Item < 1 || (click.IsBehind && !IsList)) return false;
+        Set(click.Item);
+        if (click.IsDouble) TakeEnter();
+        return true;
+    }
+
     private bool Set(int points)
     {
         _value = Math.Clamp(points, _low, _high);
@@ -161,7 +170,7 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private int SignWidth => StarLook.Shape == RatingShape.Bars ? 1 : Math.Max(CharacterWidth.Width(StarLook.Full), CharacterWidth.Width(StarLook.Empty));
 
-    private Row Signs(int points, UiTheme theme, bool active, int gap)
+    private Row Signs(int points, UiTheme theme, bool active, int gap, bool clicks = false)
     {
         RatingStyle look = StarLook;
         var row = new Row();
@@ -170,7 +179,8 @@ public sealed partial class Rating : Prompt<Rating, int>
         {
             bool on = i <= points;
             string sign = look.Shape == RatingShape.Bars ? on ? "▂▃▄▅▆▇█"[_high < 2 ? 6 : (i - 1) * 6 / (_high - 1)].ToString() : "▁" : on ? look.Full : look.Empty;
-            row.Put(i > 1 ? RowKit.Space(gap) : string.Empty, default).Put(new Row().Put(sign, on ? color.Bold(active) : theme.BorderStyle).Pad(SignWidth));
+            Row one = new Row().Put(sign, on ? color.Bold(active) : theme.BorderStyle).Pad(SignWidth).Put(i < _high ? RowKit.Space(gap) : string.Empty, default);
+            row.Put(clicks ? ClickMap.Mark(one, this, i) : one);
         }
 
         return row;
@@ -178,19 +188,25 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private Row Field(UiTheme theme, bool active, int room)
     {
+        bool clicks = UiScreen.TakesClicks(this);
         // The words have the room of the longest one, so nothing moves.
         int word = _words.Take(_high).Select(CharacterWidth.Width).DefaultIfEmpty(0).Max();
         if (StarLook.Shape == RatingShape.Numbers)
         {
             var numbers = new Row();
-            for (int i = 1; i <= _high; i++) numbers.Put(PromptLook.Button(i.ToString(CultureInfo.InvariantCulture), i == _value, theme, StarLook.Tone));
+            for (int i = 1; i <= _high; i++)
+            {
+                Row button = PromptLook.Button(i.ToString(CultureInfo.InvariantCulture), i == _value, theme, StarLook.Tone);
+                numbers.Put(clicks ? ClickMap.Mark(button, this, i) : button);
+            }
+
             if (numbers.Columns() <= room) return WithWord(numbers);
         }
         else
         {
             int wide = _high * SignWidth;
-            if (wide + (_high - 1) <= room) return WithWord(Signs(_value, theme, active, 1));
-            if (wide <= room) return Signs(_value, theme, active, 0);
+            if (wide + (_high - 1) <= room) return WithWord(Signs(_value, theme, active, 1, clicks));
+            if (wide <= room) return Signs(_value, theme, active, 0, clicks);
         }
 
         // Too narrow for the signs: the number says it too.
@@ -208,6 +224,7 @@ public sealed partial class Rating : Prompt<Rating, int>
     private List<Row> List(UiTheme theme, bool active, int room, int rows)
     {
         var list = new List<Row>();
+        bool clicks = UiScreen.TakesClicks(this);
         int gap = 2 + _high * SignWidth + (_high - 1) <= room ? 1 : 0;
         for (int i = _high; i >= Math.Max(1, _low); i--)
         {
@@ -215,7 +232,8 @@ public sealed partial class Rating : Prompt<Rating, int>
             Row row = RowKit.Of(here ? "❯ " : "  ", active ? theme.AccentStyle : theme.MutedStyle);
             Row signs = 2 + _high * SignWidth <= room ? Signs(i, theme, here, gap) : RowKit.Of(Of(i), here ? ColorOf(i, theme) : theme.MutedStyle);
             if (WordOf(i) is { Length: > 0 } word) signs.Put("  " + word, here ? theme.TextStyle.Bold() : theme.MutedStyle);
-            list.Add(row.Put(signs).Cut(room));
+            row = row.Put(signs).Cut(room);
+            list.Add(clicks ? ClickMap.Mark(row, this, i) : row);
         }
 
         if (list.Count <= rows) return list;

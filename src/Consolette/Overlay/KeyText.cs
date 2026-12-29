@@ -9,7 +9,7 @@ internal static class KeyText
         if (string.IsNullOrEmpty(name)) return false;
         const ConsoleModifiers Both = ConsoleModifiers.Control | ConsoleModifiers.Alt;
         // One character is what is typed. Shift belongs to it: "?" and "G" work on every keyboard.
-        if (name.Length == 1) return key.KeyChar == name[0] && (key.Modifiers & Both) is 0 or Both;
+        if (name.Length == 1 && name[0] is not ('↑' or '↓' or '←' or '→')) return key.KeyChar == name[0] && (key.Modifiers & Both) is 0 or Both;
         if (!TryRead(name, out ConsoleModifiers modifiers, out string rest)) return name.Contains(' ') && name.Split(' ').Any(one => Matches(one, key));
         if (Key(rest) is { } wanted) return key.Key == wanted && key.Modifiers == modifiers;
 
@@ -34,6 +34,27 @@ internal static class KeyText
     /// <summary>The key with this name, or null when there is none, or when it is a sign that has another place on every keyboard.</summary>
     public static (ConsoleKey Key, ConsoleModifiers Modifiers)? Read(string name) =>
         TryRead(name, out ConsoleModifiers modifiers, out string rest) && Key(rest) is { } key ? (key, modifiers) : null;
+
+    /// <summary>What the terminal would send for this name, or null when it is not the name of one key. Of "F5 r" it is the first one.</summary>
+    public static ConsoleKeyInfo? ToPress(string name)
+    {
+        if (name.IndexOf(' ') is > 0 and var end) name = name[..end];
+        if (name.Length == 0 || !TryRead(name, out ConsoleModifiers modifiers, out string rest)) return null;
+        bool control = (modifiers & ConsoleModifiers.Control) != 0, shift = (modifiers & ConsoleModifiers.Shift) != 0;
+        ConsoleKey key = Key(rest) ?? SignKey(rest[0]) ?? ConsoleKey.None;
+        char typed = key switch
+        {
+            ConsoleKey.Enter => '\r',
+            ConsoleKey.Tab => '\t',
+            ConsoleKey.Escape => '\e',
+            ConsoleKey.Backspace => '\b',
+            ConsoleKey.Spacebar => ' ',
+            >= ConsoleKey.A and <= ConsoleKey.Z when control => (char)(key - ConsoleKey.A + 1),
+            _ when control || rest.Length > 1 || key is >= ConsoleKey.LeftArrow and <= ConsoleKey.DownArrow => '\0',
+            _ => shift ? char.ToUpperInvariant(rest[0]) : rest[0],
+        };
+        return new ConsoleKeyInfo(typed, key, shift || char.IsAsciiLetterUpper(typed), (modifiers & ConsoleModifiers.Alt) != 0, control);
+    }
 
     /// <summary>Takes "Ctrl+Alt+Del" apart. The rest is the name of a key or one character.</summary>
     private static bool TryRead(string name, out ConsoleModifiers modifiers, out string rest)

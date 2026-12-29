@@ -104,6 +104,7 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
             rows[i] = ascii ? RowKit.ToAscii(row) : row;
         }
 
+        if (this is IKeyTaker part && UiScreen.TakesClicks(part)) ClickMap.Mark(rows, part);
         return rows;
     }
 

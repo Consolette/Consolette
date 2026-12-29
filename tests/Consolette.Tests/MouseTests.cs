@@ -1,0 +1,410 @@
+using System.Text;
+using Consolette.Rendering;
+using Xunit;
+
+namespace Consolette.Tests;
+
+/// <summary>Clicks and the wheel, from the code of the terminal to the part that gets them.</summary>
+public sealed class MouseTests
+{
+    // ---------- the messages of the terminal ----------
+
+    private static List<ConsoleKeyInfo> Decoded(params string[] pieces)
+    {
+        var keys = new KeyDecoder { TellsMouse = true };
+        foreach (string piece in pieces) keys.Add(Encoding.UTF8.GetBytes(piece));
+        keys.Finish();
+        var all = new List<ConsoleKeyInfo>();
+        while (keys.HasKey) all.Add(keys.Next());
+        return all;
+    }
+
+    [Theory]
+    [InlineData("\e[<0;1;1M", MouseAction.Press, 0, 0, ConsoleModifiers.None)]
+    [InlineData("\e[<0;12;5M", MouseAction.Press, 11, 4, ConsoleModifiers.None)]
+    [InlineData("\e[<0;300;120M", MouseAction.Press, 299, 119, ConsoleModifiers.None)] // beyond what the old way could say
+    [InlineData("\e[<4;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Shift)]
+    [InlineData("\e[<8;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Alt)]
+    [InlineData("\e[<16;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Control)]
+    [InlineData("\e[<64;2;3M", MouseAction.WheelUp, 1, 2, ConsoleModifiers.None)]
+    [InlineData("\e[<65;2;3M", MouseAction.WheelDown, 1, 2, ConsoleModifiers.None)]
+    internal void A_message_of_the_mouse_is_one_key_with_its_place(string code, MouseAction action, int column, int row, ConsoleModifiers held)
+    {
+        ConsoleKeyInfo key = Assert.Single(Decoded(code));
+        Assert.Equal(new MouseReport(action, column, row, held), MouseReport.Of(key));
+    }
+
+    [Theory]
+    [InlineData("\e[<0;12;5m")] // the button goes up
+    [InlineData("\e[<1;12;5M")] // the button in the middle
+    [InlineData("\e[<2;12;5M")] // the right button
+    [InlineData("\e[<32;12;5M")] // a movement with the button down
+    [InlineData("\e[<35;12;5M")] // a movement
+    [InlineData("\e[<66;12;5M")] // the wheel to the side
+    [InlineData("\e[<128;12;5M")] // a button at the side
+    [InlineData("\e[<0;0;5M")]
+    [InlineData("\e[<0;5;0M")]
+    [InlineData("\e[<0;5M")]
+    [InlineData("\e[<0;5;5;5M")]
+    [InlineData("\e[<;;M")]
+    [InlineData("\e[<M")]
+    [InlineData("\e[<0;99999999999;5M")]
+    [InlineData("\e[>0;5;5M")]
+    public void Everything_else_about_the_mouse_is_no_key(string code) => Assert.Equal("ab", string.Concat(Decoded("a" + code + "b").Select(key => key.KeyChar)));
+
+    [Fact]
+    public void A_message_that_comes_in_pieces_is_one_click()
+    {
+        ConsoleKeyInfo key = Assert.Single(Decoded("\e[<", "0;1", "2;5", "M"));
+        Assert.Equal(new MouseReport(MouseAction.Press, 11, 4), MouseReport.Of(key));
+    }
+
+    [Fact]
+    public void Clicks_and_letters_keep_their_order()
+    {
+        List<ConsoleKeyInfo> keys = Decoded("a\e[<0;1;1Mb\e[<0;2;2Mc");
+        Assert.Equal(5, keys.Count);
+        Assert.Equal("abc", string.Concat(new[] { keys[0], keys[2], keys[4] }.Select(key => key.KeyChar)));
+        Assert.Equal((0, 1), (MouseReport.Of(keys[1])!.Value.Column, MouseReport.Of(keys[3])!.Value.Column));
+    }
+
+    [Fact]
+    public void A_real_key_is_never_a_click()
+    {
+        for (int number = 0; number < 256; number++) Assert.Null(MouseReport.Of(new ConsoleKeyInfo('\0', (ConsoleKey)number, false, false, false)));
+        foreach (char letter in "a\u00ff\u0101\uffff") Assert.Null(MouseReport.Of(new ConsoleKeyInfo(letter, ConsoleKey.None, false, false, false)));
+        Assert.Null(MouseReport.Of(new ConsoleKeyInfo('\uffff', (ConsoleKey)255, false, false, false)));
+    }
+
+    // ---------- clicks in a window ----------
+
+    private static void Try(Func<UiComponent> draw, Action<UiKeys> keys, int width = 60, int height = 12) =>
+        UI.Test(() =>
+        {
+            UI.FullScreen(screen =>
+            {
+                screen.Mouse();
+                screen.Run(draw);
+            });
+        }, keys, width, height);
+
+    private static TabBar Tabs() => new TabBar().Add("One", "first page").Add("Two", "second page").Add("Three", "third page");
+
+    [Fact]
+    public void A_click_opens_a_tab()
+    {
+        TabBar tabs = Tabs();
+        Try(() => tabs, keys => keys.See("first page").Click("Three").See("third page").Click("Two").See("second page").Type("q"));
+    }
+
+    [Fact]
+    public void A_click_finds_its_tab_through_frames_and_beside_wide_characters()
+    {
+        TabBar tabs = new TabBar().Add("日本", "first page").Add("Two", "second page");
+        var page = new Stack("名前 above", new Pane(new Pane(tabs)).Title("a frame"));
+        Try(() => page, keys => keys.See("first page").Click("Two").See("second page").Click("日本").See("first page").Type("q"));
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(80)]
+    [InlineData(200)]
+    public void Every_look_of_the_tabs_takes_clicks_at_every_width(int width)
+    {
+        foreach (TabBarStyle style in TabBarStyles.All)
+        {
+            TabBar tabs = new TabBar().Add("A", "first page").Add("B", "second page").Style(style);
+            Try(() => tabs, keys => keys.Click("B").See("second page").Click("A").See("first page").Type("q"), width);
+        }
+    }
+
+    [Fact]
+    public void A_click_beside_everything_changes_nothing()
+    {
+        TabBar tabs = Tabs();
+        Try(() => new Pane(tabs), keys => keys.Click(0, 0).Click(59, 11).Click(500, 500).Click("first page").See("first page").Type("q"));
+    }
+
+    [Fact]
+    public void A_click_gives_the_focus_to_a_part()
+    {
+        TabBar one = new TabBar().Add("Ann", "a").Add("Evan", "b"), two = new TabBar().Add("Leeds", "c").Add("London", "d");
+        Try(() => new Stack(one, two), keys => keys
+            .Look(_ => Assert.Equal((true, false), (((IKeyTaker)one).HasFocus, ((IKeyTaker)two).HasFocus)))
+            .Click("Leeds")
+            .Look(_ => Assert.Equal((false, true), (((IKeyTaker)one).HasFocus, ((IKeyTaker)two).HasFocus)))
+            .Right().See("d").Type("q"));
+    }
+
+    [Fact]
+    public void The_wheel_scrolls_the_part_below_the_pointer_and_leaves_the_focus()
+    {
+        TabBar tabs = Tabs();
+        var text = new Pager(string.Join('\n', Enumerable.Range(1, 60).Select(i => $"line {i}")));
+        var page = new Split("tabs", "text").Area("tabs", a => a.Size(3)).Show("tabs", tabs).Show("text", text);
+        Try(() => page, keys => keys.See("line 1").Wheel(2, 6).See("line 4").Look(window => Assert.DoesNotContain("line 1\n", window.Text))
+            .Look(_ => Assert.True(((IKeyTaker)tabs).HasFocus)).Wheel(2, 6, -1).See("line 1").Type("q"));
+    }
+
+    private static readonly string[] Towns = ["Leeds", "London", "Durham", "Bolton"];
+
+    [Fact]
+    public void A_click_goes_to_an_item_and_two_clicks_take_it()
+    {
+        var taken = new List<string>();
+        Select<string> towns = new Select<string>("Town").Items(Towns).OnAnswer(taken.Add);
+        Try(() => towns, keys => keys.Click("Durham").Look(_ => Assert.Empty(taken)).Enter().Look(_ => Assert.Equal(["Durham"], taken))
+            .Click("London", times: 2).Look(_ => Assert.Equal(["Durham", "London"], taken)).Press(ConsoleKey.Q, with: ConsoleModifiers.Control).Escape());
+        Assert.Equal(["Durham", "London"], taken);
+    }
+
+    [Fact]
+    public void Two_clicks_on_two_items_are_not_one_double_click()
+    {
+        var taken = new List<string>();
+        Select<string> towns = new Select<string>("Town").Items(Towns).OnAnswer(taken.Add);
+        Try(() => towns, keys => keys.Click("Durham").Click("London").Click("Durham").Escape());
+        Assert.Empty(taken);
+    }
+
+    [Fact]
+    public void A_click_switches_a_check_mark()
+    {
+        MultiSelect<string> towns = new MultiSelect<string>("Towns").Items(Towns);
+        Try(() => towns, keys => keys.Click("London").See("1 of 4").Click("Bolton").See("2 of 4").Click("London").See("1 of 4").Escape());
+        Assert.Equal(["Bolton"], towns.SelectedItems);
+    }
+
+    [Fact]
+    public void Every_look_of_a_list_takes_clicks()
+    {
+        foreach (SelectStyle style in SelectStyles.All)
+        {
+            foreach (int width in new[] { 24, 80 })
+            {
+                var taken = new List<string>();
+                Select<string> towns = new Select<string>("Town").Items(Towns).Style(style).OnAnswer(taken.Add);
+                Try(() => new Pane(towns), keys => keys.Click("Bolton", times: 2).Escape(), width, 16);
+                Assert.Equal(["Bolton"], taken);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_click_hits_the_right_item_in_a_scrolled_list()
+    {
+        var taken = new List<int>();
+        Select<int> numbers = new Select<int>("Number").Items(Enumerable.Range(100, 200)).OnAnswer(taken.Add);
+        Try(() => numbers, keys => keys.Press(ConsoleKey.PageDown, times: 5).Wheel(4, 5, 2).Look(window =>
+        {
+            Assert.DoesNotContain("100", window.Text);
+        }).Click(4, 5, times: 2).Look(window => Assert.Contains(taken[0].ToString(System.Globalization.CultureInfo.InvariantCulture), window.Text.Split('\n')[5])).Escape());
+        Assert.Single(taken);
+    }
+
+    [Fact]
+    public void A_click_opens_and_closes_a_branch()
+    {
+        var tree = new Tree("shop");
+        tree.Add("src").Add("Cart.cs");
+        tree.Add("docs").Add("Start.md");
+        Try(() => new Pane(tree), keys => keys.See("Cart.cs").Click("src").Look(window => Assert.DoesNotContain("Cart.cs", window.Text)).See("Start.md")
+            .Click("src").See("Cart.cs").Click("docs").Look(window => Assert.DoesNotContain("Start.md", window.Text)).Type("q"));
+    }
+
+    [Fact]
+    public void Two_clicks_choose_a_branch_without_anything_below_it()
+    {
+        var chosen = new List<string>();
+        Tree tree = new Tree("shop").OnChoose(node => chosen.Add(node.Title));
+        tree.Add("src").Add("Cart.cs");
+        Try(() => tree, keys => keys.Click("Cart.cs").Look(_ => Assert.Empty(chosen)).Click("Cart.cs").Look(_ => Assert.Equal(["Cart.cs"], chosen)).Type("q"));
+    }
+
+    [Fact]
+    public void A_click_opens_and_closes_a_part_of_json()
+    {
+        JsonView json = JsonView.From("""{"shop":{"town":"Leeds","rooms":[1,2]},"open":true}""");
+        Try(() => json, keys => keys.See("Leeds").Click("shop").Look(window => Assert.DoesNotContain("Leeds", window.Text)).See("open").Click("shop").See("Leeds").Type("q"));
+    }
+
+    [Fact]
+    public void A_view_that_is_made_new_for_every_picture_takes_clicks()
+    {
+        Try(() => JsonView.From("""{"shop":{"town":"Leeds"},"open":true}"""), keys =>
+            keys.Click("shop").Look(window => Assert.DoesNotContain("Leeds", window.Text)).Click("shop").See("Leeds").Type("q"));
+    }
+
+    [Fact]
+    public void A_click_on_a_title_opens_and_closes_a_section()
+    {
+        foreach (SectionStyle style in SectionStyles.All)
+        {
+            Accordion sections = new Accordion().Add("Server", "It runs in Leeds").Add("Backup", "Every night").Style(style);
+            Try(() => sections, keys => keys.Click("Backup").See("Every night").Click("Server").See("It runs in Leeds").Click("It runs").See("It runs in Leeds")
+                .Click("Backup").Look(window => Assert.DoesNotContain("Every night", window.Text)).Type("q"));
+        }
+    }
+
+    [Fact]
+    public void A_click_on_yes_or_no_answers()
+    {
+        int tried = 0;
+        foreach (ConfirmStyle style in ConfirmStyles.All)
+        {
+            var answers = new List<bool>();
+            Confirm sure = new Confirm("Ready").Yes("Sure").No("Later").Style(style).OnAnswer(answers.Add);
+            if (!sure.ToText().Contains("Later")) continue; // [s/L] has only letters to press
+            Try(() => sure, keys => keys.Click("Later").Click("Sure").Click("Ready").Escape());
+            Assert.Equal([false, true], answers);
+            tried++;
+        }
+
+        Assert.True(tried >= 4, $"only {tried} looks have words");
+    }
+
+    [Fact]
+    public void A_click_never_becomes_a_letter_in_a_question()
+    {
+        string? name = null;
+        UI.Test(() =>
+        {
+            UI.FullScreen(screen =>
+            {
+                screen.Mouse();
+                screen.Show(Tabs());
+                name = UI.Ask("Name");
+            });
+        }, keys =>
+        {
+            keys.Type("An");
+            for (int i = 0; i < 300; i++) keys.Click(i % 60, i % 12); // every number that a click can have
+            keys.Type("n").Enter();
+        }, 60, 12);
+        Assert.Equal("Ann", name);
+    }
+
+    // ---------- the terminal ----------
+
+    [Fact]
+    public void The_terminal_reports_clicks_only_while_the_window_wants_them()
+    {
+        var memory = new MemoryScreen(40, 5);
+        memory.Run(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            screen.Show(Tabs());
+        }));
+        int on = memory.Codes.IndexOf(MouseReport.On, StringComparison.Ordinal), off = memory.Codes.IndexOf(MouseReport.Off, StringComparison.Ordinal);
+        Assert.True(on >= 0 && off > on, memory.Codes.Replace("\e", "^"));
+        Assert.True(off < memory.Codes.IndexOf("\e[?1049l", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Clicks_change_no_character_of_the_picture()
+    {
+        string Written(bool mouse)
+        {
+            var memory = new MemoryScreen(60, 8);
+            memory.Run(() => UI.FullScreen(screen =>
+            {
+                if (mouse) screen.Mouse();
+                screen.Use(new ConsoleKeyInfo('x', ConsoleKey.X, false, false, false));
+                screen.Show(new Pane(new Stack(Tabs(), UI.Markup("<link=https://example.com>a link</>"))));
+            }));
+            return memory.Codes;
+        }
+
+        string without = Written(mouse: false), with = Written(mouse: true);
+        Assert.DoesNotContain("1000h", without);
+        Assert.Contains("https://example.com", without);
+        Assert.Equal(without, with.Replace(MouseReport.On, string.Empty).Replace(MouseReport.Off, string.Empty));
+    }
+
+    [Fact]
+    public void A_window_in_a_window_leaves_the_clicks_as_they_were()
+    {
+        // Only the inner one wants clicks, only the outer one, or both.
+        Assert.Equal("off on off", Nested(outer: false, inner: true));
+        Assert.Equal("on on on", Nested(outer: true, inner: false));
+        Assert.Equal("on on on", Nested(outer: true, inner: true));
+        Assert.Equal("off off off", Nested(outer: false, inner: false));
+    }
+
+    /// <summary>What the terminal does before, in and after the inner window.</summary>
+    private static string Nested(bool outer, bool inner)
+    {
+        var memory = new MemoryScreen(40, 6);
+        var seen = new List<string>();
+        void Look() => seen.Add(memory.Codes.LastIndexOf(MouseReport.On, StringComparison.Ordinal) > memory.Codes.LastIndexOf(MouseReport.Off, StringComparison.Ordinal) ? "on" : "off");
+        memory.Run(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse(outer);
+            screen.Show(() => "outer");
+            Look();
+            UI.FullScreen(two =>
+            {
+                two.Mouse(inner);
+                two.Show(() => "inner");
+                Look();
+            });
+            Look();
+        }));
+        Assert.True(memory.Codes.LastIndexOf(MouseReport.On, StringComparison.Ordinal) <= Math.Max(0, memory.Codes.LastIndexOf(MouseReport.Off, StringComparison.Ordinal)));
+        return string.Join(' ', seen);
+    }
+
+    [Fact]
+    public void The_keys_of_a_window_can_ask_for_clicks_and_take_them_back()
+    {
+        int count = 0;
+        var memory = new MemoryScreen(40, 6);
+        memory.Run(() => UI.FullScreen(screen =>
+        {
+            screen.Run(() => "with", keys =>
+            {
+                keys.Mouse();
+                keys.Close();
+            });
+        }));
+        Assert.DoesNotContain(MouseReport.On, memory.Codes); // closed before the first picture
+
+        UI.Test(() => UI.FullScreen(() => UI.Line($"clicked {count}").OnClick(() => count++), keys => keys.Mouse().On("m", "mouse off", () => keys.Mouse(false))),
+            keys => keys.Click("clicked").See("clicked 1").Type("m").Click("clicked").See("clicked 1").Type("q"), 40, 6);
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    public void A_page_with_clicks_leaves_the_window_as_it_was()
+    {
+        int inner = 0, outer = 0;
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Run(() => UI.Line($"inner {inner}").OnClick(() => inner++), keys => keys.Mouse());
+            screen.Run(() => UI.Line($"outer {outer}").OnClick(() => outer++), _ => { });
+        }), keys => keys.Click("inner").See("inner 1").Type("q").See("outer 0").Click("outer").See("outer 0").Type("q"), 40, 6);
+        Assert.Equal((1, 0), (inner, outer));
+    }
+
+    [Fact]
+    public void A_program_that_reads_the_keys_itself_gets_clicks_as_keys()
+    {
+        int count = 0;
+        var pressed = new List<string>();
+        var list = new Select<string>("Town").Items("Leeds", "London", "Durham");
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            while (true)
+            {
+                screen.Show(() => new Stack(UI.Line($"clicked {count}").OnClick(() => count++), "text", list, new KeyHelp().Add("F5", "reload").Add("q", "quit")));
+                ConsoleKeyInfo key = screen.ReadKey();
+                if (key.Key == ConsoleKey.Q) return;
+                if (!screen.Use(key)) pressed.Add(key.Key.ToString());
+            }
+        }), keys => keys.Click("clicked").See("clicked 1").Click("reload").Wheel(0, 1).Click("London").Look(_ => Assert.Equal("London", list.SelectedItem)).Click("quit"), 40, 9);
+        Assert.Equal(1, count);
+        Assert.Equal(["None", "F5"], pressed);
+        Assert.Equal("London", list.SelectedItem);
+    }
+}

@@ -99,7 +99,15 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
         var list = new Stack();
         int first = Math.Clamp(_selected - rows / 2, 0, Math.Max(0, _examples.Count - rows));
         for (int i = first; i < Math.Min(_examples.Count, first + rows); i++)
-            list.Add(ListLine.Of(_examples[i].Name, i == _selected, width));
+        {
+            int row = i;
+            list.Add(ListLine.Of(_examples[i].Name, i == _selected, width).OnClick(() =>
+            {
+                _isPlaying = false;
+                Select(row);
+            }));
+        }
+
         return list;
     }
 

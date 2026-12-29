@@ -5,6 +5,13 @@ internal static class TypedAhead
 {
     private static readonly KeyDecoder Keys = new();
 
+    /// <summary>True while a window of this terminal wants clicks.</summary>
+    public static bool TellsMouse
+    {
+        get { lock (Keys) return Keys.TellsMouse; }
+        set { lock (Keys) Keys.TellsMouse = value; }
+    }
+
     /// <summary>A key is there.</summary>
     public static bool Any
     {

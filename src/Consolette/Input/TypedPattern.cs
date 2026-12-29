@@ -128,10 +128,21 @@ internal sealed class TypedPattern
     }
 
     /// <summary>The row with the typed letters, and quiet places for the ones that are missing.</summary>
+    public bool Click(LineEditor editor, UiClick click)
+    {
+        if (ClickMap.IndexOf(click.Item) is not { } place) return false;
+        int at = editor.Text.Length;
+        while (at > 0 && !click.IsBehind && PlaceOf(at) > place) at--;
+        editor.MoveTo(at);
+        return true;
+    }
+
+    /// <summary>The typed text in its form.</summary>
     public Row Show(LineEditor editor, int room, bool active, UiTheme theme, UiStyle cursor)
     {
         string typed = editor.Text;
         int end = PlaceOf(typed.Length);
+        _shown.Owner = editor.Owner;
         _shown.Set(Filled(typed, end));
         _shown.MoveTo(PlaceOf(editor.Cursor));
         string rest = string.Concat(_places.Skip(end).Select(place => !place.IsFree ? place.Sign : UI.Plain ? ' ' : '_')).TrimEnd();

@@ -596,6 +596,22 @@ window["log"].Show(UI.Line(File.ReadAllText("app.log")).Scroll());
 UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 ```
 
+One word more and the parts take clicks: a row of a list, a tab, the head of a column, a check mark, a branch of a tree, the names of the
+keys in the last line. Two clicks are Enter. `OnClick` makes a button of everything:
+
+```csharp
+int orders = 1420;
+
+UI.FullScreen(
+    () => new Stack(
+        new Select<string>("Show").Items(["Orders", "Stock"]).OnAnswer(page => UI.Toast(page)),
+        new Pane($"{orders:N0} orders, click for one more").OnClick(() => orders++)),
+    keys => keys.Mouse());
+```
+
+It is off until you ask for it, because the terminal then marks text only while the user holds Shift, or Option in some terminals. The wheel
+scrolls in both cases.
+
 For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
 the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
 

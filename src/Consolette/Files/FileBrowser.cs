@@ -312,6 +312,32 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         return base.Use(key);
     }
 
+    /// <summary>One click for the list, like <see cref="Key"/>.</summary>
+    public bool Click(UiClick click, out bool answers)
+    {
+        Open();
+        (_note, _given) = (string.Empty, null);
+        bool used = Clicked(click);
+        _touched |= used;
+        (answers, AnswersNow) = (AnswersNow, false);
+        return used;
+    }
+
+    /// <summary>The question that shows this list.</summary>
+    public IKeyTaker Question { set => Owner = value; }
+
+    private protected override bool Checks(Node node) => _many && CanCheck(node);
+
+    /// <summary>Two quick clicks open a folder or take a file. With check marks one click switches the mark.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        bool used = base.Clicked(click with { IsDouble = false });
+        if (!click.IsDouble || HitBy(click) is not { } node) return used;
+        if (Enter(node.Value)) return true;
+        AnswersNow = !_many;
+        return true;
+    }
+
     private protected override void Take(Node node)
     {
         if (!CanCheck(node)) Enter(node.Value);

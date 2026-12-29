@@ -25,6 +25,9 @@ internal class PromptRegion(UiOutput? output = null)
     /// <summary>The answered question leaves a line. One that lay on top of a picture gives the picture back instead.</summary>
     public virtual bool KeepsLine => true;
 
+    /// <summary>The window below the question, or null when it stands in the text of the program.</summary>
+    public virtual UiScreen? Window => null;
+
     /// <summary>Draws the rows of a question over the ones before.</summary>
     public virtual void Show(List<Row> rows)
     {

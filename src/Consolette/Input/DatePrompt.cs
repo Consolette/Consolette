@@ -276,6 +276,28 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         return true;
     }
 
+    /// <summary>A click on a day goes there, and one on "‹" or "›" turns the page.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_typed.Click(click) || base.Clicked(click)) return true;
+        if (click.Item < 0 || click.IsBehind || DateOnly.FromDayNumber(click.Item) is var day && IsOutside(day)) return false;
+        Pick(day, click.IsDouble);
+        return true;
+    }
+
+    /// <summary>Takes a day that was clicked. Two quick clicks are the answer.</summary>
+    private protected virtual void Pick(DateOnly day, bool isDouble)
+    {
+        Day = day;
+        if (isDouble) TakeEnter();
+    }
+
+    /// <summary>This question while somebody can click on its picture, else null.</summary>
+    private protected IKeyTaker? Clickable => UiScreen.TakesClicks(this) ? this : null;
+
+    /// <summary>The signs at both sides of a name work like two keys.</summary>
+    private Row Signs(Row row, ConsoleKey back, ConsoleKey on) => Clickable is { } part ? ClickMap.Sign(ClickMap.Sign(row, part, "‹<", back), part, "›>", on) : row;
+
     /// <summary>The calendar follows what is typed. As long as it is not a day, the day from before stays.</summary>
     private void Typed() => _day = DateText.TryDay(_typed.Text, _before, Now, out DateOnly day) ? day : _before;
 
@@ -296,6 +318,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     /// <summary>The chosen day in one row, or the text that is typed.</summary>
     private protected Row DayRow(UiTheme theme, bool active, int room)
     {
+        _typed.Owner = this;
         if (IsTyping)
         {
             string seen = "  " + (TypedProblem is null ? TextOf(Day) : Said("like 2026-12-28"));
@@ -304,7 +327,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
         bool line = DayLook.Shape == DatePickerShape.Line && room >= 12;
         Row row = RowKit.Of(TextOf(Day, line ? room - 4 : room), (active ? DayLook.Tone.Style(theme) : theme.TextStyle).Bold(active));
-        if (line) row = RowKit.Of("‹ ", theme.MutedStyle).Put(row).Put(" ›", theme.MutedStyle);
+        if (line) row = Signs(RowKit.Of("‹ ", theme.MutedStyle).Put(row).Put(" ›", theme.MutedStyle), ConsoleKey.LeftArrow, ConsoleKey.RightArrow);
         return Note(row, theme, room);
     }
 
@@ -336,7 +359,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         Calendar page = Page(month).Months(months).Style(look).Today(Day);
         // The question gets higher for a month with more weeks, but never lower again. So it hardly moves.
         for (int i = 0; i < months; i++) _high = Math.Max(_high, page.WeeksFor(DateText.Turned(month, i)));
-        page.Pick(new Calendar.Picking(day => Why(day) is not null, Now, DayLook.Tone, active, _high));
+        page.Pick(new Calendar.Picking(day => Why(day) is not null, Now, DayLook.Tone, active, _high, Clickable));
         foreach (Marked mark in _marks) page.Range(mark.From, mark.To, mark.Tone, mark.Text);
         if (Between is { } span && span.From != span.To) page.Range(span.From, span.To, DayLook.Tone);
         return page;
@@ -348,7 +371,10 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         int indent = Indent(room, DayLook.Shape == DatePickerShape.Week ? 38 : DayLook.Calendar.Lines ? 38 : 31);
         // The days have an empty column at their left side, frames have none.
         if (indent > 0 && DayLook is { Shape: DatePickerShape.Month, Calendar: { Lines: false, Frame: null } }) indent--;
-        return Moved(DaysIn(theme, active, room - indent, rows), indent);
+        List<Row> days = DaysIn(theme, active, room - indent, rows);
+        // The name of the month stands in the first row, or below a line.
+        for (int i = 0; i < Math.Min(2, days.Count); i++) days[i] = Signs(days[i], ConsoleKey.PageUp, ConsoleKey.PageDown);
+        return Moved(days, indent);
     }
 
     private List<Row> DaysIn(UiTheme theme, bool active, int room, int rows)
@@ -396,6 +422,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
         UiStyle chosen = !active ? theme.MutedStyle : DayLook.Tone.Style(theme).Bold(false);
         foreach (DateOnly day in page.WeekWith(Day))
         {
+            (int name, int number) = (names.Count, numbers.Count);
             bool here = day == Day, closed = Why(day) is not null, weekend = day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
             string text = day.Day.ToString(CultureInfo.InvariantCulture).PadLeft(2);
             Marked? mark = null;
@@ -407,14 +434,19 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
             if (here)
             {
                 numbers.Put(cell > 3 ? "▐" : string.Empty, chosen).Put(text, RowKit.Filled(chosen.Foreground).Bold()).Put("▌", chosen).Put(RowKit.Space(cell - 4), default);
-                continue;
+            }
+            else
+            {
+                string sign = closed && PlainText.IsActive ? "×" : mark is not null ? "•" : " ";
+                numbers.Put(cell > 3 ? " " : string.Empty, default).Put(text, style).Put(sign, style.Strike(false).Underline(false)).Put(RowKit.Space(cell - 4), default);
             }
 
-            string sign = closed && PlainText.IsActive ? "×" : mark is not null ? "•" : " ";
-            numbers.Put(cell > 3 ? " " : string.Empty, default).Put(text, style).Put(sign, style.Strike(false).Underline(false)).Put(RowKit.Space(cell - 4), default);
+            if (Clickable is not { } part) continue;
+            ClickMap.MarkFrom(names, name, part, day.DayNumber);
+            ClickMap.MarkFrom(numbers, number, part, day.DayNumber);
         }
 
-        if (arrows) numbers.Put(" ›", theme.MutedStyle);
+        if (arrows) numbers = Signs(numbers.Put(" ›", theme.MutedStyle), ConsoleKey.UpArrow, ConsoleKey.DownArrow);
         return rows < 2 ? [numbers] : [names, numbers];
     }
 

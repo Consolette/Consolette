@@ -49,12 +49,18 @@ public sealed partial class UiScreen
         var known = new ScreenKeys();
         if (keys is null) known.ShowKeys(false);
         else keys(known);
-        (ScreenKeys? before, bool handedOut) = (_keys, _handsOut);
+        (ScreenKeys? before, bool handedOut, bool mouse, bool changed) = (_keys, _handsOut, _mouse, false);
         (_keys, _handsOut) = (known, true);
         try
         {
             while (!known.IsClosed)
             {
+                if (known.WantsMouse is { } wanted)
+                {
+                    (known.WantsMouse, changed) = (null, true);
+                    Mouse(wanted);
+                }
+
                 Show(() => new KeyLine(draw(), this, known));
                 TimeSpan? wait = known.IsBusy ? TimeSpan.FromMilliseconds(80) : Often(every);
                 if ((wait is { } time ? ReadKey(time) : ReadKey()) is { } key) Press(key, known);
@@ -66,6 +72,7 @@ public sealed partial class UiScreen
         finally
         {
             (_keys, _handsOut) = (before, handedOut);
+            if (changed) Mouse(mouse);
         }
     }
 
@@ -96,6 +103,12 @@ public sealed partial class UiScreen
         {
             _allKeys = null;
             Lift(open);
+            return;
+        }
+
+        if (MouseReport.Of(key) is not null)
+        {
+            Use(key);
             return;
         }
 

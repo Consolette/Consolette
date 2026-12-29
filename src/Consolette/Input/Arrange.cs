@@ -93,6 +93,24 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
         return true; // nothing is typed while an item moves
     }
 
+    /// <summary>Two quick clicks take an item, and the next click puts it down there.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_held is { } held)
+        {
+            if (HitBy(click) is not { } place) return false;
+            List<Node> places = Places();
+            Shift(places.IndexOf(place) - places.IndexOf(held));
+            Take(held);
+            return true;
+        }
+
+        bool used = base.Clicked(click with { IsDouble = false });
+        if (!click.IsDouble || HitBy(click) is not { } node) return used;
+        Take(node);
+        return true;
+    }
+
     /// <summary>Takes the item, or puts it down. The whole list is visible while it moves.</summary>
     private protected override void Take(Node node)
     {

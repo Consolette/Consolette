@@ -344,7 +344,8 @@ public sealed class Member
 | Several parts that work | `UI.FullScreen(new Stack(new Select<string>("Page").Items(["a", "b"]), new TextBox("Name")))` | yes, Tab goes from one to the next; your own parts too, with `IKeyTaker` |
 | Scroll something in an area | `new Split("log").Show("log", UI.Line("a long text").Scroll()).Print()` | yes, every component |
 | With `await` | `await UI.FullScreen(async s => { s.Show("Loading"); await Task.Delay(9, s.Stopped); s.Show("Ready"); await s.ReadKeyAsync(); })` | yes, and every thread can ask for a new picture with `Refresh` |
-| Mouse | – | partly: the wheel scrolls, there are no clicks |
+| Clicks | `UI.FullScreen(() => new Select<string>("Page").Items(["a", "b"]), keys => keys.Mouse())` | yes: rows, tabs, heads of columns, check marks, branches, days, sliders, stars, fields, buttons and the names of the keys; two clicks are Enter, and the wheel scrolls what is below the pointer |
+| Click on something of your own | `UI.FullScreen(() => new Pane("Reload").OnClick(() => UI.Toast("Loaded")), keys => keys.Mouse())` | yes, on every component |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
 | Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |
 | Open and close JSON or an object | `UI.Browse(JsonView.From(json).Depth(1))` | yes, also what `Depth` and `MaxItems` have left out; `new ObjectView(servers).Browse()` is the same |

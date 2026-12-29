@@ -141,6 +141,18 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         return used;
     }
 
+    /// <summary>A click puts the cursor there, and behind a row to its end.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (ClickMap.IndexOf(click.Item) is not { } at) return false;
+        WrappedText rows = Wrapped(_wrapped.Width);
+        (_goal, _note, _asksBack) = (-1, string.Empty, false);
+        MoveTo(click.IsBehind ? rows.Place(rows.Find(at).Row, int.MaxValue) : at);
+        return true;
+    }
+
+    private protected override int WheelSteps => 3;
+
     private bool MoveTo(int place)
     {
         bool moves = CursorPosition != place;
@@ -274,6 +286,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         _top = active ? Math.Clamp(_top, Math.Max(0, at - count + 1), at) : 0;
         _top = Math.Clamp(_top, 0, text.Rows.Count - count);
         var rows = new List<Row>();
+        bool clicks = UiScreen.TakesClicks(this);
         if (Text.Length == 0)
         {
             rows.AddRange(Example(theme, active, width).Take(page));
@@ -283,6 +296,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
             for (int i = _top; i < _top + count; i++)
             {
                 Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, Caret.Style(theme), Colors?.Of(Text, theme));
+                if (clicks) row = Clickable(row, text, i);
                 if (numbers > 0)
                 {
                     string number = text.Rows[i].Line is > 0 and var n ? n.ToString(CultureInfo.InvariantCulture) : string.Empty;
@@ -304,6 +318,10 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + _note, Math.Max(1, room - first.Length)), theme.WarningStyle.Bold(false)));
         return rows;
     }
+
+    /// <summary>Every character is a place for the cursor. An empty row gets a blank for it.</summary>
+    private Row Clickable(Row row, WrappedText text, int number) =>
+        ClickMap.Each(row.Columns() > 0 ? row : RowKit.Of(" ", default), this, column => ClickMap.TextAt(text.Place(number, column)));
 
     /// <summary>The placeholder, or the text that is taken when nothing is typed.</summary>
     private List<Row> Example(UiTheme theme, bool active, int width)

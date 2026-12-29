@@ -57,8 +57,11 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private string Spinning => "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[IsAsked ? (int)(Environment.TickCount64 / 80 % 10) : 0].ToString();
 
     /// <summary>The field with what the user typed to find an item.</summary>
-    private protected Row FilterRow(UiTheme theme, bool active, int room) =>
-        _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), _filter.Text.Length == 0 ? FieldHint : string.Empty);
+    private protected Row FilterRow(UiTheme theme, bool active, int room)
+    {
+        _filter.Owner = Owner ?? this;
+        return _filter.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), _filter.Text.Length == 0 ? FieldHint : string.Empty);
+    }
 
     /// <summary>The first visible item when only this number of rows is there. The current one is always among them.</summary>
     private protected int FirstOf(int count)
@@ -128,6 +131,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     {
         if (_view.Count == 0) return EmptyRows(theme, room);
         SelectStyle look = ListLook;
+        bool clicks = BeginClicks();
         if (IsInline && Inline(theme, look, active, room) is { } line && line.Count <= Math.Min(left, 3)) return line;
         int pointer = Math.Max(CharacterWidth.Width(look.Pointer), CharacterWidth.Width(look.Rest));
         if (look.Filled) pointer = 1;
@@ -166,6 +170,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         {
             Node node = _view[i];
             if (i > first) for (int blank = 0; blank < gap; blank++) rows.Add([]);
+            int above = rows.Count;
             if (node == _at) rows.AddRange(CurrentItem(theme, look, node, active, name, below, pointer, names, beside, width, room - bar, two));
             else
             {
@@ -173,6 +178,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
                 if (two && Beside(node) is { Length: > 0 } text) rows.Add(Edge(look, theme, pointer).Put(RowKit.Of(RowKit.Space(IndentOf(node)), default)
                     .Put(RowKit.Shorten(text, Math.Max(1, inner - IndentOf(node))), theme.MutedStyle)));
             }
+
+            if (clicks) Clickable(rows, above, i);
         }
 
         if (bar > 0)
@@ -302,14 +309,17 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private List<Row>? Inline(UiTheme theme, SelectStyle look, bool active, int room)
     {
         var rows = new List<Row> { new() };
-        foreach (Node node in _view)
+        bool clicks = UiScreen.TakesClicks(this);
+        for (int i = 0; i < _view.Count; i++)
         {
+            Node node = _view[i];
             Row item = Signs(theme, look, node, node == _at, active).Put(node == _at ? node.Name! : Highlighted(theme, node, false, !node.IsOpen, default));
             UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.MutedStyle;
             Row cell = node == _at
                 ? RowKit.Of("▐", color).Put(item.OnStyle(RowKit.Filled(color.Foreground).Bold())).Put("▌", color)
                 : RowKit.Of(" ", default).Put(item).Put(" ", default);
             if (cell.Columns() > room) return null;
+            if (clicks) cell = ClickMap.Mark(cell, this, i);
             if (rows[^1].Count > 0 && rows[^1].Columns() + 1 + cell.Columns() > room) rows.Add([]);
             rows[^1].Put(rows[^1].Count > 0 ? " " : string.Empty, default).Put(cell);
         }

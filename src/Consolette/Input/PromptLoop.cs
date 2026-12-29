@@ -153,7 +153,7 @@ internal static class PromptLoop
                     {
                         KeyBurst.Next(more: keys.PeekKey(), pastes!.Paste);
                         if (check is null || IsCtrlC(key) || key.Key == ConsoleKey.Escape) Step(key);
-                        else early.Add((key, pastes.Paste));
+                        else if (MouseReport.Of(key) is null) early.Add((key, pastes.Paste)); // the next question stands somewhere else
                         continue;
                     }
 
@@ -187,8 +187,13 @@ internal static class PromptLoop
 
         void Step(ConsoleKeyInfo key)
         {
+            UiScreen? below = screen ?? region.Window;
+            MouseReport? report = MouseReport.Of(key);
+            if (report is { } hit && below?.KeyAt(hit, question) is { } named) (key, report) = (named, null);
+            if (report is not null && below is null) return;
             lastKey = clock.GetTimestamp();
-            if (IsCtrlC(key)) Interrupt();
+            if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
+            else if (IsCtrlC(key)) Interrupt();
             else turn.Work(() => OneStepBack(() => question.Step(key)));
             if ((question.TakeOutside() ?? question.TakeWork()) is { } work) turn.Work(() => Lend(work));
         }
@@ -294,8 +299,8 @@ internal static class PromptLoop
 
             (int width, int height) = region.Room;
             Volatile.Write(ref wakes, false);
-            List<Row> rows = PlainText.Draw(output.Colors,
-                () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds), asked: true);
+            List<Row> rows = PlainText.Draw(output.Colors, () => region.Window is { } below ? below.Ask(question, Picture) : Picture(), asked: true);
+            List<Row> Picture() => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds);
             lock (drawing)
             {
                 if (sleeps || aside || (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown))) return;
@@ -315,7 +320,7 @@ internal static class PromptLoop
         {
             try
             {
-                screen!.Show(rows => question.Picture(output.Width, rows, busy, seconds));
+                screen!.Show(rows => screen.Ask(question, () => question.Picture(output.Width, rows, busy, seconds)));
             }
             catch (OperationCanceledException) when (screen!.HasEnded)
             {

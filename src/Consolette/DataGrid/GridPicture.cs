@@ -169,6 +169,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         (List<Row> lines, int width, Table.Places places) = table.DrawPart(Math.Max(1, room - gutter - bar), _top);
         if (header && active && !InForm && places.Head >= 0 && Data.Columns.Count > 1) MarkHead(lines, places, columns.IndexOf(_column), theme);
+        bool clicks = UiScreen.TakesClicks(this);
+        if (clicks && header && places.Head >= 0) lines[places.Head] = ClickableHead(lines[places.Head], places, columns);
         UiStyle hit = RowMarks.Hit(theme);
         for (int i = 0; i < places.Rows.Count; i++)
         {
@@ -180,6 +182,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (gutter > 0)
         {
             for (int y = 0; y < lines.Count; y++) lines[y] = SignsAt(places.Rows.IndexOf(y), gutter, active, theme).Put(lines[y]);
+        }
+
+        if (clicks)
+        {
+            _clickable = data.Items;
+            for (int i = 0; i < places.Rows.Count; i++) lines[places.Rows[i]] = ClickMap.Mark(lines[places.Rows[i]], this, data.Visible[_top + i]);
         }
 
         if (bar > 0 && places.Rows.Count > 0)
@@ -218,6 +226,22 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         }
 
         lines[places.Head] = line.Take(0, from).Put(name).Put(line.Take(to, int.MaxValue));
+    }
+
+    /// <summary>The name of a column and the blanks around it are one place to click.</summary>
+    private Row ClickableHead(Row line, Table.Places places, List<int> columns)
+    {
+        var marked = new Row();
+        int done = 0;
+        for (int i = 0; i < columns.Count; i++)
+        {
+            int from = places.Left[i], to = from + places.Widths[i];
+            line = line.Pad(to);
+            marked.Put(line.Take(done, from)).Put(ClickMap.Mark(line.Take(from, to), this, FirstHead - columns[i]));
+            done = to;
+        }
+
+        return marked.Put(line.Take(done, int.MaxValue));
     }
 
     /// <summary>The arrow and the check mark beside a row of the table; blanks beside its lines.</summary>
@@ -508,9 +532,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         }
     }
 
-    private Row FilterLine(UiTheme theme, bool active, int room) =>
-        RowKit.Of("/", theme.AccentStyle).Put(_editor.Show(Math.Max(1, room - 1), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
+    private Row FilterLine(UiTheme theme, bool active, int room)
+    {
+        _editor.Owner = this;
+        return RowKit.Of("/", theme.AccentStyle).Put(_editor.Show(Math.Max(1, room - 1), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme),
             _editor.Text.Length == 0 ? Said("words to look for") : string.Empty));
+    }
 
     private IEnumerable<(string Key, string What)> LineKeys
     {

@@ -76,6 +76,10 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
         };
     }
 
+    private protected override bool Clicked(UiClick click) => click.Item == 0 && Set(!_value);
+
+    private protected override int WheelSteps => 0;
+
     private bool Set(bool on)
     {
         _value = on;
@@ -109,9 +113,11 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        Row picture = ToggleText.Picture(SwitchLook, _value, _on, _off, theme);
-        return With(theme, field: room => picture.Columns() <= room ? [.. picture] : ToggleText.Word(SwitchLook, _value, _on, _off, theme, room), fieldRoom: picture.Columns(),
+        Row picture = Clickable(ToggleText.Picture(SwitchLook, _value, _on, _off, theme));
+        return With(theme, field: room => picture.Columns() <= room ? [.. picture] : Clickable(ToggleText.Word(SwitchLook, _value, _on, _off, theme, room)), fieldRoom: picture.Columns(),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Space", "switch"), ("Enter", "take")));
+
+        Row Clickable(Row row) => UiScreen.TakesClicks(this) ? ClickMap.Mark(row, this, 0) : row;
     }
 }
 

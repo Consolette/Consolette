@@ -147,6 +147,19 @@ public static class FullScreenExamples
                         .On("Ctrl+R", "load again", async () => { await Task.Delay(500); orders = 1420; }));
                 """,
         },
+        new()
+        {
+            Component = "FullScreen", Name = "Clicks", Description = "Mouse() is all: rows, tabs, columns, check marks and the names of the keys take clicks. OnClick makes a button of everything.",
+            Build = _ => Clicks(keys => keys.Click("add one", times: 3)),
+            Steps = _ => Step.Keys(Clicks(_ => { }), Clicks(keys => keys.Click("add one")), Clicks(keys => keys.Click("add one", times: 3)), Clicks(keys => keys.Click("add one", times: 3).Click("Stock")), Clicks(keys => keys.Click("add one", times: 3).Click("Stock").Click("Returns"))),
+            Code = """
+                int orders = 1420;
+                var pages = new Select<string>("Show").Items(["Orders", "Stock", "Returns"]);
+                UI.FullScreen(
+                    () => new Stack(pages, new Pane($"{orders:N0} orders, add one").OnClick(() => orders++)),
+                    keys => keys.Mouse());
+                """,
+        },
         Example.Of("FullScreen", "Work that waits", "With \"await\" the picture follows the window while your code waits. Every thread can call Refresh.",
             () => Orders("Loading …"),
             code: """
@@ -236,6 +249,13 @@ public static class FullScreenExamples
     {
         int orders = 1420;
         return Window(() => new Pane(new StatCard("Orders", orders)).Title("Shop"), names => names.On("+", "add one", () => orders++).On("Ctrl+R", "load again", () => orders = 1420), keys);
+    }
+
+    private static UiComponent Clicks(Action<UiKeys> keys)
+    {
+        int orders = 1420;
+        Select<string> pages = new Select<string>("Show").Items(["Orders", "Stock", "Returns"]);
+        return Window(() => new Stack(pages, new Pane($"{orders:N0} orders, add one").OnClick(() => orders++)), names => names.Mouse(), keys);
     }
 
     private static UiComponent Orders(string text) => new Pane(text).Title("Orders").Height(5).Expand();

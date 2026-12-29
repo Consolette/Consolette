@@ -5,6 +5,8 @@ namespace Consolette;
 /// </summary>
 internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active)
 {
+    private const int Whole = 1_000_000; // the item of a click on the last column
+
     /// <summary>The places of the two ends. A slider for one value starts at 0.</summary>
     public double From { get; init; }
 
@@ -28,6 +30,27 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
 
     /// <summary>The texts below the line, with their places.</summary>
     public IReadOnlyList<(double At, string Text)> Marks { get; init; } = [];
+
+    /// <summary>The question that gets a click on a place of the line, or null when nobody can click.</summary>
+    public IKeyTaker? Owner { get; init; }
+
+    /// <summary>The item of a click on the knob at the beginning, and of one on the other knob.</summary>
+    public const int FirstKnob = ClickMap.Nothing - 1, LastKnob = ClickMap.Nothing - 2;
+
+    /// <summary>The place of a click, between 0 and 1, or null for something else.</summary>
+    public static double? PlaceOf(UiClick click) => click.Item is >= 0 and <= Whole && !click.IsBehind ? click.Item / (double)Whole : null;
+
+    /// <summary>Every column of the line is a place to click.</summary>
+    public static Row Marked(Row line, int size, IKeyTaker? owner) => owner is null ? line : ClickMap.Each(line, owner, x => ItemAt(x, size));
+
+    private static int ItemAt(int x, int size) => size < 2 ? 0 : (int)(Math.Min(x, size - 1L) * Whole / (size - 1));
+
+    /// <summary>The line of this picture. A click on a knob takes it, and its value stays.</summary>
+    private Row Marked(Row line, int size)
+    {
+        int from = IsSpan ? Place(From, size) : -1, to = Place(To, size);
+        return Owner is null ? line : ClickMap.Each(line, Owner, x => x == from && (x != to || !OnFirst) ? FirstKnob : x == to ? LastKnob : ItemAt(x, size));
+    }
 
     public UiStyle Strong => UiStyle.Plain.Color(ColorAt(To)).Bold(active);
 
@@ -54,7 +77,7 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
         if (size < 5) return RowKit.Of(RowKit.Shorten(Value, room), Strong);
         var row = new Row();
         if (words > 0 && Ends.Low.Length > 0) row.Put(Ends.Low + " ", theme.MutedStyle);
-        row.Put(Line(size));
+        row.Put(Marked(Line(size), size));
         if (words > 0 && Ends.High.Length > 0) row.Put(" " + Ends.High, theme.MutedStyle);
         return withValue ? row.Put(RowKit.Space(ValueWidth - CharacterWidth.Width(Value) + 2), default).Put(Value, Strong) : row;
 
@@ -120,7 +143,7 @@ internal sealed class SliderPicture(SliderStyle look, UiTheme theme, bool active
         if (labels.Count < Marks.Count) labels = Fitting([.. Marks.Where((_, i) => i * 2 == Marks.Count - 1 || i == 0 || i == Marks.Count - 1)]);
         if (labels.Count < 3) labels = Fitting([Marks[0], Marks[^1]]);
         if (labels.Count < 2) return null;
-        List<Row> picture = [Cells(size, _ => (look.Fill, false), look.Rest, knobs: true)];
+        List<Row> picture = [Marked(Cells(size, _ => (look.Fill, false), look.Rest, knobs: true), size)];
         if (rows >= 3)
         {
             var ruler = new Row();

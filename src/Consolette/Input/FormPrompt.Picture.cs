@@ -67,6 +67,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
     private List<Block> Blocks(UiTheme theme, bool active, int room, bool beside, int column, int most)
     {
         var blocks = new List<Block>();
+        bool clicks = UiScreen.TakesClicks(this);
         int number = 0;
         foreach (Field field in _page!.Fields)
         {
@@ -78,7 +79,9 @@ public abstract partial class FormPrompt<TSelf, TResult>
             }
 
             bool here = active && number++ == _at;
-            blocks.Add(new Block(FieldRows(theme, field.Question, here, beside, column, room, most), here));
+            List<Row> rows = FieldRows(theme, field.Question, here, beside, column, room, most);
+            if (clicks) ClickMap.Mark(rows, (IKeyTaker)field.Question);
+            blocks.Add(new Block(rows, here));
         }
 
         if (HasButton)
@@ -86,6 +89,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
             string text = $" {(PageBeside(1) is null ? _submit is { Length: > 0 } ? _submit : Said("Submit") : Said("Next"))} ";
             Row button = OnButton && active ? PromptLook.Button(text, true, theme)
                 : RowKit.Of("[", theme.MutedStyle).Put(text, theme.TextStyle).Put("]", theme.MutedStyle);
+            if (clicks) button = ClickMap.Mark(button, this, 0);
             blocks.Add(new Block([RowKit.Of(OnButton && active ? "▸ " : "  ", theme.AccentStyle).Pad(column - 1).Put(button)], OnButton && active));
         }
 

@@ -224,6 +224,31 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         return true;
     }
 
+    private protected override bool Holds(IKeyTaker part) => _pages.Exists(page => page.Fields.Exists(field => field.Input is not null && (ReferenceEquals(field.Question, part) || field.Question.Holds(part))));
+
+    /// <summary>A click goes to a field and works in it at once. One on the button presses it.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (click.Inner is null)
+        {
+            if (click.Item != 0 || !HasButton) return false;
+            Go(Stops.Count);
+            return TakeEnter();
+        }
+
+        if (Stops.Find(one => ReferenceEquals(one.Question, click.Inner) || one.Question.Holds(click.Inner)) is not { } field) return false;
+        Field? before = Here;
+        if (field != before)
+        {
+            if (before is { WasUsed: true }) before.Question.Accept(finish: false);
+            GoTo(field);
+        }
+
+        if (!field.Question.Click(click with { Inner = ReferenceEquals(field.Question, click.Inner) ? null : click.Inner }, TakeEnter)) return field != before;
+        (field.WasUsed, _isOld) = (true, true);
+        return true;
+    }
+
     private protected override void Enter()
     {
         if (!OnButton && Here is { } field)

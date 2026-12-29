@@ -24,6 +24,8 @@ internal sealed class LinkTarget
 
     private LinkTarget(string address, int number) => (Address, Number) = (address, number);
 
+    private LinkTarget(IKeyTaker part, int item, LinkTarget? below, int number) : this(string.Empty, number) => (Part, Item, Below) = (part, item, below);
+
     ~LinkTarget()
     {
         lock (Gate)
@@ -36,6 +38,18 @@ internal sealed class LinkTarget
     }
 
     public string Address { get; }
+
+    /// <summary>
+    /// Not null for a place to click in a window: the part that gets the click. Such a mark goes through frames, panes and scrolled areas like a
+    /// link, and <see cref="ClickMap"/> takes it out of the picture before anything is written.
+    /// </summary>
+    public IKeyTaker? Part { get; }
+
+    /// <summary>What was clicked in the part, for example the number of a row, or -1 for the part itself.</summary>
+    public int Item { get; }
+
+    /// <summary>The real link that stands in the same place.</summary>
+    public LinkTarget? Below { get; }
 
     /// <summary>The small number that a cell keeps. No other link has it as long as this one lives.</summary>
     public int Number { get; }
@@ -69,6 +83,19 @@ internal sealed class LinkTarget
             if (number == 0) return made; // four million links are in use: the program knows the address, a picture shows only the text
             _all[number] = new WeakReference<LinkTarget>(made);
             Numbers[clean] = number;
+            return made;
+        }
+    }
+
+    /// <summary>A place to click. It has a number like a link, so a cell can keep it.</summary>
+    public static LinkTarget? To(IKeyTaker part, int item, LinkTarget? below)
+    {
+        lock (Gate)
+        {
+            int number = NextNumber();
+            if (number == 0) return below; // nobody can click here, but everything else works
+            var made = new LinkTarget(part, item, below, number);
+            _all[number] = new WeakReference<LinkTarget>(made);
             return made;
         }
     }

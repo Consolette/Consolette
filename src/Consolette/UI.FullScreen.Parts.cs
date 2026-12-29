@@ -49,6 +49,7 @@ public sealed partial class UiScreen
     private static bool Meets(ILevelView view, Meeting now)
     {
         if (!TakesKeys(view)) return false;
+        view.Levels.Owner = view;
         if (now.Views.Contains(view)) return true;
         int before = now.Views.FindAll(other => other.GetType() == view.GetType()).Count;
         now.Views.Add(view);
@@ -146,6 +147,12 @@ public sealed partial class UiScreen
             if (_draw is not null) Draw(); // the questions in the picture work from now on
         }
 
+        if (MouseReport.Of(key) is { } report)
+        {
+            Point(report);
+            return true; // also when nothing is there, because the program cannot use such a key
+        }
+
         if (Focused() is not { } here) return false;
         if (Hand(here, key)) return true;
         if (key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || _takers.Count < 2) return false;
@@ -157,7 +164,9 @@ public sealed partial class UiScreen
     }
 
     /// <summary>While a part changes by a key no other thread draws it. Their pictures come right after it.</summary>
-    private bool Hand(IKeyTaker part, ConsoleKeyInfo key)
+    private bool Hand(IKeyTaker part, ConsoleKeyInfo key) => Handing(() => part.TakeKey(key));
+
+    private bool Handing(Func<bool> work)
     {
         int before = _handing;
         _handing = Environment.CurrentManagedThreadId;
@@ -165,7 +174,7 @@ public sealed partial class UiScreen
         _drawing.Exit();
         try
         {
-            return part.TakeKey(key);
+            return work();
         }
         finally
         {
@@ -200,7 +209,9 @@ public sealed partial class UiScreen
         try
         {
             T picture = Meeting();
-            return Settle() ? Meeting() : picture;
+            if (Settle()) picture = Meeting();
+            _seenParts = _meeting!.Parts;
+            return picture;
         }
         finally
         {

@@ -230,6 +230,17 @@ internal sealed partial class LineEditor
     // Everything that is not ASCII belongs to a word, so that no accent and no emoji is cut in two.
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c > 0x7f;
 
+    /// <summary>The question that this text belongs to. With it a click puts the cursor somewhere.</summary>
+    public IKeyTaker? Owner { get; set; }
+
+    /// <summary>Puts the cursor where the user has clicked, or at the end for a click behind the text. False when another thing was hit.</summary>
+    public bool Click(UiClick click)
+    {
+        if (ClickMap.IndexOf(click.Item) is not { } at) return false;
+        MoveTo(click.IsBehind ? Text.Length : at);
+        return true;
+    }
+
     /// <summary>
     /// The line in at most <paramref name="room"/> columns. A longer text scrolls so that the cursor is always
     /// visible, and … marks every side where text is hidden. The text stands still while the cursor moves in the
@@ -270,13 +281,20 @@ internal sealed partial class LineEditor
         }
 
         var row = new Row();
+        IKeyTaker? owner = Owner is { } mine && UiScreen.TakesClicks(mine) ? mine : null;
         if (last < first) return at >= 0 ? row.Put("…", cursor) : row.Put("…", normal); // no room for even one character
-        if (first > 0) row.Put("…", normal);
+        if (first > 0) Dots(items[first - 1], normal);
         var text = new StringBuilder();
         UiStyle style = normal;
         for (int i = first; i <= last; i++)
         {
             UiStyle own = i == at ? cursor : items[i].Quiet ? quiet : colors is null || items[i].Start >= colors.Length ? normal : colors[items[i].Start];
+            if (owner is not null)
+            {
+                row.Put(ClickMap.Mark(RowKit.Of(items[i].Text, own), owner, ClickMap.TextAt(items[i].Start)));
+                continue;
+            }
+
             if (own != style && text.Length > 0)
             {
                 row.Put(text.ToString(), style);
@@ -288,7 +306,14 @@ internal sealed partial class LineEditor
         }
 
         row.Put(text.ToString(), style);
-        return last < items.Count - 1 ? row.Put("…", items[last].Quiet ? quiet : normal) : row;
+        if (last < items.Count - 1) Dots(items[last + 1], items[last].Quiet ? quiet : normal);
+        return row;
+
+        void Dots(Item hidden, UiStyle look)
+        {
+            Row dots = RowKit.Of("…", look);
+            row.Put(owner is null ? dots : ClickMap.Mark(dots, owner, ClickMap.TextAt(hidden.Start)));
+        }
     }
 
     private static int LastVisible(List<Item> items, int first, int room)

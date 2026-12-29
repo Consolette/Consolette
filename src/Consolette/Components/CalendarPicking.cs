@@ -9,7 +9,8 @@ public sealed partial class Calendar
     /// <param name="Tone">The color of the cursor.</param>
     /// <param name="IsActive">False when the keys go to something else.</param>
     /// <param name="Weeks">The month has at least so many rows, so what stands below it does not jump.</param>
-    internal sealed record Picking(Func<DateOnly, bool> IsClosed, DateOnly Now, Tone Tone, bool IsActive, int Weeks);
+    /// <param name="Part">The question that gets a click on a day, or null. The item is the number of the day.</param>
+    internal sealed record Picking(Func<DateOnly, bool> IsClosed, DateOnly Now, Tone Tone, bool IsActive, int Weeks, IKeyTaker? Part = null);
 
     private Picking? _picking;
 
@@ -78,6 +79,12 @@ public sealed partial class Calendar
         bool closed = _picking?.IsClosed(day) == true;
         UiStyle style = closed ? theme.BorderStyle.Strike() : IsWeekend(day.DayOfWeek) ? theme.MutedStyle : theme.TextStyle;
         return day != _picking?.Now ? style : closed ? style.Underline() : theme.AccentStyle.Underline();
+    }
+
+    /// <summary>What was put into the row from this piece on belongs to the day.</summary>
+    private void Clickable(Row row, int from, DateOnly? day)
+    {
+        if (day is { } date && _picking is { Part: { } part }) ClickMap.MarkFrom(row, from, part, date.DayNumber);
     }
 
     private UiStyle ChosenStyle(DateOnly day, UiTheme theme) =>

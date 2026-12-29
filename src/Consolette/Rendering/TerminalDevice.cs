@@ -135,6 +135,7 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     public bool PeekKey()
     {
         if (_keys.HasKey || TypedAhead.Any) return true;
+        _keys.TellsMouse = TypedAhead.TellsMouse;
         int count;
         fixed (byte* buffer = _buffer) count = (int)read(_in, buffer, (nuint)_buffer.Length);
         if (count > 0) _keys.Add(_buffer.AsSpan(0, count));
@@ -270,12 +271,13 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     private readonly nint _in, _out;
     private readonly uint _inMode, _outMode;
-    private readonly Queue<ConsoleKeyInfo> _keys = new();
+    private readonly WindowsKeys _keys;
     private bool _closed;
 
     private WindowsTerminal(nint input, nint output)
     {
         (_in, _out) = (input, output);
+        _keys = new WindowsKeys(input, output);
         _ = GetConsoleMode(_in, out _inMode);
         _ = GetConsoleMode(_out, out _outMode);
         _ = SetConsoleMode(_out, _outMode | ControlCodes);
@@ -315,19 +317,8 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
     public bool PeekKey()
     {
         if (TypedAhead.Any) return true;
-        while (_keys.Count == 0 && GetNumberOfConsoleInputEvents(_in, out uint waiting) != 0 && waiting > 0)
-        {
-            InputRecord record;
-            if (ReadConsoleInput(_in, &record, 1, out uint count) == 0 || count == 0) return false;
-            bool only = record.Character == 0 && record.Key is >= 16 and <= 18 or 20 or 91 or 92 or 144 or 145; // Shift, Ctrl, Alt, locks
-            if (record.Type != 1 || record.Down == 0 || only) continue;
-            const uint alt = 0x0003, control = 0x000C, shift = 0x0010;
-            var key = new ConsoleKeyInfo((char)record.Character, (ConsoleKey)record.Key,
-                (record.State & shift) != 0, (record.State & alt) != 0, (record.State & control) != 0);
-            for (int i = 0; i < Math.Max((ushort)1, record.Repeat); i++) _keys.Enqueue(key);
-        }
-
-        return _keys.Count > 0;
+        _keys.TellsMouse = TypedAhead.TellsMouse;
+        return _keys.Any();
     }
 
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
@@ -343,7 +334,7 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
             Thread.Sleep(16);
         }
 
-        if (!TypedAhead.TryTake(out key)) key = _keys.Dequeue();
+        if (!TypedAhead.TryTake(out key)) key = _keys.Next();
         return true;
     }
 
@@ -362,8 +353,8 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     private (int Width, int Height) Size()
     {
-        ScreenInfo info;
-        if (GetConsoleScreenBufferInfo(_out, &info) == 0) return (80, 24);
+        WindowsKeys.ScreenInfo info;
+        if (WindowsKeys.GetConsoleScreenBufferInfo(_out, &info) == 0) return (80, 24);
         return (Math.Max(1, info.Right - info.Left + 1), Math.Max(1, info.Bottom - info.Top + 1));
     }
 
@@ -394,27 +385,6 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
         _ = CloseHandle(_out);
     }
 
-    /// <summary>INPUT_RECORD with the fields of a key.</summary>
-    [StructLayout(LayoutKind.Explicit, Size = 20)]
-    private struct InputRecord
-    {
-        [FieldOffset(0)] public ushort Type;
-        [FieldOffset(4)] public int Down;
-        [FieldOffset(8)] public ushort Repeat;
-        [FieldOffset(10)] public ushort Key;
-        [FieldOffset(14)] public ushort Character;
-        [FieldOffset(16)] public uint State;
-    }
-
-    /// <summary>CONSOLE_SCREEN_BUFFER_INFO.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ScreenInfo
-    {
-        public short SizeX, SizeY, CursorX, CursorY;
-        public ushort Attributes;
-        public short Left, Top, Right, Bottom, LargestX, LargestY;
-    }
-
     [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateFile(string name, uint access, uint share, nint security, uint how, uint flags, nint template);
 
@@ -430,15 +400,6 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
     [LibraryImport("kernel32.dll")]
     private static partial int SetConsoleMode(nint handle, uint mode);
 
-    [LibraryImport("kernel32.dll")]
-    private static partial int GetNumberOfConsoleInputEvents(nint handle, out uint count);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "ReadConsoleInputW")]
-    private static partial int ReadConsoleInput(nint handle, InputRecord* record, uint length, out uint count);
-
     [LibraryImport("kernel32.dll", EntryPoint = "WriteConsoleW")]
     private static partial int WriteConsole(nint handle, char* text, uint length, out uint count, nint reserved);
-
-    [LibraryImport("kernel32.dll")]
-    private static partial int GetConsoleScreenBufferInfo(nint handle, ScreenInfo* info);
 }

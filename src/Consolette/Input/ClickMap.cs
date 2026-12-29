@@ -1,0 +1,159 @@
+using Consolette.Rendering;
+
+namespace Consolette;
+
+/// <summary>
+/// Where somebody can click in the picture of a window. The parts mark their rows while they are drawn, the marks go through frames, panes and
+/// scrolled areas like links, and here they come out of the finished picture. So the terminal gets the same characters as without a mouse.
+/// </summary>
+internal sealed class ClickMap
+{
+    /// <summary>The item of a click that hits a part, but nothing special in it.</summary>
+    public const int Nothing = -1;
+
+    private const int Text = -1_000_000; // from here down an item is a place in a typed text
+    private const int Keys = -1000; // from here down an item is a key
+
+    private readonly LinkTarget?[] _places;
+    private readonly int _width;
+
+    private ClickMap(LinkTarget?[] places, int width) => (_places, _width) = (places, width);
+
+    /// <summary>Takes all marks out of the picture and gives the real links back.</summary>
+    public static ClickMap Take(ScreenBuffer frame)
+    {
+        Span<Cell> cells = frame.Cells.AsSpan(0, frame.Width * frame.Height);
+        var places = new LinkTarget?[cells.Length];
+        for (int i = 0; i < cells.Length; i++)
+        {
+            UiStyle style = cells[i].Style;
+            if (style.Target is not { Part: not null } mark) continue;
+            places[i] = mark;
+            cells[i].Style = style.WithTarget(mark.Below);
+        }
+
+        return new ClickMap(places, frame.Width);
+    }
+
+    /// <summary>
+    /// The part at this place and what was hit in it. A row ends with its text, so a click behind the text belongs to what stands at the left of it.
+    /// Null when nothing there takes a click.
+    /// </summary>
+    public (IKeyTaker Part, int Item, bool IsBehind)? At(int column, int row)
+    {
+        if (column < 0 || column >= _width || row < 0 || row >= _places.Length / Math.Max(1, _width)) return null;
+        int start = row * _width + column;
+        for (int i = start; i >= row * _width; i--)
+        {
+            if (_places[i] is { Part: { } part } mark && (i == start || part is not ClickSpot)) return (part, mark.Item, i < start);
+        }
+
+        return null;
+    }
+
+    /// <summary>The item for a place in a typed text.</summary>
+    public static int TextAt(int index) => Text - index;
+
+    /// <summary>The place in a typed text, or null for another item.</summary>
+    public static int? IndexOf(int item) => item <= Text ? Text - item : null;
+
+    /// <summary>The item for a sign that works like a key of its question.</summary>
+    public static int ItemOf(ConsoleKey key) => Keys - (int)key;
+
+    /// <summary>The key of such a sign, or null for another item.</summary>
+    public static ConsoleKeyInfo? KeyOf(int item) => Keys - item is >= 0 and <= 255 and var key ? new ConsoleKeyInfo('\0', (ConsoleKey)key, false, false, false) : null;
+
+    /// <summary>Makes a sign and the blank beside it a place that works like a key. It is the first of these <paramref name="signs"/> in the row.</summary>
+    public static Row Sign(Row row, IKeyTaker part, string signs, ConsoleKey key)
+    {
+        int at = row.FindIndex(piece => piece.Text.AsSpan().IndexOfAny(signs) >= 0);
+        if (at < 0) return row;
+        TextSegment whole = row[at];
+        int from = whole.Text.AsSpan().IndexOfAny(signs), to = from + 1;
+        if (from > 0 && whole.Text[from - 1] == ' ') from--;
+        if (to < whole.Text.Length && whole.Text[to] == ' ') to++;
+        return [.. row[..at], .. new Row().Put(whole.Text[..from], whole.Style),
+            whole with { Text = whole.Text[from..to], Style = whole.Style.WithTarget(LinkTarget.To(part, ItemOf(key), null)) },
+            .. new Row().Put(whole.Text[to..], whole.Style), .. row[(at + 1)..]];
+    }
+
+    /// <summary>Marks every character. <paramref name="item"/> gives the item for its column.</summary>
+    public static Row Each(Row row, IKeyTaker part, Func<int, int> item)
+    {
+        var marked = new Row();
+        int column = 0;
+        foreach (TextSegment piece in row)
+        {
+            for (int i = 0; i < piece.Text.Length;)
+            {
+                int length = CharacterWidth.NextCluster(piece.Text.AsSpan(i), out int width);
+                marked.Add(new TextSegment(piece.Text.Substring(i, length), piece.Style.WithTarget(LinkTarget.To(part, item(column), piece.Style.Target))));
+                column += width;
+                i += length;
+            }
+        }
+
+        return marked;
+    }
+
+    /// <summary>Marks what was put into the row after its first <paramref name="from"/> pieces.</summary>
+    public static void MarkFrom(Row row, int from, IKeyTaker part, int item)
+    {
+        for (int i = from; i < row.Count; i++) row[i] = row[i] with { Style = row[i].Style.WithTarget(LinkTarget.To(part, item, row[i].Style.Target)) };
+    }
+
+    /// <summary>The name of a key as a place to click: the key is pressed then. Names such as "type" or "↑↓" stay as they are.</summary>
+    public static Row Key(Row row, string name) => UiScreen.IsForMouse && KeyText.ToPress(name) is { } key ? Mark(row, new KeyMark(key, UiScreen.Asked)) : row;
+
+    /// <summary>Marks every piece of these rows that has no mark yet. What is inside of a part was marked before it.</summary>
+    public static void Mark(List<Row> rows, IKeyTaker part, int item = Nothing)
+    {
+        for (int i = 0; i < rows.Count; i++) rows[i] = Mark(rows[i], part, item);
+    }
+
+    /// <summary>The same row with marks. The old one stays as it is, because a part can keep it for the next picture.</summary>
+    public static Row Mark(Row row, IKeyTaker part, int item = Nothing)
+    {
+        var marked = new Row();
+        LinkTarget? plain = null;
+        foreach (TextSegment piece in row)
+        {
+            LinkTarget? link = piece.Style.Target;
+            if (link is { Part: not null })
+            {
+                marked.Add(piece);
+                continue;
+            }
+
+            LinkTarget? mark = link is null ? plain ??= LinkTarget.To(part, item, null) : LinkTarget.To(part, item, link);
+            marked.Add(piece with { Style = piece.Style.WithTarget(mark) });
+        }
+
+        return marked;
+    }
+}
+
+/// <summary>Something in a picture that is no part and has no focus, but does something after a click.</summary>
+internal abstract class ClickSpot : IKeyTaker
+{
+    public bool HasFocus { get => false; set { } }
+
+    public bool TakeKey(ConsoleKeyInfo key) => false;
+}
+
+/// <summary>A component with work of the program.</summary>
+/// <param name="run">The work.</param>
+internal sealed class ClickWork(Func<Task> run) : ClickSpot
+{
+    public Func<Task> Run => run;
+}
+
+/// <summary>The name of a key in a picture. A click on it presses the key.</summary>
+/// <param name="key">The key.</param>
+/// <param name="question">The question that names its keys, or null for a window.</param>
+internal sealed class KeyMark(ConsoleKeyInfo key, IQuestion? question) : ClickSpot
+{
+    public ConsoleKeyInfo Key => key;
+
+    public IQuestion? Question => question;
+}

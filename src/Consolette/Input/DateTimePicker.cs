@@ -107,6 +107,22 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         return Time.Use(key) || (key.Key is ConsoleKey.LeftArrow or ConsoleKey.Backspace && GoToDays());
     }
 
+    /// <summary>A click goes to the days or to a part of the time.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (Time.Click(click))
+        {
+            (_onTime, Day) = (true, Day);
+            return true;
+        }
+
+        bool before = _onTime;
+        _onTime = false;
+        if (base.Clicked(click)) return true;
+        _onTime = before;
+        return false;
+    }
+
     private protected override bool TryRead(out DateTime answer, out string problem)
     {
         answer = Day.ToDateTime(Time.Value);
@@ -132,11 +148,13 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
     private Row Field(UiTheme theme, bool active, int room)
     {
         TimeParts time = Time;
+        time.Owner = this;
         Row clock = time.Line(theme, active && _onTime, _timeLook.Tone, room);
-        if (!_onTime) clock = clock.OnStyle(theme.TextStyle);
+        if (!_onTime) clock = time.Marked(clock.OnStyle(theme.TextStyle));
         if (IsTyping) return DayRow(theme, active, room);
         int left = room - clock.Columns() - 2;
         Row day = RowKit.Of(TextOf(Day, Math.Max(6, left)), (active && !_onTime ? DayLook.Tone.Style(theme).Bold() : theme.TextStyle));
+        if (Clickable is { } part) day = ClickMap.Mark(day, part, Day.DayNumber);
         return left < 6 ? _onTime ? clock : day : day.Put("  ", default).Put(clock);
     }
 

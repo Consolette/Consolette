@@ -8,6 +8,12 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
     private Action? _stopped;
     private bool _reads, _ended;
 
+    /// <summary>True while a window at the other end wants clicks.</summary>
+    public bool TellsMouse
+    {
+        set { lock (_gate) _keys.TellsMouse = value; }
+    }
+
     public bool PeekKey()
     {
         lock (_gate)

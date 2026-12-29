@@ -121,6 +121,12 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
         return base.Use(key);
     }
 
+    private protected override bool Clicked(UiClick click)
+    {
+        _warning = string.Empty;
+        return base.Clicked(click);
+    }
+
     private protected override void Take(Node node)
     {
         if (node.IsNew)

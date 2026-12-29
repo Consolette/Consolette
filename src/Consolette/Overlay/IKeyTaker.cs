@@ -23,6 +23,11 @@ public interface IKeyTaker
     /// <summary>Uses one key. Return false when the key means nothing here, so that the window or the program can use it.</summary>
     bool TakeKey(ConsoleKeyInfo key);
 
+    /// <summary>
+    /// Uses a click, in a window with <see cref="UiScreen.Mouse"/>. The part has the focus already. Return false when the click means nothing here.
+    /// </summary>
+    bool TakeClick(UiClick click) => false;
+
     /// <summary>True while the user writes a text here. Then a letter belongs to the text, also when it is a key of the program.</summary>
     bool IsTyping => false;
 

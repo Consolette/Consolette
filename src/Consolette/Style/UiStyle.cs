@@ -84,6 +84,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>The effects as one number.</summary>
     internal StyleFlags Flags => (StyleFlags)(_look >> 2 * ColorBits);
 
+    /// <summary>The same look with another link, or with a place to click.</summary>
+    internal UiStyle WithTarget(LinkTarget? link) => new(_look, link);
+
     /// <summary>The same look without the link.</summary>
     internal UiStyle WithoutLink => new(_look, null);
 

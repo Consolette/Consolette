@@ -18,6 +18,9 @@ internal sealed class KeyDecoder
 
     public bool HasKey => _keys.Count > 0;
 
+    /// <summary>True while a window wants clicks. Without it a message about the mouse is no key, like every other message of the terminal.</summary>
+    public bool TellsMouse { get; set; }
+
     public ConsoleKeyInfo Next() => _keys.Dequeue();
 
     /// <summary>True when the next key is this letter with Ctrl.</summary>
@@ -183,7 +186,12 @@ internal sealed class KeyDecoder
         char last = (char)_bytes[end];
         string text = Encoding.ASCII.GetString([.. _bytes.GetRange(start + 2, end - start - 2)]);
         // A code with a sign in front is a message of the terminal, for example of the mouse, and not a key.
-        if (text.Length > 0 && text[0] is '<' or '=' or '>' or '?') return end + 1;
+        if (text.Length > 0 && text[0] is '<' or '=' or '>' or '?')
+        {
+            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report) _keys.Enqueue(report.ToKey());
+            return end + 1;
+        }
+
         if (text == "[")
         {
             if (last is >= 'A' and <= 'E') Put(ConsoleKey.F1 + (last - 'A'), '\0');

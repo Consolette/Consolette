@@ -51,6 +51,7 @@ public sealed class ScreenKeys
     }
 
     private readonly List<Command> _commands = [];
+    private readonly List<(Command Work, (int Column, int Row) Place)> _clicked = []; // what clicks on components have started
 
     internal ScreenKeys()
     {
@@ -64,7 +65,7 @@ public sealed class ScreenKeys
     internal bool IsClosed { get; private set; }
 
     /// <summary>True while work of a key goes on.</summary>
-    internal bool IsBusy => _commands.Exists(command => command.Work is not null);
+    internal bool IsBusy => _clicked.Count > 0 || _commands.Exists(command => command.Work is not null);
 
     internal bool Any => _commands.Count > 0;
 
@@ -120,6 +121,19 @@ public sealed class ScreenKeys
         return this;
     }
 
+    /// <summary>
+    /// Lists, tabs, tables, fields, names of keys and everything with <see cref="UiComponent.OnClick(Action)"/> take clicks:
+    /// <c>UI.FullScreen(() => page, keys => keys.Mouse())</c>. More in <see cref="UiScreen.Mouse"/>.
+    /// </summary>
+    public ScreenKeys Mouse(bool on = true)
+    {
+        WantsMouse = on;
+        return this;
+    }
+
+    /// <summary>What the program has said about the mouse since the last picture.</summary>
+    internal bool? WantsMouse { get; set; }
+
     /// <summary>Closes the window, for a key of your own: <c>keys.On("x", "leave", keys.Close)</c>.</summary>
     public void Close() => IsClosed = true;
 
@@ -133,18 +147,35 @@ public sealed class ScreenKeys
         return true;
     }
 
+    /// <summary>Starts the work of a component that was clicked. In the same place once more only when it is finished.</summary>
+    internal void Start(Func<Task> work, (int Column, int Row) place)
+    {
+        if (_clicked.Exists(one => one.Place == place)) return;
+        var command = new Command([], string.Empty, work, null);
+        command.Run();
+        if (command.Work is not null) _clicked.Add((command, place));
+    }
+
     /// <summary>True when the program uses a key with this name, so it has no other meaning.</summary>
     internal bool Uses(string name) => _commands.Exists(command => Array.IndexOf(command.Names, name) >= 0);
 
     internal void Settle()
     {
         foreach (Command command in _commands) command.Settle();
+        for (int i = _clicked.Count - 1; i >= 0; i--)
+        {
+            Command work = _clicked[i].Work;
+            if (work.Work is { IsCompleted: false }) continue;
+            _clicked.RemoveAt(i);
+            work.Settle();
+        }
     }
 
     /// <summary>Waits for work that still goes on when the window closes, so that nothing is half done and no error is lost.</summary>
     internal void Finish()
     {
         foreach (Command command in _commands) command.Finish();
+        foreach ((Command work, _) in _clicked) work.Finish();
     }
 
     /// <summary>The names for the last line. A moving sign stands before what runs.</summary>

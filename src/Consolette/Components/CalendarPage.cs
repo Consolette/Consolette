@@ -265,6 +265,7 @@ public sealed partial class Calendar
             return;
         }
 
+        int from = row.Count;
         // Texts stand below the number in a planner, so there the numbers begin in the same column as the texts.
         string number = day.Day.ToString(CultureInfo.InvariantCulture).PadLeft(look.Planner ? 1 : 2);
         UiStyle style = StyleOf(day, theme);
@@ -300,9 +301,10 @@ public sealed partial class Calendar
 
         // In a tight calendar the left side takes the empty column behind the day before.
         if (!look.Tight) row.Put(left.Glyph.ToString(), left.Style);
-        else if (left.Glyph != ' ' && row.Count > 0 && row[^1].Text == " ") row[^1] = new TextSegment(left.Glyph.ToString(), left.Style);
+        else if (left.Glyph != ' ' && row.Count > 0 && row[^1].Text == " ") row[^1] = new TextSegment(left.Glyph.ToString(), left.Style.WithTarget(row[^1].Style.Target));
         row.Put(number, style).Put(right.Glyph.ToString(), right.Style);
         if (look.Planner && number.Length == 1) row.Put(" ", default);
+        Clickable(row, from, cell);
     }
 
     /// <summary>A month with lines between all days. In a planner the texts of the marks stand in the days.</summary>
@@ -340,8 +342,10 @@ public sealed partial class Calendar
                 DateOnly? day = DayAt(month, week, column);
                 bool goesOn = false;
                 Entry? range = day is null ? null : marks.Range(day.Value, out _, out goesOn);
+                int from = row.Count;
                 PutDay(row, day, look, marks, theme);
                 row.Put(RowKit.Space(sizes.Cell - 4), default);
+                Clickable(row, from, day);
                 bool joined = !look.Planner && goesOn && column < 6;
                 row.Put(joined ? "┼" : "│", joined ? range!.Value.Tone.Style(theme).OnSelection(theme) : line);
             }
@@ -382,11 +386,14 @@ public sealed partial class Calendar
         for (int y = 0; y < height; y++)
         {
             Row row = Start();
-            foreach (List<Row> cell in texts)
+            for (int i = 0; i < texts.Length; i++)
             {
+                int from = row.Count;
                 Row text = RowKit.Of(" ", default);
-                if (y < cell.Count) text.Put(cell[y]);
-                row.Put(text.Pad(sizes.Cell)).Put("│", theme.BorderStyle);
+                if (y < texts[i].Count) text.Put(texts[i][y]);
+                row.Put(text.Pad(sizes.Cell));
+                Clickable(row, from, days[i]);
+                row.Put("│", theme.BorderStyle);
             }
 
             rows.Add(row);

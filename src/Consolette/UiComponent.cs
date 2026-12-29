@@ -82,6 +82,15 @@ public partial class UiComponent
     /// <summary>Leaves empty space around the component.</summary>
     public Place Pad(int sides, int rows = 0) => new Place(this).Pad(sides, rows);
 
+    /// <summary>
+    /// Does this when somebody clicks on the component, in a window with <see cref="UiScreen.Mouse"/>:
+    /// <c>new Pane("Reload").OnClick(Reload)</c>. The action can ask, like the one of a key.
+    /// </summary>
+    public Place OnClick(Action action) => new Place(this).OnClick(action);
+
+    /// <summary>The same for work that waits. The window goes on, and a new picture is drawn at the end.</summary>
+    public Place OnClick(Func<Task> action) => new Place(this).OnClick(action);
+
     /// <summary>Puts the component into the middle of the width.</summary>
     public Place Center() => new Place(this).Center();
 

@@ -88,6 +88,15 @@ internal interface IQuestion
     /// <summary>One key for the field. Returns false when the key did nothing, so a form can use it.</summary>
     bool Handle(ConsoleKeyInfo key);
 
+    /// <summary>Uses a click. <paramref name="enter"/> is what Enter does for the one who asks, or null in a window. False when it means nothing here.</summary>
+    bool Click(UiClick click, Func<bool>? enter);
+
+    /// <summary>True when this part is a question inside of this one, for example a field of a form.</summary>
+    bool Holds(IKeyTaker part);
+
+    /// <summary>How many times one turn of the wheel presses an arrow.</summary>
+    int WheelSteps { get; }
+
     /// <summary>Enter goes to the next part of the question, for example from a day to its time. False when this was the last one.</summary>
     bool NextPart();
 

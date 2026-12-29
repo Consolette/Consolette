@@ -130,6 +130,8 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
 
     private protected override void Take(Node node) => AnswersNow = true;
 
+    private protected override bool OneClickTakes => true;
+
     private protected override bool TryRead([MaybeNullWhen(false)] out PaletteCommand answer, out string problem) =>
         Select<PaletteCommand>.One(this, out answer, out problem);
 
@@ -216,7 +218,13 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
         if (view.Count == 0 && count > 0) rows.Add(RowKit.Of("  " + Said("Nothing found"), theme.MutedStyle).Cut(inner));
         int first = FirstOf(Math.Max(1, count));
         bool bar = view.Count > count && count > 1 && inner > 8;
-        for (int i = first; i < Math.Min(view.Count, first + count); i++) rows.Add(ItemRow(theme, look, view[i], bar ? inner - 1 : inner));
+        bool clicks = BeginClicks();
+        for (int i = first; i < Math.Min(view.Count, first + count); i++)
+        {
+            Row row = ItemRow(theme, look, view[i], bar ? inner - 1 : inner);
+            rows.Add(clicks ? ClickMap.Mark(row, this, i) : row);
+        }
+
         if (bar)
         {
             // A thin mark at the side shows which part of the list this is.

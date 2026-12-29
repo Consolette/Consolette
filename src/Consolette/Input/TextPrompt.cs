@@ -77,6 +77,18 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override bool Use(ConsoleKeyInfo key) => Editor.Press(key);
 
+    /// <summary>A click puts the cursor into the text. One beside the text puts it at the end.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (Shape is not null && Shape.Click(Editor, click)) return true;
+        if (Editor.Click(click)) return true;
+        if (click.Item != ClickMap.Nothing) return false;
+        Editor.MoveTo(Editor.Text.Length);
+        return true;
+    }
+
+    private protected override int WheelSteps => 0;
+
     private protected override bool IsTyping => true;
 
     private protected override string? ReadLine(string line)
@@ -98,6 +110,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected Row Field(UiTheme theme, bool active, int room)
     {
+        Editor.Owner = this;
         if (Shape is not null && !(UI.Plain && Editor.Text.Length == 0)) return Shape.Show(Editor, room, active, theme, Caret.Style(theme));
         string behind = Behind.Length > 0 && Behind.Length + 6 < room ? " " + Behind : string.Empty;
         string after = Editor.Text.Length > 0 ? active ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Hint : string.Empty;

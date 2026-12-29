@@ -24,10 +24,12 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     private static readonly List<(string Name, UiColor Color)> AllHues = [.. MakeHues()];
 
     private readonly List<Page> _own = [];
+    private const int FirstPage = ClickMap.Nothing - 1; // the item of a click on the name of the first page
+
     private readonly LineEditor _typed = new() { OneWord = true };
     private ColorPickerStyle? _look;
     private UiColor? _custom;
-    private int _page, _at, _columns = MostColumns, _top;
+    private int _page, _at, _columns = MostColumns, _top, _left = -1;
     private bool _placed;
 
     /// <summary>Creates the question.</summary>
@@ -168,7 +170,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     {
         if (_placed) return;
         _placed = true;
-        (_page, _at, _top, _custom) = (0, 0, 0, null);
+        (_page, _at, _top, _left, _custom) = (0, 0, 0, -1, null);
         if (HasDefault) GoTo(DefaultValue);
         else if (_own.Count == 0) _at = Nearest(ThemeManager.Current.Accent);
     }
@@ -236,6 +238,20 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         return _typed.Text.Length >= 24 || Type(key);
     }
 
+    /// <summary>A click chooses a color or opens a page, and two quick ones answer.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_typed.Click(click)) return true;
+        Place();
+        int page = FirstPage - click.Item;
+        if (page >= 0 && page < Pages.Count) return !click.IsBehind && page != _page && Turn(page - _page);
+        if (click.Item < 0 || click.Item >= Colors.Count || (click.IsBehind && !ColorLook.List)) return false;
+        (_at, _custom) = (click.Item, null);
+        _typed.Set(string.Empty);
+        if (click.IsDouble) TakeEnter();
+        return true;
+    }
+
     private bool Move(int by)
     {
         int count = Colors.Count, to = _at + by;
@@ -252,7 +268,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         _page = (_page + by + Pages.Count) % Pages.Count;
         // The new page starts at the color that is the most similar one.
         _at = Nearest(before);
-        (_custom, _top) = (null, 0);
+        (_custom, _top, _left) = (null, 0, -1);
         _typed.Set(string.Empty);
         return true;
     }
@@ -327,6 +343,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 
     private Row Field(UiTheme theme, bool active, int room)
     {
+        _typed.Owner = this;
         if (_typed.Text.Length == 0) return Shown(Color, theme, active ? theme.TextStyle.Bold() : theme.TextStyle, room);
         // The rest of the name stands behind the typed letters.
         string rest = Suggested(_typed.Text) is { } name ? name[_typed.Text.Length..] : string.Empty;
@@ -353,7 +370,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         if (Pages.Count > 1 && rows > 2)
         {
             var names = new Row();
-            for (int i = 0; i < Pages.Count; i++) names.Put(PromptLook.Button(Said(Pages[i].Name), i == _page, theme, active ? Tone.Accent : Tone.Muted));
+            for (int i = 0; i < Pages.Count; i++) names.Put(Clickable(PromptLook.Button(Said(Pages[i].Name), i == _page, theme, active ? Tone.Accent : Tone.Muted), FirstPage - i));
             if (names.Columns() <= room) picture.Add(names);
         }
 
@@ -361,6 +378,8 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         picture.AddRange(Pages[_page].IsSmooth ? Spectrum(colors, active, room, rows - picture.Count) : Grid(colors, theme, active, room, rows - picture.Count));
         return picture;
     }
+
+    private Row Clickable(Row row, int item) => UiScreen.TakesClicks(this) ? ClickMap.Mark(row, this, item) : row;
 
     /// <summary>The colors in rows. As many stand beside each other as there is room for.</summary>
     private List<Row> Grid(List<(string Name, UiColor Color)> colors, UiTheme theme, bool active, int room, int rows)
@@ -391,6 +410,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
                 for (int i = line * _columns; i < Math.Min(colors.Count, (line + 1) * _columns); i++)
                 {
                     bool here = i == _at && _custom is null;
+                    int from = row.Count;
                     UiStyle frame = active ? theme.TextStyle.Bold() : theme.MutedStyle;
                     (string name, UiColor color) = colors[i];
                     if (look.List)
@@ -416,6 +436,8 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
                             .Put(here ? "[" : string.Empty, frame).Put(RowKit.Repeat(sign, wide), color);
                         if (here && (i % _columns == _columns - 1 || i == colors.Count - 1)) row.Put("]", frame);
                     }
+
+                    row = [.. row[..from], .. Clickable([.. row[from..]], i)];
                 }
 
                 picture.Add(row);
@@ -440,7 +462,10 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     {
         int wide = room >= HueColumns * 2 ? 2 : 1, columns = Math.Min(HueColumns, room / wide), lines = colors.Count / HueColumns;
         int visible = Math.Clamp(rows, 1, lines);
-        int left = Math.Clamp(_at % HueColumns - columns / 2, 0, HueColumns - columns), top = Math.Clamp(_at / HueColumns - visible / 2, 0, lines - visible);
+        int x0 = _at % HueColumns, y0 = _at / HueColumns;
+        // It stands still as long as the cursor is in it, so a click does not move what was clicked.
+        if (_left < 0 || x0 < _left || x0 >= _left + columns || y0 < _top || y0 >= _top + visible) (_left, _top) = (x0 - columns / 2, y0 - visible / 2);
+        int left = _left = Math.Clamp(_left, 0, HueColumns - columns), top = _top = Math.Clamp(_top, 0, lines - visible);
         var picture = new List<Row>();
         for (int y = top; y < top + visible; y++)
         {
@@ -449,8 +474,8 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
             {
                 int i = y * HueColumns + x;
                 UiColor color = colors[i].Color;
-                if (i == _at && _custom is null) row.Put(Hole(ColorLook.Sign, wide), wide == 1 ? RowKit.Filled(color).Bold(active) : color);
-                else row.Put(RowKit.Repeat(ColorLook.Ascii ? '#' : '█', wide), color);
+                bool here = i == _at && _custom is null;
+                row.Put(Clickable(here ? RowKit.Of(Hole(ColorLook.Sign, wide), wide == 1 ? RowKit.Filled(color).Bold(active) : color) : RowKit.Of(RowKit.Repeat(ColorLook.Ascii ? '#' : '█', wide), color), i));
             }
 
             picture.Add(row);

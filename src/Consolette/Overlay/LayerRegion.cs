@@ -28,6 +28,8 @@ internal sealed class LayerRegion : PromptRegion
 
     public override bool KeepsLine => false;
 
+    public override UiScreen? Window => _screen;
+
     private int Margin => _screen.Width >= 24 ? 2 : 0;
 
     public override void Show(List<Row> rows)

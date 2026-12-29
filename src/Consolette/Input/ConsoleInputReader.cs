@@ -30,7 +30,7 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
             if (TypedAhead.TryTake(out key)) return true;
 
             // Look for a key every 16 ms
-            while (!Console.KeyAvailable)
+            while (!IsWaiting())
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
@@ -43,15 +43,15 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
 
             // When the terminal was closed, .NET says that a key waits and then gives back the sign for the end of a file
             // without the name of a key, again and again. A real Ctrl+D has a name, so it is not mistaken for this.
-            key = Console.ReadKey(intercept: true);
-            for (int i = 0; IsEnd(key) && Console.KeyAvailable; i++)
+            key = Read();
+            for (int i = 0; IsEnd(key) && IsWaiting(); i++)
             {
                 if (i == 2) return false;
-                key = Console.ReadKey(intercept: true);
+                key = Read();
             }
 
             // Windows gives whole keys. Everywhere else a key is a code of the terminal, and .NET does not know all of them.
-            if (!OperatingSystem.IsWindows()) key = KeyCodes.Whole(key, static () => Console.KeyAvailable, static () => Console.ReadKey(intercept: true));
+            if (!OperatingSystem.IsWindows()) key = KeyCodes.Whole(key, IsWaiting, Read);
             return true;
         }
 
@@ -72,8 +72,12 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
         if (_stdin is null) TypedAhead.PutBack(early);
     }
 
+    private static bool IsWaiting() => OperatingSystem.IsWindows() && WindowsKeys.Console is { } keys ? keys.Any() : Console.KeyAvailable;
+
+    private static ConsoleKeyInfo Read() => OperatingSystem.IsWindows() && WindowsKeys.Console is { } keys ? keys.Next() : Console.ReadKey(intercept: true);
+
     private static bool IsEnd(ConsoleKeyInfo key) => key is { Key: ConsoleKey.None, Modifiers: 0, KeyChar: '\0' or '\x04' };
 
     /// <summary>True when a key is waiting to be read (non-blocking).</summary>
-    public bool PeekKey() => _stdin is null ? TypedAhead.Any || Console.KeyAvailable : _stdin.Peek() >= 0;
+    public bool PeekKey() => _stdin is null ? TypedAhead.Any || IsWaiting() : _stdin.Peek() >= 0;
 }

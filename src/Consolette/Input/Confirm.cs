@@ -103,6 +103,20 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         return true;
     }
 
+    /// <summary>A click on an answer gives it.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_typed is not null || click.Item is not (0 or 1)) return false;
+        _moved = click.Item == 1;
+        if (!InForm) TakeEnter();
+        return true;
+    }
+
+    private protected override int WheelSteps => 0;
+
+    /// <summary>The text of an answer as a place to click, when the window wants clicks.</summary>
+    private Row Clickable(Row answer, bool yes) => UiScreen.TakesClicks(this) ? ClickMap.Mark(answer, this, yes ? 1 : 0) : answer;
+
     private bool? Letter(char typed)
     {
         typed = char.ToUpperInvariant(typed);
@@ -133,13 +147,13 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
         }
 
         ConfirmShape shape = Shape.Shape;
-        if (shape == ConfirmShape.Rows && !InForm) return With(theme, body: (_, _) => [Line(true, theme, active), Line(false, theme, active)], keys: Keys(theme, "↑↓"));
+        if (shape == ConfirmShape.Rows && !InForm) return With(theme, body: (_, _) => [Clickable(Line(true, theme, active), true), Clickable(Line(false, theme, active), false)], keys: Keys(theme, "↑↓"));
         Row answers = shape switch
         {
             ConfirmShape.Letters => Letters(theme),
-            ConfirmShape.Buttons => PromptLook.Button(YesText, Value, theme, Shape.YesTone).Put("  ", default).Put(PromptLook.Button(NoText, !Value, theme, Shape.NoTone)),
+            ConfirmShape.Buttons => Clickable(PromptLook.Button(YesText, Value, theme, Shape.YesTone), true).Put("  ", default).Put(Clickable(PromptLook.Button(NoText, !Value, theme, Shape.NoTone), false)),
             ConfirmShape.Toggle => Toggle(theme),
-            _ => Radio(true, theme).Put("   ", default).Put(Radio(false, theme)),
+            _ => Clickable(Radio(true, theme), true).Put("   ", default).Put(Clickable(Radio(false, theme), false)),
         };
         return With(theme, field: room => answers.Columns() <= room ? [.. answers] : Letters(theme), fieldRoom: answers.Columns(), gap: shape == ConfirmShape.Letters ? " " : null,
             keys: shape == ConfirmShape.Letters ? null : Keys(theme, "←→"));
@@ -161,11 +175,11 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
             .Put("]", theme.MutedStyle);
     }
 
-    private Row Toggle(UiTheme theme) => RowKit.Of(NoText, Value ? theme.MutedStyle : theme.TextStyle.Bold())
+    private Row Toggle(UiTheme theme) => Clickable(RowKit.Of(NoText, Value ? theme.MutedStyle : theme.TextStyle.Bold()), false)
         .Put(" ", default)
         .Put(Value ? ToggleStyles.Line.On : ToggleStyles.Line.Off, Value ? Color(true, theme) : theme.MutedStyle)
         .Put(" ", default)
-        .Put(YesText, Value ? Color(true, theme).Bold() : theme.MutedStyle);
+        .Put(Clickable(RowKit.Of(YesText, Value ? Color(true, theme).Bold() : theme.MutedStyle), true));
 
     private Row Radio(bool yes, UiTheme theme)
     {

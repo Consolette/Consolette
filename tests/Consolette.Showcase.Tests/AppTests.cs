@@ -53,4 +53,23 @@ public class AppTests
     [InlineData(200, 60)]
     public void It_opens_in_every_window(int width, int height) => Run(keys => keys
         .Type(":").Type("table").Enter().Type(":").Escape().Type("q"), width, height);
+
+    [Fact]
+    public void The_menu_and_the_pages_take_clicks()
+    {
+        Run(keys => keys
+            .Click("Server monitor").Look(window => Assert.Contains("▶ Server monitor", window.Text)) // the first click chooses
+            .Click("Server monitor").See("Esc back") // and one more opens the page
+            .Click("Esc back").See("type to search")
+            .Type("table").Enter().See("1 of ")
+            .Click("Airy").Look(window => Assert.Contains("▶ Airy", window.Text))
+            .Click("c code").See("c picture")
+            .Click("q quit"), 100, 30);
+    }
+
+    [Fact]
+    public void The_wheel_goes_through_the_menu()
+    {
+        Run(keys => keys.Wheel(5, 8, 2).Look(window => Assert.Contains("▶ Deployment", window.Text)).Wheel(5, 8, -1).Look(window => Assert.Contains("▶ Server monitor", window.Text)).Type("q"), 100, 30);
+    }
 }

@@ -123,6 +123,14 @@ internal sealed class SuggestList
         return Line();
     }
 
+    /// <summary>Goes to the item of a click. Null when it is not there any more.</summary>
+    public (string Line, int Cursor)? GoTo(int item)
+    {
+        if (item < 0 || item >= _found.Count) return null;
+        _at = item;
+        return Line();
+    }
+
     /// <summary>Goes back to the line as it was typed.</summary>
     public (string Line, int Cursor) Leave()
     {
@@ -137,7 +145,11 @@ internal sealed class SuggestList
     }
 
     /// <summary>The rows below the line, at most <paramref name="most"/> of them.</summary>
-    public List<Row> Rows(UiTheme theme, int room, int most)
+    /// <param name="theme">The colors.</param>
+    /// <param name="room">The columns.</param>
+    /// <param name="most">The rows.</param>
+    /// <param name="owner">The question that gets a click on an item.</param>
+    public List<Row> Rows(UiTheme theme, int room, int most, IKeyTaker owner)
     {
         int count = Math.Min(Math.Min(most, MostRows), _found.Count);
         if (count < 1) return [];
@@ -158,6 +170,7 @@ internal sealed class SuggestList
         UiStyle hit = RowMarks.Hit(theme), here = look.Tone.Style(theme);
         var rows = new List<Row>(count);
         var places = new List<int>();
+        bool clicks = UiScreen.TakesClicks(owner);
         for (int i = _top; i < _top + count; i++)
         {
             Suggestion item = _found[i].Item;
@@ -169,7 +182,7 @@ internal sealed class SuggestList
             Row row = pointer == 0 ? [] : RowKit.Of(current ? look.Pointer : look.Rest, current ? here : theme.BorderStyle).Pad(pointer);
             row.Put(name.Cut(names));
             if (helps && item.Help.Length > 0) row.Pad(pointer + names + 2).Put(RowKit.Shorten(item.Help, wide - names - 2), theme.MutedStyle);
-            rows.Add(row);
+            rows.Add(clicks ? ClickMap.Mark(row, owner, i) : row);
         }
 
         if (scrolls) RowMarks.Bar(rows, Math.Min(room - 1, RowKit.Widest(rows) + 1), _top, count, _found.Count, theme);

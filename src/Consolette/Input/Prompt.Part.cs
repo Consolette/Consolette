@@ -82,9 +82,68 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         return true;
     }
 
-    /// <summary>Enter goes to the next part of the question or answers. Returns false when nobody wants the answer.</summary>
-    private bool TakeEnter()
+    bool IKeyTaker.TakeClick(UiClick click)
     {
+        bool used = ((IQuestion)this).Click(click, null);
+        TakeOutside()?.Invoke();
+        TakeWork()?.Invoke();
+        return used;
+    }
+
+    private Func<bool>? _enter; // what Enter does while a click is used
+
+    bool IQuestion.Click(UiClick click, Func<bool>? enter)
+    {
+        if (_stage != PromptStage.Open) return false;
+        (Func<bool>? before, bool refused, string problem) = (_enter, _refused, _problem);
+        (_enter, _refused, _problem) = (enter, false, string.Empty);
+        try
+        {
+            if (!Clicked(click))
+            {
+                (_refused, _problem) = (refused, problem);
+                return false;
+            }
+
+            if (AnswersNow)
+            {
+                AnswersNow = false;
+                TakeEnter();
+            }
+            else if (refused && !_refused && _stage == PromptStage.Open && ChecksWhileTyping)
+            {
+                _problem = Check(out _) ?? string.Empty;
+                _refused = _problem.Length > 0;
+            }
+
+            return true;
+        }
+        finally
+        {
+            _enter = before;
+        }
+    }
+
+    bool IQuestion.Holds(IKeyTaker part) => Holds(part);
+
+    int IQuestion.WheelSteps => WheelSteps;
+
+    /// <summary>Uses a click on something that the question has marked in its picture. False when it means nothing here.</summary>
+    private protected virtual bool Clicked(UiClick click) => !click.IsBehind && ClickMap.KeyOf(click.Item) is { } key && Use(key);
+
+    /// <summary>True when this part is a question inside of this one.</summary>
+    private protected virtual bool Holds(IKeyTaker part) => false;
+
+    /// <summary>How many times one turn of the wheel presses an arrow. Where a list or a text scrolls it is 3.</summary>
+    private protected virtual int WheelSteps => 1;
+
+    /// <summary>Does what the key Enter does now, for a question that does not always answer with it.</summary>
+    private protected bool PressEnter() => _enter is { } enter ? enter() : ((IKeyTaker)this).TakeKey(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
+
+    /// <summary>Enter goes to the next part of the question or answers. Returns false when nobody wants the answer.</summary>
+    private protected bool TakeEnter()
+    {
+        if (_enter is { } enter) return enter();
         if (NextPart()) return true;
         Enter();
         if (_stage == PromptStage.Checking) ((IQuestion)this).EndCheck(CheckSlowly(_answer!, CancellationToken.None)?.GetAwaiter().GetResult());
@@ -119,6 +178,58 @@ internal interface IFilteredByTyping
 public abstract partial class ListPrompt<TSelf, T, TResult> : IFilteredByTyping
 {
     private bool _slash; // the user has begun the filter with "/"
+    private Node[] _clickable = []; // the items of the last picture: a list can be loaded again between a picture and a click
+
+    /// <summary>The item goes under the cursor. In a list with check marks it is switched, a branch opens or closes, and two quick clicks answer.</summary>
+    private protected override bool Clicked(UiClick click)
+    {
+        if (_filter.Click(click)) return true;
+        if (HitBy(click) is not { } node) return false;
+        Node? before = _at;
+        _at = node;
+        _numberTyped = 0;
+        Moved(before);
+        if (Checks(node))
+        {
+            Take(node);
+            return true;
+        }
+
+        if (EnterOpens) return Unfold(node, !node.IsUnfolded);
+        return click.IsDouble || OneClickTakes ? TakeEnter() || node != before : node != before;
+    }
+
+    /// <summary>The item that was hit, as long as the cursor can go there.</summary>
+    private protected Node? HitBy(UiClick click)
+    {
+        Build();
+        return click.Item >= 0 && click.Item < _clickable.Length && _clickable[click.Item] is var node && _view.Contains(node) && CanStand(node) ? node : null;
+    }
+
+    /// <summary>True for an item that a click switches on and off.</summary>
+    private protected virtual bool Checks(Node node) => IsMulti;
+
+    /// <summary>True for a list that works like a menu.</summary>
+    private protected virtual bool OneClickTakes => false;
+
+    private protected override int WheelSteps => 3;
+
+    /// <summary>The question that shows this list as a part of its own picture and gives it the clicks, or null.</summary>
+    private protected IKeyTaker? Owner { get; set; }
+
+    /// <summary>True when the items of this picture can be clicked. The item of a mark is its place in the visible ones.</summary>
+    private protected bool BeginClicks()
+    {
+        if (!UiScreen.TakesClicks(Owner ?? this)) return false;
+        _clickable = [.. _view];
+        return true;
+    }
+
+    /// <summary>Marks the rows of an item from this one on, when the window wants clicks.</summary>
+    private void Clickable(List<Row> rows, int from, int item)
+    {
+        for (int i = from; i < rows.Count; i++) rows[i] = ClickMap.Mark(rows[i], Owner ?? this, item);
+    }
 
     bool IFilteredByTyping.BeginFilter()
     {

@@ -249,6 +249,26 @@ internal abstract partial class LevelList
         };
     }
 
+    private LevelLine[] _clickable = []; // the lines of the last picture: a program can change the data between a picture and a click
+    private bool _clicks;
+
+    /// <summary>The component that shows these lines. The window sets it when it finds it.</summary>
+    public IKeyTaker? Owner { get; set; }
+
+    /// <summary>A click goes to a line, and opens or closes what is below it. Two quick clicks choose a node with nothing below it.</summary>
+    public bool Click(UiClick click)
+    {
+        if (click.Item < 0 || click.Item >= _clickable.Length) return false;
+        LevelLine wanted = _clickable[click.Item];
+        Refresh();
+        int line = _lines.FindIndex(one => one.Kind == wanted.Kind && ReferenceEquals(one.Node, wanted.Node));
+        if (line < 0 || wanted.Kind is LevelKind.End or LevelKind.Deep) return false;
+        bool moved = Go(line, 1);
+        LevelLine here = _lines[_line];
+        if (here.Kind == LevelKind.More || CanClose(here.Node)) return Switch(here);
+        return (click.IsDouble && Choose(here.Node)) || moved;
+    }
+
     /// <summary>Goes to this line, or to the next one in the direction where somebody can be. False when that is where the user is already.</summary>
     private bool Go(int to, int direction)
     {

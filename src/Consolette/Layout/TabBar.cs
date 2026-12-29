@@ -136,6 +136,13 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => key.Modifiers == 0 && _tabs.Count > 1 && HandleKey(key);
 
+    bool IKeyTaker.TakeClick(UiClick click)
+    {
+        if (click.Item < 0 || click.Item >= _tabs.Count || click.Item == _selected) return false;
+        Select(click.Item);
+        return true;
+    }
+
     IEnumerable<(string Key, string Text)> IKeyTaker.Keys => _tabs.Count > 1 ? [("←→", "tab")] : [];
 
     private List<Row> Picture(int width, int height, UiTheme theme)
@@ -166,6 +173,7 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
         // A name that is too long alone for the width leaves room for the signs beside it.
         int longest = Math.Max(1, width - 2 - sides - (first > 0 ? 2 : 0) - (last < _tabs.Count - 1 ? 2 : 0));
         var bar = new Row();
+        bool clicks = UiScreen.TakesClicks(this);
         if (first > 0) bar.Put("‹ ", theme.MutedStyle);
         int start = 0, end = 0;
         for (int i = first; i <= last; i++)
@@ -173,8 +181,8 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
             if (i > first) bar.Put(_style.Separator, line);
             string name = " " + RowKit.Shorten(names[i], longest) + " ";
             if (i == _selected) start = bar.Columns();
-            if (i == _selected && _style.Gradient && _selectedStyle is null) bar.Put(RowKit.Paint(name, theme.Gradient, open));
-            else bar.Put(name, i == _selected ? open : normal);
+            Row tab = i == _selected && _style.Gradient && _selectedStyle is null ? RowKit.Paint(name, theme.Gradient, open) : RowKit.Of(name, i == _selected ? open : normal);
+            bar.Put(clicks ? ClickMap.Mark(tab, this, i) : tab);
             if (i == _selected) end = bar.Columns();
         }
 

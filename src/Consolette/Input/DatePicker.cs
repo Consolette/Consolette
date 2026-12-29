@@ -112,6 +112,20 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
         return true;
     }
 
+    /// <summary>The first click takes the first day and the next one the last day. A default is there from the start, so a click begins with new days.</summary>
+    private protected override void Pick(DateOnly day, bool isDouble)
+    {
+        if (_last is not null) (_first, _last) = (null, null);
+        if (_first is { } first)
+        {
+            base.Pick(day, isDouble && day != first);
+            return;
+        }
+
+        Day = day;
+        NextPart();
+    }
+
     private protected override bool Back()
     {
         if (_first is not { } first) return false;

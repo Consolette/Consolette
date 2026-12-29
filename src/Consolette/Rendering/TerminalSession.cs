@@ -181,8 +181,7 @@ public static partial class TerminalSession
             if (OperatingSystem.IsWindows())
             {
                 NativeWindows.SetConsoleMode(NativeWindows.STD_INPUT_HANDLE,
-                    NativeWindows.ENABLE_WINDOW_INPUT | NativeWindows.ENABLE_MOUSE_INPUT |
-                    NativeWindows.ENABLE_PROCESSED_INPUT);
+                    NativeWindows.ENABLE_WINDOW_INPUT | NativeWindows.ENABLE_PROCESSED_INPUT);
             }
         }
 
@@ -250,7 +249,6 @@ public static partial class TerminalSession
         public const int STD_INPUT_HANDLE = -10;
         public const uint ENABLE_PROCESSED_INPUT = 0x0001;
         public const uint ENABLE_WINDOW_INPUT = 0x0008;
-        public const uint ENABLE_MOUSE_INPUT = 0x0010;
 
         [LibraryImport("kernel32.dll", SetLastError = true)]
         private static partial IntPtr GetStdHandle(int nConsoleHandle);

@@ -236,17 +236,22 @@ public sealed partial class UiScreen : IDisposable
         }
     }
 
-    private void Take() => _pressed = _reader!.TryReadKey(out _key, Stopped);
+    private void Take()
+    {
+        _pressed = _reader!.TryReadKey(out _key, Stopped);
+        _isClicked = _pressed && MouseReport.Of(_key) is { } report && KeyAt(report) is { };
+        if (_isClicked) _key = KeyAt(MouseReport.Of(_key)!.Value)!.Value; // a click on the name of a key presses it
+    }
 
     private ConsoleKeyInfo Taken()
     {
-        if (_pressed && _reader is StreamKeys && PromptLoop.IsCtrlC(_key)) // no system between them and us
+        if (_pressed && (_reader is StreamKeys || _isClicked) && PromptLoop.IsCtrlC(_key)) // no system between them and us
         {
             _interrupts++;
             End();
         }
 
-        if (_pressed) return _key;
+        if (_pressed) return _keys is null ? Clicked(_key) : _key;
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");
@@ -296,7 +301,7 @@ public sealed partial class UiScreen : IDisposable
 
     // In plain mode a picture is normal text: it comes at the start and after a key, when it is another one than before.
     private string? _spoken;
-    private bool _pressed;
+    private bool _pressed, _isClicked;
     private ConsoleKeyInfo _key;
 
     private void Speak()
@@ -331,6 +336,7 @@ public sealed partial class UiScreen : IDisposable
         if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => PlainText.Draw(_output.Colors, () => _draw().Fill(frame.Width, frame.Height))), frame.Height), frame.Height);
         LayOver(frame);
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
+        _clicks = HasMouse ? ClickMap.Take(frame) : null;
         Write(frame, used);
     }
 
@@ -407,7 +413,8 @@ public sealed partial class UiScreen : IDisposable
             if (_open || _isGone) return;
             _open = true;
             _opened++;
-            if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn);
+            if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
+            else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
         }
     }
 
@@ -419,7 +426,7 @@ public sealed partial class UiScreen : IDisposable
             _open = false;
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
-            if (!_plain) WriteCodes(IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h");
+            if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
 
@@ -458,6 +465,7 @@ public sealed partial class UiScreen : IDisposable
     public void Dispose()
     {
         GiveBack();
+        if (BringsMouse) Listen(false);
         if (_outer?._inner == this) _outer._inner = null;
         Console.CancelKeyPress -= Interrupted;
         _stop?.Dispose();

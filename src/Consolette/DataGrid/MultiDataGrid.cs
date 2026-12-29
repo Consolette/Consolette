@@ -83,6 +83,12 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
         return base.Use(key);
     }
 
+    private protected override bool Clicked(UiClick click)
+    {
+        _warning = string.Empty;
+        return base.Clicked(click);
+    }
+
     private protected override bool Chord(ConsoleKeyInfo key)
     {
         if (key.Key == ConsoleKey.A && key.Modifiers == ConsoleModifiers.Control)
