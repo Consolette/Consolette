@@ -129,7 +129,9 @@ window.addEventListener('load', () => setTimeout(async () => {
       }
     }
     ok('the large picture fits at every width', !wrong.length, wrong[0]);
-    ok('the control for the width changes the picture', widths.size >= 2, [...widths].join(', '));
+    const places = Number(fader.max) + 1;
+    ok('every place of the control for the width has its own width', widths.size === places, places + ' places for ' + [...widths].join(', '));
+    ok('the control for the width is there when it can change something', shown(fader) === (places > 1), places + ' places');
   }
 
   const field = document.getElementById('search');
@@ -233,7 +235,8 @@ def main():
             text = open(page, encoding="utf-8").read()
             text = re.sub(r"<base [^>]*>", "", text)  # only for a web server, here the pages come from the disk
             open(page, "w", encoding="utf-8").write(text.replace("</body>", PROBE + "</body>"))
-            for width, height, scheme in ((1280, 900, "light"), (390, 844, "dark")):
+            small = [(360, 740, "light")] if os.path.basename(page) == "index.html" else []  # room for one width of the large picture
+            for width, height, scheme in ((1280, 900, "light"), (390, 844, "dark"), *small):
                 jobs.append({"id": f"job{len(jobs)}-{scheme}", "page": os.path.basename(page), "width": width, "height": height, "scheme": scheme})
         if not jobs:
             sys.exit(f"no pages in {source}")

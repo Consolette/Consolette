@@ -106,7 +106,7 @@
     const shots = all('.shot', monitor), keys = all('input[name=shot]'), turn = document.getElementById('turn');
     const fader = document.getElementById('width'), columns = document.getElementById('columncount');
     const widths = monitor.dataset.widths.split(' ').map(Number);
-    let timer = 0;
+    let timer = 0, places = widths;
 
     function show(id) {
       shots.forEach(s => {
@@ -126,20 +126,28 @@
       turn.setAttribute('aria-pressed', on);
       turn.textContent = on ? 'Stop changing' : 'Change by itself';
     }
+    // The control has one place for every width that the page has room for. A small phone has room for one, and needs no control.
     function measure() {
+      const whole = fader.value === fader.max, before = places[places.length - 1 - fader.value];
+      monitor.style.removeProperty('--w');
       const one = document.createElement('span');
       one.textContent = '0'.repeat(50);
       one.style.position = 'absolute';
       monitor.append(one);
       const room = monitor.clientWidth - 2 * parseFloat(getComputedStyle(monitor).paddingLeft), fit = Math.floor((room + 1) / (one.getBoundingClientRect().width / 50));
       one.remove();
-      columns.textContent = `${widths.find(w => w <= fit) ?? widths.at(-1)} columns`;
+      places = widths.filter(w => w <= fit);
+      if (!places.length) places = widths.slice(-1);
+      fader.max = places.length - 1;
+      fader.value = whole ? fader.max : places.filter(w => w < before).length;
+      fader.parentElement.hidden = places.length < 2;
+      slide();
     }
     const slide = () => {
-      const width = widths[widths.length - 1 - fader.value];
+      const width = places[places.length - 1 - fader.value];
       // The right end is the whole page, all other places are exactly as wide as their columns.
-      if (width === widths[0]) monitor.style.removeProperty('--w'); else monitor.style.setProperty('--w', width);
-      measure();
+      if (width === places[0]) monitor.style.removeProperty('--w'); else monitor.style.setProperty('--w', width);
+      columns.textContent = `${width} columns`;
     };
 
     keys.forEach(k => k.addEventListener('change', () => { change(false); show(k.value); }));
@@ -147,7 +155,7 @@
     fader.addEventListener('input', () => { change(false); slide(); });
     monitor.addEventListener('click', () => change(false));
     addEventListener('resize', measure);
-    slide();
+    measure();
     show(shots[0].id);
     change(!calm.matches);
   }
