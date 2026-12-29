@@ -231,6 +231,18 @@ public sealed class LiveTests
         }));
     }
 
+    /// <summary>There is no room for a note about the other rows. The picture was empty then.</summary>
+    [Fact]
+    public void A_very_low_window_shows_the_first_row()
+    {
+        var screen = new MemoryScreen(20, 2);
+        screen.Run(() => UI.Live("one\ntwo\nthree", () =>
+        {
+            screen.Wait(0.2);
+            Film.Shows("one", screen);
+        }));
+    }
+
     [Fact]
     public void A_picture_higher_than_the_window_is_cut_while_it_moves_and_whole_at_the_end()
     {
