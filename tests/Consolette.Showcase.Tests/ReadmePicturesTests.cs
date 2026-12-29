@@ -21,7 +21,7 @@ public class ReadmePicturesTests
     [Fact]
     public void EveryPicture_IsTheOneInTheRepository()
     {
-        foreach ((string name, string svg) in ReadmePictures.All)
+        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All))
         {
             string file = Path.Combine(Root, "docs", "images", name + ".svg");
             Assert.True(File.Exists(file) && File.ReadAllText(file).ReplaceLineEndings("\n") == svg,
@@ -32,7 +32,7 @@ public class ReadmePicturesTests
     [Fact]
     public void EveryPicture_IsAWholeXmlFile_WithATitle()
     {
-        foreach ((string name, string svg) in ReadmePictures.All)
+        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All))
             Assert.False(string.IsNullOrWhiteSpace(XDocument.Parse(svg).Root!.Elements().First(e => e.Name.LocalName == "title").Value), name);
     }
 
@@ -44,6 +44,36 @@ public class ReadmePicturesTests
 
         static IEnumerable<string> Shown(string page, string folder) =>
             Regex.Matches(File.ReadAllText(Path.Combine(Root, page)), $@"!\[[^\]]{{20,}}\]\({folder}(\w+)\.svg\)").Select(m => m.Groups[1].Value);
+    }
+
+    [Fact]
+    public void TheLogo_IsMadeForADarkAndALightPage()
+    {
+        string readme = File.ReadAllText(Path.Combine(Root, "README.md"));
+        Assert.Contains("(prefers-color-scheme: dark)\" srcset=\"docs/images/logo-dark.svg\"", readme);
+        Assert.Contains("alt=\"Consolette\" src=\"docs/images/logo-light.svg\"", readme);
+        XElement[] logos = [.. ReadmeLogo.All.Select(logo => XDocument.Parse(logo.Svg).Root!)];
+        Assert.Single(logos.Select(logo => logo.Attribute("viewBox")!.Value).Distinct());
+        Assert.All(logos, logo =>
+        {
+            // No window and no page behind the letters, and nothing moves for somebody who does not want it.
+            Assert.DoesNotContain(logo.Descendants(), e => e.Name.LocalName == "rect");
+            Assert.Contains("prefers-reduced-motion", logo.ToString());
+            Assert.DoesNotContain("script", logo.ToString());
+        });
+    }
+
+    [Fact]
+    public void TheNumberOfComponents_IsRight() =>
+        Assert.Contains($" {Catalog.Catalog.Components.Count} components", File.ReadAllText(Path.Combine(Root, "README.md")));
+
+    /// <summary>The links of the head are HTML, because Markdown cannot stand in the middle.</summary>
+    [Fact]
+    public void EveryLinkInTheHeadOfTheReadme_LeadsSomewhere()
+    {
+        string[] links = [.. Regex.Matches(File.ReadAllText(Path.Combine(Root, "README.md")), "(?:href|src|srcset)=\"(?!https?:)([^\"]+)\"").Select(m => m.Groups[1].Value)];
+        Assert.True(links.Length >= 6, $"{links.Length} links");
+        Assert.All(links, link => Assert.True(File.Exists(Path.Combine(Root, link)), link));
     }
 
     /// <summary>What nuget.org shows can never be changed for a version that is out.</summary>

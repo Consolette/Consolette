@@ -18,13 +18,14 @@ public static class ReadmePictures
         ("questions", Draw("Questions", UiThemes.Mocha, Wide, Questions)),
         ("work", Draw("Work that runs", UiThemes.Aurora, Wide, Work)),
         ("code", Draw("Code, changes and data", UiThemes.Nord, Wide, Code)),
+        ("art", Draw("Art from text", UiThemes.Aurora, Wide, Art)),
         ("themes", Draw("One line of code changes all colors", UiThemes.Aurora, Wide, Themes)),
     ];
 
     public static void Write(string folder)
     {
         Directory.CreateDirectory(folder);
-        foreach ((string name, string svg) in All) File.WriteAllText(Path.Combine(folder, name + ".svg"), svg);
+        foreach ((string name, string svg) in All.Concat(ReadmeLogo.All)) File.WriteAllText(Path.Combine(folder, name + ".svg"), svg);
         ReadmeFilm.Take().Save(Path.Combine(folder, ReadmeFilm.Name + ".svg"), "A release in the terminal: questions, progress and a chart");
     }
 
@@ -62,6 +63,17 @@ public static class ReadmePictures
             "",
             new Rating("How was the setup?").Default(4)),
         new DatePicker("When should it start?").Default(new DateOnly(2026, 12, 31)).Today(new DateOnly(2026, 12, 29))).Gap(6);
+
+    private static Stack Art() => new(
+        new Banner("Ship it").Style(BannerStyles.Slant with { Gradient = true }),
+        "",
+        new Columns(
+            new Banner("Ready").Gradient(Gradient.Sunset).Style(BannerStyles.Shadow),
+            new Banner("2.0").Color(Tone.Success).Style(BannerStyles.Depth)).Gap(6),
+        "",
+        new Columns(
+            new Banner("Good morning").Style(BannerStyles.Thin),
+            new Banner("98.7 %").Font(BannerFonts.Small).Color(Tone.Warning)).Gap(8));
 
     private static Stack Work() => new(
         new DeployPage().Preview(Wide, 20));

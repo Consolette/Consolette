@@ -1,16 +1,39 @@
-# Consolette
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img alt="Consolette" src="docs/images/logo-light.svg" width="560">
+  </picture>
+</h1>
 
-[![Build](https://github.com/fihorvat/Consolette/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/fihorvat/Consolette/actions/workflows/build.yml)
+<p align="center">
+  <b>Console programs that are nice to look at, in C#.</b><br>
+  Tables, charts, progress, questions and whole screens take one line of code each.
+</p>
 
-Console programs that are nice to look at, in C#. Tables, charts, progress, questions and whole screens take one line of code each.
+<p align="center">
+  <a href="https://www.nuget.org/packages/Consolette"><img alt="Version on NuGet" src="https://img.shields.io/nuget/v/Consolette?label=NuGet&color=7c3aed"></a>
+  <a href="https://github.com/fihorvat/Consolette/actions/workflows/build.yml"><img alt="Build" src="https://github.com/fihorvat/Consolette/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0d9488"></a>
+</p>
+
+<p align="center">
+  <a href="https://fihorvat.github.io/Consolette/"><b>Try it in your browser</b></a> ·
+  <a href="docs/GUIDE.md">Guide</a> ·
+  <a href="docs/FEATURES.md">One line for every task</a> ·
+  <a href="docs/SHELLS.md">In your shell</a> ·
+  <a href="CHANGELOG.md">What is new</a>
+</p>
+
+<div align="center">
 
 ![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](docs/images/demo.svg)
 
+</div>
+
 - **No sizes.** You give the data. Widths, colors and line breaks come by themselves and follow the window.
 - **Works everywhere.** The same code prints plain text in a pipe, in a file and on a build server.
-- **Small and fast.** No dependencies, ready for trimming and Native AOT.
-
-[See every component in your browser](https://fihorvat.github.io/Consolette/) · [Guide](docs/GUIDE.md) · [One line for every task](docs/FEATURES.md)
+- **Small and fast.** No dependencies, ready for trimming and Native AOT. A table with 1,000 rows takes less than a millisecond.
+- **Everything fits together.** 84 components, 34 themes, and any component stands in any other.
 
 ## Start
 
@@ -58,7 +81,7 @@ Table.From(orders)
     .Column("Order", o => o.Id)
     .Column("Customer", o => o.Customer)
     .Column("Total", o => o.Total, c => c.Right().Format("0.00"))
-    .Column("State", o => o.Paid, c => c.Show(o => o.Paid ? "paid" : "open").ToneWhen(o => !o.Paid, Tone.Warning))
+    .Column("State", o => o.Paid, c => c.Show(o => o.Paid ? "paid" : "open"))
     .Print();
 ```
 
@@ -112,13 +135,28 @@ A `Split` divides the window into areas with names. Any component stands in any 
 
 ```csharp
 var window = Split.Columns("menu", "text").Area("menu", a => a.Size(16));
-window["menu"].Show(new Select<string>("Show").Items(["Orders", "Stock"]).OnAnswer(page => UI.Toast(page)));
+window["menu"].Show(new Select<string>("Show")
+    .Items(["Orders", "Stock"])
+    .OnAnswer(page => UI.Toast(page)));
 window["text"].Show(new Pane("12 deploys", "0 errors").Title("Today"));
 
 UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 ```
 
-Live data, dialogs and a list of all commands: [screens](docs/GUIDE.md#a-screen-of-several-parts), [on top of the screen](docs/GUIDE.md#on-top-of-the-screen).
+With `keys.Mouse()` people can click, too: buttons, rows, tabs and days (from version 0.2). Live data, dialogs and a list of all commands: [screens](docs/GUIDE.md#a-screen-of-several-parts), [on top of the screen](docs/GUIDE.md#on-top-of-the-screen).
+
+## Art from text
+
+![Five words in large letters: Ship it leans to the right in flowing colors, Ready has a shadow, 2.0 has depth, Good morning is drawn with thin lines, 98.7 percent in small letters](docs/images/art.svg)
+
+Any text becomes a title, in 13 looks and in the colors of your theme. It takes smaller letters when the window is narrow.
+
+```csharp
+new Banner("Ship it").Style(BannerStyles.Slant).Play(); // a light runs over it, then it stays
+new Banner("Ready").Style(BannerStyles.Shadow).Gradient(Gradient.Sunset).Print();
+```
+
+`Play` and the looks `Slant`, `Depth` and `Thin` come with version 0.2. The logo above is such a banner. More: [large letters and pictures](docs/FEATURES.md#big-letters-and-pictures).
 
 ## Themes
 
@@ -164,19 +202,24 @@ You pay only for what you use. A native program on macOS that prints one line is
 
 Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
 
-## Documentation
+## Learn more
 
 | | |
 |---|---|
 | [Guide](docs/GUIDE.md) | everything with examples: messages, tables, charts, questions, screens, logs, tests, commands |
 | [One line for every task](docs/FEATURES.md) | what works, and what does not work yet |
 | [Make your own](docs/EXTENDING.md) | components, questions, themes, spinners |
-| [In your shell](docs/SHELLS.md) | the command `cui` |
+| [In your shell](docs/SHELLS.md) | the command `cui` for zsh, bash, fish and PowerShell |
 | [The words of the library](docs/WORDS.md) | another language |
 | [Changelog](CHANGELOG.md) | what is new in every version |
-| [Contributing](CONTRIBUTING.md) | how to report something or to add it |
 
 Python and Go are planned, not available yet.
+
+## Take part
+
+Something is missing, or it looks wrong in your terminal? [Tell us](https://github.com/fihorvat/Consolette/issues/new/choose), a picture of the window helps a lot. If you want to change something yourself, [Contributing](CONTRIBUTING.md) shows the way from the first build to a new component.
+
+If Consolette is useful for you, a star helps others to find it.
 
 ## License
 
