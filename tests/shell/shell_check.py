@@ -141,6 +141,14 @@ def new_home(name):
     return home
 
 
+def plain_shell(home):
+    """sh with the prompt "> ". It does not edit its line, so nothing is typed before the prompt is there: else it would stand in the output."""
+    shell = Shell(["sh"], home)
+    shell.run("PS1='> '")
+    shell.prompt = r"\s+> $"
+    return shell
+
+
 def posix(name, words, init):
     home = new_home(name)
     shell = Shell(words, home, init)
@@ -335,10 +343,8 @@ def fish():
         check("fish: Tab finishes an option", "--title" in got, got[-300:])
         got = script(["fish", "--no-config", "-c"], source + 'complete -C "cui table --style RoundedZ"', home)
         check("fish: Tab finishes a value", "RoundedZebra" in got, got[-300:])
-        shell = Shell(["sh"], home)
+        shell = plain_shell(home)
         try:
-            shell.run("PS1='> '")
-            shell.prompt = r"\s+> $"
             # fish itself asks the terminal many things; one script for each question is simpler.
             common("fish", FishLines(shell))
         finally:
@@ -390,10 +396,8 @@ def pwsh():
         got = script(words, load + "Invoke-UI 'Load' { sh -c 'exit 3' }; \"code $LASTEXITCODE\"", home)
         check("pwsh: a program that fails behind a spinner is red", "code 3" in got and "✗ Load" in got, got[-300:])
 
-        shell = Shell(["sh"], home)
+        shell = plain_shell(home)
         try:
-            shell.run("PS1='> '")
-            shell.prompt = r"\s+> $"
             line = load.replace("$", "\\$") + "\\$i = [pscustomobject]@{Name='one';N=1}, [pscustomobject]@{Name='two';N=2} | Select-UI Name; \\\"n=\\$(\\$i.N * 10)\\\""
             got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("two", "\x1b[B\r")])
             check("pwsh: Select-UI gives the same object back", "n=20" in got, got[-300:])
@@ -459,9 +463,8 @@ def asks():
     home = new_home("asks")
     for name in ("one.md", "two.md"):
         open(f"{home}/projects/{name}", "w").close()
-    shell = Shell(["sh"], home)
+    shell = plain_shell(home)
     try:
-        shell.run("PS1='> '")
         rows = "printf 'name,cpu\\napi,41\\ndb,77\\n'"
 
         def answers(name, line, wanted, keys):
@@ -492,9 +495,8 @@ def shows():
     """What moves or stays on the screen. "read" in the pipe waits for a key, so the text before it has to come at once."""
     end, up = "\x1b[F", "\x1b[A"
     home = new_home("shows")
-    shell = Shell(["sh"], home)
+    shell = plain_shell(home)
     try:
-        shell.run("PS1='> '")
         shell.run("stty -echo")  # the terminal itself does not write the keys for "read"
         got, code = shell.run("{ echo one; read x < /dev/tty; echo $x; } | cui highlight", keys=[("one", "two\r")])
         check("sh: highlight shows a line as soon as it comes", code == "0" and "one\ntwo\n" in got, got[-300:])
@@ -555,9 +557,8 @@ def page():
         with open(f"{home}/{name}", "w") as file:
             file.write(text)
         os.chmod(f"{home}/{name}", 0o755)
-    shell = Shell(["sh"], home)
+    shell = plain_shell(home)
     try:
-        shell.run("PS1='> '")
         got, code = shell.run("./deploy", keys=[("Where to", down + enter), ("Change the real page", "production" + enter)])
         check("page: deploy", code == "0" and "╰ Deployed to production" in shell.shown() and os.path.exists(f"{home}/uploaded"), shell.shown())
         got, code = shell.run("./deploy", keys=[("Where to", "\x1b")])
