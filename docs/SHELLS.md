@@ -203,6 +203,7 @@ cui spin "Loading packages" -- npm install
 cui spin "Building" --lines -- make all
 for file in *.png; do convert "$file" "${file%.png}.webp"; echo "$file"; done | cui progress "Pictures" --total 120
 ls *.png | cui together "Shrinking" -- convert {} -resize 50% small/{}
+cui countdown 10s "The server starts again" && ./restart.sh
 ```
 
 `--style` takes another spinner of the library, and `--icons` your own signs, emoji or words. They change by
@@ -220,6 +221,10 @@ items at the same time. Items that fail stay red, and the others go on.
 and when a function ends with `exit`. In bash and zsh Ctrl+C ends the command and the whole script; in fish
 and PowerShell this is not tested yet. When the output is not a terminal, for example in a build on a
 server, there is no animation, only one line for the start and one for the end.
+
+`cui countdown` waits and shows how much time is left, for example `90s`, `5m` or `1h30m`. At the end nothing stays on the
+screen, and Ctrl+C ends the script too. `--style Digits` can be read from far away. How long a command takes stands behind
+its name after `cui spin`.
 
 Keys that somebody presses meanwhile are not shown. A command that reads from the terminal still gets its lines.
 

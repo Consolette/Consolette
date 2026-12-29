@@ -67,6 +67,23 @@ public static partial class Playbook
             .Text("Text", "api-1 answers in 23 ms")
             .Text("Sign", "", (s, sign) => s.Symbol(sign)),
 
+        Play.Film("TimeCounter", (k, time) => UI.Time(k.Text("Text"), counter =>
+            {
+                if (k.Changed("Style")) counter.Style(k.Pick<TimeCounterStyle>("Style"));
+                if (k.On("Count down")) counter.Down(TimeSpan.FromSeconds(10));
+                if (k.On("Tenths")) counter.Tenths();
+                time.Sleep(k.Number("Milliseconds")); // your work
+                if (k.On("Laps")) counter.Lap("Restore");
+                time.Sleep(k.Number("Milliseconds"));
+                if (k.On("Laps")) counter.Lap("Compile");
+            }))
+            .Choice("Style", Looks<TimeCounterStyle>(typeof(TimeCounterStyles)))
+            .Text("Text", "Build")
+            .Toggle("Count down")
+            .Toggle("Tenths")
+            .Toggle("Laps")
+            .Number("Milliseconds", 500, 5000, 2500, step: 500),
+
         Play.Of("Steps", k => new Steps("Order", "Payment", "Packing", "Delivery").Current(k.Number("Step")))
             .Choice("Style", Looks<StepsStyle>(typeof(StepsStyles)), (s, style) => s.Style(style))
             .Number("Step", 0, 4, 2)

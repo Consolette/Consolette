@@ -172,6 +172,8 @@ public sealed class TaskListTests
 
     [Theory]
     [InlineData(9.94, "9.9 s")]
+    [InlineData(9.96, "10 s")]
+    [InlineData(10.4, "10 s")]
     [InlineData(99 * 3600, "99:00:00 h")]
     [InlineData(400_000, "4 days 15 h")]
     public void Long_times_can_be_read(double seconds, string expected) => Assert.Equal(expected, WorkText.Took(TimeSpan.FromSeconds(seconds)));

@@ -62,6 +62,7 @@ public static class Catalog
         new(Work, "Spinner", "For work of which you do not know the end.", SpinnerExamples.All),
         new(Work, "Skeleton", "Quiet bars where the content will be, while it loads.", SkeletonExamples.All),
         new(Work, "Status", "One line that says how something is.", StatusExamples.All),
+        new(Work, "TimeCounter", "How long something takes, and how much time is left.", TimeCounterExamples.All),
         new(Work, "Steps", "The steps of a longer way, and where you are.", StepsExamples.All),
         new(Work, "TaskList", "Steps that follow each other, like a build or an installation.", TaskListExamples.All),
         new(Work, "Log", "Lines with a time and a level, for programs that run for a long time.", LogExamples.All),

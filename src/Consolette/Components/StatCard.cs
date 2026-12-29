@@ -4,6 +4,7 @@ namespace Consolette;
 public sealed partial class StatCard : UiBlock<StatCard>
 {
     private readonly StyledLine _value;
+    private readonly Func<UiTheme, Row>? _time; // only its picture, so that a card with a text does not carry a counter
     private readonly double? _number;
     private double? _change;
     private bool _downIsGood;
@@ -24,6 +25,9 @@ public sealed partial class StatCard : UiBlock<StatCard>
     public StatCard(StyledLine name, double value) : this(name, RowKit.Number(value), value)
     {
     }
+
+    /// <summary>A card with a name and a time that runs: <c>new StatCard("Up", new TimeCounter())</c>.</summary>
+    public StatCard(StyledLine name, TimeCounter time) : this(name, string.Empty) => _time = (time ?? throw new ArgumentNullException(nameof(time))).Value;
 
     private StatCard(StyledLine name, StyledLine value, double number) : this(name, value) => _number = number;
 
@@ -92,7 +96,7 @@ public sealed partial class StatCard : UiBlock<StatCard>
     private Row Value(StyledLine value, UiTheme theme)
     {
         UiStyle style = theme.TextStyle.Bold();
-        Row row = value.Row(theme, style);
+        Row row = _time?.Invoke(theme) ?? value.Row(theme, style);
         return _unit is null ? row : row.Put(_unit.Row(theme, style));
     }
 

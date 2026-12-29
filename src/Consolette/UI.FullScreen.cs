@@ -164,7 +164,7 @@ public sealed partial class UiScreen : IDisposable
     /// True when the picture has to be drawn again now. Nobody sees more than one picture in 16 ms, however often somebody asks for one. A test
     /// does not wait.
     /// </summary>
-    internal bool IsOutdated => IsUnknown || (_stale && (_output is MemoryOutput || Environment.TickCount64 - _drawnAt >= Pause));
+    internal bool IsOutdated => IsUnknown || ((_stale || HasChanged) && (_output is MemoryOutput || Environment.TickCount64 - _drawnAt >= Pause));
 
     /// <summary>True after another size and after something else was written over the picture. Then all of it is drawn, not only what is different.</summary>
     private bool IsUnknown =>
@@ -260,7 +260,7 @@ public sealed partial class UiScreen : IDisposable
     public void Wait(TimeSpan time)
     {
         if (!_interactive) End();
-        if (_output is MemoryOutput memory) memory.Pass(time);
+        if (_output is MemoryOutput memory) PassIn(memory, time);
         else WaitFor(null, time);
     }
 

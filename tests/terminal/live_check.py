@@ -20,6 +20,8 @@ usage: python3 tests/terminal/live_check.py [--show]
   12. Ctrl+C takes back the finished steps of a list and ends the program with 130, the second one ends it at once; a program that
      handles the key itself goes on, and without Undo nothing changes;
   13. icons of the user with different widths move, and the text beside them stays in its column until the end.
+  14. the time beside some work becomes one line, a countdown leaves nothing at its end, Ctrl+C ends the program in it with 130, and a clock
+     in a full screen moves by itself.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
@@ -143,6 +145,16 @@ switch (args[0])
             Thread.Sleep(300);
             work.Ok("Done");
         }
+        break;
+    case "time": UI.Time("Build", time => { Thread.Sleep(700); time.Lap("Restore"); Thread.Sleep(1500); }); break;
+    case "countdown": Console.WriteLine("before"); UI.Countdown("Break", TimeSpan.FromMilliseconds(int.Parse(args[1])), TimeCounterStyles.Ring); Console.WriteLine("after"); break;
+    case "clock": UI.FullScreen(screen => { screen.Show(new TimeCounter("Clock").Style(TimeCounterStyles.Bar)); screen.ReadKey(); }); break;
+    case "clock-await":
+        await UI.FullScreen(async screen =>
+        {
+            screen.Show(new TimeCounter("Clock").Style(TimeCounterStyles.Bar));
+            await Task.Delay(5000); // the work does not look at the keys
+        });
         break;
     case "full":
         foreach (string what in new[] { "Copying", "Packing" })
@@ -574,7 +586,47 @@ def cases(app):
         parts = [f"Part number {i} of 30" for i in range(1, 31)]
         return t.problems((t.lines() == parts[-9:] + ["the end"], f"not the end of the text: {t.lines()}"),)
 
-    helpers = {killed, handler, undo, undone_list, pump_a_little}
+    def the_time_beside_some_work():
+        t = LiveTool(app, "time", need="Restore")
+        moving = t.lines()
+        t.end()
+        lines = t.lines()
+        return t.problems((len(moving) == 2 and re.fullmatch(r"\S Build +[\d.]+ s", moving[0]), f"the time does not run beside the text: {moving}"),
+                          (len(lines) == 2 and re.fullmatch(r"✓ Build  [\d.]+ s", lines[0]) and re.fullmatch(r"  Restore  [\d.]+ s", lines[1]), f"not its line and its part: {lines}"))
+
+    def a_countdown_leaves_nothing():
+        t = LiveTool(app, "countdown", "2600", need="Break")
+        moving = t.lines()
+        t.end()
+        return t.problems((len(moving) == 9 and "Break" in moving[-1], f"no ring: {moving}"), (t.lines() == ["before", "after"], f"something stays: {t.lines()}"),
+                          (t.process.returncode == 0, f"the exit code is {t.process.returncode}"))
+
+    def ctrl_c_in_a_countdown():
+        t = LiveTool(app, "countdown", "60000", need="0:5")
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("after" not in t.lines(), "the program goes on"))
+
+    def moves_by_itself(mode):
+        t = LiveTool(app, mode, need="0:0")
+        first = shown = t.lines()
+        until = time.time() + 4
+        while shown == first and time.time() < until:
+            t.wait(limit=0.2)
+            shown = t.lines()
+        written = t.raw.count(b"Clock")
+        t.keys("q")
+        t.end()
+        return t.problems((len(shown) == 1 and shown != first and re.fullmatch(r"Clock  [━─]+ +0:0\d", shown[0]), f"the clock stands still: {first} {shown}"), (written <= 2, f"all of it is written again, {written} times"),
+                          (t.process.returncode == 0, f"the exit code is {t.process.returncode}"))
+
+    def a_clock_moves_while_a_full_screen_waits_for_a_key():
+        return moves_by_itself("clock")
+
+    def a_clock_moves_while_the_work_of_a_full_screen_waits():
+        return moves_by_itself("clock-await")
+
+    helpers = {moves_by_itself, killed, handler, undo, undone_list, pump_a_little}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 

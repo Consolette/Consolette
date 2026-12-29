@@ -292,6 +292,7 @@ could not be taken back: {0}
 d MMM
 d MMM yyyy
 day
+days
 ddd, d MMM yyyy
 details
 did not run
@@ -320,6 +321,7 @@ go there
 half a page
 headings
 hide it
+hours
 in {0}
 info:
 it cannot be read
@@ -331,6 +333,7 @@ like 2026-12-28
 loading
 mark
 middle
+min
 month
 move
 near {0}
@@ -383,6 +386,7 @@ put down
 run
 running:
 search
+sec
 send
 show all
 show it
@@ -408,6 +412,7 @@ text to look for
 there is no such file
 there is no such folder
 this folder
+time is up
 to
 to filter
 today

@@ -8,14 +8,14 @@ public class CommandTests
 {
     private static UiAppResult Try(params string[] words)
     {
-        UiTheme theme = UI.Theme;
+        (UiTheme theme, bool plain) = (UI.Theme, UI.Plain);
         try
         {
             return Program.App().Test(words);
         }
         finally
         {
-            UI.Theme = theme;
+            (UI.Theme, UI.Plain) = (theme, plain);
         }
     }
 
@@ -54,6 +54,20 @@ public class CommandTests
         Assert.Equal("Deploy finished", Run("say", "<bold>Deploy</> <green>finished</>"));
         Assert.Equal("╭─ Hi ─╮\n│ one  │\n│ two  │\n╰──────╯", Run("pane", "one\ntwo", "--title", "Hi"));
         Assert.Equal("src\n├─ a.cs\n╰─ b.cs", Run("tree", "src/a.cs", "src/b.cs"));
+    }
+
+    [Fact]
+    public void Countdown_says_how_long_it_waits_beside_the_output()
+    {
+        UiAppResult result = Try("countdown", "50ms", "Break");
+        Assert.Equal(("", "▸ Break  50 ms", 0), (result.Output, result.Errors.TrimEnd(), result.ExitCode));
+        Assert.Equal("running: Break  50 ms", Try("countdown", "50ms", "Break", "--plain").Errors.TrimEnd());
+        Assert.Equal("▸ 50 ms", Try("countdown", "50ms").Errors.TrimEnd());
+        Assert.StartsWith("✗ <time> needs a duration like 90s, 5m or 1h30m, not \"5\".", Wrong("countdown", "5", "Break"));
+        Assert.StartsWith("✗ <time> is missing.", Wrong("countdown"));
+        Assert.Contains("Digits", Tab("countdown", "5m", "--style", ""));
+        // On a terminal nothing stays. In a test the hours pass at once.
+        Assert.Equal((0, ""), Cui.Ask(_ => { }, "countdown", "3h", "Break", "--style", "Ring"));
     }
 
     // What Tab offers in fish: one line for each word, with its help behind a tab.

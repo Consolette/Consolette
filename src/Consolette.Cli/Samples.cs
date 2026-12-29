@@ -107,6 +107,7 @@ internal static class Samples
 
         Draws<SpinnerStyle>("Wait", "spin", "A command behind a spinner", "cui spin \"Loading packages\" -- npm install", typeof(SpinnerStyles), look => UI.Print(UI.Line(string.Join("  ", look.Frames)))),
         Draws<ProgressBarStyle>("Wait", "progress", "A bar that moves with every line", "./copy.sh | cui progress Copying --total 120", typeof(ProgressBarStyles), look => new ProgressBar("Copying", 62).Style(look).Print()),
+        Draws<TimeCounterStyle>("Wait", "countdown", "How much time is left", "cui countdown 5m Break && ./next.sh", typeof(TimeCounterStyles), look => new TimeCounter("Break").Down(TimeSpan.FromMinutes(5)).At(TimeSpan.FromSeconds(100)).Style(look).Print()),
         Draws("Wait", "together", "Many commands at the same time", "ls *.png | cui together Shrinking -- convert {} small/{}", () =>
         {
             new ProgressBar("Shrinking", 62).Print();

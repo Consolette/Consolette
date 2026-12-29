@@ -16,6 +16,7 @@ PROGRAMS = {  # name: the program, more for the project file, how many KB it can
     "empty": ('Console.WriteLine("Hello");', "", 0),
     "line": ('UI.Ok("Saved");', "", 850),
     "spinner": ('using (var work = UI.Status("Work")) work.Ok("Done");', "", 1300),
+    "time": ('UI.Time("Work", () => { });', "", 1500),
     "table": (TABLE, "", 1600),
     "table_small": (TABLE, SMALL, 1000),
 }
@@ -64,7 +65,7 @@ def main():
                 continue
             size, limit, (code, memory, text) = os.path.getsize(path), int(PROGRAMS[name][2] * ROOM), run(path)
             more = (size - empty) / 1024
-            good = more <= limit and code == 0 and {"empty": "Hello", "line": "Saved", "spinner": "Done"}.get(name, "api") in text
+            good = more <= limit and code == 0 and {"empty": "Hello", "line": "Saved", "spinner": "Done", "time": "Work"}.get(name, "api") in text
             failed += not good
             print(f"{'PASS' if good else 'FAIL'} {name:<12} {size / 1048576:5.2f} MB, {more:5.0f} KB more than an empty program (at most {limit}), {memory:4.1f} MB of memory" + ("" if good else f"\n     code {code}: {text[:300]}"))
     finally:

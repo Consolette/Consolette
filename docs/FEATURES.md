@@ -243,7 +243,12 @@ public static class MyUi
 | Your own icons at the end | `UI.Status("Loading", status => status.Signs("🎉", "🚧", "💥"))` | yes: good, with a warning, with an error; also in a progress and a list of steps |
 | Your own spinner as a style | `new Spinner("Loading").Style(SpinnerStyle.From("<", "^", ">", "v")).Print()` | yes |
 | Your own progress column | `UI.Progress(p => { p.Columns(c => c.Name().Show(t => new Badge($"{t.Progress:0}"))); p.Add("Copy", 9).Value(9); })` | yes, any component |
-| Stopwatch and timer | – | no |
+| How long some work takes | `UI.Time("Build", () => { })` | yes, the time runs beside the text and one line stays; also with a result and with `await` |
+| The parts of the work | `UI.Time("Build", time => { time.Lap("Restore"); time.Lap("Compile"); })` | yes |
+| A stopwatch | `new TimeCounter("Training").Tenths().Pause().Start().Lap("Round 1").Stop().Print()` | yes, 9 looks; it moves by itself in a live picture and in a full screen |
+| How much time is left | `UI.Countdown("The server starts again", TimeSpan.FromSeconds(2), TimeCounterStyles.Ring)` | yes, it waits and leaves nothing |
+| A call at the end of a countdown | `new TimeCounter("Tea").Down(TimeSpan.FromMinutes(4)).OnEnd(() => UI.Ok("The tea is ready")).Print()` | yes |
+| A card with a time that runs | `new StatCard("Running for", new TimeCounter()).Print()` | yes |
 
 ## Log
 

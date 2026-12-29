@@ -136,11 +136,22 @@ public sealed class LiveStatus : IDisposable
     {
         bool open;
         lock (_lock) open = (_part is not null || !_said) && !(_leavesNothing && _stage is not null); // a pipe keeps every line
-        if (open && error is null) Ok(_first); // the last text is only the end of the work, and the time is the one of all
-        else if (open && error is OperationCanceledException) Warn(UI.Line(Said($"{_text.PlainText} was cancelled")));
-        else if (open) Error(UI.Line(_text).Text(": " + error!.Message));
+        if (open)
+        {
+            (StyledLine text, StatusLevel level) = Ending(_first, _text, error);
+            End(text, level);
+        }
+
         Dispose();
     }
+
+    /// <summary>The line at the end of work that did not say itself how it went. <paramref name="last"/> is its last text.</summary>
+    internal static (StyledLine Text, StatusLevel Level) Ending(StyledLine first, StyledLine last, Exception? error) => error switch
+    {
+        null => (first, StatusLevel.Success), // the last text is only the end of the work, and the time is the one of all
+        OperationCanceledException => (UI.Line(Said($"{last.PlainText} was cancelled")), StatusLevel.Warning),
+        _ => (UI.Line(last).Text(": " + error.Message), StatusLevel.Error),
+    };
 
     private void Begin()
     {

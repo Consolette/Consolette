@@ -132,6 +132,7 @@ internal static class WorkText
         < 0 => "0 ms",
         < 0.1 => Text(Math.Floor(time.TotalMilliseconds), "0") + " ms",
         < 9.95 => Text(time.TotalSeconds, "0.0") + " s",
+        < 10 => Text(10, "0") + " s",
         < 60 => Text(Math.Floor(time.TotalSeconds), "0") + " s",
         < 3600 => Clock(time) + " min",
         < 360_000 => Clock(time) + " h",

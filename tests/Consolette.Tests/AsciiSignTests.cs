@@ -46,6 +46,7 @@ public sealed class AsciiSignTests : IDisposable
     [InlineData("⚠️ hot", "!  hot")]
     [InlineData("⚠ hot", "! hot")]
     [InlineData("⚡", "* ")]
+    [InlineData("‖ paused", "= paused")]
     [InlineData("👋🏽 語 é", "👋🏽 語 é")] // letters and pictures of other planes stay
     [InlineData("❤️‍🔥!", "* !")]
     [InlineData("\x1b[1m✅\x1b[0m", "\x1b[1mv \x1b[0m")]

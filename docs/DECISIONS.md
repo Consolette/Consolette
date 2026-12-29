@@ -165,3 +165,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - `UI.Culture`, when set, wins over the language for dates. Bool values in tables follow the language, log fields and JSON do not.
 - `UI.Language = "auto"` reads LC_ALL, LC_MESSAGES, LANG, then the system. The default stays "en", because the texts of the program itself would not change with it.
 - The words of a program are never translated, only what the library says by itself.
+- **`TimeCounter` and not `Timer` or `Stopwatch`:** both names are taken by .NET, and `System.Threading` is there in every program with implicit usings. Pause, Start, Stop and Lap are methods of the component, so there is no second object for the clock.
+- **A time that runs is drawn at the moment when it looks different.** In a full screen a part says with `ChangesIn` when that is: a clock with whole seconds costs one picture in a second, one that is not shown any more costs nothing. It moves only while the program waits for a key, for time or for other work, because the function that makes the picture belongs to the program.
+- **What passes is rounded down, what is left is rounded up.** So the last thing to see is "0:01", and never "0:00 left".
+- **`cui countdown` ends by the signal at Ctrl+C** and not with a code, as `cui spin`. After a normal end a script would go on, and `cui countdown 10s; ./restart.sh` would restart the server.

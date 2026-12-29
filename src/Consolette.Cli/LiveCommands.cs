@@ -32,6 +32,15 @@ internal static class LiveCommands
             .Example("for f in *.png; do convert \"$f\" \"${f%.png}.webp\"; echo \"$f\"; done | cui progress Pictures --total 120", "One step for each line")
             .Example("... | cui progress Upload --values --total 100", "The lines are 5, 12, 40 …")
             .About("When the output goes into a pipe or a file, the lines go there too."));
+
+        cui.AddCommand("countdown", "Waits and shows how much time is left", c => c
+            .Argument<TimeSpan>("time", "How long: 90s, 5m or 1h30m")
+            .Argument<string>("text", "What it is for", "")
+            .Option<TimeCounterStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TimeCounterStyle>(typeof(TimeCounterStyles))).Called("name")
+            .Do(Countdown)
+            .Example("cui countdown 10s \"The server starts again\" && ./restart.sh", "Time to press Ctrl+C")
+            .Example("cui countdown 25m Work --style Digits; cui notify \"Time for a break\"", "Digits that can be read from far away")
+            .About("At the end nothing stays on the screen. Ctrl+C ends the script too, so what comes after it does not run."));
     }
 
     /// <summary>What moves is drawn on the terminal, also when the output goes into a variable.</summary>
@@ -168,6 +177,32 @@ internal static class LiveCommands
             await next.CopyAsync(from.BaseStream).ConfigureAwait(false);
             from.Close(); // when nobody reads any more, the command learns it the same way
         }
+    }
+
+    // ------------------------------------------------------------------ countdown
+
+    private static void Countdown(TimeSpan time, string text, TimeCounterStyle? style)
+    {
+        UI.WriteTo(Screen, () =>
+        {
+            using var cancel = new CancellationTokenSource();
+            Task? waits = null;
+            // The signal ends this program, and with it the script. Before that the picture goes, or it would stay as if it still moved.
+            using var stop = new CtrlC(() =>
+            {
+                cancel.Cancel();
+                waits?.ContinueWith(_ => { }, TaskScheduler.Default).Wait();
+            });
+            stop.Begin(() => waits = UI.CountdownAsync(text, time, style, cancel.Token));
+            try
+            {
+                waits!.GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+                stop.WaitForSignal();
+            }
+        });
     }
 
     // ------------------------------------------------------------------ progress

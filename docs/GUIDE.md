@@ -248,6 +248,23 @@ if (!UI.Run("Looking for .NET", "dotnet", "--version").Ok) return; // its last l
 string answer = await UI.Markdown(pages.ToAsyncEnumerable()); // for example the answer of an AI model
 ```
 
+`UI.Time` shows how long your work takes, and `UI.Countdown` waits and shows how much time is left. `TimeCounter` is the same as a component, with large digits, a ring and more looks. It moves by itself in a live picture and in a full screen, also in a pane, a table or a `StatCard`.
+
+```csharp
+UI.Time("Build", time =>
+{
+    Thread.Sleep(800); // restore the packages
+    time.Lap("Restore");
+    Thread.Sleep(400); // compile
+    time.Lap("Compile");
+}); // ✓ Build  1.2 s, with the two parts below it
+
+UI.Countdown("The server starts again", TimeSpan.FromSeconds(3), TimeCounterStyles.Ring);
+
+var tea = new TimeCounter("Tea").Down(TimeSpan.FromMinutes(4)).OnEnd(() => UI.Ok("The tea is ready"));
+tea.Print(); // ▸ Tea  4:00 left
+```
+
 ## Steps
 
 `Run` does the work and shows how far it is. After a step that fails, the others do not run.

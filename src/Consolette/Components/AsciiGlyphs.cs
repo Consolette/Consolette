@@ -10,8 +10,8 @@ namespace Consolette;
 internal static class AsciiGlyphs
 {
     // The end of a text that was cut is ">", as pagers show it. A dot would make a shorter number out of a long one.
-    private const string From = "─━═╌┄╍┅▔▁▂▃▄▅▆▇█▉▊▋▌▍▎▏▐░▒▓│┃║╎┆┊┇•·∙●◉◆◇○◯◌◦■□▪▫▲△▼▽▶▷►▸▹◀◁◄◂✓✔✗✘✕×☐☑…«»‹›→←↑↓⚠ℹ★☆❯❮–—╸╺✅❌❎✖☒❗❕❓❔➕➖➗⛔⚪➜➡";
-    private const string To__ = "--=-----_..-=+*###||||||.:%|||::::*..**ooo...##..^^vv>>>>><<<<vvxxxxov><><>><^v!i**><----vxxxx!!??+-/xo>>";
+    private const string From = "─━═╌┄╍┅▔▁▂▃▄▅▆▇█▉▊▋▌▍▎▏▐░▒▓│┃║╎┆┊┇•·∙●◉◆◇○◯◌◦■□▪▫▲△▼▽▶▷►▸▹◀◁◄◂✓✔✗✘✕×☐☑…«»‹›→←↑↓⚠ℹ★☆❯❮–—╸╺✅❌❎✖☒❗❕❓❔➕➖➗⛔⚪➜➡‖";
+    private const string To__ = "--=-----_..-=+*###||||||.:%|||::::*..**ooo...##..^^vv>>>>><<<<vvxxxxov><><>><^v!i**><----vxxxx!!??+-/xo>>=";
 
     public static string Map(string text)
     {

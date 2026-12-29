@@ -106,6 +106,7 @@ public sealed partial class UiScreen
     private volatile int _keysThread; // the one that looked for a key last
     private volatile bool _asked; // the same as _stale, but it cannot wait until somebody waits for a key
     private long _drawnAt;
+    private long _changesAt = long.MaxValue; // on the clock of the output
     private bool _loads;
     private ITimer? _watch, _late;
 
@@ -195,6 +196,37 @@ public sealed partial class UiScreen
     }
 
     /// <summary>
+    /// The picture that is drawn now has a part that looks different after this time without a word of the program, such as a clock that runs. Then
+    /// it is drawn again, as soon as the program waits for something.
+    /// </summary>
+    internal void ChangesIn(TimeSpan time)
+    {
+        TimeProvider clock = _output.Clock;
+        long at = clock.GetTimestamp() + (long)Math.Ceiling(time.TotalSeconds * clock.TimestampFrequency);
+        if (at < Volatile.Read(ref _changesAt)) Volatile.Write(ref _changesAt, at);
+    }
+
+    /// <summary>True when the time of <see cref="ChangesIn"/> is over. In a test only its keys make new pictures.</summary>
+    private bool HasChanged => _output is not MemoryOutput && IsLate;
+
+    private bool IsLate => Volatile.Read(ref _changesAt) is < long.MaxValue and var at && _output.Clock.GetTimestamp() >= at;
+
+    /// <summary>In a film the time passes at once, and what moves by itself moves there too.</summary>
+    private void PassIn(MemoryOutput memory, TimeSpan time)
+    {
+        while (!memory.IsTest && time > TimeSpan.Zero && _changesAt < long.MaxValue)
+        {
+            TimeSpan step = memory.Clock.GetElapsedTime(memory.Clock.GetTimestamp(), _changesAt);
+            step = TimeSpan.FromTicks(Math.Min(time.Ticks, Math.Max(step.Ticks, TimeSpan.TicksPerMillisecond)));
+            memory.Pass(step);
+            time -= step;
+            if (IsLate && !Draw()) break;
+        }
+
+        memory.Pass(time);
+    }
+
+    /// <summary>
     /// Draws one picture now. When another thread draws at this moment nobody waits here: a program can call this while it holds a lock that the
     /// function for the picture needs too. What was asked for meanwhile comes a moment later, so the keys are read between two pictures.
     /// </summary>
@@ -211,6 +243,7 @@ public sealed partial class UiScreen
             if (!asks && _handing is not 0 and var thread && thread != Environment.CurrentManagedThreadId) return false; // it draws after the key
             _stale = _asked = false;
             _drawnAt = Environment.TickCount64;
+            Volatile.Write(ref _changesAt, long.MaxValue);
             DrawNow();
         }
         finally
@@ -250,7 +283,7 @@ public sealed partial class UiScreen
         if (!_open || _inner is not null || _draw is null || Volatile.Read(ref _waits) > 0 || _shown is not { } shown) return;
         try
         {
-            if (_stale || (shown.Width, shown.Height) != (Width, Height)) Draw();
+            if (_stale || HasChanged || (shown.Width, shown.Height) != (Width, Height)) Draw();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

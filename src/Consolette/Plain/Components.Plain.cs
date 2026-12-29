@@ -29,7 +29,7 @@ public sealed partial class StatCard
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
-        Row value = _value.Row(theme, theme.TextStyle.Bold());
+        Row value = _time?.Invoke(theme) ?? _value.Row(theme, theme.TextStyle.Bold());
         if (_change is { } change)
         {
             string text = change == 0 ? Said("no change") : !double.IsFinite(change) ? Said("change unknown") : change > 0 ? Said($"up {RowKit.Number(change)}%") : Said($"down {RowKit.Number(-change)}%");
@@ -102,6 +102,27 @@ public sealed partial class Spinner
 {
     private protected override List<Row> PlainLayout(int width, UiTheme theme) =>
         TextLayout.Wrap(_label.PlainText.Length == 0 ? RowKit.Of(Said("working") + " ...", theme.TextStyle) : new Row(_label.Row(theme, theme.TextStyle)).Put(" ...", theme.MutedStyle), width);
+}
+
+public sealed partial class TimeCounter
+{
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        (Moment now, List<Round> laps) = Look();
+        Row time = RowKit.Of(PlainText(now), theme.TextStyle);
+        if (now.State == WorkState.Paused) time.Put(", ", theme.MutedStyle).Put(Said("paused"), theme.TextStyle);
+        List<Row> rows = TextLayout.Wrap(PlainLooks.Pair(now.Label.InOneRow().Row(theme, theme.TextStyle), time), width);
+        foreach (Round lap in laps) rows.AddRange(TextLayout.Wrap(PlainLooks.Pair(lap.Name.Row(theme, theme.TextStyle), RowKit.Of(WorkText.Took(lap.Time), theme.TextStyle)), width));
+        return rows;
+    }
+
+    // Whole seconds while it runs. A tenth is old before somebody has heard it.
+    private string PlainText(in Moment now)
+    {
+        if (now.IsOver) return Said("time is up");
+        string left = Clock(Whole(now));
+        return now.Total is not null ? Said($"{left} left") : now.State == WorkState.Done || _tenths ? Spoken(now) : WorkText.Runs(now.Passed);
+    }
 }
 
 public sealed partial class ProgressBar

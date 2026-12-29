@@ -316,6 +316,17 @@ def stops(name):
                 check(f"{name}: the spinner says that {what} was cancelled", re.fullmatch(r"✗ Deploy  cancelled  [\d.]+ m?s", shell.shown().strip()), shell.shown())
             finally:
                 shell.close()
+        shell = Shell([*words, "cui countdown 60s Deploy; echo it went on"], home)
+        try:
+            shell.read("Deploy", 20)
+            shell.send("\x03")
+            until = time.time() + 10
+            while shell.process.poll() is None and time.time() < until:
+                shell.read("no such text", 0.1)
+            code = shell.process.poll()
+            check(f"{name}: Ctrl+C in a countdown ends the script and leaves nothing", code == -signal.SIGINT and shell.shown().strip() == "", f"{code} {shell.shown()}")
+        finally:
+            shell.close()
         check(f"{name}: a function can tidy up after Ctrl+C, and no file stays behind", os.path.exists(home + "/tidy") and not glob.glob(home + "/cui.*"), str(os.listdir(home)))
     finally:
         shutil.rmtree(home, ignore_errors=True)
@@ -450,6 +461,9 @@ def pipes():
     check("pipe: a line of a CSV that does not fit is said on the error stream", got == ("! Line 3 has 3 values, the head has 2\n", 0), str(got))
     got = ends("cui table Name,Load api,41 worker 2>&1 >/dev/null")
     check("pipe: rows that a script gives as words can be short", got == ("", 0), str(got))
+    began = time.time()
+    got = ends("cui countdown 700ms Work 2>&1 && echo it goes on")
+    check("pipe: a countdown is one line, and it waits", got == ("▸ Work  0.7 s\nit goes on\n", 0) and time.time() - began >= 0.7, str(got))
     # A pipe can be set so that it does not wait for its reader. Nothing may be lost then.
     got = ends("{ python3 -c 'import os; os.set_blocking(1, False)'; seq 1 50000 | cui progress Work; } | { sleep 1; tail -1; }")
     check("pipe: progress waits for a slow reader", got == ("50000\n", 0), str(got))
@@ -538,6 +552,9 @@ def shows():
         check("sh: the width is right when only the error stream is a terminal", "\n100\n" in got, got[-300:])
         got, code = shell.run("echo from the pipe | cui spin Work --plain -- cat | cat")
         check("sh: the command behind a spinner reads the pipe, also with --plain", "\nfrom the pipe\n" in got, got[-300:])
+        shell.run("clear")
+        got, code = shell.run("cui countdown 1.2s Work --style Boxes && echo it goes on")
+        check("sh: a countdown waits, leaves nothing and goes on", code == "0" and "╭────╮" in got and "sec" in got and "╭" not in shell.shown() and "\nit goes on\n" in shell.shown(), shell.shown())
         shell.run("cui copy hello")
         check("sh: copy speaks to the terminal", "\x1b]52;c;aGVsbG8=" in shell.text, shell.text[-300:])
         # In ( ), because the old bash of macOS sometimes writes "child setpgid: Operation not permitted" between two programs of a loop.
