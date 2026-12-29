@@ -275,5 +275,5 @@ td:first-child + td .bar { background: var(--accent); }
   .codebox .source { padding-top: 2.7rem; padding-right: 1rem; }
   .monitor { padding: 14px; font-size: 12px; }
 }
-@media (hover: none) { kbd, .bottom p + p { display: none; } }
+@media (hover: none) and (pointer: coarse) { kbd, .bottom p + p { display: none; } }
 @media print { .top, .menu, .pager, .copybtn, .playbar, .desk { display: none !important; } }

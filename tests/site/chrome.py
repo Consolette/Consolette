@@ -14,7 +14,7 @@ CODES = {"Enter": ("\r", 13), "Tab": ("", 9), "Escape": ("", 27), "Backspace": (
 class Chrome:
     """Chrome reads orders from one pipe and answers into another one, each of them ends with a zero."""
 
-    def __init__(self, path):
+    def __init__(self, path, *more):
         self.folder = tempfile.TemporaryDirectory()
         order_read, self.orders = os.pipe()
         self.answers, answer_write = os.pipe()
@@ -24,7 +24,7 @@ class Chrome:
             os.dup2(read, 3)
             os.dup2(write, 4)
 
-        self.process = subprocess.Popen([path, "--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-pipe",
+        self.process = subprocess.Popen([path, "--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-pipe", *more,
                                          f"--user-data-dir={self.folder.name}/profile", "about:blank"],
                                         preexec_fn=wire, close_fds=False, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(order_read)

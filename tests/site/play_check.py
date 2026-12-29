@@ -130,6 +130,17 @@ class Checks:
         self.has(page, "Backspace works", LINE, 'The program gets "Ann @ 5"')
         self.end(page, "textbox.html")
 
+    # ---------------------------------------------------------------- a computer without a mouse
+
+    def no_mouse(self):
+        page = self.open("select.html#try")
+        self.ok("this Chrome has no mouse", page.run("matchMedia('(pointer: none)').matches"))
+        self.ok("the keys for a finger are not there", page.run("getComputedStyle(document.querySelector('.touch')).display") == "none")
+        page.run("document.querySelector('.living').focus()")
+        self.has(page, "without a mouse a line says how the keys come back too", LINE, "gives them back")
+        self.ok("the names of the keys are there", page.run("[...document.querySelectorAll('kbd')].some(k => k.getClientRects().length)"))
+        self.end(page, "select.html without a mouse")
+
     # ---------------------------------------------------------------- a phone
 
     def phone(self):
@@ -210,6 +221,11 @@ class Checks:
         self.end(page, "all components")
 
 
+# 1 is "none" for Chrome. The computers of GitHub have no mouse, all others get this from here.
+NO_MOUSE = "--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=1,availablePointerTypes=1"
+MOUSE = "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
+
+
 def run(chrome_path, site, tell=print):
     """Returns the number of failures."""
     with tempfile.TemporaryDirectory() as root:
@@ -217,10 +233,12 @@ def run(chrome_path, site, tell=print):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=root))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            with Chrome(chrome_path) as chrome:
+            with Chrome(chrome_path, MOUSE) as chrome:
                 checks = Checks(chrome, f"http://127.0.0.1:{server.server_port}/Consolette/", tell)
                 for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.every):
                     check()
+            with Chrome(chrome_path, NO_MOUSE) as checks.chrome:
+                checks.no_mouse()
         finally:
             server.shutdown()
             server.server_close()

@@ -44,7 +44,7 @@ function styles() {
 
 // ---------------------------------------------------------------- keys
 
-const Finger = matchMedia('(hover: none)');
+const Finger = matchMedia('(hover: none) and (pointer: coarse)');
 const Named = new Set(['Enter', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 /** The name of a key for the program, or nothing when the key belongs to the browser: Tab, Ctrl+C, F5 and others. */

@@ -71,5 +71,5 @@
   .switch { min-height: 40px; }
   .switch input { width: 20px; height: 20px; }
 }
-@media (hover: none) { .touch { display: grid; } .touch[hidden] { display: none; } }
+@media (hover: none) and (pointer: coarse) { .touch { display: grid; } .touch[hidden] { display: none; } }
 @media print { .play { display: none; } }

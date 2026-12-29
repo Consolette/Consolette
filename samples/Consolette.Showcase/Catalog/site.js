@@ -193,7 +193,7 @@
 
     // The living example: the first key or click brings the program, the keys that come before it is there are kept.
     if (living) {
-      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: matchMedia('(hover: none)').matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
+      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
       const stage = Object.assign(document.createElement('div'), { className: 'stage' });
       living.before(stage);
       stage.append(living, hint);
