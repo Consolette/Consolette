@@ -69,6 +69,7 @@ for name in format tests terminal screen code resize print fullscreen crash inpu
     red=1
     echo "check: $name RED"
     grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback|^ {6}" "$WORK/$name.log" | cut -c1-240 | head -30
+    grep -A3 "Error Message:" "$WORK/$name.log" | cut -c1-240 | head -30 # what a unit test says, for example a number
     echo "  ... last lines:"
     tail -8 "$WORK/$name.log" | cut -c1-240
   fi

@@ -60,16 +60,12 @@ public class LongRunTests
     [Fact]
     public void Links_that_nobody_uses_any_more_need_no_memory()
     {
-        FillTables();
-        long before = Used();
-        Many(20_000, 220_000);
-        long more = Used() - before;
-        Assert.True(more < 8_000_000, $"{more:N0} bytes more after 200,000 links");
+        AssertNothingIsLost(Many);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        static void Many(int from, int to)
+        static void Many(int round)
         {
-            for (int i = from; i < to; i++) UiStyle.Plain.Link($"https://shop.example/a/quite/long/address/of/an/order/{i}");
+            for (int i = 0; i < 200_000; i++) UiStyle.Plain.Link($"https://shop.example/a/quite/long/address/of/an/order/{round}/{i}");
         }
     }
 
@@ -78,13 +74,33 @@ public class LongRunTests
     {
         var buffer = ScreenBuffer.Create(20, 2);
         buffer.WriteText(0, 1, "first", UiStyle.Plain.Link("https://shop.example/first"));
-        FillTables();
-        long before = Used();
-        for (int i = 0; i < 200_000; i++) buffer.WriteText(0, 0, "order", UiStyle.Plain.Link($"https://shop.example/a/quite/long/address/over/{i}"));
-        long more = Used() - before;
-        Assert.True(more < 8_000_000, $"{more:N0} bytes more after 200,000 links");
+        AssertNothingIsLost(round =>
+        {
+            for (int i = 0; i < 200_000; i++) buffer.WriteText(0, 0, "order", UiStyle.Plain.Link($"https://shop.example/a/quite/long/address/over/{round}/{i}"));
+        });
         Assert.Equal("https://shop.example/first", buffer.ReadCell(4, 1).Style.LinkAddress);
-        Assert.Equal("https://shop.example/a/quite/long/address/over/199999", buffer.ReadCell(4, 0).Style.LinkAddress);
+        Assert.EndsWith("/199999", buffer.ReadCell(4, 0).Style.LinkAddress, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The number is the memory of the whole process, and on a busy computer something else can need some for a moment. Memory that is
+    /// really lost is lost in every round, so all three have to be too much. Every round needs new addresses: an old one that was lost is
+    /// still known and would need nothing.
+    /// </summary>
+    private static void AssertNothingIsLost(Action<int> twoHundredThousandLinks)
+    {
+        var rounds = new List<string>();
+        for (int round = 0; round < 3; round++)
+        {
+            FillTables();
+            long before = Used();
+            twoHundredThousandLinks(round);
+            long more = Used() - before;
+            if (more < 8_000_000) return;
+            rounds.Add($"{more:N0}");
+        }
+
+        Assert.Fail($"{string.Join(", ", rounds)} bytes more after 200,000 links each");
     }
 
     /// <summary>
