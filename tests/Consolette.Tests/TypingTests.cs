@@ -83,6 +83,53 @@ public sealed class TypingTests
         Assert.Equal((ConsoleKey.Enter, ConsoleModifiers.Shift), (shiftEnter.Key, shiftEnter.Modifiers));
     }
 
+    [Theory]
+    [InlineData("\e[13", ";2u")]
+    [InlineData("\e[1;", "5C")]
+    [InlineData("\e[<0;1", "0;5M")]
+    public void Codes_that_come_in_pieces_over_a_slow_line_are_one_key(string first, string rest)
+    {
+        // Letter by letter, as .NET gives them.
+        var keys = new Queue<ConsoleKeyInfo>(Letters(first));
+        long began = 0;
+        ConsoleKeyInfo one = KeyCodes.Whole(keys.Dequeue(), () =>
+        {
+            if (keys.Count > 0) return true;
+            if (began == 0) began = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds < 100) return false;
+            foreach (ConsoleKeyInfo key in Letters(rest)) keys.Enqueue(key);
+            return true;
+        }, keys.Dequeue);
+        Assert.Empty(keys);
+        Assert.False(TypedAhead.TryTake(out _));
+
+        // As bytes, from /dev/tty or a connection.
+        var decoder = new KeyDecoder();
+        decoder.Add(Encoding.UTF8.GetBytes(first));
+        Thread.Sleep(100);
+        decoder.Pause();
+        Assert.False(decoder.HasKey);
+        decoder.Add(Encoding.UTF8.GetBytes(rest));
+        Assert.Equal(one, decoder.HasKey ? decoder.Next() : default);
+        Assert.False(decoder.HasKey);
+    }
+
+    [Fact]
+    public void A_letter_that_comes_in_pieces_is_one_letter_and_a_single_Esc_does_not_wait()
+    {
+        var decoder = new KeyDecoder();
+        decoder.Add([0xe6, 0x97]);
+        Thread.Sleep(60);
+        decoder.Pause();
+        decoder.Add([0xa5]);
+        Assert.Equal('日', decoder.Next().KeyChar);
+
+        decoder.Add([0x1b]);
+        Thread.Sleep(60);
+        decoder.Pause();
+        Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
+    }
+
     // ---------- the cursor ----------
 
     /// <summary>Draws the question into a window in memory, as the ask loop does it.</summary>

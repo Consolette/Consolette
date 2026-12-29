@@ -74,7 +74,17 @@ internal sealed class KeyDecoder
     /// <summary>Nothing came for a moment: an Esc that still waits for more is the key Esc.</summary>
     public void Pause()
     {
-        if (_bytes.Count > 0 && Stopwatch.GetElapsedTime(_last).TotalMilliseconds > 30) Decode(more: false);
+        if (_bytes.Count > 0 && Stopwatch.GetElapsedTime(_last).TotalMilliseconds > (HasBegun(_bytes) ? Rest : 30)) Decode(more: false);
+    }
+
+    /// <summary>So many milliseconds can lie between two pieces of one code. A slow line cuts it anywhere.</summary>
+    public const int Rest = 500;
+
+    /// <summary>True for the beginning of a code or of a letter that nobody can type by hand, so its rest is on the way.</summary>
+    public static bool HasBegun(List<byte> code)
+    {
+        int start = code.Count > 1 && code[1] == 0x1b ? 1 : 0;
+        return code[0] >= 0x80 || (code[0] == 0x1b && code.Count > start + 2 && code[start + 1] is (byte)'[' or (byte)'O');
     }
 
     /// <summary>Nothing more comes.</summary>

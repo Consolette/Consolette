@@ -6,7 +6,7 @@ namespace Consolette;
 /// </summary>
 internal static class KeyCodes
 {
-    /// <summary>A code arrives at once, also over a slow line. Nobody presses two keys so fast.</summary>
+    /// <summary>So long an Esc waits for the rest of a code. Nobody presses two keys so fast.</summary>
     private const int Milliseconds = 25;
 
     /// <summary>No code is longer. What comes then is text.</summary>
@@ -33,7 +33,7 @@ internal static class KeyCodes
 
         code.Add((byte)next.KeyChar);
         ConsoleKeyInfo? other = null;
-        while (other is null && !KeyDecoder.IsWhole(code) && code.Count < Longest && Follows(isWaiting))
+        while (other is null && !KeyDecoder.IsWhole(code) && code.Count < Longest && Follows(isWaiting, KeyDecoder.HasBegun(code) ? KeyDecoder.Rest : Milliseconds))
         {
             next = read();
             if (next.KeyChar is >= ' ' and <= '~') code.Add((byte)next.KeyChar);
@@ -45,11 +45,11 @@ internal static class KeyCodes
         return TypedAhead.TryTake(out ConsoleKeyInfo known) ? known : default;
     }
 
-    private static bool Follows(Func<bool> isWaiting)
+    private static bool Follows(Func<bool> isWaiting, int milliseconds = Milliseconds)
     {
         for (int waited = 0; !isWaiting(); waited += 5)
         {
-            if (waited >= Milliseconds) return false;
+            if (waited >= milliseconds) return false;
             Thread.Sleep(5);
         }
 
