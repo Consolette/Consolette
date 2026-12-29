@@ -64,7 +64,17 @@ internal sealed class PictureSheet
         sure = true;
         (int Width, int Height) cell = NativeTerminal.CellSize();
         PictureMode wanted = UI.Pictures;
-        if (wanted == PictureMode.Auto && Enum.TryParse(TerminalDetection.Env("CONSOLETTE_PICTURES"), ignoreCase: true, out PictureMode chosen)) wanted = chosen;
+        if (wanted == PictureMode.Auto)
+        {
+            wanted = TerminalDetection.Env("CONSOLETTE_PICTURES")?.Trim().ToLowerInvariant() switch
+            {
+                "blocks" => PictureMode.Blocks,
+                "kitty" => PictureMode.Kitty,
+                "sixel" => PictureMode.Sixel,
+                _ => PictureMode.Auto,
+            };
+        }
+
         if (wanted != PictureMode.Auto) return (wanted, cell);
         if (HasNone()) return (PictureMode.Blocks, cell);
 

@@ -12,7 +12,7 @@ public sealed class Gradient
     public Gradient(params UiColor[] colors)
     {
         ArgumentNullException.ThrowIfNull(colors);
-        _colors = colors.Length > 0 ? [.. colors] : [UiColor.None];
+        _colors = colors.Length > 0 ? colors.AsSpan().ToArray() : [UiColor.None];
     }
 
     /// <summary>The colors in their order.</summary>
@@ -31,7 +31,12 @@ public sealed class Gradient
     }
 
     /// <summary>The same colors in the opposite order.</summary>
-    public Gradient Reversed() => new([.. _colors.Reverse()]);
+    public Gradient Reversed()
+    {
+        UiColor[] colors = _colors.AsSpan().ToArray();
+        Array.Reverse(colors);
+        return new(colors);
+    }
 
     /// <summary>Warm red to yellow.</summary>
     public static Gradient Sunset { get; } = new("#ff5f6d", "#ff9966", "#ffd166");

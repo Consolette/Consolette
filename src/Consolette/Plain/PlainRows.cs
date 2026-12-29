@@ -30,13 +30,18 @@ internal static class PlainRows
 
         while (plain.Count > 0 && plain[^1].Count == 0) plain.RemoveAt(plain.Count - 1);
         // What stood behind a line at the left side moves to the edge.
-        if (indent is > 0 and < int.MaxValue) plain = [.. plain.Select(row => row.Count == 0 ? row : row.Take(indent, int.MaxValue))];
+        if (indent is > 0 and < int.MaxValue) plain = plain.ConvertAll(row => row.Count == 0 ? row : row.Take(indent, int.MaxValue));
         return plain;
     }
 
     /// <summary>The rows in this width. A word is often longer than its sign, so a full row can become too long.</summary>
-    public static List<Row> Within(List<Row> rows, int width) =>
-        rows.Exists(row => row.Columns() > width) ? [.. rows.SelectMany(row => TextLayout.Wrap(row, width))] : rows;
+    public static List<Row> Within(List<Row> rows, int width)
+    {
+        if (!rows.Exists(row => row.Columns() > width)) return rows;
+        var all = new List<Row>(rows.Count + 1);
+        foreach (Row row in rows) all.AddRange(TextLayout.Wrap(row, width));
+        return all;
+    }
 
     /// <summary>One row without anything that is drawn.</summary>
     public static Row Of(Row row) => Of(row, out _);
@@ -108,7 +113,7 @@ internal static class PlainRows
         _ => null,
     };
 
-    private static bool IsEmpty(Row row) => row.All(part => string.IsNullOrWhiteSpace(part.Text));
+    private static bool IsEmpty(Row row) => row.TrueForAll(part => string.IsNullOrWhiteSpace(part.Text));
 
     private static int Indent(Row row)
     {

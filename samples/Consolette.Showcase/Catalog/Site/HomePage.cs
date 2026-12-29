@@ -239,7 +239,7 @@ internal sealed partial class SiteWriter
         int start = readme.IndexOf("\n## Speed\n", StringComparison.Ordinal);
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
-        string html = SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]);
+        string html = LinksOfPages(SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]), "");
         return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</section>";
 
         static string LinkTo(TextPage text) => $"<p><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a>: {SiteText.Escape(text.Page.Description)}</p>";

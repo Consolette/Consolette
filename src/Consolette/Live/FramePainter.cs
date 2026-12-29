@@ -67,7 +67,8 @@ internal sealed class FramePainter(ColorMode colors)
     public void Erase(int width)
     {
         if (_shown is null) return;
-        int rows = Enumerable.Range(0, _shown.Height).Sum(y => Math.Max(1, (UsedColumns(_shown, y) + width - 1) / width));
+        int rows = 0;
+        for (int y = 0; y < _shown.Height; y++) rows += Math.Max(1, (UsedColumns(_shown, y) + width - 1) / width);
         Put($"\x1b[{rows}A\r\x1b[J");
         _shown = null;
     }

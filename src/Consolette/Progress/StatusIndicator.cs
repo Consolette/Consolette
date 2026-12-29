@@ -109,7 +109,8 @@ public sealed class StatusIndicator : UiBlock<StatusIndicator>
         if (_message.PlainText.Length == 0) return [RowKit.Of(sign, signStyle)];
         if (width < indent + 4) return TextLayout.Wrap(RowKit.Of(sign, signStyle).Put(" ", default).Put(_message.Row(theme, text)), width);
         List<Row> rows = _message.Layout(width - indent, text);
-        return [.. rows.Select((row, i) => (i == 0 || _style.Bar ? RowKit.Of(sign, signStyle) : []).Pad(indent).Put(row))];
+        for (int i = 0; i < rows.Count; i++) rows[i] = (i == 0 || _style.Bar ? RowKit.Of(sign, signStyle) : []).Pad(indent).Put(rows[i]);
+        return rows;
     }
 
     /// <summary>Draws the message into the buffer at (x, y) and returns the rows used.</summary>

@@ -23,10 +23,13 @@ public sealed partial record UiTheme
         if (other.IsLight == IsLight) throw new ArgumentException($"One theme has to be light and the other dark, but \"{Name}\" and \"{other.Name}\" are both {(IsLight ? "light" : "dark")}.", nameof(other));
         UiTheme self = IsAuto ? this with { Pair = null } : this;
         if (other.IsAuto) other = other with { Pair = null };
-        self = AutoTheme.BuiltIn(self);
-        other = AutoTheme.BuiltIn(other);
-        return this with { Pair = IsLight ? (other, self) : (self, other) };
+        return Of(AutoTheme.BuiltIn(self), AutoTheme.BuiltIn(other));
     }
+
+    /// <summary>A pair of two themes as they are. It looks nothing up, so a small program keeps only the two themes that it can show.</summary>
+    internal UiTheme Of(UiTheme other) => Of(this, other);
+
+    private UiTheme Of(UiTheme self, UiTheme other) => this with { Pair = IsLight ? (other, self) : (self, other) };
 
     /// <summary>True for a theme that has a light and a dark form and waits for the terminal to choose one.</summary>
     internal bool IsAuto => Pair is not null;
@@ -51,7 +54,7 @@ internal static class AutoTheme
     private static (bool Light, UiColor Background)? _found;
 
     /// <summary>The default theme: Aurora in a dark terminal, Daybreak in a light one.</summary>
-    public static UiTheme Default { get; } = UiThemes.Aurora.Auto();
+    public static UiTheme Default { get; } = UiThemes.Aurora.Of(UiThemes.Daybreak);
 
     public static UiTheme PartnerOf(UiTheme theme)
     {

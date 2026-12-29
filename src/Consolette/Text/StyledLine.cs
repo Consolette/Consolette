@@ -118,7 +118,7 @@ public sealed partial class StyledLine : UiComponent
     }
 
     /// <summary>The text without colors.</summary>
-    public string PlainText => _pieces is null && Draft is null ? _plain : Pieces.Count == 1 ? Pieces[0].Text : string.Concat(Pieces.Select(p => p.Text));
+    public string PlainText => _pieces is null && Draft is null ? _plain : Pieces.Count == 1 ? Pieces[0].Text : string.Concat(Pieces.ConvertAll(p => p.Text));
 
     /// <summary>Adds the pieces of another text with their colors.</summary>
     internal StyledLine Append(StyledLine? other)
@@ -132,10 +132,10 @@ public sealed partial class StyledLine : UiComponent
 
     /// <summary>The same line; the parts without a color of their own get this style.</summary>
     internal StyledLine In(UiStyle style) =>
-        new([.. Pieces.Select(piece => piece with { Paint = piece.Paint.On(new Markup.Paint(Tone.Default, style, null)) })]) { _oneRow = _oneRow, _highlight = _highlight };
+        new(Pieces.ConvertAll(piece => piece with { Paint = piece.Paint.On(new Markup.Paint(Tone.Default, style, null)) })) { _oneRow = _oneRow, _highlight = _highlight };
 
     /// <summary>A copy with other texts in the same colors.</summary>
-    internal StyledLine Change(Func<string, string> change) => new([.. Pieces.Select(piece => piece with { Text = change(piece.Text) })]) { _oneRow = _oneRow, _highlight = _highlight };
+    internal StyledLine Change(Func<string, string> change) => new(Pieces.ConvertAll(piece => piece with { Text = change(piece.Text) })) { _oneRow = _oneRow, _highlight = _highlight };
 
     /// <summary>The same text without line breaks and tabs, for a name that has one row.</summary>
     internal StyledLine InOneRow()
@@ -155,7 +155,7 @@ public sealed partial class StyledLine : UiComponent
     {
         if (text is null || text.IsEmpty) return this;
         if (text.IsPlain) Pieces.Add(new Markup.Piece(text._plain, paint));
-        else Pieces.AddRange([.. text.Pieces.Select(piece => piece with { Paint = piece.Paint.On(paint) })]);
+        else Pieces.AddRange(text.Pieces.ConvertAll(piece => piece with { Paint = piece.Paint.On(paint) }));
         return this;
     }
 
@@ -179,7 +179,7 @@ public sealed partial class StyledLine : UiComponent
         UiTheme theme = ThemeManager.Current;
         Row row = Row(theme, under);
         List<Row> rows = _oneRow && !UI.Plain ? [row.Cut(width)] : TextLayout.Wrap(row, width);
-        return theme.Glyphs == ThemeGlyphs.Ascii ? [.. rows.Select(RowKit.ToAscii)] : rows;
+        return theme.Glyphs == ThemeGlyphs.Ascii ? rows.ConvertAll(RowKit.ToAscii) : rows;
     }
 
     internal override List<Row> RowsFor(int width) => Layout(width);

@@ -10,7 +10,9 @@ public static partial class ScreenText
     public static string Plain(ScreenBuffer buffer)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        return string.Join('\n', Enumerable.Range(0, buffer.Height).Select(row => PlainRow(buffer, row)));
+        var rows = new string[buffer.Height];
+        for (int row = 0; row < rows.Length; row++) rows[row] = PlainRow(buffer, row);
+        return string.Join('\n', rows);
     }
 
     internal static string PlainRow(ScreenBuffer buffer, int row)

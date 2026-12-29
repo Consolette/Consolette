@@ -735,6 +735,34 @@ for a flag, else a line of text with the same rules. In a pipe and on a build se
 `.Shell("shop> ")` before `.Run(args)` gives the program its own shell: without arguments it asks for one command after
 the other, with suggestions, colors, `help` and a history that stays.
 
+## Small programs
+
+A native program is one file that starts at once and needs no .NET. It carries only the parts of the library that it uses:
+
+```sh
+dotnet publish -c Release -r osx-arm64 -p:PublishAot=true
+```
+
+| Program | File | Memory |
+|---|---|---|
+| `Console.WriteLine`, without the library | 1.1 MB | 5.3 MB |
+| `UI.Ok("Saved")` | 1.7 MB | 6.0 MB |
+| a spinner | 2.1 MB | 6.5 MB |
+| a table | 2.4 MB | 6.6 MB |
+| a table, with the setting below | 1.8 MB | 6.2 MB |
+
+Measured on a Mac. The largest part of a table is the way it reads your own types. A program that does not need that can leave it out
+in its project file:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="Consolette.Reflection" Value="false" Trim="true" />
+</ItemGroup>
+```
+
+Then `[Display]` and `[Description]` of an enum are not read, so `ExtraLarge` is always "Extra large". Everything else stays the same,
+also `Table.From` with your own classes.
+
 ## In your shell
 
 `cui` brings the same tables, charts and questions to zsh, bash, fish and PowerShell. It is one small

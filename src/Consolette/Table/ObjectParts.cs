@@ -61,6 +61,9 @@ internal static class ObjectParts
         return type.IsArray || (typeof(IEnumerable).IsAssignableFrom(type) && IsCollection(type.Namespace)) ? ObjectKind.List : ObjectKind.Object;
     }
 
+    /// <summary>True when the object has names and values. The usual dictionaries need no look at their type.</summary>
+    public static bool IsDictionary(object item) => item is IDictionary || (Features.Reflection && KindOf(item.GetType()) == ObjectKind.Dictionary);
+
     private static bool IsCollection(string? place) =>
         place is "System.Text.Json.Nodes" || place?.StartsWith("System.Collections", StringComparison.Ordinal) == true;
 
@@ -82,7 +85,7 @@ internal static class ObjectParts
 
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = Trimmed)]
     private static bool IsDictionary(Type type) =>
-        typeof(IDictionary).IsAssignableFrom(type) || IsPairs(type) || Array.Exists(type.GetInterfaces(), IsPairs);
+        typeof(IDictionary).IsAssignableFrom(type) || (Features.Reflection && (IsPairs(type) || Array.Exists(type.GetInterfaces(), IsPairs)));
 
     private static bool IsPairs(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
@@ -143,6 +146,7 @@ internal static class ObjectParts
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "A pair that is made in the program has both of its properties.")]
     private static (string Name, object? Value) Pair(object entry)
     {
+        if (!Features.Reflection) return (entry.ToString() ?? string.Empty, null);
         Type type = entry.GetType();
         return (RowKit.Text(type.GetProperty("Key")?.GetValue(entry)), type.GetProperty("Value")?.GetValue(entry));
     }

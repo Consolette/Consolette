@@ -161,6 +161,8 @@ From building a component to the finished text with colors:
 
 A small program shows its first table after 22 ms. Published with Native AOT the whole command `cui` starts, draws a table and ends in 5 ms.
 
+You pay only for what you use. A native program on macOS that prints one line is 1.7 MB large and needs 6 MB of memory, 0.7 MB more than the same program without the library: [Small programs](docs/GUIDE.md#small-programs).
+
 Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
 
 ## Documentation

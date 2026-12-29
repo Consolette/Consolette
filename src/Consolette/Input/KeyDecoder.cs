@@ -24,7 +24,18 @@ internal sealed class KeyDecoder
     public bool NextIsCtrl(ConsoleKey letter) => _keys.TryPeek(out ConsoleKeyInfo key) && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
 
     /// <summary>True when somebody has pressed Ctrl+C and nobody has read it yet.</summary>
-    public bool HasCtrlC => _keys.Any(PromptLoop.IsCtrlC);
+    public bool HasCtrlC
+    {
+        get
+        {
+            foreach (ConsoleKeyInfo key in _keys)
+            {
+                if (PromptLoop.IsCtrlC(key)) return true;
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>Ctrl+C has ended something already, so it and what was typed before it is not for the next one.</summary>
     public void DropCtrlC()
@@ -169,7 +180,7 @@ internal sealed class KeyDecoder
             return end + 1;
         }
 
-        int[] numbers = [.. text.Split(';').Select(n => int.TryParse(n.Split(':')[0], out int value) ? value : 0)];
+        int[] numbers = Array.ConvertAll(text.Split(';'), n => int.TryParse(n.Split(':')[0], out int value) ? value : 0);
         int held = numbers.Length > 1 ? Math.Max(0, numbers[1] - 1) : 0;
         ConsoleModifiers modifiers = ((held & 1) != 0 ? ConsoleModifiers.Shift : 0) | ((held & 2) != 0 || start > 0 ? ConsoleModifiers.Alt : 0)
             | ((held & 4) != 0 ? ConsoleModifiers.Control : 0);

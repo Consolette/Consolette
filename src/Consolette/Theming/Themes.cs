@@ -238,7 +238,7 @@ public static class UiThemes
     ];
 
     /// <summary>Finds a built-in theme by its name, for example from a setting. Case, spaces and "-" do not matter.</summary>
-    public static UiTheme? Find(string name) => string.Concat((name ?? string.Empty).Where(char.IsLetterOrDigit)).ToLowerInvariant() switch
+    public static UiTheme? Find(string name) => new string(Array.FindAll((name ?? string.Empty).ToCharArray(), char.IsLetterOrDigit)).ToLowerInvariant() switch
     {
         "aurora" => Aurora,
         "daybreak" => Daybreak,

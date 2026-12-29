@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Consolette;
 
 /// <summary>How colors are encoded in a <see cref="UiColor"/>.</summary>
@@ -99,8 +101,7 @@ public readonly struct UiColor : IEquatable<UiColor>
     {
         color = None;
         if (hex.Length == 3) hex = $"{hex[0]}{hex[0]}{hex[1]}{hex[1]}{hex[2]}{hex[2]}";
-        if (hex.Length != 6 || !hex.All(char.IsAsciiHexDigit)) return false;
-        int value = Convert.ToInt32(hex, 16);
+        if (hex.Length != 6 || !int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int value)) return false;
         color = Rgb((byte)(value >> 16), (byte)(value >> 8), (byte)value);
         return true;
     }

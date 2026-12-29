@@ -227,18 +227,20 @@ internal sealed partial class SiteWriter
     {
         Index(text.Page.Title, text.File, "Page", text.Page.Description);
         foreach (var (id, words) in text.Page.Headings) Index(words, $"{text.File}#{id}", text.Page.Title);
-        // A link to another Markdown file goes to its page, or to the file on GitHub when it has none.
-        string html = RelativeLink().Replace(text.Page.Html, m =>
-        {
-            string path = m.Groups[1].Value, part = m.Groups[2].Value;
-            if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return m.Value;
-            string file = SiteText.Slug(Path.GetFileNameWithoutExtension(path)) + ".html";
-            if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && _texts.Any(t => t.File == file)) return $"href=\"{file}{part}\"";
-            string onGitHub = new Uri(new Uri("https://github.com/docs/"), path).AbsolutePath;
-            return $"href=\"{Repository}/blob/main{onGitHub}{part}\"";
-        });
+        string html = LinksOfPages(text.Page.Html, "docs/");
         Page(text.File, text.Page.Title, Short(text.Page.Description), $"<h1>{SiteText.Escape(text.Page.Title)}</h1>\n<div class=\"text\">{html}</div>");
     }
+
+    /// <summary>A link to another Markdown file goes to its page, or to the file on GitHub when it has none. The text comes from a file in this folder.</summary>
+    private string LinksOfPages(string html, string folder) => RelativeLink().Replace(html, m =>
+    {
+        string path = m.Groups[1].Value, part = m.Groups[2].Value;
+        if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return m.Value;
+        string file = SiteText.Slug(Path.GetFileNameWithoutExtension(path)) + ".html";
+        if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && _texts.Any(t => t.File == file)) return $"href=\"{file}{part}\"";
+        string onGitHub = new Uri(new Uri("https://github.com/" + folder), path).AbsolutePath;
+        return $"href=\"{Repository}/blob/main{onGitHub}{part}\"";
+    });
 
     private static string Short(string text) => text.Length <= 160 ? text : text[..text.LastIndexOf(' ', 157)] + "…";
 

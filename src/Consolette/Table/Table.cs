@@ -91,7 +91,7 @@ public sealed partial class Table : UiComponent
     public Table Columns(params StyledLine[] headers)
     {
         ArgumentNullException.ThrowIfNull(headers);
-        return Change(() => _columns.AddRange(headers.Select(header => new ColumnSpec { Header = header })));
+        return Change(() => _columns.AddRange(Array.ConvertAll(headers, header => new ColumnSpec { Header = header })));
     }
 
     /// <summary>Adds a column for every header of a list.</summary>
@@ -388,23 +388,26 @@ public sealed partial class Table : UiComponent
         int hidden, changes;
         lock (_gate)
         {
-            (columns, rows, footer, hidden, changes) = ([.. AllColumns()], [.. _rows], _footer, _hidden, _changes);
+            (columns, rows, footer, hidden, changes) = (new List<ColumnSpec>(AllColumns()), [.. _rows], _footer, _hidden, _changes);
             natural = _numbered || _naturalLimit != widest || UI.Plain ? null : _natural;
         }
 
-        if (_maxRows < int.MaxValue && rows.Count(row => row.Kind == RowKind.Data) is var all && all > _maxRows)
+        int all = 0;
+        if (_maxRows < int.MaxValue) rows.ForEach(row => all += row.Kind == RowKind.Data ? 1 : 0);
+        if (all > _maxRows)
         {
             hidden += all - _maxRows;
             int left = _maxRows;
-            rows = [.. rows.TakeWhile(row => row.Kind != RowKind.Data ? left > 0 : left-- > 0)];
+            int end = rows.FindIndex(row => row.Kind != RowKind.Data ? left <= 0 : left-- <= 0);
+            if (end >= 0) rows = rows.GetRange(0, end);
         }
 
         if (_numbered && columns.Count > 0)
         {
             int number = 0;
             columns = [new ColumnSpec { Header = "#", Alignment = TextAlignment.Right, Tone = Tone.Muted }, .. columns];
-            rows = [.. rows.Select(row => row.Kind != RowKind.Data ? row
-                : new Entry { Cells = [new TableCell(++number), .. row.Cells], Tone = row.Tone })];
+            rows = rows.ConvertAll(row => row.Kind != RowKind.Data ? row
+                : new Entry { Cells = [new TableCell(++number), .. row.Cells], Tone = row.Tone });
             if (footer is not null) footer = [new TableCell(string.Empty), .. footer];
         }
 
@@ -412,14 +415,14 @@ public sealed partial class Table : UiComponent
         {
             if (HasHeader && columns.Exists(column => TableCell.BreaksMarkdown(column.Header.PlainText)))
                 columns = columns.ConvertAll(column => column.With(column.Header.Change(TableCell.Escape)));
-            rows = [.. rows.Select(Escaped)];
+            rows = rows.ConvertAll(Escaped);
             if (footer is not null) footer = Escaped(new Entry { Cells = footer }).Cells;
         }
 
         if (UI.Plain)
         {
             // A word is longer than its sign, so it has to be there before the columns get their widths.
-            rows = [.. rows.Select(row => new Entry { Kind = row.Kind, Cells = Array.ConvertAll(row.Cells, cell => cell.InWords()), Tone = row.Tone })];
+            rows = rows.ConvertAll(row => new Entry { Kind = row.Kind, Cells = Array.ConvertAll(row.Cells, cell => cell.InWords()), Tone = row.Tone });
             if (footer is not null) footer = Array.ConvertAll(footer, cell => cell.InWords());
         }
 

@@ -110,6 +110,48 @@ public sealed class ListWorkTests
         PipeTests.With("as big as it gets\n", () => Assert.Equal(Size.Big, UI.Select<Size>("Size")));
     }
 
+    /// <summary>What a small native program leaves out with the setting Consolette.Reflection in its project file.</summary>
+    [Fact]
+    public void Without_reflection_an_enum_has_the_words_of_its_name_and_tables_stay()
+    {
+        try
+        {
+            AppContext.SetSwitch("Consolette.Reflection", false);
+            string table = new Table("Name", "Value").Row("one", Other.MiddleOne).Row("two", new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 })
+                .Row("three", new[] { 1, 2 }).Row("four", new Pairs()).ToText();
+            Assert.Contains("Middle one", table);
+            Assert.DoesNotContain("Given name", table);
+            Assert.Contains("a: 1, b: 2", table);
+            Assert.Contains("1, 2", table);
+            Assert.Contains("[c, 3]", table);
+            Assert.Contains("api-1", Table.From(Servers).ToText());
+        }
+        finally
+        {
+            AppContext.SetSwitch("Consolette.Reflection", true);
+        }
+
+        Assert.Contains("c: 3", new Table("Value").Row(new Pairs()).ToText());
+        Assert.Contains("Given name", new Table("Value").Row(Other.Second).ToText());
+    }
+
+    private enum Other
+    {
+        [Display(Name = "Given name")]
+        MiddleOne,
+
+        [Display(Name = "Given name")]
+        Second,
+    }
+
+    /// <summary>A dictionary of a program that has only the generic interface.</summary>
+    private sealed class Pairs : IEnumerable<KeyValuePair<string, int>>
+    {
+        public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => new List<KeyValuePair<string, int>> { new("c", 3) }.GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     [Fact]
     public void Short_forms_start_on_an_item()
     {

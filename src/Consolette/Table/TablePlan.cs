@@ -130,7 +130,9 @@ public sealed partial class Table
             if (free < 0)
             {
                 (int[] words, int[] least) = Words();
-                bool narrow = budget < words.Sum(word => Math.Min(word, 8));
+                int readable = 0;
+                foreach (int word in words) readable += Math.Min(word, 8);
+                bool narrow = budget < readable;
                 if (narrow && n > 1 && !_table._keepColumns && !_style.Markdown) return false;
                 Shrink(_widths, words, least, Math.Max(n, budget));
                 return true;
@@ -140,7 +142,9 @@ public sealed partial class Table
             var shares = new double[_columns.Count];
             for (int i = 0; i < shares.Length; i++) shares[i] = _columns[i].Share;
             free = Give(free, shares);
-            if (_table._expand) Give(free, [.. _columns.Select((c, i) => c.Width > 0 ? 0.0 : _widths[i])]);
+            if (!_table._expand) return true;
+            for (int i = 0; i < shares.Length; i++) shares[i] = _columns[i].Width > 0 ? 0 : _widths[i];
+            Give(free, shares);
             return true;
         }
 
@@ -355,7 +359,7 @@ public sealed partial class Table
             if (frame) _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Outer, First = true });
             if (_table.HasHeader || markdown) // without a header it is no table in Markdown
             {
-                _lines.Add(Cells(Part.Header, [.. _columns.Select(c => new TableCell(_table.HasHeader ? c.Header : string.Empty))]));
+                _lines.Add(Cells(Part.Header, _columns.ConvertAll(c => new TableCell(_table.HasHeader ? c.Header : string.Empty)).ToArray()));
                 if (_style.Head != LineKind.None && !cards) _lines.Add(new Line { Part = Part.Rule, Height = 1, Kind = _style.Head });
             }
 
@@ -712,7 +716,8 @@ public sealed partial class Table
         {
             var rows = new List<Row>();
             if (_table._title is { } title) rows.AddRange(title.Layout(width, _theme.HeadingStyle));
-            int names = _table.HasHeader && width >= 12 ? Math.Min(width / 2, _columns.Max(c => c.Header.Measure(width).Width)) : 0;
+            int names = 0;
+            if (_table.HasHeader && width >= 12) _columns.ForEach(c => names = Math.Min(width / 2, Math.Max(names, c.Header.Measure(width).Width)));
             Row rule = RowKit.Of(RowKit.Repeat('─', width), _theme.BorderStyle);
 
             void Add(Part part, TableCell[] cells, Entry? entry)
@@ -740,7 +745,7 @@ public sealed partial class Table
                 else Add(Part.Data, row.Cells, row);
             }
 
-            if (_rows.Count == 0) rows.Add(RowKit.Of(string.Join(", ", _columns.Select(c => c.Header.PlainText)), _theme.MutedStyle).Cut(width));
+            if (_rows.Count == 0) rows.Add(RowKit.Of(string.Join(", ", _columns.ConvertAll(c => c.Header.PlainText)), _theme.MutedStyle).Cut(width));
             if (_footer is not null)
             {
                 rows.Add(rule);
@@ -749,7 +754,7 @@ public sealed partial class Table
 
             foreach (StyledLine note in notes) rows.AddRange(note.Layout(width, _theme.MutedStyle));
             bool ascii = _style.Ascii || _theme.Glyphs == ThemeGlyphs.Ascii;
-            rows = [.. rows.Select(row => ascii ? RowKit.ToAscii(row.Cut(width)) : row.Cut(width))];
+            rows = rows.ConvertAll(row => ascii ? RowKit.ToAscii(row.Cut(width)) : row.Cut(width));
             return UI.Plain ? PlainRows.Within(rows, width) : rows;
         }
     }

@@ -27,6 +27,7 @@ The hook runs `tools/check.sh` before every commit: formatting, unit tests, real
 - Every public member has a `/// <summary>` of one or two short sentences.
 - The library has no dependencies, uses no reflection except where it says so, and works with trimming and Native AOT.
 - What is not used must cost nothing: no work and no big objects in static fields, make them at the first use.
+- A native program carries only what it uses, and `tests/size/size_check.py` watches it. So the core that every program needs (texts, rows, themes, output, `Table`) works with the methods of `List` and `Array`, not with LINQ, and it does not ask types for their members outside of `Features.Reflection`.
 - Every text that the library shows goes through `Said("…")`. [WORDS.md](docs/WORDS.md) lists them all.
 - `tools/format.sh` formats the code. A warning stops the build.
 

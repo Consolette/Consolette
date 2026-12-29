@@ -546,7 +546,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
         if (HasKeys && frame.Height > 0) QuietKeys.Keep();
         _painter.Draw(frame);
-        TabState tab = UI.TabProgress ? _parts.Select(p => p.Tab).FirstOrDefault(t => t.State != 0) : default;
+        TabState tab = UI.TabProgress ? _parts.Find(p => p.Tab.State != 0)?.Tab ?? default : default;
         if (tab != _tab) _painter.Put(tab.Codes);
         _tab = tab;
         if (text) _painter.Put(TogetherEnd);
@@ -589,7 +589,12 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         List<Row> rest = RestRows(window), rows = [];
         _restRows = rest.Count;
         int room = Math.Max(1, window.Rows - rest.Count);
-        for (int i = 0; i < _parts.Count; i++) rows.AddRange(_parts[i].Shown.Take(Math.Max(1, room - rows.Count - (_parts.Count - i - 1))));
+        for (int i = 0; i < _parts.Count; i++)
+        {
+            int most = Math.Max(1, room - rows.Count - (_parts.Count - i - 1));
+            rows.AddRange(_parts[i].Shown.GetRange(0, Math.Min(most, _parts[i].Shown.Count)));
+        }
+
         if (rows.Count > room) rows.RemoveRange(room, rows.Count - room);
         if (_toasts is { } toasts) rows = toasts.Cover(rows, window.Room, room, ThemeManager.Current);
         return Frame(rest, rows, window.Width);

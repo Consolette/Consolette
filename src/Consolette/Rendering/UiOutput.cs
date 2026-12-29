@@ -139,7 +139,7 @@ public abstract class UiOutput
 
         if (!IsInteractive && this is not MemoryOutput && PlainText.Draw(Colors == ColorMode.None, component.LinesForFile) is { } lines)
         {
-            WriteLine(string.Join(Environment.NewLine, lines.Select(row => Colors == ColorMode.None ? string.Concat(row.Select(part => part.Text)).TrimEnd() : ScreenText.Ansi(row, Colors))));
+            WriteLine(string.Join(Environment.NewLine, lines.ConvertAll(row => Colors == ColorMode.None ? string.Concat(row.ConvertAll(part => part.Text)).TrimEnd() : ScreenText.Ansi(row, Colors))));
             return lines.Count;
         }
 
@@ -173,7 +173,7 @@ public abstract class UiOutput
         diff.Compute(ScreenBuffer.Create(frame.Width, frame.Height), frame, Colors);
         // One row can go on in the line of the program. A program that reads the screen aloud gets no blanks.
         if (before.Length == 0 && frame.Height > 1 && !UI.Plain) before = FreshLine(Size.Width);
-        if (diff.Bytes.Length == 0) before += string.Concat(Enumerable.Repeat("\r\n", frame.Height)); // only blank rows
+        if (diff.Bytes.Length == 0) before += new StringBuilder().Insert(0, "\r\n", frame.Height); // only blank rows
         byte[] codes = Encoding.UTF8.GetBytes(before);
         var all = new byte[codes.Length + diff.Bytes.Length + (after?.Length ?? 0)];
         codes.CopyTo(all, 0);
@@ -184,14 +184,14 @@ public abstract class UiOutput
 
     private sealed class ConsoleOutput(bool error) : UiOutput
     {
-        private static readonly LiveStage Moving = new(drawsByItself: true); // both streams are the same window
+        private static LiveStage? _moving; // both streams are the same window
         private Stream? _stream;
 
         internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
 
-        internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving : null;
+        internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
 
-        internal override bool ShowsPixels => Stage is { KeepsText: false } && !TerminalSession.IsActive;
+        internal override bool ShowsPixels => IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving) is not { KeepsText: true } && !TerminalSession.IsActive;
 
         // A program that catches its text with Console.SetOut gets it as plain lines, like a pipe.
         public override bool IsInteractive => !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);
@@ -210,8 +210,16 @@ public abstract class UiOutput
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {
-            if (IsInteractive && Moving.Take(this, bytes)) return;
+            if (IsInteractive && Volatile.Read(ref _moving)?.Take(this, bytes) == true) return;
             WriteRaw(bytes);
+        }
+
+        /// <summary>It is made for the first thing that moves, so a program without one has nothing of it in its memory.</summary>
+        private static LiveStage Moving()
+        {
+            if (Volatile.Read(ref _moving) is { } there) return there;
+            var made = new LiveStage(drawsByItself: true);
+            return Interlocked.CompareExchange(ref _moving, made, null) ?? made;
         }
 
         internal override void WriteRaw(ReadOnlySpan<byte> bytes)

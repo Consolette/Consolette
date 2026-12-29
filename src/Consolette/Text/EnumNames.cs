@@ -16,7 +16,7 @@ internal static class EnumNames
 
     public static string Of(Enum value) => Known.GetOrAdd(value, static one =>
         // Flags come as "Read, Write".
-        string.Join(", ", one.ToString().Split(", ").Select(name => Given(one.GetType(), name) ?? Words(name))));
+        string.Join(", ", Array.ConvertAll(one.ToString().Split(", "), name => Given(one.GetType(), name) ?? Words(name))));
 
     /// <summary><c>ExtraLarge</c> becomes <c>Extra large</c>, and short names such as <c>USB</c> stay.</summary>
     public static string Words(string name)
@@ -37,6 +37,7 @@ internal static class EnumNames
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Without the field, for example after trimming, the value has the words of its name.")]
     private static string? Given(Type type, string name)
     {
+        if (!Features.Reflection) return null;
         if (type.GetField(name, BindingFlags.Public | BindingFlags.Static) is not { } field) return null;
         return field.GetCustomAttribute<DisplayAttribute>()?.GetName() ?? field.GetCustomAttribute<DescriptionAttribute>()?.Description;
     }

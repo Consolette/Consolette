@@ -27,7 +27,12 @@ internal static class TextLayout
     }
 
     /// <summary>The size of wrapped rows.</summary>
-    public static (int Width, int Height) SizeOf(List<List<TextSegment>> rows) => (rows.Max(WidthOf), rows.Count);
+    public static (int Width, int Height) SizeOf(List<List<TextSegment>> rows)
+    {
+        int width = 0;
+        foreach (List<TextSegment> row in rows) width = Math.Max(width, WidthOf(row));
+        return (width, rows.Count);
+    }
 
     /// <summary>Draws wrapped rows, at most <paramref name="height"/> of them, and returns the rows used.</summary>
     public static int Draw(Rendering.ScreenBuffer buffer, int x, int y, List<List<TextSegment>> rows, int height)

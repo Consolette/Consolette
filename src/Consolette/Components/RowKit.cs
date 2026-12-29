@@ -46,10 +46,10 @@ internal static class RowKit
 
     /// <summary>A copy of the row on this background. Parts that have their own background keep it.</summary>
     public static Row On(this Row row, UiColor background) =>
-        [.. row.Select(s => s.Style.Background.Kind == ColorKind.None ? new TextSegment(s.Text, s.Style.On(background)) : s)];
+        row.ConvertAll(s => s.Style.Background.Kind == ColorKind.None ? new TextSegment(s.Text, s.Style.On(background)) : s);
 
     /// <summary>A copy of the row in one style, whatever its parts looked like.</summary>
-    public static Row OnStyle(this Row row, UiStyle style) => [.. row.Select(s => new TextSegment(s.Text, style))];
+    public static Row OnStyle(this Row row, UiStyle style) => row.ConvertAll(s => new TextSegment(s.Text, style));
 
     /// <summary>Text whose color flows through a gradient. <paramref name="start"/> and <paramref name="total"/> place
     /// it inside something wider, so several parts can share one gradient.</summary>
@@ -70,7 +70,7 @@ internal static class RowKit
     }
 
     /// <summary>The row with ASCII characters instead of lines and signs.</summary>
-    public static Row ToAscii(Row row) => UI.Plain ? PlainRows.Of(row) : [.. row.Select(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style))];
+    public static Row ToAscii(Row row) => UI.Plain ? PlainRows.Of(row) : row.ConvertAll(s => new TextSegment(AsciiGlyphs.Map(s.Text), s.Style));
 
     public static string Space(int count) => count > 0 ? new string(' ', count) : string.Empty;
 
@@ -172,10 +172,24 @@ internal static class RowKit
         float number => Number(number),
         Enum name => EnumNames.Of(name),
         IFormattable number => number.ToString(null, UI.Culture),
-        System.Collections.IEnumerable list => ObjectParts.KindOf(value.GetType()) == ObjectKind.Dictionary
-            ? string.Join(", ", ObjectParts.Entries(value).Select(entry => entry.Name + ": " + Text(entry.Value))) : string.Join(", ", list.Cast<object?>().Select(Text)),
+        System.Collections.IEnumerable list => Several(list),
         _ => value.ToString() ?? "-",
     };
+
+    private static string Several(System.Collections.IEnumerable list)
+    {
+        var all = new List<string>();
+        if (ObjectParts.IsDictionary(list))
+        {
+            foreach ((string name, object? value) in ObjectParts.Entries(list)) all.Add(name + ": " + Text(value));
+        }
+        else
+        {
+            foreach (object? value in list) all.Add(Text(value));
+        }
+
+        return string.Join(", ", all);
+    }
 
     /// <summary>The same with a format of .NET or one of ours, see <see cref="ValueFormat.Of"/>.</summary>
     public static string Text(object? value, string? format) =>

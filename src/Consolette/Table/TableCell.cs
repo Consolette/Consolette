@@ -152,7 +152,13 @@ public sealed partial class TableCell
     {
         // A component that takes all it gets would never end without a limit.
         if (Block is not null) return Block.Measure(Block.AsText is not null ? limit : Math.Min(limit, WidestBlock)).Width;
-        if (_width < 0) _width = Text.Contains('\n') ? Text.Split('\n').Max(CharacterWidth.Width) : CharacterWidth.Width(Text);
+        if (_width < 0)
+        {
+            int width = 0;
+            foreach (Range line in Text.AsSpan().Split('\n')) width = Math.Max(width, CharacterWidth.Width(Text[line]));
+            _width = width;
+        }
+
         return _width;
     }
 

@@ -290,6 +290,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
 
         // The reader must know on what machine and when.
         Assert.Contains("Medians on one Mac on", speed);
+        Assert.Contains("<a href=\"https://github.com/fihorvat/Consolette/blob/main/docs/GUIDE.md#small-programs\">", speed);
     }
 
     [Fact]
