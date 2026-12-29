@@ -14,11 +14,10 @@ Console programs that are nice to look at, in C#. Tables, charts, progress, ques
 
 ## Start
 
-.NET 10 is needed. There is no NuGet package yet, so add the project from this repository:
+.NET 10 is needed.
 
 ```bash
-git clone https://github.com/fihorvat/Consolette
-dotnet add reference Consolette/src/Consolette/Consolette.csproj
+dotnet add package Consolette
 ```
 
 ```csharp

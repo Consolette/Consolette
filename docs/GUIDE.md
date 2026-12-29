@@ -309,7 +309,7 @@ UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
 
 Inside of a window `new LogView()` shows the newest lines, as many as its area has rows. `UI.Log.Into(view)` sends the lines of the program there, and with `view.Scroll()` the user can go up to the older ones.
 
-With the project `src/Consolette.Logging`, `builder.Logging.AddConsolette()` shows the lines of every `ILogger` in the same way, above everything that moves.
+With the package `Consolette.Logging`, `builder.Logging.AddConsolette()` shows the lines of every `ILogger` in the same way, above everything that moves.
 
 ## Questions
 

@@ -280,13 +280,12 @@ internal sealed partial class SiteWriter
         Text("""
             ## Add the library
 
-            You need .NET 10. There is no NuGet package yet, so add the project from the repository to yours. The first two lines make a new program, leave them out when you have one:
+            You need .NET 10. The first two lines make a new program, leave them out when you have one:
 
             ```sh
             dotnet new console -o MyApp
             cd MyApp
-            git clone https://github.com/fihorvat/Consolette
-            dotnet add reference Consolette/src/Consolette/Consolette.csproj
+            dotnet add package Consolette
             ```
 
             ## Print your first table

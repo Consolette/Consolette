@@ -158,8 +158,8 @@ internal sealed partial class SiteWriter
         foreach (var group in _topics.GroupBy(t => t.Group))
             body.Append($"<div><h3><a href=\"{ComponentsFile}#{GroupId(group.Key)}\">{SiteText.Escape(group.Key)}</a></h3>").AppendJoin("", group.Select(t => $"<a href=\"{t.File}\">{SiteText.Escape(t.Name)}</a>")).Append("</div>");
         body.Append("</div></div></section>");
-        body.Append("<section class=\"install\"><div class=\"wrap\"><h2>Add it to your project</h2><p>.NET 10 is needed. There is no NuGet package yet, so take the project from the repository:</p><div class=\"codebox\">")
-            .Append(SiteMarkdown.CopyButton("the installation")).Append(SiteText.Code("git clone https://github.com/fihorvat/Consolette\ndotnet add reference Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></div></section>");
+        body.Append("<section class=\"install\"><div class=\"wrap\"><h2>Add it to your project</h2><p>.NET 10 is needed.</p><div class=\"codebox\">")
+            .Append(SiteMarkdown.CopyButton("the installation")).Append(SiteText.Code("dotnet add package Consolette", "sh")).Append("</div></div></section>");
         body.Append(SpeedHtml());
         Page("index.html", "Console output that people like to read", description, body.ToString(), Kind.Home, $"<style>{ShotCss(shots)}</style>\n");
     }

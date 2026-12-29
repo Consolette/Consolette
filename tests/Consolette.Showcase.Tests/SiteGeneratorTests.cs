@@ -92,6 +92,20 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     }
 
     [Fact]
+    public void Every_place_says_the_same_line_to_install_it()
+    {
+        const string Line = "dotnet add package Consolette";
+        foreach (string name in new[] { "index.html", "getting-started.html" })
+        {
+            string text = Regex.Replace(site.Read(name), "<[^>]+>", "");
+            Assert.Contains(Line, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("dotnet add reference", text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains($"const install = '{Line}';", site.Read("find.js"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void All_internal_links_resolve_and_are_relative()
     {
         foreach (string folder in new[] { site.Plain, site.Online })

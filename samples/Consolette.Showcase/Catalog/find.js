@@ -82,13 +82,13 @@
 
   // ---------------------------------------------------------------- what can be found
   const page = location.pathname.split('/').pop() || 'index.html';
-  const install = 'git clone https://github.com/fihorvat/Consolette\ndotnet add reference Consolette/src/Consolette/Consolette.csproj';
+  const install = 'dotnet add package Consolette';
   const say = text => { live.textContent = text; };
   const actions = [
     ['Next theme', 'Other colors for all pictures', ['change theme', 'theme', 'colors'], () => { site.nextTheme(1); say(site.theme()); }],
     ['Light or dark page', 'Changes the page, not the pictures', ['dark mode', 'light mode', 'night', 'dark', 'light'], () => site.setScheme()],
     ['Page like the system', 'Light or dark, as your system says', ['system', 'auto', 'reset'], () => site.setScheme('')],
-    ['Copy the install lines', 'Two lines for your shell', ['install', 'nuget', 'clone', 'add to project'], () => site.copyText(install).then(() => say('Copied'))],
+    ['Copy the install line', 'dotnet add package Consolette', ['install', 'nuget', 'package', 'add to project'], () => site.copyText(install).then(() => say('Copied'))],
     ['Copy the link to this page', '', ['share', 'url', 'address'], () => site.copyText(location.href).then(() => say('Copied'))],
     ['Open GitHub', 'Source, questions and releases', ['source', 'issues', 'license', 'repository', 'releases', 'bug'], null, 'https://github.com/fihorvat/Consolette'],
   ];

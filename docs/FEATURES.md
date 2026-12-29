@@ -262,7 +262,7 @@ public static class MyUi
 | Lowest level, other looks | `UI.Log.Copy().Level(LogKind.Warning).Style(LogStyles.Pills).Warn("Slow")` | yes |
 | Lines for programs | `UI.Log.Copy().Style(LogStyles.Json).Info("Paid", ("id", 7))` | yes, JSON, or `name=value` with `LogStyles.Fields` |
 | Inside another component | `new LogView(5).Add(LogKind.Info, "Started").InPane("Log").Print()` | yes, without a number as high as its area; `.Scroll()` goes up to the last 10,000 lines |
-| Logging of .NET (`ILogger`) | – | yes, with the project `src/Consolette.Logging`: `builder.Logging.AddConsolette()` |
+| Logging of .NET (`ILogger`) | – | yes, with the package `Consolette.Logging`: `builder.Logging.AddConsolette()` |
 | Into a file | `UI.Log.Copy().AlsoTo("app.log").Info("Saved")` | yes, text or JSON lines, also several logs and programs into the same file; files are not split by day or size |
 
 ## Questions
@@ -409,4 +409,4 @@ public sealed class Member
 | Windows | – | partly: the tests run there, but no one has looked at it in a real window |
 | One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, 1.7 MB for one line, 2.4 MB with a table, see [Small programs](GUIDE.md#small-programs) |
 | .NET versions | – | .NET 10 only |
-| NuGet package | – | no, add the project from the repository |
+| NuGet package | `dotnet add package Consolette` | yes |
