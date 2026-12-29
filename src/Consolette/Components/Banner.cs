@@ -95,7 +95,9 @@ public sealed partial class Banner : UiBlock<Banner>
         int widest = drawn.Max(r => r?.Length ?? 0);
         Gradient? gradient = _gradient ?? (_themeGradient || _style.Gradient ? theme.Gradient : null);
         if (_color is not null && _gradient is null && !_themeGradient) gradient = null;
-        UiStyle solid = Solid(theme), shadow = theme.MutedStyle, plain = theme.TextStyle.Bold();
+        UiStyle solid = Solid(theme), plain = theme.TextStyle.Bold();
+        double slope = _style.Diagonal ? 2 : 0, flow = Math.Max(1, widest - 1 + slope * (drawn.Count - 1));
+        Moment? moment = _move is { } move ? new Moment(move.Kind, Math.Clamp(move.At(), 0, 1), widest, drawn.Count) : null;
         var rows = new List<Row>(drawn.Count);
         var run = new System.Text.StringBuilder();
         for (int y = 0; y < drawn.Count; y++)
@@ -105,17 +107,22 @@ public sealed partial class Banner : UiBlock<Banner>
             // A line that is shorter than the widest one is placed as a whole, so its colors stay in their columns.
             int left = _alignment == TextAlignment.Left || drawn[y] is null ? 0 : Before(widest - drawn[y]!.Length);
             run.Append(' ', left);
-            for (int x = 0; x < (drawn[y]?.Length ?? 0); x++)
+            // The row ends with its last letter, also while a movement still hides it: nothing beside a moving banner jumps.
+            int end = drawn[y] is { } cells ? Array.FindLastIndex(cells, c => c.Ink != BannerInk.None) + 1 : 0;
+            for (int x = 0; x < end; x++)
             {
-                BannerCell cell = drawn[y]![x];
-                UiStyle next = cell.Ink switch
+                BannerCell cell = moment?.Hides(x + left) == true ? new BannerCell(" ", BannerInk.None) : drawn[y]![x];
+                // An empty cell has no color, so it can stay in the run.
+                UiStyle next = cell.Ink == BannerInk.None ? style.Background.Kind == ColorKind.None ? style : default : plain;
+                if (cell.Ink is BannerInk.Letter or BannerInk.Shadow or BannerInk.Edge)
                 {
-                    BannerInk.None => style, // an empty cell has no color, so it can stay in the run
-                    BannerInk.Shadow => shadow,
-                    BannerInk.Plain => plain,
-                    _ when gradient is null => solid,
-                    _ => gradient.At((x + left + (_style.Diagonal ? 2.0 * y : 0)) / Math.Max(1, widest - 1 + (_style.Diagonal ? 2.0 * (drawn.Count - 1) : 0))),
-                };
+                    double at = (x + left + slope * y) / flow;
+                    UiStyle letter = gradient is null ? solid : gradient.At(moment?.Flow(at) ?? at);
+                    if (moment?.Light(x + left, y) is > 0 and var light) letter = letter.Color(letter.Foreground.Mix(UiColor.Rgb(255, 255, 255), light));
+                    next = Ink(cell.Ink, letter, theme);
+                    if (cell.Behind != BannerInk.None) next = next.On(Ink(cell.Behind, letter, theme).Foreground);
+                }
+
                 if (next != style)
                 {
                     row.Put(run.ToString(), style);
@@ -126,7 +133,7 @@ public sealed partial class Banner : UiBlock<Banner>
                 run.Append(cell.Text);
             }
 
-            row.Put(run.ToString().TrimEnd(), style);
+            row.Put(end == 0 ? string.Empty : run.ToString(), style);
             run.Clear();
             rows.Add(Put(row, width, widest));
         }
@@ -135,6 +142,12 @@ public sealed partial class Banner : UiBlock<Banner>
     }
 
     private UiStyle Solid(UiTheme theme) => _color ?? _tone.Color(theme);
+
+    /// <summary>A shadow is a dark form of the color of its letter. With only a few colors that could be black, so there it is quiet text.</summary>
+    private static UiStyle Ink(BannerInk ink, UiStyle letter, UiTheme theme) =>
+        ink == BannerInk.Letter ? letter
+        : PlainText.Colors <= ColorMode.Ansi16 || letter.Foreground.Kind == ColorKind.None ? theme.MutedStyle
+        : Rendering.ScreenText.PageColor(theme).Mix(letter.Foreground, ink == BannerInk.Edge ? 0.6 : 0.4);
 
     private int Before(int free) => _alignment switch { TextAlignment.Right => free, TextAlignment.Center => free / 2, _ => 0 };
 
@@ -147,14 +160,21 @@ public sealed partial class Banner : UiBlock<Banner>
     {
         if (_font?.Figlet is { } figlet) return [new FigletPress(figlet, _spacing)];
         BannerShape shape = ascii && _style.Shape != BannerShape.Letters ? BannerShape.Ascii : _style.Shape;
-        BannerPress big = shape is BannerShape.Halves or BannerShape.Shadow or BannerShape.Braille
-            ? new DotPress(DotFont.Big, shape, _spacing) : new DotPress(DotFont.Small, shape, _spacing);
+        if (shape == BannerShape.Thin) return [new ThinPress(_spacing)];
+        DotFont font = shape switch
+        {
+            BannerShape.Halves or BannerShape.Shadow or BannerShape.Slant or BannerShape.Braille => DotFont.Big,
+            BannerShape.Depth => DotFont.Bold,
+            _ => DotFont.Small,
+        };
+        BannerPress big = Press(font);
         BannerPress small = shape switch
         {
             BannerShape.Letters or BannerShape.Shades or BannerShape.Ascii => new DotPress(DotFont.Small, shape, _spacing) { Narrow = true },
-            BannerShape.Braille => new DotPress(DotFont.Small, shape, _spacing),
+            BannerShape.Braille or BannerShape.Slant => Press(DotFont.Small),
             _ => new DotPress(DotFont.Small, BannerShape.Halves, _spacing),
         };
+        DotPress Press(DotFont letters) => new(letters, shape, _spacing) { ShadowRight = Math.Clamp(_style.ShadowRight, -4, 4), ShadowDown = Math.Clamp(_style.ShadowDown, -4, 4) };
         return _font is null ? [big, small] : _font == BannerFonts.Small ? [small] : [big];
     }
 

@@ -78,8 +78,12 @@ internal static class TextCommands
             .Option<string?>("font", "Big, Small, or a FIGlet font file", null).Called("name")
             .Options<UiColor>("colors", "Colors from left to right").Called("color")
             .Option<BannerStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<BannerStyle>(typeof(BannerStyles))).Called("name")
+            .Option<BannerMove?>("move", "How it moves for a moment, then it stays", null).Called("how")
+            .Flag("list|l", "Show the text in every look")
             .Do(Large)
-            .Example("cui banner Release --style Gradient", "The beginning of a script"));
+            .Example("cui banner Release --style Gradient", "The beginning of a script")
+            .Example("cui banner \"Ship it\" --style Slant --move light", "A light runs over the letters")
+            .Example("cui banner \"My tool\" --list", "Choose a look"));
 
         cui.AddCommand("steps", "Shows where you are in a row of steps", c => c
             .Arguments<string>("names", "The steps", 1)
@@ -146,9 +150,29 @@ internal static class TextCommands
         Program.Print(note);
     }
 
-    private static void Large(string[] words, string? font, UiColor[] colors, BannerStyle? style)
+    private static void Large(string[] words, string? font, UiColor[] colors, BannerStyle? style, BannerMove? move, bool list)
     {
-        var banner = new Banner(Source.TextOf(words, null));
+        if (list)
+        {
+            string text = words.Length > 0 ? string.Join(' ', words) : "Hello";
+            foreach (var (name, look) in Styles.Of<BannerStyle>(typeof(BannerStyles)))
+            {
+                UI.Say(UI.Line().Muted(name));
+                Show(text, look, null);
+                UI.Say();
+            }
+
+            return;
+        }
+
+        Show(Source.TextOf(words, null), style, move);
+
+        void Show(string text, BannerStyle? look, BannerMove? moves) => ShowLarge(text, font, colors, look, moves);
+    }
+
+    private static void ShowLarge(string text, string? font, UiColor[] colors, BannerStyle? style, BannerMove? move)
+    {
+        var banner = new Banner(text);
         if (style is not null) banner.Style(style);
         if (font is not null)
         {
@@ -169,7 +193,8 @@ internal static class TextCommands
 
         if (colors.Length == 1) banner.Color(colors[0]);
         else if (colors.Length > 1) banner.Gradient(colors);
-        Program.Print(banner);
+        if (move is not { } how) Program.Print(banner);
+        else (Program.HasOwnWidth ? banner.Width(Program.Width) : banner).Play(how);
     }
 
     private static void ShowSteps(string[] names, string? current, string? failed, string[] skipped, bool done, StepsStyle? style)

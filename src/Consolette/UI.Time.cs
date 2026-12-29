@@ -99,20 +99,20 @@ public static partial class UI
         {
             StyledLine line = Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" ").Append(text);
             output.Print(line.Muted((text.Plain().Length > 0 ? "  " : "") + WorkText.Took(time)), wide: true);
-            await Rest(counter, output, cancellationToken).ConfigureAwait(false);
+            await Rest(() => counter.Left, output, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         using LiveArea area = Live(counter).LeaveNothing();
-        await Rest(counter, output, cancellationToken).ConfigureAwait(false);
+        await Rest(() => counter.Left, output, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Waits for the end of a countdown. A test does not wait, and in a film the time passes at once.</summary>
-    private static async Task Rest(TimeCounter counter, UiOutput output, CancellationToken cancellationToken)
+    /// <summary>Waits until no time is left. A test does not wait, and in a film the time passes at once.</summary>
+    internal static async Task Rest(Func<TimeSpan?> time, UiOutput output, CancellationToken cancellationToken)
     {
         // A clock of .NET waits 49 days at the longest, so a very long time is waited in parts.
         TimeSpan most = TimeSpan.FromDays(1);
-        while (counter.Left is { Ticks: > 0 } left)
+        while (time() is { Ticks: > 0 } left)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (GuideOutput.Without(output) is MemoryOutput memory)

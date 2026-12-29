@@ -4,7 +4,7 @@ namespace Consolette;
 /// The letters of the built-in fonts, drawn for this library as pictures. The first row of a block names the
 /// letters, "¦" is the border between two of them. Empty columns at the sides of a letter do not count.
 /// </summary>
-internal static class BannerLetters
+internal static partial class BannerLetters
 {
     /// <summary>
     /// Ten dots high, with strong stems, thin bars and round corners. One character is one column and two dots
@@ -113,12 +113,12 @@ internal static class BannerLetters
          █  ¦  █  ¦   ¦     ¦     ¦ █████ ¦ █    ¦ █  █  ¦ █ ███ ¦   █ █ ¦ ███  ¦     ¦      ¦    ¦
           █ ¦ █   ¦   ¦     ¦     ¦  █ █  ¦ █  █ ¦  ██ █ ¦  ██   ¦ ████  ¦  ███ ¦     ¦      ¦    ¦
 
-        •     ·   «       »       …       –      —       ß      Đ       Ł      Ø       Æ         Œ
-            ¦   ¦       ¦       ¦       ¦      ¦       ¦  ██  ¦  ███  ¦  █   ¦  ██ █ ¦  ██████ ¦  ██████
-         █  ¦   ¦  █  █ ¦ █  █  ¦       ¦      ¦       ¦ █  █ ¦  █  █ ¦  █   ¦ █  █  ¦ █  █    ¦ █  █
-        ███ ¦ █ ¦ █  █  ¦  █  █ ¦       ¦ ████ ¦ █████ ¦ ███  ¦ ██  █ ¦ ██   ¦ █ ██  ¦ ██████  ¦ █  ███
-         █  ¦   ¦  █  █ ¦ █  █  ¦       ¦      ¦       ¦ █  █ ¦  █  █ ¦  █   ¦ ██ █  ¦ █  █    ¦ █  █
-            ¦   ¦       ¦       ¦ █ █ █ ¦      ¦       ¦ █ ██ ¦  ███  ¦  ███ ¦  ██   ¦ █  ████ ¦  ██████
+        •    ·   «       »       …       –      —       ß      Đ       Ł      Ø       Æ         Œ
+           ¦   ¦       ¦       ¦       ¦      ¦       ¦  ██  ¦  ███  ¦  █   ¦  ██ █ ¦  ██████ ¦  ██████
+        ██ ¦   ¦  █  █ ¦ █  █  ¦       ¦      ¦       ¦ █  █ ¦  █  █ ¦  █   ¦ █  █  ¦ █  █    ¦ █  █
+        ██ ¦ █ ¦ █  █  ¦  █  █ ¦       ¦ ████ ¦ █████ ¦ ███  ¦ ██  █ ¦ ██   ¦ █ ██  ¦ ██████  ¦ █  ███
+           ¦   ¦  █  █ ¦ █  █  ¦       ¦      ¦       ¦ █  █ ¦  █  █ ¦  █   ¦ ██ █  ¦ █  █    ¦ █  █
+           ¦   ¦       ¦       ¦ █ █ █ ¦      ¦       ¦ █ ██ ¦  ███  ¦  ███ ¦  ██   ¦ █  ████ ¦  ██████
 
         →       ←       ✓       ♥       ★
           █   ¦   █   ¦     █ ¦  █ █  ¦   █

@@ -21,8 +21,27 @@ public static class BannerExamples
             () => new Banner("98.7 %").Font(BannerFonts.Small).Color(Tone.Success).InPane("Uptime")),
         Example.Of("Banner", "Several rows", "A new line starts a new row of letters.",
             () => new Banner("BUILD\n2.0").Style(BannerStyles.Braille)),
+        Moving("A light runs over it", "Play lets the banner move for a moment, for the beginning of a program. Then it stays like any other text.",
+            "Ship it", BannerStyles.Slant, BannerMove.Light, "new Banner(\"Ship it\").Style(BannerStyles.Slant).Play();"),
+        Moving("Letter after letter", "Letters appear one after the other. A pipe gets only the finished picture, at once.",
+            "Welcome", BannerStyles.Depth, BannerMove.Write, "new Banner(\"Welcome\").Style(BannerStyles.Depth).Play(BannerMove.Write);"),
+        Moving("Flowing colors", "The colors run through the letters once.",
+            "Hello", BannerStyles.Gradient, BannerMove.Flow, "new Banner(\"Hello\").Style(BannerStyles.Gradient).Play(BannerMove.Flow);"),
+        Example.Of("Banner", "Your own shadow", "It falls where you want, and its color follows the letters.",
+            () => new Banner("NOON").Color(Tone.Warning).Style(BannerStyles.Shadow with { ShadowRight = -2, ShadowDown = 1 })),
         .. Presets.Examples<BannerStyle>("Banner", typeof(BannerStyles), style => new Banner("Ready").Style(style)),
     ];
+
+    /// <summary>A banner that moves: ten pictures in a second are enough for a page, then the finished one.</summary>
+    private static Example Moving(string name, string description, string text, BannerStyle style, BannerMove move, string code) => new()
+    {
+        Component = "Banner",
+        Name = name,
+        Description = description,
+        Build = _ => new Banner(text).Style(style),
+        Steps = _ => Step.Work(100, [.. Enumerable.Range(0, 15).Select(i => new Banner(text).Style(style).At(move, i / 14.0))]),
+        Code = code,
+    };
 }
 
 /// <summary>Words of other people.</summary>

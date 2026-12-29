@@ -248,6 +248,8 @@ cui note "Everything is up to date." --title "Status"
 cui rule "Tests"
 cui say "<bold>Done</> in <green>12 s</>"
 cui banner Release --style Gradient
+cui banner "Ship it" --style Slant --move light   # a light runs over it, then it stays
+cui banner "My tool" --list                       # your text in every look
 cui steps Build Test Deploy --current Test
 git log -8 --format='%as=%s' | cui timeline --style Compact
 cui qr https://example.com --caption "Scan me"

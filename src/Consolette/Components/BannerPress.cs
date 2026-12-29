@@ -7,14 +7,22 @@ internal enum BannerInk : byte
 {
     None,
     Letter,
+
+    /// <summary>The shadow or the dark side of a letter.</summary>
     Shadow,
+
+    /// <summary>A line behind a letter.</summary>
+    Edge,
 
     /// <summary>A character that the font does not have. It is shown in its normal size, so nothing gets lost.</summary>
     Plain,
 }
 
-/// <summary>One character of a drawn banner. A wide character has an empty text in its second column.</summary>
-internal readonly record struct BannerCell(string Text, BannerInk Ink);
+/// <summary>
+/// One character of a drawn banner, and what is behind it: a half block has a letter above and its shadow below. A wide character has an empty
+/// text in its second column.
+/// </summary>
+internal readonly record struct BannerCell(string Text, BannerInk Ink, BannerInk Behind = BannerInk.None);
 
 /// <summary>Draws one line of big text.</summary>
 internal abstract class BannerPress
@@ -66,20 +74,24 @@ internal sealed record BannerGlyph(uint[] Dots, int Width)
 /// <summary>A built-in font: letters made of dots.</summary>
 internal sealed class DotFont
 {
-    private static readonly Lazy<DotFont> LazyBig = new(() => new DotFont(BannerLetters.Big, BannerLetters.BigMarks, halves: true, height: 10, above: 2, below: 2, gap: 1, space: 4));
-    private static readonly Lazy<DotFont> LazySmall = new(() => new DotFont(BannerLetters.Small, BannerLetters.SmallMarks, halves: false, height: 5, above: 3, below: 0, gap: 1, space: 2));
+    private static readonly Lazy<DotFont> LazyBig = new(() => new DotFont(Read(BannerLetters.Big, true), Read(BannerLetters.BigMarks, true), smallCapitals: true, height: 10, above: 2, below: 2, space: 4));
+    private static readonly Lazy<DotFont> LazySmall = new(() => new DotFont(Read(BannerLetters.Small, false), Read(BannerLetters.SmallMarks, false), smallCapitals: false, height: 5, above: 3, below: 0, space: 2));
+
+    // What the strong letters do not have is taken from the small ones, twice as wide.
+    private static readonly Lazy<DotFont> LazyBold = new(() => new DotFont(Twice(Read(BannerLetters.Small, false)).Concat(Read(BannerLetters.Bold, false)),
+        Twice(Read(BannerLetters.SmallMarks, false)), smallCapitals: false, height: 5, above: 3, below: 0, space: 3));
 
     private readonly Dictionary<string, BannerGlyph> _glyphs = [];
     private readonly bool _smallCapitals;
 
-    private DotFont(string letters, string marks, bool halves, int height, int above, int below, int gap, int space)
+    private DotFont(IEnumerable<(string Name, uint[] Dots, int Width)> letters, IEnumerable<(string Name, uint[] Dots, int Width)> marks, bool smallCapitals, int height, int above, int below, int space)
     {
-        (Height, Above, Rows, Gap) = (height, above, above + height + below, gap);
-        _smallCapitals = halves;
-        foreach (var (name, dots, width) in Read(letters, halves)) Add(name, Place(dots, above), width);
+        (Height, Above, Rows) = (height, above, above + height + below);
+        _smallCapitals = smallCapitals;
+        foreach (var (name, dots, width) in letters) Add(name, Place(dots, above), width);
         _glyphs[" "] = new BannerGlyph(new uint[Rows], space);
 
-        var hats = Read(marks, halves).ToDictionary(m => m.Name[0]);
+        var hats = marks.ToDictionary(m => m.Name[0]);
         string marked = BannerLetters.Marked;
         for (int i = 0; i < marked.Length; i += 3) AddMarked(marked[i], _glyphs[marked[i + 1].ToString()], hats[marked[i + 2]]);
         if (_smallCapitals)
@@ -112,6 +124,9 @@ internal sealed class DotFont
     public static DotFont Big => LazyBig.Value;
     public static DotFont Small => LazySmall.Value;
 
+    /// <summary>As high as the small letters, with stems of two dots.</summary>
+    public static DotFont Bold => LazyBold.Value;
+
     /// <summary>The dots of a capital letter from top to bottom.</summary>
     public int Height { get; }
 
@@ -120,9 +135,6 @@ internal sealed class DotFont
 
     /// <summary>All rows.</summary>
     public int Rows { get; }
-
-    /// <summary>The empty dots between two letters.</summary>
-    public int Gap { get; }
 
     /// <summary>The letter, or null when the font does not have it.</summary>
     public BannerGlyph? Find(string character)
@@ -165,6 +177,24 @@ internal sealed class DotFont
         _glyphs[name.ToString()] = new BannerGlyph(rows, width);
     }
 
+    /// <summary>The same letters, with every dot twice as wide.</summary>
+    private static IEnumerable<(string Name, uint[] Dots, int Width)> Twice(IEnumerable<(string Name, uint[] Dots, int Width)> letters)
+    {
+        foreach (var (name, dots, width) in letters)
+        {
+            var wide = new uint[dots.Length];
+            for (int y = 0; y < dots.Length; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    if ((dots[y] >> x & 1) != 0) wide[y] |= 3u << x * 2;
+                }
+            }
+
+            yield return (name, wide, width * 2);
+        }
+    }
+
     /// <summary>Reads the pictures: a row with names, then rows with "¦" between the letters, then an empty row.</summary>
     private static IEnumerable<(string Name, uint[] Dots, int Width)> Read(string pictures, bool halves)
     {
@@ -197,18 +227,18 @@ internal sealed class DotFont
 }
 
 /// <summary>Turns letters made of dots into characters.</summary>
-internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing spacing) : BannerPress
+internal sealed partial class DotPress(DotFont font, BannerShape shape, BannerSpacing spacing) : BannerPress
 {
     /// <summary>The dots of a cell across and down.</summary>
-    private (int Across, int Down) Dots => shape switch { BannerShape.Halves or BannerShape.Shadow => (1, 2), BannerShape.Braille => (2, 4), _ => (1, 1) };
+    private (int Across, int Down) Dots => shape switch { BannerShape.Halves or BannerShape.Shadow or BannerShape.Slant => (1, 2), BannerShape.Braille => (2, 4), _ => (1, 1) };
 
     /// <summary>The columns of one dot, for the shapes that draw a dot with one or two characters.</summary>
-    private int Scale => shape is BannerShape.Halves or BannerShape.Shadow or BannerShape.Braille || Narrow ? 1 : 2;
+    private int Scale => shape is BannerShape.Halves or BannerShape.Shadow or BannerShape.Slant or BannerShape.Braille or BannerShape.Depth || Narrow ? 1 : 2;
 
     /// <summary>One column for every dot instead of two.</summary>
     public bool Narrow { get; init; }
 
-    public override bool Gap => font != DotFont.Small || Dots.Down == 1;
+    public override bool Gap => shape != BannerShape.Depth && (font != DotFont.Small || Dots.Down == 1);
 
     private sealed record Placed(string Character, BannerGlyph? Glyph, int X, int Columns);
 
@@ -216,7 +246,7 @@ internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing sp
     {
         var placed = new List<Placed>();
         int end = 0;
-        int gap = Math.Max(0, font.Gap + (shape == BannerShape.Shadow ? 1 : 0) + spacing switch { BannerSpacing.Wide => 2, BannerSpacing.Merged => -1, _ => 0 });
+        int gap = Math.Max(0, 1 + (shape == BannerShape.Shadow ? Math.Min(1, Math.Abs(ShadowRight)) : 0) + spacing switch { BannerSpacing.Wide => 2, BannerSpacing.Merged => -1, _ => 0 });
         BannerGlyph? before = null;
         Each(line, (character, columns) =>
         {
@@ -247,54 +277,75 @@ internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing sp
 
     public override int Width(string line)
     {
-        Place(line, out int dots);
-        return Columns(dots);
+        List<Placed> placed = Place(line, out int dots);
+        return Columns(dots, shape == BannerShape.Slant ? Extent(placed).Height : 0);
     }
 
-    private int Columns(int dots) => dots == 0 ? 0 : shape switch
+    private int Columns(int dots, int height) => dots == 0 ? 0 : shape switch
     {
+        BannerShape.Slant => dots + height / 2,
+        BannerShape.Depth => dots + 1,
         BannerShape.Braille => (dots + 1) / 2,
         BannerShape.Outline => dots * Scale + 1,
-        BannerShape.Shadow => dots + 1,
+        BannerShape.Shadow => dots + Math.Abs(ShadowRight),
         _ => dots * Scale,
     };
+
+    /// <summary>
+    /// The rows of dots that are drawn. Without marks and commas the empty rows above and below go away. A line always reaches down to its base.
+    /// </summary>
+    private (int Top, int Height) Extent(List<Placed> placed)
+    {
+        int first = font.Rows, last = -1, bottom = font.Above + font.Height;
+        foreach (Placed letter in placed)
+        {
+            if (letter.Glyph is not { } glyph) continue;
+            for (int y = 0; y < font.Rows; y++)
+            {
+                if (glyph.Dots[y] != 0) (first, last) = (Math.Min(first, y), Math.Max(last, y));
+            }
+        }
+
+        last = Math.Max(last + 1, bottom);
+        first = Math.Min(first, bottom - 1);
+        if (Dots.Down > 1)
+        {
+            // Two dots share a character. A small letter begins with its bar in the upper half: that looks clean, and the free half below keeps
+            // the lines apart. With a mark it moves down by one dot, so that the line needs only one more row.
+            if (font == DotFont.Small && first >= font.Above) first = font.Above;
+            else first -= first % 2;
+        }
+
+        return (first, last - first);
+    }
 
     public override BannerCell[][] Draw(string line)
     {
         List<Placed> placed = Place(line, out int width);
+        (int first, int height) = Extent(placed);
         // Which letter every dot belongs to, counted from 1.
         var dots = new int[font.Rows, Math.Max(1, width)];
-        int first = font.Rows, last = -1;
         for (int i = 0; i < placed.Count; i++)
         {
             if (placed[i].Glyph is not { } glyph) continue;
             for (int y = 0; y < font.Rows; y++)
             {
                 uint row = glyph.Dots[y];
-                if (row == 0) continue;
-                (first, last) = (Math.Min(first, y), Math.Max(last, y));
-                for (int x = 0; x < glyph.Width; x++)
+                for (int x = 0; row != 0 && x < glyph.Width; x++)
                 {
                     if ((row >> x & 1) != 0) dots[y, placed[i].X + x] = i + 1;
                 }
             }
         }
 
-        // Without marks and commas the empty rows above and below go away. A line always reaches down to its base.
-        int step = shape is BannerShape.Halves or BannerShape.Shadow or BannerShape.Braille ? 2 : 1;
-        int bottom = font.Above + font.Height;
-        last = Math.Max(last + 1, bottom);
-        first = Math.Min(first, bottom - 1);
-        if (font == DotFont.Small && step == 2) first = Math.Min(first, font.Above - 1);
-        first -= first % step;
-        var picture = new Picture(dots, first, last - first, width);
+        var picture = new Picture(dots, first, height, width);
         BannerCell[][] cells = Shape(picture, line, placed);
 
-        int foot = Math.Clamp((bottom - first - 1) / Dots.Down, 0, cells.Length - 1);
+        int foot = Math.Clamp((font.Above + font.Height - first - 1) / Dots.Down + (shape == BannerShape.Shadow ? RowsAbove : 0), 0, cells.Length - 1);
         foreach (Placed letter in placed)
         {
             if (letter.Glyph is not null) continue;
-            int column = letter.X * Scale / Dots.Across;
+            int column = letter.X * Scale / Dots.Across + (shape == BannerShape.Shadow ? Math.Max(0, -ShadowRight) : 0);
             if (column + letter.Columns > cells[foot].Length) continue;
             cells[foot][column] = new BannerCell(letter.Character, BannerInk.Plain);
             for (int i = 1; i < letter.Columns; i++) cells[foot][column + i] = new BannerCell(string.Empty, BannerInk.Plain);
@@ -311,8 +362,15 @@ internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing sp
 
     private BannerCell[][] Shape(Picture dots, string line, List<Placed> placed)
     {
-        int columns = Math.Max(1, Columns(dots.Width));
-        int rows = shape == BannerShape.Outline ? dots.Height + 1 : (dots.Height + Dots.Down - 1) / Dots.Down + (shape == BannerShape.Shadow ? 1 : 0);
+        int columns = Math.Max(1, Columns(dots.Width, dots.Height)), rows = (dots.Height + Dots.Down - 1) / Dots.Down;
+        switch (shape)
+        {
+            case BannerShape.Slant: return Slant(dots, Empty(rows, columns));
+            case BannerShape.Depth: return Depth(dots, Empty(rows + 1, columns));
+            case BannerShape.Shadow: return Shadow(dots, Empty(rows + Math.Abs(ShadowRows), columns));
+            case BannerShape.Outline: rows = dots.Height + 1; break;
+        }
+
         BannerCell[][] cells = Empty(rows, columns);
         for (int y = 0; y < rows; y++)
         {
@@ -320,7 +378,7 @@ internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing sp
             {
                 string? text = shape switch
                 {
-                    BannerShape.Halves or BannerShape.Shadow => (dots.Has(x, y * 2), dots.Has(x, y * 2 + 1)) switch { (true, true) => "█", (true, false) => "▀", (false, true) => "▄", _ => null },
+                    BannerShape.Halves => (dots.Has(x, y * 2), dots.Has(x, y * 2 + 1)) switch { (true, true) => "█", (true, false) => "▀", (false, true) => "▄", _ => null },
                     BannerShape.Braille => Braille(dots, x * 2, y * 4),
                     BannerShape.Outline => Outline(dots, placed, x, y),
                     _ when !dots.Has(x / Scale, y) => null,
@@ -330,17 +388,6 @@ internal sealed class DotPress(DotFont font, BannerShape shape, BannerSpacing sp
                     _ => "█",
                 };
                 if (text is not null) cells[y][x] = new BannerCell(text, BannerInk.Letter);
-            }
-        }
-
-        if (shape == BannerShape.Shadow)
-        {
-            for (int y = rows - 1; y > 0; y--)
-            {
-                for (int x = columns - 1; x > 0; x--)
-                {
-                    if (cells[y][x].Ink == BannerInk.None && cells[y - 1][x - 1].Ink == BannerInk.Letter) cells[y][x] = new BannerCell("░", BannerInk.Shadow);
-                }
             }
         }
 

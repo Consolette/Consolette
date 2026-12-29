@@ -204,7 +204,8 @@ public static class MyUi
 | What | How | State |
 |---|---|---|
 | Big letters | `UI.Banner("Hello")` | yes, smaller letters in a narrow window |
-| Colors and looks | `new Banner("12:45").Style(BannerStyles.Shadow).Gradient(Gradient.Sunset).Print()` | yes |
+| Colors and looks | `new Banner("12:45").Style(BannerStyles.Shadow).Gradient(Gradient.Sunset).Print()` | yes: slanted, raised, with depth, thin lines, a shadow in any direction and more |
+| A title that moves | `new Banner("Ship it").Style(BannerStyles.Slant).Play()` | yes: a light, letter after letter or flowing colors; a pipe gets the finished picture |
 | Other letters | `new Banner("Hi").Font(BannerFonts.Small).Print()` | yes, `BannerFont.Load("name.flf")` reads a font file |
 | Lines, circles, curves | `new Canvas(30, 12).Circle(8, 6, 5).Line(16, 10, 28, 2, Tone.Success).Print()` | yes |
 | A picture from code | `Picture.From(24, 12, (x, y) => UiColor.Rgb((byte)(x * 10), (byte)(y * 20), 120)).Print()` | yes |

@@ -241,9 +241,9 @@ public sealed class TimeCounterTests
         // Less room: smaller digits, and then a text.
         Shown.Is("""
             Break
-            ▄▄▄    ▄▄▄   ▄▄
-             ▄▄▀ ▀  ▄▄▀ █ ▀█
-            ▄▄▄▀ ▀ █▄▄▄ ▀█▄▀
+            ▀▀▀▄ ▄ ▀▀▀▄ ▄▀█▄
+             ▀▀▄ ▄ ▄▀▀  █▄ █
+            ▀▀▀    ▀▀▀▀  ▀▀
             """, Down(300, 100).Style(TimeCounterStyles.Digits), 20);
         Shown.Is("▸ Break\n  3:20 left", Down(300, 100).Style(TimeCounterStyles.Digits), 14);
         Shown.Is("""

@@ -127,6 +127,26 @@ public class ShowTests
     }
 
     [Fact]
+    public void Large_letters_can_be_seen_in_every_look()
+    {
+        string list = Run("banner", "Hi", "--list");
+        foreach (string name in Styles.Of<BannerStyle>(typeof(BannerStyles)).Select(s => s.Key))
+        {
+            Assert.Contains(name + "\n", list);
+            Assert.Contains(Run("banner", "Hi", "--style", name).TrimEnd(), list);
+        }
+
+        Assert.Contains("Slant\n", Run("banner", "-l"));
+    }
+
+    [Fact]
+    public void Large_letters_that_move_are_finished_at_once_in_a_pipe()
+    {
+        Assert.Equal(Run("banner", "Hi", "--style", "Thin"), Run("banner", "Hi", "--style", "Thin", "--move", "Write"));
+        Assert.Contains("Possible: light, write, flow", Wrong(2, "banner", "Hi", "--move", "xx"));
+    }
+
+    [Fact]
     public void A_picture_can_be_a_gif_and_in_a_pipe_it_stands_still()
     {
         // Two pictures of 2 × 2 pixels: the first one is white, the second one black.

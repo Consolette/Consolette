@@ -17,7 +17,9 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Scales of charts**: round numbers lie exactly on a row. Zero belongs to the scale when all values are positive and the lowest is at most half of the highest. More values than columns: the peaks stay visible. `null` and NaN leave a gap.
 - **Parts that differ only by color also differ by a character** (█ ▒ ░ ▓), so a chart can be read without colors.
 - **A gauge is full only at 100 %**, and a value above zero fills at least one piece. There is no pie chart: characters make bad circles, `ShareChart` shows parts of a whole.
-- **Banner letters are pictures of dots** and all looks are made from them, so one new letter works in every look. If the text is too wide: small font, then break between words, then normal text.
+- **Banner letters are pictures of dots** and all looks are made from them, so one new letter works in every look. Only the thin lines have pictures of their own. If the text is too wide: small font, then break between words, then normal text.
+- **A shadow is a color, not a character**: half blocks draw a letter and its shadow in one character. Without colors both would look the same, so there it is made of `░`.
+- **A banner that moves ends as normal output.** A light and flowing colors are left out where nobody can see them: in a pipe, with `UI.Plain` and with 16 colors or fewer.
 - **Calendar and Timeline never read the clock.** `new Calendar(date)` shows the month of that day. Marks can be seen without colors.
 - **Every picture of the website is there once.** Colors are classes with CSS variables, one CSS file per theme. 33 copies of every picture made 27 MB.
 - **The website is made from `Catalog.Entries`, README.md (speed) and docs/**, so no number and no name is copied by hand.
