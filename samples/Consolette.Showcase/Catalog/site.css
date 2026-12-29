@@ -61,15 +61,16 @@ div.start { display: block; }
 /* ---------------------------------------------------------------- the bar and the menu */
 .top { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px; height: var(--bar); padding: 0 clamp(16px, 2.6vw, 32px); background: var(--paper); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; min-height: 40px; align-items: center; gap: .6rem; font-size: 1.125rem; font-weight: 680; letter-spacing: -.025em; color: inherit; text-decoration: none; margin-right: 1.1rem; }
-.links { display: flex; gap: 2px; font-size: .9375rem; }
+/* Fonts are not equally wide: the search gets narrow first, then the last links go to a second row, which nobody sees until a key goes there. */
+.links { display: flex; flex-wrap: wrap; gap: 12px 2px; height: 44px; margin: -4px; padding: 4px; overflow: hidden; font-size: .9375rem; }
 .links a { color: inherit; text-decoration: none; padding: .35rem .6rem; border-radius: 6px; white-space: nowrap; }
 .links a[aria-current] { font-weight: 600; box-shadow: inset 0 -2px var(--accent); border-radius: 0; }
 .links a:hover, .tool:hover, .pick:hover { background: color-mix(in oklab, currentColor 9%, transparent); }
-.find { display: flex; align-items: center; gap: .55rem; margin-left: auto; width: 248px; height: 36px; padding: 0 .5rem 0 .7rem; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--soft); font-size: .9375rem; text-align: left; }
-.find span { flex: 1; white-space: nowrap; overflow: hidden; }
+.find { display: flex; align-items: center; gap: .55rem; flex: 0 999 auto; min-width: 36px; margin-left: auto; width: 248px; height: 36px; padding: 0 .5rem 0 .7rem; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--soft); font-size: .9375rem; text-align: left; }
+.find span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .find:hover { border-color: var(--accent); color: var(--ink); }
-.tool { display: grid; place-items: center; height: 36px; min-width: 36px; padding: 0 .5rem; border: 0; border-radius: 6px; background: none; color: inherit; text-decoration: none; font-size: .9375rem; }
-.pick { position: relative; display: flex; align-items: center; gap: .5rem; height: 36px; padding: 0 .5rem; border-radius: 6px; font-size: .9375rem; }
+.tool { display: grid; flex: none; place-items: center; height: 36px; min-width: 36px; padding: 0 .5rem; border: 0; border-radius: 6px; background: none; color: inherit; text-decoration: none; font-size: .9375rem; }
+.pick { position: relative; display: flex; flex: none; align-items: center; gap: .5rem; height: 36px; padding: 0 .5rem; border-radius: 6px; font-size: .9375rem; }
 .pick select { appearance: none; -webkit-appearance: none; border: 0; background: none; padding: 0 1rem 0 0; max-width: 9.5rem; height: 36px; cursor: pointer; field-sizing: content; }
 .pick select:focus-visible { outline: 0; }
 .pick:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -395,7 +396,7 @@ th { font-weight: 600; color: var(--soft); font-size: .9375rem; }
   .brand { margin-right: auto; }
   .links, .pick select { opacity: 0; }
   .links { display: none; }
-  .find, .tool { width: 44px; height: 44px; margin: 0; }
+  .find, .tool { flex: none; width: 44px; height: 44px; margin: 0; }
   .pick { width: 44px; height: 44px; justify-content: center; padding: 0; }
   .pick select { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; font-size: 16px; }
   .pick::after { display: none; }
@@ -435,6 +436,7 @@ th { font-weight: 600; color: var(--soft); font-size: .9375rem; }
   .finder .look, .finder .hints { display: none; }
   .finder .hits a { min-height: 48px; }
 }
+@media (max-width: 350px) { .brand { font-size: 0; min-width: 40px; } } /* only the sign, its name stays for a screen reader */
 @container page (max-width: 799px) { .example:not(.tile, .shot) > .head { margin-bottom: 18px; } }
 @media (hover: none) and (pointer: coarse) { kbd { display: none; } }
 @media (forced-colors: active) { .find, .button, .codebox, .screen { border: 1px solid; } }

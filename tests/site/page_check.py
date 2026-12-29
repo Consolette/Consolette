@@ -154,4 +154,23 @@ def phone(self):
     self.end(page, "a small phone")
 
 
-ALL = (search_keys, search_words, light, window, phone)
+def bar(self):
+    """The bar has room in every window, also with a font that has wider letters: each system brings another one."""
+    page = self.open("components.html", lives=False)
+    for letters in ("normal", ".05em"):
+        page.run(f"document.querySelector('.top').style.letterSpacing = '{letters}'")
+        for wide in (320, 360, 414, 600, 860, 861, 900, 1000, 1100, 1101, 1180, 1240, 1241, 1280, 1366, 1500):
+            page.size(wide, 800, touch=wide < 700)
+            name = f"the bar at {wide} px, letters {letters}"
+            over = page.run("document.documentElement.scrollWidth - innerWidth")
+            self.ok(f"{name}: no sideways scroll", over <= 1, f"{over} px too wide")
+            least = 40 if wide <= 860 else 36
+            small = page.run(f"[...document.querySelectorAll('.brand, .find, .pick, .tool')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width < {least}).map(e => e.className + ' ' + e.offsetWidth).join()")
+            self.ok(f"{name}: nothing is squeezed", not small, small)
+    page.size(861, 800)
+    page.run("[...document.querySelectorAll('.links a')].at(-1).focus()")
+    self.ok("a key reaches the last link of a full bar, and it is seen", page.run("(([a, b]) => a.top >= b.top && a.bottom <= b.bottom)([document.activeElement, document.querySelector('.links')].map(e => e.getBoundingClientRect()))"))
+    self.end(page, "the bar")
+
+
+ALL = (search_keys, search_words, light, window, phone, bar)
