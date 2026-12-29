@@ -22,8 +22,22 @@ internal static unsafe partial class QuietKeys
     {
         if (OperatingSystem.IsWindows() || !TerminalDetection.IsInputInteractive() || !IsInFront()) return;
         LastMoment.KeepTerminal();
-        // Another thread may wait for a key or a line right now. Then the echo is off already and this would wait too.
-        Task.Run(Look).Wait(100);
+        // Another thread waits for a key or a line right now. Then the echo is off already, and a look would wait too.
+        if (SomebodyReads()) return;
+        // It has to be over before a program is started that reads from the terminal: a look that comes late takes the Enter key away from it.
+        // So it does not queue behind the work of the thread pool, and a busy computer gets much time. Without a reader it takes no time.
+        var look = new Thread(Look, maxStackSize: 256 * 1024) { IsBackground = true };
+        look.Start();
+        look.Join(TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>.NET locks this object as long as it waits for a key or a line.</summary>
+    private static bool SomebodyReads()
+    {
+        TextReader keyboard = Console.In;
+        if (!Monitor.TryEnter(keyboard)) return true;
+        Monitor.Exit(keyboard);
+        return false;
     }
 
     /// <summary>

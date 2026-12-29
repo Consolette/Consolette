@@ -2,7 +2,7 @@
 """Exactly one question or window has the keys, and the terminal belongs to the shell while the program is stopped.
 
 Two questions at once, questions of a key and of another thread on a window, text of other threads behind a window, a pager whose
-source never ends, TERM=dumb, and Ctrl+Z and "fg" in a real shell for questions, lists, tables, windows and what moves.
+source never ends, a program behind a spinner that reads a line, TERM=dumb, and Ctrl+Z and "fg" in a real shell for questions, lists, tables, windows and what moves.
 
   python3 tests/terminal/turn_check.py [--show]     build the solution first (Release)
 """
@@ -53,6 +53,33 @@ switch (args[0])
             await Task.Delay(100);
             Console.WriteLine("got " + new Dialog("Which one?").Button("One").Button("Two").Button("Three").Button("Four").Button("Five").Ask());
         }));
+        break;
+    case "behind": // every thread of the pool is busy, as on a computer with too much work
+        ThreadPool.GetMinThreads(out int threads, out _);
+        for (int i = 0; i < threads; i++) ThreadPool.QueueUserWorkItem(_ => Thread.Sleep(1500));
+        using (var work = UI.Status("Work"))
+        {
+            using var program = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("sh", ["-c", "echo ready; read x; echo $x"]) { RedirectStandardOutput = true })!;
+            program.StandardOutput.ReadLine();
+            Thread.Sleep(2000);
+            work.Text("type now");
+            string? typed = program.StandardOutput.ReadLine();
+            work.Ok("Work");
+            Console.WriteLine("got " + typed);
+        }
+        break;
+    case "reader":
+        var line = Task.Run(Console.ReadLine);
+        Thread.Sleep(500);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        using (var work = UI.Status("Work"))
+        {
+            bool late = clock.Elapsed.TotalSeconds > 5;
+            work.Text("type now");
+            string? typed = line.Result;
+            work.Ok("Work");
+            Console.WriteLine((late ? "late " : "got ") + typed);
+        }
         break;
     case "grid":
         Console.WriteLine("got " + new DataGrid<string>("Which", ["a", "b"]).On("Ctrl+D", "delete", (l, x) => { if (UI.Confirm("Really delete " + x + "?")) l.Remove(x); }).Ask());
@@ -164,8 +191,9 @@ def check(job):
     if name == "a simple terminal gets no codes":
         return name, dumb(app)
     mode, there = {"two questions": ("two", "? First"), "a wait for a key in words and a question": ("words", "Press a key"), "text behind a table": ("browse", "Letters"), "text behind a window": ("text", "Hello"), "a pager without an end": ("pager", "line 3"),
-                   "a question after an await": ("async", "d deploy"), "a question of a key of a table": ("grid", "Ctrl+D delete"), "a question of a key of a window": ("window", "a add"), "esc in a question of a list": ("list", "? Todo")}[name]
-    r = rc.Run([*(IN_FRONT if mode == "words" else []), *app, mode], 12, 60, there, limit=20)
+                   "a question after an await": ("async", "d deploy"), "a question of a key of a table": ("grid", "Ctrl+D delete"), "a question of a key of a window": ("window", "a add"),
+                   "a program behind a spinner reads a line": ("behind", "type now"), "a spinner while the program reads a line": ("reader", "type now"), "esc in a question of a list": ("list", "? Todo")}[name]
+    r = rc.Run([*(IN_FRONT if mode in ("words", "behind", "reader") else []), *app, mode], 12, 60, there, limit=1 if mode in ("behind", "reader") else 20)
     count = lambda t: sum(t in l for l in r.lines())
     problems = []
 
@@ -189,6 +217,10 @@ def check(job):
         expect(lambda: count("First") >= 1, "the question does not come after the key")
         r.keys("abc<Enter>")
         expect(lambda: count("got abc") == 1, "the answer is not whole")
+    elif mode in ("behind", "reader"):
+        r.keys("abc<Enter>")
+        # .NET itself shows the line of Console.ReadLine, so there the picture is not whole.
+        expect(lambda: count("got abc") == 1 and (mode == "reader" or count("✓ Work") == 1), "the line does not arrive")
     elif mode in ("browse", "text"):
         first = r.lines()
         r.wait(quiet=1, limit=1.5)
@@ -261,7 +293,7 @@ def main():
         sys.exit("turn_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "turn.dll")]
     names = ["two questions", "a wait for a key in words and a question", "text behind a table", "text behind a window", "a pager without an end", "a question after an await", "a question of a key of a table",
-             "a question of a key of a window", "esc in a question of a list", "a simple terminal gets no codes", *STOPPED]
+             "a question of a key of a window", "a program behind a spinner reads a line", "a spinner while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", *STOPPED]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems in pool.imap(safe, [(n, app) for n in names]):
