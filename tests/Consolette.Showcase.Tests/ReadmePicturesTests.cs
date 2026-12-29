@@ -46,6 +46,12 @@ public class ReadmePicturesTests
             Regex.Matches(File.ReadAllText(Path.Combine(Root, page)), $@"!\[[^\]]{{20,}}\]\({folder}(\w+)\.svg\)").Select(m => m.Groups[1].Value);
     }
 
+    /// <summary>What nuget.org shows can never be changed for a version that is out.</summary>
+    [Theory]
+    [InlineData("README.md"), InlineData("docs/GUIDE.md"), InlineData("src/Consolette/Consolette.csproj")]
+    public void TheNumberOfThemes_IsRight(string file) =>
+        Assert.Equal($"{UiThemes.All.Count} themes", Regex.Match(File.ReadAllText(Path.Combine(Root, file)), @"\d+ themes").Value);
+
     /// <summary>A link to a heading or a file that does not exist helps nobody.</summary>
     [Theory]
     [InlineData("README.md"), InlineData("CONTRIBUTING.md"), InlineData("AGENTS.md"), InlineData("CHANGELOG.md"), InlineData("docs/GUIDE.md"), InlineData("docs/FEATURES.md"), InlineData("docs/EXTENDING.md")]

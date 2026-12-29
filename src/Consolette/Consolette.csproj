@@ -14,7 +14,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>Consolette</PackageId>
     <PackageTags>console;terminal;cli;tui;ansi;color;table;chart;progress;spinner;prompt;markdown;aot</PackageTags>
-    <Description>Console programs that are nice to look at. Tables, charts, progress, questions and whole screens take one line of code each, follow the size of the window and have 33 themes. No dependencies, ready for trimming and Native AOT.</Description>
+    <Description>Console programs that are nice to look at. Tables, charts, progress, questions and whole screens take one line of code each, follow the size of the window and have 34 themes. No dependencies, ready for trimming and Native AOT.</Description>
   </PropertyGroup>
 
   <ItemGroup>
