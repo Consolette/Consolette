@@ -74,6 +74,9 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     public void Begin(LivePart part, UiOutput output)
     {
         EndOver(now: true);
+        // The colors may need a question to the terminal, which takes its keys for a moment. That has to be over before this returns: the
+        // program may start another one next that reads from the terminal.
+        if (isConsole && drawsByItself) _ = ThemeManager.Current;
         Window window = Look(output);
         lock (_gate)
         {

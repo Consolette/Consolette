@@ -209,8 +209,18 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
     {
         if (!_raw) return;
         _raw = false;
-        fixed (byte* before = _before) _ = tcsetattr(_in, Now, before);
+        byte* now = stackalloc byte[256];
+        fixed (byte* before = _before)
+        {
+            // .NET has given the terminal to a program that was started in the meantime and wants whole lines. It would wait for one for ever.
+            if (!GivesLines(before) && tcgetattr(_in, now) == 0 && GivesLines(now)) return;
+            _ = tcsetattr(_in, Now, before);
+        }
     }
+
+    /// <summary>True when the terminal waits for Enter before it gives something to a program.</summary>
+    private static bool GivesLines(byte* settings) =>
+        (*(uint*)(settings + (OperatingSystem.IsMacOS() ? 24 : 12)) & (OperatingSystem.IsLinux() ? 0x2u : 0x100u)) != 0; // ICANON of c_lflag
 
     public override void Dispose()
     {
