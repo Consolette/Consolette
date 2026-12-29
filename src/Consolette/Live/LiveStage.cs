@@ -47,7 +47,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     private volatile int _questions;
     private bool _hidden, _cursorHidden, _startsFresh;
     private volatile bool _broken, _silent, _over; // over: the program ends, and nothing is drawn any more
-    private long _promptAt, _silentSince, _beat;
+    private long _promptAt, _silentSince, _beat, _rescued;
     private long _started;
     private int _restRows;
     private TabState _tab;
@@ -684,6 +684,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
     public void Rescue(bool ends = false)
     {
         if (_over || !_texts.IsOpen) return;
+        Volatile.Write(ref _rescued, Environment.TickCount64);
         if (_screen is not null)
         {
             _endsLater |= ends; // the window gives the terminal back
@@ -753,11 +754,13 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
     /// <summary>
     /// After "fg" in the shell other text stands below the old picture, so a new one begins. zsh also says "go on" to a program that never
-    /// stopped, after Ctrl+C. Its picture is still the last thing on the screen. <paramref name="stopped"/>: it did stop.
+    /// stopped, after Ctrl+C. Its picture is still the last thing on the screen. <paramref name="stopped"/>: it did stop. Without that
+    /// it may have been stopped by force, and then no picture was drawn for a while. But that is so on a busy computer too.
     /// </summary>
     public void Continue(bool stopped)
     {
-        if (!stopped && Environment.TickCount64 - Volatile.Read(ref _beat) < 4 * FrameMs) return;
+        long now = Environment.TickCount64;
+        if (!stopped && (now - Volatile.Read(ref _beat) < 4 * FrameMs || now - Volatile.Read(ref _rescued) < 5000)) return;
         lock (_gate)
         {
             _painter.Forget();

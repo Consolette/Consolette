@@ -73,6 +73,23 @@ public sealed class LiveStageTests
         });
     }
 
+    /// <summary>zsh says "go on" to every program that Ctrl+C has reached. On a busy computer the last picture can be old by then.</summary>
+    [Fact]
+    public void The_end_of_the_work_takes_the_place_of_the_picture_after_ctrl_c()
+    {
+        var screen = new MemoryScreen(40, 4);
+        screen.Run(() =>
+        {
+            using LiveStatus status = UI.Status("Deploy");
+            screen.Wait(0.2);
+            screen.Stage!.Rescue();
+            screen.Stage.Continue(stopped: false);
+            status.Error("Deploy");
+        });
+        Assert.StartsWith("✗ Deploy", screen.Text);
+        Assert.Single(screen.Text.TrimEnd().Split('\n'));
+    }
+
     [Fact]
     public void It_can_be_ended_twice()
     {
