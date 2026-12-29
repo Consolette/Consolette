@@ -308,6 +308,7 @@ class View {
   open(component, values, about, page) {
     this.component = component;
     this.title.textContent = this.isLarge ? component : 'Try it';
+    if (this.isLarge) document.title = `${component} · Playground · Consolette`;
     this.about.replaceChildren(about ?? '', ...page ? [' ', make('a', { href: page, textContent: 'All examples' })] : []);
     this.about.hidden = !about;
     app.Open(component);
@@ -434,8 +435,9 @@ export async function wake(screen, site, keys) {
   await Promise.all([styles(), load()]);
   app.Open(screen.dataset.living);
   screen.style.setProperty('--size', getComputedStyle(screen.querySelector('pre')).fontSize); // the letters stay as they are
-  const terminal = new Terminal(screen, site, 18), hint = screen.nextElementSibling;
-  hint.replaceWith(terminal.line, terminal.keys);
+  const terminal = new Terminal(screen, site, 18);
+  screen.closest('.example').querySelector('.said').replaceWith(terminal.line);
+  screen.after(terminal.keys);
   terminal.begin();
   terminal.press(...keys.map(nameOf).filter(name => name && name !== 'Escape'));
 }

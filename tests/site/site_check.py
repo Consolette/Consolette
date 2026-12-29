@@ -8,7 +8,8 @@ load as frames of one harness page, at desktop and at phone width, a few at a ti
 from the disk share one processor, so elsewhere several Chromes divide the pages.
 Every picture is in the page once and takes its colors from CSS variables, so the contrast is
 measured for every kind of text after each of the themes was chosen like a visitor does it.
-A site that was made with --program also gets the checks of play_check.py, with a second start of Chrome.
+A second Chrome then uses the pages with real keys: the search, the menu, the light (page_check.py),
+and the components of a site that was made with --program (play_check.py).
 """
 import concurrent.futures, glob, html, json, os, platform, re, shutil, subprocess, sys, tempfile, time
 import play_check
@@ -92,7 +93,7 @@ window.addEventListener('load', () => setTimeout(async () => {
       for (let i = 0; i < 14 || (i < 80 && seen.size < 3); i++) { seen.add(no() + terms(play)[0]?.innerText); await wait(130); }
       ok('animation plays', seen.size > 2, seen.size + ' different frames seen');
       // Every picture stays as long as the page says. The first one that is seen has begun before.
-      const times = play.querySelector('.playbar').dataset.times.split(' ').map(Number), stays = [];
+      const times = play.dataset.times.split(' ').map(Number), stays = [];
       let at = no(), since = performance.now(), whole = false;
       while (stays.length < 4) {
         await wait(10);
@@ -113,7 +114,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   // The page itself takes its accent from the theme, so its own text must be readable in every theme too.
   if (pick) {
     const faint = new Set();
-    const texts = [...document.querySelectorAll('h1, h2, .lead, .desc, main a, nav a, .button, .what, .source b, .source code, summary, footer p, td, th, .toc a')].filter(e => shown(e) && !e.closest('.monitor') && e.textContent.trim());
+    const texts = [...document.querySelectorAll('h1, h2, h3, .lead, .desc, main a, main p, nav a, .top a, .top button, .button, .what, .source b, .source code, summary, footer p, td, th, .toc a, .shots label, .ruler span, .said')].filter(e => shown(e) && e.textContent.trim());
     const some = [...new Map(texts.map(e => [e.tagName + e.className + e.parentElement.tagName + e.parentElement.className + e.getAttribute('aria-current'), e])).values()];
     for (const option of pick.options) {
       await setTheme(option.value);
@@ -144,16 +145,27 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('the control for the width is there when it can change something', shown(fader) === (places > 1), places + ' places');
   }
 
-  const field = document.getElementById('search');
-  field.focus();
-  await wait(300);
-  field.value = 'table';
-  field.dispatchEvent(new Event('input'));
-  await wait(50);
-  const hits = [...document.querySelectorAll('#found a')];
-  ok('search finds pages', hits.length > 2 && hits.some(h => /^table\.html/.test(h.getAttribute('href'))), hits.length + ' results');
-  field.value = '';
-  field.dispatchEvent(new Event('input'));
+  // The search works from a disk too. Its text is readable in every theme, also in the row that is chosen.
+  document.getElementById('search').click();
+  for (let i = 0; i < 100 && !document.querySelector('.finder[open] .hits a'); i++) await wait(50);
+  const field = document.querySelector('.finder input');
+  if (field) {
+    field.value = 'table';
+    field.dispatchEvent(new Event('input'));
+    const hits = [...document.querySelectorAll('.finder .hits a')];
+    ok('search finds pages', hits.length > 2 && hits[0].getAttribute('href') === 'table.html', hits.length + ' results, first ' + hits[0]?.textContent);
+    const faint = new Set();
+    for (const option of pick.options) {
+      await setTheme(option.value);
+      for (const e of document.querySelectorAll('.finder .hits a:nth-of-type(-n+2) > *, .finder .hits mark, .finder h3, .finder .look p, .finder .look a, .finder .hints, .finder .close')) {
+        const c = shown(e) && e.textContent.trim() ? contrast(css(e, 'color'), back(e)) : 21;
+        if (c < 4.5) faint.add(e.tagName + ' in ' + e.parentElement.className + ' ' + c.toFixed(1) + ' in ' + option.value);
+      }
+    }
+    ok('the search is readable in every theme', !faint.size, faint.size + ', for example ' + [...faint][0]);
+    await setTheme(pick.options[0].value);
+    document.querySelector('.finder').close();
+  } else ok('the search opens', false);
 
   const codes = [...document.querySelectorAll('details.code pre')].map(e => e.textContent);
   if (codes.length) {
@@ -161,8 +173,10 @@ window.addEventListener('load', () => setTimeout(async () => {
     const names = codes.filter(c => /<\/?example:|private static|ScreenBuffer\.Create/.test(c));
     ok('code is what a user would write', !names.length, names.length + ' show markers or internal render methods');
   }
-  const nav = [...document.querySelectorAll('nav a')].map(a => a.getAttribute('href'));
-  ok('no duplicate links in the menu', new Set(nav).size === nav.length, nav.length - new Set(nav).size + ' duplicate');
+  for (const nav of document.querySelectorAll('nav, .menu .pages')) {  // on a phone the main pages stand above the list of all components
+    const links = [...nav.querySelectorAll('a')].filter(a => nav.matches('.pages') || !a.closest('.pages')).map(a => a.getAttribute('href'));
+    ok('no duplicate links in a menu', new Set(links).size === links.length, links.length - new Set(links).size + ' duplicate in ' + (nav.ariaLabel || nav.className));
+  }
   const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
   ok('no address twice on a page', new Set(ids).size === ids.length, ids.filter((d, i) => ids.indexOf(d) !== i).slice(0, 3).join());
   ok('no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + ' px in ' + innerWidth);
@@ -203,6 +217,7 @@ def broken_links(site):
             if re.match(r"(https?:|mailto:|data:)", link):
                 continue
             file, _, part = link.partition("#")
+            part = part.partition("?")[0]  # "#try?Style=Rounded" opens a look in the part "try"
             target = os.path.normpath(os.path.join(os.path.dirname(name), file)) if file else name
             if link.startswith("/") or not os.path.exists(os.path.join(site, target)):
                 yield f"{name}: broken link {link}"
@@ -221,7 +236,7 @@ def look_at(jobs, folder, number):
     try:
         dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
                               f"--user-data-dir={folder}/profile{number}", "--window-size=1400,1000",
-                              "--virtual-time-budget=200000", "--dump-dom", "file://" + harness],
+                              "--virtual-time-budget=2000000", "--dump-dom", "file://" + harness],
                              capture_output=True, text=True, timeout=SECONDS).stdout
     except subprocess.TimeoutExpired:
         print(f"[FAIL] Chrome {number} was not ready after {SECONDS} seconds")
@@ -264,10 +279,10 @@ def main():
                     print(f"[FAIL] {name}: {label} ({detail})"); failed += 1
         dark = sum(1 for job in answers if job.get("dark"))
         print(f"site check: {len(glob.glob(os.path.join(site, '*.html')))} pages, {len(jobs) - dark} times light and {dark} times dark, {time.monotonic() - start:.0f} s with {CHROMES} x Chrome")
-    if os.path.exists(os.path.join(source, "play", "dotnet.js")):
-        failed += play_check.run(CHROME, source)
-    else:
-        print("site check: this site was made without --program, so there is nothing to try out")
+    program = os.path.exists(os.path.join(source, "play", "dotnet.js"))
+    failed += play_check.run(CHROME, source, program)
+    if not program:
+        print("site check: this site was made without --program, so its components were not tried out")
     print("site check:", "PASS" if not failed else f"{failed} FAILED")
     sys.exit(1 if failed else 0)
 

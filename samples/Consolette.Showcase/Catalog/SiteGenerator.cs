@@ -67,7 +67,7 @@ internal sealed partial class SiteWriter
                 : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
         }
 
-        var taken = new HashSet<string> { "index.html", "getting-started.html", "gallery.html", PlaygroundFile, "404.html" };
+        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, PlaygroundFile, "404.html" };
         string Free(string name)
         {
             string file = name + ".html";
@@ -92,7 +92,7 @@ internal sealed partial class SiteWriter
         GettingStartedPage();
         foreach (TextPage text in _texts) MarkdownPage(text);
         foreach (Topic topic in _topics) TopicPage(topic);
-        GalleryPage();
+        ComponentsPage();
         if (HasProgram)
         {
             PlaygroundPage();
@@ -103,8 +103,10 @@ internal sealed partial class SiteWriter
 
         // The colors are complete only after the last picture.
         Save("site.css", SiteGenerator.ReadEmbedded("site.css") + "\n/* The styles of the pictures. Their colors are in themes/. */\n" + _book.ClassCss());
-        Save("site.js", SiteGenerator.ReadEmbedded("site.js"));
-        Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n]);\n");
+        Save("site.js", SiteGenerator.ReadEmbedded("site.js").Replace("{ /* the generator writes them here */ }", ThemeLists(), StringComparison.Ordinal));
+        Save("icon.svg", Icon);
+        Save("find.js", SiteGenerator.ReadEmbedded("find.js"));
+        Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n],\n{\n" + string.Join(",\n", _topics.Select(t => $"{Quote(t.File)}:{Quote(Small(t))}")) + "\n});\n");
         for (int t = 0; t < ThemeNames.All.Count; t++)
             Save("themes/" + SiteText.Slug(ThemeNames.All[t].Name) + ".css", _book.ThemeCss(t));
         if (_baseUrl is null) return;
@@ -119,7 +121,7 @@ internal sealed partial class SiteWriter
 
     // ------------------------------------------------------------------ the frame of every page
 
-    private enum Kind { Home, Page, Play, NotFound }
+    private enum Kind { Home, Page, Component, Play, NotFound }
 
     private void Page(string file, string title, string description, string body, Kind kind = Kind.Page, string head = "")
     {
@@ -144,27 +146,29 @@ internal sealed partial class SiteWriter
         // A web server shows this page for any address, also for /a/b/c, so the links start at the root of the site.
         if (kind == Kind.NotFound) html.Append(_baseUrl is null ? "<meta name=\"robots\" content=\"noindex\">\n" : $"<meta name=\"robots\" content=\"noindex\">\n<base href=\"{_baseUrl.AbsolutePath}\">\n");
         html.Append($"""
-            <link rel="icon" href="{Icon}">
+            <link rel="icon" href="icon.svg">
             <link rel="stylesheet" href="site.css">
             <link rel="stylesheet" id="theme" href="themes/{SiteText.Slug(ThemeNames.All[0].Name)}.css">
             <script>{HeadScript}</script>
             {head}</head>
-            <body class="{kind switch { Kind.Home => "home", Kind.Play => "inside wide", _ => "inside" }}">
+            <body class="{kind switch { Kind.Home => "home", Kind.Play => "inside wide", Kind.Component => "inside component", _ => "inside" }}">
             <a class="skip" href="{(kind == Kind.NotFound ? file : "")}#content">Skip to the content</a>
             <header class="top">
             <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><span class="pad" aria-hidden="true"></span>{Title}</a>
-            {(kind == Kind.Home ? Menu(file, kind) : "")}
-            <div class="find"><input id="search" type="search" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" aria-label="Search the website" placeholder="Search" autocomplete="off" spellcheck="false"><kbd>/</kbd><div id="found" role="listbox" aria-label="Search results" hidden></div></div>
-            {ThemePicker}
-            <a class="code-link" href="{Repository}">GitHub</a>
+            <nav class="links" aria-label="Main pages">{string.Concat(MainPages().Select(p => Link(p.File, p.Label, file)))}</nav>
+            <button type="button" class="find" id="search" aria-haspopup="dialog" aria-label="Find a component" hidden>{Icons.Search}<span>Find a component</span><kbd></kbd></button>
+            <label class="pick" title="Theme of the pictures" hidden><span class="pad" aria-hidden="true"></span><select id="themepick" aria-label="Theme of the pictures"></select></label>
+            <button type="button" class="tool" id="scheme" aria-label="Light or dark page" title="Light or dark page" hidden>{Icons.HalfMoon}</button>
+            <a class="tool code-link" href="{Repository}">GitHub</a>
             </header>
             <div class="frame">
-            {(kind == Kind.Home ? "" : Menu(file, kind))}
+            {Menu(file, kind)}
             <main id="content">
             {body}
             </main>
             </div>
-            <footer class="bottom"><p>Every picture on this website is drawn by the library, and every example is compiled and run before a commit.</p><p>Keys: <kbd>/</kbd> search, <kbd>t</kbd> next theme, <kbd>Shift</kbd> <kbd>t</kbd> theme before.</p></footer>
+            <footer class="bottom"><div><p>Every picture here is drawn by the library, and every example is compiled and run before a commit.</p><p><a href="{Repository}">Source</a><a href="{Repository}/issues">Questions and bugs</a><a href="{Repository}/blob/main/LICENSE">MIT license</a></p></div></footer>
+            <p class="quiet" id="spoken" role="status"></p>
             <script src="site.js"></script>
             </body>
             </html>
@@ -173,51 +177,68 @@ internal sealed partial class SiteWriter
         Save(file, html.ToString());
     }
 
-    /// <summary>The theme of the last visit is there before the first picture is shown.</summary>
+    /// <summary>The theme of the last visit and the light or dark page are there before the first picture is shown.</summary>
     private static string HeadScript { get; } =
-        "try{var t=localStorage.getItem('consolette-theme'),l=document.getElementById('theme');"
+        "try{var t=localStorage.getItem('consolette-theme'),l=document.getElementById('theme'),s=localStorage.getItem('consolette-scheme');"
+        + "if(s)document.documentElement.dataset.scheme=s;"
         + "if(t){l.onerror=function(){l.onerror=null;l.href='themes/" + SiteText.Slug(ThemeNames.All[0].Name) + ".css'};"
         + "l.href='themes/'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.css'}}catch(e){}";
 
     /// <summary>The sign of the site is the small picture of the theme: three bars on its background.</summary>
-    private static string Icon { get; } = "data:image/svg+xml," + Uri.EscapeDataString(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='#0f1220'/>"
-        + "<path fill='#9d8cff' d='M3 3h10v2.4H3z'/><path fill='#5eead4' d='M3 6.8h6v2.4H3z'/><path fill='#fbbf24' d='M3 10.6h8V13H3z'/></svg>");
+    private const string Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><rect width=\"16\" height=\"16\" rx=\"3\" fill=\"#0f1220\"/>"
+        + "<path fill=\"#9d8cff\" d=\"M3 3h10v2.4H3z\"/><path fill=\"#5eead4\" d=\"M3 6.8h6v2.4H3z\"/><path fill=\"#fbbf24\" d=\"M3 10.6h8V13H3z\"/></svg>\n";
 
-    private static string ThemePicker { get; } =
-        "<label class=\"pick\"><span>Theme</span><select id=\"themepick\" aria-label=\"Theme\">"
-        + string.Concat(ThemeNames.All.GroupBy(t => t.Theme.IsLight).Select(g => $"<optgroup label=\"{(g.Key ? "Light" : "Dark")}\">"
-            + string.Concat(g.Select(t => $"<option value=\"{SiteText.Escape(t.Name)}\">{SiteText.Escape(t.Name)}</option>")) + "</optgroup>"))
-        + "</select></label>";
+    /// <summary>The names for the list in the bar. They are once in site.js and not on every page, and the list works only with the script.</summary>
+    private static string ThemeLists() => "{ " + string.Join(", ", ThemeNames.All.GroupBy(t => t.Theme.IsLight)
+        .Select(g => $"{(g.Key ? "Light" : "Dark")}: [{string.Join(", ", g.Select(t => $"'{t.Name}'"))}]")) + " }";
 
+    private static string Link(string file, string label, string current) =>
+        $"<a href=\"{file}\"{(file.Split('#')[0] == current ? " aria-current=\"page\"" : "")}>{SiteText.Escape(label)}</a>";
+
+    /// <summary>The pages in the bar at the top. It is the same on every page.</summary>
+    private IEnumerable<(string File, string Label)> MainPages()
+    {
+        yield return ("getting-started.html", "Getting started");
+        yield return (ComponentsFile, "Components");
+        // "#try" says that somebody wants to play: the page begins at once.
+        if (HasProgram) yield return (PlaygroundFile + "#try", "Playground");
+        foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) yield return (topic.File, topic.Name);
+        foreach (TextPage text in _texts.Where(text => !IsLong(text))) yield return (text.File, text.Page.Title);
+    }
+
+    /// <summary>All pages: a column beside the text, and a sheet when the window is narrow.</summary>
     private string Menu(string current, Kind kind)
     {
-        string Link(string file, string label) =>
-            $"<a href=\"{file}\"{(file == current ? " aria-current=\"page\"" : "")}>{SiteText.Escape(label)}</a>";
-
-        var html = new StringBuilder("<details class=\"menu\" open><summary>Menu</summary><nav aria-label=\"Pages\">");
-        html.Append("<div>").Append(Link("getting-started.html", "Getting started"));
-        if (kind == Kind.Home) html.Append("<a href=\"#components\">Components</a>");
-        html.Append(Link("gallery.html", "Gallery"));
-        // "#try" says that somebody wants to play: the page begins at once.
-        if (HasProgram) html.Append(Link(PlaygroundFile, "Playground").Replace(PlaygroundFile, PlaygroundFile + "#try", StringComparison.Ordinal));
-        // The home page has a list of all components in its text, so its menu stays short and in one row.
-        foreach (TextPage text in _texts.Where(text => kind != Kind.Home || !IsLong(text))) html.Append(Link(text.File, text.Page.Title));
-        if (kind == Kind.Home)
-            foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) html.Append(Link(topic.File, topic.Name));
+        var html = new StringBuilder($"<details class=\"menu\"><summary aria-label=\"Menu\">{Icons.Menu}</summary><nav aria-label=\"All pages\"><div class=\"pages\">");
+        foreach (var (file, label) in MainPages()) html.Append(Link(file, label, current));
+        foreach (TextPage text in _texts.Where(IsLong)) html.Append(Link(text.File, text.Page.Title, current));
         html.Append("</div>");
         if (kind == Kind.Play) html.Append(PlayFilter);
-        if (kind != Kind.Home)
-            foreach (var group in _topics.GroupBy(t => t.Group))
-                html.Append($"<div><h2>{SiteText.Escape(group.Key)}</h2>").AppendJoin("", group.Select(t => kind == Kind.Play ? PlayLink(t) : Link(t.File, t.Name))).Append("</div>");
+        foreach (var group in _topics.GroupBy(t => t.Group))
+        {
+            // Only the group of this page is open. In the playground and on the page of all components every group is.
+            bool open = kind == Kind.Play || group.Any(t => t.File == current);
+            html.Append($"<details{(open ? " open" : "")}><summary>{SiteText.Escape(group.Key)} <small>{group.Count()}</small></summary><div class=\"names\">")
+                .AppendJoin("", group.Select(t => kind == Kind.Play ? PlayLink(t) : Link(t.File, t.Name, current))).Append("</div></details>");
+        }
+
         return html.Append("</nav></details>").ToString();
     }
 
-    /// <summary>A page whose title is too long for the menu of the home page. It has a link in the text there.</summary>
+    /// <summary>A page whose title is too long for the bar at the top. It has a link in the text of the start page.</summary>
     private static bool IsLong(TextPage text) => text.Page.Title.Length > 20;
 
-    private void Index(string title, string address, string kind, string text = "") =>
-        _index.Add($"[{Quote(title)},{Quote(address)},{Quote(kind)},{Quote(text)}]");
+    /// <summary>One thing that the search finds.</summary>
+    /// <param name="kind">page, component, example, looks (a list of them) or look.</param>
+    /// <param name="group">The group of a component, or the name of the component or page that it is on.</param>
+    /// <param name="words">Other words for it.</param>
+    private void Index(string kind, string title, string address, string group, string text = "", IEnumerable<string>? words = null, IEnumerable<(string Name, string When)>? similar = null)
+    {
+        var entry = new StringBuilder($"[{Quote(kind)},{Quote(title)},{Quote(address)},{Quote(group)},{Quote(text)}");
+        if (words is not null) entry.Append(",[").AppendJoin(',', words.Select(Quote)).Append(']');
+        if (similar is not null) entry.Append(",[").AppendJoin(',', similar.Select(s => $"[{Quote(s.Name)},{Quote(s.When)}]")).Append(']');
+        _index.Add(entry.Append(']').ToString());
+    }
 
     private static string Quote(string text) => "\"" + System.Text.Json.JsonEncodedText.Encode(text, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping) + "\"";
 
@@ -225,10 +246,10 @@ internal sealed partial class SiteWriter
 
     private void MarkdownPage(TextPage text)
     {
-        Index(text.Page.Title, text.File, "Page", text.Page.Description);
-        foreach (var (id, words) in text.Page.Headings) Index(words, $"{text.File}#{id}", text.Page.Title);
+        Index("page", text.Page.Title, text.File, "", text.Page.Description, text.Page.Title == "In your shell" ? ["bash", "zsh", "fish", "powershell", "cui", "shell script", "command line tool"] : null);
+        foreach (var (id, words) in text.Page.Headings) Index("example", words, $"{text.File}#{id}", text.Page.Title);
         string html = LinksOfPages(text.Page.Html, "docs/");
-        Page(text.File, text.Page.Title, Short(text.Page.Description), $"<h1>{SiteText.Escape(text.Page.Title)}</h1>\n<div class=\"text\">{html}</div>");
+        Page(text.File, text.Page.Title, Short(text.Page.Description), $"<h1>{SiteText.Escape(text.Page.Title)}</h1>\n{OnThisPage(text.Page.Headings)}<div class=\"text\">{html}</div>");
     }
 
     /// <summary>A link to another Markdown file goes to its page, or to the file on GitHub when it has none. The text comes from a file in this folder.</summary>
@@ -249,17 +270,21 @@ internal sealed partial class SiteWriter
     private void GettingStartedPage()
     {
         const string Description = "The first steps with Consolette: add the library, print a table, put parts into each other, choose a theme.";
-        Index("Getting started", "getting-started.html", "Page", Description);
+        Index("page", "Getting started", "getting-started.html", "", Description, ["install", "nuget", "package", "quick start", "hello world", "first steps", "requirements", ".net 10", "tutorial"]);
         var body = new StringBuilder("<h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p><div class=\"text\">");
-        void Text(string markdown) => body.Append(SiteMarkdown.Html(markdown));
+        int listed = body.Length - "<div class=\"text\">".Length;
+        var parts = new List<(string Id, string Text)>();
+        void Text(string markdown) => body.Append(SiteMarkdown.Html(markdown, parts));
         void Shown(Func<UiComponent> build, UiTheme? theme = null) => body.Append(Plain(build, theme));
 
         Text("""
             ## Add the library
 
-            You need .NET 10. There is no NuGet package yet, so add the project from the repository to yours:
+            You need .NET 10. There is no NuGet package yet, so add the project from the repository to yours. The first two lines make a new program, leave them out when you have one:
 
             ```sh
+            dotnet new console -o MyApp
+            cd MyApp
             git clone https://github.com/fihorvat/Consolette
             dotnet add reference Consolette/src/Consolette/Consolette.csproj
             ```
@@ -347,13 +372,17 @@ internal sealed partial class SiteWriter
         foreach (var (name, why) in new[] { ("Recipes", "short answers to “how do I do that?”"), ("Table", "all looks and options of tables"), ("Themes", "every set of colors with the same picture") })
             if (_topics.FirstOrDefault(t => t.Name == name) is { } topic) body.Append($"<li><a href=\"{topic.File}\">{name}</a>: {why}</li>");
         foreach (TextPage text in _texts) body.Append($"<li><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a></li>");
-        body.Append("<li><a href=\"gallery.html\">Gallery</a>: everything at a glance</li></ul></div>");
-        Page("getting-started.html", "Getting started", Description, body.ToString());
+        body.Append($"<li><a href=\"{ComponentsFile}\">Components</a>: everything at a glance</li></ul></div>");
+        Page("getting-started.html", "Getting started", Description, body.Insert(listed, OnThisPage(parts)).ToString());
     }
+
+    /// <summary>The list of the parts of a page. It stands beside the text when there is room.</summary>
+    private static string OnThisPage(IReadOnlyList<(string Id, string Text)> parts) => parts.Count < 4 ? "" :
+        $"<details class=\"toc\"><summary>On this page</summary><nav aria-label=\"On this page\">{string.Concat(parts.Select(p => $"<a href=\"#{p.Id}\">{SiteText.Escape(p.Text)}</a>"))}</nav></details>\n";
 
     private void NotFoundPage() =>
         Page("404.html", "Page not found", "This page does not exist.",
             "<h1>Page not found</h1><p class=\"lead\">There is no page at this address. It may have a new name.</p>"
-            + Plain(() => Callout.Warning("Nothing to show here.").Title("404").Add("Search with / or go back to the start.").Style(CalloutStyles.Box))
-            + "<p><a class=\"button\" href=\"index.html\">Go to the start page</a> <a href=\"gallery.html\">See the gallery</a></p>", Kind.NotFound);
+            + Plain(() => Callout.Warning("Nothing to show here.").Title("404").Add("Search with Ctrl+K or go back to the start.").Style(CalloutStyles.Box))
+            + "<p><a class=\"button\" href=\"index.html\">Go to the start page</a> <a href=\"" + ComponentsFile + "\">See all components</a></p>", Kind.NotFound);
 }

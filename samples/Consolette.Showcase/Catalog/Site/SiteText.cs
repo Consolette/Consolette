@@ -11,7 +11,7 @@ internal static partial class SiteText
 
     /// <summary>The names of the parts of a page that its script looks for. No example and no heading may have one of them.</summary>
     public static readonly HashSet<string> PartNames =
-        ["columncount", "content", "filter", "found", "monitor", "padname", "search", "theme", "themepick", "try", "turn", "width"];
+        ["columncount", "content", "filter", "monitor", "padname", "scheme", "search", "spoken", "theme", "themepick", "try", "width"];
 
     /// <summary>A name for addresses: "Table, first three" becomes "table-first-three".</summary>
     public static string Slug(string text)
@@ -40,7 +40,7 @@ internal static partial class SiteText
             html.Append(Escape(code[at..match.Index]));
             // The name of the group that matched is the class: c comment, s string, k keyword, n number, t type, m method.
             string kind = match.Groups.Cast<Group>().Skip(1).First(g => g.Success).Name;
-            html.Append($"<b class=\"{kind}\">{Escape(match.Value)}</b>");
+            html.Append($"<b class={kind}>{Escape(match.Value)}</b>"); // short, because the site has more than forty thousand of them
             at = match.Index + match.Length;
         }
 

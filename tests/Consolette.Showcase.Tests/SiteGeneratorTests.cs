@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Consolette.Showcase.Catalog;
+using Consolette.Showcase.Catalog.Site;
 using Xunit;
 
 namespace Consolette.Showcase.Tests;
@@ -61,20 +62,18 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("<(?:a|link|script|img)\\b[^>]*?\\b(?:href|src)=\"([^\"]*)\"")] private static partial Regex LinkText();
     [GeneratedRegex("\\bid=\"([^\"]+)\"")] private static partial Regex IdText();
     [GeneratedRegex("<div class=\"example[ \"]")] private static partial Regex ExampleStart();
-    [GeneratedRegex("data-frames=\"(\\d+)\" data-times=\"([\\d ]+)\"")] private static partial Regex FilmText();
+    [GeneratedRegex("data-frames=\"(\\d+)\" data-times=\"([\\d ]+)\"")] private static partial Regex FilmTimes();
+    [GeneratedRegex("data-same=\"(\\d+) (\\d+)\"")] private static partial Regex SameParts();
     [GeneratedRegex("data-frame=\"\\d+\"")] private static partial Regex PictureNumber();
     [GeneratedRegex("getElementById\\('([\\w-]+)'\\)")] private static partial Regex PartText();
     [GeneratedRegex("<(?:h[2-6]|div class=\"example[^\"]*\") id=\"([^\"]+)\"")] private static partial Regex HeadingText();
     [GeneratedRegex("<title>(.*?)</title>")] private static partial Regex TitleText();
     [GeneratedRegex("<meta name=\"description\" content=\"([^\"]*)\">")] private static partial Regex DescriptionText();
     [GeneratedRegex("\\.(S\\w+)\\{")] private static partial Regex ClassRule();
-    [GeneratedRegex("<b class=(S[0-9a-z]+)>")] private static partial Regex ClassUse();
+    [GeneratedRegex("<b class=\"?(S[0-9a-z]+)")] private static partial Regex ClassUse();
     [GeneratedRegex("(--c\\w+):")] private static partial Regex VariableValue();
-    [GeneratedRegex("""\.(S[0-9a-z]+)\{[^}]*background:currentColor""")]
-    private static partial Regex FilledClass();
-
-    [GeneratedRegex("""<b class=(S[0-9a-z]+)>(.*?)</b>""", RegexOptions.Singleline)]
-    private static partial Regex ClassText();
+    [GeneratedRegex("""<b class="?(?:S[0-9a-z]+ )?([ou]\d)"?>(.*?)</b>""", RegexOptions.Singleline)]
+    private static partial Regex BlockText();
 
     [GeneratedRegex("var\\((--c\\w+)\\)")] private static partial Regex VariableUse();
 
@@ -88,7 +87,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [Fact]
     public void Core_pages_exist()
     {
-        foreach (string name in new[] { "index.html", "getting-started.html", "gallery.html", "themes.html", "404.html", "site.css", "site.js", "search.js", "themes/aurora.css" })
+        foreach (string name in new[] { "index.html", "getting-started.html", "components.html", "themes.html", "404.html", "site.css", "site.js", "find.js", "search.js", "themes/aurora.css" })
             Assert.True(File.Exists(Path.Combine(site.Plain, name)), $"missing {name}");
     }
 
@@ -139,18 +138,101 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         }
     }
 
+    /// <summary>The search and the pages show what is similar. A new component must be found by other words too.</summary>
+    [Fact]
+    public void Every_component_has_other_words_and_similar_components()
+    {
+        List<string> components = [.. Catalog.Catalog.Components];
+        Assert.Equal(components.Order(StringComparer.Ordinal), Related.Of.Keys.Order(StringComparer.Ordinal));
+        foreach (var (name, related) in Related.Of)
+        {
+            Assert.True(related.Words.Length >= 3, $"{name} has only {related.Words.Length} other words");
+            Assert.True(!related.Words.Any(w => w.Any(char.IsUpper)) && related.Words.Distinct().Count() == related.Words.Length, $"{name}: words are small and there once");
+            Assert.True(related.Similar.Length >= 2, $"{name} has only {related.Similar.Length} similar components");
+            Assert.True(related.Similar.Select(s => s.Name).Distinct().Count() == related.Similar.Length, $"{name} names a similar component twice");
+            Assert.All(related.Similar, s => Assert.True(s.Name != name && components.Contains(s.Name), $"{name}: {s.Name} is no other component"));
+            Assert.All(related.Similar, s => Assert.InRange(s.When.Length, 5, 60));
+            if (related.Cover is { } cover) Assert.Contains(cover, Catalog.Catalog.ForComponent(name).Select(e => e.Name));
+        }
+    }
+
+    [Fact]
+    public void A_page_leads_to_similar_components_and_the_search_knows_them()
+    {
+        string html = site.Read(SiteGenerator.FileOf("Table")), search = site.Read("search.js");
+        Assert.Contains("<h2 id=\"similar\">", html);
+        foreach (var (name, when) in Related.Of["Table"].Similar)
+        {
+            Assert.Contains($"<a href=\"{SiteGenerator.FileOf(name)}\" title=\"{when}\">{name}</a>", html);
+            Assert.Contains($"[\"{name}\",\"{when}\"]", search);
+        }
+
+        // Every component has a small picture for the search.
+        foreach (string component in Catalog.Catalog.Components) Assert.Contains($"\n\"{SiteGenerator.FileOf(component)}\":\"<div class=\\\"screen\\\"", search);
+    }
+
+    [Fact]
+    public void The_page_of_all_components_shows_each_of_them_once()
+    {
+        string html = site.Read("components.html");
+        foreach (string component in Catalog.Catalog.Components)
+            Assert.Equal(1, html.Split($"<span class=\"what\">{component}</span>").Length - 1);
+        Assert.DoesNotContain("<span class=\"screen\"></span>", html); // none is without a picture
+    }
+
+    [Fact]
+    public void Every_page_has_the_same_bar_and_one_menu()
+    {
+        string? first = null;
+        foreach (string file in Directory.GetFiles(site.Online, "*.html"))
+        {
+            string html = File.ReadAllText(file).Replace(" aria-current=\"page\"", "");
+            int start = html.IndexOf("<nav class=\"links\"", StringComparison.Ordinal);
+            string bar = html[start..html.IndexOf("</header>", StringComparison.Ordinal)];
+            Assert.True(bar == (first ??= bar), Path.GetFileName(file));
+            Assert.Equal(1, html.Split("<details class=\"menu\">").Length - 1); // closed, so that it does not cover a phone without the script
+            Assert.Contains("id=\"search\" aria-haspopup=\"dialog\"", html);
+        }
+    }
+
+    [Fact]
+    public void An_animation_says_how_many_frames_it_has()
+    {
+        // The number once came from the script, and with reduced motion the page showed "1/undefined".
+        foreach (string file in Directory.GetFiles(site.Plain, "*.html"))
+        {
+            foreach (string part in ExampleStart().Split(File.ReadAllText(file)).Skip(1).Where(p => p.Contains("class=\"frameno\"", StringComparison.Ordinal)))
+                Assert.Matches("^[^>]* data-frames=\"[1-9]\\d*\" data-times=\"\\d+( \\d+)*\"", part);
+        }
+    }
+
     [Fact]
     public void Only_the_blocks_of_a_bar_are_filled()
     {
         // Full blocks have the color of the text behind them. A space after them once got it too, and the last bar of a trend became as wide as its card.
-        string css = string.Concat(Directory.GetFiles(site.Online, "*.css", SearchOption.AllDirectories).Select(File.ReadAllText));
-        HashSet<string> filled = [.. FilledClass().Matches(css).Select(m => m.Groups[1].Value)];
-        Assert.NotEmpty(filled);
+        var blocks = new HashSet<string>();
         foreach (string file in Directory.GetFiles(site.Online, "*.html"))
         {
-            foreach (Match m in ClassText().Matches(File.ReadAllText(file)))
-                if (filled.Contains(m.Groups[1].Value)) Assert.True(m.Groups[2].Value.Trim('█').Length == 0, $"{Path.GetFileName(file)}: \"{m.Value}\"");
+            foreach (Match m in BlockText().Matches(File.ReadAllText(file)))
+            {
+                string block = m.Groups[1].Value, text = m.Groups[2].Value;
+                char only = block == "o4" ? '▀' : (char)('▁' + block[1] - '1');
+                Assert.True(text.Trim([only, '\n']).Length == 0, $"{Path.GetFileName(file)}: \"{m.Value}\"");
+                blocks.Add(block);
+            }
         }
+
+        string css = site.Read("site.css");
+        Assert.All(["o4", "u1", "u4", "u8"], block => Assert.Contains(block, blocks));
+        Assert.All(blocks, block => Assert.Contains($"pre .{block} {{ background", css));
+    }
+
+    /// <summary>A photo has a theme only to keep its colors. Its page once offered this theme six times.</summary>
+    [Fact]
+    public void Only_the_page_of_the_themes_offers_themes()
+    {
+        foreach (string file in Directory.GetFiles(site.Online, "*.html"))
+            Assert.True(File.ReadAllText(file).Contains("data-use=", StringComparison.Ordinal) == (Path.GetFileName(file) == "themes.html"), Path.GetFileName(file));
     }
 
     [Fact]
@@ -178,20 +260,43 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
             foreach ((Example example, string html) in entry.Examples.Zip(parts))
             {
                 string name = $"{example.Component} / {example.Name}";
-                Match bar = FilmText().Match(html);
+                Match bar = FilmTimes().Match(html);
                 Assert.True(bar.Success == example.Steps is not null, name);
                 if (!bar.Success) continue;
                 int[] times = [.. bar.Groups[2].Value.Split(' ').Select(int.Parse)], film = [.. example.Film(UiThemes.Aurora).Select(step => step.Milliseconds)];
-                int pictures = PictureNumber().Matches(html).Select(m => m.Value).Distinct().Count();
+                int pictures = PictureNumber().Matches(html[..html.IndexOf("<details class=\"code\"", StringComparison.Ordinal)]).Select(m => m.Value).Distinct().Count();
                 Assert.True(times.Length == pictures && bar.Groups[1].Value == $"{pictures}", $"{name}: {times.Length} times for {pictures} pictures");
                 Assert.True(times.Sum() == film.Sum(), $"{name} takes {times.Sum()} ms on the page and {film.Sum()} ms in the terminal");
-                if (film.Length <= 12) Assert.Equal(film, times);
+                if (film.Length <= 16) Assert.Equal(film, times); // a light that goes round moves evenly
             }
         }
 
-        foreach (Match film in FilmText().Matches(site.Read("index.html")))
+        foreach (Match film in FilmTimes().Matches(site.Read("index.html")))
             Assert.Equal(int.Parse(film.Groups[1].Value), film.Groups[2].Value.Split(' ').Length);
         Assert.Contains("data-times=\"1400 1400 1400 2500\"", site.Read("dialog.html"));
+    }
+
+    /// <summary>A later picture of a film has only what is new. This puts the pictures together as site.js does it.</summary>
+    [Fact]
+    public void The_pictures_of_a_film_can_be_put_together_again()
+    {
+        const string Tag = " data-theme=\"*\" data-frame=\"0\"";
+        string[] pictures = ["<b class=S1>one</b> two <a href=\"#x\"><b class=S2>three</b></a>", "<b class=S1>one</b> two <b class=S4>a very long new part of the picture</b> <a href=\"#x\"><b class=S2>three</b></a>",
+            "\n<b class=S1>one</b>", "", "text", "text", string.Concat(Enumerable.Repeat("<b class=S1>one</b> two ", 20)), string.Concat(Enumerable.Repeat("<b class=S1>one</b> two ", 21))];
+        string[] boxes = [.. pictures.Select((p, i) => $"{Tag.Replace("0", $"{i}")}{(i > 0 ? " hidden" : "")} style=\"--n:9\"><pre class=\"term\">{(p.StartsWith('\n') ? "\n" : "")}{p}</pre></div>")];
+        string[] made = [.. FilmText.Short(boxes)];
+        Assert.Equal(boxes[0], made[0]);
+        Assert.Contains("data-same=", made[^1]);
+        Assert.True(made[^1].Length < 200, made[^1]);
+        var before = new List<string>();
+        for (int i = 0; i < made.Length; i++)
+        {
+            string pre = made[i][(made[i].IndexOf("\"term\">", StringComparison.Ordinal) + 7)..^"</pre></div>".Length];
+            List<string> parts = FilmText.Parts(pre.StartsWith('\n') ? pre[1..] : pre);
+            if (SameParts().Match(made[i]) is { Success: true } same)
+                parts = [.. before[..int.Parse(same.Groups[1].Value)], .. parts, .. before[^int.Parse(same.Groups[2].Value)..]];
+            Assert.Equal(pictures[i], string.Concat(before = parts));
+        }
     }
 
     [Fact]
@@ -211,7 +316,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     {
         string html = site.Read(SiteGenerator.FileOf("Table"));
         Example example = Catalog.Catalog.ForComponent("Table")[0];
-        string part = ExampleStart().Split(html)[1];
+        string part = ExampleStart().Split(html)[1].Split("<div class=\"strip\">")[0]; // the row of looks after it has its own pictures
         // One drawing, or two when it looks different in a narrow window. Not one per theme.
         Assert.InRange(part.Split("<pre class=\"term\">").Length - 1, 1, 2);
         Assert.Contains("data-theme=\"*\"", part);
@@ -288,7 +393,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         Assert.Contains("<h1>Use it from a shell</h1>", html);
         Assert.Contains("<p>Draw <em>tables</em> and <strong>charts</strong> in <code>zsh</code>, see <a href=\"https://github.com/fihorvat/Consolette/blob/main/docs/NEW_COMPONENT.md\">the guide</a> or <a href=\"https://github.com/fihorvat/Consolette/blob/main/README.md#speed\">the start</a>.</p>", html);
         Assert.Contains("<h2 id=\"install\"><a href=\"#install\">Install</a></h2>", html);
-        Assert.Contains("<b class=\"m\">cui</b> table &lt; servers.csv   <b class=\"c\"># draws &lt;b&gt;</b></code></pre>", html);
+        Assert.Contains("<b class=m>cui</b> table &lt; servers.csv   <b class=c># draws &lt;b&gt;</b></code></pre>", html);
         Assert.Contains("<th class=\"center\">Works</th></tr></thead><tbody><tr><td>zsh</td><td class=\"center\">yes</td></tr>", html);
         Assert.Contains("<ol><li>One</li><li>Two\n<ul><li>inside</li></ul></li></ol>", html);
         Assert.Contains("<p>&lt;script&gt;alert(1)&lt;/script&gt; bad</p>", html);
@@ -331,13 +436,13 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         Assert.Contains(Short, html[..end]);
         Assert.DoesNotContain(Link, html[..end]);
         Assert.Contains("<p>" + Link + ">Coming from another library</a>: Both names beside each other.</p>", html[end..]);
-        Assert.Contains(Link, File.ReadAllText(Path.Combine(folder, "gallery.html"))); // the menu at the side has room for it
+        Assert.Contains(Link, File.ReadAllText(Path.Combine(folder, "components.html"))); // the menu at the side has room for it
     }
 
     [Fact]
     public void Incomplete_and_strange_entries_break_nothing()
     {
-        string folder = Path.Combine(site.Plain, "strange");
+        string folder = Path.Combine(site.Plain, "..", "strange"); // beside it, because a test measures the site
         Example nameless = new() { Component = "Index", Name = "", Description = "", Code = "", Build = _ => UI.Line("a <b> & 語 👩‍💻 ⣀⣤ ✓") };
         Example twice = nameless with { Name = "Content", Description = null!, Code = null! };
         new SiteWriter(folder,
@@ -352,7 +457,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         Assert.Contains("id=\"content-4\"", html);
         Assert.Contains("There are no examples yet.", File.ReadAllText(Path.Combine(folder, "two-words-x.html")));
         Assert.True(File.Exists(Path.Combine(folder, "two-words-x-2.html")));
-        Assert.Contains("Group &amp; more", File.ReadAllText(Path.Combine(folder, "gallery.html")));
+        Assert.Contains("Group &amp; more", File.ReadAllText(Path.Combine(folder, "components.html")));
     }
 
     [Fact]
@@ -364,7 +469,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
             Assert.Equal(example.Code, System.Net.WebUtility.HtmlDecode(Regex.Replace(html, "</?b[^>]*>", "")));
         }
 
-        Assert.Equal("<b class=\"k\">var</b> x = <b class=\"t\">UI</b>.<b class=\"m\">Line</b>(<b class=\"s\">&quot;a // b&quot;</b>); <b class=\"c\">// c</b>",
+        Assert.Equal("<b class=k>var</b> x = <b class=t>UI</b>.<b class=m>Line</b>(<b class=s>&quot;a // b&quot;</b>); <b class=c>// c</b>",
             Catalog.Site.SiteText.Colored("var x = UI.Line(\"a // b\"); // c", "cs"));
     }
 }

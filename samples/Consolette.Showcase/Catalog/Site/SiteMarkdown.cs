@@ -42,7 +42,8 @@ internal static partial class SiteMarkdown
     }
 
     /// <summary>The text as HTML.</summary>
-    public static string Html(string text) => Html(text.ReplaceLineEndings("\n").Split('\n'), []);
+    /// <param name="headings">Gets the headings of the text, for the list of the parts of a page.</param>
+    public static string Html(string text, List<(string Id, string Text)>? headings = null) => Html(text.ReplaceLineEndings("\n").Split('\n'), headings ?? []);
 
     private static string Html(IReadOnlyList<string> lines, List<(string Id, string Text)> headings)
     {
@@ -59,7 +60,7 @@ internal static partial class SiteMarkdown
                 var code = new List<string>();
                 while (++i < lines.Count && !lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal))
                     code.Add(lines[i][Math.Min(indent, lines[i].Length - lines[i].TrimStart().Length)..]);
-                html.Append($"<div class=\"codebox\">{CopyButton}{SiteText.Code(string.Join('\n', code), trimmed[3..].Trim())}</div>\n");
+                html.Append($"<div class=\"codebox\">{CopyButton()}{SiteText.Code(string.Join('\n', code), trimmed[3..].Trim())}</div>\n");
                 i++;
             }
             else if (Heading().Match(line) is { Success: true } heading)
@@ -153,7 +154,9 @@ internal static partial class SiteMarkdown
         }
     }
 
-    public const string CopyButton = "<button type=\"button\" class=\"copybtn\">Copy</button>";
+    /// <param name="name">What is copied, for people who hear the page.</param>
+    public static string CopyButton(string name = "") =>
+        $"<button type=\"button\" class=\"copybtn\"{(name.Length == 0 ? "" : $" aria-label=\"Copy the code of {SiteText.Escape(name)}\"")}>Copy</button>";
 
     private static string TableRow(string line, string tag, string[] align) =>
         "<tr>" + string.Concat(Cells(line).Select((c, i) =>

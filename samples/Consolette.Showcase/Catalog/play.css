@@ -7,11 +7,11 @@
 .playhead h2 { margin: 0; outline: 0; }
 .playhead .desc { order: 3; flex-basis: 100%; max-width: none; margin: 0; }
 .tools { display: flex; gap: .5rem; margin-left: auto; }
-.tools button, .choice button, .said button, .touch button { background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: .15rem .65rem; font-size: .85rem; }
+.tools button, .choice button, .said button, .touch button { background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; padding: .15rem .65rem; font-size: .85rem; }
 .tools button:hover, .choice button:hover, .said button:hover, .touch button:hover { border-color: var(--accent); color: var(--accent); }
 
 /* On the left what can be changed, on the right the picture, and below them the code in the full width. */
-.playgrid { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); gap: 1.2rem 1.4rem; align-items: start; }
+.playgrid { display: grid; grid-template-columns: minmax(330px, 5fr) minmax(0, 7fr); gap: 1.2rem 1.4rem; align-items: start; }
 .stage { min-width: 0; }
 .playgrid .codebox { grid-column: 1 / -1; margin: 0; min-width: 0; }
 .wide .playgrid { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
@@ -19,7 +19,7 @@
 /* ---------------------------------------------------------------- the terminal */
 .living { min-height: 7rem; cursor: default; overflow: hidden; }
 .living[tabindex] { cursor: pointer; }
-.living:focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; cursor: text; }
+.living:focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; cursor: text; }
 .screen.living pre.term, .screen.living pre.ruler { background: none; color: inherit; font-size: var(--size, 13px); }
 .wide .living { --size: 14px; }
 /* Whole pixels and no space between the rows, so that blocks and lines touch each other. */
@@ -39,18 +39,20 @@
 .touch { display: none; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin: .3rem 0 .6rem; }
 .touch button { min-height: 44px; font-size: .95rem; }
 .touch .long { grid-column: span 2; }
-.touch input { grid-column: 1 / -1; min-height: 44px; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 0 .7rem; font-size: 1rem; }
+.touch input { grid-column: 1 / -1; min-height: 44px; min-width: 0; background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; padding: 0 .7rem; font-size: 1rem; }
 .touch input::placeholder { color: var(--soft); }
 
 /* ---------------------------------------------------------------- the knobs */
-.knobs { display: grid; gap: .55rem; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: .95rem 1.1rem 1.05rem; }
-.knob { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr); align-items: center; gap: .3rem .7rem; min-height: 34px; }
+.knobs { display: grid; gap: .55rem; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: .95rem 1.1rem 1.05rem; }
+.knobs { --name: 5rem; }
+.wide .knobs { --name: 6.8rem; }
+.knob { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: center; gap: .3rem .7rem; min-height: 34px; }
 .knob label { color: var(--soft); font-size: .9rem; line-height: 1.25; }
-.knob select, .knob input[type=text] { width: 100%; min-width: 0; height: 34px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0 .55rem; font-size: .93rem; }
-.choice { grid-template-columns: 6.8rem minmax(0, 1fr) 34px 34px; }
+.knob select, .knob input[type=text] { width: 100%; min-width: 0; height: 34px; background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; padding: 0 .55rem; font-size: .93rem; }
+.choice { grid-template-columns: var(--name) minmax(0, 1fr) 34px 34px; }
 .choice select { margin-right: -.2rem; }
 .choice button { height: 34px; padding: 0; font-size: 1.1rem; margin-left: -.35rem; }
-.number { grid-template-columns: 6.8rem minmax(0, 1fr) 2.8rem; }
+.number { grid-template-columns: var(--name) minmax(0, 1fr) 2.8rem; }
 .number output { font-size: .88rem; text-align: right; font-variant-numeric: tabular-nums; }
 .number input { width: 100%; height: 30px; margin: 0; accent-color: var(--accent); }
 .switches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .1rem .8rem; padding-top: .3rem; }

@@ -2,19 +2,22 @@
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), finger = matchMedia('(hover: none) and (pointer: coarse)');
+  const page = document.documentElement, spoken = document.getElementById('spoken');
+  const keep = (name, value) => { try { if (value) localStorage.setItem(name, value); else localStorage.removeItem(name); } catch { } };
+  const kept = name => { try { return localStorage.getItem(name); } catch { return null; } };
 
   // ---------------------------------------------------------------- themes
   // Every theme is a small file with the colors. The old file leaves when the new one is ready, so nothing flickers.
   const pick = document.getElementById('themepick');
-  const names = pick ? [...pick.options].map(o => o.value) : [];
+  const themes = { /* the generator writes them here */ }, names = Object.values(themes).flat();
   let theme = names[0], wanted = 0;
 
   function link(name) {
     return `themes/${slug(name)}.css`;
   }
 
-  function setTheme(name, keep = true) {
+  function setTheme(name, stays = true) {
     if (!names.includes(name)) return;
     theme = name;
     const number = ++wanted, old = all('link[data-theme-file], link#theme');
@@ -29,19 +32,26 @@
     } else {
       document.dispatchEvent(new CustomEvent('themechange', { detail: name }));
     }
-    document.documentElement.dataset.theme = name;
+    page.dataset.theme = name;
     pick.value = name;
     all('input[name=pad]').forEach(p => { p.checked = p.value === name; });
     const label = document.getElementById('padname');
     if (label) label.textContent = name;
     all('[data-use]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.use === name); b.textContent = b.dataset.use === name ? 'In use' : 'Use ' + b.dataset.use; });
-    all('.example, .thumb, .text, .stage, main').forEach(paint);
-    if (keep) try { localStorage.setItem('consolette-theme', name); } catch { }
+    all('.example, .thumb, .text, .stage, .look, main, .body').forEach(paint);
+    if (stays) keep('consolette-theme', name);
   }
+  const nextTheme = step => setTheme(names[(names.indexOf(theme) + step + names.length) % names.length]);
 
   if (pick) {
-    let saved = null;
-    try { saved = localStorage.getItem('consolette-theme'); } catch { }
+    for (const [kind, some] of Object.entries(themes)) {
+      const group = document.createElement('optgroup');
+      group.label = kind;
+      group.append(...some.map(name => new Option(name, name)));
+      pick.append(group);
+    }
+    pick.parentElement.hidden = false;
+    const saved = kept('consolette-theme');
     pick.addEventListener('change', () => setTheme(pick.value));
     document.addEventListener('change', ev => { if (ev.target.name === 'pad') setTheme(ev.target.value); });
     document.addEventListener('pointerover', ev => {
@@ -55,17 +65,54 @@
     setTheme(names.includes(saved) ? saved : names[0], false);
   }
 
+  // The page follows the system until somebody presses the button.
+  const scheme = document.getElementById('scheme'), night = matchMedia('(prefers-color-scheme: dark)');
+  function setScheme(value = (page.dataset.scheme ?? (night.matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark') {
+    if (value) page.dataset.scheme = value; else delete page.dataset.scheme;
+    keep('consolette-scheme', value);
+  }
+  if (scheme) {
+    scheme.hidden = false;
+    scheme.addEventListener('click', () => setScheme());
+  }
+
   // ---------------------------------------------------------------- pictures
   // Shows one frame, and the drawing for the theme when a theme has other characters than the rest.
   function paint(box) {
     const frame = box.dataset.current || '0';
     for (const el of box.children) (el.matches('.screen') ? [...el.children] : [el]).forEach(combo => {
-      if (!combo.matches('.theme-combo') || box.matches('.thumb') && combo.dataset.theme === '*') return;
+      if (!combo.matches('.theme-combo') || box.matches('.thumb, .look') && combo.dataset.theme === '*') return;
       const fits = combo.dataset.theme === '*' || box.dataset.fixedTheme || combo.dataset.theme.split(' ').includes(theme.replaceAll(' ', '-'));
-      combo.hidden = !fits || !box.matches('.thumb') && combo.dataset.frame !== frame;
+      combo.hidden = !fits || !box.matches('.thumb, .look') && combo.dataset.frame !== frame;
     });
     const number = box.querySelector(':scope .frameno');
     if (number) number.textContent = `${Number(frame) + 1}/${box.dataset.frames}`;
+  }
+
+  // The row of looks shows the first pictures of the examples further down.
+  for (const thumb of all('.strip .thumb')) {
+    const look = document.getElementById(thumb.hash.slice(1)), from = look.querySelector('.screen'), to = thumb.querySelector('.screen');
+    const pictures = [...from.children].filter(e => e.dataset.frame === '0'), small = pictures.at(-1).className;
+    to.style.cssText = from.style.cssText;
+    Object.assign(thumb.dataset, { ...look.dataset });
+    for (const picture of pictures.filter(e => e.className === small)) {
+      const copy = picture.cloneNode(true);
+      copy.className = 'theme-combo';
+      copy.querySelectorAll('a').forEach(a => a.replaceWith(...a.childNodes)); // a link in a link
+      to.append(copy);
+    }
+    paint(thumb);
+  }
+
+  // A later picture of a film holds only what is new in it. The other parts come from the picture before it.
+  for (const box of all('[data-same]')) {
+    const [first, last] = box.dataset.same.split(' ').map(Number), pre = box.querySelector('pre');
+    let before = box.previousElementSibling;
+    while (before.dataset.theme !== box.dataset.theme) before = before.previousElementSibling;
+    const parts = [...before.querySelector('pre').childNodes].map(part => part.cloneNode(true));
+    pre.prepend(...parts.slice(0, first));
+    pre.append(...parts.slice(parts.length - last));
+    box.removeAttribute('data-same');
   }
 
   // One clock for all films. Every picture stays as long as the page says, and the showcase in a terminal has the same times.
@@ -93,27 +140,29 @@
     if (on) moving.set(box, { times, next: performance.now() + times[Number(box.dataset.current || 0)] });
     else moving.delete(box);
     const button = box.querySelector('.playbtn');
-    if (button) button.textContent = on ? 'Pause' : 'Play';
+    if (button) {
+      button.textContent = on ? 'Pause' : 'Play';
+      button.ariaLabel = `${button.textContent} ${box.querySelector('.name').textContent}`;
+    }
     if (moving.size && !clock) clock = setInterval(tick, 40);
     if (!moving.size && clock) clock = clearInterval(clock) ?? 0;
   }
   for (const box of all('.example')) {
-    const bar = box.querySelector('.playbar');
-    if (!bar) continue;
-    Object.assign(box.dataset, { frames: bar.dataset.frames, times: bar.dataset.times });
+    if (!box.querySelector('.playbar')) continue;
     if (!calm.matches) { play(box, true); continue; }
     // A person who asked for less motion sees the middle, because the first picture is often empty. Play goes on from there.
-    box.dataset.current = Math.floor(bar.dataset.frames / 2);
+    box.dataset.current = Math.floor(box.dataset.frames / 2);
     paint(box);
   }
 
-  // ---------------------------------------------------------------- the large picture of the start page
+  // ---------------------------------------------------------------- the large window of the start page
   const monitor = document.getElementById('monitor');
   if (monitor) {
-    const shots = all('.shot', monitor), keys = all('input[name=shot]'), turn = document.getElementById('turn');
-    const fader = document.getElementById('width'), columns = document.getElementById('columncount');
+    const shots = all('.shot', monitor), keys = all('input[name=shot]');
+    const fader = document.getElementById('width'), columns = document.getElementById('columncount'), edge = columns.parentElement;
     const widths = monitor.dataset.widths.split(' ').map(Number);
-    let timer = 0, places = widths;
+    const cell = () => parseFloat(getComputedStyle(monitor).getPropertyValue('--step')), space = () => parseFloat(getComputedStyle(monitor).paddingLeft);
+    let places = widths;
 
     function show(id) {
       shots.forEach(s => {
@@ -127,61 +176,79 @@
       });
       keys.forEach(k => { k.checked = k.value === id; });
     }
-    function change(on) {
-      timer = clearTimeout(timer) ?? 0;
-      if (on) timer = setTimeout(next, stays());
-      turn.setAttribute('aria-pressed', on);
-      turn.textContent = on ? 'Stop changing' : 'Change by itself';
-    }
-    // A picture stays for some seconds, and a film until its end.
-    const shown = () => shots.findIndex(s => s.matches('.on'));
-    const stays = () => Math.max(6500, shots[shown()].dataset.times && !calm.matches ? timesOf(shots[shown()]).reduce((all, time) => all + time) : 0);
-    function next() {
-      if (seen(monitor) && !document.hidden) show(shots[(shown() + 1) % shots.length].id);
-      timer = setTimeout(next, stays());
-    }
-    // The control has one place for every width that the page has room for. A small phone has room for one, and needs no control.
+    // The control has one place for every width that the page has room for. When there is room for one, it is not needed.
     function measure() {
       const whole = fader.value === fader.max, before = places[places.length - 1 - fader.value];
-      monitor.style.removeProperty('--w');
-      const one = document.createElement('span');
-      one.textContent = '0'.repeat(50);
-      one.style.position = 'absolute';
-      monitor.append(one);
-      const room = monitor.clientWidth - 2 * parseFloat(getComputedStyle(monitor).paddingLeft), fit = Math.floor((room + 1) / (one.getBoundingClientRect().width / 50));
-      one.remove();
-      places = widths.filter(w => w <= fit);
+      const box = getComputedStyle(monitor.parentElement), room = monitor.parentElement.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight) - 2 * space();
+      places = widths.filter(w => w * cell() <= room + 1);
       if (!places.length) places = widths.slice(-1);
       fader.max = places.length - 1;
       fader.value = whole ? fader.max : places.filter(w => w < before).length;
-      fader.parentElement.hidden = places.length < 2;
+      fader.hidden = edge.hidden = places.length < 2;
+      monitor.style.setProperty('--room', places[0]);
       slide();
     }
     const slide = () => {
       const width = places[places.length - 1 - fader.value];
-      // The right end is the whole page, all other places are exactly as wide as their columns.
-      if (width === places[0]) monitor.style.removeProperty('--w'); else monitor.style.setProperty('--w', width);
-      columns.textContent = `${width} columns`;
+      monitor.style.setProperty('--w', width);
+      columns.textContent = fader.ariaValueText = `${width} columns`;
     };
 
-    keys.forEach(k => k.addEventListener('change', () => { change(false); show(k.value); }));
-    turn.addEventListener('click', () => change(!timer));
-    fader.addEventListener('input', () => { change(false); slide(); });
-    monitor.addEventListener('click', () => change(false));
+    keys.forEach(k => k.addEventListener('change', () => show(k.value)));
+    fader.addEventListener('input', slide);
+    // The edge of the window can be taken with the mouse or a finger.
+    edge.addEventListener('pointerdown', ev => { ev.preventDefault(); edge.setPointerCapture(ev.pointerId); fader.focus({ preventScroll: true }); });
+    edge.addEventListener('pointermove', ev => {
+      if (!edge.hasPointerCapture(ev.pointerId)) return;
+      const wish = (ev.clientX - monitor.getBoundingClientRect().left - space()) / cell();
+      const nearest = places.reduce((best, w) => Math.abs(w - wish) < Math.abs(best - wish) ? w : best);
+      fader.value = places.length - 1 - places.indexOf(nearest);
+      slide();
+    });
     addEventListener('resize', measure);
     measure();
     show(shots[0].id);
-    change(!calm.matches);
   }
 
   // ---------------------------------------------------------------- the menu
-  // The menu is a list on a wide page and closed on a narrow one.
+  // The menu is a column on a wide page, and a sheet that starts closed on a narrow one.
   const menu = document.querySelector('.menu'), narrow = matchMedia('(max-width: 860px)');
   const fold = () => { menu.open = !narrow.matches; };
-  if (menu) { fold(); narrow.addEventListener('change', fold); }
+  const parts = document.querySelector('.toc'), wide = matchMedia('(min-width: 1360px)'), unfold = () => { parts.open = wide.matches; };
+  if (parts) {
+    unfold();
+    wide.addEventListener('change', unfold);
+    // Beside the text the list is always open.
+    parts.querySelector('summary').addEventListener('click', ev => { if (wide.matches) ev.preventDefault(); });
+  }
+  if (menu) {
+    fold();
+    narrow.addEventListener('change', fold);
+    menu.addEventListener('toggle', () => { page.style.overflow = menu.open && narrow.matches ? 'hidden' : ''; });
+    menu.addEventListener('keydown', ev => { if (ev.key === 'Escape' && narrow.matches) { menu.open = false; menu.querySelector('summary').focus(); } });
+    menu.addEventListener('click', ev => { if (ev.target.closest('a') && narrow.matches) menu.open = false; });
+  }
   // Only the menu may move here: scrollIntoView would also move the page away from the part in its address.
-  const here = menu?.querySelector('[aria-current]');
+  const here = menu?.querySelector('.names [aria-current]');
   if (here && !narrow.matches) menu.scrollTop = here.offsetTop - menu.clientHeight / 2;
+
+  // The list of the parts of a page, and the groups of all components: the one that is on the screen is marked.
+  const marks = all('.toc nav a, .groups a').map(a => [a, document.getElementById(decodeURIComponent(a.hash.slice(1)))]).filter(([, part]) => part);
+  if (marks.length) {
+    let waits = false;
+    const mark = () => {
+      waits = false;
+      const above = marks.filter(([, part]) => part.getBoundingClientRect().top < innerHeight / 3), now = above.at(-1)?.[0];
+      for (const [a] of marks) if (a !== now) a.removeAttribute('aria-current');
+      if (!now || now.ariaCurrent) return;
+      now.setAttribute('aria-current', 'true');
+      const list = now.parentElement, place = now.getBoundingClientRect(), room = list.getBoundingClientRect();
+      if (place.top < room.top || place.bottom > room.bottom) list.scrollTop += place.top - room.top - room.height / 2;
+      if (place.left < room.left || place.right > room.right) list.scrollLeft += place.left - room.left - 20;
+    };
+    addEventListener('scroll', () => { if (!waits) { waits = true; requestAnimationFrame(mark); } }, { passive: true });
+    mark();
+  }
 
   // ---------------------------------------------------------------- trying out
   // The program that runs the components comes with play.js, and only when somebody wants it. From a disk a browser does not load it.
@@ -200,17 +267,17 @@
       import('./play.js').then(play => play.open(section, site, byHand));
     };
     playable.forEach(link => { link.dataset.page = link.getAttribute('href'); link.href = '#' + slug(link.dataset.play); });
-    playable.forEach(link => link.addEventListener('click', () => { if (narrow.matches) menu.open = false; }));
     starter?.addEventListener('click', () => { history.replaceState(null, '', '#try'); begin(true); });
     addEventListener('hashchange', () => { if (wanted()) begin(false); });
     if (wanted()) begin(false);
 
     // The living example: the first key or click brings the program, the keys that come before it is there are kept.
     if (living) {
-      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
+      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: finger.matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
       const stage = Object.assign(document.createElement('div'), { className: 'stage' });
       living.before(stage);
-      stage.append(living, hint);
+      stage.append(living);
+      living.closest('.example').querySelector('.head').append(hint);
       living.tabIndex = 0;
       living.role = 'application';
       living.ariaLabel = 'A question to try out';
@@ -236,8 +303,8 @@
   const filter = document.getElementById('filter');
   filter?.addEventListener('input', () => {
     const words = filter.value.trim().toLowerCase().split(/\s+/);
-    for (const link of all('[data-play]')) link.hidden = !words.every(w => `${link.dataset.play} ${link.dataset.blurb}`.toLowerCase().includes(w));
-    for (const group of all('.menu nav div')) if (group.querySelector('[data-play]')) group.hidden = !group.querySelector('[data-play]:not([hidden])');
+    for (const link of all('[data-play]')) link.hidden = !words.every(w => `${link.dataset.play} ${link.dataset.words} ${link.dataset.blurb}`.toLowerCase().includes(w));
+    for (const group of all('.menu details')) { group.hidden = !group.querySelector('[data-play]:not([hidden])'); group.open = true; }
   });
   filter?.addEventListener('keydown', ev => {
     const first = document.querySelector('[data-play]:not([hidden])');
@@ -245,17 +312,20 @@
   });
 
   // ---------------------------------------------------------------- buttons
-  async function copy(button) {
-    const code = button.parentElement.querySelector('pre').textContent;
+  async function copyText(text) {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(text);
     } catch {
-      const area = Object.assign(document.createElement('textarea'), { value: code });
-      document.body.append(area);
+      const area = Object.assign(document.createElement('textarea'), { value: text });
+      (document.querySelector('dialog[open]') ?? document.body).append(area);
       area.select();
       document.execCommand('copy');
       area.remove();
     }
+    if (spoken) { spoken.textContent = ''; setTimeout(() => { spoken.textContent = 'Copied'; }, 50); }
+  }
+  function copy(button) {
+    copyText((button.closest('.codebox') ?? button.closest('.example')).querySelector('pre.source').textContent);
     button.textContent = 'Copied';
     setTimeout(() => { button.textContent = 'Copy'; }, 1400);
   }
@@ -267,68 +337,43 @@
     if (button.dataset.use) setTheme(button.dataset.use);
   });
 
-  // ---------------------------------------------------------------- search
-  // The list of all pages comes with the first use, as a script, so it also works from a disk.
-  const field = document.getElementById('search'), found = document.getElementById('found');
-  let pages = null, asked = false, chosen = -1;
-  window.searchPages = list => { pages = list; search(); };
-
-  function search() {
-    const words = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    chosen = -1;
-    field.removeAttribute('aria-activedescendant');
-    if (!words.length || !pages) { close(); return; }
-    const hits = [];
-    for (const [title, address, kind, text] of pages) {
-      const name = title.toLowerCase(), rest = `${name} ${kind} ${text}`.toLowerCase();
-      if (!words.every(w => rest.includes(w))) continue;
-      // Pages first, then examples, then single looks such as "TableStyles.Rounded".
-      const place = !address.includes('#') ? 0 : title.includes('.') ? 4 : 2;
-      hits.push([place + (name.startsWith(words[0]) ? 0 : words.every(w => name.includes(w)) ? .5 : 2.5), title, address, kind, text]);
-    }
-    hits.sort((a, b) => a[0] - b[0]);
-    found.replaceChildren(...hits.slice(0, 12).map(([, title, address, kind, text], i) => {
-      const a = Object.assign(document.createElement('a'), { href: address, id: 'hit' + i, tabIndex: -1, textContent: title });
-      a.role = 'option';
-      a.append(Object.assign(document.createElement('small'), { textContent: text ? `${kind}: ${text}` : kind }));
-      return a;
-    }));
-    if (!hits.length) found.append(Object.assign(document.createElement('p'), { textContent: `Nothing found for “${field.value.trim()}”. Try the name of a component, for example table.` }));
-    found.hidden = false;
-    field.setAttribute('aria-expanded', 'true');
+  // ---------------------------------------------------------------- the search
+  // Its script and the list of all pages come when somebody reaches for it. They are plain scripts, so they also work from a disk.
+  const finder = document.getElementById('search');
+  const mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+  const typing = e => e?.closest?.('input:not([type=radio], [type=range], [type=checkbox]), select, textarea, [contenteditable]');
+  let loading = null;
+  const load = () => loading ??= Promise.all(['find.js', 'search.js'].map(src => new Promise((done, failed) => {
+    document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: failed, async: false }));
+  })));
+  window.consolette = {
+    all, mac, finger, names, theme: () => theme, setTheme, nextTheme, setScheme, copyText, paint, keep, kept, spoken,
+    moves: () => moving.size > 0, still: () => [...moving.keys()].forEach(box => play(box, false)),
+  };
+  function openFinder() {
+    if (window.consolette.toggle) { window.consolette.toggle(); return; }
+    load().then(() => window.consolette.toggle(), () => { loading = null; location.href = 'components.html'; });
   }
-  function close() {
-    found.hidden = true;
-    field.setAttribute('aria-expanded', 'false');
-  }
-  function choose(step) {
-    const hits = all('a', found);
-    if (!hits.length) return;
-    chosen = (chosen + step + hits.length) % hits.length;
-    hits.forEach((h, i) => h.setAttribute('aria-selected', i === chosen));
-    hits[chosen].scrollIntoView({ block: 'nearest' });
-    field.setAttribute('aria-activedescendant', hits[chosen].id);
-  }
-  if (field) {
-    field.addEventListener('focus', () => {
-      if (asked) { if (field.value) search(); return; }
-      asked = true;
-      document.head.append(Object.assign(document.createElement('script'), { src: 'search.js' }));
-    });
-    field.addEventListener('input', search);
-    field.addEventListener('keydown', ev => {
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); choose(ev.key === 'ArrowDown' ? 1 : -1); }
-      else if (ev.key === 'Enter') { const hit = all('a', found)[Math.max(0, chosen)]; if (hit && !found.hidden) { ev.preventDefault(); hit.click(); close(); } }
-      else if (ev.key === 'Escape') { close(); field.blur(); }
-    });
-    document.addEventListener('click', ev => { if (!ev.target.closest('.find')) close(); else if (ev.target.closest('#found a')) close(); });
-    document.addEventListener('focusin', ev => { if (!ev.target.closest('.find')) close(); });
+  if (finder && 'showModal' in HTMLDialogElement.prototype) {
+    finder.hidden = false;
+    finder.setAttribute('aria-keyshortcuts', 'Meta+K Control+K /');
+    finder.querySelector('kbd').textContent = mac ? '⌘K' : 'Ctrl K';
+    finder.addEventListener('click', openFinder);
+    for (const early of ['pointerenter', 'focus']) finder.addEventListener(early, () => load().catch(() => { loading = null; }), { once: true });
   }
 
   // ---------------------------------------------------------------- keys
-  document.addEventListener('keydown', ev => {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('input:not([type=radio], [type=range]), select, textarea')) return;
-    if (ev.key === '/' && field) { ev.preventDefault(); field.focus({ preventScroll: true }); field.select(); }
-    if (ev.key.toLowerCase() === 't' && names.length) setTheme(names[(names.indexOf(theme) + (ev.shiftKey ? names.length - 1 : 1)) % names.length]);
+  // On the window and not earlier: a living component keeps the keys that it uses, also Ctrl+K.
+  addEventListener('keydown', ev => {
+    if (ev.defaultPrevented || ev.isComposing || ev.altKey) return;
+    const k = ev.key.toLowerCase() === 'k' || ev.code === 'KeyK' && !/^[a-z]$/i.test(ev.key), inField = typing(ev.target), open = document.querySelector('dialog[open]');
+    if (k && !ev.shiftKey && !ev.repeat && finder && !finder.hidden && (mac ? ev.metaKey && !ev.ctrlKey || ev.ctrlKey && !ev.metaKey && !inField : ev.ctrlKey && !ev.metaKey)) {
+      ev.preventDefault();
+      openFinder();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || inField || open) return;
+    if (ev.key === '/' && finder && !finder.hidden) { ev.preventDefault(); openFinder(); }
+    if (ev.key.toLowerCase() === 't' && names.length) nextTheme(ev.shiftKey ? -1 : 1);
   });
 })();

@@ -125,9 +125,19 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
                 if (link.StartsWith("https:", StringComparison.Ordinal) || link.StartsWith("data:", StringComparison.Ordinal)) continue;
                 string file = link.Length == 0 ? page : link;
                 Assert.True(File.Exists(Path.Combine(site.Folder, file)), $"{page}: broken link {link}");
-                if (part.Length > 0) Assert.True(ids[file].Contains(part), $"{page}: no part {part} in {file}");
+                if (part.Length > 0) Assert.True(ids[file].Contains(part.Split('?')[0]), $"{page}: no part {part} in {file}");
             }
         }
+    }
+
+    [Fact]
+    public void A_look_opens_in_the_living_component()
+    {
+        string html = site.Read(PageOf("Table"));
+        IReadOnlyList<string> looks = Playbook.Open("Table").Knobs.First(k => k.Name == "Style").Choices;
+        Assert.True(looks.Count > 5);
+        foreach (string look in looks) Assert.Contains($"href=\"#try?Style={look}\" aria-label=\"Try the look {look}\" data-living-only hidden>Try</a>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("#try?", still.Read(PageOf("Table")), StringComparison.Ordinal);
     }
 
     [Fact]

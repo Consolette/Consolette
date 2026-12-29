@@ -2,13 +2,16 @@
 
     with Chrome(path) as chrome:
         page = chrome.page("http://127.0.0.1:8000/table.html", 1280, 900, dark=False)
-        page.press("ArrowDown")
+        page.press("ArrowDown", "Control+k")
         page.run("document.title")
 """
 import base64, json, os, subprocess, tempfile, time
 
 CODES = {"Enter": ("\r", 13), "Tab": ("", 9), "Escape": ("", 27), "Backspace": ("", 8), " ": (" ", 32),
          "ArrowLeft": ("", 37), "ArrowUp": ("", 38), "ArrowRight": ("", 39), "ArrowDown": ("", 40)}
+
+
+HELD = {"Alt": 1, "Control": 2, "Meta": 4}
 
 
 class Chrome:
@@ -119,18 +122,39 @@ class Page:
         return False
 
     def press(self, *keys):
+        """Presses keys one after the other. "Control+k" and "Meta+k" hold the first key down."""
         for key in keys:
+            held = HELD.get(key.partition("+")[0], 0) if len(key) > 1 else 0
+            key = key.partition("+")[2] if held else key
             text, code = CODES.get(key, (key, ord(key.upper()) if len(key) == 1 else 0))
-            values = {"key": key, "windowsVirtualKeyCode": code}
+            text = "" if held else text
+            values = {"key": key, "windowsVirtualKeyCode": code, "modifiers": held}
             self.order("Input.dispatchKeyEvent", type="keyDown", **values, **({"text": text} if text else {}))
             self.order("Input.dispatchKeyEvent", type="keyUp", **values)
 
+    def middle(self, selector):
+        return self.run(f"(() => {{ const e = document.querySelector({json.dumps(selector)}); e.scrollIntoView({{ block: 'center', behavior: 'instant' }});"
+                        " const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+
     def click(self, selector):
         """Presses the mouse on the middle of an element, like a person: something that lies above it gets the click."""
-        x, y = self.run(f"(() => {{ const e = document.querySelector({json.dumps(selector)}); e.scrollIntoView({{ block: 'center' }});"
-                        " const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        self.click_at(*self.middle(selector))
+
+    def click_at(self, x, y):
         for kind in ("mousePressed", "mouseReleased"):
             self.order("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
+
+    def drag(self, selector, right):
+        """Takes an element with the mouse and moves it to the right, or to the left when the number is negative."""
+        x, y = self.middle(selector)
+        self.order("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=1)
+        for part in (1, 2, 3, 4):
+            self.order("Input.dispatchMouseEvent", type="mouseMoved", x=x + right * part / 4, y=y, button="left", buttons=1)
+        self.order("Input.dispatchMouseEvent", type="mouseReleased", x=x + right, y=y, button="left", clickCount=1)
+
+    def media(self, **features):
+        """Another wish of the person: media(prefers_reduced_motion="reduce")."""
+        self.order("Emulation.setEmulatedMedia", features=[{"name": name.replace("_", "-"), "value": value} for name, value in features.items()])
 
     def picture(self, path, whole=False):
         data = self.order("Page.captureScreenshot", format="png", captureBeyondViewport=whole,

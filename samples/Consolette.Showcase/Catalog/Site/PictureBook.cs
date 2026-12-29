@@ -116,7 +116,8 @@ internal sealed class PictureBook
 
     private string Pre(List<Drawing> drawings)
     {
-        var html = new StringBuilder("<pre class=\"term\">");
+        const string Start = "<pre class=\"term\">";
+        var html = new StringBuilder(Start);
         string open = "\n";
         bool openIsFlat = true;
         foreach (Run[] part in Parts(drawings))
@@ -130,21 +131,22 @@ internal sealed class PictureBook
                 continue;
             }
 
-            string name = ClassOf(drawings, part);
+            string block = BlockClass(part[0].Text), name = (ClassOf(drawings, part) + block).Trim();
             string key = link + "\n" + name;
             if (key != open)
             {
                 Close(html, open);
                 if (link.Length > 0) html.Append($"<a href=\"{link}\">");
-                if (name.Length > 0) html.Append($"<b class={name}>"); // short, because half of the site is these tags
+                if (name.Length > 0) html.Append(name.Contains(' ') ? $"<b class=\"{name}\">" : $"<b class={name}>"); // short, because half of the site is these tags
                 open = key;
-                openIsFlat = flat && !IsBar(part); // a bar has a background here, and a space behind it must not get it
+                openIsFlat = flat && block.Length == 0; // a bar has a background here, and a space behind it must not get it
             }
 
             HtmlCells.Append(html, part[0].Text);
         }
 
         Close(html, open);
+        if (html.Length > Start.Length && html[Start.Length] == '\n') html.Insert(Start.Length, '\n'); // a browser leaves out the first line break of a pre
         return html.Append("</pre>").ToString();
     }
 
@@ -180,7 +182,12 @@ internal sealed class PictureBook
 
     // ------------------------------------------------------------------ colors
 
-    private static bool IsBar(Run[] part) => part[0].Text.AsSpan().Trim('█').IsEmpty;
+    /// <summary>
+    /// The class for characters that are all the same block. site.css fills this part of the row, without fine lines between the characters:
+    /// the blocks of a font often begin a little below the top of the row. "u4" is the lower half, "o4" the upper one and "u8" all of it.
+    /// </summary>
+    private static string BlockClass(string text) =>
+        text[0] is not ('▀' or >= '▁' and <= '█') || text.AsSpan().ContainsAnyExcept(text[0], '\n') ? "" : text[0] == '▀' ? " o4" : $" u{text[0] - '▁' + 1}";
 
     private string ClassOf(List<Drawing> drawings, Run[] part)
     {
@@ -194,8 +201,6 @@ internal sealed class PictureBook
 
         if (!textColor) css.Append($"color:{Value(drawings, i => part[i].Front.Length == 0 ? drawings[i].Front : part[i].Front)};");
         if (!noBack) css.Append($"background:{Value(drawings, i => part[i].Back.Length == 0 ? "transparent" : part[i].Back)};");
-        // Full blocks in a row must look like one bar, without fine lines between the characters.
-        if (noBack && IsBar(part)) css.Append("background:currentColor;");
         css.Append(part[0].Effects);
         if (css.Length == 0) return "";
         string rule = css.ToString();
@@ -246,7 +251,7 @@ internal sealed class PictureBook
     {
         UiTheme colors = _themes[theme].Theme;
         ThemePaint paint = ThemePaint.Of(colors);
-        var css = new StringBuilder($"/* {_themes[theme].Name} */\n:root{{--bg:{paint.Page};--fg:{paint.Text};--day:{paint.Day};--night:{paint.Night};{paint.Pad}");
+        var css = new StringBuilder($"/* {_themes[theme].Name} */\n:root{{--bg:{paint.Page};--fg:{paint.Text};--day:{paint.Day};--night:{paint.Night};--loud:{paint.Loud};--mute:{paint.Mute};{paint.Pad}");
         for (int i = 0; i < _values.Count; i++)
         {
             // This theme draws the picture with other characters, so the one with this color is hidden: no color of its own.
@@ -366,8 +371,10 @@ internal sealed record SitePicture(IReadOnlyList<Cut> Cuts, string Colors)
 /// <summary>The colors that the page itself takes from a theme.</summary>
 /// <param name="Day">The accent for links on light paper.</param>
 /// <param name="Night">The accent for links on a dark page.</param>
+/// <param name="Loud">The text of the search, readable also in the chosen row.</param>
+/// <param name="Mute">Text that is less important, on the ground of a picture.</param>
 /// <param name="Pad">The colors of the small picture of the theme.</param>
-internal sealed record ThemePaint(string Page, string Text, string Day, string Night, string Pad)
+internal sealed record ThemePaint(string Page, string Text, string Day, string Night, string Loud, string Mute, string Pad)
 {
     private static readonly UiColor DayPaper = "#eef0f4", NightPaper = "#272b35";
 
@@ -375,7 +382,10 @@ internal sealed record ThemePaint(string Page, string Text, string Day, string N
     {
         string Front(UiColor color) => PictureBook.ColorOf(theme, color).Front;
         string page = PictureBook.ColorOf(theme, theme.Text).Page, accent = Front(theme.Accent);
-        return new ThemePaint(page, Front(theme.Text), Readable(accent, DayPaper, "#000000"), Readable(accent, NightPaper, "#ffffff"),
+        // Some themes have quiet colors on purpose. The search needs text that can be read in all of them.
+        UiColor ground = page, text = Front(theme.Text), away = UiTheme.Contrast(ground, "#ffffff") > UiTheme.Contrast(ground, "#000000") ? "#ffffff" : "#000000";
+        string loud = Readable(Hex(text), ground.Mix(accent, 0.2), away), mute = Readable(Hex(text.Mix(ground, 0.24)), ground, away);
+        return new ThemePaint(page, Front(theme.Text), Readable(accent, DayPaper, "#000000"), Readable(accent, NightPaper, "#ffffff"), loud, mute,
             $"--p0:{page};--p1:{accent};--p2:{Front(theme.Secondary)};--p3:{Front(theme.Warning)};");
     }
 
@@ -384,6 +394,8 @@ internal sealed record ThemePaint(string Page, string Text, string Day, string N
     {
         UiColor color = accent;
         for (int step = 0; step < 30 && UiTheme.Contrast(color, paper) < 5.2; step++) color = color.Mix(towards, 0.08);
-        return $"#{color.R:x2}{color.G:x2}{color.B:x2}";
+        return Hex(color);
     }
+
+    private static string Hex(UiColor color) => $"#{color.R:x2}{color.G:x2}{color.B:x2}";
 }

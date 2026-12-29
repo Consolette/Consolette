@@ -71,11 +71,20 @@ internal sealed partial class SiteWriter
         $"<p class=\"start\"{OnlyLiving}><button type=\"button\" class=\"button\" data-start>Try it</button><span>Change it, press keys and take the code.</span></p>"
         + $"<section id=\"try\" class=\"play\" data-component=\"{SiteText.Escape(component)}\" aria-label=\"Try it\" hidden></section>";
 
+    /// <summary>The link that opens the living component with this look. Only for a look that the playground has too.</summary>
+    private string TryLook(Topic topic, Example look)
+    {
+        if (!HasProgram || !CanTry(topic) || LookOf(look) != topic.Name + "Styles") return "";
+        string name = look.Description.Split('.')[1];
+        return Playbook.Open(topic.Name).Knobs.Any(k => k.Name == "Style" && k.Choices.Contains(name))
+            ? $"<a class=\"small\" href=\"#try?Style={name}\" aria-label=\"Try the look {name}\"{OnlyLiving}>Try</a>" : "";
+    }
+
     private void PlaygroundPage()
     {
         const string Description = "Every component in your browser: change it, use it with the keys and take the code.";
-        Index("Playground", PlaygroundFile, "Page", Description);
-        string cannot = "This needs a web server and a browser of the last years. <a href=\"gallery.html\">The gallery</a> shows pictures of everything.";
+        Index("page", "Playground", PlaygroundFile, "", Description, ["try", "online", "demo", "sandbox", "live editor"]);
+        string cannot = "This needs a web server and a browser of the last years. <a href=\"components.html\">The list of components</a> shows pictures of everything.";
         Page(PlaygroundFile, "Playground", Description,
             $"<h1>Playground</h1><p class=\"lead\" data-no-living>{cannot}</p>"
             + $"<div class=\"start\"{OnlyLiving}><p class=\"lead\">Choose a component. Change it, use it with the keys and take the code. The library itself runs in this page.</p>"
@@ -89,7 +98,7 @@ internal sealed partial class SiteWriter
     /// the component opens here.
     /// </summary>
     private static string PlayLink(Topic topic) => CanTry(topic)
-        ? $"<a href=\"{topic.File}\" data-play=\"{SiteText.Escape(topic.Name)}\" data-blurb=\"{SiteText.Escape(topic.Blurb)}\">{SiteText.Escape(topic.Name)}</a>"
+        ? $"<a href=\"{topic.File}\" data-play=\"{SiteText.Escape(topic.Name)}\" data-blurb=\"{SiteText.Escape(topic.Blurb)}\" data-words=\"{SiteText.Escape(string.Join(", ", Related.Of.GetValueOrDefault(topic.Name)?.Words ?? []))}\">{SiteText.Escape(topic.Name)}</a>"
         : "";
 
     private static string PlayFilter =>

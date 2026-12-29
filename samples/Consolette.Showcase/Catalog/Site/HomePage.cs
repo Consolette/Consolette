@@ -9,8 +9,11 @@ namespace Consolette.Showcase.Catalog;
 // The start page: a large picture that follows its width, three examples, all components, the speed.
 internal sealed partial class SiteWriter
 {
-    /// <summary>The windows of the large picture. Moving the edge shows the drawing for the new width.</summary>
-    private static readonly int[] Widths = [120, 104, 92, 80, 66, 54, 44, 34];
+    /// <summary>The windows of the large picture, always six columns apart. Moving the edge shows the drawing for the new width.</summary>
+    private static readonly int[] Widths = [.. Enumerable.Range(0, 15).Select(i => 120 - 6 * i)];
+
+    /// <summary>The components that the start page shows with a picture. All others are in the list below them.</summary>
+    private static readonly string[] Chosen = ["Table", "LineChart", "Select", "TaskList", "Tree", "CodeBlock", "Calendar", "Charts", "Form"];
 
     /// <summary>The large pictures of the start page. Their code is on the page and is tested like every other.</summary>
     private static IReadOnlyList<Example> Shots { get; } =
@@ -26,7 +29,12 @@ internal sealed partial class SiteWriter
                 .Gap(1),
             new Columns(
                 BarChart.From(servers, s => s.Name, s => s.Cpu).Style(BarChartStyles.ByValue).InPane("Servers"),
-                Tree.From(project, f => f.Name, f => f.Children).InPane("Project"))
+                new Timeline()
+                    .Add("09:12", "Build", Tone.Success)
+                    .Add("09:14", "Tests", Tone.Success)
+                    .Add("09:20", "Online", Tone.Success)
+                    .Add("09:31", "Load", Tone.Warning)
+                    .InPane("Today"))
                 .Gap(1))),
         Example.Of("Home", "Table", "", () => new Table("Service", "Load", "Last hour", "State")
             .Row("api", new ProgressBar(value: 41).Style(ProgressBarStyles.Gradient), new Sparkline(3, 5, 9, 6, 7, 12, 8), new Badge("ok", Tone.Success))
@@ -131,84 +139,85 @@ internal sealed partial class SiteWriter
 
     private void HomePage()
     {
-        const string Description = "A .NET library that draws your data as tables, charts, progress and questions in the terminal. It follows the size of the window and has 33 themes.";
-        string description = Description.Replace("33", ThemeNames.All.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        Index("Consolette", "index.html", "Page", "Start");
+        string themes = ThemeNames.All.Count.ToString(CultureInfo.InvariantCulture);
+        string description = $"A .NET library that draws your data as tables, charts, progress and questions in the terminal. It follows the size of the window and has {themes} themes.";
+        Index("page", "Consolette", "index.html", "", "The start page", ["home", "start page", "about", "speed", "performance", "benchmark", "aot"]);
         List<SitePicture> shots = [.. Shots.Select(s => _book.Draw((theme, width) => s.DrawFilm(theme, width), Widths, s.Theme))];
 
-        var body = new StringBuilder("<section class=\"hero\"><h1>Console output that people like to read</h1>");
+        var body = new StringBuilder("<section class=\"hero\"><div class=\"wrap\"><h1>Console output that people like to read</h1>");
         body.Append("<div class=\"pitch\"><p>Consolette is a library for .NET. You give it your data, it draws tables, charts, progress and questions that follow the size of the window.</p>");
-        body.Append("<p><a class=\"button\" href=\"getting-started.html\">Get started</a> <a href=\"#components\">See all components</a></p></div></section>");
+        body.Append($"<p><a class=\"button\" href=\"getting-started.html\">Get started</a> <a href=\"{ComponentsFile}\">See all {_topics.Count} components</a></p></div></div></section>");
         body.Append(Console(shots));
-        body.Append("<section class=\"install\"><h2>Add it to your project</h2><p>.NET 10 is needed. There is no NuGet package yet, so add the project from the repository:</p><div class=\"codebox\">")
-            .Append(SiteMarkdown.CopyButton).Append(SiteText.Code("dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></section>");
-        body.Append("<section class=\"pairs\">");
+        body.Append("<section class=\"pairs wrap\">");
         if (HasProgram) body.Append(ExampleHtml(Living, SiteText.Slug(Living.Name), "h2", tile: false, living: "Select"));
         foreach (Example pair in Pairs) body.Append(ExampleHtml(pair, SiteText.Slug(pair.Name), "h2", tile: false));
         body.Append(SampleDataHtml()).Append("</section>");
-        body.Append("<section class=\"parts\"><h2 id=\"components\"><a href=\"#components\">Components</a></h2>");
+        body.Append($"<section class=\"parts\"><div class=\"wrap\"><h2 id=\"components\"><a href=\"#components\">{_topics.Count} components</a></h2><div class=\"tiles names-below\">");
+        foreach (Topic topic in Chosen.Select(name => _topics.Find(t => t.Name == name)).OfType<Topic>()) body.Append(Cover(topic, topic.Blurb)).Append('\n');
+        body.Append("</div><div class=\"index\">");
         foreach (var group in _topics.GroupBy(t => t.Group))
-        {
-            body.Append($"<h3>{SiteText.Escape(group.Key)}</h3><div class=\"tiles\">");
-            foreach (Topic topic in group)
-                body.Append(Best(topic.Examples) is { } best
-                    ? Thumb(best, topic, topic.Name).Replace("</span></a>", $"</span><span class=\"desc\">{SiteText.Escape(topic.Blurb)}</span></a>", StringComparison.Ordinal)
-                    : $"<a class=\"thumb\" href=\"{topic.File}\"><span class=\"what\">{SiteText.Escape(topic.Name)}</span><span class=\"desc\">{SiteText.Escape(topic.Blurb)}</span></a>");
-            body.Append("</div>");
-        }
-
-        body.Append("</section>").Append(SpeedHtml());
+            body.Append($"<div><h3><a href=\"{ComponentsFile}#{GroupId(group.Key)}\">{SiteText.Escape(group.Key)}</a></h3>").AppendJoin("", group.Select(t => $"<a href=\"{t.File}\">{SiteText.Escape(t.Name)}</a>")).Append("</div>");
+        body.Append("</div></div></section>");
+        body.Append("<section class=\"install\"><div class=\"wrap\"><h2>Add it to your project</h2><p>.NET 10 is needed. There is no NuGet package yet, so take the project from the repository:</p><div class=\"codebox\">")
+            .Append(SiteMarkdown.CopyButton("the installation")).Append(SiteText.Code("git clone https://github.com/fihorvat/Consolette\ndotnet add reference Consolette/src/Consolette/Consolette.csproj", "sh")).Append("</div></div></section>");
+        body.Append(SpeedHtml());
         Page("index.html", "Console output that people like to read", description, body.ToString(), Kind.Home, $"<style>{ShotCss(shots)}</style>\n");
     }
 
-    /// <summary>The screen with its controls: which picture, how wide, which theme.</summary>
+    /// <summary>The large window with its ruler. The right edge can be moved. Below it: which picture, and which theme.</summary>
     private static string Console(List<SitePicture> shots)
     {
-        var html = new StringBuilder($"<section class=\"console\" aria-label=\"Pictures of the library\"><div class=\"monitor\" id=\"monitor\" data-widths=\"{string.Join(' ', Widths)}\">");
+        var html = new StringBuilder($"<section class=\"console wrap\" aria-label=\"Pictures of the library\"><div class=\"window\" id=\"monitor\" data-widths=\"{string.Join(' ', Widths)}\" style=\"--from:{Widths[^1]}\"><div class=\"ruler\" aria-hidden=\"true\"><div>");
+        for (int column = 10; column <= Widths[0]; column += 10) html.Append($"<span style=\"left:calc({column}*var(--step))\">{column}</span>");
+        html.Append("</div></div>");
         for (int i = 0; i < shots.Count; i++)
         {
             Example shot = Shots[i];
             string id = SiteText.Slug(shot.Name);
             html.Append($"<div class=\"example shot{(i == 0 ? " on" : "")}\" id=\"{id}\"{(shots[i].Frames > 1 ? TimesOf(shots[i]) : "")}><div hidden><span class=\"name\">{shot.Name}</span></div>");
             for (int c = 0; c < shots[i].Cuts.Count; c++)
-                foreach (string box in shots[i].Cuts[c].Html) html.Append($"<div class=\"theme-combo{(c > 0 ? $" at-{shots[i].Cuts[c].Smallest}" : "")}\"{box}");
-            html.Append(CodeHtml(shot.Code, open: false)).Append("</div>");
+                foreach (string box in FilmText.Short(shots[i].Cuts[c].Html)) html.Append($"<div class=\"theme-combo{(c > 0 ? $" at-{shots[i].Cuts[c].Smallest}" : "")}\"{box}");
+            html.Append(CodeHtml(shot.Code, open: false, shot.Name)).Append("</div>");
         }
 
-        html.Append("</div><div class=\"desk\"><fieldset class=\"keys\"><legend>Picture</legend>");
+        html.Append($"<input type=\"range\" id=\"width\" aria-label=\"Width of the window\" min=\"0\" max=\"{Widths.Length - 1}\" value=\"{Widths.Length - 1}\" hidden><div class=\"edge\" hidden><output id=\"columncount\" for=\"width\">{Widths[0]} columns</output></div>");
+        html.Append("</div><div class=\"desk\"><fieldset class=\"keys\"><legend class=\"quiet\">Picture</legend>");
         for (int i = 0; i < shots.Count; i++)
             html.Append($"<label><input type=\"radio\" name=\"shot\" value=\"{SiteText.Slug(Shots[i].Name)}\"{(i == 0 ? " checked" : "")}><span>{Shots[i].Name}</span></label>");
-        html.Append("<button type=\"button\" id=\"turn\" aria-pressed=\"false\">Change by itself</button></fieldset>");
-        html.Append($"<div class=\"fader\"><label for=\"width\">Window</label><input type=\"range\" id=\"width\" min=\"0\" max=\"{Widths.Length - 1}\" value=\"{Widths.Length - 1}\"><output id=\"columncount\" for=\"width\">{Widths[0]} columns</output></div>");
-        html.Append("<fieldset class=\"pads\"><legend>Theme <span id=\"padname\"></span></legend><div>");
+        html.Append($"</fieldset><fieldset class=\"pads\"><legend class=\"quiet\">Theme</legend><p>{ThemeNames.All.Count} themes, and this is <b id=\"padname\">{ThemeNames.All[0].Name}</b>. One line in your program changes all colors.</p><div>");
         for (int t = 0; t < ThemeNames.All.Count; t++)
         {
             string name = SiteText.Escape(ThemeNames.All[t].Name);
             html.Append($"<label title=\"{name}\"><input type=\"radio\" name=\"pad\" value=\"{name}\" aria-label=\"{name}\"><span class=\"pad\" style=\"{ThemePaint.Of(ThemeNames.All[t].Theme).Pad}\"></span></label>");
         }
 
-        return html.Append("</div></fieldset></div></section>").ToString();
+        return html.Append("</div></fieldset></div><ul class=\"facts\"><li>.NET 10</li><li>Windows, macOS and Linux</li><li>No dependencies</li><li>Ready for Native AOT</li><li>MIT license</li></ul></section>").ToString();
     }
 
-    /// <summary>Which drawing of a large picture is visible at which width of the box, and how high the box is.</summary>
-    private static string ShotCss(List<SitePicture> shots)
+    /// <summary>
+    /// Which drawing of a large picture is visible at which width of the window, and how high the window is. A column has 9 pixels,
+    /// and 7.5 on a phone, see --step in site.css.
+    /// </summary>
+    private static string ShotCss(List<SitePicture> shots) =>
+        $"@media (min-width:861px){{\n{ShotCss(shots, 9)}}}\n@media (max-width:860px){{\n{ShotCss(shots, 7.5)}}}\n";
+
+    private static string ShotCss(List<SitePicture> shots, double cell)
     {
         var css = new StringBuilder();
+        string Below(int columns) => (columns * cell - 1).ToString(CultureInfo.InvariantCulture) + "px";
         for (int s = 0; s < shots.Count; s++)
         {
             string id = SiteText.Slug(Shots[s].Name);
             IReadOnlyList<Cut> cuts = shots[s].Cuts;
             for (int c = 1; c < cuts.Count; c++)
-            {
-                css.Append($"@container monitor (max-width:calc({cuts[c - 1].Smallest}ch - 1px)){{#{id}>.theme-combo{(c > 1 ? $".at-{cuts[c - 1].Smallest}" : ":not([class*=at-])")}{{display:none}}#{id}>.at-{cuts[c].Smallest}{{display:block}}}}\n");
-            }
+                css.Append($"@container monitor (max-width:{Below(cuts[c - 1].Smallest)}){{#{id}>.theme-combo{(c > 1 ? $".at-{cuts[c - 1].Smallest}" : ":not([class*=at-])")}{{display:none}}#{id}>.at-{cuts[c].Smallest}{{display:block}}}}\n");
         }
 
         // The box has the height of the highest picture, so nothing below it jumps when the picture changes.
         for (int w = 0; w < Widths.Length; w++)
         {
             int rows = shots.Max(p => p.Cuts.First(c => c.Smallest <= Widths[w]).Rows);
-            css.Append(w == 0 ? $".shot{{--rows:{rows}}}\n" : $"@container monitor (max-width:calc({Widths[w - 1]}ch - 1px)){{.shot{{--rows:{rows}}}}}\n");
+            css.Append(w == 0 ? $".shot{{--rows:{rows}}}\n" : $"@container monitor (max-width:{Below(Widths[w - 1])}){{.shot{{--rows:{rows}}}}}\n");
         }
 
         return css.ToString();
@@ -222,7 +231,7 @@ internal sealed partial class SiteWriter
         foreach (Example example in examples)
         {
             Cut cut = Drawn(example).Cuts[^1];
-            int colors = ClassName().Matches(cut.Html[0]).Select(m => m.Value).Distinct().Count();
+            int colors = ClassName().Matches(cut.Html[0]).Select(m => m.Groups[1].Value).Distinct().Count();
             double points = Math.Min(colors, 6) + (cut.Rows is >= 3 and <= 9 ? 3 : cut.Rows > 12 ? -4 : 0) + (cut.Columns is >= 18 and <= 40 ? 2 : 0);
             if (points > most) (best, most) = (example, points);
         }
@@ -230,7 +239,7 @@ internal sealed partial class SiteWriter
         return best;
     }
 
-    [GeneratedRegex("class=\"S\\w+\"")] private static partial Regex ClassName();
+    [GeneratedRegex("<b class=\"?(S\\w+)")] private static partial Regex ClassName();
 
     // ------------------------------------------------------------------ speed
 
@@ -242,7 +251,7 @@ internal sealed partial class SiteWriter
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         string html = LinksOfPages(SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]), "");
-        return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</section>";
+        return $"<section class=\"speed\"><div class=\"wrap\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</div></section>";
 
         static string LinkTo(TextPage text) => $"<p><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a>: {SiteText.Escape(text.Page.Description)}</p>";
     }

@@ -58,7 +58,7 @@ def collect():
             pictures = pictures_of(part)
             if code:
                 yield page, text(name.group(1)) if name else "?", text(code.group(1)), False, pictures
-            elif page != "gallery.html":
+            elif page != "components.html":
                 yield page, text(name.group(1)) if name else "?", "", False, pictures
 
 

@@ -1,8 +1,11 @@
-"""Tries the components of the website out in a headless Chrome, with real keys and a real web server. site_check.py calls it.
+"""Tries the website and its components out in a headless Chrome, with real keys and a real web server. site_check.py calls it.
+
+The search, the menu and the light of the pages are in page_check.py.
 
 The site is served below /Consolette/, as GitHub Pages does it, so an address that begins at the root would be found here.
 """
 import functools, http.server, os, tempfile, threading, time
+import page_check
 from chrome import Chrome
 
 LIVES = "!!document.querySelector('.living pre')"
@@ -167,7 +170,7 @@ class Checks:
         page = self.open("playground.html", lives=False)
         self.ok("the playground waits for a click", not [r for r in page.requests() if "/play/" in r])
         page.click("#filter")
-        page.press(*"yes or")
+        page.press(*"yes or no")
         shown = page.run("[...document.querySelectorAll('[data-play]')].filter(a => a.offsetParent).map(a => a.innerText).join()")
         self.ok("the list has a filter", shown == "Confirm", shown)
         page.press("Enter")
@@ -248,8 +251,8 @@ NO_MOUSE = "--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPoi
 MOUSE = "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
 
 
-def run(chrome_path, site, tell=print):
-    """Returns the number of failures."""
+def run(chrome_path, site, program, tell=print):
+    """Returns the number of failures. program: the site can run its components."""
     with tempfile.TemporaryDirectory() as root:
         os.symlink(site, os.path.join(root, "Consolette"))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=root))
@@ -257,12 +260,15 @@ def run(chrome_path, site, tell=print):
         try:
             with Chrome(chrome_path, MOUSE) as chrome:
                 checks = Checks(chrome, f"http://127.0.0.1:{server.server_port}/Consolette/", tell)
-                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.calm, checks.every):
+                for check in page_check.ALL:
+                    check(checks)
+                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.calm, checks.every) if program else ():
                     check()
-            with Chrome(chrome_path, NO_MOUSE) as checks.chrome:
-                checks.no_mouse()
+            if program:
+                with Chrome(chrome_path, NO_MOUSE) as checks.chrome:
+                    checks.no_mouse()
         finally:
             server.shutdown()
             server.server_close()
-        tell(f"site check: {checks.number} checks of trying out in Chrome")
+        tell(f"site check: {checks.number} checks of using the pages in Chrome")
         return checks.failed

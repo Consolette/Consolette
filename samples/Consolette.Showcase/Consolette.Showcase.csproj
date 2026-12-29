@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Catalog/harbor.png" />
     <EmbeddedResource Include="Catalog/site.css" />
     <EmbeddedResource Include="Catalog/site.js" />
+    <EmbeddedResource Include="Catalog/find.js" />
     <EmbeddedResource Include="Catalog/play.css" />
     <EmbeddedResource Include="Catalog/play.js" />
     <EmbeddedResource Include="../../README.md" LogicalName="README.md" />
