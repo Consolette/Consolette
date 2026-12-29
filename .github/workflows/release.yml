@@ -51,12 +51,12 @@ jobs:
         shell: bash
         run: |
           mkdir pack
-          cp README.md THIRD-PARTY.md out/
+          cp README.md LICENSE THIRD-PARTY.md out/
           rm -rf out/*.pdb out/*.dbg out/*.dSYM
           if [ "$RUNNER_OS" = Windows ]; then
-            (cd out && 7z a -tzip ../pack/cui-${{ matrix.rid }}.zip cui.exe README.md THIRD-PARTY.md)
+            (cd out && 7z a -tzip ../pack/cui-${{ matrix.rid }}.zip cui.exe README.md LICENSE THIRD-PARTY.md)
           else
-            tar -czf pack/cui-${{ matrix.rid }}.tar.gz -C out cui README.md THIRD-PARTY.md
+            tar -czf pack/cui-${{ matrix.rid }}.tar.gz -C out cui README.md LICENSE THIRD-PARTY.md
           fi
       - uses: actions/upload-artifact@v7
         with:

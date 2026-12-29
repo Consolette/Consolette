@@ -244,8 +244,7 @@ th { font-weight: 600; color: var(--soft); font-size: .92rem; }
 .pairs .screen pre.term { font-size: clamp(8px, calc(100cqi / (var(--n) * .61)), 15px); }
 .parts h3 { font-size: 1.05rem; color: var(--soft); margin: 2rem 0 .8rem; }
 .speed td:first-child { font-weight: 600; }
-.bar { display: block; width: calc(9rem * var(--part)); height: 7px; margin-top: .3rem; border-radius: 2px; background: color-mix(in oklab, var(--soft) 55%, var(--paper)); }
-td.time { min-width: 10rem; font-variant-numeric: tabular-nums; }
+.speed td { font-variant-numeric: tabular-nums; }
 td:first-child + td .bar { background: var(--accent); }
 
 /* The living example, before and after it lives. */

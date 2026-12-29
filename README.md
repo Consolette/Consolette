@@ -1,8 +1,25 @@
 # Consolette
 
-A .NET library for console programs that are nice to look at: tables, charts, progress, prompts and whole screens. You give it your data. It chooses the widths, follows the size of the window and prints plain text when the output goes into a file or a pipe.
+[![Build](https://github.com/fihorvat/Consolette/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/fihorvat/Consolette/actions/workflows/build.yml)
+
+Console programs that are nice to look at, in C#. Tables, charts, progress, questions and whole screens take one line of code each.
 
 ![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](docs/images/demo.svg)
+
+- **No sizes.** You give the data. Widths, colors and line breaks come by themselves and follow the window.
+- **Works everywhere.** The same code prints plain text in a pipe, in a file and on a build server.
+- **Small and fast.** No dependencies, ready for trimming and Native AOT.
+
+[See every component in your browser](https://fihorvat.github.io/Consolette/) · [Guide](docs/GUIDE.md) · [One line for every task](docs/FEATURES.md)
+
+## Start
+
+.NET 10 is needed. There is no NuGet package yet, so add the project from this repository:
+
+```bash
+git clone https://github.com/fihorvat/Consolette
+dotnet add reference Consolette/src/Consolette/Consolette.csproj
+```
 
 ```csharp
 using Consolette;
@@ -25,45 +42,7 @@ worker-1  Durham  12.0
 db-1      Bolton  78.4
 ```
 
-There is no width to choose and no buffer to create. Numbers go to the right, long text breaks between words.
-
-[What Consolette can do](docs/FEATURES.md) has one line of code for every task.
-
-The same components make whole screens:
-
-![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
-
-## Add it to your project
-
-There is no NuGet package yet. Add the project from this repository, .NET 10 is needed:
-
-```bash
-dotnet add reference path/to/Consolette/src/Consolette/Consolette.csproj
-```
-
-## Examples
-
-Every example below is compiled and run by `tests/docs/check_code.py` before a commit. The pictures are drawn by the library itself, a test compares them.
-
-### Messages
-
-```csharp
-UI.Heading("Release 2.0");
-UI.Ok("Build finished");
-UI.Warn("Two warnings in the log");
-UI.Line("Connected to ").Accent("db-prod").Text(" in ").Success("23 ms").Print();
-```
-
-```text
-Release 2.0
-✓ Build finished
-! Two warnings in the log
-Connected to db-prod in 23 ms
-```
-
-A list needs one line too: `UI.List("Milk", "Bread")`. With `BulletList` it has numbers, checks or lists in it.
-
-### A table with your own columns
+## Tables and charts
 
 ![Three tables: rounded with stripes, one with a simple head, and one in groups with totals](docs/images/tables.svg)
 
@@ -93,815 +72,110 @@ Table.From(orders)
 ╰───────┴──────────┴────────┴───────╯
 ```
 
-### Numbers, sizes and times
+Lists filter, sort and scroll with `UI.Browse(orders)`. Charts take your data in the same way, for example `BarChart.From(months, m => m.Name, m => m.Sales).Print()`. More: [tables](docs/GUIDE.md#a-table-with-your-own-columns), [charts](docs/GUIDE.md#a-chart), [a lot of data](docs/GUIDE.md#a-lot-of-data).
 
-Numbers and dates are easy to read without a format, and they look the same on every computer. The formats `bytes`,
-`duration`, `short` and `money` work in every text, table and chart. `UI.Culture` changes the signs everywhere at once.
-
-Every place that shows a text, from a title to a question and a cell, reads tags such as `<b>…</>` and formats such as `{size:bytes}` in `$"…"`, and a
-value in `{…}` is never read as a tag. A string without the `$` is shown exactly as it is; `UI.Markup(text)` reads the tags of a string from a file.
-C# makes a plain string of `ok ? $"…" : $"…"`, so there every half needs its own line: `UI.Say(ok ? UI.Line($"<success>up</>") : UI.Line($"<error>down</>"))`.
-
-```csharp
-UI.Say($"Sent {48_200_000:bytes} in {TimeSpan.FromSeconds(83)} to {12_400:short} readers for {99.5m:money €}");
-
-Table.From(new[] { (Name: "photos.tar", Size: 5_234_567_890L, Took: TimeSpan.FromMinutes(92)), (Name: "notes.zip", Size: 48_200L, Took: TimeSpan.FromMilliseconds(340)) })
-    .Column("Backup", b => b.Name)
-    .Column("Size", b => b.Size, c => c.Bytes())
-    .Column("Took", b => b.Took, c => c.Duration())
-    .Totals()
-    .Print();
-```
-
-```text
-Sent 48.2 MB in 1 min 23 s to 12.4k readers for 99.50 €
-Backup         Size        Took
-───────────────────────────────
-photos.tar   5.2 GB  1 h 32 min
-notes.zip   48.2 kB      340 ms
-───────────────────────────────
-Total        5.2 GB  1 h 32 min
-```
-
-### A chart
-
-![A line chart with a limit, bars in a gradient, a gauge as an arc, a sparkline and shares](docs/images/charts.svg)
-
-```csharp
-var months = new[] { new { Name = "October", Sales = 61.0 }, new { Name = "November", Sales = 74.5 }, new { Name = "December", Sales = 92.0 } };
-
-BarChart.From(months, m => m.Name, m => m.Sales).Print();
-```
-
-```text
-October  ███████████████████████████████████████████▊ 61.0
-November █████████████████████████████████████████████████████▌ 74.5
-December ██████████████████████████████████████████████████████████████████ 92.0
-```
-
-Lines, points, heatmaps and gauges work the same way. The names can be texts, days, numbers or an `enum`, and a value that is `null` is a gap.
-
-```csharp
-new LineChart()
-    .Add("CPU", 12, 18, 35, 71, 92, 84, 60, 41)
-    .Add("Memory", 38, 39, 41, 44, 45, 47, 48, 48)
-    .Limit(80, "limit")
-    .Unit("%")
-    .Print();
-```
-
-```text
-      ── CPU   ╌╌ Memory
-100% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
-     │                                     ╭────────────────╮
- 80% ┤╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╭─────╯╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╰────╮╌╌╌╌╌╌ limit ╌
-     │                           ╭───╯                           ╰─────╮
- 50% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╭──╯┈┈┈╭╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╰──────╮╌
-     │╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╭────╯╌╌╌╌╌╌╯                                        ╰─
- 25% ┤┈┈┈┈┈┈┈┈┈┈┈╭───────╯┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
-     │───────────╯
-  0% └──────────────────────────────────────────────────────────────────────────
-```
-
-A flow chart needs only the names. It finds the places of the boxes and turns when the window is narrow. `FlowChart.FromMermaid(text)` reads the diagrams that README files have, and `UI.Markdown` draws them too.
-
-```csharp
-new FlowChart()
-    .Link("Build", "Test")
-    .Link("Test", "Deploy", "ok")
-    .Link("Test", "Fix", "failed")
-    .Print();
-```
-
-```text
-                                 ╭────────╮
-                     ╭─ ok ─────▶│ Deploy │
-╭───────╮   ╭──────╮ │           ╰────────╯
-│ Build ├──▶│ Test ├─┤           ╭─────╮
-╰───────╯   ╰──────╯ ╰─ failed ─▶│ Fix │
-                                 ╰─────╯
-```
-
-### Code, data and errors
-
-![C# code in colors, the changes of a file and JSON](docs/images/code.svg)
-
-```csharp
-JsonView.From("""{"id":1041,"tags":["new","paid"],"total":129.9}""").Print();
-DiffView.Of("port = 8080", "port = 9090").Title("config").Print();
-```
-
-```text
-{
-  "id": 1041,
-  "tags": ["new", "paid"],
-  "total": 129.9
-}
-config  +1 -1
-1 - port = 8080
-1 + port = 9090
-```
-
-`UI.CatchErrors()` at the start of a program shows every error that nobody catches in this way, and gives the terminal back.
-
-`UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, `UI.Dump(value)` any object, and `UI.Hex(bytes)` bytes.
-
-### Progress
-
-![Four steps, seven bars with their state and a log](docs/images/work.svg)
-
-The bar moves while your code runs. When it is done, one line stays.
-
-```csharp
-string[] files = ["a.jpg", "b.jpg", "c.jpg"];
-
-UI.Progress("Copying", files.Length, task =>
-{
-    foreach (string file in files)
-    {
-        Thread.Sleep(300); // copy the file
-        task.Advance();
-    }
-});
-```
-
-For a list there is a shorter way. Several tasks stand below each other, and any thread can move them. What you print meanwhile goes above the bars. A pipe or a build server gets short lines instead. `p.Bytes()` shows the size, the speed and the time that is left, for downloads.
-
-```csharp
-string[] photos = ["a.jpg", "b.jpg", "c.jpg"];
-
-foreach (string photo in UI.Track("Copying", photos))
-    Thread.Sleep(300); // copy the photo
-
-UI.Progress(p =>
-{
-    var download = p.Add("Download", 100);
-    var unpack = p.Add("Unpack"); // nobody knows the end: the bar moves from side to side
-    for (int i = 0; i < 100; i++, download.Advance()) Thread.Sleep(20);
-    unpack.Done();
-});
-
-int tables = UI.Status("Reading the database", () => 12); // a spinner, then one line with the time
-```
-
-Many items at the same time, another program and a text that arrives in pieces need one line each.
-
-```csharp
-string[] pages = ["home", "shop", "help"];
-
-await UI.Together("Checking", pages, async (page, stop) => await Task.Delay(500, stop), most: 8);
-
-if (!UI.Run("Looking for .NET", "dotnet", "--version").Ok) return; // its last lines, and all of them after an error
-
-string answer = await UI.Markdown(pages.ToAsyncEnumerable()); // for example the answer of an AI model
-```
-
-### Steps
-
-`Run` does the work and shows how far it is. After a step that fails, the others do not run.
-
-```csharp
-bool ok = new TaskList()
-    .Add("Restore", step => step.Text("184 packages"))
-    .Group("Test", g => g.Together()
-        .Add("Unit", () => Thread.Sleep(300))
-        .Add("Browser", async () => await Task.Delay(500)))
-    .Add("Publish", () => throw new Exception("the server closed the connection"))
-    .Run();
-```
-
-`.Retry(3, wait: TimeSpan.FromSeconds(2))` tries a step again, and `.Undo(Restore)` takes it back when a later step fails or the user presses Ctrl+C. Give `step.Token` to work that takes long, so that it stops at once.
-
-The same list can show work that ran somewhere else.
-
-```csharp
-new TaskList()
-    .Add("Restore", WorkState.Done, 1.2, "184 packages")
-    .Add("Test", WorkState.Warning, 74, "1 test is slow")
-    .Add("Publish", WorkState.Failed, 3.4, "the server closed the connection")
-    .Print();
-```
-
-```text
-✓ Restore     1.2 s  184 packages
-! Test     1:14 min  1 test is slow
-✗ Publish     3.4 s
-  the server closed the connection
-```
-
-### Log
-
-```csharp
-UI.Log.Info("Server started", ("port", 5000));
-UI.Log.From("Orders").Warn("The bank answers slowly", ("seconds", 12.4));
-```
-
-`UI.Log.AlsoTo("app.log")` writes every line into a file too, and into a file that ends with `.jsonl` as JSON. Several programs can write into the same file. `UI.Log.Style(LogStyles.Json)` is for a program that collects the output.
-
-Inside of a window `new LogView()` shows the newest lines, as many as its area has rows. `UI.Log.Into(view)` sends the lines of the program there, and with `view.Scroll()` the user can go up to the older ones.
-
-With the project `src/Consolette.Logging`, `builder.Logging.AddConsolette()` shows the lines of every `ILogger` in the same way, above everything that moves.
-
-### Questions
+## Questions
 
 ![A list to choose from, a slider, switches, stars and a calendar](docs/images/questions.svg)
 
-One line of code asks and gives the answer back. After the answer one short line stays on the screen.
+One line asks and gives the answer back. Every list filters while the user types.
 
 ```csharp
 string name = UI.Ask("Project name");
 int port = UI.Ask("Port", 8080);
-string password = UI.AskPassword("Password");
 bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
 string region = UI.Select("Region", ["London", "Durham", "Leeds"]);
-IReadOnlyList<string> extras = UI.SelectMany("Extras", ["Tests", "Docs", "Samples"]);
-string city = UI.Search("City", ["London", "Durham", "Leeds", "Bolton", "Bury"]);
-string notes = UI.AskText("Release notes");             // several lines, Ctrl+D is the end
-string message = new TextArea("You").EnterSends().Ask(); // a chat: Enter sends, Ctrl+J is a new line
-string picture = UI.PickFile("Which picture?", "*.png"); // also UI.PickFiles and UI.PickFolder
-```
-
-A check returns what is wrong, or `null` when the answer is good. The question stays until it is:
-
-```csharp
-string version = UI.Ask("Version", validate: v => Version.TryParse(v, out _) ? null : "Please type a version like 1.2.3");
-```
-
-With `new` you build a question step by step. `Ask()` asks it, `Print()` only draws it, and it fits into every
-other component.
-
-```csharp
-new Select<string>("Region")
-    .Group("England", "London", "Durham", "Leeds")
-    .Group("Italy", "Rome", "Milan")
-    .Describe(x => x == "London" ? "nearest" : null)
-    .Style(SelectStyles.Boxed)
-    .Print();
-```
-
-Every list filters while the user types, and it takes any type. Functions say what the list shows of an item:
-
-```csharp
-Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Leeds", 93.2), new("db-2", "Leeds", 12)];
-
-Server target = new Select<Server>("Server")
-    .Items(servers, s => s.Name)
-    .Describe(s => $"{s.Cpu} %")
-    .GroupBy(s => s.City)
-    .Preview(s => new Pane(new ProgressBar("CPU", s.Cpu)).Title(s.Name))
-    .Ask();
-
-public sealed record Server(string Name, string City, double Cpu);
-```
-
-Your own keys work on the current item while the list stays open:
-
-```csharp
-string branch = new Select<string>("Branch")
-    .Items("main", "fix/login", "old/menu")
-    .On("Ctrl+D", "delete", (list, name) => list.Remove(name))
-    .OrNew(name => name.Trim())       // the typed text can be a new item
-    .Ask();
-IReadOnlyList<string> goals = UI.Arrange("Most important first", ["Speed", "Looks", "Size"]);
-```
-
-Days, times, numbers, switches, stars and colors have questions of their own. The user changes them with the arrows
-or types the value:
-
-```csharp
 DateOnly day = UI.PickDate("Delivery");
-TimeOnly at = UI.PickTime("Start", stepMinutes: 15);
-int volume = UI.Slide("Volume", 0, 100);
-bool dark = UI.Toggle("Dark mode");
-int stars = UI.Rate("How was it?");
-UiColor color = UI.PickColor("Label");
 ```
+
+A form asks several things at once, also straight into a class of your own. More: [questions](docs/GUIDE.md#questions).
+
+## Progress
+
+![Four steps, seven bars with their state and a log](docs/images/work.svg)
 
 ```csharp
-new DatePicker("Delivery")
-    .Today(new DateOnly(2027, 1, 11))
-    .Disable(DayOfWeek.Sunday)
-    .Start(new DateOnly(2027, 1, 15))
-    .Print();
+string[] files = ["a.jpg", "b.jpg", "c.jpg"];
+
+foreach (string file in UI.Track("Copying", files))
+    Thread.Sleep(300); // copy the file
+
+int tables = UI.Status("Reading the database", () => 12); // a spinner, then one line with the time
 ```
 
-```text
-? Delivery  Fri, 15 Jan 2027
-       ‹ January 2027 ›
-  Mo  Tu  We  Th  Fr  Sa  Su
-                   1   2   3×
-   4   5   6   7   8   9  10×
-  11  12  13  14 ▐15▌ 16  17×
-  18  19  20  21  22  23  24×
-  25  26  27  28  29  30  31×
-  ←→ day   ↑↓ week   Enter choose   PgUp/PgDn month   t today
-```
+Several bars, downloads and steps that depend on each other: [progress](docs/GUIDE.md#progress), [steps](docs/GUIDE.md#steps).
 
-A form shows several questions at the same time:
+## Whole screens
+
+![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
+
+A `Split` divides the window into areas with names. Any component stands in any other.
 
 ```csharp
-FormAnswers user = new Form("New user")
-    .Text("name", "Name", x => x.Required())
-    .Number("age", "Age", x => x.Range(18, 99))
-    .Select("role", "Role", ["Developer", "Designer"])
-    .Confirm("news", "Send news?")
-    .Ask();
-UI.Ok($"{user.Text("name")} is {user.Number("age")}");
-```
-
-`Page` makes several pages out of it, and `When` shows a field or a page only when it is needed. A list can depend on
-an answer too. Every page is checked before the next one, and Shift+Tab goes back:
-
-```csharp
-FormAnswers project = new Form("New project")
-    .Page("Basics").Text("name", "Name").Confirm("docker", "Use Docker?")
-    .Page("Docker").When(a => a.Yes("docker")).Text("image", "Image").Number("port", "Port", x => x.Default(8080))
-    .Page("Place").Select("city", "City", a => a.Yes("docker") ? new[] { "London", "Leeds" } : ["Durham"])
-    .Ask();
-```
-
-A class or a record of your own needs no names in quotes. The types choose the questions, the names of the properties
-are the labels, and `[Required]`, `[Range]` and `[Display]` are used. A list of simple values such as `List<string>` is
-one line with commas, and a value with a comma in it stands in quotes:
-
-```csharp
-using System.ComponentModel.DataAnnotations;
-
-User user = UI.Fill<User>("New user");
-user = UI.Fill("Profile", user);                       // starts with the values of the object
-user = new Form<User>("Age", user).Number(u => u.Age).Select(u => u.Day).Ask();
-
-public sealed record User([Required] string Name, [Range(18, 99)] int Age, DayOfWeek Day);
-```
-
-Before something that cannot be undone, for a new password, and at the end of a program:
-
-```csharp
-if (UI.Confirm("Delete the database?", mustType: "prod")) UI.Ok("Deleted");
-string secret = new PasswordBox("New password").Twice().Peek().Ask();   // Ctrl+T shows it
-if (UI.WaitForKey("Restarting, a key stops it", TimeSpan.FromSeconds(10))) return;
-```
-
-- Typing filters every list, in the names and in the descriptions; letters may be left out. `.SearchBy(…)` and
-  `.Filter((item, typed) => …)` change what is searched.
-- Esc and Ctrl+C cancel: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)` returns false on Esc.
-- `yes | tool` works: every question reads one line of the pipe.
-- `name=$(tool)` works too: the question is drawn on the terminal, only your own output goes into the pipe.
-- Without a terminal the default is taken. When a pipe is empty and somebody sits at the terminal, a question without a
-  default is asked there; else it gives a clear error.
-- `UI.Prompts` sets the style of all questions and where the keys come from.
-
-### Your own types
-
-Say once how your type is shown and read. Tables, lists, texts, questions and the options of a program then know it.
-
-```csharp
-UI.Values.For<Money>()
-    .Show(m => $"{m.Amount:0.00} {m.Currency}")
-    .Read(Money.Parse)
-    .Wanted("an amount like 12.50 EUR")
-    .Right();
-
-Money price = UI.Ask<Money>("Price");                       // "Please type an amount like 12.50 EUR"
-DayOfWeek day = UI.Ask("Day", DayOfWeek.Friday);            // an enum is a list
-new Table("Item", "Price").Row("Tea", price).Print();       // 12.50 EUR, on the right side
-
-record struct Money(decimal Amount, string Currency)
-{
-    public static Money Parse(string text) =>
-        text.Split(' ') is [var amount, var currency] ? new(decimal.Parse(amount), currency) : throw new FormatException("The currency is missing");
-}
-```
-
-It also changes known types: `UI.Values.For<DateOnly>().Show(d => d.ToString("dd.MM.yyyy"))`.
-
-### A lot of data
-
-`UI.Browse` shows any list on the whole window: arrows move, typing filters as in every list, `Ctrl+S` sorts, `Enter`
-shows the details, `q` closes it. `UI.Pick` returns the row that the user takes, `UI.PickMany` returns several rows.
-
-```csharp
-Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Bolton", 78.4), new("cache-1", "Leeds", 63.2)];
-
-UI.Browse(servers);
-Server one = UI.Pick("Open a server", servers);
-IReadOnlyList<Server> some = UI.PickMany("Restart", servers);
-
-Server busy = new DataGrid<Server>("Look at", servers)
-    .Column("Name", s => s.Name)
-    .Column("Load", s => s.Load, c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 75, Tone.Error))
-    .SortByDescending("Load")
-    .Details(s => new Gauge().Add("Load", s.Load))
-    .Ask();
-
-record Server(string Name, string Region, double Load);
-```
-
-`UI.Pager` does the same for a long text or any other component. `/` searches and `n` goes to the next match:
-
-```csharp
-UI.Pager("app.log", File.ReadAllText("app.log"));
-```
-
-In a pipe or a file `UI.Browse` and `UI.Pager` print everything as usual, so `tool > list.txt` works.
-
-### A screen of several parts
-
-```csharp
-new Columns(
-    new Pane("12 deploys", "0 errors").Title("Today"),
-    new Pane("3 jobs wait").Title("Queue"))
-    .Print();
-```
-
-```text
-╭─ Today ────╮  ╭─ Queue ─────╮
-│ 12 deploys │  │ 3 jobs wait │
-│ 0 errors   │  ╰─────────────╯
-╰────────────╯
-```
-
-When the window is too narrow, the second pane moves below the first one.
-
-A `Split` divides a screen into areas with names. Fill them now or later:
-
-```csharp
-var screen = new Split("title", "main", "keys")
-    .Area("title", a => a.Size(1))
-    .Area("main", a => a.Columns("menu", "content"))
-    .Area("menu", a => a.Size(12))
-    .Area("keys", a => a.Size(1));
-
-screen["title"].Show(UI.Markup("<b>Shop</> :rocket:"));
-screen["menu"].Show("Orders\nStock\nReturns");
-screen["content"].Show(new BarChart().Add("London", 1280).Add("Durham", 940));
-screen["keys"].Show(UI.Markup("<muted>q quit</>"));
-
-screen.Width(56).Print();
-```
-
-```text
-Shop 🚀
-────────────┬───────────────────────────────────────────
-Orders      │ London █████████████████████████████ 1,280
-Stock       │ Durham █████████████████████▎ 940
-Returns     │
-────────────┴───────────────────────────────────────────
-q quit
-```
-
-`UI.FullScreen(() => screen)` shows it in the whole window until you press `q`. The terminal is restored afterwards, also after an error or Ctrl+C. For rows and columns without lines there is `Grid`.
-
-Lists, fields, tables and long texts work in it, and Tab goes from one to the next. Say a key once: it works, it stands in the last line, `?` shows all keys and Ctrl+P finds them by name. When letters are keys of your program, `/` begins to filter a list.
-
-```csharp
-var window = Split.Columns("menu", "log").Area("menu", a => a.Size(16));
+var window = Split.Columns("menu", "text").Area("menu", a => a.Size(16));
 window["menu"].Show(new Select<string>("Show").Items(["Orders", "Stock"]).OnAnswer(page => UI.Toast(page)));
-window["log"].Show(UI.Line(File.ReadAllText("app.log")).Scroll());
+window["text"].Show(new Pane("12 deploys", "0 errors").Title("Today"));
 
 UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 ```
 
-For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
-the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
+Live data, dialogs and a list of all commands: [screens](docs/GUIDE.md#a-screen-of-several-parts), [on top of the screen](docs/GUIDE.md#on-top-of-the-screen).
 
-```csharp
-var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");
-var jobs = new DataGrid<Job>("Jobs", Job.All());
-var log = new LogView();
-var board = new Split("load", "jobs", "log").Area("log", a => a.Size(5));
-board["load"].Show(load);
-board["jobs"].Show(jobs);
-board["log"].Show(log);
-
-using var clock = new Timer(_ =>
-{
-    load.Add("CPU", 40 + Random.Shared.Next(50));
-    jobs.Replace(Job.All());
-    log.Add(LogKind.Info, $"Read at {DateTime.Now:HH:mm:ss}");
-}, null, dueTime: 0, period: 500);
-
-UI.FullScreen(board, keys => keys.On("c", "clear", () => log.Clear()));
-
-public sealed record Job(string Name, int Waiting)
-{
-    public static Job[] All() => [.. "mail pictures backup".Split(' ').Select(name => new Job(name, Random.Shared.Next(20)))];
-}
-```
-
-With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading …"); … })`, and `await UI.Pager(lines)` shows lines while they come.
-
-### On top of the screen
-
-Dialogs, short messages and a list of all commands lie on the picture and give it back. Every other question, for example `UI.Ask` in a key of your window, stands in its last rows. The same calls work without a full screen: then a dialog is a normal question and a message is one line.
-
-```csharp
-string text = "Ctrl+P shows all commands";
-var commands = new Palette()
-    .Add("Save", "s", () => UI.Toast("Saved"))
-    .Add("Clear", "c", () => { if (UI.Dialog("Clear the text?", "It cannot be restored.")) text = ""; });
-
-UI.FullScreen(() => new Pane(text).Title("notes.md"), key => commands.Run(key) || key.Key != ConsoleKey.Q);
-```
-
-`new Overlay(below).Show(box)` puts any component on another one, `Section` and `Accordion` open and close their content, and `UI.Guide` asks everything for a setup on one line:
-
-```csharp
-UI.Guide("Create a project", g =>
-{
-    string name = g.Ask("Name");
-    string kind = g.Select("Kind", ["Web", "Console", "Library"]);
-    g.Status("Creating files", _ => Directory.CreateDirectory(name));
-    g.End($"The {kind} project is ready");
-});
-```
-
-```text
-╭ Create a project
-│
-├ ✓ Name          shop
-├ ✓ Kind          Console
-│ ✓ Creating files  4 ms
-│
-╰ The Console project is ready
-```
-
-### Pictures and QR codes
-
-```csharp
-new QrCode("https://example.com").Quiet(1).Print();
-```
-
-```text
-█▀▀▀▀▀▀▀█▀▀▀██▀▀▀██▀▀▀▀▀▀▀█
-█ █▀▀▀█ █  █▄██▄  █ █▀▀▀█ █
-█ █   █ █ ▀▄▄ ▀  ██ █   █ █
-█ ▀▀▀▀▀ █▀▄ █▀▄ ▄▀█ ▀▀▀▀▀ █
-██▀▀█▀█▀▀▄ █  ▄ ▀ █▀█▀▀▀▀▀█
-█  ▀▀█ ▀▄ ███▄▀████▄▀▀█▀▀ █
-██▄█▄▀ ▀▀▄▀▄▀ ██▄  ▀██▀█ ▀█
-█▀█ ▀▄▄▀█▄▀█ ▀▀▀█ ▄ ▀█▄▀▀ █
-█▀▄▀▄ ▀▀█▀  █▀▀█  ▀▀▀ ▀█▄██
-█▀▀▀▀▀▀▀█  ▀█  █  █▀█  █  █
-█ █▀▀▀█ █▀█ ▄▄▀ █ ▀▀▀  ██ █
-█ █   █ █▀▀▄▀██▄▄▀██▄ ▄▄█▀█
-█ ▀▀▀▀▀ █▄▄▄▄█  ▀ ▀ ▀▄▄█ ▀█
-▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-```
-
-`Picture.Load("logo.png").Print()` shows a PNG or BMP file, and `Canvas` draws lines, circles and curves:
-
-```csharp
-new Canvas(40, 16)
-    .Circle(9, 7, 7, Tone.Success)
-    .Line(20, 14, 38, 2)
-    .Text(24, 14, "40 × 16 pixels")
-    .Print();
-```
-
-```text
-     ▄▄▀▀▀▀▀▄▄
-   ▄▀         ▀▄                    ▄▄▀
-  ▄▀           ▀▄                ▄▄▀
-  █             █             ▄▄▀
-  █             █          ▄▄▀
-   █           █        ▄▄▀
-    ▀▄▄     ▄▄▀      ▄▄▀
-       ▀▀▀▀▀        ▀   40 × 16 pixels
-```
-
-### Save what you see
-
-Everything can be saved. The ending of the file says how: `.svg`, `.html`, `.md`, `.txt` or `.ansi`.
-
-```csharp
-new Pane("12 deploys", "0 errors").Title("Today").Save("today.svg");
-
-UI.Record(() =>
-{
-    UI.Heading("Report");
-    Console.WriteLine("Also normal output is recorded.");
-}).Save("report.html");
-
-UI.Ok("Saved");
-```
-
-A film shows how a program moves. It plays by itself in a README like this one, without a script:
-
-```csharp
-UI.Film(
-    () => UI.Ok($"Hello {UI.Ask("Your name?")}"),
-    keys => keys.Type("Ann").Enter()).Save("hello.svg");
-```
-
-`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions.
-
-### Test your program
-
-`UI.Test` runs a program in a terminal in memory and presses the keys. It works in every test framework:
-
-```csharp
-Recording shown = UI.Test(
-    () => UI.Say($"Hello {UI.Ask("Your name?")}!"),
-    keys => keys.Type("Ann").See("Ann").Enter(),
-    width: 40);
-
-Console.WriteLine(shown.Contains("Hello Ann!"));
-```
-
-```text
-True
-```
-
-When a key is missing or left over, the message shows the screen. Your code needs no interface that is handed around: it calls `UI`, and a test
-catches that, `Console.WriteLine` and the error stream, also when several tests run at the same time.
-
-### A program with commands
-
-Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab
-completion for zsh, bash, fish and PowerShell come with it; `shop --completion zsh` prints the script for a shell.
-
-```csharp
-using Consolette;
-
-return UI.App("shop", "Manages a small shop")
-    .Command("add", "Adds an item", c => c
-        .Argument<string>("name", "Name of the item")
-        .Option("count|n", "How many", 1).Range(1, 100)
-        .Do((name, count) => UI.Ok($"{count} x {name}")))
-    .Command("list", "Shows all items", c => c
-        .Do(() => UI.Table(["Item", "Count"], [["Apple", 3], ["Pear", 12]])))
-    .Run(args);
-```
-
-```text
-shop  Manages a small shop
-
-Usage
-  shop <command>
-
-Commands
-  add   Adds an item
-  list  Shows all items
-
-More about a command: shop add --help
-```
-
-With `.Ask()` behind an argument or option, a person who forgets it is asked: a list for fixed words, yes or no
-for a flag, else a line of text with the same rules. In a pipe and on a build server it stays an error.
-
-`.Shell("shop> ")` before `.Run(args)` gives the program its own shell: without arguments it asks for one command after
-the other, with suggestions, colors, `help` and a history that stays.
-
-### In your shell
-
-`cui` brings the same tables, charts and questions to zsh, bash, fish and PowerShell. It is one small
-program that starts in a few milliseconds:
-
-```sh
-df -h | cui table --style Rounded
-git ls-files | cui tree --title "My project"
-branch=$(git branch --format='%(refname:short)' | cui select --title Branch)
-version=$(cui ask "Version" --match '^[0-9.]+$' --hint "Write it like 1.2")
-cui confirm "Deploy to production?" && ui_run "Deploy" ./deploy.sh
-cui examples
-```
-
-All commands, Tab completion and the functions for each shell: [In your shell](docs/SHELLS.md).
-
-### Another theme
+## Themes
 
 ![The same small chart in six themes: Mocha, TokyoNight, Gruvbox, Daybreak, Nord and Dracula](docs/images/themes.svg)
 
-```csharp
-using (ThemeManager.Use(UiThemes.Ember))
-{
-    UI.Heading("Release notes");
-    UI.Muted("Version 2.0 is out.");
-}
+There are 34 themes for dark and light terminals. `UI.Theme = UiThemes.Ember;` sets one for the whole program. Without it the library asks the terminal for its background and chooses a fitting one. Every component has several styles, and [you can make your own](docs/EXTENDING.md) themes and components.
+
+## In your shell
+
+`cui` brings the same components to zsh, bash, fish and PowerShell:
+
+```sh
+df -h | cui table --style Rounded
+branch=$(git branch --format='%(refname:short)' | cui select --title Branch)
+cui confirm "Deploy to production?" && ./deploy.sh
 ```
 
-```text
-Release notes
-Version 2.0 is out.
-```
+How to install it, and all commands: [In your shell](docs/SHELLS.md).
 
-There are 34 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program. Without a word from you the library asks the terminal for its background and takes Aurora in a dark window or Daybreak in a light one. `UiThemes.Mocha.Auto()` does the same with another pair.
+## Try it
 
-### Make your own
-
-A component of your own is one class with one method. It stands everywhere, follows the theme and has `Print()` and `ToText()`:
-
-```csharp
-new Columns(new ServerCard("api-1", 72), new ServerCard("db-1", 12)).Print();
-
-public sealed class ServerCard(string name, double cpu) : UiPart
-{
-    protected override UiComponent Build() => new Pane(new Gauge("CPU", cpu).Width(20)).Title(name);
-}
-```
-
-```text
-╭─ api-1 ──────────────╮  ╭─ db-1 ───────────────╮
-│ CPU ▰▰▰▰▰▰▰▰▰▱▱▱  72 │  │ CPU ▰▱▱▱▱▱▱▱▱▱▱▱  12 │
-╰──────────────────────╯  ╰──────────────────────╯
-```
-
-[Make your own](docs/EXTENDING.md) shows drawings, questions, themes from one color or a file, spinners, languages for code and your own `UI.X(...)` methods.
-
-### What the terminal can do
-
-```csharp
-UI.Highlight("GET https://shop.example.com/cart took 23.5 ms from 10.0.0.7");  // numbers, addresses, paths and dates get a color
-UI.Copy("7F3A-22-KLM");                                                        // into the clipboard, also through SSH
-UI.Notify("Backup", "1,204 files are safe");                            // a message on the desktop
-UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
-```
-
-A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
-
-The user decides with variables, for every program:
-
-| Variable | What it does |
-|---|---|
-| `NO_COLOR=1`, `FORCE_COLOR=1`, `2` or `3` | no colors, or 16, 256 or all colors, also in a pipe |
-| `CONSOLETTE_PLAIN=1` | for screen readers: words instead of signs, lists instead of charts, no movement, questions line by line. `UI.Plain = true` does it in the code |
-| `CONSOLETTE_BACKGROUND=light` or `dark` | the background, when the terminal does not say it |
-| `CONSOLETTE_PICTURES=blocks`, `kitty` or `sixel` | how pictures are drawn |
-| `CONSOLETTE_ASK=0` | never asks the terminal. A number is the longest time to wait in milliseconds, normally 100 |
-
-## Your own words and other languages
-
-The texts of the library itself, such as "Enter choose" or "Please type a number", are English. Change one of them, or bring another language:
-
-```csharp
-UI.Words["move"] = "go";                                                       // another word, in every language
-UI.Words.Add("es", new() { ["and {0} more rows"] = "y {0} {0|fila|filas} más" });
-UI.Language = "es";                                                            // or "auto" for the language of the user
-Table.From(new[] { "Manzana", "Pera", "Ciruela" }).Column("Fruta", name => name).MaxRows(1).Print();
-```
-
-```text
-Fruta
-───────
-Manzana
- y 2 filas más
-```
-
-The English text is the key, and a text without a translation stays English. `{0|fila|filas}` is the word for the number `{0}`. Your own texts, exceptions and log files never change. [WORDS.md](docs/WORDS.md) has all texts of the library.
-
-## See everything
-
-The showcase has a page for every component. Arrows go through the examples, `c` shows the code, `t` changes the theme and `l` the language of the library. `Tab` goes to the right side, there you can try the component out: change its looks, numbers, texts and data, use it with your keys, and copy the code of what you see:
+The showcase has every component with its code. Change the looks, the numbers and the data while it runs:
 
 ```bash
 dotnet run --project samples/Consolette.Showcase -c Release
 ```
 
-The same examples as a website, without a server:
-
-```bash
-dotnet run --project samples/Consolette.Showcase -c Release -- --site site
-```
-
-Then open `site/index.html`. On GitHub the workflow `pages.yml` tests and publishes the website after every green build of `main`, as soon as Pages is switched on (Settings, Pages, Source: GitHub Actions). `docs/SHELLS.md` and every file in `docs/pages` become pages of it.
-
-There every component has a button "Try it", and the page "Playground" has all of them: the library runs in the browser, and the address keeps what you changed. For this the website needs one program more and a web server:
-
-```bash
-dotnet publish samples/Consolette.Web -c Release -o artifacts/program
-dotnet run --project samples/Consolette.Showcase -c Release -- --site site --program artifacts/program
-python3 -m http.server --directory site --bind 127.0.0.1
-```
-
 ## Speed
 
-The same picture from both libraries, from building it to the finished text with colors:
+From building a component to the finished text with colors:
 
-| | Consolette | memory |
+| | Time | Memory |
 |---|---|---|
-| Table, 1,000 rows and 6 columns | 0.9 ms | 4.2 MB |
-| Bar chart, 100 bars | 0.1 ms | 0.4 MB |
-| Tree, 930 branches | 0.3 ms | 2.2 MB |
-| Table in panes in columns | 9 µs | 52 KB |
-| The first message of a new program | 17 ms | |
-| The first small table of a new program | 25 ms | |
+| Table, 1,000 rows and 6 columns | 0.7 ms | 3.1 MB |
+| Bar chart, 100 bars | 0.08 ms | 0.4 MB |
+| Tree, 930 branches | 0.3 ms | 2.1 MB |
+| Table in panes in columns | 8 µs | 52 KB |
+| One new frame of a full screen, 200 × 50 | 26 µs | 9 KB |
 
-The last two are the time of .NET for code that runs for the first time. A program that is published with Native AOT does not have it: the whole command `cui` starts, draws a table and ends in 5 ms.
+A small program shows its first table after 22 ms. Published with Native AOT the whole command `cui` starts, draws a table and ends in 5 ms.
 
 Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourself: `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick`.
 
-While something moves, only the cells that changed are written.
+## Documentation
 
-## Other languages
+| | |
+|---|---|
+| [Guide](docs/GUIDE.md) | everything with examples: messages, tables, charts, questions, screens, logs, tests, commands |
+| [One line for every task](docs/FEATURES.md) | what works, and what does not work yet |
+| [Make your own](docs/EXTENDING.md) | components, questions, themes, spinners |
+| [In your shell](docs/SHELLS.md) | the command `cui` |
+| [The words of the library](docs/WORDS.md) | another language |
+| [Contributing](CONTRIBUTING.md) | how to report something or to add it |
 
 Python and Go are planned, not available yet.
 
-## Work on the library
+## License
 
-```bash
-git config core.hooksPath .githooks
-tools/check.sh
-```
-
-The first line turns on the hook that runs all checks before every commit. The second one runs them now: unit tests, checks in a real terminal at several window sizes, and every code example. [CONTRIBUTING.md](CONTRIBUTING.md) says how to report something or to add it.
+[MIT](LICENSE). Some themes use the colors of other open source themes: [THIRD-PARTY.md](THIRD-PARTY.md).

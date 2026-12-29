@@ -37,11 +37,31 @@ public class ReadmePicturesTests
     }
 
     [Fact]
-    public void TheReadme_ShowsEveryPicture_AndNoOther()
+    public void TheReadmeAndTheGuide_ShowEveryPicture_AndNoOther()
     {
-        string readme = File.ReadAllText(Path.Combine(Root, "README.md"));
-        var shown = Regex.Matches(readme, @"!\[[^\]]{20,}\]\(docs/images/(\w+)\.svg\)").Select(m => m.Groups[1].Value);
-        Assert.Equal(ReadmePictures.All.Select(p => p.Name).Append(ReadmeFilm.Name).Order(), shown.Order());
+        string[] shown = [.. Shown("README.md", "docs/images/"), .. Shown("docs/GUIDE.md", "images/")];
+        Assert.Equal(ReadmePictures.All.Select(p => p.Name).Append(ReadmeFilm.Name).Order(), shown.Distinct().Order());
+
+        static IEnumerable<string> Shown(string page, string folder) =>
+            Regex.Matches(File.ReadAllText(Path.Combine(Root, page)), $@"!\[[^\]]{{20,}}\]\({folder}(\w+)\.svg\)").Select(m => m.Groups[1].Value);
+    }
+
+    /// <summary>A link to a heading or a file that does not exist helps nobody.</summary>
+    [Theory]
+    [InlineData("README.md"), InlineData("CONTRIBUTING.md"), InlineData("AGENTS.md"), InlineData("docs/GUIDE.md"), InlineData("docs/FEATURES.md"), InlineData("docs/EXTENDING.md")]
+    [InlineData("docs/NEW_COMPONENT.md"), InlineData("docs/SHELLS.md"), InlineData("docs/WORDS.md"), InlineData("docs/DECISIONS.md")]
+    public void EveryLink_LeadsSomewhere(string page)
+    {
+        string file = Path.Combine(Root, page);
+        foreach (Match link in Regex.Matches(Regex.Replace(File.ReadAllText(file), "(?s)```.*?```|`[^`\n]*`", "code"), @"\]\((?!https?:)([^)#\s]*)(?:#([^)\s]+))?\)"))
+        {
+            string target = link.Groups[1].Value is { Length: > 0 } path ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, path)) : file;
+            Assert.True(File.Exists(target) || Directory.Exists(target), $"{page}: {link.Value}");
+            if (link.Groups[2].Success) Assert.True(Headings(target).Contains(link.Groups[2].Value), $"{page}: {link.Value} has no such heading");
+        }
+
+        static IEnumerable<string> Headings(string markdown) => Regex.Matches(File.ReadAllText(markdown), "^#+ (.+)$", RegexOptions.Multiline)
+            .Select(m => Regex.Replace(m.Groups[1].Value.Trim().ToLowerInvariant(), "[^a-z0-9 -]", "").Replace(' ', '-'));
     }
 
     [Fact]

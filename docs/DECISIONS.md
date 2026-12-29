@@ -1,0 +1,162 @@
+
+Why Consolette works the way it does. Read the entry before you change such a thing, and add one when you decide something that a reader of the code would ask about.
+
+- **New components build on `UiBlock<T>`**: a component returns rows of styled text for a width, the base does title, width, ASCII and clipping. So no component can draw outside its place, and none needs a buffer size.
+- **A pane has one empty column beside its content** (from 8 columns of width on). Text that touches the border is hard to read.
+- **The code of an example is read from the call itself** (`Example.Of(..., () => new Rule())`, CallerArgumentExpression). Only examples that a user would write in another way hold their own text. `check_code.py` proves that code and picture belong together.
+- **`site/` is generated only at the end of a group of changes**, it is several MB.
+- **One namespace `Consolette`** for everything a user needs, `Consolette.Rendering` for people who write components. Methods have the name of the thing (`Title`, `Row`, `Style`), never `With...`.
+- **`UI.X(...)` does it now, `new X()` builds it.** `UI.Rule("Build")` prints, `new Rule("Build")` can be put into a pane.
+- **A pane is as wide as its content**, `Expand()` makes it as wide as the window. In columns this looks better and nobody has to set a width.
+- **One way out for all output** (`UiOutput`): terminal, pipe and recording use the same code, so they cannot differ.
+- **The characters of a word are measured by the rules of Unicode that .NET has** (`StringInfo`), not by own tables.
+- **`UI.App` gives values as typed parameters** (`.Do((name, count) => …)`): no attributes, no reflection, so it works with native AOT. C# needs one class for every number of values; `tools/generate_commands.py` writes them (up to eight, `Group` makes one value of several options).
+- **An option or argument without a fallback must be given.** One rule instead of a "required" setting.
+- **Tab completion asks the program** (`shop "[complete]" zsh …`) instead of printing a big script: commands in commands and values that are looked up work the same in all shells.
+- **Scales of charts**: round numbers lie exactly on a row. Zero belongs to the scale when all values are positive and the lowest is at most half of the highest. More values than columns: the peaks stay visible. `null` and NaN leave a gap.
+- **Parts that differ only by color also differ by a character** (█ ▒ ░ ▓), so a chart can be read without colors.
+- **A gauge is full only at 100 %**, and a value above zero fills at least one piece. There is no pie chart: characters make bad circles, `ShareChart` shows parts of a whole.
+- **Banner letters are pictures of dots** and all looks are made from them, so one new letter works in every look. If the text is too wide: small font, then break between words, then normal text.
+- **Calendar and Timeline never read the clock.** `new Calendar(date)` shows the month of that day. Marks can be seen without colors.
+- **Every picture of the website is there once.** Colors are classes with CSS variables, one CSS file per theme. 33 copies of every picture made 27 MB.
+- **The website is made from `Catalog.Entries`, README.md (speed) and docs/**, so no number and no name is copied by hand.
+- **`pages.yml` follows a green "build" run** and does not repeat the tests. Pages not switched on, or a red site check, means "not published" and a note, not a red run.
+- **Canvas and Picture have square pixels.** Shapes are drawn again for every look and size, so thin lines stay. Pictures are averaged as light. Without colors a photo is drawn with letters.
+- **`:name:` is an emoji only in markup**, never in plain text, never inside or across values, and not after a letter or digit, so 12:30:45 is safe.
+- **`UI.FullScreen` gives the terminal back** after exceptions (other threads too), Environment.Exit, SIGTERM, SIGQUIT, SIGHUP and Ctrl+Z / fg. A second Ctrl+C ends busy work. In a pipe the picture is printed once.
+- **A Grid becomes one column** when a share column would get less than 15 columns. A Split with too little height drops the last areas first and says how much is hidden.
+- **SVG**: letters stay text, lines and blocks are shapes, so the font of the reader does not matter.
+- **The menu of the showcase draws real pages beside the list**, there is no second set of pictures. Every page gets the background of the theme, so light themes look right in a dark terminal.
+- **Photos on the website have fewer colors** (steps of eight). Every color is a rule that all pages load.
+- **A component of the code group is laid out with endless room first** (`CodeText.Fit`). If that fits, the rules for narrow windows never apply, so alone and in a container it looks the same.
+- **Drawing never touches the disk.** Only `ExceptionView.Code()` reads files, once.
+- **Stack traces are read from their text**, not by reflection: this works with AOT and for traces of other computers.
+- **Diff**: lines that stand once in both texts are matched first, then the shortest way with a limit. Easy to read, not always the shortest.
+- **`ObjectView` needs reflection**, for trimmed programs there is `JsonView.From(value, jsonTypeInfo)`.
+- **Markdown differs from CommonMark on purpose**: 2*3*4 and `List<string>` stay as they are.
+- **One stage per terminal** for stdout and stderr, at most 20 pictures a second, only changed cells. The cursor rests on the line below the picture. Text above is written with the next frame.
+- **Nothing moves when CI is set or TERM is dumb**, a build log would keep every picture.
+- **Progress in the tab only for known terminals**, others show the same code as a desktop message.
+- **Async overloads have the same name without "Async"**, so `async p => ...` never becomes async void.
+- **In a log a plain string is exact text.** Only an interpolated text with values reads tags.
+- **`UI.Test` draws moving pictures before every key** and not by time, so a test never depends on the speed of the computer. For time there is `MemoryScreen`.
+- **Esc and Ctrl+C in a question:** at Esc `Ask()` throws `OperationCanceledException` and `TryAsk` returns false. Ctrl+C throws from both; when nobody catches it the program ends quietly with exit code 130.
+- **BREAKING:** `UI.Select` throws at Esc instead of returning null, so it works for value types too. `UI.Ask(validator: ...)` is now `validate: text => message or null`. The "With..." methods of the questions are gone.
+- **A question never goes into a redirected stdout.** It is drawn on stderr or the terminal itself (`/dev/tty`, on Windows `CONOUT$`).
+- **A wrong answer from a pipe is an error at once**, because the next line belongs to the next question.
+- **An answered password always shows 8 signs**, so its length stays secret.
+- **The terminal is given back in a `catch` and not only in `finally`:** an exception that nobody catches can end the program before `finally` runs.
+- **When the terminal is closed, questions and full screens end as after Ctrl+C.** .NET then says that a key waits and gives back the sign for the end of a file without a key name, for ever; a loop that only waits for keys would run at full speed until somebody stops it. A real Ctrl+D has a key name.
+- **`cui` reads data from the pipe and keys from the terminal.** Without a terminal a question takes its default or a line of the input, else it says so and ends with 1.
+- **`cui spin` starts the command itself**, without a shell between them, and ends with its exit code (126 and 127 as in a shell). In `$(...)` the output of the command goes on.
+- **`UI.Test` keeps the first failed look** and fails with it at the end, because an app catches errors itself.
+- **The feature list is tested:** every line in the column "How" of `docs/FEATURES.md` must compile and run.
+- **`UI.Values` holds one description per type** for the whole program, because a Money should look the same in a table, a list and a question. A setting on the component (`Show`, `Format`, `ParseWith`) wins.
+- **The editor of a long text opens with Ctrl+O or F4**, because Ctrl+E is "end of line" in every shell. A line feed never ends the text: pasted text can contain it.
+- **`FilePicker.Many()` returns another type**, so the answer is a list at compile time. Folder rights are asked and not tried out, to avoid permission windows of macOS.
+- **A range of days is its own question** (`DateSpanPicker`, `UI.PickDates`), because its answer has another type.
+- **In a window that is too low the names of the keys go first**, then the picture gets smaller. What the user changes is always visible.
+- **The analyzers of .NET run with `AnalysisLevel` latest-recommended**, and every finding stops the build. Rules that do not fit (names like `Yes`, `Select`; names of tests) are turned off in `.editorconfig` with the reason.
+- **A data grid is a question** (`Prompt`), so Default, Validate, Timeout, forms, pipes and `UI.Test` work by themselves. The pager answers nothing, so it is a normal component.
+- **The grid lets Table draw a small table of the visible rows** and puts the pointer, the check marks and the matches on top, so there is one set of columns, formats and looks. The widths come from a sample of rows and only grow, so nothing jumps.
+- **`UI.Browse` and `UI.Pager` print everything when the output is no terminal**; when only the input is a pipe, it is data and the keys come from the terminal.
+- **Esc in a dialog presses its cancel button** (the last one, or `.Cancel(...)`) and does not throw. Ctrl+C still cancels. A red first button is never the default.
+- **Only the top dialog dims the picture**, so what lies below several of them stays visible.
+- **A guide is an output with a line at its left side.** The rest of the library only sees a narrower window. A full screen inside a guide gets the whole window.
+- **Sections register themselves while they are drawn**, so their keys work in any nesting.
+- **While a question uses the whole window, the picture below it does not write**, also not with its short messages.
+- **Auto is the default theme.** A theme that the program chose never asks the terminal. Known pairs of dark and light are used, others get a partner with the same accent.
+- **Nobody is asked through ssh**, because a late answer would look like typed text.
+- **NO_COLOR is stronger than FORCE_COLOR.** A pipe on a build server stays without colors unless they are forced.
+- **Real pixels only for a direct print.** A picture marks its cells first. If marks are missing, the whole frame is drawn with blocks.
+- **`UI.Plain` keeps colors** and leaves out drawings, signs and movement. A question that is a drawing (stars, a line with a knob, a calendar) says instead what can be typed.
+- **Themes and looks are made on demand.** The first message of a program took 13 ms, half of it for 34 themes and the looks of questions, logs and toasts that nobody used. Now `UiThemes.X` is made at the first use and kept (`Interlocked`, so two threads get the same object), and settings fall back to their default look when they are read. The first message takes 7 ms, the first table 23 ms instead of 38. Rule: a static field of `UI` or of a settings class must not make styles.
+- **An own component has one method, an own question three.** `UiPart.Build` gives other components, `UiDrawing.Draw(Pen)` draws, `CustomPrompt<T>` has `Key`, `Draw` and `Check`. No size has to be said: a drawing is as big as what was drawn. Enter, Esc and Ctrl+C never reach an own question, so nobody can build a trap.
+- **Theme files are read without reflection**, so they work with trimming. An unknown key is an error with "Did you mean".
+- **Numbers keep three real digits below 1.** The numbers of a column or a chart share their decimals; beside values from 100 on at most two. Numbers beside words (a dictionary) keep their own.
+- **`UI.Culture` is invariant until the program says something else**, so the output is the same on every computer.
+- **Only a color, a tone or a style can be a value that acts as a tag.** A text from outside never does.
+- **A spinner without pictures is an error at once**, not in the middle of the work.
+- **What can be tried out has one source.** The code beside a picture is read from the same lambda that makes the picture, so the two cannot differ. Values of the knobs are texts, so a web page needs no types. Programs with keys are played again from the start instead of waiting in a thread, because WebAssembly has none.
+- **No Tiles component**: `StatCard` is it. Flow charts were on the list of things to leave out; they are in, because README files are full of them.
+- **Markdown never loads anything from the web** and refuses absolute addresses of pictures. Relative paths may go up, because README files use them. Limit: 8 MB and 20 rows for a picture.
+- **The steps of a histogram follow the middle half of the values**, so that a few values far away do not make the bars wide.
+- **Typing filters in every list and grid; commands need Ctrl.** Exceptions while nothing is typed: the space bar, `/`, `?` and, in `UI.Browse`, `q`. Own keys run outside the picture, so they may print and ask. A key that the list needs is refused at once.
+- **Nobody is asked when there is nothing to choose.** `TryAsk` returns false and `Ask` throws; a multiple choice without a minimum gives an empty list.
+- **The program decides the rows of a `Source`**, they are not filtered again. Enter waits for the rows of the typed text.
+- **.NET does not handle SIGTERM and SIGHUP by itself.** `LastMoment` gives the terminal back then. A program in the background does not touch the settings of the terminal.
+- **`UI.Together` finishes all items and then throws one `AggregateException`.** Without a number it works on as many items as there are cores, at least 2 and at most 8.
+- **The time that is left counts only work done here.** A first `Value()` within half a second counts as work from before.
+- **Escape codes are read in one place** (`EscapeCodes`). New code that skips or reads codes uses it. `ScreenBuffer` never keeps half of a wide character.
+- **Weak theme colors move toward the text color only when that has a contrast of 7**, else toward black or white, so error, success and info stay different.
+- **Only Esc and Ctrl+C are "cancelled".** A server that does not answer throws the same kind of exception; a guide and a command show it as an error. A program that throws `OperationCanceledException` itself ends quietly with 130.
+- **Files of `MultiFilePicker.Default` are marked from the beginning.** An unknown key name in a palette throws at once.
+- **`Pager(string)` keeps the colors of the text**; a string that became a component has lost them.
+- **A picture file says its size first**: it is compared with the bytes of the file before memory is taken.
+- **Data for `cui`: a number in the first line means "no header"**, except a year above numbers that are not all years.
+- **A Markdown table that goes into a file or a pipe is never broken** to fit a window, because a broken row is no table.
+- **`Form<T>` names properties with a lambda and reads its source text** (`CallerArgumentExpression`), so there are no expression trees and it works with trimming. Only `u => u.Name` is allowed.
+- **`UI.Fill(item)` changes the object only after the answer.** A record comes back as a new one, Esc changes nothing. A text that was null and stays empty is null again.
+- **An empty pipe asks on the terminal** when somebody sits there; never on a build server (`CI`), in the background or in `UI.Plain`.
+- **A dangerous question never has Yes marked** and drops the keys that were pressed before it. `mustType` needs the exact word, also in a pipe.
+- **The real cursor stands where the user types**, for screen readers and for Chinese, Japanese and Korean input. A field marks its cell with a style flag; recordings paint the cursor instead.
+- **Undo has one step for every word, paste or cut**, at most 200. Keys that arrive together are one paste.
+- **A named history is a small file of the user** (mode 0600, 500 lines, `XDG_DATA_HOME` wins). Lines with a secret option are not kept.
+- **A shell of a program (`.Shell()`) reads commands from a pipe too**: every line is a command, `#` a comment, the exit code is the one of the last command.
+- **The website runs the playground as WebAssembly**, 3 MB and only after a click. A browser has one thread, so steps of a `TaskList` run directly there. Tab always belongs to the browser.
+- **Only two slow pictures in a row make the drawing slower.** The first picture is always slow, and on a busy computer the next ones came too late. A picture that is still being made when the program ends is not written any more.
+- **The mouse wheel turns the pages of a window without tracking the mouse.** Mode 1007 makes arrow keys of it, so selecting text still works. The old setting comes back afterwards.
+- **Parts of a window are found while it is drawn.** Nobody has to register them. The keys of the program come first, except letters while a text is typed; then the part, then Tab, ?, Ctrl+P, q and Esc.
+- **Text printed while a window is open is written after it closes.** Up to 1000 texts are kept. Before, they destroyed the picture and were gone with it.
+- **A question is a normal part of a window.** `OnAnswer` gets the answer and the question stays. In a loop of your own it gets keys only through `screen.Use(key)`.
+- **Several keys for one command are written with a blank: "F5 r".** The same in `ScreenKeys` and `Palette`, and there is one text for a wrong name.
+- **`UI.CatchErrors` shows an error and ends with exit code 1.** A cancelled question is no error: 130 without a text. With a debugger it does nothing. Repeated frames of a trace are folded with a count, also with `Full`.
+- **A log file gets everything, whatever `Level` says.** Writing to it never ends the program; one failure is reported once. `.json` means one JSON object per line.
+- **`AddConsolette` takes the default console logger away.** Otherwise every line comes twice. The package uses only public API of the library, so both can have different versions.
+- **A film has fixed times for its keys** (0.7 s before typing, about 0.1 s per letter), so the same program gives the same film.
+- **`UiOutput.Terminal(output, keys, size)` is a terminal of its own,** for a program that serves people over a connection. Each one has its own moving pictures.
+- **Tests of speed count the best of three tries.** Slow code is slow every time; a busy computer is no mistake of the code. The limits are lower than before.
+- **A component and its looks are two files: `X.cs` and `XStyle.cs`.** A test checks it, and that no file of the library has more than 850 lines.
+- **One thing has one name.** `Style` sets a look everywhere (no `Look`), `Shorten` keeps one row (no `NoWrap`), `MaxRows` (no `PageSize`), `Range` (no `Between`), and `UiStyle` has `Bold(false)` instead of `WithBold(false)`. The table is in `docs/NEW_COMPONENT.md`, and `NameTests` checks it.
+- **`cui` builds only the command that is on the command line,** Tab and the help build all of them. So more commands do not make the start slower.
+- **A field of `cui form` is one word, `name:kind=value`.** The order stays the order of the words. The output is quoted for `eval`, and a name that cannot be a variable is refused.
+- **`cui guide` draws the whole guide in memory and prints only the new rows,** because every line is another process.
+- **With `--plain` or `--follow` the questions come from the terminal and the pipe keeps its own number,** but not for a line with `--`: there the command gets the pipe.
+- **A secret is never quoted in a message.** After a mistake, a line that can have a secret is not kept in the history.
+- **Words of `cui` are taken as they are:** `\n` is not a line break. A real line break in quotes is one.
+- **For bash the program itself quotes the answers of Tab,** because `printf %q` of bash 3.2 breaks letters outside English.
+- **`ui_run` works in a subshell with names of its own,** so it cannot change the settings or hide the variables of a script.
+- **Only a pushed tag publishes a release,** never a start by hand. A project is a package only when it says `IsPackable`.
+- **Code of the program never runs under the lock of the moving picture.** Every part keeps its last rows, and the stage only puts them together.
+- **Text after Ctrl+C is written at once,** because .NET 10 does not raise `ProcessExit` after a signal.
+- **A full bar without `using` ends when other text follows,** not when it is full, so `Done("note")` still works.
+- **A check of the terminal never relies on a fixed time for a picture.** The program waits until the check has seen it.
+- **The film of the README is not compared byte for byte.** Its work takes real time; a test compares the words of the last picture.
+- **One question or window has the keys.** A question asked inside another one enters at once, so nothing waits for itself. All others wait in order.
+- **The library stops the program at Ctrl+Z itself,** because .NET does not any more once it listens to the signal. It uses the normal action of SIGTSTP and not SIGSTOP: without a shell with job control SIGSTOP would leave the program hanging. (An older entry says that Ctrl+Z works; that was wrong until now.)
+- **Esc is one step back, Ctrl+C ends everything.** Both throw `OperationCanceledException`, with different marks inside.
+- **Text from behind a window is kept and written after it,** never into the picture.
+- **Only "1,234" can be two numbers.** `UI.Culture` and the culture of the computer decide, and when they disagree the number is refused with both ways to write it. Dates with slashes that can be two days are refused everywhere.
+- **A paste is text, never a key.** Questions without a text field read it like a line of a pipe.
+- **Keys typed during a slow check belong to the next question;** after a problem they are dropped.
+- **Checks that need the whole object run only at the end of a form.**
+- **An ASCII sign keeps the columns of the sign it replaces;** blanks fill the rest. "…" is ">": a dot makes a shorter number of "12.", and "~" reads as a home folder.
+- **`UiStyle` is one 64-bit number and a link.** A `Cell` stays 20 bytes with numbers only, so frames are compared as bytes; the buffer keeps its links alive, and unused ones free their number.
+- **What is printed shows everything; a window and a moving picture keep their shares.**
+- **`ThemeManager.Use` is for the calling flow, `UI.Theme = x` for the program.**
+- **Up to three decimals are shown when they are exact,** else two, and a whole column has the same number.
+- **The overloads for `decimal` have a lower priority,** so `int` and `double` go the old way and nothing is ambiguous.
+- **The data of a table is read once for a picture and never kept for the next,** so a list that changes stays alive on the screen.
+- **A log file is written with the append of the system,** because seek and write are two steps, and two programs would write over each other.
+- **The label of a property comes from one place,** `PropertyFacts.LabelOf`, for tables, lists, grids and forms.
+- Everything that is shown takes a `StyledLine`. Tags and formats are read only in `$"…"`, because only there the compiler tells the text of the program from its values. A plain string can come from a user or a file, so it is shown as it is.
+- `UI.Say` ends the line and `UI.Write` does not, like `Console.WriteLine` and `Console.Write`. `UI.Line` and `UI.Markup` only make a text; `[Pure]` lets the compiler warn when nobody prints it (`CONTRACTS_FULL` keeps the attribute in the library that people get).
+- Order of the parameters: the title, the items, the functions, the options. The title is what a reader looks for first.
+- `MarkupText` is public because the compiler needs it, and hidden in the editor because nobody writes its name.
+- In `cui` an answer for a script goes through `Program.Raw`: exactly the text, no colors, one line.
+- The English text is the key, and a missing translation shows English. There are no resource files, so it works with AOT and `InvariantGlobalization`.
+- Plurals stand in the translation: `{0|fila|filas}`. The rule belongs to the language.
+- Own words win in every language; `UI.Words.Add("es", …)` changes only one.
+- `UI.Culture`, when set, wins over the language for dates. Bool values in tables follow the language, log fields and JSON do not.
+- `UI.Language = "auto"` reads LC_ALL, LC_MESSAGES, LANG, then the system. The default stays "en", because the texts of the program itself would not change with it.
+- The words of a program are never translated, only what the library says by itself.

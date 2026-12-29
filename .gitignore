@@ -7,3 +7,4 @@ TestResults/
 artifacts/
 BenchmarkDotNet.Artifacts/
 __pycache__/
+/site/

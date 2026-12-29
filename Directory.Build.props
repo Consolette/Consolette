@@ -12,7 +12,9 @@
   <!-- One version for the library and the command. A release gives its own: -p:Version=1.2.3 -->
   <PropertyGroup>
     <Version>0.1.0</Version>
-    <Authors>fihorvat</Authors>
+    <Authors>Consolette contributors</Authors>
+    <Copyright>Copyright (c) 2026 Consolette contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/fihorvat/Consolette</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>

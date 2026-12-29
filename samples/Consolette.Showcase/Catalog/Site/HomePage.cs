@@ -240,25 +240,8 @@ internal sealed partial class SiteWriter
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         string html = SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]);
-        // A bar below every time. Both columns have the same measure (site.css), whatever their width is, or one library looks faster than it is.
-        html = BodyRow().Replace(html, row =>
-        {
-            List<double?> times = [.. BodyCell().Matches(row.Value).Select(c => Milliseconds(c.Groups[1].Value))];
-            double longest = times.Max() ?? 0;
-            int cell = 0;
-            return longest <= 0 ? row.Value : BodyCell().Replace(row.Value, c =>
-                times[cell++] is { } time ? $"<td class=\"time\">{c.Groups[1].Value}<span class=\"bar\" style=\"--part:{Math.Max(0.01, time / longest).ToString("0.###", CultureInfo.InvariantCulture)}\"></span></td>" : c.Value);
-        });
         return $"<section class=\"speed\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2>{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</section>";
 
         static string LinkTo(TextPage text) => $"<p><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a>: {SiteText.Escape(text.Page.Description)}</p>";
     }
-
-    private static double? Milliseconds(string cell) => TimeText().Match(cell) is { Success: true } time
-        ? double.Parse(time.Groups[1].Value, CultureInfo.InvariantCulture) * time.Groups[2].Value switch { "s" => 1000, "ms" => 1, "ns" => 0.000001, _ => 0.001 }
-        : null;
-
-    [GeneratedRegex("<tr><td.*?</tr>")] private static partial Regex BodyRow();
-    [GeneratedRegex("<td[^>]*>(.*?)</td>")] private static partial Regex BodyCell();
-    [GeneratedRegex(@"^([\d.]+) (s|ms|µs|μs|ns)$")] private static partial Regex TimeText();
 }

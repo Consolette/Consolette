@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiles and runs every C# example a reader can copy: README.md, docs/EXTENDING.md, the getting
+"""Compiles and runs every C# example a reader can copy: README.md, docs/GUIDE.md, docs/EXTENDING.md, the getting
 started page and the code under every example of the website.
 
 usage: python3 tests/docs/check_code.py <site dir> [--keep]
@@ -10,9 +10,9 @@ A snippet passes when
   3. it prints something, and not just a type name such as "Consolette.Table";
   4. no other example on the same page shows the same code;
   5. it prints the same words as the picture above it, so the picture is what a reader gets;
-  6. a ```text block below it in README.md or EXTENDING.md is exactly what it prints.
+  6. a ```text block below it in one of these files is exactly what it prints.
 
-README.md, EXTENDING.md and getting-started.html must stand on their own: a block may use the `using` lines
+README.md, GUIDE.md, EXTENDING.md and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
@@ -26,7 +26,7 @@ SITE = os.path.abspath(sys.argv[1])
 SAMPLE = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "SampleData.cs")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
 NOT_RUN = re.compile(r"\bUI\.(Ask|Arrange|Select|Search|Confirm|Pick|Slide|Toggle|Rate|Dialog|Palette|Guide|Fill|WaitForKey)|\.(Ask|AskAsync|TryAsk)\(|\.Start\((?!new )|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track)\(|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bUI\.(Terminal|Copy|Notify)\b|\bPicture\.Load\(|\bUI\.(Together|Download|Browse|Pager)|\bIAsyncEnumerable\b|\.Browse\(|\bnew Pager\(|\bkeys => keys\b|\bUI\.CatchErrors\(")
-PAGES = {"README.md": "README.md", "EXTENDING.md": os.path.join("docs", "EXTENDING.md")}
+PAGES = {"README.md": "README.md", "GUIDE.md": os.path.join("docs", "GUIDE.md"), "EXTENDING.md": os.path.join("docs", "EXTENDING.md")}
 INTERNAL = re.compile(r"ScreenBuffer|\bprivate\b|</?example:|\.Render\(")
 TYPE_DECL = re.compile(r"^(public |internal )?(sealed |static |readonly )*(record|class|struct|enum|interface)\b")
 USING = re.compile(r"^using (static )?[\w.]+;\s*$")
@@ -66,6 +66,11 @@ def pictures_of(part):
     """The text of every frame of the example, in the first theme that is shown."""
     found = re.findall(r'<div class="theme-combo" data-theme="([^"]*)"[^>]*>\s*<pre class="term"[^>]*>(.*?)</pre>', part, re.S)
     return [text(body) for theme, body in found if theme == found[0][0]]
+
+
+def own_words_back(code):
+    """Every example is a program of its own, so its words must not stand in the next one."""
+    return "".join(f"Consolette.UI.Words[{word}] = null;\n" for word in sorted(set(re.findall(r'\bUI\.Words\[("[^"]+")\] = ', code))))
 
 
 def words(shown):
@@ -152,7 +157,7 @@ def main():
             f.write("".join(f'Console.Out.Write("\\n@@@{k}\\n"); Console.Out.Flush();\ntry {{ await Snippet{k}.Snippet.Run([]); }} '
                             f'catch (Exception e) {{ Console.Out.Write("\\n@@!" + e.GetType().Name + ": " + e.Message + "\\n"); }}\n'
                             # An example that sets the theme or the language must not change the ones after it.
-                            'Consolette.UI.Theme = Consolette.UiThemes.Auto;\nConsolette.UI.Language = "en";\n' for k in calls) or "return;\n")
+                            'Consolette.UI.Theme = Consolette.UiThemes.Auto;\nConsolette.UI.Language = "en";\n' + own_words_back(snippets[k][2]) for k in calls) or "return;\n")
 
     # A snippet that does not compile must not hide the others: take it out and build again.
     for _ in range(3):

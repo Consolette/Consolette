@@ -37,7 +37,7 @@ jobs:
       - name: Screen checks (pty, showcase menu)
         if: runner.os == 'Linux'
         run: |
-          # drive the real showcase through a pty and compare the
+          # Drive the real showcase through a pty and compare the
           # final screen at five window sizes. Exits nonzero on any FAIL.
           python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
       - name: The program of the website (WebAssembly)

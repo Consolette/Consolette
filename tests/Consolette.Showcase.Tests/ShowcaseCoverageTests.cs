@@ -5,7 +5,7 @@ using Xunit;
 namespace Consolette.Showcase.Tests;
 
 /// <summary>
-/// Automated showcase checks from §7: every page renders at 80x24 and 120x40 in every theme.
+/// Every page renders at 80x24 and 120x40 in every theme.
 /// </summary>
 public class ShowcaseCoverageTests
 {
