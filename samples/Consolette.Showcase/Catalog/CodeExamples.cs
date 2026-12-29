@@ -73,6 +73,12 @@ public static class JsonViewExamples
                 """)),
         Example.Of("JsonView", "Secrets", "Hide shows dots instead of a value. Items shows only the first items of a list.",
             () => JsonView.From("""{ "user": "ann", "token": "8f3a-11c9", "roles": ["admin", "editor", "reader"] }""").Hide("token").MaxItems(1).Style(JsonStyles.Tree)),
+        Movie.Played("JsonView", "With keys", "In a window → opens a group and ← closes it, + opens everything and - closes it. Levels and items that were left out come with the same keys.",
+            """
+            JsonView.From(json).MaxItems(1).Browse();
+            """,
+            () => JsonView.From(json).MaxItems(1).Browse(),
+            (keys, look) => keys.Look(look).Down().Look(look).Type("-").Look(look).Down().Look(look).Right().Look(look).Type("+").Look(look).Press(ConsoleKey.End).Look(look).Type("q"), still: 2, rows: 14),
         .. Presets.Examples<JsonStyle>("JsonView", typeof(JsonStyles), style => JsonView.From(json).Style(style)),
     ];
 }
@@ -172,6 +178,12 @@ public static class ObjectViewExamples
             () => new ObjectView(new Dictionary<string, object?> { ["ports"] = new[] { 80, 443, 8080, 9090 }, ["started"] = new DateOnly(2026, 3, 14), ["proxy"] = null }).MaxItems(3)),
         Example.Of("ObjectView", "A quick look", "An object without a name is good for a few values.",
             () => new ObjectView(new { Host = "api-1", Cpu = 41.5, Online = true }).Title("Now")),
+        Movie.Played("ObjectView", "With keys", "In a window the arrows open and close the parts of the object. OnChoose gets the path and the value.",
+            """
+            new ObjectView(purchase).Depth(1).Browse();
+            """,
+            () => new ObjectView(purchase).Depth(1).Browse(),
+            (keys, look) => keys.Look(look).Down(2).Look(look).Right().Look(look).Right().Look(look).Type("+").Look(look).Type("-").Look(look).Type("q"), still: 2, rows: 14),
         .. Presets.Examples<ObjectStyle>("ObjectView", typeof(ObjectStyles), style => new ObjectView(purchase).Style(style)),
     ];
 }

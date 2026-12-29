@@ -343,6 +343,9 @@ public sealed class Member
 | With `await` | `await UI.FullScreen(async s => { s.Show("Loading"); await Task.Delay(9, s.Stopped); s.Show("Ready"); await s.ReadKeyAsync(); })` | yes, and every thread can ask for a new picture with `Refresh` |
 | Mouse | – | partly: the wheel scrolls, there are no clicks |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
+| Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |
+| Open and close JSON or an object | `UI.Browse(JsonView.From(json).Depth(1))` | yes, also what `Depth` and `MaxItems` have left out; `new ObjectView(servers).Browse()` is the same |
+| Fold from the program | `JsonView.From(json).Fold("tags").Print()` | yes; `tree.Find("src")?.Fold()`, `FoldAll()`, and `OnToggle` and `OnChoose` say what the user does |
 | Read a long text | `UI.Pager("Manual", new Markdown("# Manual"))` | yes, with search, and `o` shows the headings of a Markdown text |
 | Read a text that grows | `new Pager().Follow().Add("Started").Show()` | yes, it says how many new lines there are; `await UI.Pager(lines)` takes an `IAsyncEnumerable<string>` |
 | Ask from a key or from another thread | `UI.FullScreen(() => "Hello", keys => keys.On("n", "new", () => UI.Ask("Name")))` | yes, in the last rows of the picture; Esc goes back to it. What others print comes after the window |

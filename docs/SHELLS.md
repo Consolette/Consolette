@@ -102,6 +102,8 @@ The first column gives the names, also when they are numbers: `cui chart 2024=7 
 ```sh
 cui code src/Program.cs --lines 10-20 --mark 12
 curl -s https://example.com/servers.json | cui json --hide password
+curl -s https://example.com/servers.json | cui json --browse
+git ls-files | cui tree --browse
 git diff | cui diff --style SideBySide
 cui markdown README.md
 cui picture logo.png --height 12
@@ -110,6 +112,9 @@ git log --color=always | cui pager
 cui pager app.log --follow
 tail -f app.log | cui highlight --word timeout=error --word api=teal
 ```
+
+`--browse` opens JSON or a tree on the whole window: `→` opens a level, `←` closes it, `+` and `-` do it with all, `q` ends it.
+Into a pipe or a file everything is written as without it.
 
 `cui pager` has search with `/` and keeps the colors of other programs. With `--follow` it stays at the
 end while the text grows. Scroll up, and it waits. End goes on.

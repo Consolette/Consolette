@@ -37,6 +37,25 @@ public static class TreeExamples
                 .Leaf("Thanks")),
         Example.Of("Tree", "From paths", "Paths become folders, for example the files of a project.",
             () => Tree.FromPaths(["src/app.cs", "src/text/words.cs", "docs/index.md", "README.md"])),
+        Movie.Played("Tree", "With keys", "In a window → opens a branch and ← closes it, + opens everything and - closes it. A closed one says how much is in it.",
+            """
+            Tree.From(project, f => f.Name, f => f.Children).Browse();
+            """,
+            () => Tree.From(project, f => f.Name, f => f.Children).Browse(),
+            (keys, look) => keys.Look(look).Down().Look(look).Left().Look(look).Type("-").Look(look).Right().Look(look).Type("+").Look(look).Press(ConsoleKey.End).Look(look).Type("q"), still: 2, rows: 12),
+        Movie.Played("Tree", "Beside its files", "In every window the keys work by themselves, and Tab goes to the next part. Current is the branch where the user is.",
+            """
+            Tree tree = Tree.FromPaths(["src/app.cs", "src/text/words.cs", "docs/index.md", "README.md"]);
+            UI.FullScreen(() => Split.Columns("files", "text")
+                .Show("files", tree)
+                .Show("text", $"{tree.Current?.Path}"));
+            """,
+            () =>
+            {
+                Tree tree = Tree.FromPaths(["src/app.cs", "src/text/words.cs", "docs/index.md", "README.md"]);
+                UI.FullScreen(() => Split.Columns("files", "text").Show("files", tree).Show("text", $"{tree.Current?.Path}"));
+            },
+            (keys, look) => keys.Down().Look(look).Down().Look(look).Down().Look(look).Left().Look(look).Left().Look(look).Type("q"), still: 1, rows: 10),
         .. Presets.Examples<TreeStyle>("Tree", typeof(TreeStyles), style => Tree.From(project, f => f.Name, f => f.Children).Style(style)),
     ];
 

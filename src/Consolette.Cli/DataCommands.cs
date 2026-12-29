@@ -35,9 +35,11 @@ internal static class DataCommands
             .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
             .Option<string?>("title|t", "A title", null)
             .Option<TreeStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TreeStyle>(typeof(TreeStyles))).Called("name")
+            .Flag("browse", "Move through it, open and close the branches")
             .Do(ShowTree)
             .Example("git ls-files | cui tree --title \"My project\"", "The files of a project")
-            .Example("cui tree --file package.json", "JSON"));
+            .Example("cui tree --file package.json", "JSON")
+            .Example("git ls-files | cui tree --browse", "On the whole window, q closes it"));
 
         cui.AddCommand("chart", "Compares numbers with bars", c => c
             .Arguments<string>("pairs", "Pairs like api=41")
@@ -227,7 +229,7 @@ internal static class DataCommands
         Program.Print(card);
     }
 
-    private static void ShowTree(string[] words, string? file, string? title, TreeStyle? style)
+    private static void ShowTree(string[] words, string? file, string? title, TreeStyle? style, bool browse)
     {
         string text = words.Length > 0 ? string.Join('\n', words) : Source.TextOf(words, file, "paths");
         Tree tree = text.TrimStart() is ['{' or '[', ..]
@@ -235,7 +237,8 @@ internal static class DataCommands
             : Tree.FromPaths(text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         if (title is not null) tree.Title(title);
         if (style is not null) tree.Style(style);
-        Program.Print(tree);
+        if (browse && UI.Output.IsInteractive) UI.Browse(tree);
+        else Program.Print(tree);
     }
 
     private static Tree JsonTree(string text)

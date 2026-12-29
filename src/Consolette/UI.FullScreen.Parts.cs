@@ -10,6 +10,12 @@ public sealed partial class UiScreen
     {
         public List<IKeyTaker> Parts { get; } = [];
 
+        /// <summary>The trees and the like in the order in which they were drawn.</summary>
+        public List<ILevelView> Views { get; } = [];
+
+        /// <summary>A view that was made new for this picture goes on where the one was that stood there before.</summary>
+        public List<(ILevelView Old, ILevelView New)> Heirs { get; } = [];
+
         /// <summary>False in a program with its own loop that never calls <see cref="Use"/>: a question in it is only a picture.</summary>
         public bool All => all;
 
@@ -21,9 +27,12 @@ public sealed partial class UiScreen
     }
 
     [ThreadStatic] private static Meeting? _meeting;
+    [ThreadStatic] private static UiScreen? _speaks; // it writes a picture as normal text
+    [ThreadStatic] private static bool _isStill;
     [ThreadStatic] private static int _active;
 
     private List<IKeyTaker> _takers = [];
+    private List<ILevelView> _views = [];
     private IKeyTaker? _focus;
     private bool _handsOut, _several;
     private volatile int _handing; // the thread that gives a key to a part, or 0
@@ -32,8 +41,54 @@ public sealed partial class UiScreen
     internal static void Meet(UiComponent component)
     {
         if (_meeting is not { } now || component is not IKeyTaker part || !(now.All || component is not IQuestion)) return;
+        if (part is ILevelView view && !Meets(view, now)) return;
         if (!now.Parts.Contains(part)) now.Parts.Add(part);
         if (now.Several && part.HasFocus) _active++;
+    }
+
+    private static bool Meets(ILevelView view, Meeting now)
+    {
+        if (!TakesKeys(view)) return false;
+        if (now.Views.Contains(view)) return true;
+        int before = now.Views.FindAll(other => other.GetType() == view.GetType()).Count;
+        now.Views.Add(view);
+        if (!view.IsNew) return true;
+        List<ILevelView> last = now.Screen._views.FindAll(other => other.GetType() == view.GetType());
+        if (before >= last.Count || now.Views.Contains(last[before])) return true;
+        view.Continue(last[before]);
+        now.Heirs.Add((last[before], view));
+        return true;
+    }
+
+    /// <summary>
+    /// True when the user can move through this view in the picture that is drawn now. Everywhere else, for example in a pipe, in a text and in a
+    /// <see cref="Pager"/>, it is only a picture of all that is open.
+    /// </summary>
+    internal static bool TakesKeys(ILevelView view)
+    {
+        if (_isStill || !view.HasLevels) return false;
+        return _meeting is { } now ? now.All || view.HasOwnKeys : _speaks is { } screen && (screen._handsOut || view.HasOwnKeys);
+    }
+
+    /// <summary>True when the picture is written as normal text after every key, for a screen reader or a very simple terminal.</summary>
+    internal static bool IsSpoken => (_meeting?.Screen ?? _speaks) is { _plain: true };
+
+    /// <summary>False when the window has no colors, so a background cannot be seen there.</summary>
+    internal static bool HasColors => _meeting?.Screen._output.Colors != ColorMode.None;
+
+    /// <summary>Draws something that stays as it is: a text for a file, or what a <see cref="Pager"/> scrolls.</summary>
+    internal static T Still<T>(Func<T> draw)
+    {
+        bool before = _isStill;
+        _isStill = true;
+        try
+        {
+            return draw();
+        }
+        finally
+        {
+            _isStill = before;
+        }
     }
 
     /// <summary>The window that is drawn now, or null outside of one.</summary>
@@ -162,7 +217,7 @@ public sealed partial class UiScreen
     /// <summary>Exactly one of the parts has the focus. Returns true when another picture is needed.</summary>
     private bool Settle()
     {
-        List<IKeyTaker> found = _meeting!.Parts, before = _takers;
+        List<IKeyTaker> found = _meeting!.Parts, before = Inherited(_meeting);
         bool changed = found.Count > 1 != _several;
         int place = _focus is null ? 0 : Math.Max(0, before.IndexOf(_focus));
         foreach (IKeyTaker part in before)
@@ -181,6 +236,28 @@ public sealed partial class UiScreen
         }
 
         return changed;
+    }
+
+    /// <summary>The parts of the last picture. A view that was made new stands there already in the place of the old one.</summary>
+    private List<IKeyTaker> Inherited(Meeting now)
+    {
+        _views = now.Views;
+        if (now.Heirs.Count == 0) return _takers;
+        List<IKeyTaker> before = [.. _takers]; // another thread can look at the parts now
+        foreach ((ILevelView old, ILevelView heir) in now.Heirs)
+        {
+            if (now.Parts.Contains(old) || before.IndexOf(old) is not (>= 0 and var place))
+            {
+                heir.HasFocus = false;
+                continue;
+            }
+
+            before[place] = heir;
+            if (_focus == old) _focus = heir;
+            old.HasFocus = false;
+        }
+
+        return before;
     }
 
     private static void PrintForPipe(Func<UiComponent> draw)

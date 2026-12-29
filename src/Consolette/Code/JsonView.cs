@@ -9,7 +9,7 @@ namespace Consolette;
 /// at the place of the mistake. It never throws. In a terminal a long text goes on in the next row. In a pipe or a file no line is broken, so
 /// another program can read it as JSON.
 /// </summary>
-public sealed class JsonView : UiBlock<JsonView>
+public sealed partial class JsonView : UiBlock<JsonView>
 {
     private readonly JsonElement? _json;
     private readonly string _text;
@@ -107,7 +107,10 @@ public sealed class JsonView : UiBlock<JsonView>
         _json is { } json && _style is { Frame: null, Guides: false, Shape: DataShape.Braces or DataShape.Paths } && !(_numbers ?? _style.Numbers)
             ? Rows(json, UI.Output.Width, theme, whole: true) : null;
 
-    private protected override List<Row> Layout(int width, UiTheme theme) => CodeText.Fit(width, room => Arrange(room, theme));
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) =>
+        UiScreen.TakesKeys(this) ? InWindow(width, height, theme) : CodeText.Fit(width, room => Arrange(room, theme));
 
     private List<Row> Arrange(int width, UiTheme theme)
     {
@@ -122,16 +125,13 @@ public sealed class JsonView : UiBlock<JsonView>
 
     private List<Row> Rows(JsonElement json, int width, UiTheme theme, bool whole = false)
     {
-        // The tree is read once. It is read again only when a setting was changed.
-        if (_read is not { } read || (read.Depth, read.Items, read.Hidden) != (_depth, _items, _hidden.Count))
-            _read = read = (Read(json, string.Empty, isItem: false, 0, _depth, _items, _hidden), _depth, _items, _hidden.Count);
-
+        DataNode root = Root(json);
         bool numbers = (_numbers ?? _style.Numbers) && width >= 24;
         for (int digits = numbers ? 2 : 0; ; digits++)
         {
             int gutter = numbers ? digits + 3 : 0;
             var data = new DataRows(theme, width - gutter, json: true) { Dots = CodeText.Dots(theme, _style.Ascii), Guides = _style.Guides, Compact = _compact ?? _style.Compact, Whole = whole };
-            List<Row> rows = data.Of(read.Root, _style.Shape);
+            List<Row> rows = data.Of(root, _style.Shape);
             if (!numbers) return rows;
             int last = rows.Count - data.Followers.Count;
             if (last.ToString(System.Globalization.CultureInfo.InvariantCulture).Length > digits) continue;
@@ -145,6 +145,14 @@ public sealed class JsonView : UiBlock<JsonView>
 
             return rows;
         }
+    }
+
+    /// <summary>The tree is read once. It is read again only when a setting was changed.</summary>
+    private DataNode Root(JsonElement json)
+    {
+        if (_read is not { } read || (read.Depth, read.Items, read.Hidden) != (_depth, _items, _hidden.Count))
+            _read = read = (Read(json, string.Empty, isItem: false, 0, _depth, _items, _hidden), _depth, _items, _hidden.Count);
+        return _levels?.Show(read.Root, Look) ?? read.Root;
     }
 
     /// <summary>Reads JSON into the common form of data.</summary>
@@ -161,11 +169,12 @@ public sealed class JsonView : UiBlock<JsonView>
             _ => DataNode.Value(name, "null", CodePart.Literal),
         };
         (node.Name, node.IsItem) = (name, isItem);
-        if (!isItem && name.Length > 0 && hidden.Contains(name)) return DataNode.Value(name, "••••••", CodePart.Sign);
+        if (!isItem && name.Length > 0 && hidden.Contains(name)) return DataNode.Secret(name);
         if (node.Children is null || node.Count == 0) return node;
+        if (level >= depth || (node.IsList && node.Count > items)) node.Source = json;
         if (level >= depth)
         {
-            node.Folded = true;
+            node.LeaveOut();
             return node;
         }
 
@@ -174,13 +183,13 @@ public sealed class JsonView : UiBlock<JsonView>
             foreach (JsonElement item in json.EnumerateArray())
             {
                 if (node.Children.Count >= items) break;
-                node.Children.Add(Read(item, RowKit.Text(node.Children.Count), isItem: true, level + 1, depth, items, hidden));
+                node.Put(Read(item, RowKit.Text(node.Children.Count), isItem: true, level + 1, depth, items, hidden));
             }
         }
         else
         {
             foreach (JsonProperty property in json.EnumerateObject())
-                node.Children.Add(Read(property.Value, property.Name, isItem: false, level + 1, depth, items, hidden));
+                node.Put(Read(property.Value, property.Name, isItem: false, level + 1, depth, items, hidden));
         }
 
         return node;

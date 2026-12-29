@@ -282,7 +282,9 @@ choose all visible rows
 choose at once
 chosen
 close
+close all
 closed
+closed, {0} inside
 code {0}
 column
 columns
@@ -375,6 +377,8 @@ one letter
 one line
 one page
 open
+open all
+open all below
 options
 or
 or the variable {0}
@@ -390,6 +394,7 @@ sec
 send
 show all
 show it
+show more
 sideways
 skipped
 skipped:

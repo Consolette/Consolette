@@ -66,7 +66,7 @@ public static partial class Playbook
             .Toggle("Cut long lines", c => c.Shorten())
             .Number("Width", 20, 100, (c, columns) => c.Width(columns), step: 5),
 
-        Play.Of("JsonView", k => JsonView.From(k.Pick<string>("Json")))
+        Play.Window("JsonView", k => JsonView.From(k.Pick<string>("Json")), j => j.Browse())
             .Choice("Style", Looks<JsonStyle>(typeof(JsonStyles)), (j, style) => j.Style(style))
             .Choice("Json", Options.Texts("json",
                 ("An order", Order),
@@ -105,7 +105,7 @@ public static partial class Playbook
             .Text("Title", "", (e, title) => e.Title(title))
             .Number("Width", 30, 100, (e, columns) => e.Width(columns), step: 5),
 
-        Play.Of("ObjectView", k => View(k.Pick<object>("Object")))
+        Play.Window("ObjectView", k => View(k.Pick<object>("Object")), o => o.Browse())
             .Choice("Style", Looks<ObjectStyle>(typeof(ObjectStyles)), (o, style) => o.Style(style))
             .Choice<object>("Object",
             [

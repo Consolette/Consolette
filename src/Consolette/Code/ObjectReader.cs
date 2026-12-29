@@ -21,7 +21,9 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         DataNode node;
         try
         {
-            node = !isItem && hidden.Contains(name) ? DataNode.Value(name, "••••••", CodePart.Sign) : Simple(value, name, level) ?? Group(value!, level);
+            bool hides = !isItem && hidden.Contains(name);
+            node = hides ? DataNode.Secret(name) : Simple(value, name, level) ?? Group(value!, level);
+            node.Source = hides ? null : value;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -30,6 +32,17 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
 
         (node.Name, node.IsItem) = (name, isItem);
         return node;
+    }
+
+    /// <summary>Reads a node once more, with other limits. What it stands in is known, so a loop still ends.</summary>
+    public DataNode Again(DataNode node, int level)
+    {
+        for (DataNode? up = node.Above; up is not null; up = up.Above)
+        {
+            if (up.Source is { } outer and not ValueType) _open.Add(outer);
+        }
+
+        return Read(node.Source, node.Name, level, node.IsItem);
     }
 
     private static DataNode Failed(string name, Exception error)
@@ -92,7 +105,7 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         if (value is JsonNode data)
         {
             using JsonDocument document = JsonDocument.Parse(data.ToJsonString());
-            return JsonView.Read(document.RootElement, string.Empty, false, level, depth, items, hidden);
+            return JsonView.Read(document.RootElement.Clone(), string.Empty, false, level, depth, items, hidden); // what is left out is read later
         }
 
         Type type = value.GetType();
@@ -120,7 +133,7 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
     {
         (node.IsList, node.Count) = (true, tuple.Length);
         if (Fold(node, level)) return;
-        for (int i = 0; i < tuple.Length; i++) node.Children!.Add(Read(tuple[i], RowKit.Text(i), level + 1, isItem: true));
+        for (int i = 0; i < tuple.Length; i++) node.Put(Read(tuple[i], RowKit.Text(i), level + 1, isItem: true));
     }
 
     private void Dictionary(DataNode node, IDictionary entries, int level)
@@ -130,7 +143,7 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         foreach (DictionaryEntry entry in entries)
         {
             if (node.Children!.Count >= items) break;
-            node.Children.Add(Read(entry.Value, Key(entry.Key), level + 1));
+            node.Put(Read(entry.Value, Key(entry.Key), level + 1));
         }
     }
 
@@ -154,9 +167,9 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
             {
                 node.IsList = false;
                 object? key = pair.GetProperty("Key")!.GetValue(item), value = pair.GetProperty("Value")!.GetValue(item);
-                node.Children!.Add(Read(value, Key(key), level + 1));
+                node.Put(Read(value, Key(key), level + 1));
             }
-            else node.Children!.Add(Read(item, RowKit.Text(index), level + 1, isItem: true));
+            else node.Put(Read(item, RowKit.Text(index), level + 1, isItem: true));
             index++;
         }
 
@@ -169,8 +182,8 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         {
             node.Count = error.InnerException is null ? 1 : 2;
             if (Fold(node, level)) return;
-            node.Children!.Add(Read(ErrorText.Of(error), "Message", level + 1));
-            if (error.InnerException is not null) node.Children.Add(Read(error.InnerException, "InnerException", level + 1));
+            node.Put(Read(ErrorText.Of(error), "Message", level + 1));
+            if (error.InnerException is not null) node.Put(Read(error.InnerException, "InnerException", level + 1));
             return;
         }
 
@@ -197,15 +210,15 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
                 child = Failed(property.Name, failure);
             }
 
-            node.Children!.Add(child);
+            node.Put(child);
         }
 
-        foreach (FieldInfo field in fields) node.Children!.Add(Read(field.GetValue(value), field.Name, level + 1));
+        foreach (FieldInfo field in fields) node.Put(Read(field.GetValue(value), field.Name, level + 1));
     }
 
     private bool Fold(DataNode node, int level)
     {
-        node.Folded = level >= depth && node.Count > 0;
+        if (level >= depth && node.Count > 0) node.LeaveOut();
         return node.Folded;
     }
 

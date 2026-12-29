@@ -25,9 +25,11 @@ internal static class CodeCommands
             .Option<string?>("hide", "Show the values of these names as dots", null).Called("a,b")
             .Option<string?>("title|t", "A title", null)
             .Option<JsonStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<JsonStyle>(typeof(JsonStyles))).Called("name")
+            .Flag("browse", "Move through it, open and close the groups")
             .Do(Json)
             .Example("curl -s https://api.github.com/users/dotnet | cui json", "An answer of a server")
-            .Example("cui json settings.json --hide password,token", "Without secrets"));
+            .Example("cui json settings.json --hide password,token", "Without secrets")
+            .Example("curl -s https://api.github.com/users/dotnet | cui json --browse", "On the whole window, q closes it"));
 
         cui.AddCommand("diff", "Shows the changes between two files, or a patch", c => c
             .Argument<string?>("before", "The old file; without files a patch from the pipe", null).File()
@@ -94,7 +96,7 @@ internal static class CodeCommands
         ? open
         : int.TryParse(text, out int line) && line > 0 ? line : throw new UiAppException($"\"{text}\" is not a line. Write lines like 10-20.", 2);
 
-    private static void Json(string? file, int? depth, string? hide, string? title, JsonStyle? style)
+    private static void Json(string? file, int? depth, string? hide, string? title, JsonStyle? style, bool browse)
     {
         JsonView view;
         try
@@ -110,7 +112,8 @@ internal static class CodeCommands
         if (hide is not null) view.Hide(hide.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         if (title is not null) view.Title(title);
         if (style is not null) view.Style(style);
-        Program.Print(view);
+        if (browse && UI.Output.IsInteractive) UI.Browse(view);
+        else Program.Print(view);
     }
 
     private static void Diff(string? before, string? after, int? context, DiffStyle? style)

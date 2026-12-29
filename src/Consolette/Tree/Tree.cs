@@ -7,9 +7,9 @@ namespace Consolette;
 /// <c>new Tree("shop").Add("src", src => src.Leaf("Program.cs")).Leaf("README.md")</c>.
 /// A branch is a text or any other component, for example a table. Long texts wrap; <see cref="Shorten"/> keeps them in one row.
 /// </summary>
-public sealed class Tree : UiBlock<Tree>
+public sealed partial class Tree : UiBlock<Tree>
 {
-    private readonly TreeNode _root = new(new StyledLine(string.Empty));
+    private readonly TreeNode _root = new(new StyledLine(string.Empty)) { IsHead = true };
     private readonly bool _hasRoot;
     private TreeStyle _style { get => UI.Plain ? PlainLooks.Tree : field; set; } = TreeStyles.Rounded;
     private bool _ascii, _cut;
@@ -108,6 +108,7 @@ public sealed class Tree : UiBlock<Tree>
             }
 
             TreeNode node = parent.Add(show(item));
+            node.Item = item;
             foreach (T child in children(item) ?? []) Fill(node, child);
             way.Remove(item);
         }
@@ -145,7 +146,13 @@ public sealed class Tree : UiBlock<Tree>
 
     private protected override bool IsAscii => _style.Ascii || _ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);
+
+    private protected override List<Row> Layout(int width, int height, UiTheme theme) =>
+        !UiScreen.TakesKeys(this) ? Whole(width, theme) : UiScreen.IsSpoken ? Levels.Say(width, theme) : Levels.Draw(width, height, theme);
+
+    /// <summary>All rows, as they are printed.</summary>
+    private List<Row> Whole(int width, UiTheme theme)
     {
         var rows = new List<Row>();
         if (_hasRoot) Put(_root, string.Empty, [], [], 0);
@@ -155,14 +162,14 @@ public sealed class Tree : UiBlock<Tree>
         void Put(TreeNode node, string number, Row first, Row next, int level)
         {
             bool parent = node.Children.Count > 0;
-            Row mark = Mark(node, parent, level);
-            Row lead = new Row(first).Put(mark);
+            string mark = node.IsFolded ? _style.FoldedMark ?? "+ " : parent ? _style.ParentMark : _style.LeafMark;
+            Row lead = new Row(first).Put(mark, MarkStyle(parent, level, theme));
             if (_style.Numbers && number.Length > 0) lead.Put(number + " ", theme.MutedStyle);
             int used = lead.Columns();
 
             // A component can have many rows: the lines of the levels above go along beside it.
             Row below = [.. next];
-            List<Row> content = node.Content(theme, TitleStyle(node, parent, level), Math.Max(1, width - used), _cut || width - used < LeastRoom);
+            List<Row> content = node.Content(theme, TitleStyle(parent, level, theme), Math.Max(1, width - used), _cut || width - used < LeastRoom);
             rows.Add(lead.Put(content[0]));
             for (int i = 1; i < content.Count; i++) rows.Add(new Row(below).Pad(used).Put(content[i]));
 
@@ -170,40 +177,37 @@ public sealed class Tree : UiBlock<Tree>
             if (parent && level == DeepestLevel)
             {
                 // Paths can go deeper too, and the stack has an end.
-                rows.Add(new Row(below).Put(_style.End, LineStyle(level + 1)).Put(Said("… more levels"), theme.MutedStyle).Cut(width));
+                rows.Add(new Row(below).Put(_style.End, LineStyle(level + 1, theme)).Put(Said("… more levels"), theme.MutedStyle).Cut(width));
                 return;
             }
 
             for (int i = 0; i < node.Children.Count; i++)
             {
                 bool last = i == node.Children.Count - 1;
-                UiStyle color = LineStyle(level + 1);
+                UiStyle color = LineStyle(level + 1, theme);
                 Row branch = new Row(below).Put(last ? _style.End : _style.Branch, color);
                 Row after = new Row(below).Put(last ? RowKit.Space(_style.Line.Length) : _style.Line, color);
                 Put(node.Children[i], number.Length > 0 ? $"{number}.{i + 1}" : $"{i + 1}", branch, after, level + 1);
             }
         }
+    }
 
-        UiStyle LineStyle(int level) => _style.Paint == TreePaint.Levels ? theme.SeriesColor(level - 1) : theme.MutedStyle;
+    private UiStyle LineStyle(int level, UiTheme theme) => _style.Paint == TreePaint.Levels ? theme.SeriesColor(level - 1) : theme.MutedStyle;
 
-        Row Mark(TreeNode node, bool parent, int level)
+    private UiStyle MarkStyle(bool parent, int level, UiTheme theme) =>
+        _style.Paint == TreePaint.Levels ? theme.SeriesColor(level) : parent ? theme.AccentStyle : theme.MutedStyle;
+
+    private UiStyle TitleStyle(bool parent, int level, UiTheme theme)
+    {
+        if (!parent) return _style.LeafColor is { } own ? own : _style.MutedLeaves ? theme.MutedStyle : theme.TextStyle;
+        UiStyle style = _style.Paint switch
         {
-            string mark = node.IsFolded ? _style.FoldedMark ?? "+ " : parent ? _style.ParentMark : _style.LeafMark;
-            return RowKit.Of(mark, _style.Paint == TreePaint.Levels ? theme.SeriesColor(level) : parent ? theme.AccentStyle : theme.MutedStyle);
-        }
-
-        UiStyle TitleStyle(TreeNode node, bool parent, int level)
-        {
-            if (!parent) return _style.LeafColor is { } own ? own : _style.MutedLeaves ? theme.MutedStyle : theme.TextStyle;
-            UiStyle style = _style.Paint switch
-            {
-                TreePaint.Levels => theme.SeriesColor(level),
-                TreePaint.Parents => theme.AccentStyle,
-                _ => theme.TextStyle,
-            };
-            if (_style.ParentColor is { } color) style = color;
-            return _style.BoldParents ? style.Bold() : style;
-        }
+            TreePaint.Levels => theme.SeriesColor(level),
+            TreePaint.Parents => theme.AccentStyle,
+            _ => theme.TextStyle,
+        };
+        if (_style.ParentColor is { } color) style = color;
+        return _style.BoldParents ? style.Bold() : style;
     }
 
     /// <summary>Draws the tree into the buffer at (column, row) and returns the rows used.</summary>
@@ -216,10 +220,12 @@ public sealed class Tree : UiBlock<Tree>
 }
 
 /// <summary>One branch of a <see cref="Tree"/>.</summary>
-public sealed class TreeNode
+public sealed class TreeNode : ILevelNode
 {
     private readonly List<TreeNode> _children = [];
     private readonly UiComponent _title;
+    private TreeNode? _above;
+    private bool _given; // folded by the program, not by the user
 
     internal TreeNode(UiComponent title) => _title = title ?? throw new ArgumentNullException(nameof(title));
 
@@ -229,13 +235,33 @@ public sealed class TreeNode
     /// <summary>The branches below this one.</summary>
     public IReadOnlyList<TreeNode> Children => _children;
 
+    /// <summary>The branch above this one, or null at the top.</summary>
+    public TreeNode? Parent => _above is { IsHead: false } ? _above : null;
+
+    /// <summary>The titles from the top to this branch: <c>src/util/text.cs</c>. See <see cref="Tree.Find"/>.</summary>
+    public string Path
+    {
+        get
+        {
+            string path = Title;
+            for (TreeNode? up = Parent; up is not null; up = up.Parent) path = up.Title + "/" + path;
+            return path;
+        }
+    }
+
+    /// <summary>Your own object, when the tree was made with <c>Tree.From(…)</c>.</summary>
+    public object? Item { get; internal set; }
+
     /// <summary>True when the branches below are hidden.</summary>
     public bool IsFolded { get; private set; }
+
+    /// <summary>True for the invisible one that holds the branches of a tree without a root.</summary>
+    internal bool IsHead { get; init; }
 
     /// <summary>Adds a branch below this one and returns the new branch.</summary>
     public TreeNode Add(UiComponent title)
     {
-        var child = new TreeNode(title);
+        var child = new TreeNode(title) { _above = this };
         _children.Add(child);
         return child;
     }
@@ -270,9 +296,23 @@ public sealed class TreeNode
     /// <summary>Hides the branches below; a sign says that there are more.</summary>
     public TreeNode Fold(bool folded = true)
     {
-        IsFolded = folded;
+        IsFolded = _given = folded;
         return this;
     }
+
+    string ILevelNode.Name => Title;
+
+    ILevelNode? ILevelNode.Up => Parent;
+
+    int ILevelNode.Count => _children.Count;
+
+    int ILevelNode.Size => _children.Count;
+
+    ILevelNode ILevelNode.this[int index] => _children[index];
+
+    bool ILevelNode.IsClosed { get => IsFolded; set => IsFolded = value; }
+
+    bool ILevelNode.WasClosed => _given;
 
     /// <summary>The rows of the title. A text wraps, or stays in one row and ends with "…".</summary>
     internal List<Row> Content(UiTheme theme, UiStyle style, int width, bool cut)

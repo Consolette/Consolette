@@ -17,7 +17,7 @@ public enum DataShape
 }
 
 /// <summary>A value with a name, or a group of values: the common form of JSON and of objects.</summary>
-internal sealed class DataNode
+internal sealed class DataNode : ILevelNode
 {
     public string Name = string.Empty;
     public string Text = string.Empty; // the value; a group has none
@@ -28,7 +28,83 @@ internal sealed class DataNode
     public List<DataNode>? Children;
     public int Count;                  // all children, also those that are not here
     public bool Endless;               // nobody knows how many there are, for example in a query
-    public bool Folded;                // the children are left out
+    public bool Folded;                // the children are hidden, or were never read
+    public bool Given;                 // the program wants it folded
+    public bool IsExtended;            // the user has read more children than the program shows
+    public bool IsSecret;              // dots stand here, and nobody gets the value
+    public object? Source;             // the value itself, to read what was left out
+    public DataNode? Above;
+
+    /// <summary>Adds a child.</summary>
+    public void Put(DataNode child)
+    {
+        child.Above = this;
+        Children!.Add(child);
+    }
+
+    /// <summary>Folds it because it is too deep.</summary>
+    public void LeaveOut() => Folded = Given = true;
+
+    string ILevelNode.Name => Name;
+
+    ILevelNode? ILevelNode.Up => Above;
+
+    int ILevelNode.Count => Children?.Count ?? 0;
+
+    int ILevelNode.Size => Children is null ? 0 : Count;
+
+    ILevelNode ILevelNode.this[int index] => Children![index];
+
+    bool ILevelNode.IsClosed { get => Folded; set => Folded = value; }
+
+    bool ILevelNode.WasClosed => Given;
+
+    /// <summary>The way to the node in one row: <c>customer.city</c>, <c>items[0].name</c>. The whole of the data has an empty one.</summary>
+    public string Path
+    {
+        get
+        {
+            var way = new List<string>();
+            for (DataNode node = this; node.Above is not null; node = node.Above) way.Add(node.Step);
+            if (way.Count == 0) return string.Empty;
+            var path = new System.Text.StringBuilder(way[^1]);
+            for (int i = way.Count - 2; i >= 0; i--) path.Append(Point(way[i])).Append(way[i]);
+            return path.ToString();
+        }
+    }
+
+    /// <summary>The last part of the way.</summary>
+    public string Step => IsItem ? $"[{Name}]" : Name.AsSpan().ContainsAny(" .[]\"") ? $"[{Quoted(Name)}]" : Name;
+
+    /// <summary>What stands between two parts of the way.</summary>
+    public static string Point(string step) => step.StartsWith('[') ? string.Empty : ".";
+
+    /// <summary>The node at the end of a way, or null.</summary>
+    public DataNode? Find(string path)
+    {
+        DataNode here = this;
+        for (int at = 0; at < path.Length;)
+        {
+            DataNode? next = null;
+            int start = at > 0 && path[at] == '.' ? at + 1 : at;
+            foreach (DataNode child in here.Children ?? [])
+            {
+                string step = child.Step;
+                int end = start + step.Length;
+                if (string.CompareOrdinal(path, start, step, 0, step.Length) != 0 || (end < path.Length && path[end] is not ('.' or '['))) continue;
+                (next, at) = (child, end);
+                break;
+            }
+
+            if (next is null || at == start) return null;
+            here = next;
+        }
+
+        return here;
+    }
+
+    /// <summary>A value that nobody may see.</summary>
+    public static DataNode Secret(string name) => new() { Name = name, Text = "••••••", Part = CodePart.Sign, IsSecret = true };
 
     public static DataNode Value(string name, string text, CodePart part) => new() { Name = name, Text = text, Part = part };
 
@@ -56,7 +132,7 @@ internal sealed class DataNode
 }
 
 /// <summary>Writes a <see cref="DataNode"/> as rows, in one of the four shapes.</summary>
-internal sealed class DataRows(UiTheme theme, int width, bool json)
+internal sealed partial class DataRows(UiTheme theme, int width, bool json)
 {
     private readonly CodePaint _paint = CodePaint.For(theme);
     private readonly List<Row> _rows = [];
@@ -78,6 +154,12 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
         if (root.Children is null)
         {
             Add([], new Row(), Value(root));
+            return _rows;
+        }
+
+        if (root.Folded)
+        {
+            _rows.Add(shape is DataShape.Tree or DataShape.Outline ? Label(root, size: true) : Inline(root, width)!);
             return _rows;
         }
 
@@ -109,10 +191,14 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     private Row Label(DataNode node, bool size)
     {
         var row = Part(node.Type == node.Name ? string.Empty : node.Type, CodePart.Type);
-        if ((!size && !node.Folded) || node.Endless) return row;
-        string count = node.IsList ? node.Count == 1 ? Said("1 item") : Said($"{node.Count} items") : node.Count == 1 ? Said("1 value") : Said($"{node.Count} values");
-        return row.Put(row.Count > 0 ? "  " : "", default).Put(node.Folded ? $"{Dots} {count}" : count, theme.MutedStyle);
+        if (node.Endless) return node.Folded ? row.Put(row.Count > 0 ? "  " : "", default).Put(Dots, theme.MutedStyle) : row;
+        if (!size && !node.Folded) return row;
+        return row.Put(row.Count > 0 ? "  " : "", default).Put(node.Folded ? Dots + " " : "", theme.MutedStyle).Put(SizeOf(node));
     }
+
+    /// <summary>"3 items", or nothing when nobody knows it.</summary>
+    private Row SizeOf(DataNode node) => node.Endless ? [] : RowKit.Of(
+        node.IsList ? node.Count == 1 ? Said("1 item") : Said($"{node.Count} items") : node.Count == 1 ? Said("1 value") : Said($"{node.Count} values"), theme.MutedStyle);
 
     /// <summary>Adds a value behind its name. A long value goes on in the next rows, below its first letter.</summary>
     private void Add(Row lead, Row name, Row value, Row? below = null, int column = 0)
@@ -158,7 +244,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     private Row? Inline(DataNode node, int room)
     {
         if (node.Children is null) return Value(node);
-        if (node.Folded) return Part(node.IsList ? "[" : "{", CodePart.Sign).Put($" {Dots} {node.Count} ", _paint[CodePart.Comment]).Put(node.IsList ? "]" : "}", _paint[CodePart.Sign]);
+        if (node.Folded) return Part(node.IsList ? "[" : "{", CodePart.Sign).Put(node.Endless ? $" {Dots} " : $" {Dots} {node.Count} ", _paint[CodePart.Comment]).Put(node.IsList ? "]" : "}", _paint[CodePart.Sign]);
         if (node.Children.Count == 0) return Part(node.IsList ? "[]" : "{}", CodePart.Sign);
         if (node.Children.Count * 3 > room || (!Compact && (!node.IsList || node.Children.Any(child => child.Children is { Count: > 0 })))) return null;
 
@@ -339,8 +425,7 @@ internal sealed class DataRows(UiTheme theme, int width, bool json)
     {
         foreach (DataNode child in node.Children!)
         {
-            string own = child.IsItem ? $"[{child.Name}]" : child.Name.AsSpan().ContainsAny(" .[]\"") ? $"[{DataNode.Quoted(child.Name)}]" : child.Name;
-            string point = path.Length > 0 && own[..Math.Min(1, own.Length)] != "[" ? "." : string.Empty;
+            string own = child.Step, point = path.Length > 0 ? DataNode.Point(own) : string.Empty;
             if (child.Children is { Count: > 0 } && !child.Folded)
             {
                 Paths(child, path + point + own);

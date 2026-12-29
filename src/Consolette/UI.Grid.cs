@@ -23,6 +23,30 @@ public static partial class UI
     }
 
     /// <summary>
+    /// Shows a tree on the whole window: the user moves with the arrows and opens and closes the branches with → ← and Enter, all of them with + and -.
+    /// q or Esc closes it. <c>UI.Browse(Tree.FromPaths(files))</c>. In a pipe or a file it prints the tree.
+    /// </summary>
+    public static void Browse(Tree tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        tree.Browse();
+    }
+
+    /// <summary>Shows JSON on the whole window, and the user opens and closes its groups: <c>UI.Browse(JsonView.From(json))</c>.</summary>
+    public static void Browse(JsonView json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        json.Browse();
+    }
+
+    /// <summary>Shows any object on the whole window, and the user opens and closes its parts: <c>UI.Browse(new ObjectView(order))</c>.</summary>
+    public static void Browse(ObjectView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        view.Browse();
+    }
+
+    /// <summary>
     /// Shows a list as a table on the whole window and returns the row that the user takes: <c>Server server = UI.Pick(servers);</c>.
     /// Esc and Ctrl+C throw <see cref="OperationCanceledException"/>. Throws <see cref="InvalidOperationException"/> when nobody can
     /// answer: the input is a pipe without more lines.

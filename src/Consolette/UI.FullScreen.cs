@@ -302,12 +302,20 @@ public sealed partial class UiScreen : IDisposable
     private void Speak()
     {
         UiComponent picture = _draw!();
-        string text = WithParts(() => picture.ToText(Width));
+        string text = WithParts(() => picture.TextOf(Width));
         _pressed = false;
         if (text == _spoken) return;
         if (_spoken is not null) _output.WriteLine();
         _spoken = text;
-        _output.Print(picture);
+        _speaks = this;
+        try
+        {
+            _output.Print(picture);
+        }
+        finally
+        {
+            _speaks = null;
+        }
     }
 
     private void DrawNow()

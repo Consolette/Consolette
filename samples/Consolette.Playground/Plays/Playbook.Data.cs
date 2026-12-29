@@ -31,7 +31,7 @@ public static partial class Playbook
             .Toggle("High values", g => g.RowTone(x => x.Value > 90, Tone.Warning))
             .Toggle("Details", g => g.Details(x => new Pane(x.Name, x.Group).Title("Details"))),
 
-        Play.Of("Tree", k => Tree.FromPaths(k.Pick<string[]>("Data")))
+        Play.Window("Tree", k => Tree.FromPaths(k.Pick<string[]>("Data")), t => t.Browse())
             .Choice("Style", Looks<TreeStyle>(typeof(TreeStyles)), (t, style) => t.Style(style))
             .Data(
             [

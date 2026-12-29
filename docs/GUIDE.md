@@ -512,6 +512,31 @@ record Server(string Name, string Region, double Load);
 UI.Pager("app.log", File.ReadAllText("app.log"));
 ```
 
+A tree, JSON and any object open and close with the keys: `→` opens and goes in, `←` closes and goes up, `Enter` and the space bar
+switch, `+` opens everything, `-` closes everything and `*` opens all below. What `Depth` and `MaxItems` have left out is read when somebody opens it.
+
+```csharp
+UI.Browse(Tree.FromPaths(["src/app.cs", "src/text/words.cs", "README.md"]));
+UI.Browse(JsonView.From(File.ReadAllText("order.json")).Depth(2));
+
+var order = new { Id = 1041, Customer = new { Name = "Ann", City = "London" } };
+UI.Browse(new ObjectView(order));
+```
+
+The same keys work in every window of yours. The program can fold too, and it hears what the user does:
+
+```csharp
+var files = Tree.FromPaths(["src/app.cs", "src/text/words.cs", "README.md"])
+    .OnChoose(file => UI.Toast(file.Path))
+    .OnToggle(folder => UI.Toast($"{folder.Title} is {(folder.IsFolded ? "closed" : "open")}"));
+files.Find("src/text")?.Fold();
+
+UI.FullScreen(files);
+```
+
+A tree that is made new for every picture, as in `UI.FullScreen(() => Tree.FromPaths(paths))`, keeps what is open: the branches are found again by
+their names. Keep it in a variable when it is not in every picture, for example on a page that comes and goes, or when it is made in `Build()` of a part of your own.
+
 In a pipe or a file `UI.Browse` and `UI.Pager` print everything as usual, so `tool > list.txt` works.
 
 ## A screen of several parts

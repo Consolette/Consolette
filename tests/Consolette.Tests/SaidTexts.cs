@@ -29,7 +29,7 @@ internal static partial class SaidTexts
     }
 
     /// <summary>The names of keys. A pair that begins with one of them is a key and what it does.</summary>
-    [GeneratedRegex(@"^(Enter|Esc|Tab|Space( b)?|Home|End|Home End|type|arrows|letter|[←→↑↓]+|PgUp.*|PgDn|(Shift|Ctrl)\+.*|F1|0-9|1-.*|n N|d u|\] \[|[a-zA-Z/?])$")]
+    [GeneratedRegex(@"^(Enter|Esc|Tab|Space( b)?|Home|End|Home End|type|arrows|letter|[←→↑↓]+|PgUp.*|PgDn|(Shift|Ctrl)\+.*|F1|0-9|1-.*|n N|d u|\] \[|[a-zA-Z/?+*-])$")]
     private static partial Regex KeyName();
 
     /// <summary>A text that waits in a default value or in a page and is translated when it is shown.</summary>

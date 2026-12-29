@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the table and the pager on the whole window (UI.Browse, UI.Pick, UI.PickMany, UI.Pager) in a real pseudo-terminal.
+"""Checks tables, trees, JSON and the pager on the whole window (UI.Browse, UI.Pick, UI.PickMany, UI.Pager) in a real pseudo-terminal.
 
 usage: python3 tests/terminal/grid_check.py [--show]
 
@@ -17,6 +17,8 @@ import input_check as ic  # it puts "-" before the arguments, so the next line c
 import resize_check as rc
 from input_check import CTRL_C, DOWN, END, ENTER, ESC, RIGHT, UP
 
+LEFT = "\x1b[D"
+
 PAGE_DOWN, CTRL_S = b"\x1b[6~", "\x13"
 ic.PROGRAM = '''using Consolette;
 var servers = Enumerable.Range(1, 300).Select(i => new Server($"srv-{i}", i % 3 == 0 ? "London" : "Leeds", i * 7 % 100, i % 2 == 0)).ToArray();
@@ -33,6 +35,8 @@ switch (args[0])
     case "csv": UI.Browse(Table.FromCsv(Console.In.ReadToEnd())); Console.WriteLine("end"); break;
     case "pager": UI.Pager("app.log", log); Console.WriteLine("end"); break;
     case "short": UI.Pager("app.log", "two\\nlines"); Console.WriteLine("end"); break;
+    case "tree": UI.Browse(new Tree("shop").Add("src", s => { for (int i = 1; i <= 60; i++) s.Leaf($"file-{i}.cs"); }).Add("docs", d => d.Leaf("guide.md")).Leaf("README.md")); Console.WriteLine("end"); break;
+    case "json": UI.Browse(JsonView.From(Console.In.ReadToEnd()).Depth(1)); Console.WriteLine("end"); break;
     case "less": UI.Pager(Console.In.ReadToEnd()); Console.WriteLine("end"); break;
 }
 record Server(string Name, string Region, double Load, bool Online);
@@ -172,6 +176,46 @@ def cases(app):
 
     def grid_with_another_size():
         return another_size("browse", [DOWN, DOWN, CTRL_S])
+
+    def tree():
+        t = Tool(app, "tree", need="all keys", cols=70, rows=12)
+        first = t.lines()
+        t.keys(DOWN, LEFT)
+        closed = t.lines()
+        t.keys(RIGHT, END)
+        last = t.lines()
+        t.keys("-", "+", "\x1b[H")
+        opened = t.lines()
+        t.keys("q")
+        t.end()
+        return t.problems((first[:3] == ["▾ shop" + " " * 63 + "┃", "├─ ▾ src" + " " * 61 + "┃", "│  ├─ file-1.cs" + " " * 54 + "│"], f"wrong first picture: {first}"),
+                          (closed[:4] == ["▾ shop", "├─ ▸ src  … 60", "├─ ▾ docs", "│  ╰─ guide.md"], f"the left arrow does not close: {closed}"),
+                          (any(r.startswith("╰─ README.md") for r in last), f"End does not go to the end: {last}"), (opened[:2] == first[:2], f"+ does not open everything: {opened}"),
+                          (t.lines() == ["line before", "end"], "the window is not as it was before"), (t.process.returncode == 0, "wrong exit code"))
+
+    def tree_ctrl_c():
+        t = Tool(app, "tree", need="all keys")
+        t.keys(DOWN, CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["line before"], "the window is not as it was before"))
+
+    def tree_with_another_size():
+        return another_size("tree", [DOWN, DOWN])
+
+    def tree_in_a_file():
+        t = Tool(app, "tree", stdout=False, need=None)
+        t.end()
+        return t.problems((t.out.startswith("shop\n├─ src\n│  ├─ file-1.cs\n") and t.out.endswith("╰─ README.md\nend\n") and "\x1b" not in t.out, f"the file does not have the normal tree: {t.out[:80]}"),)
+
+    def json_from_a_pipe():
+        t = Tool(app, "json", stdin='{"id": 7, "customer": {"name": "Ann", "city": "London"}}', need="all keys")
+        first = t.lines()
+        t.keys(DOWN, DOWN, RIGHT)
+        shown = t.lines()
+        t.keys("q")
+        t.end()
+        return t.problems(("  ▸ \"customer\": { … 2 }" in first, f"wrong first picture: {first}"), (any("London" in r for r in shown), f"the keys do not come from the terminal: {shown}"),
+                          (t.lines() == ["line before", "end"], "the window is not as it was before"))
 
     def pager_with_another_size():
         return another_size("pager", [])

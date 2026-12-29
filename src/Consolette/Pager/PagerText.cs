@@ -56,7 +56,7 @@ internal sealed class PagerText
         if (TextOf(content) is not { } text)
         {
             width = wraps ? width : Math.Max(width, Widest);
-            List<Row> made = content.RowsFor(width);
+            List<Row> made = UiScreen.Still(() => content.RowsFor(width)); // the pager has the keys
             int head = Math.Min(content.HeadRows(width), made.Count);
             List<Row> body = made.GetRange(head, made.Count - head);
             return new PagerText(body, body, null, made.GetRange(0, head));
