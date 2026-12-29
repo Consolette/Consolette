@@ -67,6 +67,35 @@ def notes(folder, *args):
     return re.sub(r"\(\[[0-9a-f]{7,}\]\(https://github\.com/fihorvat/Consolette/commit/[0-9a-f]{7,}\)\)", "(link)", said).strip()
 
 
+def test_ship():
+    """Only the commit that GitHub has tested goes to main, also when somebody commits while it works."""
+    folder = repository("ship")
+    shutil.copy(os.path.join(ROOT, "tools", "ship.sh"), os.path.join(folder, "tools", "ship.sh"))
+    commit(folder, "feat: say hello\n\n- add a text")
+    begun, answer = os.path.join(WORK, "ship-begun"), os.path.join(WORK, "ship-answer")
+    with open(os.path.join(folder, "tools", "ci_green.sh"), "w") as file:
+        # Not finished at the first look. In this time a new commit is made.
+        file.write(f'#!/bin/sh\n[ -e "{begun}" ] && exit "$(cat "{answer}")"\ntouch "{begun}"\n'
+                   'git commit --quiet --allow-empty -m "docs: explain more\n\n- add a page" >/dev/null 2>&1\nexit 2\n')
+    os.chmod(os.path.join(folder, "tools", "ci_green.sh"), 0o755)
+    place = lambda name: run(folder, "git", "rev-parse", name)[1].strip()
+    ENV["SHIP_WAIT"] = "0"
+    for result, name in ((1, "red"), (0, "green")):
+        if os.path.exists(begun):
+            os.remove(begun)
+        with open(answer, "w") as file:
+            file.write(str(result))
+        tested, before = place("HEAD"), run(folder, "git", "ls-remote", "origin", "refs/heads/main")[1]
+        code, said = run(folder, "sh", "tools/ship.sh")
+        after = run(folder, "git", "ls-remote", "origin", "refs/heads/main")[1]
+        check(f"ship: a commit was made while GitHub worked ({name})", place("HEAD") != tested, said)
+        if result:
+            check("ship: red leaves main as it was", code == 1 and after == before, said + after)
+        else:
+            check("ship: green sends the tested commit and not the new one", code == 0 and after.startswith(tested), said + after)
+    del ENV["SHIP_WAIT"]
+
+
 def test_notes():
     folder = repository("notes")
     commit(folder, "feat(table): group rows\n\n- add GroupBy")
@@ -158,7 +187,7 @@ def test_release():
 
 
 try:
-    test_check(), test_notes(), test_messages(), test_release()
+    test_check(), test_notes(), test_messages(), test_ship(), test_release()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")

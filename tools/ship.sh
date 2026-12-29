@@ -19,4 +19,5 @@ while :; do
   [ $tries -ge 240 ] && { echo "ship: no result after 40 minutes, main was not touched. Look with: gh run list"; exit 1; }
   sleep "${SHIP_WAIT:-10}"
 done
-git push origin HEAD:main && echo "ship: DONE, $sha is on main"
+# Not HEAD: somebody can commit while GitHub works, and nobody has tested that commit yet.
+git push origin "$sha:refs/heads/main" && echo "ship: DONE, $sha is on main"
