@@ -2,7 +2,7 @@
 
 The site is served below /Consolette/, as GitHub Pages does it, so an address that begins at the root would be found here.
 """
-import functools, http.server, os, tempfile, threading
+import functools, http.server, os, tempfile, threading, time
 from chrome import Chrome
 
 LIVES = "!!document.querySelector('.living pre')"
@@ -37,8 +37,8 @@ class Checks:
         good = page.wait(f"({script}).includes({quoted(wanted)})", 6)
         self.ok(what, good, "" if good else f"'{wanted}' is not in: {page.run(script)}")
 
-    def open(self, address, width=1280, height=900, dark=False, touch=False, lives=True):
-        page = self.chrome.page(self.base + address, width, height, dark, touch)
+    def open(self, address, width=1280, height=900, dark=False, touch=False, lives=True, calm=False):
+        page = self.chrome.page(self.base + address, width, height, dark, touch, calm)
         if lives:
             self.ok(f"{address} at {width} becomes alive", page.wait(LIVES, 30), page.run("document.body.innerText.slice(0, 300)"))
         return page
@@ -206,6 +206,28 @@ class Checks:
         self.has(page, "the start page shows the answer", LINE, '"Durham"')
         self.end(page, "index.html")
 
+    def calm(self):
+        """Who asked for less motion sees pictures that stand still, and can start each of them."""
+        page = self.open("dialog.html", lives=False, calm=True)
+        number = "document.querySelector('.frameno').textContent"
+        page.run("new Promise(done => setTimeout(done, 1800))")
+        self.ok("nothing plays by itself for less motion", page.run(number) == "3/4", page.run(number))
+        page.click(".playbtn")
+        since = time.monotonic()
+        page.run("new Promise(done => setTimeout(done, 700))")
+        self.ok("a film has the same times for less motion", page.run(number) == "3/4", page.run(number))
+        self.ok("Play works for less motion", page.wait(f"{number} === '4/4'", 5) and time.monotonic() - since > 1.2, page.run(number))
+        self.end(page, "dialog.html")
+
+        page = self.open("toast.html#try", calm=True)
+        page.run("(() => { const s = document.getElementById('knob-style'); s.value = 'Timer'; s.dispatchEvent(new Event('change')); })()")
+        self.has(page, "a message with its time stands still for less motion", PICTURE, "╰━━━━━━━━━━━━━━━━━━━━━━╯")
+        page.run("new Promise(done => setTimeout(done, 900))")
+        self.has(page, "and it stays like this", PICTURE, "╰━━━━━━━━━━━━━━━━━━━━━━╯")
+        page.click(".said button")
+        self.has(page, "Play lets its time pass", PICTURE, "━─╯")
+        self.end(page, "toast.html")
+
     def every(self):
         """Every component opens, draws something and takes a key."""
         page = self.open("playground.html#try")
@@ -235,7 +257,7 @@ def run(chrome_path, site, tell=print):
         try:
             with Chrome(chrome_path, MOUSE) as chrome:
                 checks = Checks(chrome, f"http://127.0.0.1:{server.server_port}/Consolette/", tell)
-                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.every):
+                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.calm, checks.every):
                     check()
             with Chrome(chrome_path, NO_MOUSE) as checks.chrome:
                 checks.no_mouse()

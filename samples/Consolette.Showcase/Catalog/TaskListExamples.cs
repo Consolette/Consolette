@@ -71,7 +71,7 @@ public static class TaskListExamples
                     step.Text(text);
                     await Task.Delay(500, step.Token); // the token stops it when the list is cancelled
                 }
-                """),
+                """).Moves(SpinnerStyles.Dots),
         Example.Of("TaskList", "A list that does not run", "Show how something went that ran somewhere else.",
             () => new TaskList()
                 .Title("Deployment 4711")
@@ -86,7 +86,7 @@ public static class TaskListExamples
                 .Add("On its way", WorkState.Running, 0, "Vienna")
                 .Add("Delivered", WorkState.Waiting)
                 .Style(TaskListStyles.Tree)
-                .InPane("Parcel 4711")),
+                .InPane("Parcel 4711")).Moves(TaskListStyles.Tree.Spinner),
         .. Presets.Examples<TaskListStyle>("TaskList", typeof(TaskListStyles), style => new TaskList()
             .Add("Restore", WorkState.Done, 1.2, "184 packages")
             .Add("Build", WorkState.Warning, 8.4, "2 warnings")
@@ -95,6 +95,7 @@ public static class TaskListExamples
                 .Add("Browser", WorkState.Running, 14, "12 of 40"))
             .Add("Sign", WorkState.Skipped, 0, "no certificate")
             .Add("Publish", WorkState.Waiting)
-            .Style(style)),
+            .Style(style))
+            .Zip(Presets.Of<TaskListStyle>(typeof(TaskListStyles)), (example, look) => look.Style.Running.Length == 0 ? example.Moves(look.Style.Spinner) : example),
     ];
 }

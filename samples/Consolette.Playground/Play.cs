@@ -116,6 +116,7 @@ internal sealed class ComponentPlay<T>(string component, Func<Knobs, T> start, s
 {
     private readonly List<(string Knob, Func<T, Knobs, T> Use, string Code)> _calls = [];
     private Func<T, T>? _onlyHere;
+    private (Func<Knobs, bool> When, Action<T> Show)? _lives;
 
     /// <summary>One of several ready-made values, and the call that sets it.</summary>
     public ComponentPlay<T> Choice<TValue>(string name, IReadOnlyList<Option<TValue>> options, Func<T, TValue, T> use, string? start = null,
@@ -143,6 +144,16 @@ internal sealed class ComponentPlay<T>(string component, Func<Knobs, T> start, s
         return this;
     }
 
+    /// <summary>
+    /// With these values its time can be seen. So it moves here as in a program: it is shown, goes by itself and comes again.
+    /// The code still prints it.
+    /// </summary>
+    public ComponentPlay<T> Lives(Func<Knobs, bool> when, Action<T> show)
+    {
+        _lives = (when, show);
+        return this;
+    }
+
     private ComponentPlay<T> Calls(string knob, Func<T, Knobs, T> use, string code)
     {
         _calls.Add((knob, use, code));
@@ -159,7 +170,9 @@ internal sealed class ComponentPlay<T>(string component, Func<Knobs, T> start, s
         return CodeText.Whole(CodeText.Chain(CodeText.Fill(before, k), CodeText.Fill(CodeText.Body(startCode), k), calls, end), k);
     }
 
-    public override Stage Start(Knobs k) => stage(() => Build(k, all: false) is var built && _onlyHere is not null ? _onlyHere(built) : built);
+    public override Stage Start(Knobs k) => _lives is var (when, show) && when(k)
+        ? new AgainStage(() => show(Build(k, all: false)))
+        : stage(() => Build(k, all: false) is var built && _onlyHere is not null ? _onlyHere(built) : built);
 
     internal override T Build(Knobs k, bool all) =>
         _calls.Where(call => k.Changed(call.Knob) || all && k.Find(call.Knob).Kind != KnobKind.Toggle && k[call.Knob] is not (Knob.Auto or ""))

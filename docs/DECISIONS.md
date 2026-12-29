@@ -116,6 +116,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **A log file gets everything, whatever `Level` says.** Writing to it never ends the program; one failure is reported once. `.json` means one JSON object per line.
 - **`AddConsolette` takes the default console logger away.** Otherwise every line comes twice. The package uses only public API of the library, so both can have different versions.
 - **A film has fixed times for its keys** (0.7 s before typing, about 0.1 s per letter), so the same program gives the same film.
+- **A film of an example keeps the real times.** Each picture knows how long it stays, 1.4 seconds after a key and 2.5 seconds at the end, and the terminal and the website read the same numbers. With one step for all films a dialog was over in half a second. The website has fewer pictures of a long film, not a shorter one.
 - **`UiOutput.Terminal(output, keys, size)` is a terminal of its own,** for a program that serves people over a connection. Each one has its own moving pictures.
 - **Tests of speed count the best of three tries.** Slow code is slow every time; a busy computer is no mistake of the code. The limits are lower than before.
 - **A component and its looks are two files: `X.cs` and `XStyle.cs`.** A test checks it, and that no file of the library has more than 850 lines.

@@ -115,7 +115,9 @@ public static partial class Playbook
             .Text("Text", "3 files were saved")
             .Choice("Tone", Tones, "Success")
             .Text("Title", "", (t, title) => t.Title(title))
-            .Text("Sign", "", (t, sign) => t.Sign(sign)),
+            .Text("Sign", "", (t, sign) => t.Sign(sign))
+            .Number("Seconds", 1, 20, (t, seconds) => t.Stays(TimeSpan.FromSeconds(seconds)))
+            .Lives(k => k.Pick<ToastStyle>("Style").ShowsTime, toast => toast.At(Spot.TopLeft).Show()),
 
         Play.Of("TextPath", k => new TextPath(k.Text("Path")))
             .Choice("Style", Looks<PathStyle>(typeof(PathStyles)), (p, style) => p.Style(style))

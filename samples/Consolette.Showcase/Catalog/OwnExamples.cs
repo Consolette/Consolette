@@ -134,7 +134,7 @@ public static class OwnExamples
                 """,
         },
         Example.Of("Your own", "A spinner", "Every text is one picture of the movement.",
-            () => new Spinner("Waiting for the tide").Style(SpinnerStyle.From("≈≈≈≈", "≈~≈≈", "≈≈~≈", "≈≈≈~") with { Interval = 150 })),
+            () => new Spinner("Waiting for the tide").Style(SpinnerStyle.From("≈≈≈≈", "≈~≈≈", "≈≈~≈", "≈≈≈~") with { Interval = 150 })).Moves(4, 150),
         Example.Of("Your own", "A method of UI", "With an extension block your component is used like the ones of the library.",
             () => UI.Line("Balance ").Styled("129 €", Tone.Success),
             code: """

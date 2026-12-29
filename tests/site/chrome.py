@@ -71,18 +71,19 @@ class Chrome:
         message, self.rest = self.rest.split(b"\0", 1)
         return json.loads(message)
 
-    def page(self, address, width, height, dark=False, touch=False):
-        return Page(self, address, width, height, dark, touch)
+    def page(self, address, width, height, dark=False, touch=False, calm=False):
+        return Page(self, address, width, height, dark, touch, calm)
 
 
 class Page:
-    def __init__(self, chrome, address, width, height, dark, touch):
+    def __init__(self, chrome, address, width, height, dark, touch, calm):
         self.chrome = chrome
         target = chrome.order("Target.createTarget", url="about:blank")["targetId"]
         self.target, self.session = target, chrome.order("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
         for domain in ("Page", "Runtime", "Network"):
             self.order(domain + ".enable")
-        self.order("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}])
+        self.order("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "dark" if dark else "light"},
+                                                              {"name": "prefers-reduced-motion", "value": "reduce" if calm else "no-preference"}])
         self.order("Emulation.setFocusEmulationEnabled", enabled=True)
         self.size(width, height, touch)
         self.go(address)

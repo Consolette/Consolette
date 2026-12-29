@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the right side of the showcase app, where a component is tried out, in a real pseudo-terminal.
+"""Checks the page of a component in the showcase app and its right side, where it is tried out, in a real pseudo-terminal.
 
 usage: python3 tests/terminal/play_check.py [--show]
 
@@ -9,7 +9,8 @@ usage: python3 tests/terminal/play_check.py [--show]
   3. c puts exactly the code of the picture into the clipboard;
   4. what moves goes on without a key, stands still at its end and starts again with Enter;
   5. in a narrower or wider window the knobs go below the picture or beside it, and nothing of the old picture is left;
-  6. q, Esc and Ctrl+C leave a clean terminal, also while the component has the keys.
+  6. q, Esc and Ctrl+C leave a clean terminal, also while the component has the keys;
+  7. the film of a dialog stays long enough at every picture to read it.
 Needs a finished Release build. Works on macOS and Linux. Runs in under a minute.
 """
 import base64, os, re, signal, sys, time
@@ -24,11 +25,11 @@ CTRL_E = b"\x05"
 
 
 class App(ic.Tool):
-    """The showcase app with the page of a component, already on its right side."""
+    """The showcase app with the page of a component, already on its right side when it is tried out."""
     size = staticmethod(rc.Run.size)
     resize = rc.Run.resize
 
-    def __init__(self, page, rows=30, cols=110):
+    def __init__(self, page, rows=30, cols=110, tried=True):
         super().__init__(SHOWCASE, rows=rows, cols=cols, need="type to search")
         self.problem = []
         self.keys(":")
@@ -36,8 +37,9 @@ class App(ic.Tool):
         self.keys(page)
         self.keys(ENTER)
         self.see("Tab try it out")
-        self.keys("\t")
-        self.see("▶ ")
+        if tried:
+            self.keys("\t")
+            self.see("▶ ")
 
     def text(self):
         return "\n".join(self.lines())
@@ -140,6 +142,17 @@ def moves():
     return t.leave("q")
 
 
+def films():
+    t, began = App("dialog", tried=False), []
+    for picture in ("✓ Send the report?", "▐ Yes ▌", "▐ No ▌", "▐ Yes ▌", "✓ Send the report?"):
+        t.see(picture, seconds=20)
+        began.append(time.monotonic())
+    stayed = [after - before for before, after in zip(began[1:], began[2:])]
+    if min(stayed) < 0.8:  # they stay 1.4 seconds, and this program looks a moment later
+        t.problem.append(f"the pictures of a dialog stay only {', '.join(f'{seconds:.2f}' for seconds in stayed)} seconds")
+    return t.leave("q")
+
+
 def windows():
     t = App("table", rows=30, cols=120)
     beside = lambda: any("api-1" in line and re.search(r"(Style|Data|Title) ", line) for line in t.lines())
@@ -163,7 +176,7 @@ def ctrl_c():
 
 
 CASES = {"a question gets the keys": question, "Esc twice": esc_twice, "letters are text or commands": letters, "the clipboard": copy,
-         "what moves": moves, "other windows": windows, "Ctrl+C": ctrl_c}
+         "what moves": moves, "the film of a dialog": films, "other windows": windows, "Ctrl+C": ctrl_c}
 
 
 def run(name):

@@ -215,7 +215,7 @@ public static class SpinnerExamples
             """
             UI.Status("Loading", () => Thread.Sleep(2000)); // your work
             """,
-            wait => UI.Status("Loading", () => wait(3)), every: 0.1),
+            wait => UI.Status("Loading", () => wait(3))),
         Movie.Example("Spinner", "Another spinner", "Every preset below can be used for a status, a progress and a list of steps.",
             """
             UI.Status("Loading", status =>
@@ -228,13 +228,13 @@ public static class SpinnerExamples
             {
                 status.Spinner(SpinnerStyles.Pulse);
                 wait(3);
-            }), every: 0.1),
+            })),
         .. Presets.Of<SpinnerStyle>(typeof(SpinnerStyles)).Select(p => new Example
         {
             Component = "Spinner", Name = p.Name,
             Description = $"SpinnerStyles.{p.Name}",
             Build = _ => new Spinner("Loading").Style(p.Style),
-            Steps = _ => [.. Enumerable.Range(0, p.Style.Frames.Length).Select(i => new Spinner("Loading").Style(p.Style).ShowFrame(i))],
+            Steps = _ => Step.Round(p.Style.Interval, [.. Enumerable.Range(0, p.Style.Frames.Length).Select(i => new Spinner("Loading").Style(p.Style).ShowFrame(i))]),
             Code = $"new Spinner(\"Loading\").Style(SpinnerStyles.{p.Name}).Print();",
         }),
     ];
@@ -262,7 +262,7 @@ public static class StatusExamples
             {
                 wait(3);
                 return 12;
-            }), every: 0.1),
+            })),
         Movie.Example("Status", "Several steps", "Say how each step went. A new text begins the next one.",
             """
             using var status = UI.Status("Connecting to db-1");

@@ -68,18 +68,20 @@
     if (number) number.textContent = `${Number(frame) + 1}/${box.dataset.frames}`;
   }
 
-  // One clock for all animations. Pictures outside of the window stand still.
+  // One clock for all films. Every picture stays as long as the page says, and the showcase in a terminal has the same times.
+  // Pictures outside of the window stand still.
   const moving = new Map();
   let clock = 0;
+  const timesOf = box => box.dataset.times.split(' ').map(Number);
   function tick() {
     const now = performance.now();
-    const due = [...moving].filter(([box, m]) => now >= m.next && seen(box));
-    for (const [box, m] of due) {
-      const frame = (Number(box.dataset.current || 0) + 1) % m.count;
+    const due = [...moving].filter(([box, film]) => now >= film.next && seen(box));
+    for (const [box, film] of due) {
+      const frame = (Number(box.dataset.current || 0) + 1) % film.times.length;
       box.dataset.current = frame;
       paint(box);
-      // The end of a piece of work stays longer.
-      m.next = now + (m.step > 150 && frame === m.count - 1 ? 1500 : m.step);
+      // The time counts from the moment when the picture was due. Else this clock would make every film a little slower.
+      film.next = (now - film.next < 100 ? film.next : now) + film.times[frame];
     }
   }
   function seen(box) {
@@ -87,7 +89,8 @@
     return r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   }
   function play(box, on) {
-    if (on) moving.set(box, { count: Number(box.dataset.frames), step: Number(box.dataset.step || 110), next: 0 });
+    const times = timesOf(box);
+    if (on) moving.set(box, { times, next: performance.now() + times[Number(box.dataset.current || 0)] });
     else moving.delete(box);
     const button = box.querySelector('.playbtn');
     if (button) button.textContent = on ? 'Pause' : 'Play';
@@ -96,8 +99,12 @@
   }
   for (const box of all('.example')) {
     const bar = box.querySelector('.playbar');
-    if (bar) { box.dataset.frames = bar.dataset.frames; box.dataset.step = bar.dataset.step; }
-    if (bar && !calm.matches) play(box, true);
+    if (!bar) continue;
+    Object.assign(box.dataset, { frames: bar.dataset.frames, times: bar.dataset.times });
+    if (!calm.matches) { play(box, true); continue; }
+    // A person who asked for less motion sees the middle, because the first picture is often empty. Play goes on from there.
+    box.dataset.current = Math.floor(bar.dataset.frames / 2);
+    paint(box);
   }
 
   // ---------------------------------------------------------------- the large picture of the start page
@@ -121,10 +128,17 @@
       keys.forEach(k => { k.checked = k.value === id; });
     }
     function change(on) {
-      timer = clearInterval(timer) ?? 0;
-      if (on) timer = setInterval(() => { if (seen(monitor) && !document.hidden) show(shots[(shots.findIndex(s => s.matches('.on')) + 1) % shots.length].id); }, 6500);
+      timer = clearTimeout(timer) ?? 0;
+      if (on) timer = setTimeout(next, stays());
       turn.setAttribute('aria-pressed', on);
       turn.textContent = on ? 'Stop changing' : 'Change by itself';
+    }
+    // A picture stays for some seconds, and a film until its end.
+    const shown = () => shots.findIndex(s => s.matches('.on'));
+    const stays = () => Math.max(6500, shots[shown()].dataset.times && !calm.matches ? timesOf(shots[shown()]).reduce((all, time) => all + time) : 0);
+    function next() {
+      if (seen(monitor) && !document.hidden) show(shots[(shown() + 1) % shots.length].id);
+      timer = setTimeout(next, stays());
     }
     // The control has one place for every width that the page has room for. A small phone has room for one, and needs no control.
     function measure() {

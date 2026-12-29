@@ -46,10 +46,10 @@ internal sealed class PictureBook
     /// The picture as one or more boxes, exactly one of them is visible: the frames of an animation, a second
     /// drawing for every other width where it looks different, and one more when a theme has other characters.
     /// </summary>
-    /// <param name="draw">The frames in a theme at a width.</param>
+    /// <param name="draw">The frames in a theme at a width, each with its milliseconds.</param>
     /// <param name="widths">The widths in columns, the largest first.</param>
     /// <param name="only">The only theme of the picture, or null for all.</param>
-    public SitePicture Draw(Func<UiTheme, int, IReadOnlyList<ScreenBuffer>> draw, IReadOnlyList<int> widths, UiTheme? only = null)
+    public SitePicture Draw(Func<UiTheme, int, IReadOnlyList<(ScreenBuffer Picture, int Milliseconds)>> draw, IReadOnlyList<int> widths, UiTheme? only = null)
     {
         var cuts = new List<Cut>();
         foreach (int width in widths)
@@ -60,27 +60,37 @@ internal sealed class PictureBook
         }
 
         // A picture of one theme keeps its colors, all others take those of the page.
-        Drawing? own = only is null ? null : Read(0, ScreenText.Html(draw(only, 1)[0], only));
+        Drawing? own = only is null ? null : Read(0, ScreenText.Html(draw(only, 1)[0].Picture, only));
         return new SitePicture(cuts, own is null ? "" : $"--bg:{own.Page};--fg:{own.Front}");
     }
 
-    private Cut DrawCut(Func<UiTheme, IReadOnlyList<ScreenBuffer>> draw, int width, UiTheme? only)
+    private Cut DrawCut(Func<UiTheme, IReadOnlyList<(ScreenBuffer Picture, int Milliseconds)>> draw, int width, UiTheme? only)
     {
         var frames = new List<List<Drawing>>();
+        List<int> times = [];
         for (int t = 0; t < _themes.Count; t++)
         {
             UiTheme theme = _themes[t].Theme;
             if (only is not null && !ReferenceEquals(only, theme)) continue;
-            IReadOnlyList<ScreenBuffer> buffers = draw(theme);
-            for (int f = 0; f < buffers.Count; f++)
+            foreach ((int f, (ScreenBuffer picture, int milliseconds)) in draw(theme).Index())
             {
-                if (frames.Count == f) frames.Add([]);
-                frames[f].Add(Read(t, ScreenText.Html(buffers[f], theme)));
+                if (frames.Count == f)
+                {
+                    frames.Add([]);
+                    times.Add(milliseconds);
+                }
+
+                frames[f].Add(Read(t, ScreenText.Html(picture, theme)));
             }
         }
 
         // A theme of the user can be on the page too. It has no name here, so it is drawn with its own colors.
-        if (frames.Count == 0 && only is not null) frames = [.. draw(only).Select(b => new List<Drawing> { Read(-1, ScreenText.Html(b, only)) })];
+        if (frames.Count == 0 && only is not null)
+        {
+            var film = draw(only);
+            frames = [.. film.Select(frame => new List<Drawing> { Read(-1, ScreenText.Html(frame.Picture, only)) })];
+            times = [.. film.Select(frame => frame.Milliseconds)];
+        }
 
         var boxes = new List<(string Tag, string Pre)>();
         int columns = 1, rows = 1;
@@ -99,19 +109,7 @@ internal sealed class PictureBook
         }
 
         // --n is the number of columns: a small box makes the letters smaller until all of them fit.
-        return new Cut(width, width, columns, rows, frames.Count, StepOf([.. frames.Select(f => string.Concat(f[0].Runs.Select(r => r.Text)))]), [.. boxes.Select(b => $"{b.Tag} style=\"--n:{columns}\">{b.Pre}</div>")]);
-    }
-
-    /// <summary>
-    /// The milliseconds of one frame. When only a few characters change it is a spinner, and it turns quickly.
-    /// Everything else shows how work goes on, and people want to read it.
-    /// </summary>
-    private static int StepOf(List<string> frames)
-    {
-        int changed = 0;
-        for (int f = 1; f < frames.Count; f++)
-            changed = Math.Max(changed, Math.Abs(frames[f].Length - frames[f - 1].Length) + frames[f].Zip(frames[f - 1]).Count(p => p.First != p.Second));
-        return changed <= 6 && frames.Count > 1 && frames.All(f => !f.Contains('\n')) ? 110 : Math.Clamp(4000 / Math.Max(1, frames.Count), 120, 420);
+        return new Cut(width, width, columns, rows, times, [.. boxes.Select(b => $"{b.Tag} style=\"--n:{columns}\">{b.Pre}</div>")]);
     }
 
     // ------------------------------------------------------------------ one picture
@@ -352,16 +350,16 @@ internal sealed class PictureBook
 
 /// <summary>One drawing of a picture. It is good for windows from <paramref name="Smallest"/> columns to <paramref name="Largest"/>.</summary>
 /// <param name="Columns">The columns that are used.</param>
-/// <param name="Step">The milliseconds between two frames.</param>
+/// <param name="Times">The milliseconds of every frame.</param>
 /// <param name="Html">The boxes, without the start of the first tag: the class comes from the place where the picture is.</param>
-internal sealed record Cut(int Largest, int Smallest, int Columns, int Rows, int Frames, int Step, List<string> Html);
+internal sealed record Cut(int Largest, int Smallest, int Columns, int Rows, IReadOnlyList<int> Times, List<string> Html);
 
 /// <summary>A picture at all its widths.</summary>
 /// <param name="Colors">CSS with the colors of the box when the picture has a theme of its own.</param>
 internal sealed record SitePicture(IReadOnlyList<Cut> Cuts, string Colors)
 {
-    public int Frames => Cuts[0].Frames;
-    public int Step => Cuts[0].Step;
+    public int Frames => Times.Count;
+    public IReadOnlyList<int> Times => Cuts[0].Times;
     public int Columns => Cuts[0].Columns;
 }
 

@@ -6,7 +6,8 @@ namespace Consolette.Showcase;
 /// </summary>
 public static class App
 {
-    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(100);
+    /// <summary>As often as the library draws what moves. Slower, and a fast spinner would leave out pictures.</summary>
+    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(50);
 
     /// <summary>Runs until the user quits with q, Esc in the menu, or Ctrl+C.</summary>
     public static void Run()

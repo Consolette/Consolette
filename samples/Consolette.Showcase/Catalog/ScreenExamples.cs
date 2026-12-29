@@ -95,7 +95,7 @@ public static class FullScreenExamples
         {
             Component = "FullScreen", Name = "A clock", Description = "With \"every\" the picture is drawn again and again. Only what changed is written, so nothing flickers.",
             Build = _ => Clock(41),
-            Steps = _ => [.. Enumerable.Range(41, 5).Select(Clock)],
+            Steps = _ => Step.Round(1000, [.. Enumerable.Range(41, 5).Select(Clock)]),
             Code = """
                 var start = new DateTime(2026, 5, 1, 10, 41, 40);
                 int seconds = 0;
@@ -107,7 +107,7 @@ public static class FullScreenExamples
         {
             Component = "FullScreen", Name = "Own keys", Description = "Your function gets every key. When it returns false, the window closes.",
             Build = _ => Menu(1),
-            Steps = _ => [Menu(0), Menu(1), Menu(2), Menu(1)],
+            Steps = _ => Step.Keys(Menu(0), Menu(1), Menu(2), Menu(1)),
             Code = """
                 int row = 1;
                 UI.FullScreen(
@@ -125,7 +125,7 @@ public static class FullScreenExamples
         {
             Component = "FullScreen", Name = "Parts that work", Description = "Lists, fields, tables and texts get their keys by themselves. Tab goes from one to the next, and the one with the keys has the main color.",
             Build = _ => Parts(keys => keys.Down()),
-            Steps = _ => [Parts(_ => { }), Parts(keys => keys.Down()), Parts(keys => keys.Down().Tab().Down(4)), Parts(keys => keys.Down().Tab().Type("/error"))],
+            Steps = _ => Step.Keys(Parts(_ => { }), Parts(keys => keys.Down()), Parts(keys => keys.Down().Tab().Down(4)), Parts(keys => keys.Down().Tab().Type("/error"))),
             Code = """
                 var screen = Split.Columns("servers", "log").Area("servers", a => a.Size(16));
                 screen["servers"].Title("Servers").Show(new Select<Server>().Items(servers, s => s.Name));
@@ -137,7 +137,7 @@ public static class FullScreenExamples
         {
             Component = "FullScreen", Name = "Keys with names", Description = "Say a key once: it works, it stands in the last line, ? shows all keys, and Ctrl+P finds them by name.",
             Build = _ => Named(keys => keys.Type("+")),
-            Steps = _ => [Named(_ => { }), Named(keys => keys.Type("+")), Named(keys => keys.Type("+?")), Named(keys => keys.Type("+").Press(ConsoleKey.P, with: ConsoleModifiers.Control))],
+            Steps = _ => Step.Keys(Named(_ => { }), Named(keys => keys.Type("+")), Named(keys => keys.Type("+?")), Named(keys => keys.Type("+").Press(ConsoleKey.P, with: ConsoleModifiers.Control))),
             Code = """
                 int orders = 1420;
                 UI.FullScreen(
@@ -148,7 +148,7 @@ public static class FullScreenExamples
                 """,
         },
         Example.Of("FullScreen", "Work that waits", "With \"await\" the picture follows the window while your code waits. Every thread can call Refresh.",
-            () => new Pane("Loading …").Title("Orders").Height(5).Expand(),
+            () => Orders("Loading …"),
             code: """
                 await UI.FullScreen(async screen =>
                 {
@@ -157,7 +157,10 @@ public static class FullScreenExamples
                     screen.Show(new Pane("1,420 orders").Title("Orders"));
                     await screen.ReadKeyAsync();
                 });
-                """),
+                """) with
+        {
+            Steps = _ => Step.Work(1000, Orders("Loading …"), Orders("1,420 orders")),
+        },
         Example.Of("FullScreen", "Your own loop", "Show, ReadKey, change one area, show again. The layout follows the size of the window by itself.",
             () => new Split("head", "main", "foot")
                 .Area("head", head => head.Size(1))
@@ -234,6 +237,8 @@ public static class FullScreenExamples
         int orders = 1420;
         return Window(() => new Pane(new StatCard("Orders", orders)).Title("Shop"), names => names.On("+", "add one", () => orders++).On("Ctrl+R", "load again", () => orders = 1420), keys);
     }
+
+    private static UiComponent Orders(string text) => new Pane(text).Title("Orders").Height(5).Expand();
 
     private static UiComponent Clock(int second) => new Pane($"10:41:{second}").Title("Clock").Height(6).Expand();
 

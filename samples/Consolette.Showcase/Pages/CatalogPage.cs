@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Consolette.Rendering;
 using Consolette.Showcase.Catalog;
 
@@ -10,12 +9,11 @@ namespace Consolette.Showcase;
 /// </summary>
 public sealed class CatalogPage(Entry entry, string? name = null, int selected = 0) : ShowcasePage
 {
-    private const int FrameMs = 120;
-
     private readonly IReadOnlyList<Example> _examples = entry.Examples;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly bool _canPlay = PlayPanel.Has(entry.Name);
     private readonly ScrolledView _scroll = new();
+    private readonly Dictionary<(string Example, UiTheme Theme, string Language), IReadOnlyList<Step>> _films = [];
+    private (TimeProvider Clock, long At)? _began; // when the films of the page began
     private int _selected = selected;
     private bool _onlyCode;
     private PlayPanel? _play; // it stays as it is when the user comes back
@@ -66,7 +64,7 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
         _isPlaying = true;
     }
 
-    private void Select(int index) => (_selected, _scroll.Row, _play) = ((index + _examples.Count) % _examples.Count, 0, null);
+    private void Select(int index) => (_selected, _scroll.Row, _play, _began) = ((index + _examples.Count) % _examples.Count, 0, null, null);
 
     public override UiComponent Draw(int width, int height)
     {
@@ -139,11 +137,16 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
     internal UiComponent PreviewOf(Example example, int width, int height) =>
         new Stack(new BufferView(Picture(example, width)), "", new BufferView(Code(example, width)));
 
-    /// <summary>The picture of now: an animation shows one frame after the other.</summary>
+    /// <summary>The picture of now. A film begins with its first picture, and each one stays as long as the film says.</summary>
     private ScreenBuffer Picture(Example example, int width)
     {
-        IReadOnlyList<ScreenBuffer> frames = example.DrawFrames(UI.Theme, width);
-        return frames[(int)(_clock.ElapsedMilliseconds / FrameMs % frames.Count)];
+        TimeProvider clock = UI.Output.Clock;
+        if (_began?.Clock != clock) _began = (clock, clock.GetTimestamp());
+
+        // The page is drawn many times in a second, and to make all pictures of a film is too much work for that.
+        var key = (example.Name, UI.Theme, UI.Language);
+        if (!_films.TryGetValue(key, out IReadOnlyList<Step>? film)) _films[key] = film = example.Film(UI.Theme);
+        return example.Draw(Step.At(film, clock.GetElapsedTime(_began.Value.At)), UI.Theme, width);
     }
 
     private static ScreenBuffer Code(Example example, int width) => BufferView.Draw(new CodeBlock(example.Code, "csharp").Style(CodeStyles.Plain), width);

@@ -39,7 +39,7 @@ internal sealed partial class SiteWriter
         {
             Component = "Home", Name = "Progress", Description = "",
             Build = _ => Release(0),
-            Steps = _ => [.. Enumerable.Range(0, 13).Select(Release)],
+            Steps = _ => Step.Work(300, [.. Enumerable.Range(0, 13).Select(Release)]),
             Code = """
                 UI.Live(live =>
                 {
@@ -51,7 +51,7 @@ internal sealed partial class SiteWriter
                             new ProgressBar("Tests  ", Math.Clamp(i * 18 - 54, 0, 100)),
                             new ProgressBar("Upload ", Math.Clamp(i * 25 - 200, 0, 100)),
                             i < 12 ? UI.Line().Muted("3 jobs, they run one after the other") : UI.Line().Success("Version 2.0 is online")).Gap(1));
-                        Thread.Sleep(200);
+                        Thread.Sleep(300);
                     }
                 });
                 """,
@@ -60,7 +60,7 @@ internal sealed partial class SiteWriter
         {
             Component = "Home", Name = "Questions", Description = "",
             Build = _ => Questions(0),
-            Steps = _ => [.. Enumerable.Range(0, 15).Select(Questions)],
+            Steps = _ => [.. Step.Keys([.. Enumerable.Range(0, 11).Select(Questions)]).Select((step, i) => i is > 0 and < 4 ? new Step(step.Picture, TypedMs) : step)],
             Code = """
                 string name = UI.Ask("Project name?");
                 bool docker = UI.Confirm("Use Docker?", defaultToYes: true);
@@ -77,21 +77,23 @@ internal sealed partial class SiteWriter
         new ProgressBar("Upload ", Math.Clamp(i * 25 - 200, 0, 100)),
         i < 12 ? UI.Line().Muted("3 jobs, they run one after the other") : UI.Line().Success("Version 2.0 is online")).Gap(1);
 
+    /// <summary>A letter in the middle of a word stays as long as somebody needs to type the next one.</summary>
+    private const int TypedMs = 200;
+
     /// <summary>The questions one key after the other.</summary>
     private static UiComponent Questions(int i)
     {
         const string Answer = "shop";
         var rows = new List<UiComponent> { UI.Line("Project name? ").Accent(Answer[..Math.Min(i, 4)]).Text(i < 5 ? "▏" : "") };
-        if (i >= 5) rows.Add(UI.Line("Use Docker? ").Muted("[Y/n] ").Accent(i >= 7 ? "y" : "").Text(i < 7 ? "▏" : ""));
-        if (i >= 8)
+        if (i >= 5) rows.Add(UI.Line("Use Docker? ").Muted("[Y/n] ").Accent(i >= 6 ? "y" : "").Text(i < 6 ? "▏" : ""));
+        if (i >= 7)
         {
             rows.Add(UI.Line("Region?"));
-            int chosen = i < 10 ? 0 : i < 11 ? 1 : 2;
             string[] regions = ["London", "Durham", "Leeds"];
-            rows.AddRange(regions.Select((r, n) => n == chosen ? (UiComponent)UI.Line().Accent($"▶ {r}") : UI.Line($"  {r}")));
+            rows.AddRange(regions.Select((r, n) => n == Math.Min(i - 7, 2) ? (UiComponent)UI.Line().Accent($"▶ {r}") : UI.Line($"  {r}")));
         }
 
-        if (i >= 13) rows.Add(Lines.Ok("shop runs in Leeds"));
+        if (i >= 10) rows.Add(Lines.Ok("shop runs in Leeds"));
         while (rows.Count < 7) rows.Add(UI.Line(" "));
         return new Stack([.. rows]);
     }
@@ -132,7 +134,7 @@ internal sealed partial class SiteWriter
         const string Description = "A .NET library that draws your data as tables, charts, progress and questions in the terminal. It follows the size of the window and has 33 themes.";
         string description = Description.Replace("33", ThemeNames.All.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Index("Consolette", "index.html", "Page", "Start");
-        List<SitePicture> shots = [.. Shots.Select(s => _book.Draw(s.DrawFrames, Widths, s.Theme))];
+        List<SitePicture> shots = [.. Shots.Select(s => _book.Draw((theme, width) => s.DrawFilm(theme, width), Widths, s.Theme))];
 
         var body = new StringBuilder("<section class=\"hero\"><h1>Console output that people like to read</h1>");
         body.Append("<div class=\"pitch\"><p>Consolette is a library for .NET. You give it your data, it draws tables, charts, progress and questions that follow the size of the window.</p>");
@@ -167,7 +169,7 @@ internal sealed partial class SiteWriter
         {
             Example shot = Shots[i];
             string id = SiteText.Slug(shot.Name);
-            html.Append($"<div class=\"example shot{(i == 0 ? " on" : "")}\" id=\"{id}\"{(shots[i].Frames > 1 ? $" data-frames=\"{shots[i].Frames}\" data-step=\"{shots[i].Step}\"" : "")}><div hidden><span class=\"name\">{shot.Name}</span></div>");
+            html.Append($"<div class=\"example shot{(i == 0 ? " on" : "")}\" id=\"{id}\"{(shots[i].Frames > 1 ? TimesOf(shots[i]) : "")}><div hidden><span class=\"name\">{shot.Name}</span></div>");
             for (int c = 0; c < shots[i].Cuts.Count; c++)
                 foreach (string box in shots[i].Cuts[c].Html) html.Append($"<div class=\"theme-combo{(c > 0 ? $" at-{shots[i].Cuts[c].Smallest}" : "")}\"{box}");
             html.Append(CodeHtml(shot.Code, open: false)).Append("</div>");

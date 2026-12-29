@@ -27,7 +27,7 @@ public static class LogExamples
                 orders.Warn("The bank answers slowly", ("seconds", 12.4));
                 wait(0.4);
                 orders.Error("Not saved", ("id", 4712));
-            }, still: 1, every: 0.4),
+            }, still: 1),
         Movie.Example("Log", "An error with its reason", "Hand over the exception. The log shows what it says, what caused it and where it happened.",
             """
             try

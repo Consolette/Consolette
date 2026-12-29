@@ -61,6 +61,8 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("<(?:a|link|script|img)\\b[^>]*?\\b(?:href|src)=\"([^\"]*)\"")] private static partial Regex LinkText();
     [GeneratedRegex("\\bid=\"([^\"]+)\"")] private static partial Regex IdText();
     [GeneratedRegex("<div class=\"example[ \"]")] private static partial Regex ExampleStart();
+    [GeneratedRegex("data-frames=\"(\\d+)\" data-times=\"([\\d ]+)\"")] private static partial Regex FilmText();
+    [GeneratedRegex("data-frame=\"\\d+\"")] private static partial Regex PictureNumber();
     [GeneratedRegex("getElementById\\('([\\w-]+)'\\)")] private static partial Regex PartText();
     [GeneratedRegex("<(?:h[2-6]|div class=\"example[^\"]*\") id=\"([^\"]+)\"")] private static partial Regex HeadingText();
     [GeneratedRegex("<title>(.*?)</title>")] private static partial Regex TitleText();
@@ -165,6 +167,31 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
                     if (buffer.ReadCell(x, y).Rune != default) any = true;
             Assert.True(any, $"{example.Component}/{example.Name} has no text");
         }
+    }
+
+    [Fact]
+    public void Every_film_has_its_real_times_on_the_page()
+    {
+        foreach (Entry entry in Entries)
+        {
+            string[] parts = [.. ExampleStart().Split(site.Read(SiteGenerator.FileOf(entry.Name))).Skip(1)];
+            foreach ((Example example, string html) in entry.Examples.Zip(parts))
+            {
+                string name = $"{example.Component} / {example.Name}";
+                Match bar = FilmText().Match(html);
+                Assert.True(bar.Success == example.Steps is not null, name);
+                if (!bar.Success) continue;
+                int[] times = [.. bar.Groups[2].Value.Split(' ').Select(int.Parse)], film = [.. example.Film(UiThemes.Aurora).Select(step => step.Milliseconds)];
+                int pictures = PictureNumber().Matches(html).Select(m => m.Value).Distinct().Count();
+                Assert.True(times.Length == pictures && bar.Groups[1].Value == $"{pictures}", $"{name}: {times.Length} times for {pictures} pictures");
+                Assert.True(times.Sum() == film.Sum(), $"{name} takes {times.Sum()} ms on the page and {film.Sum()} ms in the terminal");
+                if (film.Length <= 12) Assert.Equal(film, times);
+            }
+        }
+
+        foreach (Match film in FilmText().Matches(site.Read("index.html")))
+            Assert.Equal(int.Parse(film.Groups[1].Value), film.Groups[2].Value.Split(' ').Length);
+        Assert.Contains("data-times=\"1400 1400 1400 2500\"", site.Read("dialog.html"));
     }
 
     [Fact]

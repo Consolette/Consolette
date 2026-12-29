@@ -26,7 +26,7 @@ public static class PagerExamples
                 .Add("10:41:07 INFO  GET /products/137 took 21 ms")
                 .Add("10:41:08 WARN  GET /products/174 took 812 ms")),
         Example.Of("Pager", "Lines that come later", "The lines of an IAsyncEnumerable, for example of a server or a program. Closing the window stops the source.",
-            () => new Pager().Title("build").Follow().Add("step 1").Add("step 2").Add("step 3"),
+            () => Built(3),
             code: """
                 await UI.Pager("build", Steps());
 
@@ -34,11 +34,14 @@ public static class PagerExamples
                 {
                     for (int i = 1; i <= 3; i++)
                     {
-                        await Task.Delay(300);
+                        await Task.Delay(500);
                         yield return $"step {i}";
                     }
                 }
-                """),
+                """) with
+        {
+            Steps = _ => Step.Work(500, Built(0), Built(1), Built(2), Built(3)),
+        },
         Example.Of("Pager", "A long table", "Any component can be shown. The header of a table stays, and the arrows left and right show the columns that do not fit.",
             () => new Pager(Table.From(sales)).Title("Sales"),
             code: "UI.Pager(\"Sales\", Table.From(sales));"),
@@ -51,6 +54,9 @@ public static class PagerExamples
                 .Style(PagerStyles.Numbered)),
         .. Presets.Examples<PagerStyle>("Pager", typeof(PagerStyles), style => new Pager(serverLog).Title("server.log").Style(style)).Select(Show),
     ];
+
+    /// <summary>The window after so many lines have come.</summary>
+    private static Pager Built(int lines) => Enumerable.Range(1, lines).Aggregate(new Pager().Title("build").Follow(), (pager, i) => pager.Add($"step {i}"));
 
     private static Example Shown(string name, string description, Func<UiComponent> build,
         [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(build))] string code = "") =>

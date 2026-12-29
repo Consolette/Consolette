@@ -91,6 +91,16 @@ window.addEventListener('load', () => setTimeout(async () => {
       const seen = new Set();
       for (let i = 0; i < 14 || (i < 80 && seen.size < 3); i++) { seen.add(no() + terms(play)[0]?.innerText); await wait(130); }
       ok('animation plays', seen.size > 2, seen.size + ' different frames seen');
+      // Every picture stays as long as the page says. The first one that is seen has begun before.
+      const times = play.querySelector('.playbar').dataset.times.split(' ').map(Number), stays = [];
+      let at = no(), since = performance.now(), whole = false;
+      while (stays.length < 4) {
+        await wait(10);
+        if (no() === at) { if (performance.now() - since > 5000) break; continue; }
+        if (whole) stays.push([Math.round(performance.now() - since), times[at.split('/')[0] - 1]]);
+        [at, since, whole] = [no(), performance.now(), true];
+      }
+      ok('every picture of a film has its time', stays.length === 4 && stays.every(([is, should]) => Math.abs(is - should) <= Math.max(100, should / 10)), stays.map(s => s.join(' ms for ')).join(', '));
       ok('other examples stay visible while it plays', !bad().length, bad().length + ' wrong');
       btn.click();
       const stopped = no();

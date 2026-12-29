@@ -5,8 +5,8 @@ namespace Consolette.Showcase.Catalog;
 internal sealed partial class Movie
 {
     /// <summary>
-    /// A program that runs in a terminal in memory and gets keys. Every look between the keys is one picture, and <paramref name="still"/>
-    /// is the number of the one that is shown first.
+    /// A program that runs in a terminal in memory and gets keys. Every look between the keys is one picture that stays long enough to
+    /// read it, and <paramref name="still"/> is the number of the one that is shown first.
     /// </summary>
     public static Example Played(string component, string name, string description, string code, Action program,
         Action<UiKeys, Action<Recording>> keys, int still = 0, int rows = 14, bool moves = true)
@@ -16,7 +16,7 @@ internal sealed partial class Movie
             var pictures = new List<UiComponent>();
             Recording end = UI.Test(program, pressed => keys(pressed, pictures.Add), width, rows);
             if (end.Height > 0) pictures.Add(end); // a full screen leaves nothing
-            return pictures;
+            return [.. Step.Keys(pictures)];
         });
         return new Example
         {
@@ -24,8 +24,8 @@ internal sealed partial class Movie
             Name = name,
             Description = description,
             Code = code,
-            Build = _ => new Picture(movie, still, sameHeight: false),
-            Steps = !moves ? null : _ => [.. Chosen(movie.Film(64).Count).Select(i => new Picture(movie, i, sameHeight: true))],
+            Build = _ => new Picture(movie, () => still, sameHeight: false),
+            Steps = moves ? movie.Steps : null,
         };
     }
 }
@@ -134,7 +134,7 @@ public static class ToastExamples
                 wait(1);
                 screen.Toast("2 warnings", Tone.Warning);
                 wait(5);
-            }), still: 0.35, rows: 17, every: 0.5),
+            }), still: 0.35, rows: 17),
         Movie.Example("Toast", "Over a progress bar", "UI.Toast works from every place of the program, also while something moves.",
             """
             UI.Progress("Copying", 100, task =>
@@ -155,9 +155,9 @@ public static class ToastExamples
                     task.Advance(5);
                     if (i == 6) UI.Toast("Half a gigabyte is done", Tone.Info);
                 }
-            }), still: 0.5, rows: 8, every: 0.3),
+            }), still: 0.5, rows: 8),
         Example.Of("Toast", "Title, sign and time", "Stays sets the time, UntilClosed keeps it until you call Close.",
-            () => new Toast("shop.zip is ready").Title("Backup").Sign("↓").Stays(TimeSpan.FromSeconds(10))),
+            () => new Toast("shop.zip is ready").Title("Backup").Sign("↓").Stays(TimeSpan.FromSeconds(10)).Style(ToastStyles.Timer)).Moves(100, 100),
         Example.Of("Toast", "Four tones", "The tone gives the color and the sign.",
             () => new Stack(
                 new Toast("Saved"),
@@ -180,7 +180,8 @@ public static class ToastExamples
                 wait(1);
             }), still: 0, rows: 17, moves: false),
         .. Presets.Examples<ToastStyle>("Toast", typeof(ToastStyles),
-            style => new Toast("3 files were saved").Title("Backup").Style(style)),
+            style => new Toast("3 files were saved").Title("Backup").Style(style))
+            .Zip(Presets.Of<ToastStyle>(typeof(ToastStyles)), (example, look) => look.Style.ShowsTime ? example.Moves(40, 100) : example),
     ];
 }
 
@@ -365,7 +366,7 @@ public static class GuideExamples
                     }
                 });
                 g.End("Installed", "Start it with: shop --help");
-            }), still: 0.55, rows: 12, every: 0.3),
+            }), still: 0.55, rows: 12),
         Movie.Played("Guide", "Everything fits in", "Tables, charts, forms and dialogs get the line at their left side by themselves. Part begins a new part.",
             """
             UI.Guide("Move the servers", g =>

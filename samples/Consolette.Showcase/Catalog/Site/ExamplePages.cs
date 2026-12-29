@@ -19,9 +19,19 @@ internal sealed partial class SiteWriter
     private SitePicture Drawn(Example example)
     {
         if (!_drawn.TryGetValue(example, out SitePicture? picture))
-            _drawn[example] = picture = _book.Draw(example.DrawFrames, Usual, example.Theme);
+        {
+            int most = MostPictures(example);
+            _drawn[example] = picture = _book.Draw((theme, width) => example.DrawFilm(theme, width, most), Usual, example.Theme);
+        }
+
         return picture;
     }
+
+    /// <summary>
+    /// The page holds every picture of a film, so it has only some of them: about seven in a second, at most twenty. The film takes the
+    /// same time. A spinner keeps all of its pictures.
+    /// </summary>
+    private static int MostPictures(Example example) => Math.Clamp(example.Film(UiThemes.Aurora).Sum(step => step.Milliseconds) / 150, 12, 20);
 
     /// <summary>"TableStyles.Rounded" is one look of many, all others are examples.</summary>
     private static string? LookOf(Example example) =>
@@ -142,7 +152,10 @@ internal sealed partial class SiteWriter
     private static string Fixed(string? theme) => theme is null ? "" : $" data-fixed-theme=\"{SiteText.Escape(theme)}\"";
 
     private static string PlayButton(SitePicture picture) =>
-        $"<div class=\"playbar\" data-frames=\"{picture.Frames}\" data-step=\"{picture.Step}\"><span class=\"frameno\">1/{picture.Frames}</span><button type=\"button\" class=\"playbtn\">Play</button></div>";
+        $"<div class=\"playbar\"{TimesOf(picture)}><span class=\"frameno\">1/{picture.Frames}</span><button type=\"button\" class=\"playbtn\">Play</button></div>";
+
+    /// <summary>The number of pictures and the milliseconds of each of them. site.js plays the film with these times.</summary>
+    private static string TimesOf(SitePicture picture) => $" data-frames=\"{picture.Frames}\" data-times=\"{string.Join(' ', picture.Times)}\"";
 
     private static string CodeHtml(string code, bool open) =>
         $"<details class=\"code\"{(open ? " open" : "")}><summary>Code</summary><div class=\"codebox\">{SiteMarkdown.CopyButton}{SiteText.Code(code)}</div></details>";
@@ -221,7 +234,7 @@ internal sealed partial class SiteWriter
         SitePicture picture = Drawn(example);
         Cut cut = picture.Cuts[^1];
         // The first frame of an animation is often empty, the middle one shows more.
-        string frame = $"\" data-frame=\"{(LookOf(example) is null ? cut.Frames / 2 : 0)}\"";
+        string frame = $"\" data-frame=\"{(LookOf(example) is null ? cut.Times.Count / 2 : 0)}\"";
         // Usually one box, and more when a theme draws the picture with other characters.
         IEnumerable<string> boxes = cut.Html.Where(box => box[..box.IndexOf('>')].Contains(frame, StringComparison.Ordinal))
             .Select((box, i) => $"<div class=\"theme-combo\"{Anchor().Replace(i > 0 ? box : box.Replace(" hidden ", " ", StringComparison.Ordinal), "")}");

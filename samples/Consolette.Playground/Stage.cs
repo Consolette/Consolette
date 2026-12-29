@@ -192,3 +192,44 @@ internal sealed class FilmStage(Action<FilmClock> program) : Stage
         return pictures;
     }
 }
+
+/// <summary>Something that is shown for some time and goes by itself, such as a short message. When it is gone, it comes again.</summary>
+internal sealed class AgainStage(Action show) : Stage
+{
+    private const int StepMs = 100, Rows = 14, MostPictures = 1000;
+
+    /// <summary>After such a break, for example in another tab of the browser, it begins again.</summary>
+    private const double LongBreak = 60;
+
+    private List<UiComponent> _film = [];
+    private (int Width, UiTheme Theme, string Language)? _recorded;
+    private double _time;
+
+    public override bool Moves => true;
+
+    public override void Pass(double seconds) => _time = seconds >= LongBreak ? 0 : _time + Math.Max(0, seconds);
+
+    public override UiComponent Picture(int width, int height)
+    {
+        if (_recorded != (width, ThemeManager.Current, UI.Language)) (_film, _recorded) = (Record(width), (width, ThemeManager.Current, UI.Language));
+        return _film[(int)(_time * 1000 / StepMs) % _film.Count];
+    }
+
+    private List<UiComponent> Record(int width)
+    {
+        var screen = new MemoryScreen(width, Rows);
+        var pictures = new List<UiComponent>();
+        screen.Run(() => UI.Live(_ =>
+        {
+            show();
+            screen.Wait(0.001); // draws how it begins
+            do
+            {
+                pictures.Add(screen.Picture());
+                screen.Wait(StepMs / 1000.0);
+            }
+            while (screen.Text.Length > 0 && pictures.Count < MostPictures);
+        }));
+        return pictures;
+    }
+}

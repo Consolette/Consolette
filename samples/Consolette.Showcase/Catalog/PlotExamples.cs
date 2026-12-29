@@ -46,13 +46,16 @@ public static class LineChartExamples
         {
             Component = "LineChart", Name = "While it runs", Description = "Add one value after the other. Last sets how many are shown.",
             Build = _ => Live(24),
-            Steps = _ => [.. Enumerable.Range(1, 24).Select(Live)],
+            Steps = _ => Step.Work(200, [.. Enumerable.Range(1, 24).Select(Live)]),
             Code = """
                 var chart = new LineChart().Max(100).Unit("%").Last(30).Height(5);
                 UI.Live(area =>
                 {
                     foreach (var point in day.Take(24))
+                    {
                         area.Show(chart.Add("CPU", point.Cpu));
+                        Thread.Sleep(200); // until the next value comes
+                    }
                 });
                 """,
         },

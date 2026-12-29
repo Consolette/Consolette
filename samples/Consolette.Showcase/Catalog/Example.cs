@@ -22,8 +22,8 @@ public sealed record Example
     /// <summary>The code a user writes to get this picture. The website and the key 'c' show it.</summary>
     public required string Code { get; init; }
 
-    /// <summary>The components of an animation, one per frame. Null for a still picture.</summary>
-    public Func<UiTheme, IReadOnlyList<UiComponent>>? Steps { get; init; }
+    /// <summary>The pictures of an example that moves, each with its time. Null for a still picture.</summary>
+    public Func<UiTheme, IReadOnlyList<Step>>? Steps { get; init; }
 
     /// <summary>The theme of an example that shows one theme. Null: the theme that is chosen.</summary>
     public UiTheme? Theme { get; init; }
@@ -59,13 +59,35 @@ public sealed record Example
         return Draw(Build(Theme ?? theme), width);
     }
 
-    /// <summary>Draws every frame of the animation, or the picture when there is none.</summary>
-    public IReadOnlyList<ScreenBuffer> DrawFrames(UiTheme theme, int width = 64)
+    /// <summary>Draws every picture of the film, or the one picture when nothing moves.</summary>
+    public IReadOnlyList<ScreenBuffer> DrawFrames(UiTheme theme, int width = 64) => [.. DrawFilm(theme, width).Select(step => step.Picture)];
+
+    /// <summary>Draws at most <paramref name="most"/> pictures of the film, each with its time. The whole film takes the same time then.</summary>
+    public IReadOnlyList<(ScreenBuffer Picture, int Milliseconds)> DrawFilm(UiTheme theme, int width = 64, int most = int.MaxValue) =>
+        [.. Step.Fewer(Film(theme), most).Select(step => (Draw(step, theme, width), step.Milliseconds))];
+
+    /// <summary>The pictures of the film with their times. An example that does not move has one picture, which stays.</summary>
+    public IReadOnlyList<Step> Film(UiTheme theme)
     {
-        if (Steps is null) return [Draw(theme, width)];
         using var scope = ThemeManager.Use(Theme ?? theme);
-        return [.. Steps(Theme ?? theme).Select(step => Draw(step, width))];
+        return Steps is null ? [new Step(Build(Theme ?? theme), 0)] : Steps(Theme ?? theme);
     }
+
+    /// <summary>Draws one picture of the film.</summary>
+    public ScreenBuffer Draw(Step step, UiTheme theme, int width = 64)
+    {
+        using var scope = ThemeManager.Use(Theme ?? theme);
+        return Draw(step.Picture, width);
+    }
+
+    /// <summary>
+    /// The same example as a film, for a component that moves by itself when it stands in a live picture. After so many pictures it
+    /// looks as at the beginning, so the film goes round without a jump.
+    /// </summary>
+    public Example Moves(int pictures, int milliseconds) => this with { Steps = Movie.Round(Build, pictures, milliseconds) };
+
+    /// <summary>The same for a component with a spinner in it.</summary>
+    public Example Moves(SpinnerStyle spinner) => Moves(spinner.Frames.Length, spinner.Interval);
 
     private static ScreenBuffer Draw(UiComponent component, int width)
     {

@@ -30,9 +30,9 @@ public static class RecipeExamples
             Component = "Recipes", Name = "Show how far the work is",
             Description = "One bar for one job. It disappears when the job is done.",
             Build = _ => new ProgressBar("Copying", 60),
-            Steps = _ => [.. new[] { 0, 20, 40, 60, 80, 100 }.Select(p => new ProgressBar("Copying", p))],
+            Steps = _ => Step.Work(300, [.. new[] { 0, 20, 40, 60, 80, 100 }.Select(p => new ProgressBar("Copying", p))]),
             Code = """
-                string[] files = ["a.jpg", "b.jpg", "c.jpg"];
+                string[] files = ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"];
                 UI.Progress("Copying", files.Length, task =>
                 {
                     foreach (string file in files)
@@ -48,14 +48,14 @@ public static class RecipeExamples
             Component = "Recipes", Name = "Update the screen all the time",
             Description = "UI.Live draws at the same place again and again and follows the window.",
             Build = _ => Load(0),
-            Steps = _ => [.. Enumerable.Range(0, 6).Select(Load)],
+            Steps = _ => Step.Work(500, [.. Enumerable.Range(0, 6).Select(Load)]),
             Code = """
                 UI.Live(live =>
                 {
                     for (int i = 0; i < 6; i++)
                     {
                         live.Show(new BarChart().Add("api", 40 + i * 9).Add("worker", 80 - i * 7).Add("max", 100));
-                        Thread.Sleep(200);
+                        Thread.Sleep(500);
                     }
                 });
                 """,
