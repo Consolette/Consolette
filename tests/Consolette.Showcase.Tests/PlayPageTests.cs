@@ -4,6 +4,7 @@ using Xunit;
 namespace Consolette.Showcase.Tests;
 
 /// <summary>The right side of a page of the catalog, where a component is tried out, with the keys of a user.</summary>
+[Collection(OneShowcase.Name)]
 public class PlayPageTests
 {
     private static void Run(string page, Action<UiKeys> keys, int width = 120, int height = 34)

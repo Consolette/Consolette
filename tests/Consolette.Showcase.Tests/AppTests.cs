@@ -3,6 +3,7 @@ using Xunit;
 namespace Consolette.Showcase.Tests;
 
 /// <summary>The whole program with keys, in a terminal in memory.</summary>
+[Collection(OneShowcase.Name)]
 public class AppTests
 {
     private static void Run(Action<UiKeys> keys, int width = 90, int height = 26)

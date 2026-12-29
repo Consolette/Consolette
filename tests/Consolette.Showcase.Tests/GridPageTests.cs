@@ -3,6 +3,7 @@ using Xunit;
 namespace Consolette.Showcase.Tests;
 
 /// <summary>The page where the user moves in a few hundred rows, driven like the real program.</summary>
+[Collection(OneShowcase.Name)]
 public sealed class GridPageTests
 {
     [Fact]
