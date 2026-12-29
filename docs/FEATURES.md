@@ -239,7 +239,9 @@ public static class MyUi
 | Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
 | Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
 | 23 spinners | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |
-| Your own spinner | `new Spinner("Loading").Style(SpinnerStyle.From("<", "^", ">", "v")).Print()` | yes |
+| Your own icons that move | `UI.Status("Loading", status => status.Spinner("◐", "◓", "◑", "◒"))` | yes: signs, emoji and words, also in a progress, a list of steps and `cui spin` |
+| Your own icons at the end | `UI.Status("Loading", status => status.Signs("🎉", "🚧", "💥"))` | yes: good, with a warning, with an error; also in a progress and a list of steps |
+| Your own spinner as a style | `new Spinner("Loading").Style(SpinnerStyle.From("<", "^", ">", "v")).Print()` | yes |
 | Your own progress column | `UI.Progress(p => { p.Columns(c => c.Name().Show(t => new Badge($"{t.Progress:0}"))); p.Add("Copy", 9).Value(9); })` | yes, any component |
 | Stopwatch and timer | – | no |
 

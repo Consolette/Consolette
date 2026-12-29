@@ -226,6 +226,16 @@ UI.Progress(p =>
 int tables = UI.Status("Reading the database", () => 12); // a spinner, then one line with the time
 ```
 
+`Spinner` takes your own icons, one after the other: signs, emoji or words. `Signs` takes the ones of the end: good, with a warning, with an error. Both work the same way in a status, a progress and a list of steps, and the text beside them never moves.
+
+```csharp
+UI.Status("Loading", status => status.Spinner("◐", "◓", "◑", "◒"));
+
+UI.Progress(p => p.Spinner("🌑", "🌓", "🌕", "🌗").Signs(ok: "🌟").Add("Night", 1).Advance());
+
+new TaskList().Spinner("Reading", "Checking").Signs("🎉", "🚧", "💥").Add("the report", () => Thread.Sleep(300)).Run();
+```
+
 Many items at the same time, another program and a text that arrives in pieces need one line each.
 
 ```csharp

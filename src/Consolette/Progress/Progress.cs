@@ -18,6 +18,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     private ProgressColumns _columns = ProgressColumns.Usual();
     private ProgressBarStyle _bar = ProgressBarStyles.Line;
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
+    private EndSigns? _signs;
     private ProgressTask? _total;
     private int _most = int.MaxValue, _room = int.MaxValue, _seenWidth;
     private bool _hideDone, _leavesNothing, _ended;
@@ -89,6 +90,24 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         _spinner = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
+
+    /// <summary>
+    /// Shows your own icons one after the other at the tasks that run: <c>p.Spinner("◐", "◓", "◑", "◒")</c>. They can be signs, emoji or
+    /// words. For another speed or color there is <see cref="SpinnerStyle.From"/>.
+    /// </summary>
+    public Progress Spinner(params string[] icons) => Spinner(SpinnerStyle.From(icons));
+
+    /// <summary>
+    /// Sets your own icons for tasks that have ended: <c>p.Signs("🎉", "🚧", "💥")</c>. Leave out what should stay as it is:
+    /// <c>p.Signs(error: "💥")</c>.
+    /// </summary>
+    public Progress Signs(string? ok = null, string? warn = null, string? error = null)
+    {
+        _signs = new EndSigns(ok, warn, error);
+        return this;
+    }
+
+    internal string SignOf(WorkState state) => state.Sign(_signs);
 
     /// <summary>Adds a last row with the sum of all tasks.</summary>
     public Progress Total(StyledLine? label = null)
@@ -331,7 +350,10 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
             }
 
             cells[column] = own;
-            widths[column] = over ? widest : Widest(column, widest, width);
+            // The names stay where they are, only a word or a long bar that moved leaves no gap behind.
+            int seen = Widest(column, widest, width);
+            bool stays = column.Kind != ProgressColumns.Kind.Sign ? !over : seen <= 2 || !IsStill || !lines.TrueForAll(l => l.Now.State.IsEnd());
+            widths[column] = stays ? seen : widest;
         }
 
         Fit(shown, widths, width);
@@ -440,12 +462,13 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         if (bar is not null) widths[bar] = Math.Max(1, width - Used() + LeastBar);
     }
 
-    private static Row Sign(ProgressTask.Moment now, SpinnerStyle spinner, TimeSpan time, UiTheme theme, bool isSum)
+    private Row Sign(ProgressTask.Moment now, SpinnerStyle spinner, TimeSpan time, UiTheme theme, bool isSum)
     {
         if (isSum) return [];
-        return now.State == WorkState.Running && !UI.Plain
+        Row sign = now.State == WorkState.Running && !UI.Plain
             ? spinner.Row(time, theme, now.Warned ? theme.WarningStyle : null)
-            : RowKit.Of(now.State.Sign(), now.State.Tone().Style(theme).Bold(now.State == WorkState.Failed));
+            : RowKit.Of(SignOf(now.State), now.State.Tone().Style(theme).Bold(now.State == WorkState.Failed));
+        return sign.Pad(_signs?.Room ?? 0); // the room is there before the first task has ended
     }
 
     /// <summary>Why a task failed or was skipped. It stands in the place of the bar.</summary>

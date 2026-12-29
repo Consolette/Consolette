@@ -65,6 +65,9 @@ public sealed class ProgressColumns
         return Add(Kind.Sign, 0, false, _ => []);
     }
 
+    /// <summary>A spinner of your own icons, which can be signs, emoji or words: <c>c.Spinner("◐", "◓", "◑", "◒").Name().Bar()</c>.</summary>
+    public ProgressColumns Spinner(params string[] icons) => Spinner(SpinnerStyle.From(icons));
+
     /// <summary>The name of the task.</summary>
     public ProgressColumns Name() => Add(Kind.Name, 0, false, c => c.Task.LabelLine.Row(c.Theme,
         c.IsSum ? c.Theme.TextStyle.Bold() : c.Now.State is WorkState.Waiting or WorkState.Skipped ? c.Theme.MutedStyle : c.Theme.TextStyle));

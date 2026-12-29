@@ -54,6 +54,9 @@ internal static class WorkText
         _ => "–",
     };
 
+    /// <summary>The sign of a state, or the one that the program has chosen for it.</summary>
+    public static string Sign(this WorkState state, EndSigns? own) => own?.Of(state) ?? state.Sign();
+
     /// <summary>
     /// Keeps the lines that matter most when there is not enough room, in their old order, and says what is missing:
     /// "… 12 more: 9 done, 3 waiting". Without a need it changes nothing and returns an empty text.

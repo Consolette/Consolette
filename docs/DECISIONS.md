@@ -77,7 +77,9 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Numbers keep three real digits below 1.** The numbers of a column or a chart share their decimals; beside values from 100 on at most two. Numbers beside words (a dictionary) keep their own.
 - **`UI.Culture` is invariant until the program says something else**, so the output is the same on every computer.
 - **Only a color, a tone or a style can be a value that acts as a tag.** A text from outside never does.
-- **A spinner without pictures is an error at once**, not in the middle of the work.
+- **A spinner without pictures is an error at once**, not in the middle of the work. The same for an icon with a line break, a tab or the codes of a color.
+- **The speed of own icons follows from their number**: once around takes about 0.6 seconds, but one icon stays from 80 to 200 ms, and words 600 ms. Before, own icons always changed every 80 ms, which nobody could read.
+- **An icon has the room of the widest one**, also the sign of the end when it is a cell or two. A word leaves no gap behind.
 - **A switch has no line behind its knob.** Fonts put the middle of `●` and of `─` at different heights: 0.03 of the letter size apart in Menlo, 0.08 in SF Mono, 0.09 in Monaco, and up to 0.12 where the terminal draws the line itself. `●○` and `■□` are pairs of one block, so their middle is the same in every font that was measured.
 - **What can be tried out has one source.** The code beside a picture is read from the same lambda that makes the picture, so the two cannot differ. Values of the knobs are texts, so a web page needs no types. Programs with keys are played again from the start instead of waiting in a thread, because WebAssembly has none.
 - **No Tiles component**: `StatCard` is it. Flow charts were on the list of things to leave out; they are in, because README files are full of them.

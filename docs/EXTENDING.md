@@ -201,14 +201,20 @@ A file needs only one color, and it can start with a theme of the library:
 
 ## Spinners and progress columns
 
+The icons of a spinner stand one after the other. As a style they have a name, a color and a speed, and every place takes them.
+
 ```csharp
-SpinnerStyle tide = SpinnerStyle.From("≈≈≈≈", "≈~≈≈", "≈≈~≈", "≈≈≈~") with { Interval = 150 };
+UI.Status("Loading the ship", status => status.Spinner("⚓", "⛵", "🌊"));
+
+SpinnerStyle tide = SpinnerStyle.From("≈≈≈≈", "≈~≈≈", "≈≈~≈", "≈≈≈~") with { Interval = 250, Tone = Tone.Info };
 new Spinner("Loading the ship").Style(tide).Print();
 ```
 
 ```text
 ≈≈≈≈ Loading the ship
 ```
+
+Without `Interval` the speed fits the icons: once around takes about 0.6 seconds, and words stay so long that everybody can read them. Icons can have different widths, the text beside them does not move. A terminal without such signs shows the simple spinner `| / - \` instead, but your own words stay.
 
 A column of your own shows a text or any component for every task:
 

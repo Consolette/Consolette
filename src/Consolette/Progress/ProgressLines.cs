@@ -121,7 +121,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
 
     private void WriteEnd(ProgressTask task, ProgressTask.Moment now, ProgressColumns columns)
     {
-        StyledLine line = UI.Line().Styled(now.State.Sign(), now.State.Tone()).Text(" " + task.Name);
+        StyledLine line = UI.Line().Styled(progress.SignOf(now.State), now.State.Tone()).Text(" " + task.Name);
         string? amount = now.State is WorkState.Done or WorkState.Warning && !task.HasParts ? columns.AmountText(now) : null;
         if (now.State == WorkState.Stopped)
         {

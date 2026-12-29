@@ -142,6 +142,37 @@ public static class ProgressExamples
                 pack.Warn("2 files are very large").Done();
                 wait(0.4);
             }), still: 1),
+        Movie.Example("Progress", "Your own icons", "Spinner takes the icons that move, Signs the ones of the end: good, with a warning, and with an error.",
+            """
+            UI.Progress(p =>
+            {
+                p.Spinner("🌑", "🌓", "🌕", "🌗").Signs("🌟", "🚧", "💥");
+                var night = p.Add("Night", 100);
+                var clouds = p.Add("Clouds", 100);
+                for (int i = 0; i < 100; i++)
+                {
+                    Thread.Sleep(30); // your work
+                    night.Advance();
+                    if (i < 60) clouds.Advance();
+                }
+
+                clouds.Fail("it rains");
+            });
+            """,
+            wait => UI.Progress(p =>
+            {
+                p.Spinner("🌑", "🌓", "🌕", "🌗").Signs("🌟", "🚧", "💥");
+                ProgressTask night = p.Add("Night", 100), clouds = p.Add("Clouds", 100);
+                for (int i = 0; i < 12; i++)
+                {
+                    wait(0.2);
+                    night.Advance(100 / 12.0);
+                    if (i < 7) clouds.Advance(100 / 12.0);
+                }
+
+                clouds.Fail("it rains");
+                night.Done();
+            })),
         Movie.Example("Progress", "Go through a list", "UI.Track counts for you, in foreach and in await foreach.",
             """
             string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html"];
@@ -229,6 +260,61 @@ public static class SpinnerExamples
                 status.Spinner(SpinnerStyles.Pulse);
                 wait(3);
             })),
+        Movie.Example("Spinner", "Your own icons", "Write them one after the other: signs, emoji or words. How fast they change fits by itself.",
+            """
+            UI.Status("Turning", status =>
+            {
+                status.Spinner("◐", "◓", "◑", "◒");
+                Thread.Sleep(2000); // your work
+            });
+            """,
+            wait => UI.Status("Turning", status =>
+            {
+                status.Spinner("◐", "◓", "◑", "◒");
+                wait(2);
+            }), still: 0.3),
+        Movie.Example("Spinner", "Your own arrows", "Four arrows turn once around.",
+            """
+            UI.Status("Looking for the way", status =>
+            {
+                status.Spinner("↑", "→", "↓", "←");
+                Thread.Sleep(2000); // your work
+            });
+            """,
+            wait => UI.Status("Looking for the way", status =>
+            {
+                status.Spinner("↑", "→", "↓", "←");
+                wait(2);
+            }), still: 0.3),
+        Movie.Example("Spinner", "Emoji, also at the end", "Signs are the icons of the end: good, with a warning, and with an error. What you leave out stays as it is.",
+            """
+            UI.Status("Flying around the world", status =>
+            {
+                status.Spinner("🌍", "🌎", "🌏");
+                status.Signs("🎉", "🚧", "💥");
+                Thread.Sleep(2000); // your work
+                status.Ok("Landed");
+            });
+            """,
+            wait => UI.Status("Flying around the world", status =>
+            {
+                status.Spinner("🌍", "🌎", "🌏").Signs("🎉", "🚧", "💥");
+                wait(2);
+                status.Ok("Landed");
+            }), still: 0.3),
+        Movie.Example("Spinner", "Words", "Words stay longer than signs, so that everybody can read them. The text beside them does not move.",
+            """
+            UI.Status("the report", status =>
+            {
+                status.Spinner("Reading", "Checking", "Saving");
+                Thread.Sleep(3500); // your work
+            });
+            """,
+            wait => UI.Status("the report", status =>
+            {
+                status.Spinner("Reading", "Checking", "Saving");
+                wait(3.5);
+            }), still: 0.5),
         .. Presets.Of<SpinnerStyle>(typeof(SpinnerStyles)).Select(p => new Example
         {
             Component = "Spinner", Name = p.Name,

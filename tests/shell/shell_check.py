@@ -516,6 +516,10 @@ def shows():
         got, code = shell.run("cui spin Build --lines -- sh -c 'echo line one; echo line two; exit 3'")
         check("sh: spin shows the lines, and all of them once after a failure", code == "3" and shell.shown().count("line one") == 1 + shell.shown().count("echo line one"), shell.shown())
         shell.run("clear")
+        got, code = shell.run("cui spin Upload --icons 🌍,Up,+ --interval 100 -- sleep 1")
+        check("sh: spin shows your own icons, one after the other", code == "0" and "🌍" in got.split("sleep 1", 1)[-1] and "Up" in got.split("sleep 1", 1)[-1].replace("Upload", "")
+              and re.search(r"\n✓  Upload  [\d.]+ s\n", shell.shown()), got + shell.shown())
+        shell.run("clear")
         got, code = shell.run("cui spin Order -- sh -c 'for i in 1 2 3 4 5 6; do echo out $i; echo err $i >&2; done; exit 3'")
         check("sh: both streams of a command stay in their order", "".join(f"out {i}\nerr {i}\n" for i in range(1, 7)) in shell.shown(), shell.shown())
         for what, ready, line in (("spin", "Work  begun", "cui spin Work -- sh -c 'echo begun; read x; test $x = abc'"),

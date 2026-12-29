@@ -9,6 +9,8 @@ public static partial class Playbook
         Play.Film("Progress", (k, time) => UI.Progress(p =>
             {
                 if (k.Changed("Style")) p.Style(k.Pick<ProgressBarStyle>("Style"));
+                if (k.Changed("Icons")) p.Spinner(k.Pick<string[]>("Icons"));
+                if (k.Changed("At the end")) p.Signs(k.Pick<string[]>("At the end"));
                 if (k.On("Sizes and speed")) p.Columns(c => c.Spinner().Name().Bar().Bytes().Speed().TimeLeft());
                 if (k.On("Total")) p.Total();
                 var video = p.Add(k.Text("Name"), 9_000_000);
@@ -23,6 +25,8 @@ public static partial class Playbook
                 }
             }))
             .Choice("Style", Looks<ProgressBarStyle>(typeof(ProgressBarStyles)))
+            .Choice("Icons", Icons)
+            .Choice("At the end", EndIcons.All)
             .Text("Name", "video.mp4")
             .Toggle("Sizes and speed")
             .Toggle("Total")
@@ -33,11 +37,15 @@ public static partial class Playbook
         Play.Film("Spinner", (k, time) => UI.Status(k.Text("Text"), status =>
             {
                 if (k.Changed("Style")) status.Spinner(k.Pick<SpinnerStyle>("Style"));
+                if (k.Changed("Icons")) status.Spinner(k.Pick<string[]>("Icons"));
+                if (k.Changed("At the end")) status.Signs(k.Pick<string[]>("At the end"));
                 if (k.On("Time")) status.ShowTime();
                 time.Sleep(k.Number("Milliseconds")); // your work
                 if (k.On("With a warning")) status.Warn("Loaded, but slowly");
             }))
             .Choice("Style", Looks<SpinnerStyle>(typeof(SpinnerStyles)))
+            .Choice("Icons", Icons)
+            .Choice("At the end", EndIcons.All)
             .Text("Text", "Loading")
             .Toggle("Time")
             .Toggle("With a warning")
@@ -77,9 +85,13 @@ public static partial class Playbook
                 tasks.Add("Sign", step => { step.Skip("no certificate"); return Task.CompletedTask; });
                 tasks.Add(k.Text("Last"), async step => await time.Delay(900));
                 if (k.Changed("Style")) tasks.Style(k.Pick<TaskListStyle>("Style"));
+                if (k.Changed("Icons")) tasks.Spinner(k.Pick<string[]>("Icons"));
+                if (k.Changed("At the end")) tasks.Signs(k.Pick<string[]>("At the end"));
                 tasks.Run();
             })
             .Choice("Style", Looks<TaskListStyle>(typeof(TaskListStyles)))
+            .Choice("Icons", Icons)
+            .Choice("At the end", EndIcons.All)
             .Text("Last", "Publish")
             .Toggle("Something fails")
             .Toggle("Keep going")

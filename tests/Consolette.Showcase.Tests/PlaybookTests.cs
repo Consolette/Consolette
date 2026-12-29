@@ -127,6 +127,26 @@ public class PlaybookTests
         }
     }
 
+    [Theory]
+    [InlineData("Spinner", "status")]
+    [InlineData("Progress", "p")]
+    [InlineData("TaskList", "tasks")]
+    public void Own_icons_stand_in_the_code_one_after_the_other(string component, string name)
+    {
+        PlaySession play = Playbook.Open(component);
+        play.Set("Icons", "Earth");
+        play.Set("At the end", "Emoji");
+        Assert.Contains($"{name}.Spinner(\"🌍\", \"🌎\", \"🌏\");", play.Code);
+        Assert.Contains($"{name}.Signs(\"🎉\", \"🚧\", \"💥\");", play.Code);
+
+        Assert.Contains("🌍 ", play.ToText());
+        play.Pass(0.2);
+        Assert.Contains("🌎 ", play.ToText());
+        play.Pass(100);
+        Assert.Contains("🎉 ", play.ToText());
+        Assert.Null(play.Problem);
+    }
+
     [Fact]
     public void Looks_have_the_names_of_the_library()
     {

@@ -205,6 +205,14 @@ for file in *.png; do convert "$file" "${file%.png}.webp"; echo "$file"; done | 
 ls *.png | cui together "Shrinking" -- convert {} -resize 50% small/{}
 ```
 
+`--style` takes another spinner of the library, and `--icons` your own signs, emoji or words. They change by
+themselves at a speed that fits, or with `--interval` in milliseconds.
+
+```sh
+cui spin "Deploying" --icons 🌑,🌓,🌕,🌗 -- ./deploy.sh
+cui spin "the report" --icons Reading,Checking,Saving -- ./report.sh
+```
+
 `--lines` shows the last lines of the command below the spinner. `cui together` runs the command for many
 items at the same time. Items that fail stay red, and the others go on.
 

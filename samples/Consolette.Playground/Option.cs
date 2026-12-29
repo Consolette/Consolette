@@ -49,6 +49,16 @@ internal static class Options
     public static IReadOnlyList<Option<string>> Texts(string variable, params (string Name, string Text)[] texts) =>
         [.. texts.Select(text => new Option<string>(text.Name, text.Text, variable) { Above = $"string {variable} = {CodeText.Raw(text.Text)};" })];
 
+    /// <summary>Icons that move, each group with a name. In the code they stand one after the other.</summary>
+    public static IReadOnlyList<Option<string[]>> Icons { get; } =
+    [
+        Icon("Usual"), Icon("Circles", "◐", "◓", "◑", "◒"), Icon("Arrows", "←", "↖", "↑", "↗", "→", "↘", "↓", "↙"),
+        Icon("Earth", "🌍", "🌎", "🌏"), Icon("Words", "Reading", "Checking", "Saving"),
+    ];
+
+    /// <summary>One group of icons.</summary>
+    public static Option<string[]> Icon(string name, params string[] signs) => new(name, signs, string.Join(", ", signs.Select(sign => $"\"{sign}\"")));
+
     /// <summary>Some lists of numbers, each with a name.</summary>
     public static IReadOnlyList<Option<double[]>> Numbers(string variable, params (string Name, double[] Values)[] lists) =>
         [.. lists.Select(list => new Option<double[]>(list.Name, list.Values, variable)

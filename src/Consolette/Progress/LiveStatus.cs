@@ -14,7 +14,8 @@ public sealed class LiveStatus : IDisposable
     private Part? _part;
     private StyledLine _text, _first; // _first: the one that the step began with
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
-    private StatusStyle _signs = StatusStyles.Letters;
+    private StatusStyle _look = StatusStyles.Letters;
+    private EndSigns? _signs;
     private bool _showsTime = true, _said, _disposed, _leavesNothing;
     private long _began;
 
@@ -61,10 +62,26 @@ public sealed class LiveStatus : IDisposable
         return this;
     }
 
+    /// <summary>
+    /// Shows your own icons one after the other: <c>status.Spinner("◐", "◓", "◑", "◒")</c>. They can be signs, emoji or words. For another
+    /// speed or color there is <see cref="SpinnerStyle.From"/>.
+    /// </summary>
+    public LiveStatus Spinner(params string[] icons) => Spinner(SpinnerStyle.From(icons));
+
+    /// <summary>
+    /// Sets your own icons for the end: <c>status.Signs("🎉", "🚧", "💥")</c>. Leave out what should stay as it is:
+    /// <c>status.Signs(error: "💥")</c>.
+    /// </summary>
+    public LiveStatus Signs(string? ok = null, string? warn = null, string? error = null)
+    {
+        _signs = new EndSigns(ok, warn, error);
+        return this;
+    }
+
     /// <summary>Applies a look from <see cref="StatusStyles"/> to the line at the end.</summary>
     public LiveStatus Style(StatusStyle style)
     {
-        _signs = style ?? throw new ArgumentNullException(nameof(style));
+        _look = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
 
@@ -145,7 +162,7 @@ public sealed class LiveStatus : IDisposable
             if (_disposed) return;
             StyledLine line = (text ?? _text).Copy();
             if (_showsTime && _part is not null) line.Muted("  " + WorkText.Took(Elapsed));
-            UiComponent last = new StatusIndicator().Style(_signs).Show(line, level);
+            UiComponent last = new StatusIndicator().Style(EndSigns.Put(_signs, _look, SignRoom)).Show(line, level);
             if (level == StatusLevel.Error && !_log.IsEmpty) last = new Stack(last, _log.Whole(indent: 2));
             if (_part is not null && _stage is not null) _stage.End(_part, last.RowsFor);
             else _output.Print(last, wide: true);
@@ -155,6 +172,12 @@ public sealed class LiveStatus : IDisposable
         }
     }
 
+    /// <summary>
+    /// The columns of the sign at the end: as many as an emoji of the spinner had, so that the text does not jump. A word or a long bar
+    /// leaves no gap behind.
+    /// </summary>
+    private int SignRoom => _stage is not null && !_spinner.IsLostIn(ThemeManager.Current) && _spinner.Room == 2 ? 2 : 0;
+
     private sealed class Part(LiveStatus status) : LivePart
     {
         internal override TabState Tab => new(3, 0);
@@ -163,13 +186,15 @@ public sealed class LiveStatus : IDisposable
         {
             UiTheme theme = ThemeManager.Current;
             TimeSpan time = status.Elapsed;
-            Row sign = status._spinner.Row(time, theme);
+            Row sign = status._spinner.Row(time, theme).Pad(status._signs?.Room ?? 0);
             int indent = sign.Columns() + 1;
             Row text = status._text.Row(theme, theme.TextStyle);
             // For short work a time is only noise.
             if (status._showsTime && time.TotalSeconds >= 2) text.Put("  " + WorkText.Clock(time), theme.MutedStyle);
-            List<Row> rows = width < indent + 4 ? [sign.Cut(width)] : TextLayout.Wrap(text, width - indent);
-            if (width >= indent + 4)
+            bool fits = width >= indent + 4;
+            if (!fits && indent > 3) indent = 0; // the text says more than a word or a long bar that moves
+            List<Row> rows = !fits && indent > 0 ? [sign.Cut(width)] : TextLayout.Wrap(text, width - indent);
+            if (fits)
                 rows = [.. rows.Select((row, i) => i == 0 ? new Row(sign).Put(" ", default).Put(row) : RowKit.Of(RowKit.Space(indent), default).Put(row))];
             rows.AddRange(status._log.Tail(Math.Min(OutputLog.Few, height - rows.Count), width - indent, theme).Indented(indent));
             return status._spinner.Ascii || theme.Glyphs == ThemeGlyphs.Ascii ? rows.ConvertAll(RowKit.ToAscii) : rows;

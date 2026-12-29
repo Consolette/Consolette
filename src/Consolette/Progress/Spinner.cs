@@ -2,10 +2,13 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-/// <summary>Shows that something happens when nobody knows how long it takes: <c>new Spinner("Loading")</c>.</summary>
+/// <summary>
+/// Shows that something happens when nobody knows how long it takes: <c>new Spinner("Loading")</c>. With your own icons:
+/// <c>new Spinner("Loading").Style("◐", "◓", "◑", "◒")</c>.
+/// </summary>
 public sealed partial class Spinner : UiBlock<Spinner>
 {
-    private readonly string[]? _ownFrames;
+    private string[]? _ownFrames; // a look that comes later does not change them
     private SpinnerStyle _style = SpinnerStyles.Dots;
     private UiStyle? _glyphStyle, _labelStyle;
     private StyledLine _label;
@@ -15,11 +18,14 @@ public sealed partial class Spinner : UiBlock<Spinner>
     /// <summary>A spinner with a text behind it.</summary>
     public Spinner(StyledLine? label = null) => _label = label ?? string.Empty;
 
-    /// <summary>A spinner with pictures of your own.</summary>
-    public Spinner(string[] frames) : this(string.Empty) => _ownFrames = new SpinnerStyle { Frames = frames }.Frames;
+    /// <summary>A spinner with pictures of your own. A look that is set later changes only its color.</summary>
+    public Spinner(string[] frames) : this(string.Empty)
+    {
+        _style = SpinnerStyle.From(frames);
+        _ownFrames = _style.Frames;
+    }
 
-    // A look without pictures shows only the text.
-    private string[] Frames => _ownFrames ?? (_style.Frames is { Length: > 0 } frames ? frames : [string.Empty]);
+    private string[] Frames => _style.Frames;
 
     /// <summary>The picture that is shown now.</summary>
     public string CurrentFrame => Frames[_currentFrame % Frames.Length];
@@ -40,9 +46,20 @@ public sealed partial class Spinner : UiBlock<Spinner>
     /// <summary>Applies a look from <see cref="SpinnerStyles"/>.</summary>
     public Spinner Style(SpinnerStyle style)
     {
-        _style = style ?? throw new ArgumentNullException(nameof(style));
+        ArgumentNullException.ThrowIfNull(style);
+        _style = _ownFrames is null ? style : style with { Frames = _ownFrames };
         _currentFrame = 0;
         return this;
+    }
+
+    /// <summary>
+    /// Shows your own icons one after the other: <c>.Style("◐", "◓", "◑", "◒")</c>. They can be signs, emoji or words. For another speed or
+    /// color there is <see cref="SpinnerStyle.From"/>.
+    /// </summary>
+    public Spinner Style(params string[] icons)
+    {
+        _ownFrames = null;
+        return Style(SpinnerStyle.From(icons));
     }
 
     /// <summary>Sets color and effects of the moving part.</summary>
@@ -88,11 +105,14 @@ public sealed partial class Spinner : UiBlock<Spinner>
         UiStyle glyph = _glyphStyle ?? (_style.Tone == Tone.Default ? theme.TextStyle : _style.Tone.Style(theme).Bold(false));
         UiStyle label = _labelStyle ?? (_style.MutedLabel ? theme.MutedStyle : theme.TextStyle);
 
+        // In ASCII most pictures would become the same sign, and nothing would move.
+        SpinnerStyle look = _style.IsLostIn(theme) ? SpinnerStyles.Line : _style;
         // In a live picture it moves by itself, without Start.
-        if (LiveStage.Moment is { } time && _timer is null) _currentFrame = SpinnerStyle.FrameAt(time, _style.Interval, Frames.Length);
+        if (LiveStage.Moment is { } time && _timer is null) _currentFrame = SpinnerStyle.FrameAt(time, look.Interval, look.Frames.Length);
+        string frame = look.Frames[_currentFrame % look.Frames.Length];
         // All pictures get the same width, so the text never moves.
-        int room = Frames.Max(CharacterWidth.Width);
-        Row row = _style.Gradient && _glyphStyle is null ? RowKit.Paint(CurrentFrame, theme.Gradient, default, 0, room) : RowKit.Of(CurrentFrame, glyph);
+        int room = look.Room;
+        Row row = _style.Gradient && _glyphStyle is null ? RowKit.Paint(frame, theme.Gradient, default, 0, room) : RowKit.Of(frame, glyph);
         return [_label.PlainText.Length == 0 ? row : row.Pad(room > 0 ? room + 1 : 0).Put(_label.Row(theme, label))];
     }
 

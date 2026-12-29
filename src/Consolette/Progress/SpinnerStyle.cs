@@ -3,11 +3,11 @@ namespace Consolette;
 /// <summary>The look of a <see cref="Spinner"/>.</summary>
 public sealed partial record SpinnerStyle
 {
-    /// <summary>The pictures that follow each other.</summary>
+    /// <summary>The pictures that follow each other: signs, emoji or words. They may have different widths.</summary>
     public string[] Frames
     {
         get;
-        init => field = value is { Length: > 0 } ? value : throw new ArgumentException("A spinner needs at least one picture.", nameof(value));
+        init => field = SignCheck.Frames(value);
     } = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
     /// <summary>How long every picture stays, in milliseconds.</summary>
@@ -29,13 +29,16 @@ public sealed partial record SpinnerStyle
     internal static int FrameAt(TimeSpan time, int interval, int frames) =>
         (int)((long)time.TotalMilliseconds / Math.Max(20, interval) % frames);
 
+    /// <summary>The columns of the widest picture.</summary>
+    internal int Room => Frames.Max(CharacterWidth.Width);
+
     /// <summary>The picture after this time, always as wide as the widest one, so that the text beside it never moves.</summary>
     internal Row Row(TimeSpan time, UiTheme theme, UiStyle? style = null)
     {
         // In ASCII most pictures would become the same sign, and nothing would move.
-        if (theme.Glyphs == ThemeGlyphs.Ascii && !Ascii) return (SpinnerStyles.Line with { Tone = Tone }).Row(time, theme, style);
+        if (IsLostIn(theme)) return (SpinnerStyles.Line with { Tone = Tone }).Row(time, theme, style);
         string frame = Frames[FrameAt(time, Interval, Frames.Length)];
-        int room = Frames.Max(CharacterWidth.Width);
+        int room = Room;
         Row row = Gradient && style is null
             ? RowKit.Paint(frame, theme.Gradient, default, 0, room)
             : RowKit.Of(frame, style ?? (Tone == Tone.Default ? theme.TextStyle : Tone.Style(theme).Bold(false)));

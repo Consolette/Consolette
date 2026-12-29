@@ -25,7 +25,7 @@ public sealed class BareStringTests
         // a name that finds something again
         "area", "areas", "header", "next", "to", "button",
         // signs that a style draws
-        "frames", "marks", "sign", "symbol", "separator", "top", "middle", "bottom", "open", "close",
+        "frames", "icons", "marks", "sign", "symbol", "separator", "top", "middle", "bottom", "open", "close",
         // an answer, not a text about it
         "defaultValue", "startWith", "answers", "mustType",
         // a check gives back a plain message or null, also from a method of the user
@@ -69,6 +69,9 @@ public sealed class BareStringTests
         "Columns.new.texts", "Stack.new.texts",
         // a dictionary of a language
         "UiWords.Add.words",
+        // the signs for the end of work, such as an emoji
+        "LiveStatus.Signs.ok", "LiveStatus.Signs.warn", "LiveStatus.Signs.error", "Progress.Signs.ok", "Progress.Signs.warn", "Progress.Signs.error",
+        "TaskList.Signs.ok", "TaskList.Signs.warn", "TaskList.Signs.error",
         // data of a log
         "LogView.Add.from", "LogView.Add.values", "UiLog.With.name", "UiLog.WithData.values", "UiLog.Debug.values", "UiLog.Info.values",
         "UiLog.Ok.values", "UiLog.Warn.values", "UiLog.Error.values", "UiLog.Write.values",

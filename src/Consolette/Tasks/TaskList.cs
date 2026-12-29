@@ -10,7 +10,9 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
 {
     private readonly List<TaskStep> _steps = [];
     private TaskListStyle _style { get => UI.Plain ? PlainLooks.Tasks : field; set; } = TaskListStyles.Marks;
-    private int _together = 1, _room = int.MaxValue;
+    private SpinnerStyle? _spinner; // null: the one of the look
+    private EndSigns? _signs;
+    private int _together = 1, _room = int.MaxValue, _signRoom;
     private bool _keepsGoing, _live;
     private long _began;
 
@@ -148,6 +150,29 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         return this;
     }
 
+    /// <summary>Applies a look from <see cref="SpinnerStyles"/> to the steps that run.</summary>
+    public TaskList Spinner(SpinnerStyle style)
+    {
+        _spinner = style ?? throw new ArgumentNullException(nameof(style));
+        return this;
+    }
+
+    /// <summary>
+    /// Shows your own icons one after the other at the steps that run: <c>.Spinner("◐", "◓", "◑", "◒")</c>. They can be signs, emoji or
+    /// words. For another speed or color there is <see cref="SpinnerStyle.From"/>.
+    /// </summary>
+    public TaskList Spinner(params string[] icons) => Spinner(SpinnerStyle.From(icons));
+
+    /// <summary>
+    /// Sets your own icons for steps that have ended: <c>.Signs("🎉", "🚧", "💥")</c>. Leave out what should stay as it is:
+    /// <c>.Signs(error: "💥")</c>.
+    /// </summary>
+    public TaskList Signs(string? ok = null, string? warn = null, string? error = null)
+    {
+        _signs = new EndSigns(ok, warn, error);
+        return this;
+    }
+
     // ------------------------------------------------------------------ running
 
     /// <summary>
@@ -184,7 +209,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         foreach (TaskStep step in _steps) step.Reset();
         var part = new Part(this);
         stage?.Begin(part, output);
-        TaskLines? lines = stage is null ? new TaskLines(output, TitleLine) : null;
+        TaskLines? lines = stage is null ? new TaskLines(output, TitleLine, _signs) : null;
         try
         {
             bool good = await RunSteps(lines, cancellationToken).ConfigureAwait(false);
@@ -305,6 +330,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         int room = Math.Max(1, _room - (TitleText.Length > 0 ? 1 : 0));
 
         List<Line> lines = Collect(this, 0, string.Empty, foldsDone: false);
+        _signRoom = SignRoom(theme, _live || lines.Exists(l => l.Now.State == WorkState.Running));
         if (_style.Shape == TaskListShape.Chain) return Chain(lines, width, time, theme);
         List<Row> rows = Picture(lines, width, time, theme, int.MaxValue);
         if (rows.Count <= room) return rows;
@@ -338,15 +364,37 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         return lines;
     }
 
+    /// <summary>The look of the signs. In ASCII the ones of some looks would become the same one.</summary>
+    private TaskListStyle SignLook(UiTheme theme) =>
+        theme.Glyphs == ThemeGlyphs.Ascii && !UI.Plain && _style is { Ascii: false, Filled: false } ? TaskListStyles.Marks : _style;
+
+    /// <summary>The sign of a state. Empty: a spinner.</summary>
+    private string SignOf(WorkState state, UiTheme theme) =>
+        state is WorkState.Running or WorkState.Paused && _spinner is not null && !UI.Plain ? string.Empty : _signs?.Of(state) ?? SignLook(theme).SignOf(state);
+
+    /// <summary>
+    /// All signs of a list get the same width, so that the titles stand below each other and stay where they are when a step ends. When
+    /// nothing runs any more, only an emoji keeps its room: a word or a long bar that moved leaves no gap behind.
+    /// </summary>
+    private int SignRoom(UiTheme theme, bool moves)
+    {
+        if (UI.Plain) return 0;
+        int room = 0;
+        for (WorkState state = WorkState.Waiting; state <= WorkState.Stopped; state++) room = Math.Max(room, CharacterWidth.Width(SignOf(state, theme)));
+        if (SignOf(WorkState.Running, theme).Length > 0) return room;
+        SpinnerStyle spinner = _spinner ?? _style.Spinner;
+        int own = spinner.IsLostIn(theme) ? 1 : spinner.Room;
+        return moves || own <= 2 ? Math.Max(room, own) : room;
+    }
+
     private Row Sign(WorkState state, TimeSpan time, UiTheme theme)
     {
-        // In ASCII the signs of some looks would become the same one.
-        bool simple = theme.Glyphs == ThemeGlyphs.Ascii && !UI.Plain && _style is { Ascii: false, Filled: false };
-        string sign = (simple ? TaskListStyles.Marks : _style).SignOf(state);
-        UiStyle color = state.Tone().Style(theme).Bold(false);
-        Row mark = sign.Length == 0 ? _style.Spinner.Row(time, theme)
-            : RowKit.Of(sign, !_style.Filled ? color : state is WorkState.Waiting or WorkState.Skipped or WorkState.Stopped
-                ? theme.MutedStyle.On(theme.Surface) : RowKit.Filled(state.Tone().Color(theme)).Bold());
+        string sign = SignOf(state, theme);
+        UiStyle color = !_style.Filled ? state.Tone().Style(theme).Bold(false)
+            : state is WorkState.Waiting or WorkState.Skipped or WorkState.Stopped ? theme.MutedStyle.On(theme.Surface)
+            : RowKit.Filled(state.Tone().Color(theme)).Bold();
+        Row mark = (sign.Length == 0 ? (_spinner ?? _style.Spinner).Row(time, theme, _style.Filled ? color : null) : RowKit.Of(sign, color))
+            .Pad(_signRoom, _style.Filled ? color : default);
         if (_style.Around.Open.Length == 0) return mark;
         return RowKit.Of(_style.Around.Open, theme.MutedStyle).Put(mark).Put(_style.Around.Close, theme.MutedStyle);
     }
@@ -448,7 +496,8 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
             // The line has the color of the step above it, so one sees how far the work is.
             UiStyle way = line.Now.State.IsEnd() && line.Now.State is not (WorkState.Stopped or WorkState.Skipped)
                 ? line.Now.State.Tone().Style(theme).Bold(false) : theme.BorderStyle;
-            Row side = RowKit.Of(line.Below, default).Put(i == lines.Count - 1 ? "  " : "│ ", way);
+            Row side = RowKit.Of(line.Below, default).Put(i == lines.Count - 1 ? " " : "│", way);
+            side.Pad(side.Columns() + Math.Max(1, _signRoom)); // the details stand below the title
             rows.Add(RowKit.Of(line.Below, default).Put(Sign(line.Now.State, time, theme)).Put(" ", default)
                 .Put(line.Now.Title.Row(theme, TitleStyle(line.Now.State, theme))));
             Row details = RowKit.Of(TimeOf(line.Now), theme.MutedStyle);

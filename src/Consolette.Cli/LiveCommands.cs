@@ -15,10 +15,11 @@ internal static class LiveCommands
             .Flag("show", "Also show the output of a command that worked")
             .Flag("wait", "Do not run anything: wait for the end of the pipe. Its last line is the exit code; without one it is a failure")
             .Option<string?>("log", "With --wait: show this file when the exit code is not 0", null).File()
-            .Option<SpinnerStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<SpinnerStyle>(typeof(SpinnerStyles))).Called("name")
+            .Group("The spinner", Look)
             .Do(Spin)
             .Example("cui spin \"Loading packages\" -- npm install", "The output is shown only when it fails")
             .Example("cui spin Building --lines -- make all", "See what it does")
+            .Example("cui spin Deploying --icons 🌑,🌓,🌕,🌗 -- ./deploy.sh", "Your own icons, with a comma between them")
             .Example("files=$(cui spin \"Looking for files\" -- find . -name '*.png')", "The output goes into a variable")
             .About("It ends with the exit code of the command."));
 
@@ -37,6 +38,31 @@ internal static class LiveCommands
     public static UiOutput Screen => UI.Output.IsInteractive ? UI.Output : UiOutput.Error;
 
     // ------------------------------------------------------------------ spin
+
+    private static UiOptions<SpinnerStyle?> Look(UiCommand command) => command
+        .Option<SpinnerStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<SpinnerStyle>(typeof(SpinnerStyles))).Called("name")
+        .Option<string?>("icons|i", "Your own icons, one after the other: signs, emoji or words", null).Called("a,b")
+        .Option<int?>("interval", "How long every icon stays, else a time that fits", null).Check(ms => ms > 0, "must be more than 0").Called("milliseconds")
+        .As(LookOf);
+
+    internal static SpinnerStyle? LookOf(SpinnerStyle? style, string? icons, int? interval)
+    {
+        if (icons is not null)
+        {
+            if (style is not null) throw new UiAppException("Give --style or --icons, not both.", 2);
+            if (Source.Parts(icons) is not { Length: > 0 } parts) throw new UiAppException("--icons needs at least one icon, for example --icons ◐,◓,◑,◒", 2);
+            try
+            {
+                style = SpinnerStyle.From(parts);
+            }
+            catch (ArgumentException wrong)
+            {
+                throw new UiAppException(wrong.Message.Split(" (Parameter", 2)[0], 2);
+            }
+        }
+
+        return interval is { } ms ? (style ?? SpinnerStyles.Dots) with { Interval = ms } : style;
+    }
 
     private static int Spin(string text, string[] command, bool lines, bool show, bool wait, string? log, SpinnerStyle? style)
     {

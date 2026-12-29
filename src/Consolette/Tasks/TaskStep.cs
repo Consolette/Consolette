@@ -292,10 +292,11 @@ public sealed class TaskStep
 internal sealed class TaskLines
 {
     private readonly UiOutput _output;
+    private readonly EndSigns? _signs;
 
-    public TaskLines(UiOutput output, StyledLine? title)
+    public TaskLines(UiOutput output, StyledLine? title, EndSigns? signs)
     {
-        _output = output;
+        (_output, _signs) = (output, signs);
         if (title is not null) output.Print(title, wide: true);
     }
 
@@ -305,12 +306,12 @@ internal sealed class TaskLines
 
     /// <summary>A try that failed, before the next one.</summary>
     public void Failed(TaskStep step, string reason) =>
-        _output.Print(UI.Line().Styled(WorkState.Warning.Sign(), Tone.Warning).Text(" " + step.Path).Styled(": " + reason, Tone.Warning), wide: true);
+        _output.Print(UI.Line().Styled(WorkState.Warning.Sign(_signs), Tone.Warning).Text(" " + step.Path).Styled(": " + reason, Tone.Warning), wide: true);
 
     public void End(TaskStep step)
     {
         TaskStep.Moment now = step.Now();
-        StyledLine line = UI.Line().Styled(now.State.Sign(), now.State.Tone()).Text(" " + step.Path);
+        StyledLine line = UI.Line().Styled(now.State.Sign(_signs), now.State.Tone()).Text(" " + step.Path);
         string text = now.State == WorkState.Skipped ? now.Text.Length > 0 ? $"{Said("skipped")}, {now.Text}" : Said("skipped") : now.Text;
         if (text.Length > 0) line.Styled(": " + text, now.State is WorkState.Failed or WorkState.Warning ? now.State.Tone() : now.State == WorkState.Done ? Tone.Default : Tone.Muted);
         if (now.State != WorkState.Skipped) line.Muted(" " + Said($"in {WorkText.Took(now.Elapsed ?? default)}"));

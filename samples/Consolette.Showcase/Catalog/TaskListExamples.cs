@@ -45,6 +45,25 @@ public static class TaskListExamples
                 .Retry(1)
                 .Add("Restart the server", () => { })
                 .Run(), still: 1),
+        Movie.Example("TaskList", "Your own icons", "Spinner takes the icons of the step that runs, Signs the ones of the end: good, with a warning, and with an error.",
+            """
+            new TaskList()
+                .Spinner("🌱", "🌿", "🌳").Signs("🍎", "🐛", "🍂")
+                .Add("Water the trees", () => Thread.Sleep(900))
+                .Add("Look at the leaves", step => { Thread.Sleep(900); step.Warn("2 have holes"); })
+                .Add("Pick the apples", () => Thread.Sleep(900))
+                .Run();
+            """,
+            wait => new TaskList()
+                .Spinner("🌱", "🌿", "🌳").Signs("🍎", "🐛", "🍂")
+                .Add("Water the trees", () => wait(0.8))
+                .Add("Look at the leaves", step =>
+                {
+                    wait(0.8);
+                    step.Warn("2 have holes");
+                })
+                .Add("Pick the apples", () => wait(0.8))
+                .Run()),
         .. WorkExamples.Steps,
         Example.Of("TaskList", "Steps at the same time", "A group is a step made of steps. With Together they run at the same time, here at most 3 of them.",
             () => new TaskList()

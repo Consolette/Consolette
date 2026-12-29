@@ -18,7 +18,8 @@ usage: python3 tests/terminal/live_check.py [--show]
   10. what a program prints in its handler for Ctrl+C is there, also when it ends or goes on;
   11. text without a line end is there after a moment, and it stands in its order; a bar that is full becomes a line;
   12. Ctrl+C takes back the finished steps of a list and ends the program with 130, the second one ends it at once; a program that
-     handles the key itself goes on, and without Undo nothing changes.
+     handles the key itself goes on, and without Undo nothing changes;
+  13. icons of the user with different widths move, and the text beside them stays in its column until the end.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
@@ -40,6 +41,12 @@ switch (args[0])
     case "bar": Console.WriteLine(id); UI.Progress("Work", 100, task => Slowly(task, 200)); break;
     case "bars": UI.Progress("Work", 40, task => Slowly(task, 25)); break;
     case "status": UI.Status("Working", () => Thread.Sleep(1200)); break;
+    case "icons":
+        string[] icons = ["🌍", "+", "->"];
+        UI.Status("Status", status => { status.Spinner(icons).Signs("🎉"); Thread.Sleep(900); });
+        UI.Progress(p => { ProgressTask task = p.Spinner(icons).Signs("🎉").Add("Progress", 30); Slowly(task, 30); });
+        new TaskList().Spinner(icons).Signs("🎉").Add("Tasks", () => Thread.Sleep(900)).Run();
+        break;
     case "child":
         int code = 0;
         UI.Status("Working", () => code = Child("read a; read b; sleep 0.3; test $a$b = abcd && exit 7"));
@@ -292,6 +299,25 @@ def cases(app):
         t.end()
         lines = t.lines()
         return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Working  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
+
+    def icons_of_different_widths_do_not_move_the_text():
+        t = LiveTool(app, "icons", need="Status")
+        seen = {}  # the word -> all signs in front of it, and its columns
+        until = time.time() + 15
+        while t.process.poll() is None and time.time() < until:
+            for row in t.screen.g:
+                for word in ("Status", "Progress", "Tasks"):
+                    at = next((x for x in range(len(row)) if "".join(row[x : x + len(word)]) == word), None)
+                    if at is not None:
+                        seen.setdefault(word, set()).add(("".join(row[:at]).strip(), at))
+            pump_a_little(t)
+        t.end()
+        want = {word: {("🌍", 3), ("+", 3), ("->", 3), ("🎉", 3)} for word in ("Status", "Progress", "Tasks")}
+        return t.problems((all(len(seen.get(word, ())) >= 3 and seen[word] <= want[word] for word in want), f"not all icons, or the text moved: {seen}"),
+                          (all(line.startswith("🎉 ") for line in t.lines()) and len(t.lines()) == 3, f"not its own signs at the end: {t.lines()}"))
+
+    def pump_a_little(t):
+        t.raw += ic.pump(t.master, t.screen, quiet=0, limit=0.02)
 
     def lines_for_another_program_that_has_the_terminal():
         t = LiveTool(app, "child", need="Working")
@@ -548,7 +574,7 @@ def cases(app):
         parts = [f"Part number {i} of 30" for i in range(1, 31)]
         return t.problems((t.lines() == parts[-9:] + ["the end"], f"not the end of the text: {t.lines()}"),)
 
-    helpers = {killed, handler, undo, undone_list}
+    helpers = {killed, handler, undo, undone_list, pump_a_little}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 
