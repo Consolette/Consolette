@@ -186,8 +186,56 @@ def dumb(app):
     return [f"{why}: {text!r}" for ok, why in checks if not ok]
 
 
+SMALL_SHELL = """import fcntl, os, signal, sys, termios
+fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+job = os.fork()
+if job == 0:
+    os.setpgid(0, 0)
+    os.tcsetpgrp(0, os.getpid())
+    signal.signal(signal.SIGTTOU, signal.SIG_DFL)
+    os.execvp(sys.argv[1], sys.argv[1:])
+os.waitpid(job, os.WUNTRACED)
+os.tcsetpgrp(0, os.getpid())
+os.write(1, b"STOPPED")
+os.tcsetpgrp(0, job)
+os.killpg(job, signal.SIGCONT)
+os.waitpid(job, 0)"""
+
+
+def whole(app):
+    """After "fg" .NET sets up the terminal again with a code of its own. It has to come before the window: in the middle of a color it breaks the picture."""
+    master, slave = rc.sc.open_terminal()
+    p = subprocess.Popen([sys.executable, "-c", SMALL_SHELL, *app, "window"], stdin=slave, stdout=slave, stderr=slave, env=rc.sc.ENV, start_new_session=True)
+    os.close(slave)
+    data, setup, end = b"", b"\x1b[?1h\x1b=", time.time() + 25
+
+    def read(until):
+        nonlocal data
+        while not until() and time.time() < end:
+            if rc.select.select([master], [], [], 0.1)[0]:
+                try:
+                    data += os.read(master, 65536)
+                except OSError:
+                    return
+
+    read(lambda: "Items" in data.decode(errors="ignore"))
+    time.sleep(0.3)
+    os.write(master, b"\x1a")
+    back = lambda: data.partition(b"STOPPED")[2]
+    read(lambda: b"Items" in back() and setup in back())
+    os.killpg(p.pid, signal.SIGKILL)
+    os.close(master)  # first: macOS ends a program only when its output was read or nobody can read it any more
+    p.wait()
+    if b"Items" not in back() or setup not in back():
+        return [f"the window does not come back: {back()[:200]!r}"]
+    return [] if back().index(setup) < back().index(b"\x1b[?1049h") else [f".NET writes into the picture, after {back().index(setup)} bytes"]
+
+
 def check(job):
     name, app = job
+    if name == "a whole picture after fg":
+        return name, whole(app)
     if name in STOPPED:
         return name, stopped(name, app)
     if name == "a simple terminal gets no codes":
@@ -295,7 +343,7 @@ def main():
         sys.exit("turn_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "turn.dll")]
     names = ["two questions", "a wait for a key in words and a question", "text behind a table", "text behind a window", "a pager without an end", "a question after an await", "a question of a key of a table",
-             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a spinner while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", *STOPPED]
+             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a spinner while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", "a whole picture after fg", *STOPPED]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems in pool.imap(safe, [(n, app) for n in names]):

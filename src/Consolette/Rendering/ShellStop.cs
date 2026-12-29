@@ -13,7 +13,7 @@ internal sealed unsafe partial class ShellStop : IDisposable
     private static readonly Lock Gate = new();
     private static readonly List<ShellStop> All = [];
     private static readonly List<PosixSignalRegistration> Signals = [];
-    private static volatile bool _stops;
+    private static volatile bool _stops, _goesOn;
     private static long _backAt = -Echo;
 
     private readonly Action _leave, _back;
@@ -61,7 +61,9 @@ internal sealed unsafe partial class ShellStop : IDisposable
         try
         {
             for (int i = all.Length - 1; i >= 0; i--) all[i]._leave();
+            _goesOn = false;
             StopNow();
+            LetDotNetGoFirst();
             foreach (ShellStop one in all) one._back();
         }
         finally
@@ -85,9 +87,20 @@ internal sealed unsafe partial class ShellStop : IDisposable
         _ = sigaction(Number, before, null);
     }
 
+    /// <summary>
+    /// .NET gets the signal too. It sets up the terminal again and writes a code to it, right after <see cref="Continue"/> was called. In the
+    /// middle of a picture this would cut a color in two, and the rest of it would stand in the window as text.
+    /// </summary>
+    private static void LetDotNetGoFirst()
+    {
+        for (int i = 0; i < 300 && !_goesOn; i++) Thread.Sleep(1);
+        Thread.Sleep(10);
+    }
+
     /// <summary>Somebody else has stopped the program with SIGSTOP and lets it go on.</summary>
     private static void Continue()
     {
+        _goesOn = true;
         if (_stops || Environment.TickCount64 - Volatile.Read(ref _backAt) < Echo) return;
         ShellStop[] all;
         lock (Gate) all = [.. All];
