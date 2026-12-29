@@ -107,6 +107,8 @@ git ls-files | cui tree --browse
 git diff | cui diff --style SideBySide
 cui markdown README.md
 cui picture logo.png --height 12
+cui picture logo.png --on white
+cui picture boat.gif
 cui hex logo.png --rows 8 --find PNG
 git log --color=always | cui pager
 cui pager app.log --follow

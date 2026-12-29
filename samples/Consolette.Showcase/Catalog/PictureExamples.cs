@@ -57,12 +57,13 @@ public static class PictureExamples
     private static readonly byte[] File = Read("harbor.png");
 
     private static Picture Harbor => Picture.From(File);
+    private static Picture Boat => Picture.From(Read("boat.gif"));
 
     public static IReadOnlyList<Example> All { get; } =
     [
         .. new[]
         {
-            Example.Of("Picture", "Load a file", "PNG and BMP, as wide as the window.",
+            Example.Of("Picture", "Load a file", "PNG, JPEG, GIF and BMP, as wide as the window. Photos from a phone stand upright.",
                 () => Harbor,
                 code: """
                     Picture.Load("harbor.png").Print();
@@ -81,6 +82,38 @@ public static class PictureExamples
                             UI.Markup("<muted>144 × 96, painted by a program</>")))
                         .Print();
                     """),
+            Example.Of("Picture", "Tiles that are always full", "Cover fills exactly this box. What is too wide or too high is cut off at both sides.",
+                () => new Columns(
+                    Harbor.Cover(16, 7),
+                    Harbor.Cut(76, 24, 44, 40).Cover(16, 7),
+                    Harbor.Cover(30, 7)),
+                code: """
+                    new Columns(
+                        Picture.Load("harbor.png").Cover(16, 7),
+                        Picture.Load("harbor.png").Cut(76, 24, 44, 40).Cover(16, 7),
+                        Picture.Load("harbor.png").Cover(30, 7))
+                        .Print();
+                    """),
+            Example.Of("Picture", "Only a part", "Cut takes pixels, counted from the upper left corner. Here it is the boat.",
+                () => Harbor.Cut(30, 46, 30, 32),
+                code: """
+                    Picture.Load("harbor.png").Cut(30, 46, 30, 32).Print();
+                    """),
+            Example.Of("Picture", "Turned", "By 90, 180 or 270 degrees to the right. A photo from a phone stands upright by itself.",
+                () => Harbor.Turn(90).MaxHeight(16),
+                code: """
+                    Picture.Load("harbor.png").Turn(90).MaxHeight(16).Print();
+                    """),
+            Example.Of("Picture", "A dark logo in a dark terminal", "On puts a color behind the transparent parts. Without it this ring could hardly be seen.",
+                () => Picture.From(24, 24, Ring).On("#ffe8c2"),
+                code: """
+                    Picture.Load("logo.png").On("#ffe8c2").Print();
+                    """),
+            Movie.Example("Picture", "A GIF that moves", "It moves in UI.Live. Print shows its first picture.",
+                """
+                UI.Live(Picture.Load("boat.gif").Width(36), () => Thread.Sleep(2400)); // your work
+                """,
+                wait => UI.Live(Boat.Width(36), () => wait(2.4)), still: 0, rows: 17),
             Example.Of("Picture", "Without colors", "Gray keeps only light and dark.",
                 () => Harbor.Gray().Width(48),
                 code: """
@@ -112,6 +145,10 @@ public static class PictureExamples
             }))
             .Select(e => e with { Theme = UiThemes.Aurora }),
     ];
+
+    /// <summary>A dark ring with a dot, and nothing around it.</summary>
+    private static UiColor Ring(int x, int y) =>
+        Math.Sqrt((x - 11.5) * (x - 11.5) + (y - 11.5) * (y - 11.5)) is < 3 or (> 6 and < 10) ? UiColor.Rgb(27, 20, 60) : UiColor.None;
 
     private static byte[] Read(string name)
     {

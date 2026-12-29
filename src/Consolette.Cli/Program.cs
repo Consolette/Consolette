@@ -87,5 +87,8 @@ internal static class Program
     public static void Raw(string text) => UI.WriteTo(UI.Output.WithColors(ColorMode.None), () => UI.Write(text + "\n"));
 
     /// <summary>Prints a component, not wider than <c>--width</c>.</summary>
-    public static void Print(UiComponent component) => UI.Print(_width is { } width ? new Place(component).Width(width) : component);
+    public static void Print(UiComponent component) => UI.Print(Placed(component));
+
+    /// <summary>The component, not wider than <c>--width</c>.</summary>
+    public static UiComponent Placed(UiComponent component) => _width is { } width ? new Place(component).Width(width) : component;
 }

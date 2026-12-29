@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Consolette.Cli;
@@ -47,13 +48,19 @@ internal static class CodeCommands
             .Example("cui markdown README.md", "A readme")
             .Example("llm \"What is a pipe?\" | cui markdown", "An answer that comes in pieces is shown while it comes"));
 
-        cui.AddCommand("picture", "Shows a PNG or BMP picture", c => c
+        cui.AddCommand("picture", "Shows a PNG, JPEG, GIF or BMP picture", c => c
             .Argument<string>("file", "The file").File()
             .Option<int?>("height", "The largest height", null).Check(h => h > 0, "must be more than 0").Called("rows")
+            .Option<string?>("cut", "Only this part, in pixels: from the left, from the top, width, height", null).Called("x,y,w,h")
+            .Option<int?>("turn", "Turn it to the right", null).Check(d => d is 0 or 90 or 180 or 270, "must be 90, 180 or 270").Called("degrees")
+            .Option<UiColor?>("on", "A color behind transparent parts", null).Called("color")
             .Flag("gray", "Without colors")
             .Option<PixelStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<PixelStyle>(typeof(PixelStyles))).Called("name")
             .Do(Show)
-            .Example("cui picture logo.png --height 12", "A small one"));
+            .Example("cui picture logo.png --height 12", "A small one")
+            .Example("cui picture photo.jpg", "As large as the window, and upright")
+            .Example("cui picture logo.png --on white", "A dark logo in a dark terminal")
+            .Example("cui picture boat.gif", "Moves until you press a key"));
     }
 
     private static string Text(string? file) =>
@@ -125,7 +132,7 @@ internal static class CodeCommands
         Program.Print(view);
     }
 
-    private static void Show(string file, int? height, bool gray, PixelStyle? style)
+    private static void Show(string file, int? height, string? cut, int? turn, UiColor? on, bool gray, PixelStyle? style)
     {
         Picture picture;
         try
@@ -138,8 +145,43 @@ internal static class CodeCommands
         }
 
         if (height is not null) picture.MaxHeight(height.Value);
+        if (cut is not null) Cut(picture, cut);
+        if (turn is not null) picture.Turn(turn.Value);
+        if (on is not null) picture.On(on.Value);
         if (gray) picture.Gray();
         if (style is not null) picture.Style(style);
-        Program.Print(picture);
+        if (picture.Moves && UI.Terminal.CanMove && !Console.IsInputRedirected) Play(picture);
+        else Program.Print(picture);
+    }
+
+    private static void Cut(Picture picture, string part)
+    {
+        string[] parts = Source.Parts(part);
+        var numbers = new int[4];
+        bool isRight = parts.Length == 4;
+        for (int i = 0; isRight && i < 4; i++) isRight = int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i]);
+        if (!isRight) throw new UiAppException($"\"{part}\" is not a part of a picture. Write four numbers: from the left, from the top, width and height, for example 10,20,300,200.", 2);
+        (int width, int height) = picture.Pixels;
+        try
+        {
+            picture.Cut(numbers[0], numbers[1], numbers[2], numbers[3]);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new UiAppException($"{part} is not inside the picture. It has {width} x {height} pixels.", 2);
+        }
+    }
+
+    /// <summary>Shows a picture that moves until a key is pressed.</summary>
+    private static void Play(Picture picture)
+    {
+        UiComponent placed = Program.Placed(picture);
+        UI.Live(live =>
+        {
+            live.Show(new Stack(placed, UI.Markup("<muted>Press any key to go on</>")));
+            while (!Console.KeyAvailable) Thread.Sleep(30);
+            Console.ReadKey(intercept: true);
+            live.Show(placed);
+        });
     }
 }

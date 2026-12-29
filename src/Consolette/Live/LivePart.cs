@@ -49,12 +49,12 @@ internal abstract class LivePart
     /// Makes the rows for the next picture. This is code of the program, so nobody waits for it: when another thread makes them
     /// now, the old ones are good enough.
     /// </summary>
-    internal void Refresh(int width, int height, bool plain)
+    internal void Refresh(int width, int height, ColorMode colors)
     {
         if (_drawing.IsHeldByCurrentThread || !_drawing.TryEnter()) return;
         try
         {
-            if (!_ended) Shown = PlainText.Draw(plain, () => Rows(width, height));
+            if (!_ended) Shown = PlainText.Draw(colors, () => Rows(width, height));
         }
         catch (Exception)
         {

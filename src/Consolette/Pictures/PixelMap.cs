@@ -87,6 +87,7 @@ internal sealed class PixelMap
         var buffer = ScreenBuffer.Create(columns, rows);
         bool plain = PlainText.IsActive;
         bool[]? lit = Photo && style.Shape == PixelShape.Braille ? Lit(theme) : null;
+        UiColor page = style.Shape == PixelShape.Fine ? ScreenText.PageColor(theme) : default;
         Span<UiColor> group = stackalloc UiColor[8];
         for (int y = 0; y < rows; y++)
         {
@@ -101,6 +102,9 @@ internal sealed class PixelMap
                     case PixelShape.Quarter:
                         for (int i = 0; i < 4; i++) group[i] = this[2 * x + i % 2, 2 * y + i / 2];
                         Quarter(buffer, x, y, group[..4]);
+                        break;
+                    case PixelShape.Fine:
+                        FineBlocks.Draw(this, buffer, x, y, page, plain);
                         break;
                     case PixelShape.Braille:
                         Braille(buffer, x, y, lit, theme);
@@ -147,18 +151,17 @@ internal sealed class PixelMap
             return;
         }
 
-        // Four colors, but a character has only two: the two that differ most collect the others.
-        (int a, int b, double far) = (0, 1, -1);
-        for (int i = 0; i < 4; i++)
+        // Four colors, but a character has only two: the two groups with the smallest error, each in its average color.
+        int front = 0;
+        double least = double.MaxValue;
+        for (int which = 1; which < 15; which += 2)
         {
-            for (int k = i + 1; k < 4; k++)
-            {
-                if (Distance(group[i], group[k]) is var d && d > far) (a, b, far) = (i, k, d);
-            }
+            UiColor ink = Average(group, which), rest = Average(group, 15 & ~which);
+            double wrong = 0;
+            for (int i = 0; i < 4; i++) wrong += Distance(group[i], (which >> i & 1) != 0 ? ink : rest);
+            if (wrong < least) (front, least) = (which, wrong);
         }
 
-        int front = 0;
-        for (int i = 0; i < 4; i++) front |= i == a || (i != b && Distance(group[i], group[a]) <= Distance(group[i], group[b])) ? 1 << i : 0;
         buffer.WriteCell(x, y, Quarters[front], UiStyle.Plain.Color(Average(group, front)).On(Average(group, 15 & ~front)));
     }
 

@@ -52,13 +52,13 @@ public partial class UiComponent
     public string ToText(int width = 80) => UiScreen.Still(() => TextOf(width));
 
     /// <summary>The same for the picture of a window that is written as normal text.</summary>
-    internal string TextOf(int width) => ScreenText.Plain(PlainText.Draw(true, () => Draw(width)));
+    internal string TextOf(int width) => ScreenText.Plain(PlainText.Draw(ColorMode.None, () => Draw(width)));
 
     /// <summary>The same as <see cref="ToText"/> with 80 columns, so a component can stand in every text.</summary>
     public override string ToString() => ToText();
 
     /// <summary>The component as text with color codes for a terminal.</summary>
-    public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(Still(width), colors);
+    public string ToAnsi(int width = 80, ColorMode colors = ColorMode.TrueColor) => ScreenText.Ansi(PlainText.Draw(colors, () => Still(width)), colors);
 
     /// <summary>The component as HTML: a <c>pre</c> element with the colors of the current theme.</summary>
     public string ToHtml(int width = 80) => ScreenText.Html(Still(width), ThemeManager.Current);

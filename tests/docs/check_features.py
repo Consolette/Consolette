@@ -107,6 +107,7 @@ def check(page, has_state):
             shutil.copy(os.path.join(ROOT, "global.json"), work)
         with open(os.path.join(work, "logo.png"), "wb") as f:
             f.write(logo())
+        shutil.copy(os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "boat.gif"), work)
         with open(os.path.join(work, "Program.cs"), "w", encoding="utf-8") as f:
             f.write(PROGRAM)
         usings = [l for l in setup.split("\n") if l.startswith("using ")]

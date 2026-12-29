@@ -18,6 +18,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Catalog/SampleData.cs" />
     <EmbeddedResource Include="Catalog/harbor.png" />
+    <EmbeddedResource Include="Catalog/boat.gif" />
     <EmbeddedResource Include="Catalog/site.css" />
     <EmbeddedResource Include="Catalog/site.js" />
     <EmbeddedResource Include="Catalog/find.js" />

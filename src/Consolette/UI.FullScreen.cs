@@ -328,7 +328,7 @@ public sealed partial class UiScreen : IDisposable
 
         var frame = ScreenBuffer.Create(Width, Height);
         int used = 0;
-        if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => _draw().Fill(frame.Width, frame.Height)), frame.Height), frame.Height);
+        if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => PlainText.Draw(_output.Colors, () => _draw().Fill(frame.Width, frame.Height))), frame.Height), frame.Height);
         LayOver(frame);
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
         Write(frame, used);

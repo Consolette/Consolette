@@ -18,6 +18,7 @@ import screen_check as sc
 PROGRAM = r'''
 using Consolette;
 Canvas C() => new Canvas(16, 8).Rect(0, 0, 16, 8).Disc(8, 4, 2, Tone.Error);
+Picture Photo() => Picture.From(400, 300, (x, y) => UiColor.Rgb((byte)(x / 2), (byte)(y / 2), 90));
 var clock = System.Diagnostics.Stopwatch.StartNew();
 switch (args[0])
 {
@@ -28,6 +29,8 @@ switch (args[0])
     case "ask": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
     case "wait": Console.WriteLine("theme " + UI.Theme.Name); Thread.Sleep(1200); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
     case "canvas": Console.WriteLine("before"); C().Print(); Console.WriteLine("after"); break;
+    case "photo": Console.WriteLine("before"); Photo().Print(); Console.WriteLine("after"); break;
+    case "photos": Photo().Print(); Console.WriteLine("then"); UI.Live(l => l.Show(Photo())); Console.WriteLine("then"); UI.FullScreen(s => s.Show(Photo())); Console.WriteLine("after"); break;
     case "panes": new Columns(C().InPane("One"), C().InPane("Two")).Print(); Console.WriteLine("after"); break;
     case "fullscreen": UI.FullScreen(s => s.Show(C())); Console.WriteLine("after"); break;
     case "live": UI.Live(l => l.Show(C())); Console.WriteLine("after"); break;
@@ -87,8 +90,9 @@ time.sleep(60)
 
 
 class Asked:
-    """Runs a program in a terminal that answers. typed: texts for the program, each after the text that it waits for."""
-    def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25):
+    """Runs a program in a terminal that answers. typed: texts for the program, each after the text that it waits for.
+    press: a key so many seconds after the program asks for one."""
+    def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25, press=None):
         sc.ROWS, sc.COLS = size
         master, slave = open_terminal()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, size[1] * 10, size[0] * 20))
@@ -116,6 +120,9 @@ class Asked:
             if at >= 0:
                 text, seen = say(self.raw[seen:at + 3]), at + 3
                 if text: late.append((time.time() + delay, text))
+            if press and KEY.encode() in self.raw:
+                late.append((time.time() + press[0], press[1]))
+                press = None
             if typed and typed[0][0].encode() in self.raw:
                 late.append((time.time() + 0.1, typed.pop(0)[1]))
         said = os.read(result, 100).split() if gone else []
@@ -141,6 +148,28 @@ class Asked:
         return found, [line for line in sc.text(screen)]
 
 
+FEW = {"TERM": "xterm-256color", "COLORTERM": ""}
+TMUX = {"TMUX": "/tmp/tmux-0/default,1,0", "TERM": "tmux-256color"}
+
+
+def with_tmux(folder, features):
+    """A small program with the name tmux that says what the terminal around it can do. Without features there is none."""
+    if features is not None:
+        with open(os.path.join(folder, "tmux"), "w") as f:
+            f.write("#!/bin/sh\n" + ("sleep 20\n" if features == "SLEEP" else f"""[ "$*" = 'display-message -p #{{client_termfeatures}}' ] && echo '{features}'\n"""))
+        os.chmod(f.name, 0o755)
+    return folder + os.pathsep + os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if not os.path.exists(os.path.join(p, "tmux")))
+
+
+def dots(raw):
+    """How often the color changes from one character to the next one. The stripes of the nearest colors change only at their ends."""
+    colors = re.findall(rb"38;5;(\d+)", raw)
+    return sum(a != b for a, b in zip(colors, colors[1:]))
+
+
+CUI = "dotnet " + os.path.join(rc.ROOT, "src", "Consolette.Cli", "bin", "Release", "net10.0", "cui.dll")
+BOAT = os.path.join(rc.ROOT, "samples", "Consolette.Showcase", "Catalog", "boat.gif")
+KEY = "Press any key"
 ASKS = b"\x1b]11;?"
 BLOCKS = re.compile("[█▀▄]")
 
@@ -178,6 +207,18 @@ CASES = [
     ("A drawing with sixels", "canvas", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 78)] and r.pictures()[1][:6] == ["before", "", "", "", "", "after"], "the same place"),
     ("At the end of a small window", "canvas", KITTY, {"size": (5, 40)}, lambda r: r.pictures()[0] == [(0, 0, 160, 80)] and r.pictures()[1][3] == "after", "the picture moves up with the text"),
     ("A window that is too small", "canvas", KITTY, {"size": (4, 40)}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks, because it would leave the window"),
+    ("A photo that is higher than the window", "photo", KITTY, {}, lambda r: r.pictures()[0] == [(0, 0, 620, 460)] and r.pictures()[1][-2:] == ["after", ""] and not BLOCKS.search(r.text), "23 rows with real pixels, and all of it is seen"),
+    ("The same with sixels", "photo", SIXEL, {}, lambda r: r.pictures()[0] == [(0, 0, 620, 456)] and r.pictures()[1][-2:] == ["after", ""] and not BLOCKS.search(r.text), "23 rows with real pixels"),
+    ("Photos with 256 colors", "photos", DARK, {"env": FEW}, lambda r: not re.search(rb"[34]8;2;", r.raw) and all(dots(part) > 500 for part in r.raw.split(b"then")), "dots of the colors that it has: printed, in a live picture and in the full window"),
+    ("A GIF moves until a key", f"sh:exec {CUI} picture {BOAT}", DARK, {"press": (2.0, b"x")}, lambda r: r.code == 0 and r.same and len(r.raw) > 40_000 and BLOCKS.search(r.text), "many pictures, and it ends with the key"),
+    ("A GIF in a low window", f"sh:exec {CUI} picture {BOAT}", DARK, {"size": (8, 60), "press": (1.0, b"x")}, lambda r: r.code == 0 and "more rows" not in r.text and KEY in r.text, "all of it and the line for the key"),
+    ("A GIF into a pipe", f"sh:{CUI} picture {BOAT} | cat", DARK, {}, lambda r: r.code == 0 and KEY not in r.text and 15 < len(r.text.strip().splitlines()) < 30, "one picture, and nobody waits"),
+    ("A GIF where nothing may move", f"sh:exec {CUI} picture {BOAT}", DARK, {"env": {"TERM": "dumb"}}, lambda r: r.code == 0 and KEY not in r.text and len(r.text.strip().splitlines()) < 30, "one picture, and nobody waits"),
+    ("A GIF for a screen reader", f"sh:exec {CUI} picture {BOAT}", DARK, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: r.code == 0 and KEY not in r.text, "nobody waits"),
+    ("tmux in a terminal with sixels", "canvas", SIXEL, {"env": TMUX, "tmux": "bpaste,sixel,title"}, lambda r: r.pictures()[0] == [(1, 0, 160, 78)], "tmux passes them on"),
+    ("tmux in a terminal without sixels", "canvas", SIXEL, {"env": TMUX, "tmux": "bpaste,title"}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and r.same, "blocks: tmux says that it knows them, but it would show only a frame"),
+    ("tmux that is not there", "canvas", SIXEL, {"env": TMUX}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and r.same, "blocks"),
+    ("tmux that does not answer", "canvas", SIXEL, {"env": {**TMUX, "CONSOLETTE_ASK": "400"}, "tmux": "SLEEP"}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and r.ended, "nobody waits for it"),
     ("Drawings in panes", "panes", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 2, 160, 78), (1, 24, 160, 78)] and all(l[0] == "│" and l[-1] == "│" and len(l) == 42 for l in r.pictures()[1][1:5]), "inside of the frames"),
     ("A terminal without pictures", "canvas", DARK, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks"),
     ("Pictures switched off", "canvas", KITTY, {"env": {"CONSOLETTE_PICTURES": "blocks"}}, lambda r: b"a=q" not in r.raw and BLOCKS.search(r.text), "CONSOLETTE_PICTURES=blocks"),
@@ -200,9 +241,14 @@ def job(item):
     index, app = item
     name, arg, say, more, ok, why = CASES[index]
     try:
+        folder = None
+        if "TMUX" in more.get("env", {}):
+            folder, more = tempfile.mkdtemp(prefix="consolette-tmux-"), dict(more)
+            more["env"] = {**more["env"], "PATH": with_tmux(folder, more.pop("tmux", None))}
         shell = re.match(r"(sh|bash):(.*)", arg)
         command = [shell[1], "-c", shell[2].replace("{app}", " ".join(app))] if shell else [*app, arg]
         run = Asked(command, say, **more)
+        if folder: shutil.rmtree(folder)
         good = run.ended and ok(run)
         return name, None if good else why if run.ended else "it does not end", run.raw.decode("utf-8", "replace").replace("\r", "").split("\n")
     except Exception as e:

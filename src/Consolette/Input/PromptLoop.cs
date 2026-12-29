@@ -294,7 +294,7 @@ internal static class PromptLoop
 
             (int width, int height) = region.Room;
             Volatile.Write(ref wakes, false);
-            List<Row> rows = PlainText.Draw(output.Colors == ColorMode.None,
+            List<Row> rows = PlainText.Draw(output.Colors,
                 () => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds), asked: true);
             lock (drawing)
             {

@@ -8,6 +8,48 @@ internal sealed record PixelData(int Width, int Height, byte[] Rgba)
 {
     private const long MostPixels = 100_000_000; // 400 MB: a larger size is a broken file
 
+    /// <summary>The kinds of files that can be read, for lists of files.</summary>
+    public static bool CanRead(string path) => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp";
+
+    // Where the first pixel is, and the way to the next one at the right and below. So a picture is turned without moving its pixels.
+    private int First { get; init; }
+    private int Right { get; init; } = 4;
+    private int Down { get; init; } = Width * 4;
+
+    /// <summary>The other pictures of a file that moves, or null. It changes these pixels when it is their time.</summary>
+    public GifFile? Movie { get; init; }
+
+    /// <summary>The place of a pixel in <see cref="Rgba"/>.</summary>
+    public int At(int x, int y) => First + x * Right + y * Down;
+
+    /// <summary>The same pixels, turned to the right by so many quarters.</summary>
+    public PixelData Turn(int quarters)
+    {
+        PixelData turned = this;
+        for (int i = 0; i < (quarters & 3); i++)
+            turned = turned with { Width = turned.Height, Height = turned.Width, First = turned.At(0, turned.Height - 1), Right = -turned.Down, Down = turned.Right };
+        return turned;
+    }
+
+    /// <summary>A part of the same pixels.</summary>
+    public PixelData Cut(int x, int y, int width, int height) => this with { Width = width, Height = height, First = At(x, y) };
+
+    /// <summary>The same pixels as in a mirror: left and right are changed.</summary>
+    private PixelData Mirror() => this with { First = At(Width - 1, 0), Right = -Right };
+
+    /// <summary>A photo as it was seen. The number is from its file (EXIF): 1 to 8, how the camera was held.</summary>
+    public PixelData Upright(int number) => number switch
+    {
+        2 => Mirror(),
+        3 => Turn(2),
+        4 => Mirror().Turn(2),
+        5 => Mirror().Turn(3),
+        6 => Turn(1),
+        7 => Mirror().Turn(1),
+        8 => Turn(3),
+        _ => this,
+    };
+
     /// <summary>
     /// The size of a picture, or a message that it cannot be right. The room for the pixels is made later, when the file has really enough
     /// bytes for them: a small broken file must not take all the memory.
@@ -32,18 +74,18 @@ internal sealed record PixelData(int Width, int Height, byte[] Rgba)
         (Rgba[at], Rgba[at + 1], Rgba[at + 2], Rgba[at + 3]) = (r, g, b, a);
     }
 
-    /// <summary>Reads a PNG or BMP file. Anything else ends with a message that says what the file is.</summary>
+    /// <summary>Reads a PNG, JPEG, GIF or BMP file. Anything else ends with a message that says what the file is.</summary>
     public static PixelData Read(ReadOnlySpan<byte> file)
     {
         if (file.StartsWith(PngFile.Signature)) return new PngFile(file).Read();
+        if (file.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return new JpegFile(file).Read();
+        if (file.StartsWith("GIF8"u8)) return GifFile.Read(file);
         if (file.StartsWith("BM"u8)) return BmpFile.Read(file);
         string kind = file switch
         {
             [] => "The picture file is empty.",
-            [0xFF, 0xD8, 0xFF, ..] => "This is a JPEG file. Pictures can be PNG or BMP files; save it as PNG first.",
-            [(byte)'G', (byte)'I', (byte)'F', ..] => "This is a GIF file. Pictures can be PNG or BMP files; save it as PNG first.",
-            [(byte)'R', (byte)'I', (byte)'F', (byte)'F', ..] => "This is a WebP file. Pictures can be PNG or BMP files; save it as PNG first.",
-            _ => "This is not a picture file. Pictures can be PNG or BMP files.",
+            [(byte)'R', (byte)'I', (byte)'F', (byte)'F', ..] => "This is a WebP file. Pictures can be PNG, JPEG, GIF or BMP files; save it as PNG first.",
+            _ => "This is not a picture file. Pictures can be PNG, JPEG, GIF or BMP files.",
         };
         throw new InvalidDataException(kind);
     }

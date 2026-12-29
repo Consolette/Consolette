@@ -1,5 +1,5 @@
-using System.Buffers.Text;
-using System.IO.Compression;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Text;
 using Consolette.Rendering;
 
@@ -24,8 +24,9 @@ public enum PictureMode
 /// <summary>
 /// The pictures with real pixels in one printed frame. A component only knows its rows, and other components put these rows
 /// into frames and columns. So a picture first fills its cells with a mark of its own. When the frame is done, the marks say
-/// where the picture stands: its cells stay empty and the pixels are written on top of them. When a part of the marks is
-/// missing, because something was cut off, the whole frame is drawn again with blocks.
+/// where the picture stands: its cells stay empty and the pixels are written on top of them. A photo is at most as high as the
+/// window, and a bit lower when other rows stand below it. When a part of the marks is missing, because something was cut off,
+/// or when it is still too high, the whole frame is drawn again with blocks.
 /// </summary>
 internal sealed class PictureSheet
 {
@@ -36,14 +37,19 @@ internal sealed class PictureSheet
 
     private static (PictureMode Mode, (int Width, int Height) Cell)? _found;
 
-    private readonly PictureMode _mode;
-    private readonly (int Width, int Height) _cell;
     private readonly List<Entry> _entries = [];
+    private (PictureMode Mode, (int Width, int Height) Cell)? _way;
+    private int _mostRows;
+
+    // Only a picture sets this, so a native program without pictures carries nothing of the pixels.
+    private Finisher? _finish;
+
+    private delegate ScreenBuffer? Finisher(ScreenBuffer frame, int window, ColorMode colors, out byte[]? pixels);
 
     /// <summary>One picture: its size in cells, where its first mark is and how many marks it has.</summary>
     private sealed record Entry(int Columns, int Rows, int X, int Y, int Marks, Func<int, int, byte[]> Pixels);
 
-    internal PictureSheet(PictureMode mode, (int Width, int Height) cell) => (_mode, _cell) = (mode, cell);
+    internal PictureSheet(PictureMode mode, (int Width, int Height) cell) => _way = mode == PictureMode.Auto ? null : (mode, cell);
 
     /// <summary>The way pictures are drawn in the terminal of the program. The answer is found once and kept.</summary>
     public static (PictureMode Mode, (int Width, int Height) Cell) Found
@@ -90,7 +96,38 @@ internal sealed class PictureSheet
         if (cell.Width < 1 || cell.Height < 1) cell = answers.Cell;
         if (answers.Kitty) return (PictureMode.Kitty, cell);
         // The size of a sixel picture is given in pixels, so without the size of a character it would not fit its place.
-        return (answers.Sixel && cell is { Width: > 0, Height: > 0 } ? PictureMode.Sixel : PictureMode.Blocks, cell);
+        bool sixel = answers.Sixel && cell is { Width: > 0, Height: > 0 } && (TerminalDetection.Env("TMUX") is null || PassesSixels(AskTmux()));
+        return (sixel ? PictureMode.Sixel : PictureMode.Blocks, cell);
+    }
+
+    /// <summary>For tests: what tmux says about the terminal around it.</summary>
+    internal static Func<string?>? TestTmux { get; set; }
+
+    private static bool PassesSixels(string? features) => features is not null && Array.IndexOf(features.Trim().Split(','), "sixel") >= 0;
+
+    /// <summary>
+    /// What the terminal around tmux can do, or null without an answer. tmux says for itself that it knows sixels, whatever that terminal can
+    /// do, and then shows only a frame with a text.
+    /// </summary>
+    private static string? AskTmux()
+    {
+        if (TestTmux is { } test) return test();
+        try
+        {
+            // All three streams are pipes, so .NET leaves the settings of the terminal alone.
+            var start = new ProcessStartInfo("tmux", ["display-message", "-p", "#{client_termfeatures}"]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            using Process? tmux = Process.Start(start);
+            if (tmux is null) return null;
+            Task<string> answer = tmux.StandardOutput.ReadToEndAsync();
+            if (answer.Wait(TimeSpan.FromMilliseconds(Math.Max(500, TerminalQuestion.Limit.TotalMilliseconds)))) return answer.Result;
+            tmux.Kill();
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or AggregateException)
+        {
+            // There is no tmux here, for example in a container.
+        }
+
+        return null;
     }
 
     /// <summary>Terminals without pictures. Some of them would show the question as text.</summary>
@@ -113,21 +150,32 @@ internal sealed class PictureSheet
     internal ScreenBuffer Draw(Func<ScreenBuffer> draw, int window, ColorMode colors, out byte[]? pixels)
     {
         pixels = null;
-        ScreenBuffer frame;
+        // The cursor stands below the frame and goes back to the first row of a picture: that one must still be in the window.
+        _mostRows = Math.Max(1, window - 1);
+        for (int most = 0; most != _mostRows;)
+        {
+            most = _mostRows;
+            _entries.Clear();
+            ScreenBuffer frame = Marked(draw);
+            if (_entries.Count == 0) return frame;
+            if (_finish!(frame, window, colors, out pixels) is { } done) return done;
+        }
+
+        return Without(draw);
+    }
+
+    private ScreenBuffer Marked(Func<ScreenBuffer> draw)
+    {
         PictureSheet? before = _current;
         _current = this;
         try
         {
-            frame = draw();
+            return draw();
         }
         finally
         {
             _current = before;
         }
-
-        if (_entries.Count == 0) return frame;
-        if (Finish(frame, window, colors, out pixels) is { } done) return done;
-        return Without(draw);
     }
 
     /// <summary>Draws something with characters only, for example a text that is made inside a component.</summary>
@@ -145,6 +193,9 @@ internal sealed class PictureSheet
         }
     }
 
+    /// <summary>The most rows of a picture with real pixels, so that it fits into the window. 0: only characters are possible here.</summary>
+    public static int MostRows => _current is { } sheet && !PlainText.IsActive && sheet.Way.Mode is not (PictureMode.Auto or PictureMode.Blocks) ? sheet._mostRows : 0;
+
     /// <summary>
     /// The rows for a picture with real pixels, or null when only characters are possible here. <paramref name="pixels"/>
     /// makes the picture in a width and a height: four bytes for each pixel, red, green, blue and how solid it is.
@@ -153,8 +204,8 @@ internal sealed class PictureSheet
     public static List<Row>? Place(int columns, int rows, Func<int, int, byte[]> pixels, Action<ScreenBuffer>? over = null)
     {
         if (_current is not { } sheet || PlainText.IsActive || sheet._entries.Count >= MostPictures) return null;
-        (PictureMode mode, (int Width, int Height) cell) = sheet.Mode;
-        if (mode is PictureMode.Auto or PictureMode.Blocks || (long)columns * cell.Width * rows * cell.Height > MostPixels) return null;
+        (PictureMode mode, (int Width, int Height) cell) = sheet.Way;
+        if (mode is PictureMode.Auto or PictureMode.Blocks || (mode == PictureMode.Sixel && (long)columns * cell.Width * rows * cell.Height > MostPixels)) return null;
         var mark = new Rune(FirstMark + sheet._entries.Count);
         var buffer = ScreenBuffer.Create(columns, rows);
         buffer.Fill(0, 0, columns, rows, mark, UiStyle.Plain);
@@ -168,16 +219,20 @@ internal sealed class PictureSheet
 
         if (count == 0) return null; // nothing but text
         sheet._entries.Add(new Entry(columns, rows, x, y, count, pixels));
+        sheet._finish = sheet.Finish;
         return RowKit.FromBuffer(buffer);
     }
 
-    private (PictureMode Mode, (int Width, int Height) Cell) Mode => _mode == PictureMode.Auto ? Found : (_mode, _cell);
+    private (PictureMode Mode, (int Width, int Height) Cell) Way => _way ??= Found;
 
-    /// <summary>Replaces the marks and makes the codes. Null: a picture is not whole or too high for the window.</summary>
+    /// <summary>
+    /// Replaces the marks and makes the codes. Null: a picture is not whole or too high for the window. When it is only a bit too high,
+    /// <see cref="_mostRows"/> becomes smaller, and the next try can fit.
+    /// </summary>
     private ScreenBuffer? Finish(ScreenBuffer frame, int window, ColorMode colors, out byte[]? pixels)
     {
         pixels = null;
-        (PictureMode mode, (int Width, int Height) cell) = Mode;
+        (PictureMode mode, (int Width, int Height) cell) = Way;
         if (cell.Width < 1 || cell.Height < 1) cell = (10, 20);
         var found = new Dictionary<int, (int X, int Y, int Count)>();
         for (int y = 0; y < frame.Height; y++)
@@ -194,24 +249,42 @@ internal sealed class PictureSheet
         }
 
         if (found.Count == 0) return frame;
+        bool fits = true, text = false; // text: something stands on a picture
+        int least = _mostRows;
+        foreach ((int number, (int left, int top, int count)) in found)
+        {
+            Entry entry = _entries[number];
+            if (count != entry.Marks || left < 0 || top < 0) return null;
+            text |= entry.Marks < entry.Columns * entry.Rows;
+            int missing = frame.Height - top - (window - 1);
+            if (missing <= 0) continue;
+            // A picture that would lose more than half of its height is better with blocks in its full size.
+            if (entry.Rows - missing < (entry.Rows + 1) / 2) return null;
+            (fits, least) = (false, Math.Min(least, entry.Rows - missing));
+        }
+
+        if (!fits)
+        {
+            _mostRows = least;
+            return null;
+        }
+
+        if (text && frame.Height >= window) return null;
         var below = ScreenBuffer.Create(frame.Width, frame.Height); // the frame without the pictures and what stands on them
         var above = ScreenBuffer.Create(frame.Width, frame.Height);
         below.Start(frame);
         above.Start(frame);
-        bool text = false;
         using var codes = new MemoryStream();
         codes.Write("\e7"u8);
-        foreach ((int number, (int left, int top, int count)) in found)
+        foreach ((int number, (int left, int top, _)) in found)
         {
             Entry entry = _entries[number];
             int up = frame.Height - top;
-            if (count != entry.Marks || left < 0 || top < 0 || up >= window) return null;
             for (int y = top; y < top + entry.Rows; y++)
             {
                 for (int x = left; x < left + entry.Columns; x++)
                 {
                     bool marked = frame.ReadCell(x, y).Rune.Value == FirstMark + number;
-                    text |= !marked;
                     Cell empty = frame.ReadCell(x, y) with { Rune = default, IsContinuation = false, Cluster = 0 };
                     if (!marked) empty.Style = default;
                     below.Cells[y * below.Width + x] = empty;
@@ -220,12 +293,18 @@ internal sealed class PictureSheet
             }
 
             (int width, int height) = (entry.Columns * cell.Width, entry.Rows * cell.Height);
+            // This terminal makes a picture larger by itself, so a very large window does not need all of its pixels.
+            if (mode == PictureMode.Kitty && (long)width * height is > MostPixels and var many)
+            {
+                double less = Math.Sqrt((double)MostPixels / many);
+                (width, height) = ((int)(width * less), (int)(height * less));
+            }
+
             Write(codes, $"\e8\e[{up}A\r{(left > 0 ? $"\e[{left}C" : "")}");
             if (mode == PictureMode.Kitty) KittyPicture.Write(codes, entry.Pixels(width, height), width, height, entry.Columns, entry.Rows, behind: entry.Marks < entry.Columns * entry.Rows);
             else SixelPicture.Write(codes, entry.Pixels(width, height), width, height);
         }
 
-        if (text && frame.Height >= window) return null;
         if (text)
         {
             // Sixels cover the text that stands on them, so it is written once more.

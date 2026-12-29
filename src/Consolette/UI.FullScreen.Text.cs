@@ -85,7 +85,7 @@ public sealed partial class UiScreen : ITextCatcher
         internal override int Print(UiComponent component, bool wide = false)
         {
             if (!screen.KeepsText) return base.Print(component, wide);
-            ScreenBuffer frame = PlainText.Draw(Colors == ColorMode.None, () => component.Draw(Width), asked: true);
+            ScreenBuffer frame = PlainText.Draw(Colors, () => component.Draw(Width), asked: true);
             if (frame.Height == 0) return 0;
             screen._console?.FlushRest(); // a line without an end is a line of its own
             bool kept = screen.Keep(output => output.WriteFrame(frame));

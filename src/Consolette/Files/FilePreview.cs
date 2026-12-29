@@ -15,7 +15,7 @@ internal static class FilePreview
         {
             try
             {
-                if (size <= LargestPicture && Path.GetExtension(path).ToLowerInvariant() is ".png" or ".bmp") return Picture.Load(path).MaxHeight(Lines);
+                if (size <= LargestPicture && PixelData.CanRead(path)) return Picture.Load(path).MaxHeight(Lines);
                 if (Text(path) is { } text) return new CodeBlock(text, Path.GetFileName(path)).Style(CodeStyles.Plain).Shorten();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)

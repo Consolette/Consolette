@@ -127,6 +127,47 @@ public class ShowTests
     }
 
     [Fact]
+    public void A_picture_can_be_a_gif_and_in_a_pipe_it_stands_still()
+    {
+        // Two pictures of 2 × 2 pixels: the first one is white, the second one black.
+        const string gif = "R0lGODlhAgACAPAAAP///wAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAgACAAACAoRRACH5BAAKAAAALAAAAAACAAIAAAICjFMAOw==";
+        string path = Path.Combine(Path.GetTempPath(), $"cui-{Guid.NewGuid():N}.gif");
+        File.WriteAllBytes(path, Convert.FromBase64String(gif));
+        try
+        {
+            Assert.Contains("38;2;255;255;255", UI.Record(() => Program.App().Run(["picture", path])).ToAnsi());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void A_picture_can_be_cut_turned_and_put_on_a_color()
+    {
+        // 4 × 2 pixels: the left half is red, the right half is transparent.
+        string path = Path.Combine(Path.GetTempPath(), $"cui-{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAE0lEQVR4nGP4z8DwH4QZYABdAACnegf5wTo2swAAAABJRU5ErkJggg=="));
+        try
+        {
+            string[] Lines(params string[] more) => Run(["picture", path, .. more]).TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToArray();
+            Assert.Equal(["██"], Lines());
+            Assert.Equal(["█"], Lines("--cut", "1,0,2,2"));
+            Assert.Equal(["██"], Lines("--turn", "90"));
+            Assert.Equal(["", "██"], Lines("--turn", "270"));
+            Assert.Equal(["ff@@"], Lines("--on", "white")); // without colors letters show light and dark
+            Assert.Contains("inside the picture. It has 4 x 2 pixels.", Wrong(2, "picture", path, "--cut", "3,0,2,2"));
+            foreach (string part in new[] { "1,2,3", "a,b,c,d", "-1,0,2,2", "1,1,1,99999999999" }) Assert.Contains("Write four numbers", Wrong(2, "picture", path, "--cut", part));
+            Assert.Contains("must be 90, 180 or 270", Wrong(2, "picture", path, "--turn", "45"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Pictures_that_cannot_be_read_are_explained()
     {
         Assert.Contains("This is not a picture file.", WithFile("a.png", "text", path => Wrong(1, "picture", path)));

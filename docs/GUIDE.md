@@ -683,7 +683,7 @@ new QrCode("https://example.com").Quiet(1).Print();
 ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-`Picture.Load("logo.png").Print()` shows a PNG or BMP file, and `Canvas` draws lines, circles and curves:
+`Picture.Load("logo.png").Print()` shows a PNG, JPEG, GIF or BMP file (a GIF moves in `UI.Live`). `Cut`, `Turn`, `Cover` and `On` show a part, turn it, fill a tile and put a color behind it. `Canvas` draws lines, circles and curves:
 
 ```csharp
 new Canvas(40, 16)
@@ -900,7 +900,7 @@ UI.Notify("Backup", "1,204 files are safe");                            // a mes
 UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
 ```
 
-A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
+A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A photo with real pixels is at most as high as the window. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
 
 The user decides with variables, for every program:
 

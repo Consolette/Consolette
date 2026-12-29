@@ -23,6 +23,9 @@ public enum PixelShape
 
     /// <summary>Letters that also show pixels in the upper or lower half: <c>'</c> and <c>.</c></summary>
     HalfLetter,
+
+    /// <summary>For every character the block that fits best: halves, quarters or eighths, in two colors.</summary>
+    Fine,
 }
 
 /// <summary>The look of a <see cref="Canvas"/> or a <see cref="Picture"/>. Make your own with a <c>with</c> expression.</summary>
@@ -49,6 +52,7 @@ public sealed record PixelStyle
         PixelShape.Half or PixelShape.HalfLetter => (1, 2),
         PixelShape.Quarter => (2, 2),
         PixelShape.Braille => (2, 4),
+        PixelShape.Fine => (FineBlocks.Fields, FineBlocks.Fields),
         _ => (1, 1),
     };
 }
@@ -56,8 +60,11 @@ public sealed record PixelStyle
 /// <summary>Ready-made looks for a <see cref="Canvas"/> and a <see cref="Picture"/>.</summary>
 public static class PixelStyles
 {
-    /// <summary>Half blocks: every pixel is a small square with its own color. The default.</summary>
+    /// <summary>Half blocks: every pixel is a small square with its own color. The default of a <see cref="Canvas"/>.</summary>
     public static PixelStyle HalfBlocks { get; } = new();
+
+    /// <summary>The block that fits best for every character, so edges are clear. The default of a <see cref="Picture"/>.</summary>
+    public static PixelStyle Fine { get; } = new() { Shape = PixelShape.Fine };
 
     /// <summary>Quarter blocks: finer edges, two colors in one character.</summary>
     public static PixelStyle Quarter { get; } = new() { Shape = PixelShape.Quarter };
@@ -81,5 +88,5 @@ public static class PixelStyles
     public static PixelStyle Ascii { get; } = new() { Shape = PixelShape.HalfLetter, Ascii = true };
 
     /// <summary>Every preset.</summary>
-    public static IReadOnlyList<PixelStyle> All { get; } = [HalfBlocks, Quarter, Braille, Blocks, Dots, Shades, Letters, Ascii];
+    public static IReadOnlyList<PixelStyle> All { get; } = [HalfBlocks, Fine, Quarter, Braille, Blocks, Dots, Shades, Letters, Ascii];
 }

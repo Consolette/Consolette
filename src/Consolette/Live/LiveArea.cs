@@ -45,7 +45,7 @@ public sealed class LiveArea : IDisposable
         if (_ended) return;
         _ended = true;
         UiComponent? last = _leavesNothing ? null : _shown;
-        if (_stage is not null) _stage.End(_part, width => Part.Draw(last, width, Math.Max(1, _output.Size.Height - 1)));
+        if (_stage is not null) _stage.End(_part, width => _part.Draw(last, width, Math.Max(1, _output.Size.Height - 1)));
         else if (last is not null) _output.Print(last);
     }
 
@@ -56,8 +56,19 @@ public sealed class LiveArea : IDisposable
     [field: ThreadStatic]
     internal static bool IsAsking { get; private set; }
 
+    /// <summary>The most rows for a film, so that all of it is in the window while it moves. 0: as many as it needs.</summary>
+    [field: ThreadStatic]
+    internal static int MostRows { get; private set; }
+
+    [ThreadStatic] private static (int Count, int Highest) _films;
+
+    /// <summary>A film that is drawn now says how many rows it has, at most <see cref="MostRows"/>.</summary>
+    internal static void HasFilm(int rows) => _films = (_films.Count + 1, Math.Max(_films.Highest, rows));
+
     private sealed class Part(LiveArea area) : LivePart
     {
+        private int _room, _most, _count; // the rows for everything, the most ones for a film, and how many it were the last time
+
         internal override List<Row> Rows(int width, int height)
         {
             List<Row> rows = Draw(area._shown, width, height);
@@ -70,9 +81,53 @@ public sealed class LiveArea : IDisposable
             return rows;
         }
 
-        /// <summary>A screen layout gets the window, everything else is as high as it needs.</summary>
-        public static List<Row> Draw(UiComponent? shown, int width, int room) =>
-            shown is null ? [] : WantsWindow(shown) ? shown.Fill(width, room) : shown.RowsFor(width);
+        /// <summary>
+        /// A screen layout gets the window, everything else is as high as it needs. Only a film becomes smaller until all is in the window: nobody
+        /// can go up to its first rows while it moves.
+        /// </summary>
+        public List<Row> Draw(UiComponent? shown, int width, int room)
+        {
+            if (shown is null) return [];
+            if (WantsWindow(shown)) return shown.Fill(width, room);
+            if (room != _room) (_room, _most, _count) = (room, room, 0);
+            while (true)
+            {
+                (List<Row> rows, int films, int highest) = WithFilms(shown, width, _most);
+                if (films == 0 || rows.Count == _count) return rows;
+                if (_count > 0)
+                {
+                    (_most, _count) = (room, 0); // something else has changed its height, so a film can be higher now
+                    continue;
+                }
+
+                int more = rows.Count - room;
+                if (more > 0)
+                {
+                    _most = highest - (more + films - 1) / films;
+                    if (_most > 0) continue;
+                    _most = room; // the others alone are too high, so it does not help
+                    rows = WithFilms(shown, width, room).Rows;
+                }
+
+                _count = rows.Count;
+                return rows;
+            }
+        }
+
+        private static (List<Row> Rows, int Films, int Highest) WithFilms(UiComponent shown, int width, int most)
+        {
+            var before = (MostRows, _films);
+            (MostRows, _films) = (most, default);
+            try
+            {
+                List<Row> rows = shown.RowsFor(width);
+                return (rows, _films.Count, _films.Highest);
+            }
+            finally
+            {
+                (MostRows, _films) = before;
+            }
+        }
 
         private static bool WantsWindow(UiComponent shown)
         {

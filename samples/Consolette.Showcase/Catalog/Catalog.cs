@@ -103,7 +103,7 @@ public static class Catalog
 
         // Pictures
         new(Pictures, "Canvas", "Lines, circles and curves, drawn with small pixels.", CanvasExamples.All),
-        new(Pictures, "Picture", "PNG and BMP files, with real pixels where the terminal can, else with colored characters.", PictureExamples.All),
+        new(Pictures, "Picture", "PNG, JPEG, GIF and BMP files, with real pixels where the terminal can, else with colored characters.", PictureExamples.All),
         new(Pictures, "QrCode", "Codes that a phone reads from the screen.", QrCodeExamples.All),
 
         // More

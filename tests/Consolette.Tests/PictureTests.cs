@@ -216,8 +216,9 @@ public sealed class PictureTests
 
         Fails("empty", []);
         Fails("not a picture", "hello world"u8.ToArray());
-        Fails("JPEG", [0xFF, 0xD8, 0xFF, 0xE0, 0, 16]);
-        Fails("GIF", "GIF89a"u8.ToArray());
+        Fails("The JPEG file is broken: it ends too early.", [0xFF, 0xD8, 0xFF, 0xE0, 0, 16]);
+        Fails("The GIF file is broken: it ends too early.", "GIF89a"u8.ToArray());
+        Fails("WebP", "RIFF    WEBP"u8.ToArray());
         for (int length = 8; length < good.Length; length += 3) Assert.Throws<InvalidDataException>(() => Picture.From(good[..length]));
         byte[] scratched = [.. good];
         scratched[^20] ^= 0x40;

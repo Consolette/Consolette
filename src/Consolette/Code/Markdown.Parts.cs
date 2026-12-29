@@ -10,7 +10,7 @@ public sealed partial class Markdown
     }
 
     /// <summary>
-    /// Shows pictures that lie in this folder and stand alone in a paragraph: PNG and BMP files. Others stay a text with
+    /// Shows pictures that lie in this folder and stand alone in a paragraph: PNG, JPEG, GIF and BMP files. Others stay a text with
     /// their name, and nothing is ever loaded from the web.
     /// </summary>
     public Markdown Pictures(string folder = ".")
@@ -77,7 +77,7 @@ internal sealed class MarkdownPictures(string folder)
         try
         {
             var file = new FileInfo(Path.Combine(folder, name));
-            return file.Exists && file.Length <= Largest && file.Extension.ToLowerInvariant() is ".png" or ".bmp" ? Picture.Load(file.FullName).MaxHeight(Rows) : null;
+            return file.Exists && file.Length <= Largest && PixelData.CanRead(file.Name) ? Picture.Load(file.FullName).MaxHeight(Rows) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
         {

@@ -67,8 +67,6 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
     private bool IsSilent => _stopped || (_silent && Clock.GetElapsedTime(Volatile.Read(ref _silentSince)) < SignalRest);
 
-    private bool IsPlain => _target.Colors == ColorMode.None;
-
     private TimeProvider Clock => _target.Clock;
 
     /// <summary>Shows a part below the ones that already move.</summary>
@@ -143,7 +141,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
         List<Row> rows = [];
         try
         {
-            rows = part.Last(() => PlainText.Draw(IsPlain, () => last(window.Room)));
+            rows = part.Last(() => PlainText.Draw(_target.Colors, () => last(window.Room)));
         }
         finally
         {
@@ -573,13 +571,13 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
             for (int i = 0; i < parts.Length; i++)
             {
                 int own = Math.Max(1, room - (parts.Length - i - 1));
-                parts[i].Refresh(window.Room, own, IsPlain);
+                parts[i].Refresh(window.Room, own, _target.Colors);
                 room -= Math.Min(own, parts[i].Shown.Count);
             }
 
             if (_toasts is not { } toasts) return;
             toasts.Pass();
-            PlainText.Draw(IsPlain, () => toasts.Draw(window.Room, window.Rows, ThemeManager.Current));
+            PlainText.Draw(_target.Colors, () => toasts.Draw(window.Room, window.Rows, ThemeManager.Current));
         }
         finally
         {
@@ -625,7 +623,7 @@ internal sealed class LiveStage(bool drawsByItself, bool isConsole = true) : ITe
 
         // It is drawn once in the thread of the program. So a fault in its component comes to the one who shows it.
         Window window = _window;
-        PlainText.Draw(IsPlain, () => toasts.Add(toast, window.Room, window.Rows, ThemeManager.Current));
+        PlainText.Draw(_target.Colors, () => toasts.Add(toast, window.Room, window.Rows, ThemeManager.Current));
         lock (_gate) return _parts.Count > 0 || !toasts.Remove(toast);
     }
 

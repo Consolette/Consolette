@@ -11,6 +11,7 @@ public sealed class SharpPictureTests : IDisposable
     public void Dispose()
     {
         TerminalQuestion.Test = null;
+        PictureSheet.TestTmux = null;
         PictureSheet.Forget();
         UI.Pictures = PictureMode.Auto;
     }
@@ -99,6 +100,22 @@ public sealed class SharpPictureTests : IDisposable
     }
 
     [Fact]
+    public void A_box_is_full_and_a_color_is_behind_every_pixel()
+    {
+        Picture logo = Picture.From(30, 10, (x, _) => x is > 10 and < 20 ? UiColor.Rgb(0, 0, 0) : UiColor.None);
+        (int width, int height, byte[] pixels) = Kitty(Print(logo.Cover(12, 5).On(UiColor.Rgb(255, 255, 255))).Pixels);
+        Assert.Equal((120, 100), (width, height));
+        Assert.All(Enumerable.Range(0, width * height), i => Assert.Equal(255, pixels[i * 4 + 3]));
+        Assert.Equal((255, 255, 255), (pixels[0], pixels[1], pixels[2]));
+        int middle = (50 * width + 60) * 4;
+        Assert.Equal((0, 0, 0), (pixels[middle], pixels[middle + 1], pixels[middle + 2]));
+
+        // Without a box the last row of characters is filled as well.
+        (width, height, pixels) = Kitty(Print(Picture.From(7, 5, (_, _) => UiColor.Rgb(0, 0, 0)).On(UiColor.Rgb(255, 0, 0))).Pixels);
+        Assert.All(Enumerable.Range(0, width * height), i => Assert.Equal(255, pixels[i * 4 + 3]));
+    }
+
+    [Fact]
     public void Sixels_show_the_same_picture()
     {
         (_, _, byte[] real) = Kitty(Print(Drawing()).Pixels);
@@ -169,6 +186,80 @@ public sealed class SharpPictureTests : IDisposable
         Assert.Empty(Print(new Pane("x")).Pixels);
     }
 
+    private static Picture Photo(int width, int height) => Picture.From(width, height, (x, y) => UiColor.Rgb((byte)(x * 255 / width), (byte)(y * 255 / height), 90));
+
+    /// <summary>The columns and rows of every kitty picture.</summary>
+    private static (int, int)[] Places(string codes) => [.. Regex.Matches(codes, @"c=(\d+),r=(\d+)").Select(m => (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)))];
+
+    [Theory]
+    [InlineData(400, 300, 80, 24, 62, 23)] // 30 rows as blocks
+    [InlineData(400, 300, 80, 10, 24, 9)]
+    [InlineData(400, 400, 80, 40, 78, 39)]
+    [InlineData(300, 900, 80, 24, 16, 23)]
+    [InlineData(1200, 300, 80, 24, 80, 10)] // it fits, so nothing changes
+    [InlineData(20, 10, 80, 24, 20, 5)]
+    public void A_photo_that_is_higher_than_the_window_becomes_smaller_and_keeps_its_pixels(int width, int height, int columns, int window, int wide, int high)
+    {
+        (string text, string codes) = Print(Photo(width, height), width: columns, window: window);
+        Assert.Equal([(wide, high)], Places(codes));
+        Assert.Equal(high, text.Split('\n').Length);
+        Assert.StartsWith($"\e7\e8\e[{high}A\r", codes);
+
+        // The pixels have the form of the photo. The last column and the last row of characters can stay empty at their end.
+        (int across, int down, byte[] pixels) = Kitty(codes);
+        int right = Enumerable.Range(0, across).Last(x => pixels[x * 4 + 3] > 0) + 1, bottom = Enumerable.Range(0, down).Last(y => pixels[y * across * 4 + 3] > 0) + 1;
+        Assert.InRange((double)right / bottom / ((double)width / height), 0.98, 1.02);
+
+        (_, string sixels) = Print(Photo(width, height), PictureMode.Sixel, columns, window);
+        Assert.InRange(Sixel(sixels).Height, (high * 20) - 5, high * 20);
+        // What stays, a file for example, still shows all of it.
+        int full = Math.Max(1, (int)Math.Ceiling(Math.Min(1, (double)columns / width) * height / 2));
+        Assert.Equal(full, Photo(width, height).Measure(columns).Height);
+        Assert.Equal(full, Photo(width, height).ToAnsi(columns).Split('\n').Length);
+    }
+
+    [Fact]
+    public void Rows_below_a_photo_make_it_a_bit_smaller()
+    {
+        (string text, string codes) = Print(new Pane(Photo(400, 300), "Leeds in the evening").Title("Photo"), width: 80);
+        Assert.Equal([(56, 21)], Places(codes)); // 23 rows without the frame and the text
+        Assert.EndsWith("│ Leeds in the evening" + new string(' ', 37) + "│\n╰" + new string('─', 58) + "╯", text);
+        Assert.StartsWith("\e7\e8\e[23A\r\e[2C", codes);
+        Assert.Equal([(56, 21)], Places(Print(new Stack("Before", Photo(400, 300), "One", "Two"), width: 80).Pixels));
+        Assert.Equal([(62, 23), (62, 23)], Places(Print(new Columns(Photo(400, 300), Photo(400, 300)), width: 130).Pixels));
+        Assert.Equal([(62, 23)], Places(Print(Photo(400, 300).MaxHeight(30), width: 80).Pixels));
+        Assert.Equal([(16, 6)], Places(Print(Photo(400, 300).MaxHeight(6), width: 80).Pixels));
+        Assert.Equal([(62, 23)], Places(Print(Photo(40, 30).Expand(), width: 80).Pixels));
+    }
+
+    [Fact]
+    public void A_photo_that_would_lose_too_much_has_blocks_in_its_full_size()
+    {
+        var page = new Stack(Photo(400, 300), new Stack([.. Enumerable.Range(1, 13).Select(i => (UiComponent)$"Line {i}")]));
+        (string text, string codes) = Print(page, width: 80);
+        Assert.Empty(codes);
+        Assert.Equal(Shown.Text(page, 80), text);
+        Assert.Empty(Print(new Stack(Photo(400, 300), Photo(400, 300)), width: 80).Pixels);
+        Assert.Empty(Print(Photo(400, 300), width: 80, window: 1).Pixels);
+        // A drawing has lines and texts of a fixed size, so it does not get smaller.
+        Assert.Empty(Print(new Canvas(40, 60).Rect(0, 0, 40, 60), width: 80).Pixels);
+    }
+
+    [Fact]
+    public void A_very_large_window_gets_fewer_pixels_and_not_blocks()
+    {
+        ScreenBuffer Draw(PictureMode mode, out byte[]? pixels) => new PictureSheet(mode, (20, 40)).Draw(() => Photo(800, 400).Draw(400), 120, ColorMode.TrueColor, out pixels);
+        Draw(PictureMode.Kitty, out byte[]? all);
+        string codes = Encoding.Latin1.GetString(all!);
+        Assert.Equal([(400, 100)], Places(codes)); // 8000 × 4000 real pixels
+        (int width, int height, byte[] pixels) = Kitty(codes);
+        Assert.InRange(width * height, 3_900_000, 4_000_000);
+        Assert.InRange((double)width / height, 1.99, 2.01);
+        Assert.Equal(255, pixels[^1]); // to the last corner
+        Draw(PictureMode.Sixel, out all); // there every pixel must be sent
+        Assert.Null(all);
+    }
+
     [Fact]
     public void Exports_and_recordings_have_blocks()
     {
@@ -201,5 +292,29 @@ public sealed class SharpPictureTests : IDisposable
         Assert.Equal(PictureMode.Blocks, Found("\e_Gi=31;OK\e\\\e[?62;4c", ("TERM_PROGRAM", "Apple_Terminal")));
         Assert.Equal(PictureMode.Sixel, Found("\e[?1c", ("CONSOLETTE_PICTURES", "sixel")));
         Assert.Equal(PictureMode.Blocks, Found("\e_Gi=31;OK\e\\\e[?62c", ("CONSOLETTE_PICTURES", "blocks")));
+    }
+
+    [Theory]
+    [InlineData("bpaste,clipboard,sixel,title", PictureMode.Sixel)]
+    [InlineData("sixel\n", PictureMode.Sixel)]
+    [InlineData("bpaste,clipboard,title\n", PictureMode.Blocks)]
+    [InlineData("nosixels,title", PictureMode.Blocks)]
+    [InlineData("", PictureMode.Blocks)]
+    [InlineData(null, PictureMode.Blocks)]
+    public void Inside_of_tmux_the_terminal_around_it_decides(string? features, PictureMode expected)
+    {
+        int asked = 0;
+        PictureSheet.TestTmux = () =>
+        {
+            asked++;
+            return features;
+        };
+        // tmux says 4 for itself, whatever the terminal can do.
+        Assert.Equal(expected, Found("\e[6;20;10t\e[?1;2;4c", ("TMUX", "/tmp/tmux-501/default,1,0"), ("TERM", "tmux-256color")));
+        Assert.Equal(1, asked);
+        Assert.Equal(PictureMode.Sixel, Found("\e[6;20;10t\e[?1;2;4c"));
+        Assert.Equal(PictureMode.Sixel, Found("\e[?1c", ("TMUX", "x"), ("CONSOLETTE_PICTURES", "sixel")));
+        Assert.Equal(PictureMode.Blocks, Found("\e[?1c", ("TMUX", "x")));
+        Assert.Equal(1, asked); // only when tmux says that it can
     }
 }

@@ -26,6 +26,9 @@ public static partial class Playbook
                 Painted("Squares", (x, y) => (x / 6 + y / 6) % 2 == 0 ? UiColor.Rgb(255, 158, 61) : UiColor.Rgb(35, 48, 77)),
             ])
             .Toggle("Gray", p => p.Gray())
+            .Toggle("Turned", p => p.Turn(90))
+            .Toggle("Only a part", p => p.Cut(12, 6, 24, 12))
+            .Toggle("In a tile", p => p.Cover(24, 6))
             .Toggle("Three colors", p => p.Dither("#1b1464", "#ff7a59", "#ffe8c2"))
             .Number("Rows", 2, 24, (p, rows) => p.MaxHeight(rows))
             .Number("Width", 8, 100, (p, columns) => p.Width(columns), step: 4),

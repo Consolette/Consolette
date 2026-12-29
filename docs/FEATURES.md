@@ -190,7 +190,7 @@ public static class MyUi
 | What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
 | Markdown | `UI.Markdown("# Title\n\n- **one**\n- two")` | yes |
 | Markdown that arrives in parts | `string answer = await UI.Markdown(names.ToAsyncEnumerable())` | yes, finished paragraphs move up, only the last one is drawn again |
-| Pictures in Markdown | `new Markdown("![Our logo](logo.png)").Pictures(".").Print()` | partly: PNG and BMP files in a folder, never from the web |
+| Pictures in Markdown | `new Markdown("![Our logo](logo.png)").Pictures(".").Print()` | partly: PNG, JPEG, GIF and BMP files in a folder, never from the web |
 | Table of contents | `new Markdown("# Shop\n## Start\n## End").Contents().Print()` | yes, as a tree |
 | Bytes | `new HexView(new byte[40]).Mark(4, 2, "size").Print()` | yes, with marks, and equal rows are one |
 | Errors | `UI.Error(error)` | yes, your own lines first and all inner errors; lines that repeat are counted |
@@ -208,7 +208,10 @@ public static class MyUi
 | Other letters | `new Banner("Hi").Font(BannerFonts.Small).Print()` | yes, `BannerFont.Load("name.flf")` reads a font file |
 | Lines, circles, curves | `new Canvas(30, 12).Circle(8, 6, 5).Line(16, 10, 28, 2, Tone.Success).Print()` | yes |
 | A picture from code | `Picture.From(24, 12, (x, y) => UiColor.Rgb((byte)(x * 10), (byte)(y * 20), 120)).Print()` | yes |
-| A picture from a file | `Picture.Load("logo.png").Print()` | partly: PNG and BMP, no JPEG, GIF or WebP |
+| A picture from a file | `Picture.Load("logo.png").Print()` | partly: PNG, JPEG, GIF and BMP, no WebP; photos stand upright, with 256 or 16 colors they are mixed from dots |
+| Part, turn, tile and background of a picture | `Picture.Load("logo.png").Turn(90).Cover(20, 6).On("#ffffff").Print()` | yes; `Cut(x, y, width, height)` in pixels |
+| A GIF that moves | `UI.Live(Picture.Load("boat.gif"), () => Thread.Sleep(300))` | yes, and all of it is in the window; a pipe gets its first picture |
+| Looks of a picture | `Picture.Load("logo.png").Style(PixelStyles.Quarter).Print()` | yes; without a look every character gets the block that fits best |
 | QR code | `new QrCode("https://example.com").Print()` | yes |
 
 ## While your program works
