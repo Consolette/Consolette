@@ -28,6 +28,7 @@ The first line turns on the checks before every commit: formatting, unit tests, 
 - What a user writes should read like a sentence. When you need a comment to explain a call, the call needs a better name.
 - Speed counts. `dotnet run --project benchmarks/Consolette.Benchmarks -c Release -- quick` shows in a few seconds whether something got slower.
 - The library has no dependencies, and it works with trimming and native AOT.
+- [Decisions](docs/DECISIONS.md) says why things are the way they are.
 
 ## The website
 

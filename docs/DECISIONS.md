@@ -1,3 +1,4 @@
+# Decisions
 
 Why Consolette works the way it does. Read the entry before you change such a thing, and add one when you decide something that a reader of the code would ask about.
 

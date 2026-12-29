@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Consolette.Benchmarks/Consolette.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Consolette.Playground/Consolette.Playground.csproj" />
     <Project Path="samples/Consolette.Showcase/Consolette.Showcase.csproj" />
