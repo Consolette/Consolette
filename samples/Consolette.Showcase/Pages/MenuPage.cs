@@ -59,12 +59,13 @@ public sealed class MenuPage : ShowcasePage
 
     private void Search(string text, bool searching)
     {
+        ShowcasePage? before = Selected;
         (SearchText, _searching) = (text, searching);
         // Pages whose name starts with the text come first.
         _found = [.. Pages.All
             .Where(p => Has(p.Name) || Has(p.Title) || Has(p.Description) || Has(p.Group))
             .OrderBy(p => p.Name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : 1)];
-        Move(0);
+        _selected = text.Length > 0 ? 0 : Math.Max(0, _found.FindIndex(page => page == before)); // the best one, and later the same page in the whole list
         bool Has(string value) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 

@@ -64,6 +64,16 @@ public class MenuTests
     }
 
     [Fact]
+    public void A_search_begins_with_its_best_page_wherever_the_selection_was()
+    {
+        Press(ConsoleKey.DownArrow, ConsoleKey.DownArrow);
+        Type("table");
+        Assert.Equal("table", _menu.Selected!.Name);
+        Press(ConsoleKey.Escape);
+        Assert.Equal("table", _menu.Selected!.Name); // it stays chosen in the whole list
+    }
+
+    [Fact]
     public void A_slash_starts_the_search_so_a_name_can_begin_with_q()
     {
         Type("/quote");
