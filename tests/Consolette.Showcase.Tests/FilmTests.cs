@@ -25,6 +25,21 @@ public partial class FilmTests
 
     private static string Text(ScreenBuffer picture, int width = 64) => new BufferView(picture).ToText(width);
 
+    /// <summary>
+    /// The work of a recording can run on other threads, but its pictures must not depend on which thread is faster. Every width is a recording of its own.
+    /// </summary>
+    [Fact]
+    public void Work_on_other_threads_gives_the_same_film_every_time()
+    {
+        IReadOnlyList<Step> film = Of("Progress", "Many at the same time").Film(UiThemes.Aurora);
+        string[] counts = [.. Enumerable.Range(60, 160).AsParallel().Select(width =>
+            string.Join(' ', film.Select(step => DoneOfAll().Match(step.Picture.ToText(width)).Groups[1].Value)))];
+        Assert.Single(counts.Distinct());
+        Assert.Equal(["0", "1", "2", "3", "4", "5", "8"], counts[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct());
+    }
+
+    [GeneratedRegex(@"(\d) of 8")] private static partial Regex DoneOfAll();
+
     // ------------------------------------------------------------------ the times of the catalog
 
     [Fact]

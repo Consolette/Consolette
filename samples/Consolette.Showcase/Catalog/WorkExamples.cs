@@ -7,7 +7,7 @@ internal static class WorkExamples
     [
         Movie.Example("Progress", "Many at the same time", "UI.Together works on several items at once. Below the bar stands only what runs now. An item that fails stays there, and the others go on.",
             """
-            string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "data.json"];
+            string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "about.html", "photo.jpg", "data.json"];
             await UI.Together("Uploading", files, async (file, stop) =>
             {
                 await Task.Delay(Random.Shared.Next(400, 1500), stop); // your work
@@ -188,11 +188,15 @@ internal static class WorkExamples
 
     private static void Uploads(Action<double> wait)
     {
-        string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "data.json"];
+        const int Most = 3;
+        string[] files = ["readme.md", "logo.png", "app.js", "site.css", "index.html", "about.html", "photo.jpg", "data.json"];
         var parts = new Parts(files.Length);
-        Task work = UI.Together("Uploading", Enumerable.Range(0, files.Length), (i, _) => parts.Begin(i), most: 3, name: i => files[i]);
-        for (int i = 0; i < files.Length; i++)
-            parts.Play(i, Math.Min(files.Length, i + 3), 0.6, wait, i == 2 ? new IOException("the server closed the connection") : null);
+        Task work = UI.Together("Uploading", Enumerable.Range(0, files.Length), (i, _) => parts.Begin(i), most: Most, name: i => files[i]);
+        // A file begins only when the end of another one is on the screen. After the end of the last ones nothing begins, so no picture is taken
+        // between them: it could come before the other thread has said that they are done.
+        for (int i = 0; i <= files.Length - Most; i++)
+            parts.Play(i, i + Most, 0.6, wait, i == 2 ? new IOException("the server closed the connection") : null);
+        for (int i = files.Length - Most + 1; i < files.Length; i++) parts.End(i);
         ((IAsyncResult)work).AsyncWaitHandle.WaitOne(); // its error is the one of app.js
     }
 
@@ -213,6 +217,11 @@ internal static class WorkExamples
         {
             SpinWait.SpinUntil(() => Volatile.Read(ref _begun) >= begun);
             wait(seconds);
+            End(part, error);
+        }
+
+        public void End(int part, Exception? error = null)
+        {
             if (error is null) _ends[part].SetResult();
             else _ends[part].SetException(error);
         }
