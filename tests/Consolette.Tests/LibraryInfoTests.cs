@@ -8,7 +8,8 @@ public class LibraryInfoTests
     public void Library_reports_name_and_version()
     {
         Assert.Equal("Consolette", LibraryInfo.Name);
-        Assert.False(string.IsNullOrWhiteSpace(LibraryInfo.Version));
+        // The version stands in Directory.Build.props and nowhere else.
+        Assert.Equal(typeof(LibraryInfo).Assembly.GetName().Version!.ToString(3), LibraryInfo.Version.Split('-')[0]);
     }
 
     [Fact]
