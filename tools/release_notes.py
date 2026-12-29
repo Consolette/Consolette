@@ -47,6 +47,8 @@ def notes(since, until, name):
     """The text of a release in Markdown."""
     found, inside = {kind: [] for kind, _ in SECTIONS}, 0
     for short, kind, scope, text, breaks in commits(since, until):
+        if since is None:
+            breaks = None  # nobody has an older version, so nobody has to change something
         line = f"- {f'**{scope}**: ' if scope else ''}{text} ([{short}]({REPOSITORY}/commit/{short}))"
         if breaks is not None:
             found["breaking"].append(line + (f"\n  {breaks}" if breaks else ""))

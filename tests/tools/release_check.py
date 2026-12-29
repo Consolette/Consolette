@@ -65,10 +65,12 @@ def test_notes():
     commit(folder, "feat(table): group rows\n\n- add GroupBy")
     commit(folder, "fix: keep the cursor visible\n\n- show it after an error")
     commit(folder, "test: cover the table\n\n- add tests")
+    commit(folder, "refactor(table)!: rename a method\n\n- use one name\n\nBREAKING CHANGE: Look is Style now")
     check("the first version", notes(folder, "--next") == "0.1.0")
     first = notes(folder)
+    check("before the first release nothing can break", "💥" not in first and "Look is Style" not in first, first)
     check("the first notes", first == "### ⭐ New\n\n- **table**: group rows (link)\n\n### 🐛 Fixed\n\n- keep the cursor visible (link)\n\n"
-          "🔧 And 2 changes inside of the project: tests, builds and tidying up.", first)
+          "🔧 And 3 changes inside of the project: tests, builds and tidying up.", first)
     run(folder, "git", "tag", "v0.1.0")
     check("nothing new", notes(folder) == "Nothing has changed.", notes(folder))
     commit(folder, "perf(text): break lines faster\n\n- measure once")
