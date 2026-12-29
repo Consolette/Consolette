@@ -32,6 +32,15 @@ The first line turns on the checks before every commit: formatting, unit tests, 
 - The library has no dependencies, and it works with trimming and native AOT.
 - [Decisions](docs/DECISIONS.md) says why things are the way they are.
 
+## A release
+
+Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, publishes the release and sends the packages `Consolette` and `Consolette.Logging` to nuget.org. `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
+
+No key is stored. Two things have to be set once:
+
+1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `fihorvat`, the repository `Consolette` and the workflow file `release.yml`.
+2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
+
 ## The website
 
 ```bash

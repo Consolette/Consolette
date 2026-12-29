@@ -85,7 +85,7 @@ python3 tools/release_notes.py   # what the next release would say
 tools/release.sh                 # makes the release, asks first
 ```
 
-`tools/release.sh` writes `CHANGELOG.md` and the version, sends the commit to `main` and sets the tag. GitHub then builds the files and publishes the release with its notes. Nobody writes a version or the changelog by hand, and only a maintainer makes a release.
+`tools/release.sh` writes `CHANGELOG.md` and the version, sends the commit to `main` and sets the tag. GitHub then builds the files, publishes the release with its notes and sends the packages to nuget.org. Nobody writes a version or the changelog by hand, and only a maintainer makes a release.
 
 ## Before you push
 

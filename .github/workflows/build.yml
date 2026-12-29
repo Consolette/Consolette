@@ -48,6 +48,9 @@ jobs:
         run: |
           dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$RUNNER_TEMP/site" --program "$RUNNER_TEMP/program"
           python3 tests/docs/check_code.py "$RUNNER_TEMP/site"
+      - name: The NuGet packages, installed into a new project
+        if: runner.os == 'Linux'
+        run: python3 tests/package/package_check.py
       - name: Release notes and commit messages
         if: runner.os == 'Linux'
         run: python3 tests/tools/release_check.py

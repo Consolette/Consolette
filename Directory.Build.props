@@ -17,16 +17,21 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/fihorvat/Consolette</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PackageProjectUrl>https://fihorvat.github.io/Consolette/</PackageProjectUrl>
+    <PackageReleaseNotes>$(RepositoryUrl)/releases</PackageReleaseNotes>
   </PropertyGroup>
 
-  <!-- Only a project that says IsPackable is a package. It has a PACKAGE.md, the page that people see beside it. -->
+  <!-- Only a project that says IsPackable is a package. It has a PACKAGE.md, the page that people see beside it.
+       Directory.Build.targets puts the files into it, and tests/package/package_check.py looks at the result. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- On GitHub the paths of that computer stay out, so everybody who builds the same commit gets the same files. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>

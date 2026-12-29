@@ -59,11 +59,12 @@ run play     python3 tests/terminal/play_check.py &
 run shells   python3 tests/shell/shell_check.py src/Consolette.Cli/bin/Release/net10.0 &
 run size     python3 tests/size/size_check.py &
 run release  python3 tests/tools/release_check.py &
+run package  python3 tests/package/package_check.py &
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen crash input typing files turn grid list live layer ask features plays play shells release size; do
+for name in format tests terminal screen code resize print fullscreen crash input typing files turn grid list live layer ask features plays play shells release package size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

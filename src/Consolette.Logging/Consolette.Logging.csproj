@@ -16,10 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="PACKAGE.md" Pack="true" PackagePath="/" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../Consolette/Consolette.csproj" />
   </ItemGroup>
 

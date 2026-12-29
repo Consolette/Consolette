@@ -1,5 +1,5 @@
-# Builds the command "cui" for every system. A tag like v0.1.0 also makes a release with the files
-# and the list of what has changed. tools/release.sh sets the tag.
+# Builds the command "cui" for every system and the NuGet packages. A tag like v0.1.0 also makes a release with
+# the files and the list of what has changed, and sends the packages to nuget.org. tools/release.sh sets the tag.
 # Started by hand it is a rehearsal, also on a tag: everything is built and tried, nothing is published.
 name: release
 
@@ -65,8 +65,30 @@ jobs:
           path: pack/*
           if-no-files-found: error
 
+  # The packages are made once. What is installed into a new project here is exactly what is published below.
+  packages:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the packages
+        run: |
+          version=0.0.0-rehearsal
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          for name in Consolette Consolette.Logging; do dotnet pack "src/$name" -c Release -o nuget -p:Version="$version"; done
+      - name: Install them into a new project
+        run: python3 tests/package/package_check.py nuget
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget
+          path: nuget/*
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [build, packages]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -77,6 +99,7 @@ jobs:
           fetch-depth: 0 # the notes are made from the commits since the last tag
       - uses: actions/download-artifact@v8
         with:
+          pattern: cui-*
           path: files
           merge-multiple: true
       - name: Make the release
@@ -89,3 +112,28 @@ jobs:
           sha256sum cui-* > checksums.txt
           cat checksums.txt
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" ./*
+
+  # No key is stored anywhere: nuget.org trusts this file in this repository ("Trusted Publishing") and gives a key for one hour.
+  # When only this job fails, "Re-run failed jobs" is enough: a package that is there already is skipped.
+  nuget:
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget
+          path: nuget
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Send the packages to nuget.org
+        env:
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$KEY" --skip-duplicate

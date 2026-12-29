@@ -11,6 +11,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = os.path.realpath(tempfile.mkdtemp(prefix="consolette-release-"))
 ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
        "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.com"}
+# "gh" is a small program here that knows the user of nuget.org only when the file USER says it.
+os.makedirs(os.path.join(WORK, "bin"))
+USER = os.path.join(WORK, "nuget-user")
+with open(os.path.join(WORK, "bin", "gh"), "w") as gh:
+    gh.write(f'#!/bin/sh\n[ "$*" = "variable get NUGET_USER" ] && cat "{USER}"\n')
+os.chmod(os.path.join(WORK, "bin", "gh"), 0o755)
+ENV["PATH"] = os.path.join(WORK, "bin") + os.pathsep + ENV["PATH"]
 failures, count = [], 0
 
 
@@ -122,8 +129,12 @@ def test_release():
     commit(folder, "feat: draw a table\n\n- add Table")
     run(folder, "git", "push", "--quiet", "origin", "main")
     before = run(folder, "git", "rev-parse", "HEAD")[1]
+    code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
+    check("without the user of nuget.org nothing happens", code == 1 and "CONTRIBUTING.md" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
+    with open(USER, "w") as file:
+        file.write("ann\n")
     code, said = run(folder, "sh", "tools/release.sh", keys="\n")
-    check("without a yes nothing happens", code == 1 and "nothing was changed" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
+    check("without a yes nothing happens", code == 1 and "nothing was changed" in said and "nuget.org" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
     code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
     check("a release", code == 0 and "v0.1.0 is on its way" in said, said)
     check("the tag is on GitHub", "refs/tags/v0.1.0" in run(folder, "git", "ls-remote", "origin")[1])

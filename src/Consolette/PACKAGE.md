@@ -1,7 +1,12 @@
 # Consolette
 
-Beautiful and fast output for programs in the terminal: tables, charts, trees, questions, progress, live screens and whole
-command lines. One line gives a good picture, and everything can stand in everything.
+Console programs that are nice to look at, in C#. Tables, charts, progress, questions and whole screens take one line of code each.
+
+![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](https://raw.githubusercontent.com/fihorvat/Consolette/main/docs/images/demo.svg)
+
+```bash
+dotnet add package Consolette
+```
 
 ```csharp
 using Consolette;
@@ -13,10 +18,10 @@ UI.Ok("12 files copied");
 string name = new TextBox("Your name").Ask();
 ```
 
-- Every component has many looks and takes the colors of a theme.
-- Your own types go in directly, with a function that says how they are shown.
-- Works in every window from 1 column on, in a pipe, in a file and with a screen reader.
-- Ready for trimming and native programs, without other packages.
+- **No sizes.** You give the data. Widths, colors and line breaks come by themselves and follow the window.
+- **Works everywhere.** The same code prints plain text in a pipe, in a file and on a build server.
+- **Small and fast.** No dependencies, ready for trimming and Native AOT.
 
-It needs .NET 10. The documentation, a list of everything it can do and many examples are at
-[github.com/fihorvat/Consolette](https://github.com/fihorvat/Consolette).
+It needs .NET 10.
+
+[See every component in your browser](https://fihorvat.github.io/Consolette/) · [Guide](https://github.com/fihorvat/Consolette/blob/main/docs/GUIDE.md) · [One line for every task](https://github.com/fihorvat/Consolette/blob/main/docs/FEATURES.md) · [Questions and bugs](https://github.com/fihorvat/Consolette/issues)

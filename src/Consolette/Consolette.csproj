@@ -13,13 +13,12 @@
     <NoWarn>$(NoWarn);CS1573;CS0419</NoWarn>
     <IsPackable>true</IsPackable>
     <PackageId>Consolette</PackageId>
-    <PackageTags>console;terminal;cli;tui;ansi;table;progress;prompt;spinner;chart</PackageTags>
-    <Description>A fast, beautiful console UI library: tables, prompts, progress, live screens.</Description>
+    <PackageTags>console;terminal;cli;tui;ansi;color;table;chart;progress;spinner;prompt;markdown;aot</PackageTags>
+    <Description>Console programs that are nice to look at. Tables, charts, progress, questions and whole screens take one line of code each, follow the size of the window and have 33 themes. No dependencies, ready for trimming and Native AOT.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Consolette.Tests" />
-    <None Include="PACKAGE.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
 </Project>

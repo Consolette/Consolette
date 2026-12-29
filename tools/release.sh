@@ -2,7 +2,8 @@
 # Makes a release: tools/release.sh           the next version, chosen by what has changed
 #                  tools/release.sh 1.0.0     this version
 # It shows the notes and asks first. Then it writes CHANGELOG.md, sends the commit to main through tools/ship.sh
-# and sets the tag. The tag starts .github/workflows/release.yml, which builds the files and publishes the release.
+# and sets the tag. The tag starts .github/workflows/release.yml, which builds the files, publishes the release and
+# sends the packages to nuget.org.
 set -u
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
@@ -11,6 +12,7 @@ stop() { echo "release: $1"; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || stop "there are changes without a commit"
 git fetch --quiet --tags origin main || stop "GitHub does not answer"
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "main is not the same as on GitHub, pull or run tools/ship.sh first"
+[ -n "$(gh variable get NUGET_USER 2> /dev/null)" ] || stop "GitHub does not know who sends the packages to nuget.org, see \"A release\" in CONTRIBUTING.md"
 version=${1:-$(python3 tools/release_notes.py --next)} || exit 1
 version=${version#v}
 git rev-parse --quiet --verify "refs/tags/v$version" > /dev/null && stop "v$version exists already"
@@ -19,7 +21,8 @@ echo "Version $version"
 echo
 python3 tools/release_notes.py || exit 1
 echo
-printf 'Publish it? Everybody can see it then. [y/N] '
+echo "It goes to GitHub and to nuget.org. A version on nuget.org can be hidden, but never deleted or replaced."
+printf 'Publish it? [y/N] '
 read -r answer
 case $answer in [yY]|[yY][eE][sS]) ;; *) stop "nothing was changed" ;; esac
 
