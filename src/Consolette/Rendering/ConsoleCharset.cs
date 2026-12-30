@@ -63,18 +63,26 @@ internal static class ConsoleCharset
         return last.HasSigns;
     }
 
+    /// <summary>What a shell from Unix says about its pipes, for example Git Bash with <c>LANG=en_US.UTF-8</c>. Other shells of Windows say nothing.</summary>
+    internal static bool PipesAreUtf8(string? all, string? letters, string? lang) =>
+        Array.Find([all, letters, lang], value => value is { Length: > 0 }) is { } said
+        && (said.Contains(".UTF-8", StringComparison.OrdinalIgnoreCase) || said.Contains(".UTF8", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>UTF-8 and control codes for the console, until the program ends.</summary>
     private static void SwitchOn(bool error)
     {
-        if (WindowsTerminal.SwitchOnCodes(error) is not { } switchBack) return; // a pipe keeps its character set
+        Action? switchBack = WindowsTerminal.SwitchOnCodes(error);
+        if (switchBack is null && !PipesAreUtf8(Variable("LC_ALL"), Variable("LC_CTYPE"), Variable("LANG"))) return; // a pipe keeps its character set
         _before ??= Console.OutputEncoding;
         Use(new UTF8Encoding(false));
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
-            switchBack();
+            switchBack?.Invoke();
             Use(_before);
             _switched = 0; // somebody who still writes switches it on again
         };
+
+        static string? Variable(string name) => Environment.GetEnvironmentVariable(name);
 
         static void Use(Encoding encoding)
         {
