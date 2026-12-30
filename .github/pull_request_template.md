@@ -12,5 +12,5 @@
 
 - [ ] New features have tests, and a repair has a test that fails without it
 - [ ] `tools/check.sh` is green
-- [ ] The commit messages follow [the rules](https://github.com/fihorvat/Consolette/blob/main/AGENTS.md#commits)
+- [ ] The commit messages follow [the rules](https://github.com/Consolette/Consolette/blob/main/AGENTS.md#commits)
 - [ ] The documents and the examples say what is new

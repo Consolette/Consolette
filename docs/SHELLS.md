@@ -20,13 +20,13 @@ cui examples
 macOS and Linux:
 
 ```sh
-curl -fsSL https://github.com/fihorvat/Consolette/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/Consolette/Consolette/releases/latest/download/install.sh | sh
 ```
 
 Windows:
 
 ```powershell
-irm https://github.com/fihorvat/Consolette/releases/latest/download/install.ps1 | iex
+irm https://github.com/Consolette/Consolette/releases/latest/download/install.ps1 | iex
 ```
 
 From the source, with the .NET SDK 10:

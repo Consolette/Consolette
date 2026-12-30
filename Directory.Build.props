@@ -15,9 +15,9 @@
     <Authors>Consolette contributors</Authors>
     <Copyright>Copyright (c) 2026 Consolette contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/fihorvat/Consolette</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Consolette/Consolette</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://fihorvat.github.io/Consolette/</PackageProjectUrl>
+    <PackageProjectUrl>https://consolette.github.io/Consolette/</PackageProjectUrl>
     <PackageReleaseNotes>$(RepositoryUrl)/releases</PackageReleaseNotes>
   </PropertyGroup>
 

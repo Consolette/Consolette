@@ -13,4 +13,4 @@ builder.Logging.AddConsolette();
 
 It takes the place of the usual console logger.
 
-[Documentation](https://fihorvat.github.io/Consolette/) · [Questions and bugs](https://github.com/fihorvat/Consolette/issues)
+[Documentation](https://consolette.github.io/Consolette/) · [Questions and bugs](https://github.com/Consolette/Consolette/issues)

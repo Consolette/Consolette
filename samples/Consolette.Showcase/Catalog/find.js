@@ -90,7 +90,7 @@
     ['Page like the system', 'Light or dark, as your system says', ['system', 'auto', 'reset'], () => site.setScheme('')],
     ['Copy the install line', 'dotnet add package Consolette', ['install', 'nuget', 'package', 'add to project'], () => site.copyText(install).then(() => say('Copied'))],
     ['Copy the link to this page', '', ['share', 'url', 'address'], () => site.copyText(location.href).then(() => say('Copied'))],
-    ['Open GitHub', 'Source, questions and releases', ['source', 'issues', 'license', 'repository', 'releases', 'bug'], null, 'https://github.com/fihorvat/Consolette'],
+    ['Open GitHub', 'Source, questions and releases', ['source', 'issues', 'license', 'repository', 'releases', 'bug'], null, 'https://github.com/Consolette/Consolette'],
   ];
   const wishes = [
     ['Table', 'Show rows and columns'], ['Select', 'Let somebody choose'], ['Progress', 'Show how far the work is'], ['LineChart', 'Draw numbers over time'], ['Form', 'Ask several questions'], ['Dialog', 'Wait for a decision'],

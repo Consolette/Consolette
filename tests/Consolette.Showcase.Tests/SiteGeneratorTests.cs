@@ -405,7 +405,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
 
         string html = site.ReadOnline("shells.html");
         Assert.Contains("<h1>Use it from a shell</h1>", html);
-        Assert.Contains("<p>Draw <em>tables</em> and <strong>charts</strong> in <code>zsh</code>, see <a href=\"https://github.com/fihorvat/Consolette/blob/main/docs/NEW_COMPONENT.md\">the guide</a> or <a href=\"https://github.com/fihorvat/Consolette/blob/main/README.md#speed\">the start</a>.</p>", html);
+        Assert.Contains("<p>Draw <em>tables</em> and <strong>charts</strong> in <code>zsh</code>, see <a href=\"https://github.com/Consolette/Consolette/blob/main/docs/NEW_COMPONENT.md\">the guide</a> or <a href=\"https://github.com/Consolette/Consolette/blob/main/README.md#speed\">the start</a>.</p>", html);
         Assert.Contains("<h2 id=\"install\"><a href=\"#install\">Install</a></h2>", html);
         Assert.Contains("<b class=m>cui</b> table &lt; servers.csv   <b class=c># draws &lt;b&gt;</b></code></pre>", html);
         Assert.Contains("<th class=\"center\">Works</th></tr></thead><tbody><tr><td>zsh</td><td class=\"center\">yes</td></tr>", html);
@@ -436,7 +436,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
 
         // The reader must know on what machine and when.
         Assert.Contains("Medians on one Mac on", speed);
-        Assert.Contains("<a href=\"https://github.com/fihorvat/Consolette/blob/main/docs/GUIDE.md#small-programs\">", speed);
+        Assert.Contains("<a href=\"https://github.com/Consolette/Consolette/blob/main/docs/GUIDE.md#small-programs\">", speed);
     }
 
     [Fact]

@@ -9,7 +9,7 @@
 """
 import datetime, os, re, subprocess, sys
 
-REPOSITORY = "https://github.com/fihorvat/Consolette"
+REPOSITORY = "https://github.com/Consolette/Consolette"
 SECTIONS = [("breaking", "💥 You have to change something"), ("feat", "⭐ New"), ("fix", "🐛 Fixed"), ("perf", "⚡ Faster and smaller"),
             ("docs", "📚 Documents"), ("revert", "⏪ Taken back")]
 INSIDE = ("refactor", "test", "build", "ci", "style", "chore")

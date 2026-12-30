@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://www.nuget.org/packages/Consolette"><img alt="Version on NuGet" src="https://img.shields.io/nuget/v/Consolette?label=NuGet&color=7c3aed"></a>
-  <a href="https://github.com/fihorvat/Consolette/actions/workflows/build.yml"><img alt="Build" src="https://github.com/fihorvat/Consolette/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Consolette/Consolette/actions/workflows/build.yml"><img alt="Build" src="https://github.com/Consolette/Consolette/actions/workflows/build.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0d9488"></a>
 </p>
 
 <p align="center">
-  <a href="https://fihorvat.github.io/Consolette/"><b>Try it in your browser</b></a> ·
+  <a href="https://consolette.github.io/Consolette/"><b>Try it in your browser</b></a> ·
   <a href="docs/GUIDE.md">Guide</a> ·
   <a href="docs/FEATURES.md">One line for every task</a> ·
   <a href="docs/SHELLS.md">In your shell</a> ·
@@ -217,7 +217,7 @@ Python and Go are planned, not available yet.
 
 ## Take part
 
-Something is missing, or it looks wrong in your terminal? [Tell us](https://github.com/fihorvat/Consolette/issues/new/choose), a picture of the window helps a lot. If you want to change something yourself, [Contributing](CONTRIBUTING.md) shows the way from the first build to a new component.
+Something is missing, or it looks wrong in your terminal? [Tell us](https://github.com/Consolette/Consolette/issues/new/choose), a picture of the window helps a lot. If you want to change something yourself, [Contributing](CONTRIBUTING.md) shows the way from the first build to a new component.
 
 If Consolette is useful for you, a star helps others to find it.
 

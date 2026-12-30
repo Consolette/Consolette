@@ -2,7 +2,7 @@
 
 Console programs that are nice to look at, in C#. Tables, charts, progress, questions and whole screens take one line of code each.
 
-![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](https://raw.githubusercontent.com/fihorvat/Consolette/main/docs/images/demo.svg)
+![A film of a release in the terminal: a place is chosen from a list, services are checked, three bars run at the same time, then a chart and a number](https://raw.githubusercontent.com/Consolette/Consolette/main/docs/images/demo.svg)
 
 ```bash
 dotnet add package Consolette
@@ -24,4 +24,4 @@ string name = new TextBox("Your name").Ask();
 
 It needs .NET 10.
 
-[See every component in your browser](https://fihorvat.github.io/Consolette/) · [Guide](https://github.com/fihorvat/Consolette/blob/main/docs/GUIDE.md) · [One line for every task](https://github.com/fihorvat/Consolette/blob/main/docs/FEATURES.md) · [Questions and bugs](https://github.com/fihorvat/Consolette/issues)
+[See every component in your browser](https://consolette.github.io/Consolette/) · [Guide](https://github.com/Consolette/Consolette/blob/main/docs/GUIDE.md) · [One line for every task](https://github.com/Consolette/Consolette/blob/main/docs/FEATURES.md) · [Questions and bugs](https://github.com/Consolette/Consolette/issues)

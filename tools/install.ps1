@@ -1,5 +1,5 @@
 # Installs the command "cui" for Windows:
-#   irm https://github.com/fihorvat/Consolette/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/Consolette/Consolette/releases/latest/download/install.ps1 | iex
 # It goes to %LOCALAPPDATA%\Programs\cui, or to the folder in CUI_DIR, and that folder is added to your PATH.
 
 # In a block of its own, so the settings of your window stay as they are.
@@ -11,7 +11,7 @@
 
   $dir = if ($env:CUI_DIR) { $env:CUI_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\cui' }
   $path = if ($env:CUI_VERSION) { "download/$env:CUI_VERSION" } else { 'latest/download' }
-  $from = if ($env:CUI_FROM) { $env:CUI_FROM } else { "https://github.com/fihorvat/Consolette/releases/$path" }
+  $from = if ($env:CUI_FROM) { $env:CUI_FROM } else { "https://github.com/Consolette/Consolette/releases/$path" }
   $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }
   $file = "cui-win-$arch.zip"
 

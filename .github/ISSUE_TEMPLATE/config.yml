@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 🔎 Every component with its code
-    url: https://fihorvat.github.io/Consolette/
+    url: https://consolette.github.io/Consolette/
     about: See what there is, try it in the browser and copy the code.
   - name: 📖 One line of code for every task
-    url: https://github.com/fihorvat/Consolette/blob/main/docs/FEATURES.md
+    url: https://github.com/Consolette/Consolette/blob/main/docs/FEATURES.md
     about: What works, and what does not work yet.

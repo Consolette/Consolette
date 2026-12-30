@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs the command "cui" for macOS and Linux:
-#   curl -fsSL https://github.com/fihorvat/Consolette/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/Consolette/Consolette/releases/latest/download/install.sh | sh
 # It goes to ~/.local/bin, or to the folder in CUI_DIR. CUI_VERSION=v0.1.0 takes that version.
 # Nothing else on the computer is changed.
 set -eu
@@ -9,7 +9,7 @@ main() {
   dir=${CUI_DIR:-$HOME/.local/bin}
   version=${CUI_VERSION:-latest}
   if [ "$version" = latest ]; then path=latest/download; else path=download/$version; fi
-  from=${CUI_FROM:-https://github.com/fihorvat/Consolette/releases/$path}
+  from=${CUI_FROM:-https://github.com/Consolette/Consolette/releases/$path}
 
   case $(uname -s) in
     Darwin) os=osx ;;

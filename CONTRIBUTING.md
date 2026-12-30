@@ -40,7 +40,7 @@ Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets 
 
 No key is stored. Two things have to be set once:
 
-1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `fihorvat`, the repository `Consolette` and the workflow file `release.yml`.
+1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `Consolette`, the repository `Consolette` and the workflow file `release.yml`.
 2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
 
 ## The website

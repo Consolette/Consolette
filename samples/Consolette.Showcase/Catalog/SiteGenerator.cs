@@ -40,7 +40,7 @@ public static class SiteGenerator
 /// <summary>One run of the generator.</summary>
 internal sealed partial class SiteWriter
 {
-    private const string Title = "Consolette", Repository = "https://github.com/fihorvat/Consolette";
+    private const string Title = "Consolette", Repository = "https://github.com/Consolette/Consolette";
 
     private readonly string _directory;
     private readonly Uri? _baseUrl;

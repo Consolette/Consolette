@@ -22,7 +22,7 @@ go build -o consolette-example example/main.go
 package main
 
 import (
-    "github.com/fihorvat/consolette-go"
+    "github.com/consolette/consolette-go"
 )
 
 func main() {

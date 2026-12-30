@@ -64,7 +64,7 @@ def commit(folder, message):
 def notes(folder, *args):
     code, said = run(folder, sys.executable, "tools/release_notes.py", *args)
     check(f"release_notes {' '.join(args)} ends well", code == 0, said)
-    return re.sub(r"\(\[[0-9a-f]{7,}\]\(https://github\.com/fihorvat/Consolette/commit/[0-9a-f]{7,}\)\)", "(link)", said).strip()
+    return re.sub(r"\(\[[0-9a-f]{7,}\]\(https://github\.com/Consolette/Consolette/commit/[0-9a-f]{7,}\)\)", "(link)", said).strip()
 
 
 def test_ship():
@@ -120,7 +120,7 @@ def test_notes():
     check("the order of the parts", re.findall("^### (.+)$", second, re.M) == ["💥 You have to change something", "⭐ New", "⚡ Faster and smaller", "📚 Documents"], second)
     check("what has to change stands there", "- **input**: rename a method (link)\n  Look is Style now, in every component.\n" in second, second)
     check("a break is not counted a second time", "🔧" not in second, second)
-    check("a link to everything", second.endswith("[All changes since v0.1.0](https://github.com/fihorvat/Consolette/compare/v0.1.0...HEAD)"), second)
+    check("a link to everything", second.endswith("[All changes since v0.1.0](https://github.com/Consolette/Consolette/compare/v0.1.0...HEAD)"), second)
     run(folder, "git", "tag", "v1.4.2")
     released = notes(folder, "v1.4.2")
     check("the notes of a tag", released == second.replace("...HEAD", "...v1.4.2"), released)
