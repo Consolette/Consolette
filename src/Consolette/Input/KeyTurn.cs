@@ -183,6 +183,12 @@ internal sealed class KeyTurn : IDisposable
         lock (Console) return Console.Top is null or { _isLent: true, IsHere: true } && read();
     }
 
+    /// <summary>Waits for the end of a look that <see cref="ReadWhenFree"/> has begun. It takes no time, the limit is for a terminal that hangs.</summary>
+    public static void WaitForLook()
+    {
+        if (Monitor.TryEnter(Console, 1000)) Monitor.Exit(Console);
+    }
+
     /// <summary>Runs code of the program for this question. What it asks goes on top, from this thread and from every other one.</summary>
     public void Work(Action code)
     {

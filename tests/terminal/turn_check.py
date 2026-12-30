@@ -83,6 +83,14 @@ switch (args[0])
             Console.WriteLine((late ? "late " : "got ") + typed);
         }
         break;
+    case "keys":
+        var typing = Task.Run(Console.ReadLine);
+        Thread.Sleep(500);
+        UI.Progress(p => { p.On("s", "skip", () => Console.WriteLine("skipped")).Add("Copy"); Thread.Sleep(500); });
+        UI.Ok("type now");
+        UI.Progress(p => { p.On("s", "skip", () => Console.WriteLine("skipped")).Add("Copy"); typing.Wait(); });
+        Console.WriteLine("got " + typing.Result);
+        break;
     case "grid":
         Console.WriteLine("got " + new DataGrid<string>("Which", ["a", "b"]).On("Ctrl+D", "delete", (l, x) => { if (UI.Confirm("Really delete " + x + "?")) l.Remove(x); }).Ask());
         break;
@@ -244,8 +252,8 @@ def check(job):
         return name, dumb(app)
     mode, there = {"two questions": ("two", "? First"), "a wait for a key in words and a question": ("words", "Press a key"), "text behind a table": ("browse", "Letters"), "text behind a window": ("text", "Hello"), "a pager without an end": ("pager", "line 3"),
                    "a question after an await": ("async", "d deploy"), "a question of a key of a table": ("grid", "Ctrl+D delete"), "a question of a key of a window": ("window", "a add"),
-                   "a program behind a spinner reads a line": ("behind", "type now"), "a program behind a spinner and a slow terminal": ("slow", "type now"), "a spinner while the program reads a line": ("reader", "type now"), "esc in a question of a list": ("list", "? Todo")}[name]
-    r = rc.Run([*(IN_FRONT if mode in ("words", "behind", "slow", "reader") else []), *(["env", "CONSOLETTE_ASK=1000"] if mode == "slow" else []), *app, mode], 12, 60, there, limit=1 if mode in ("behind", "slow", "reader") else 20)
+                   "a program behind a spinner reads a line": ("behind", "type now"), "a program behind a spinner and a slow terminal": ("slow", "type now"), "a spinner while the program reads a line": ("reader", "type now"), "a progress with keys while the program reads a line": ("keys", "type now"), "esc in a question of a list": ("list", "? Todo")}[name]
+    r = rc.Run([*(IN_FRONT if mode in ("words", "behind", "slow", "reader", "keys") else []), *(["env", "CONSOLETTE_ASK=1000"] if mode == "slow" else []), *app, mode], 12, 60, there, limit=1 if mode in ("behind", "slow", "reader", "keys") else 20)
     count = lambda t: sum(t in l for l in r.lines())
     problems = []
 
@@ -269,6 +277,9 @@ def check(job):
         expect(lambda: count("First") >= 1, "the question does not come after the key")
         r.keys("abc<Enter>")
         expect(lambda: count("got abc") == 1, "the answer is not whole")
+    elif mode == "keys":
+        r.keys("sabc<Enter>")
+        expect(lambda: count("got sabc") == 1 and count("skipped") == 0, "the line is not whole, or a key of it has pressed something")
     elif mode in ("behind", "slow", "reader"):
         r.keys("abc<Enter>")
         # .NET itself shows the line of Console.ReadLine, so there the picture is not whole.
@@ -345,7 +356,7 @@ def main():
         sys.exit("turn_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "turn.dll")]
     names = ["two questions", "a wait for a key in words and a question", "text behind a table", "text behind a window", "a pager without an end", "a question after an await", "a question of a key of a table",
-             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a spinner while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", "a whole picture after fg", *STOPPED]
+             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a spinner while the program reads a line", "a progress with keys while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", "a whole picture after fg", *STOPPED]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems in pool.imap(safe, [(n, app) for n in names]):

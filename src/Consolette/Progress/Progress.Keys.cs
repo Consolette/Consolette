@@ -21,7 +21,7 @@ public sealed partial class Progress
         lock (_lock)
         {
             _actions = [.. _actions.Where(known => known.Key != key), new KeyAction(key, text.Plain(), action)];
-            if (_part is not null && !_ended && _stage!.HasKeys) _watch ??= new KeyWatch(_stage);
+            if (_part is not null && !_ended && _stage!.HasKeys) _watch ??= new KeyWatch(() => _stage.WantsKeys, QuietKeys.TryRead, _stage.Press);
         }
 
         return this;
@@ -36,7 +36,9 @@ public sealed partial class Progress
 
     private void StopKeys()
     {
-        lock (_lock) _watch?.Dispose();
+        KeyWatch? watch;
+        lock (_lock) watch = _watch;
+        watch?.Dispose();
     }
 
     private void Press(ConsoleKeyInfo key)

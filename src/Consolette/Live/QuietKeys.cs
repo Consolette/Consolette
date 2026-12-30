@@ -74,7 +74,10 @@ internal static unsafe partial class QuietKeys
         key = default;
         try
         {
-            if (!TerminalDetection.IsInputInteractive() || !(OperatingSystem.IsWindows() || IsInFront()) || !Console.KeyAvailable) return false;
+            if (!TerminalDetection.IsInputInteractive()) return false;
+            // Who waits for a line gets it whole. A look would wait too, and with it everybody who wants the keys.
+            if (!OperatingSystem.IsWindows() && (!IsInFront() || SomebodyReads())) return false;
+            if (!Console.KeyAvailable) return false;
             key = Console.ReadKey(intercept: true);
             return true;
         }
