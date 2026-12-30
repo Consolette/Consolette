@@ -198,6 +198,21 @@ public sealed class PromptTests
     public void Control_keys_edit_the_line(ConsoleKey key, string expected) =>
         Assert.Equal(expected, new TextBox().Type("one two").Press(key, ConsoleModifiers.Control).Type("X").Text);
 
+    [Theory]
+    [InlineData("press #️⃣", 6)] // # and two marks are one emoji
+    [InlineData("1 *️⃣2️⃣", 2)]
+    [InlineData("to a#️⃣", 3)]
+    [InlineData("a 👩‍👩‍👧", 2)]
+    [InlineData("no cafe\u0301", 3)]
+    [InlineData("one (two)", 5)]
+    public void A_jump_over_a_word_never_stops_in_a_sign(string text, int start)
+    {
+        TextBox box = new TextBox().Type(text).Press(ConsoleKey.LeftArrow, ConsoleModifiers.Control);
+        Assert.Equal(start, box.CursorPosition);
+        Assert.Equal(text.TrimEnd(')').Length, box.Press(ConsoleKey.RightArrow, ConsoleModifiers.Control).CursorPosition);
+        Assert.Equal(text[..start], box.Press(ConsoleKey.End).Press(ConsoleKey.W, ConsoleModifiers.Control).Text);
+    }
+
     [Fact]
     public void Text_after_the_cursor_can_be_removed_and_put_back()
     {

@@ -241,7 +241,7 @@ internal sealed partial class LineEditor
         string text = Text;
         int at = Cursor;
         while (at > 0 && !IsWord(text[at - 1])) at--;
-        while (at > 0 && IsWord(text[at - 1])) at--;
+        while (at > 0 && IsInWord(text, at - 1)) at--;
         return at;
     }
 
@@ -251,12 +251,15 @@ internal sealed partial class LineEditor
         if (OneWord) return text.Length;
         int at = Cursor;
         while (at < text.Length && !IsWord(text[at])) at++;
-        while (at < text.Length && IsWord(text[at])) at++;
+        while (at < text.Length && IsInWord(text, at)) at++;
         return at;
     }
 
     // Everything that is not ASCII belongs to a word, so that no accent and no emoji is cut in two.
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c > 0x7f;
+
+    // A sign can be the beginning of an emoji: #️⃣ is the sign and two marks.
+    private static bool IsInWord(string text, int at) => IsWord(text[at]) || CharacterWidth.NextCluster(text.AsSpan(at), out _) > 1;
 
     /// <summary>
     /// The line in at most <paramref name="room"/> columns. A longer text scrolls so that the cursor is always
