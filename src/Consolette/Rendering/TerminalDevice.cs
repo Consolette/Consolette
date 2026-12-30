@@ -296,6 +296,7 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     public static WindowsTerminal? Open()
     {
+        if (GetConsoleWindow() == 0) return null; // a program that was started without a window: nobody would see the question
         nint input = CreateFile("CONIN$", Read | Write, ShareAll, 0, OpenExisting, 0, 0);
         nint output = CreateFile("CONOUT$", Read | Write, ShareAll, 0, OpenExisting, 0, 0);
         if (input != -1 && output != -1) return new WindowsTerminal(input, output);
@@ -394,6 +395,9 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     [LibraryImport("kernel32.dll")]
     private static partial int CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetConsoleWindow();
 
     [LibraryImport("kernel32.dll")]
     private static partial nint GetStdHandle(int number);

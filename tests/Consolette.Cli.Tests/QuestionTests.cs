@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Consolette.Cli.Tests;
 
 /// <summary>Long texts, dialogs, tables and lists with columns.</summary>
@@ -12,6 +14,36 @@ public class QuestionTests
         Assert.Equal((130, ""), Cui.Ask(k => k.Type("x").Escape().See("Esc again").Escape(), "write", "Message", "--file", file));
         return 0;
     });
+
+    /// <summary>Windows gives a program that another one starts without a window a console that nobody can see. A question there would wait for ever.</summary>
+    [Fact]
+    public async Task Without_a_window_nobody_is_asked()
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere such a program has no terminal at all
+        var start = new ProcessStartInfo("dotnet", [typeof(Consolette.Cli.Program).Assembly.Location, "ask", "Name"])
+        {
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardErrorEncoding = System.Text.Encoding.UTF8, // cui writes it everywhere, but .NET would read the letters of an old console
+        };
+        start.Environment.Remove("CI"); // a build server is never asked
+        using Process process = Process.Start(start)!;
+        process.StandardInput.Close();
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        try
+        {
+            string message = await process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            Assert.Equal("Nobody can answer here: there is no terminal.", message.Trim()[2..]);
+            Assert.Equal(1, process.ExitCode);
+        }
+        finally
+        {
+            process.Kill();
+        }
+    }
 
     [Fact]
     public void Dialog_has_a_code_or_the_text_of_its_button()
