@@ -21,8 +21,15 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         DataNode node;
         try
         {
-            bool hides = !isItem && hidden.Contains(name);
-            node = hides ? DataNode.Secret(name) : Simple(value, name, level) ?? Group(value!, level);
+            bool hides = !isItem && hidden.Contains(name), waits = false;
+            // A Lazy is its value. One that nobody has asked for yet stays so, because reading it would do its work now.
+            if (value?.GetType() is { IsGenericType: true, Name: "Lazy`1", Namespace: "System" } late && late.GetProperty("IsValueCreated")?.GetValue(value) is bool made)
+            {
+                waits = !made;
+                value = made ? late.GetProperty("Value")?.GetValue(value) : null;
+            }
+
+            node = hides ? DataNode.Secret(name) : waits ? DataNode.Value(name, "not created", CodePart.Comment) : Simple(value, name, level) ?? Group(value!, level);
             node.Source = hides ? null : value;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -194,16 +201,12 @@ internal sealed class ObjectReader(int depth, int items, HashSet<string> hidden)
         node.Count = properties.Length + fields.Length;
         if (Fold(node, level)) return;
 
-        // Reading the value of a Lazy would do its work now.
-        bool waits = type.Name == "Lazy`1" && type.GetProperty("IsValueCreated")?.GetValue(value) is false;
         foreach (PropertyInfo property in properties)
         {
             DataNode child;
             try
             {
-                child = waits && property.Name == "Value"
-                    ? DataNode.Value(property.Name, "not created", CodePart.Comment)
-                    : hidden.Contains(property.Name) ? Read(null, property.Name, level + 1) : Read(property.GetValue(value), property.Name, level + 1);
+                child = Read(hidden.Contains(property.Name) ? null : property.GetValue(value), property.Name, level + 1);
             }
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {

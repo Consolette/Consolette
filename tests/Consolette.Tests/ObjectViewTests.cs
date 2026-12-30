@@ -16,6 +16,12 @@ public class ObjectViewTests
         public int Bad => throw new InvalidOperationException("not now");
     }
 
+    private sealed class Shop
+    {
+        public Lazy<int> Orders { get; } = new(() => 12);
+        public Lazy<Person> Owner { get; } = new(() => new Person { Friend = new Person() });
+    }
+
     private sealed class Empty;
 
     [Fact]
@@ -42,6 +48,27 @@ public class ObjectViewTests
         ├─ Good  1
         ╰─ Bad   ✗ not now
         """, new ObjectView(new Broken()));
+
+    [Fact]
+    public void A_value_that_is_made_later_is_shown_when_it_is_there()
+    {
+        var shop = new Shop();
+        Shown.Is("""
+            Shop
+            ├─ Orders  not created
+            ╰─ Owner   not created
+            """, new ObjectView(shop));
+        Assert.False(shop.Orders.IsValueCreated); // looking at it does not do its work
+
+        Assert.Equal((12, "Ann"), (shop.Orders.Value, shop.Owner.Value.Name));
+        Shown.Is("""
+            Shop
+            ├─ Orders  12
+            ╰─ Owner   Person  … 4 values
+            """, new ObjectView(shop).Depth(1));
+        Shown.Is("12", new ObjectView(shop.Orders));
+        Shown.Is("not created", new ObjectView(new Lazy<int>(() => 5)));
+    }
 
     [Theory]
     [InlineData(null, "null")]
