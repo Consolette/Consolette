@@ -137,23 +137,40 @@ async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.Enumerator
 
 
 # Without a shell nobody could bring a stopped program back, so the system does not stop it. This is the smallest shell: its job gets
-# the terminal and the signals. Like every shell it brings the job back only after it has really stopped: the normal screen is there
-# a moment earlier, and a SIGCONT in between would get lost.
+# the terminal and the signals, one after the other in the order in which they came. Like every shell it brings the job back only after
+# it has really stopped: the normal screen is there a moment earlier, and a SIGCONT in between would get lost.
 JOB = [sys.executable, "-c", """
-import fcntl, os, signal, subprocess, sys, termios
+import fcntl, os, select, signal, subprocess, sys, termios, time
 fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+heard, tell = os.pipe()
+os.set_blocking(tell, False)
+signal.set_wakeup_fd(tell)
+for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH, signal.SIGINT, signal.SIGTERM):
+    signal.signal(number, lambda *_: None)
 signal.signal(signal.SIGTTOU, signal.SIG_IGN)
 def in_front():
     os.tcsetpgrp(0, os.getpid())
     signal.signal(signal.SIGTTOU, signal.SIG_DFL)
 job = subprocess.Popen(sys.argv[1:], process_group=0, preexec_fn=in_front)
-def hand_on(number, _):
-    if number == signal.SIGCONT:
-        os.waitpid(job.pid, os.WUNTRACED)
-    os.killpg(job.pid, number)
-for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH, signal.SIGINT, signal.SIGTERM):
-    signal.signal(number, hand_on)
-code = job.wait()
+stopped, signals, since = False, b"", 0
+while True:
+    pid, status = os.waitpid(job.pid, os.WNOHANG | os.WUNTRACED)
+    if pid and not os.WIFSTOPPED(status):
+        break
+    stopped = stopped or pid != 0
+    if signals and signals[0] == signal.SIGCONT and not stopped and time.time() - since < 5:
+        time.sleep(0.005)
+        continue
+    if signals:
+        try:
+            os.killpg(job.pid, signals[0])
+        except OSError:
+            pass  # it has just ended
+        stopped = stopped and signals[0] != signal.SIGCONT
+        signals, since = signals[1:], time.time()
+    elif select.select([heard], [], [], 0.02)[0]:
+        signals, since = os.read(heard, 100), time.time()
+code = os.waitstatus_to_exitcode(status)
 sys.exit(128 - code if code < 0 else code)
 """]
 
