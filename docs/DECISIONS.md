@@ -212,3 +212,5 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **What `cui show` would leave out stays text:** JSON with comments, a patch with the message of a commit, a file that only got a new name.
 - **`cui show` waits only for what can become something.** The first line decides for most texts, so `ping` and `make` have no delay. A table gets two seconds from its first letter, JSON more, and one million characters are the end.
 - **The first Ctrl+C is not for `cui show`** but for the program before the pipe, so its last words are seen: `ping` counts its answers. The second one ends both.
+- **`--show` makes functions in zsh, bash and fish, and no aliases:** a function knows whether somebody looks, keeps the exit code and takes only some commands of a program. An alias of the user with the same name still works.
+- **`--show` makes no functions in PowerShell.** They would lose the "--" of `kubectl exec web -- sh` and make two words of `pods,nodes`. So Enter writes the pipe on the line, where the user sees it.

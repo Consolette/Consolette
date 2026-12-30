@@ -410,6 +410,7 @@ public sealed class Member
 | A message of the system | `UI.Notify("Backup", "1,204 files are safe")` | yes, in terminals that can do it |
 | From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell, with questions, forms, tables, charts, logs and a pager. `cui examples` shows each with a picture |
 | The output of another program | `cui show servers.csv` | yes, also `docker ps \| cui show`: columns, CSV and lists in JSON become a table, patches and other JSON get colors, and every other text stays |
+| Tables for the commands you use every day | `cui init zsh --keys --show df,ps` | yes, in zsh, bash, fish and PowerShell; in a pipe and in a file nothing changes |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |
 | A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |

@@ -41,8 +41,11 @@ function ui_menu --description 'Show a menu and run what is chosen: ui_menu Titl
     set -l choice (cui select --title $title --index -- $names); or return
     eval $commands[$choice]
 end
+# --show
+# On the terminal the output of a command becomes a table, or whatever "cui show" makes of it. In a pipe, in (...) and
+# in a file it stays as it is, and the exit code is always the one of the command.
 # --keys
-# Ctrl+R finds an old command, Alt+C goes to a folder.
+# Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter with "| cui show" at the end of the line.
 function _cui_history_key
     set -l line (history --null | cui search --title "Old commands" --unique --query (commandline | string collect) | string collect)
     test -n "$line"; and commandline -r -- $line
@@ -52,5 +55,13 @@ function _cui_folder_key
     ui_cd
     commandline -f repaint
 end
+function _cui_show_key
+    set -l line (commandline | string collect)
+    if string match -qr '\S' -- $line; and not string match -q '*| cui show' -- $line
+        commandline -a ' | cui show'
+    end
+    commandline -f execute
+end
 bind \cr _cui_history_key
 bind \ec _cui_folder_key
+bind \et _cui_show_key

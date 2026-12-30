@@ -80,6 +80,7 @@ class Shell:
                 if not data:
                     break
                 self.screen.feed(data)
+                self.answer(data)
                 new += data.decode("utf-8", "replace")
         self.text += new
         return plain(new)
@@ -87,6 +88,9 @@ class Shell:
     def pause(self, seconds):
         """Reads for this time, whatever comes."""
         return self.read("(?!)", seconds)
+
+    def answer(self, data):
+        """A program can ask the terminal something. All but two go on without an answer."""
 
     def shown(self):
         """The screen as a person sees it. A moving picture writes only what changed, so its output alone says little."""
@@ -134,6 +138,19 @@ class Shell:
             self.process.wait(3)
         except subprocess.TimeoutExpired:
             self.process.kill()
+
+
+class Terminal(Shell):
+    """A terminal that answers. fish and PowerShell ask where the cursor is and what the terminal can do, and they wait for it."""
+
+    asked = b""
+
+    def answer(self, data):
+        self.asked, end = self.asked + data, 0
+        for question in re.finditer(rb"\x1b\[(6n|0?c)", self.asked):
+            end = question.end()
+            self.send(f"\x1b[{self.screen.y + 1};{self.screen.x + 1}R" if question.group(1) == b"6n" else "\x1b[?62;22c")
+        self.asked = self.asked[end:][-4:]  # half a question
 
 
 def new_home(name):
@@ -337,6 +354,108 @@ def stops(name):
         shutil.rmtree(home, ignore_errors=True)
 
 
+# A program with commands of its own, like the ones for containers. "ask" is no loop with "sleep" in sh: a shell forgets Ctrl+C when it comes
+# at the moment in which the "sleep" ends.
+SERVERS = """#!/bin/sh
+case "$1 $2" in
+  "ps "*|"group ps") printf 'NAME   STATE     PORT\\nweb    running   8080\\nmail   stopped     25\\n'; [ "$2" = --bad ] && { echo 'the reason' >&2; exit 3; }; exit 0 ;;
+  "log "*) echo 'the first line'; read x </dev/tty; echo "then $x"; exit 0 ;;
+  "slow "*) echo 'the first line'; sleep 1; echo 'the last line'; exit 0 ;;
+  "ask "*) exec python3 -c 'import signal, sys, time
+signal.signal(signal.SIGINT, lambda *_: (print("2 sent, 2 came back", flush=True), sys.exit()))
+print("asking web", flush=True)
+time.sleep(60)' ;;
+esac
+[ -t 1 ] && printf 'terminal:' || printf 'pipe:'
+for word; do printf ' <%s>' "$word"; done
+echo; exit 4
+"""
+
+TABLE = "NAME  STATE    PORT\n───────────────────\nweb   running  8080\nmail  stopped    25\n"
+
+
+SHOWN = "listed,servers ps,servers log,servers slow,servers ask,servers group ps,no-such-program"
+
+
+def servers(name):
+    home = new_home(name)
+    for program in ("servers", "listed"):
+        with open(f"{home}/bin/{program}", "w") as file:
+            file.write(SERVERS)
+        os.chmod(f"{home}/bin/{program}", 0o755)
+    return home
+
+
+def outputs(name, shell):
+    """init --show: the output of a command becomes a table on the terminal, and only there."""
+    def shows(what, line, wanted, wanted_code="0", keys=()):
+        shell.run("clear")
+        got, code = shell.run(line, keys=keys)
+        check(f"{name}: {what}", wanted in shell.shown() and code == wanted_code, f"{code}\n{shell.shown()}")
+
+    shows("the output of a command from --show is a table", "servers ps", "\n" + TABLE)
+    shows("a command of two words too", "servers group ps", "\n" + TABLE)
+    if name == "fish":
+        shows("a program with all its commands too", "listed ps", "\n" + TABLE)  # an alias is a function there, and the later one counts
+    else:
+        shows("a program with an alias of the same name too", "listed", "\n" + TABLE)
+    shows("a mistake keeps its text and its code", "servers ps --bad", "the reason\n", "3")
+    shows("other commands of the program have the terminal and their words", "servers up 'a  b' '' -- '*'", "terminal: <up> <a  b> <> <--> <*>\n", "4")
+    shows("a word that only begins like the command is another one", "servers psx", "terminal: <psx>\n", "4")
+    shows("in a pipe nothing changes", "servers ps | cat", "NAME   STATE     PORT\nweb    running   8080\n")
+    shows("in a variable nothing changes", "set x (servers ps); printf '%s\\n' $x" if name == "fish" else 'x=$(servers ps); echo "$x"', "NAME   STATE     PORT\nweb    running   8080\n")
+    shows("in a file nothing changes", "servers ps > one; command servers ps > two; cmp one two && echo the same", "\nthe same\n")
+    shows("a program that is not there gets no function", "type no-such-program || echo nothing", "\nnothing\n")
+    shows("a line is shown as soon as it comes", "servers log", "the first line\nblue\nthen blue\n", keys=[("the first line", "blue\r")])
+
+
+def key(name, shell, what, typed, wanted):
+    """Types a line and a key, and waits until the screen shows what is wanted."""
+    shell.send("clear\r")
+    shell.pause(0.3)
+    for part in typed:
+        shell.send(part)
+        shell.pause(0.3)
+    end = time.time() + 8
+    while wanted not in shell.shown() and time.time() < end:
+        shell.pause(0.05)
+    check(f"{name}: {what}", wanted in shell.shown(), shell.shown())
+
+
+def tables(name, words):
+    """init --show and --keys in zsh and bash, with everything that a person does with a program that runs."""
+    home = servers(name)
+    # The alias stands before the line of cui, as it does in many start files.
+    shell = Shell(words, home, "PS1='> '; alias listed='listed ps'")
+    shell.run(f"eval \"$(cui init {name} --keys --show '{SHOWN}')\"")
+    try:
+        outputs(name, shell)
+        shell.run("clear")
+        shell.send("servers ask\r")
+        shell.read("asking web\n", 10)
+        shell.send("\x03")
+        shell.read("came back", 5)
+        got, code = shell.run("echo it goes on")
+        check(f"{name}: after Ctrl+C the last words of a program are shown", re.search(r"asking web\n[^\n]*2 sent, 2 came back\n", shell.shown()) and "it goes on" in got, shell.shown())
+        # zsh does not give the keyboard back to a function with a pipe, whatever is in it. So the program here reads nothing.
+        shell.run("clear")
+        shell.send("servers slow\r")
+        shell.read("the first line\n", 10)
+        shell.send("\x1a")
+        shell.read("(?i)(stopped|suspended)", 5)
+        got, code = shell.run("fg")
+        check(f"{name}: after Ctrl+Z it goes on with fg", "the last line\n" in shell.shown() and code == "0", f"{code}\n{shell.shown()}")
+
+        key(name, shell, "Alt+T runs the line and shows its output", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        key(name, shell, "Esc and then T is the same key", ["command servers ps", "\x1b", "t"], "> command servers ps | cui show\n" + TABLE)
+        if name == "zsh" or subprocess.run([name, "-c", "[ ${BASH_VERSINFO[0]} -ge 4 ]"]).returncode == 0:
+            key(name, shell, "Alt+T does not add the words again", ["command servers ps | cui show\x1bt"], "> command servers ps | cui show\n" + TABLE)
+            key(name, shell, "Alt+T on an empty line is only Enter", ["  \x1bt"], ">\n>")
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def show():
     """cui show in sh: a table for a person, and every byte as it was for everything else."""
     home = new_home("show")
@@ -389,12 +508,14 @@ def zsh():
     runs("zsh")
     stops("zsh")
     posix("zsh", ["zsh", "-f", "-i"], 'PS1="> "; autoload -Uz compinit; compinit -D -u; eval "$(cui init zsh)"')
+    tables("zsh", ["zsh", "-f", "-i"])
 
 
 def bash():
     runs("bash")
     stops("bash")
     posix("bash", ["bash", "--norc", "--noprofile", "-i"], 'PS1="> "; eval "$(cui init bash)"')
+    tables("bash", ["bash", "--norc", "--noprofile", "-i"])
 
 
 def fish():
@@ -415,14 +536,39 @@ def fish():
             shell.close()
     finally:
         shutil.rmtree(home, ignore_errors=True)
+    fish_tables()
+
+
+def fish_tables():
+    """init --show and --keys in fish."""
+    home = servers("fish")
+    shell = plain_shell(home)
+    try:
+        outputs("fish", FishLines(shell, f" --show '{SHOWN}'"))
+    finally:
+        shell.close()
+    shell = Terminal(["fish", "--no-config", "-i"], home)
+    try:
+        shell.send(f"function fish_prompt; printf '> '; end; cui init fish --keys --show '{SHOWN}' | source; echo rea''dy\r")
+        shell.read("ready\n", 20)
+        key("fish", shell, "Alt+T runs the line and shows its output", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        key("fish", shell, "Alt+T does not add the words again", ["command servers ps | cui show\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        shell.send("clear; servers ask\r")
+        shell.read("asking web\n", 10)
+        shell.send("\x03")
+        shell.read("came back", 5)
+        check("fish: after Ctrl+C the last words of a program are shown", "2 sent, 2 came back\n" in shell.shown(), shell.shown())
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
 
 
 class FishLines:
     """Runs every line with "fish -c" and keeps functions for the next lines."""
 
-    def __init__(self, shell):
+    def __init__(self, shell, more=""):
         self.shell = shell
-        self.before = "cui init fish | source; "
+        self.before = f"cui init fish{more} | source; "
 
     def shown(self):
         return self.shell.shown()
@@ -468,6 +614,45 @@ def pwsh():
             line = load.replace("$", "\\$") + "\\$n = Read-UI Name; \\\"got <\\$n>\\\"; Confirm-UI Sure"
             got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("Name", "Ann É\r"), ("Sure", "y")])
             check("pwsh: Read-UI and Confirm-UI", "got <Ann É>" in got and "True" in got, got[-300:])
+        finally:
+            shell.close()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    pwsh_tables(words, load)
+
+
+def pwsh_tables(words, load):
+    """Show-UI, and init --show and --keys in PowerShell, where Enter and Alt+T write the rest of the line."""
+    home = servers("pwsh")
+    with open(f"{home}/a.txt", "w") as file:
+        file.write("hello")
+    try:
+        got = script(words, load + "[pscustomobject]@{Name='api';Load=41.5}, [pscustomobject]@{Name='dbé';Load=77} | Show-UI", home)
+        check("pwsh: Show-UI makes a table of objects", re.search(r"dbé +77", got) and "Load" in got, got[-300:])
+        got = script(words, load + "'one   two', '', 'three é' | Show-UI", home)
+        check("pwsh: Show-UI leaves a text as it is", got == "one   two\n\nthree é\n", repr(got[-300:]))
+        # The list, and what comes behind the line. Without a list it is the key Alt+T, which works for every command.
+        both, names = "'sh -c', 'Get-Item'", {" | cui show": "cui show", " | Show-UI": "Show-UI", "": "nothing"}
+        for line, commands, more in (("sh -c ''echo a''", both, " | cui show"), ("Get-Item a.txt", both, " | Show-UI"), ("get-item -Path a.txt", both, " | Show-UI"),
+                                     ("Get-ItemProperty a.txt", both, ""), ("sh a.txt", both, ""), ("Get-Item a.txt; ls", both, ""), ("Get-Item a.txt | Out-Null", both, ""),
+                                     ("Get-Item a.txt > b.txt", both, ""), ("$x = Get-Item a.txt", both, ""), ("if (1) { Get-Item a.txt }", both, ""), ("Get-Item a.txt &", both, ""),
+                                     ("Get-Item (", both, ""), ("", both, ""), ("", "$null", ""), ("1 + 2", "$null", ""), ("cui show a.csv", "$null", ""), ("Get-Item a.txt | Show-UI", "$null", ""),
+                                     ("Get-Item a.txt | Sort-Object Name", "$null", " | Show-UI"), ("Get-Item a.txt | sh -c cat", "$null", " | cui show")):
+            got = script(words, load + f"\"<$(Get-CuiShow '{line}' {commands})>\"", home)
+            check(f"pwsh: {names[more]} comes behind \"{line}\"{'' if commands == both else ' for Alt+T'}", got == f"<{more}>\n", got[-300:])
+        shell = Terminal(["pwsh", "-NoProfile", "-NoLogo"], home)
+        try:
+            shell.send("function prompt { '> ' }; function pods { servers ps }; cui init powershell --keys --show 'servers ps,servers up,Get-Item,pods' | Out-String | Invoke-Expression; 'rea' + 'dy'\r")
+            shell.read("ready\n", 40)
+            key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
+            key("pwsh", shell, "Enter shows the text of a function too", ["pods\r"], "> pods | Show-UI\n" + TABLE)
+            key("pwsh", shell, "Alt+T shows the output of every command", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
+            shell.send("servers up -- a,b\r")
+            shell.read("<a,b>\n", 8)
+            check("pwsh: a program gets its words as they are", "pipe: <up> <--> <a,b>\n" in shell.shown(), shell.shown())
+            shell.send("Get-Item a.txt\r")
+            shell.read("─\n[^\n]*a.txt", 8)
+            check("pwsh: Enter shows objects as a table", re.search(r"> Get-Item a.txt \| Show-UI\n[^\n]*Name[^\n]*\n─+\n[^\n]*a.txt", shell.shown()), shell.shown())
         finally:
             shell.close()
     finally:

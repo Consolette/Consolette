@@ -69,11 +69,31 @@ ui_menu() {
   choice=$(cui select --title "$title" --index -- "${names[@]}") || return
   eval "${commands[choice-1]}"
 }
+# --show
+# On the terminal the output of a command becomes a table, or whatever "cui show" makes of it. In a pipe, in $(...) and
+# in a file it stays as it is, and the exit code is always the one of the command.
+_cui_show() {
+  if [ -t 1 ]; then
+    command "$@" | command cui show
+    return "${PIPESTATUS[0]}"
+  fi
+  command "$@"
+}
 # --keys
-# Ctrl+R finds an old command, Alt+C goes to a folder. Ctrl+R needs bash 4 or later.
+# Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter with "| cui show" at the end of the line.
+# Ctrl+R needs bash 4 or later. Before it a function cannot change the line either, so there Alt+T types the words.
 _cui_history_key() {
   local line
   line=$(_cui_old_commands | cui search --title "Old commands" --unique --query "$READLINE_LINE") && [ -n "$line" ] && READLINE_LINE=$line && READLINE_POINT=${#line}
 }
-if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then bind -x '"\C-r": _cui_history_key'; fi
+_cui_show_key() {
+  case $READLINE_LINE in *'| cui show') ;; *[![:space:]]*) READLINE_LINE="$READLINE_LINE | cui show" ;; esac
+}
+if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then
+  bind -x '"\C-r": _cui_history_key'
+  bind -x '"\C-x\C-t": _cui_show_key'
+  bind '"\et": "\C-x\C-t\n"'
+else
+  bind '"\et": "\C-e | cui show\n"'
+fi
 bind '"\ec": "\C-uui_cd\n"'

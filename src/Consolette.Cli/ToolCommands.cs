@@ -34,12 +34,16 @@ internal static class ToolCommands
 
         cui.AddCommand("init", "Prints Tab completion and functions for your shell", c => c
             .Argument<Shell>("shell", "Your shell")
-            .Flag("keys", "Also set keys: Ctrl+R finds an old command, Alt+C goes to a folder")
+            .Flag("keys", "Also set keys: Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter with \"| cui show\"")
+            .Option<string?>("show", "Show the output of these commands with \"cui show\", by itself", null)
+            .Check(ShownCommands.IsList, "must be commands that print rows, with commas between them, such as df,ps,'docker ps'").Called("commands")
             .Do(Init)
             .Example("eval \"$(cui init zsh)\"", "zsh, in ~/.zshrc")
             .Example("eval \"$(cui init bash)\"", "bash, in ~/.bashrc")
             .Example("cui init fish | source", "fish, in ~/.config/fish/config.fish")
-            .Example("cui init powershell | Out-String | Invoke-Expression", "PowerShell, in $PROFILE"));
+            .Example("cui init powershell | Out-String | Invoke-Expression", "PowerShell, in $PROFILE")
+            .Example("eval \"$(cui init zsh --keys --show df,ps,'docker ps')\"", "With keys, and with tables for these commands")
+            .About("--show is for commands that print rows and end. In a pipe and in a file their output stays as it is."));
     }
 
     private static void Themes(string[] names)
@@ -103,13 +107,16 @@ internal static class ToolCommands
             UI.Line().Bold(sample.What), UI.Line(sample.Line).Highlight(), "", UI.Ansi(Source.Lines(UI.Capture(() => sample.Print(null), 60, LiveCommands.Screen.Colors))));
     }
 
-    private static void Init(Shell shell, bool keys)
+    private static void Init(Shell shell, bool keys, string? show)
     {
         string name = shell.ToString().ToLowerInvariant();
         using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"cui.{name}")
             ?? throw new InvalidOperationException($"The functions for {name} are missing.");
         using var reader = new StreamReader(stream);
-        string[] parts = reader.ReadToEnd().ReplaceLineEndings("\n").Split("# --keys\n", 2);
-        Program.Raw(Program.App().CompletionScript(name) + "\n" + parts[0] + (keys ? "\n" + parts[1].TrimEnd('\n') : ""));
+        string[] parts = reader.ReadToEnd().ReplaceLineEndings("\n").Split(["# --show\n", "# --keys\n"], 3, StringSplitOptions.None);
+        string script = Program.App().CompletionScript(name) + "\n" + parts[0];
+        if (show is not null) script += "\n" + (shell == Shell.Powershell ? parts[1].Replace("<commands>", ShownCommands.Quoted(show)) : parts[1] + ShownCommands.Functions(name, show));
+        if (keys) script += "\n" + parts[2];
+        Program.Raw(script.TrimEnd('\n'));
     }
 }

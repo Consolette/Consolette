@@ -56,8 +56,10 @@ Add one line to the settings of your shell:
 | fish       | `~/.config/fish/config.fish` | `cui init fish \| source`                                  |
 | PowerShell | `$PROFILE`                   | `cui init powershell \| Out-String \| Invoke-Expression`   |
 
-In zsh the line goes below `compinit`. With `--keys`, Ctrl+R finds an old command and Alt+C goes to
-a folder: `eval "$(cui init zsh --keys)"`.
+In zsh the line goes below `compinit`. With `--keys`, Ctrl+R finds an old command, Alt+C goes to
+a folder, and Alt+T runs a line and shows its output as a table: `eval "$(cui init zsh --keys)"`.
+
+With `--show` that happens by itself for the commands that you name. The next part says how.
 
 ## Tables without another word
 
@@ -70,6 +72,36 @@ curl -s https://example.com/servers.json | cui show
 git diff | cui show
 cui show README.md
 ```
+
+Name your commands once, in the settings of your shell, and you never write it again:
+
+```sh
+eval "$(cui init zsh --keys --show df,ps,'docker ps','kubectl get')"
+```
+
+```text
+$ kubectl get pods
+NAME                  READY  STATUS            RESTARTS     AGE
+────────────────────────────────────────────────────────────────
+web-5d8f7c9b6d-2xkqv  1/1    Running           0            3d4h
+mail-7c6b5d4f9-8hjzp  0/1    CrashLoopBackOff  12 (2m ago)  41m
+```
+
+| You write                      | You get                                                                    |
+|--------------------------------|----------------------------------------------------------------------------|
+| `df -h`                        | a table, because `df` is in the list                                       |
+| `docker ps -a`                 | a table too, and `docker run` and all the others work as before            |
+| `df -h \| grep disk > a.txt`   | the same as always: in a pipe, in `$(...)` and in a file nothing changes   |
+| `cat servers.json` and Alt+T   | Alt+T is Enter with `\| cui show` at the end, for any command              |
+
+The exit code stays the one of the command. A program that runs for a long time, such as `ping`, shows every line when it comes.
+
+- Name commands that print rows and end. `vim`, `top` and `less` need the terminal for themselves.
+- Put the line at the end of the file, below everything that changes `PATH`: only programs that are there get a function.
+- The words stand right behind the program: `kubectl get` is for `kubectl get pods`, and not for `kubectl -n web get pods`.
+- `command df` runs the program alone. An alias such as `alias df='df -h'` still works. In fish an alias is a function too, and the later one counts.
+- When the window is too narrow for a table, the text stays as it is.
+- On a Mac press Esc and then T, or switch on that the Option key works as Alt or Meta in the settings of your terminal.
 
 `cui show` draws only what it knows for sure: the first line has to look like names of columns. For everything else
 take `cui table`, which believes what you say. With `--width 80` or `--color always` it draws in a pipe and in a file too.
@@ -354,6 +386,7 @@ cui guide end "cd $name"
 ## PowerShell: objects in, objects out
 
 ```powershell
+Get-Service | Show-UI
 Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Show-UITable Name, Id, CPU
 Get-ChildItem -File | Show-UIChart Name Length -Title "Size"
 Get-Process | Select-UI Name, Id -Title "Stop which one?" | Stop-Process
@@ -363,6 +396,21 @@ $project = cui form "New project" name port:number=8080 --json | ConvertFrom-Jso
 ```
 
 `Select-UI` gives back the same objects that went in, so the next command can work with them.
+`Show-UI` makes a table of objects, and does the same as `cui show` with text.
+
+`--show` works here too, for programs and for cmdlets. The list is one text in quotes:
+
+```powershell
+cui init powershell --keys --show 'docker ps,kubectl get,Get-Service' | Out-String | Invoke-Expression
+```
+
+Enter writes `| cui show` behind these commands, or `| Show-UI` behind a cmdlet, so you see it on the line. Alt+T does it for any line.
+
+Windows PowerShell 5.1 reads the output of programs in an old encoding. This line in `$PROFILE` repairs signs such as `…` and `é`:
+
+```powershell
+$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+```
 
 ## Looks and themes
 

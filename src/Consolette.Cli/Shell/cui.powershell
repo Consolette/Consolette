@@ -48,6 +48,20 @@ function Show-UITable {
 
 <#
 .SYNOPSIS
+Shows objects as a table and text in the way that fits it: Get-Service | Show-UI
+#>
+function Show-UI {
+  param([Parameter(ValueFromPipeline)]$InputObject)
+  begin { $items = [System.Collections.Generic.List[object]]::new() }
+  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  end {
+    if ($items.Count -eq 0) { return }
+    if ($items[0] -is [string]) { Invoke-Cui @('show') ($items -join "`n") } else { $items | Show-UITable }
+  }
+}
+
+<#
+.SYNOPSIS
 Compares numbers with bars: Get-ChildItem -File | Show-UIChart Name Length
 #>
 function Show-UIChart {
@@ -144,8 +158,45 @@ function Set-UILocation([string]$Path = '.') {
 
 Set-Alias ui_cd Set-UILocation
 Set-Alias ui_run Invoke-UI
+
+# What has to stand behind a line so that its output is shown: "cui show" after a program, "Show-UI" after a cmdlet. Nothing when the output
+# goes somewhere else, or when the line is none of these commands: Get-CuiShow 'docker ps -a' 'docker ps', 'Get-Service'
+function Get-CuiShow([string]$Line, [string[]]$Commands) {
+  $tokens = $null; $mistakes = $null
+  $statements = [System.Management.Automation.Language.Parser]::ParseInput($Line, [ref]$tokens, [ref]$mistakes).EndBlock.Statements
+  if ($mistakes -or $statements.Count -ne 1 -or $statements[0] -isnot [System.Management.Automation.Language.PipelineAst]) { return }
+  $parts = @($statements[0].PipelineElements)
+  $last = $parts[-1]
+  if ($last -isnot [System.Management.Automation.Language.CommandAst] -or $last.Redirections.Count -or $tokens[-2].Kind -eq 'Ampersand') { return } # the last token is the end
+  if ($Commands) {
+    $words = "$(($last.CommandElements | ForEach-Object { $_.Extent.Text }) -join ' ') "
+    if ($parts.Count -gt 1 -or -not ($Commands | Where-Object { $words.StartsWith("$_ ", [StringComparison]::OrdinalIgnoreCase) })) { return }
+  }
+  $name = $last.GetCommandName()
+  if (-not $name -or $name -eq 'cui' -or $name -like 'Show-UI*') { return }
+  if ((Get-Command $name -ErrorAction Ignore | Select-Object -First 1).CommandType -eq 'Application') { ' | cui show' } else { ' | Show-UI' }
+}
+
+function Add-CuiShow([string[]]$Commands) {
+  try {
+    $line = $null; $cursor = $null
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    $more = Get-CuiShow $line $Commands
+    if ($more) {
+      [Microsoft.PowerShell.PSConsoleReadLine]::SetCursorPosition($line.Length)
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert($more)
+    }
+  } catch { } # the line runs in any case
+  [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+}
+# --show
+# Enter puts "| cui show" behind a line that is only one of these commands, so its output becomes a table. The program gets its words as they
+# are: a function with its name would take the "--" out of "kubectl exec web -- sh" and make two words of "pods,nodes".
+if (Get-Module PSReadLine) {
+  Set-PSReadLineKeyHandler -Key Enter -BriefDescription 'cui: show' -ScriptBlock { Add-CuiShow <commands> }
+}
 # --keys
-# Ctrl+R finds an old command, Alt+C goes to a folder.
+# Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter that shows the output.
 if (Get-Module PSReadLine) {
   Set-PSReadLineKeyHandler -Key Ctrl+r -BriefDescription 'cui: old commands' -ScriptBlock {
     $line = $null; $cursor = $null
@@ -163,4 +214,5 @@ if (Get-Module PSReadLine) {
     Set-UILocation
     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
   }
+  Set-PSReadLineKeyHandler -Key Alt+t -BriefDescription 'cui: show the output' -ScriptBlock { Add-CuiShow }
 }

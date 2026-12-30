@@ -27,6 +27,24 @@ $text = $rows | Show-UITable -Style Ascii | Out-String
 Check 'Objects become a table, with letters outside English' ($text -match "db$letter\s+\|\s+77") $text
 $text = $rows | Show-UITable Name | Out-String
 Check 'Only the chosen properties are shown' ($text -match 'api' -and $text -notmatch '41') $text
+$text = $rows | Show-UI | Out-String
+Check 'Show-UI makes a table of objects' ($text -match "db$letter\s+77" -and $text -match 'Load') $text
+$text = 'one   two', '', 'three' | Show-UI | Out-String
+Check 'Show-UI leaves a text as it is' (($text -replace "`r") -eq "one   two`n`nthree`n") $text
+# What Enter puts behind a line with "--show", and Alt+T without a list. The keys themselves are checked on Linux, in a real terminal.
+$list = 'whoami', 'Get-Process', 'git log'
+foreach ($one in @(
+    @('whoami', $list, ' | cui show'), @('WHOAMI /user', $list, ' | cui show'), @('git log -3 -- a,b', $list, ' | cui show'), @('Get-Process -Id 1', $list, ' | Show-UI'),
+    @('git status', $list, $null), @('git logs', $list, $null), @('whoami; whoami', $list, $null), @('whoami > a.txt', $list, $null), @('whoami | more', $list, $null),
+    @('$x = whoami', $list, $null), @('', $list, $null), @('', $null, $null), @('whoami (', $list, $null), @('cui show a.csv', $null, $null), @('1 + 2', $null, $null),
+    @('Get-Process | Sort-Object Id', $null, ' | Show-UI'), @('Get-Process | Show-UI', $null, $null), @('ipconfig', $null, ' | cui show'))) {
+  $more = Get-CuiShow $one[0] $one[1]
+  Check "Behind '$($one[0])' comes '$($one[2])'" ($more -eq $one[2]) $more
+}
+$script = cui init powershell --keys --show 'whoami,Get-Process' | Out-String
+$tokens = $null; $mistakes = $null
+[void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$tokens, [ref]$mistakes)
+Check 'The script with keys and commands can be read' (-not $mistakes -and $script -match "Add-CuiShow 'whoami', 'Get-Process'") $mistakes
 $text = $rows | Show-UIChart Name Load | Out-String
 Check 'Objects become a chart' ($text -match 'api .*41') $text
 $text = 'one', 'two' | Show-UIPane -Title Hi -Style Ascii | Out-String

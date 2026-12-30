@@ -61,8 +61,18 @@ ui_menu() {
   choice=$(cui select --title "$title" --index -- "${names[@]}") || return
   eval "${commands[choice]}"
 }
+# --show
+# On the terminal the output of a command becomes a table, or whatever "cui show" makes of it. In a pipe, in $(...) and
+# in a file it stays as it is, and the exit code is always the one of the command.
+_cui_show() {
+  if [[ -t 1 ]]; then
+    command "$@" | command cui show
+    return $pipestatus[1]
+  fi
+  command "$@"
+}
 # --keys
-# Ctrl+R finds an old command, Alt+C goes to a folder.
+# Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter with "| cui show" at the end of the line.
 _cui_history_key() {
   local line
   line=$(_cui_old_commands | cui search --title "Old commands" --unique --query "$BUFFER") && [[ -n $line ]] && BUFFER=$line && CURSOR=$#BUFFER
@@ -73,7 +83,13 @@ _cui_folder_key() {
   folder=$(cui folder .) && [[ -n $folder ]] && cd -- "$folder"
   zle reset-prompt
 }
+_cui_show_key() {
+  [[ $BUFFER == *[^[:space:]]* && $BUFFER != *'| cui show' ]] && BUFFER+=' | cui show'
+  zle accept-line
+}
 zle -N _cui_history_key
 zle -N _cui_folder_key
+zle -N _cui_show_key
 bindkey '^R' _cui_history_key
 bindkey '^[c' _cui_folder_key
+bindkey '^[t' _cui_show_key
