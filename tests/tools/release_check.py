@@ -5,7 +5,7 @@ usage: python3 tests/tools/release_check.py
 
 Nothing leaves this computer: "GitHub" is a folder, and tools/ship.sh is replaced by a plain push.
 """
-import os, re, shutil, subprocess, sys, tempfile
+import glob, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = os.path.realpath(tempfile.mkdtemp(prefix="consolette-release-"))
@@ -186,8 +186,17 @@ def test_release():
     check("a word is no version", code == 1 and "is no version" in said, said)
 
 
+def test_workflows():
+    """dotnet takes every variable for a property of the project, so VERSION=v1.0.0 is a version that it cannot read."""
+    properties = {"version", "versionprefix", "versionsuffix", "packageversion", "configuration", "platform", "outputpath", "targetframework", "runtimeidentifier"}
+    for file in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))):
+        text = open(file, encoding="utf-8").read()
+        names = [name for block in re.findall(r"^( *)env:.*\n((?:\1 +.*\n|\n)+)", text, re.M) for name in re.findall(r"^ *(\w+):", block[1], re.M)]
+        check(f"{os.path.basename(file)}: no variable is a property of a project", not properties & {name.lower() for name in names}, str(names))
+
+
 try:
-    test_check(), test_notes(), test_messages(), test_ship(), test_release()
+    test_check(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")
