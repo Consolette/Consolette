@@ -61,11 +61,37 @@ public static partial class ScreenText
         foreach (TextSegment part in row)
         {
             Change(text, style, style = part.Style, colors);
-            text.Append(part.Text);
+            text.Append(Visible(part.Text));
         }
 
         Change(text, style, default, colors);
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The characters of a text that a picture would show, with its line ends and tabs. Codes and signs without a width stay out: a name that
+    /// comes from outside must not give a command to the terminal or turn the direction of the text around.
+    /// </summary>
+    internal static string Visible(string text)
+    {
+        if (CharacterWidth.IsSimple(text)) return text;
+        var seen = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length;)
+        {
+            char c = text[i];
+            if (c is '\n' or '\r' or '\t' or '\f' or '\u0085' or '\0')
+            {
+                seen.Append(c is '\0' ? ' ' : c is '\f' or '\u0085' ? '\n' : c); // two rare line ends, and a zero is an empty place
+                i++;
+                continue;
+            }
+
+            int width = 0, length = c == '\x1b' ? EscapeCodes.Length(text.AsSpan(i), out _) : CharacterWidth.NextCluster(text.AsSpan(i), out width);
+            if (width > 0) seen.Append(text, i, length);
+            i += length;
+        }
+
+        return seen.ToString();
     }
 
     /// <summary>The codes from one style to the next. Every sequence starts from nothing, so only the end of all colors needs a reset.</summary>

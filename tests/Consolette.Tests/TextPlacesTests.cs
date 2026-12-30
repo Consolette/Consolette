@@ -192,6 +192,39 @@ public sealed class TextPlacesTests
         Assert.Contains("\e[", UI.Capture(() => UI.Write($"<success>ok</>"), colors: ColorMode.TrueColor), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("\e[2J")] // erases the window
+    [InlineData("\e]0;title\a")]
+    [InlineData("\e]52;c;eA==\e\\")] // the clipboard
+    [InlineData("\u009b", "\u009d", "\u0090", "\u009c")] // the same commands as one character
+    [InlineData("\a", "\b", "\x7f", "\x0e", "\x0f", "\v")]
+    [InlineData("\u202e", "\u2066", "\u200f", "\u200b", "\ufeff")] // turn the text around or hide in it
+    public void Nothing_hidden_in_a_text_reaches_the_terminal(params string[] hidden)
+    {
+        foreach (string code in hidden)
+        {
+            string text = $"one{code} two{code}";
+            foreach (ColorMode colors in new[] { ColorMode.None, ColorMode.TrueColor })
+            {
+                Assert.Equal(UI.Capture(() => UI.Write("one two"), colors: colors), UI.Capture(() => UI.Write(text), colors: colors));
+                Assert.Equal(UI.Capture(() => UI.Write($"<b>one two</>"), colors: colors), UI.Capture(() => UI.Write($"<b>{text}</>"), colors: colors));
+            }
+
+            // Also a file can be shown in a terminal later.
+            using var file = new StringWriter();
+            UI.WriteTo(UiOutput.To(file), () => UI.Print(text));
+            Assert.Equal("one two" + Environment.NewLine, file.ToString());
+        }
+    }
+
+    [Fact]
+    public void Write_keeps_lines_tabs_and_joined_signs()
+    {
+        foreach (string text in new[] { "a\nb\n", "a\tb", "cafe\u0301", "\U0001f468\u200d\U0001f469\u200d\U0001f467 family", "\u4f60\u597d", "\u2764\ufe0f", "\u05e9\u05dc\u05d5\u05dd" })
+            Assert.Equal(text, UI.Capture(() => UI.Write(text)));
+        Assert.Equal("a\nb\nc d", UI.Capture(() => UI.Write("a\fb\r\nc\0d")));
+    }
+
     [Fact]
     public void A_line_that_is_thrown_away_is_a_message_of_the_compiler()
     {

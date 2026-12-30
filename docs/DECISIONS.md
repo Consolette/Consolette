@@ -160,6 +160,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Text from behind a window is kept and written after it,** never into the picture.
 - **Only "1,234" can be two numbers.** `UI.Culture` and the culture of the computer decide, and when they disagree the number is refused with both ways to write it. Dates with slashes that can be two days are refused everywhere.
 - **A paste is text, never a key.** Questions without a text field read it like a line of a pipe.
+- **Nothing hidden in a text reaches the terminal.** `UI.Write` and a file get the same characters as a picture: no codes, no signs without a width.
 - **Keys typed during a slow check belong to the next question;** after a problem they are dropped.
 - **Checks that need the whole object run only at the end of a form.**
 - **An ASCII sign keeps the columns of the sign it replaces;** blanks fill the rest. "…" is ">": a dot makes a shorter number of "12.", and "~" reads as a home folder.

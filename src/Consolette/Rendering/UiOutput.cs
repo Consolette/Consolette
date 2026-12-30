@@ -119,8 +119,7 @@ public abstract class UiOutput
     internal void Write(StyledLine text)
     {
         UiTheme theme = ThemeManager.Current;
-        string all = Colors == ColorMode.None ? text.PlainText : ScreenText.Ansi(text.Row(theme, theme.TextStyle), Colors);
-        WriteText(all.ReplaceLineEndings());
+        WriteText((Colors == ColorMode.None ? ScreenText.Visible(text.PlainText) : ScreenText.Ansi(text.Row(theme, theme.TextStyle), Colors)).ReplaceLineEndings());
     }
 
     internal void WriteLine(string text = "") => WriteText(text + Environment.NewLine);
@@ -133,13 +132,13 @@ public abstract class UiOutput
     {
         if (component.AsText is { } line && !IsInteractive && Colors == ColorMode.None)
         {
-            WriteLine(line.PlainText); // a log file has no width, so a sentence stays in one row
+            WriteLine(ScreenText.Visible(line.PlainText).ReplaceLineEndings()); // a log file has no width, so a sentence stays in one row
             return 1;
         }
 
         if (!IsInteractive && this is not MemoryOutput && PlainText.Draw(Colors, component.LinesForFile) is { } lines)
         {
-            WriteLine(string.Join(Environment.NewLine, lines.ConvertAll(row => Colors == ColorMode.None ? string.Concat(row.ConvertAll(part => part.Text)).TrimEnd() : ScreenText.Ansi(row, Colors))));
+            WriteLine(string.Join(Environment.NewLine, lines.ConvertAll(LineOf)));
             return lines.Count;
         }
 
@@ -147,6 +146,9 @@ public abstract class UiOutput
         if (frame.Height > 0) WriteFrame(frame, after: pixels);
         return frame.Height;
     }
+
+    private string LineOf(Row row) =>
+        Colors == ColorMode.None ? ScreenText.Visible(string.Concat(row.ConvertAll(part => part.Text))).TrimEnd() : ScreenText.Ansi(row, Colors);
 
     /// <summary>
     /// Goes to a new line when the program wrote something without a line end before, and nowhere when the line is empty. Nobody knows
