@@ -361,6 +361,23 @@ public sealed class KeyTurnTests
         Assert.Equal("", person.End());
     }
 
+    [Fact]
+    public async Task The_lower_window_is_there_at_once_also_when_the_code_of_its_key_goes_on()
+    {
+        using var person = new RemotePerson(60, 12);
+        using var go = new ManualResetEventSlim();
+        Task program = person.Runs(() => UI.FullScreen(new Pane("The lower one").Expand(), keys => keys.On("o", "open", () =>
+        {
+            UI.FullScreen(new Pane("The upper one").Expand());
+            go.Wait();
+        })));
+        person.Sees("The lower one").Types("o").Sees("The upper one").Types("q").Sees("The lower one");
+        go.Set();
+        person.Types("q");
+        await program;
+        Assert.Equal("", person.End());
+    }
+
     // ------------------------------------------------------------------ text of others
 
     [Fact]

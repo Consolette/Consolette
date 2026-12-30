@@ -482,7 +482,12 @@ public sealed partial class UiScreen : IDisposable
         _pastes?.DropRest();
         GiveBack();
         if (BringsMouse) Listen(false);
-        if (_outer?._inner == this) _outer._inner = null;
+        if (_outer?._inner == this)
+        {
+            _outer._inner = null;
+            if (!IsCtrlC) _outer.ShowAgain(); // long work can come now, and nobody wants to look at an empty window then
+        }
+
         Console.CancelKeyPress -= Interrupted;
         _stop?.Dispose();
         _connection?.Forget(HangUp);

@@ -118,6 +118,20 @@ public sealed partial class UiScreen
         }
     }
 
+    /// <summary>The window is free again, after another one. The code of this one can be busy, so it is not asked for a picture.</summary>
+    private void ShowAgain()
+    {
+        if (_draw is null || _plain) return;
+        try
+        {
+            Repaint();
+        }
+        catch (OperationCanceledException)
+        {
+            // The terminal is gone. The work notices it by itself.
+        }
+    }
+
     private void Tick()
     {
         try
