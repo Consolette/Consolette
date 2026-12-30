@@ -27,6 +27,7 @@ public static partial class UI
         using KeyTurn? turn = Output.IsInteractive ? KeyTurn.Take(UiScreen.KeysOf(Output), isWindow: true, string.Empty, CancellationToken.None) : null;
         UiOutput? before = Redirected.Value;
         using var screen = new UiScreen(GuideOutput.Without(Output), turn: turn); // the line of a guide ends where a whole window begins
+        screen.Watch(draws: false);
         Redirected.Value = screen.Writer;
         try
         {
@@ -107,6 +108,7 @@ public sealed partial class UiScreen : IDisposable
 
         _outer = (output as Output)?.Screen;
         bool memory = output is MemoryOutput or MemoryScreen or RemoteTerminal; // it has nothing to do with the terminal of the program
+        _hidesKeys = !memory;
         IsInside = _outer is not null || (!memory && TerminalSession.IsActive);
         if (IsInside)
         {
@@ -227,7 +229,7 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Takes the key that is there, when nobody else has the keys now.</summary>
     private bool TakeFrom(IKeySource keys)
     {
-        if (_turn is { HasKeys: false } || !keys.PeekKey()) return false;
+        if (_turn is { HasKeys: false } || !Waits(keys)) return false;
         if (_draw is not null && !_plain && (_stale || IsUnknown) && !IsInPaste) Draw(); // the user has to see what the key does
         return _turn is null ? Look() : _turn.Read(Look);
 
@@ -414,12 +416,15 @@ public sealed partial class UiScreen : IDisposable
 
     private void Open()
     {
+        // The work may load something before it looks for the first key, or never do it. Not in the lock: .NET waits here for whoever prints now.
+        if (_hidesKeys && _outer is null && !_isGone) QuietKeys.Begin();
         lock (_gate)
         {
             _dirty = true;
             if (_open || _isGone) return;
             _open = true;
             _opened++;
+            KeepQuiet();
             if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
             else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
             if (_marks) WriteCodes(PasteReader.On);
@@ -436,6 +441,7 @@ public sealed partial class UiScreen : IDisposable
             _typing = false;
             if (_marks) WriteCodes(PasteReader.Off);
             if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
+            if (_hidesKeys && _outer is null) QuietKeys.End();
         }
     }
 

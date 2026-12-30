@@ -110,7 +110,7 @@ def slowness(start):
 class Tool:
     """A program with this terminal as its controlling one. Streams that are not the terminal are pipes."""
 
-    def __init__(self, app, *args, stdin=None, stdout=True, stderr=True, rows=20, cols=60, need="Name", env=None):
+    def __init__(self, app, *args, stdin=None, stdout=True, stderr=True, rows=20, cols=60, need="Name", env=None, first=None):
         sc.ROWS, sc.COLS = rows, cols
         self.master, slave = sc.open_terminal()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
@@ -131,6 +131,11 @@ class Tool:
             self.process.stdin.close()
             self.process.stdin = None
         self.screen, self.raw, self.need, began = Screen(), b"", need, time.time()
+        if first is not None:  # something to do in the moment when the text arrives, before the program goes on
+            while need.encode() not in self.raw:
+                self.raw += os.read(self.master, 65536)
+            first(self)
+            self.screen.feed(self.raw)
         self.wait(need=need, quiet=0, limit=20)
         self.slow = slowness(time.time() - began)
         self.wait(need=need, limit=10)
@@ -229,6 +234,13 @@ def cases(app):
         t.keys("Ann", ENTER)
         t.end()
         return t.problems((t.lines() == ["✓ Name  Ann"], "the question is not drawn on /dev/tty"), (t.out == "got Ann\n" and t.error == "", "something of the question is in a pipe"))
+
+    def nothing_typed_is_shown_from_the_first_moment_on():
+        shows = []
+        t = Tool(app, "ask", first=lambda t: shows.append(termios.tcgetattr(t.master)[3] & termios.ECHO))
+        t.keys("Ann", ENTER)
+        t.end()
+        return t.problems((shows == [0], "the question is there, and the terminal still shows what is typed"), (t.lines() == ["✓ Name  Ann", "got Ann"], "not only one line is left"))
 
     def data_from_a_pipe():
         t = Tool(app, "data", "tty", stdin="one\ntwo\nthree\n", need="Name")

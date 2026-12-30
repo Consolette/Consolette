@@ -84,6 +84,7 @@ internal static class PromptLoop
         bool inText = live && !question.UsesWindow; // it stands below the text of the program
         LastMoment? lastMoment = null;
 
+        _ = keys?.PeekKey(); // the terminal shows what is typed until somebody looks for a key, and then it would stand in the question
         if (keys is not null) Console.CancelKeyPress += Stop;
         if (inText) region.Open();
         if (on.Length > 0)

@@ -42,13 +42,19 @@ internal static unsafe partial class QuietKeys
 
     /// <summary>
     /// Switches off the echo where .NET does not do it: when the input is a pipe, and for a program that was started and could read from the
-    /// terminal. That one still gets its lines, and who asks for a password changes the echo by itself. Is called for every picture, because a
+    /// terminal. That one still gets its lines, and who asks for a password changes the echo by itself. Is called again and again, because a
     /// program can start or end at every moment.
     /// </summary>
-    public static void Keep()
+    /// <returns>True when the echo was on. What the user has typed before this can stand in the picture.</returns>
+    public static bool Keep()
     {
-        if (TerminalDetection.IsInputInteractive() && !_looked) return; // .NET would take a terminal without echo for the normal one
-        lock (Gate) _isOurs |= Echo(false);
+        if (TerminalDetection.IsInputInteractive() && !_looked) return false; // .NET would take a terminal without echo for the normal one
+        lock (Gate)
+        {
+            bool wasOn = Echo(false);
+            _isOurs |= wasOn;
+            return wasOn;
+        }
     }
 
     /// <summary>Gives back what <see cref="Keep"/> has changed.</summary>

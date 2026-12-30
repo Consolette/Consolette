@@ -161,6 +161,7 @@ public sealed partial class UiScreen
     {
         _keysThread = Environment.CurrentManagedThreadId;
         ThrowIfStopped();
+        KeepQuiet();
         if (keys is not null && TakeFrom(keys)) return true;
         _burst = default; // nothing waits, so the next key is typed
         bool loads = Load();
@@ -272,11 +273,18 @@ public sealed partial class UiScreen
 
     // ------------------------------------------------------------------ a new size while the work waits for something else
 
-    /// <summary>Follows the size of the window and draws what somebody asked for, also when nobody waits for a key.</summary>
-    internal void Watch()
+    /// <summary>
+    /// Follows the size of the window and draws what somebody asked for, also when nobody waits for a key. Work without "await" does not expect that
+    /// another thread asks it for a picture, so there it <paramref name="draws"/> nothing.
+    /// </summary>
+    internal void Watch(bool draws = true)
     {
-        if (!_interactive || _plain || _output is MemoryOutput) return;
-        _watch = _output.Clock.CreateTimer(_ => LookAround(), null, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
+        if (!_interactive || _plain || _output is MemoryOutput || !(draws || _hidesKeys)) return;
+        _watch = _output.Clock.CreateTimer(_ =>
+        {
+            KeepQuiet();
+            if (draws) LookAround();
+        }, null, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
     }
 
     private void LookAround()

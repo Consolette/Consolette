@@ -2,11 +2,11 @@
 """UI.FullScreen must always give the terminal back: after the normal end, an exception, Environment.Exit,
 Ctrl+C, "kill" and Ctrl+Z. Meanwhile it fills the window and follows its size.
 
-  python3 tests/terminal/fullscreen_check.py [--show]     build the solution first (Release)
+  python3 tests/terminal/fullscreen_check.py [--show] [name …]     build the solution first (Release)
 """
-import multiprocessing, os, shutil, signal, subprocess, sys, tempfile, termios
+import multiprocessing, os, shutil, signal, subprocess, sys, tempfile, termios, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-SHOW = "--show" in sys.argv
+SHOW, ONLY = "--show" in sys.argv, [name for name in sys.argv[1:] if not name.startswith("-")]
 sys.argv = [sys.argv[0], "samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll"]
 import resize_check as rc
 
@@ -18,6 +18,33 @@ int count = 0; string last = "-";
 if (args[0] == "parts") return await Parts();
 if (args[0] == "log") { await UI.Pager("Log", Lines()); Console.WriteLine("line after True"); return 0; }
 if (args[0] == "view") return View();
+if (args[0] == "program") return await Beside();
+if (args[0] == "begins")
+{
+    var places = new Select<string>("Town").Items(["London", "Leeds", "Bath", "York", "Ely"]);
+    var town = Split.Rows("list", "foot").Show("list", places).Area("foot", a => a.Size(1).Show("bottom line"));
+    Console.WriteLine("line after " + UI.FullScreen(() => town, keys => keys.On("F2", "start", () => { System.Diagnostics.Process.Start("sleep", "0.2"); })) + " " + places.SelectedItem);
+    return 0;
+}
+if (args[0] == "blocks")
+{
+    bool done = UI.FullScreen(screen =>
+    {
+        screen.Show(new Stack("before", "bottom line"));
+        using var other = System.Diagnostics.Process.Start("sleep", "3");
+        screen.Show(new Stack("another program runs", "bottom line"));
+        other.WaitForExit();
+        screen.Show(new Stack("it is over, " + screen.ReadKey().Key, "bottom line"));
+        screen.ReadKey();
+    });
+    Console.WriteLine("line after " + done);
+    return 0;
+}
+if (args[0] == "no-keys")
+{
+    Console.WriteLine("line after " + UI.FullScreen(screen => { screen.Show(Draw); screen.Wait(TimeSpan.FromSeconds(2)); }));
+    return 0;
+}
 UiComponent Draw()
 {
     layout.Show("head", $"width {UI.Output.Width}").Show("menu", new Stack("one", "two")).Show("body", $"key {count} {last}").Show("foot", "bottom line");
@@ -73,6 +100,22 @@ async Task<int> Parts()
     return 0;
 }
 
+// The work waits for another program that could read from the terminal, so .NET gives it the terminal as it was.
+async Task<int> Beside()
+{
+    bool ok = await UI.FullScreen(async screen =>
+    {
+        screen.Show(new Stack("before", "bottom line"));
+        using var other = System.Diagnostics.Process.Start("sleep", "3");
+        screen.Show(new Stack("another program runs", "bottom line"));
+        await other.WaitForExitAsync(screen.Stopped);
+        screen.Show(new Stack("it is over, " + (await screen.ReadKeyAsync()).Key, "bottom line"));
+        await screen.ReadKeyAsync();
+    });
+    Console.WriteLine("line after " + ok);
+    return 0;
+}
+
 // The log of the program in a window. Another thread writes, and the user can go up to the first line.
 int View()
 {
@@ -93,12 +136,17 @@ async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.Enumerator
 '''
 
 
-# Without a shell nobody could bring a stopped program back, so the system does not stop it. This is the smallest shell: it hands
-# the signals on to its job. Like every shell it brings the job back only after it has really stopped: the normal screen is there
+# Without a shell nobody could bring a stopped program back, so the system does not stop it. This is the smallest shell: its job gets
+# the terminal and the signals. Like every shell it brings the job back only after it has really stopped: the normal screen is there
 # a moment earlier, and a SIGCONT in between would get lost.
 JOB = [sys.executable, "-c", """
-import os, signal, subprocess, sys
-job = subprocess.Popen(sys.argv[1:], process_group=0)
+import fcntl, os, signal, subprocess, sys, termios
+fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+def in_front():
+    os.tcsetpgrp(0, os.getpid())
+    signal.signal(signal.SIGTTOU, signal.SIG_DFL)
+job = subprocess.Popen(sys.argv[1:], process_group=0, preexec_fn=in_front)
 def hand_on(number, _):
     if number == signal.SIGCONT:
         os.waitpid(job.pid, os.WUNTRACED)
@@ -111,10 +159,12 @@ sys.exit(job.wait())
 
 def check(job):
     name, app = job
-    if name in ("ctrl+z and back", "parts"):
+    if name == "no keys":
+        app = ["sh", "-c", 'exec "$@" < /dev/null', "sh", *app]
+    if name in ("ctrl+z and back", "parts", "no keys") or "typed" in name:
         app = [*JOB, *app]
     # The message of an exception has long lines and must not scroll away.
-    r = rc.Run([*app, next((m for m in ("view", "every", "still", "parts", "log") if m in name), "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
+    r = rc.Run([*app, next((m for m in ("view", "every", "still", "parts", "log", "begins", "blocks", "program") if m in name), "no-keys" if name == "no keys" else "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
     lines, count = r.lines, lambda t: sum(t in l for l in r.lines())
     if name.startswith("window closed"):
         if "question" in name:
@@ -136,13 +186,22 @@ def check(job):
         if not ok():
             problems.append(why)
 
-    if name.startswith("parts"):
+    def types(keys, what):
+        """What the user types while nobody looks for a key waits for the program and does not stand in the picture."""
+        expect(lambda: not mode() & termios.ECHO, f"the terminal shows what is typed {what}", 1)
+        before = lines()
+        r.keys(keys)
+        r.wait(quiet=0.2, limit=0.5)
+        if lines() != before:
+            problems.append(f"what is typed {what} stands in the picture: {[l for l in lines() if l not in before]}")
+
+    if "parts" in name:
         expect(lambda: count("loading at 60") == 1, "the first picture is not there")
-    elif name not in ("log", "view"):
+    elif name not in ("log", "view") and "program" not in name:
         expect(filled, "the layout does not fill the window")
     expect(lambda: r.screen.alt is not None and not r.screen.visible, "not on the other screen, or the cursor is visible")
     marks = lambda: 2004 in r.screen.modes
-    if not name.startswith("parts"):  # there the work waits first
+    if "parts" not in name and "typed" not in name and name != "no keys":  # there the work waits first
         expect(marks, "the terminal does not mark a pasted text")
     code = 0
     if name == "keys and sizes":
@@ -181,6 +240,27 @@ def check(job):
         r.keys("r")
         r.wait(quiet=0.5, limit=1.5)
         r.keys("q")
+    elif name == "typed while parts load":
+        types("<Down><Down>", "while the work loads")
+        expect(lambda: count("❯ third") == 1 and count("row 1.") == 1 and not any("^[" in l for l in lines()), "the keys got lost, or they stand in the picture")
+        r.keys("q")
+    elif name == "typed while a program begins":
+        # The window waits for keys. .NET gives the terminal to the other program until the next look for one.
+        for town in ("Leeds", "Bath", "York"):
+            os.write(r.master, b"\x1bOQ")
+            end = time.time() + 5
+            while not mode() & termios.ECHO and time.time() < end:
+                pass
+            r.keys("<Down>")
+            expect(lambda: count("❯ " + town) == 1 and not any("^[" in l for l in lines()), f"the key for {town} stands in the picture or got lost")
+        r.keys("q")
+    elif name.startswith("typed while"):  # another program runs
+        expect(lambda: count("another program runs") == 1, "the picture does not change while another program runs")
+        types("<Down>", "while another program runs")
+        expect(lambda: count("it is over, DownArrow") == 1, "the key got lost")
+        r.keys("q")
+    elif name == "no keys":
+        types("ab", "although no key can be read")
     elif name == "parts, ctrl+c":
         r.process.send_signal(signal.SIGINT)
     elif name == "parts, ctrl+c in a list":
@@ -266,7 +346,8 @@ def check(job):
     if code is not None and r.process.returncode not in (code, 128 - code if code < 0 else code):
         problems.append(f"exit code {r.process.returncode} instead of {code}")
     ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True",
-            "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True"}
+            "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True", "typed while parts load": "line after True, 0 loads, third", "typed while a program begins": "line after True York",
+            "typed while a program runs": "line after True", "typed while a program blocks": "line after True", "no keys": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
     expect(lambda: r.screen.visible, "the cursor is not visible", 1)
     expect(lambda: not marks(), "the terminal still marks a pasted text", 1)
@@ -319,8 +400,9 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view",
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
              "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
+    names = ONLY or names
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):
             print(("FAIL " if problems else "PASS ") + name)
