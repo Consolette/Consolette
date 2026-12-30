@@ -46,6 +46,8 @@ No key for nuget.org is stored, and the one for Homebrew can only write into tha
 
 "Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew, and publishes nothing.
 
+GitHub has few computers with macOS. When the job `mac` gets none for 15 minutes it ends and nothing is published. "Re-run failed jobs" goes on from there.
+
 ## The website
 
 ```bash

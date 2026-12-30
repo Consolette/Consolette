@@ -14,6 +14,9 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
 
+env:
+  VERSION: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || 'v0.0.0-rehearsal' }}
+
 jobs:
   checks:
     uses: ./.github/workflows/build.yml
@@ -25,12 +28,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - { rid: osx-arm64, os: macos-latest, run: true }
-          - { rid: osx-x64, os: macos-latest, run: false }
-          - { rid: linux-x64, os: ubuntu-22.04, run: true } # an old system, so the program runs on new ones too
-          - { rid: linux-arm64, os: ubuntu-22.04-arm, run: true }
-          - { rid: win-x64, os: windows-latest, run: true }
-          - { rid: win-arm64, os: windows-latest, run: false }
+          - { rid: linux-x64, os: ubuntu-22.04, try: --try } # an old system, so the program runs on new ones too
+          - { rid: linux-arm64, os: ubuntu-22.04-arm, try: --try }
+          - { rid: win-x64, os: windows-latest, try: --try }
+          - { rid: win-arm64, os: windows-latest }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -39,32 +40,41 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build the native program
         shell: bash
-        run: |
-          version=0.0.0-rehearsal
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          dotnet publish src/Consolette.Cli -c Release -r ${{ matrix.rid }} -p:Version="$version" -o out
-      - name: Try it
-        if: matrix.run
-        shell: bash
-        run: |
-          ./out/cui --version
-          printf 'name,load\napi,41\ndb,77\n' | ./out/cui table --style Rounded
-          ./out/cui chart api=41 db=77 --style Gradient --color always
-      - name: Pack
-        shell: bash
-        run: |
-          mkdir pack
-          cp README.md LICENSE THIRD-PARTY.md out/
-          rm -rf out/*.pdb out/*.dbg out/*.dSYM
-          if [ "$RUNNER_OS" = Windows ]; then
-            (cd out && 7z a -tzip ../pack/cui-${{ matrix.rid }}.zip cui.exe README.md LICENSE THIRD-PARTY.md)
-          else
-            tar -czf pack/cui-${{ matrix.rid }}.tar.gz -C out cui README.md LICENSE THIRD-PARTY.md
-          fi
+        run: tools/build_cui.sh ${{ matrix.rid }} "${VERSION#v}" ${{ matrix.try }}
       - uses: actions/upload-artifact@v7
         with:
           name: cui-${{ matrix.rid }}
-          path: pack/*
+          path: artifacts/cui-*
+          if-no-files-found: error
+
+  # GitHub has few computers with macOS, and a job that gets none ends after 15 minutes. So a release needs only one, and it does all of it:
+  # the files for both processors, and Homebrew installs them. "Re-run failed jobs" asks for a computer again.
+  mac:
+    needs: build
+    continue-on-error: ${{ github.ref_name == 'try' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the native programs
+        run: |
+          tools/build_cui.sh osx-arm64 "${VERSION#v}" --try
+          tools/build_cui.sh osx-x64 "${VERSION#v}"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cui-linux-*
+          path: files
+          merge-multiple: true
+      - name: Install with Homebrew
+        run: |
+          cp artifacts/cui-* files/
+          tools/try_homebrew.sh "${VERSION#v}" files
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cui-osx
+          path: artifacts/cui-*
           if-no-files-found: error
 
   # The packages are made once. What is installed into a new project here is exactly what is published below.
@@ -77,10 +87,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Make the packages
-        run: |
-          version=0.0.0-rehearsal
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          for name in Consolette Consolette.Logging; do dotnet pack "src/$name" -c Release -o nuget -p:Version="$version"; done
+        run: for name in Consolette Consolette.Logging; do dotnet pack "src/$name" -c Release -o nuget -p:Version="${VERSION#v}"; done
       - name: Install them into a new project
         run: python3 tests/package/package_check.py nuget
       - uses: actions/upload-artifact@v7
@@ -89,18 +96,11 @@ jobs:
           path: nuget/*
           if-no-files-found: error
 
-  # Homebrew installs the files that were just built. A formula that does not work stops the release before anything is published.
+  # Homebrew installs the files that were just built, here on Linux. A formula that does not work stops the release before anything is published.
   homebrew:
-    needs: build
+    needs: [build, mac]
     continue-on-error: ${{ github.ref_name == 'try' }}
-    strategy:
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: 1
-      HOMEBREW_NO_INSTALL_CLEANUP: 1
-      HOMEBREW_NO_ANALYTICS: 1
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -109,20 +109,7 @@ jobs:
           path: files
           merge-multiple: true
       - name: Install with Homebrew
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
-          version=0.0.0-rehearsal
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          (cd files && shasum -a 256 cui-*) > checksums.txt
-          brew tap-new --no-git consolette/tap
-          formula=$(brew --repository consolette/tap)/Formula/cui.rb
-          mkdir -p "$(dirname "$formula")"
-          python3 tools/homebrew.py "$version" checksums.txt "file://$PWD/files" > "$formula"
-          cat "$formula"
-          brew install consolette/tap/cui
-          test "$("$(brew --prefix)/bin/cui" --version)" = "$version"
-          brew test consolette/tap/cui
-          brew style consolette/tap/cui
+        run: tools/try_homebrew.sh "${VERSION#v}" files
 
   # Only signs in to nuget.org and sends nothing. A policy that is missing there stops the release before anything is published.
   sign-in:
@@ -137,7 +124,7 @@ jobs:
           user: ${{ vars.NUGET_USER }}
 
   publish:
-    needs: [build, packages, homebrew, sign-in]
+    needs: [build, mac, packages, homebrew, sign-in]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -210,14 +197,13 @@ jobs:
           merge-multiple: true
       - name: Send the formula to Homebrew
         run: |
-          version=0.0.0-rehearsal; try=--dry-run
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; try=; fi
+          try=--dry-run; [ "$VERSION" = v0.0.0-rehearsal ] || try=
           (cd files && sha256sum cui-*) > checksums.txt
           mkdir -p tap/Formula
-          python3 tools/homebrew.py "$version" checksums.txt > tap/Formula/cui.rb
+          python3 tools/homebrew.py "${VERSION#v}" checksums.txt > tap/Formula/cui.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/cui.rb
-          git diff --cached --quiet || git commit -m "cui $version"
+          git diff --cached --quiet || git commit -m "cui ${VERSION#v}"
           git push $try origin HEAD:main
