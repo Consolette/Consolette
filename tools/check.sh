@@ -5,6 +5,16 @@
 # A clean copy also finds files that were forgotten in `git add`.
 # Exit code 0 = everything green.
 set -u
+
+# Two checks at the same time make each other so slow that a program misses its time, and that looks like a mistake in it. So the second one waits
+# for the first, also in another working folder. The system gives the lock back at the end, whatever happens.
+if [ -z "${CONSOLETTE_CHECK_LOCKED:-}" ]; then
+  export CONSOLETTE_CHECK_LOCKED=1
+  lock="${TMPDIR:-/tmp}/consolette-check.$(id -u).lock"
+  if command -v lockf > /dev/null; then exec lockf -k "$lock" "$0" "$@"; fi # macOS
+  if command -v flock > /dev/null; then exec flock -o "$lock" "$0" "$@"; fi # Linux
+fi
+
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 cd "$ROOT" || exit 1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/consolette-check.XXXXXX") || exit 1

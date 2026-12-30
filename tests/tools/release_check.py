@@ -153,6 +153,28 @@ def test_check():
     check("check.sh looks at the result of every part", len(started) > 20 and sorted(started) == sorted(looked), f"only on one side: {set(started) ^ set(looked)}")
 
 
+def test_one_check_at_a_time():
+    """A second check waits for the first one, also in another working folder. Here the build only takes its time and fails."""
+    if not (shutil.which("lockf") or shutil.which("flock")):
+        return
+    log, temp = os.path.join(WORK, "builds"), os.path.join(WORK, "temp")
+    os.makedirs(temp)
+    with open(os.path.join(WORK, "bin", "dotnet"), "w") as dotnet:
+        dotnet.write(f'#!/bin/sh\necho begin >> "{log}"; sleep 0.7; echo end >> "{log}"; exit 1\n')
+    os.chmod(os.path.join(WORK, "bin", "dotnet"), 0o755)
+    env = {**{name: value for name, value in ENV.items() if name != "CONSOLETTE_CHECK_LOCKED"}, "TMPDIR": temp}
+    checks = []
+    for name in ("one", "two"):
+        folder = repository(name)
+        shutil.copy(os.path.join(ROOT, "tools", "check.sh"), os.path.join(folder, "tools", "check.sh"))
+        checks.append(subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+    said = [one.communicate(timeout=60)[0] for one in checks]
+    os.remove(os.path.join(WORK, "bin", "dotnet"))
+    builds = open(log).read().split()
+    check("a check waits for another one", builds == ["begin", "end"] * 2, f"{builds}\n{said}")
+    check("both say what is wrong", all(one.returncode == 1 for one in checks) and all("RED, the build failed" in text for text in said), str(said))
+
+
 def test_release():
     folder = repository("release")
     commit(folder, "feat: draw a table\n\n- add Table")
@@ -196,7 +218,7 @@ def test_workflows():
 
 
 try:
-    test_check(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
+    test_check(), test_one_check_at_a_time(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")
