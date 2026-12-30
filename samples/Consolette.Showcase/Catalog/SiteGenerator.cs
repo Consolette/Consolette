@@ -104,7 +104,7 @@ internal sealed partial class SiteWriter
         // The colors are complete only after the last picture.
         Save("site.css", SiteGenerator.ReadEmbedded("site.css") + "\n/* The styles of the pictures. Their colors are in themes/. */\n" + _book.ClassCss());
         Save("site.js", SiteGenerator.ReadEmbedded("site.js").Replace("{ /* the generator writes them here */ }", ThemeLists(), StringComparison.Ordinal));
-        Save("icon.svg", Icon);
+        Save("icon.svg", SquareLogo.Svg);
         Save("find.js", SiteGenerator.ReadEmbedded("find.js"));
         Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n],\n{\n" + string.Join(",\n", _topics.Select(t => $"{Quote(t.File)}:{Quote(Small(t))}")) + "\n});\n");
         for (int t = 0; t < ThemeNames.All.Count; t++)
@@ -154,7 +154,7 @@ internal sealed partial class SiteWriter
             <body class="{kind switch { Kind.Home => "home", Kind.Play => "inside wide", Kind.Component => "inside component", _ => "inside" }}">
             <a class="skip" href="{(kind == Kind.NotFound ? file : "")}#content">Skip to the content</a>
             <header class="top">
-            <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><span class="pad" aria-hidden="true"></span>{Title}</a>
+            <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><img src="icon.svg" alt="" width="28" height="28">{Title}</a>
             <nav class="links" aria-label="Main pages">{string.Concat(MainPages().Select(p => Link(p.File, p.Label, file)))}</nav>
             <button type="button" class="find" id="search" aria-haspopup="dialog" aria-label="Find a component" hidden>{Icons.Search}<span>Find a component</span><kbd></kbd></button>
             <label class="pick" title="Theme of the pictures" hidden><span class="pad" aria-hidden="true"></span><select id="themepick" aria-label="Theme of the pictures"></select></label>
@@ -183,10 +183,6 @@ internal sealed partial class SiteWriter
         + "if(s)document.documentElement.dataset.scheme=s;"
         + "if(t){l.onerror=function(){l.onerror=null;l.href='themes/" + SiteText.Slug(ThemeNames.All[0].Name) + ".css'};"
         + "l.href='themes/'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.css'}}catch(e){}";
-
-    /// <summary>The sign of the site is the small picture of the theme: three bars on its background.</summary>
-    private const string Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><rect width=\"16\" height=\"16\" rx=\"3\" fill=\"#0f1220\"/>"
-        + "<path fill=\"#9d8cff\" d=\"M3 3h10v2.4H3z\"/><path fill=\"#5eead4\" d=\"M3 6.8h6v2.4H3z\"/><path fill=\"#fbbf24\" d=\"M3 10.6h8V13H3z\"/></svg>\n";
 
     /// <summary>The names for the list in the bar. They are once in site.js and not on every page, and the list works only with the script.</summary>
     private static string ThemeLists() => "{ " + string.Join(", ", ThemeNames.All.GroupBy(t => t.Theme.IsLight)

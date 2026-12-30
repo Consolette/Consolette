@@ -21,7 +21,7 @@ public class ReadmePicturesTests
     [Fact]
     public void EveryPicture_IsTheOneInTheRepository()
     {
-        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All))
+        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All).Append(("icon", SquareLogo.Svg)))
         {
             string file = Path.Combine(Root, "docs", "images", name + ".svg");
             Assert.True(File.Exists(file) && File.ReadAllText(file).ReplaceLineEndings("\n") == svg,
@@ -32,7 +32,7 @@ public class ReadmePicturesTests
     [Fact]
     public void EveryPicture_IsAWholeXmlFile_WithATitle()
     {
-        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All))
+        foreach ((string name, string svg) in ReadmePictures.All.Concat(ReadmeLogo.All).Append(("icon", SquareLogo.Svg)))
             Assert.False(string.IsNullOrWhiteSpace(XDocument.Parse(svg).Root!.Elements().First(e => e.Name.LocalName == "title").Value), name);
     }
 
@@ -61,6 +61,19 @@ public class ReadmePicturesTests
             Assert.Contains("prefers-reduced-motion", logo.ToString());
             Assert.DoesNotContain("script", logo.ToString());
         });
+    }
+
+    /// <summary>A package cannot show an SVG, so its icon is a PNG of the same logo.</summary>
+    [Theory]
+    [InlineData(31, 123, "#5ee7d6"), InlineData(144, 56, "#f472b6"), InlineData(200, 192, "#fbbf24"), InlineData(120, 120, "#0b0f1a")]
+    public void TheIconOfThePackages_IsTheSquareLogo(int x, int y, string color)
+    {
+        Assert.Contains($"\"{color}\"", SquareLogo.Svg);
+        Assert.Equal((256, 256), Icon().Pixels);
+        Assert.Contains(color, Icon().Cut(x - 4, y - 4, 8, 8).ToSvg(8));
+        Assert.Contains("#fedcba", Icon().Cut(0, 0, 8, 8).On("#fedcba").ToSvg(8)); // nothing in the round corners
+
+        static Picture Icon() => Picture.Load(Path.Combine(Root, "docs", "images", "icon.png"));
     }
 
     [Fact]

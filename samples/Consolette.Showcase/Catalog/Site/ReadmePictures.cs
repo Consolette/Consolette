@@ -25,7 +25,7 @@ public static class ReadmePictures
     public static void Write(string folder)
     {
         Directory.CreateDirectory(folder);
-        foreach ((string name, string svg) in All.Concat(ReadmeLogo.All)) File.WriteAllText(Path.Combine(folder, name + ".svg"), svg);
+        foreach ((string name, string svg) in All.Concat(ReadmeLogo.All).Append(("icon", SquareLogo.Svg))) File.WriteAllText(Path.Combine(folder, name + ".svg"), svg);
         ReadmeFilm.Take().Save(Path.Combine(folder, ReadmeFilm.Name + ".svg"), "A release in the terminal: questions, progress and a chart");
     }
 

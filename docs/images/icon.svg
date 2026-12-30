@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" role="img">
+<title>Consolette</title>
+<rect width="500" height="500" rx="88" fill="#0b0f1a"/>
+<path fill="#5ee7d6" fill-opacity=".34" d="M54 125h44v264h-44z"/>
+<path fill="#5fc5e9" fill-opacity=".34" d="M98 81h44v352h-44z"/>
+<path fill="#64a4fa" fill-opacity=".34" d="M142 81h44v88h-44zM142 345h44v88h-44z"/>
+<path fill="#9193fa" fill-opacity=".34" d="M186 81h44v88h-44zM186 345h44v88h-44z"/>
+<path fill="#c183e3" fill-opacity=".34" d="M230 81h44v88h-44zM230 345h44v88h-44z"/>
+<path fill="#f472b6" fill-opacity=".34" d="M274 81h44v88h-44zM274 345h44v88h-44z"/>
+<path fill="#fbbf24" fill-opacity=".34" d="M351 345h110v88h-110z"/>
+<path fill="#0b0f1a" stroke="#0b0f1a" stroke-width="8" d="M40 111h44v264h-44zM84 67h44v352h-44zM128 67h44v88h-44zM128 331h44v88h-44zM172 67h44v88h-44zM172 331h44v88h-44zM216 67h44v88h-44zM216 331h44v88h-44zM260 67h44v88h-44zM260 331h44v88h-44zM337 331h110v88h-110z"/>
+<path fill="#5ee7d6" shape-rendering="crispEdges" d="M40 111h44v264h-44z"/>
+<path fill="#5fc5e9" shape-rendering="crispEdges" d="M84 67h44v352h-44z"/>
+<path fill="#64a4fa" shape-rendering="crispEdges" d="M128 67h44v88h-44zM128 331h44v88h-44z"/>
+<path fill="#9193fa" shape-rendering="crispEdges" d="M172 67h44v88h-44zM172 331h44v88h-44z"/>
+<path fill="#c183e3" shape-rendering="crispEdges" d="M216 67h44v88h-44zM216 331h44v88h-44z"/>
+<path fill="#f472b6" shape-rendering="crispEdges" d="M260 67h44v88h-44zM260 331h44v88h-44z"/>
+<path fill="#fbbf24" shape-rendering="crispEdges" d="M337 331h110v88h-110z"/>
+</svg>
