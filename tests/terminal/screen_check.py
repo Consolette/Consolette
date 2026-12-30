@@ -33,6 +33,7 @@ class Screen:
         self.alt = None
         self.visible = True
         self.modes = set()  # what is switched on now, for example 2004: the terminal puts marks around a pasted text
+        self.kept = {}  # how a mode was when a program has asked the terminal to remember it
         self.pending = b""
 
     def lf(self):
@@ -104,12 +105,16 @@ class Screen:
         one = max(1, n[0])
         if private == "?":
             if final in "hl": (self.modes.update if final == "h" else self.modes.difference_update)(n)
+            if final == "s": self.kept.update((mode, mode in self.modes) for mode in n)
+            if final == "r": self.modes = {mode for mode in self.modes | set(n) if self.kept.get(mode, mode in self.modes) or mode not in n}
             if 1049 in n and final == "h":
                 self.alt = (self.g, self.x, self.y)
                 self.g = [[" "] * COLS for _ in range(ROWS)]
             elif 1049 in n and final == "l" and self.alt:
-                self.g, self.x, self.y = self.alt
-                self.alt = None
+                rows, x, y = self.alt  # the window can have another size meanwhile
+                cut = max(0, y + 1 - ROWS)
+                self.g = [(row + [" "] * COLS)[:COLS] for row in (rows + [[]] * ROWS)[cut:cut + ROWS]]
+                self.x, self.y, self.alt = min(x, COLS - 1), y - cut, None
             elif 25 in n:
                 self.visible = final == "h"
             return
@@ -159,6 +164,23 @@ def open_terminal():
     return os.openpty()
 
 
+KEPT = {}  # our own end of a terminal, and the program in it
+
+
+def keep(master, slave, process):
+    """Our own end stays open while the program runs. When a program that ends was the last one with the terminal, macOS now and then
+    throws away what it has just written: 30 times of 4,000 with "echo hello", and never with this."""
+    if master in KEPT:
+        os.close(KEPT[master][0])  # of an earlier terminal with the same number
+    KEPT[master] = slave, process
+
+
+def let_go(master):
+    """Closes our end when the program has ended and everything is read. From then on reading says that nothing more comes."""
+    if master in KEPT and KEPT[master][1].poll() is not None and not select.select([master], [], [], 0)[0]:
+        os.close(KEPT.pop(master)[0])
+
+
 def pump(master, screen, quiet=0.4, limit=8.0, need=None, until=None):
     """Reads until the output is quiet; with need, first waits for that text, with until for what this function wants.
     A busy computer is quiet before it answers, so wait for the answer and not for a time."""
@@ -174,7 +196,9 @@ def pump(master, screen, quiet=0.4, limit=8.0, need=None, until=None):
             raw += chunk
             screen.feed(chunk)
             last = time.time()
-        elif time.time() - last > quiet and (need is None or need in "\n".join(text(screen))) and (until is None or until()):
+            continue
+        let_go(master)
+        if time.time() - last > quiet and (need is None or need in "\n".join(text(screen))) and (until is None or until()):
             break
     return raw
 
@@ -240,7 +264,7 @@ def start(rows, cols, before=""):
     screen = Screen()
     screen.feed(before.encode())
     p = subprocess.Popen(["dotnet", DLL], stdin=slave, stdout=slave, stderr=slave, env=ENV, start_new_session=True)
-    os.close(slave)
+    keep(master, slave, p)
     return p, master, screen
 
 

@@ -160,7 +160,6 @@ def dumb(app):
     master, slave = rc.sc.open_terminal()
     rc.fcntl.ioctl(slave, rc.termios.TIOCSWINSZ, rc.struct.pack("HHHH", 12, 40, 0, 0))
     p = subprocess.Popen([*app, "dumb"], stdin=slave, stdout=slave, stderr=slave, env={**rc.sc.ENV, "TERM": "dumb"}, start_new_session=True)
-    os.close(slave)
     data, end, pressed = b"", time.time() + 20, False
     while time.time() < end and p.poll() is None:
         if rc.select.select([master], [], [], 0.1)[0]:
@@ -182,6 +181,7 @@ def dumb(app):
     if p.poll() is None:
         p.kill()
     p.wait()
+    os.close(slave)  # not before: see keep() in screen_check.py
     os.close(master)
     text = data.decode(errors="replace")
     checks = [(b"\x1b" not in data, "it writes codes"), (text.count("Hello") == 1, "the picture is not there once"), (text.index("line before") < text.find("Hello") < text.find("got here"), "the texts are not in their order")]

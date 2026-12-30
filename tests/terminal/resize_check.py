@@ -48,7 +48,7 @@ class Run:
         self.master, slave = sc.open_terminal()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=sc.ENV, start_new_session=True)
-        os.close(slave)
+        sc.keep(self.master, slave, self.process)
         self.screen, self.slow, began = Screen(), 1.0, time.time()
         if need is not None:
             pump(self.master, self.screen, quiet=0, limit=20, need=need)
@@ -103,7 +103,8 @@ class Run:
     def close(self):
         if self.process.poll() is None:
             self.process.kill()
-        self.process.wait()
+        while self.process.poll() is None:  # macOS lets a program end only when somebody has read what it wrote
+            self.wait(quiet=0, limit=0.05)
         os.close(self.master)
 
 
