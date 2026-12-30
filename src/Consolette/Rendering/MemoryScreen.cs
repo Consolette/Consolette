@@ -78,7 +78,7 @@ public sealed class MemoryScreen : UiOutput
     /// <summary>The clock of this screen. Hand it to your own code when it needs the time too.</summary>
     public override TimeProvider Clock => _clock;
 
-    internal override LiveStage? Stage => IsInteractive && !UI.Plain ? _stage : null;
+    internal override LiveStage? OwnStage => IsInteractive && !UI.Plain ? _stage : null;
 
     /// <summary>
     /// Runs <paramref name="work"/> with this screen instead of the console, also for the threads it starts. That is for
@@ -105,7 +105,7 @@ public sealed class MemoryScreen : UiOutput
         {
             _clock.Move(Math.Min(end - _clock.GetTimestamp(), TimeSpan.TicksPerMillisecond * 50));
             _clock.Ring();
-            _stage.Tick();
+            _stage.Here.Tick();
         }
     }
 
@@ -114,7 +114,7 @@ public sealed class MemoryScreen : UiOutput
     {
         foreach (char c in text ?? string.Empty)
         {
-            if (_stage.WantsKeys) _stage.Press(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), char.IsAsciiLetterUpper(c), false, false));
+            if (_stage.Here is { WantsKeys: true } stage) stage.Press(new ConsoleKeyInfo(c, KeyDecoder.KeyOf(c), char.IsAsciiLetterUpper(c), false, false));
         }
     }
 

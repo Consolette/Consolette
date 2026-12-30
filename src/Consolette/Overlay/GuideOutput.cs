@@ -54,7 +54,9 @@ internal sealed class GuideOutput : UiOutput
 
     public override TimeProvider Clock => Below.Clock;
 
-    internal override LiveStage? Stage => Below.Stage;
+    internal override LiveStage? OwnStage => Below.OwnStage;
+
+    internal override UiOutput Here => Below.Here is var below && ReferenceEquals(below, Below) ? this : On(below);
 
     internal override bool HasCursor => Below.HasCursor;
 

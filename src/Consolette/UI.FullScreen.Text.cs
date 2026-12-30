@@ -15,9 +15,14 @@ public sealed partial class UiScreen : ITextCatcher
     private bool _isWritten;
 
     /// <summary>True while text has to wait. Before the first picture the window is empty, and text can stand there too.</summary>
-    private bool KeepsText => _interactive && !_plain && _open;
+    private bool KeepsText => _interactive && !_plain && (_open || Lowest._lent is { IsHere: false });
+
+    /// <summary>True when text can stand in the window, because there is no picture.</summary>
+    private bool IsBlank => _draw is null && _open;
 
     bool ITextCatcher.KeepsText => KeepsText;
+
+    bool ITextCatcher.Hears => Lowest._stage?.Hears ?? !IsLentHere;
 
     bool ITextCatcher.Take(TextWriter writer, string text)
     {
@@ -30,7 +35,7 @@ public sealed partial class UiScreen : ITextCatcher
             return false;
         }
 
-        if (_draw is not null) return true;
+        if (!IsBlank) return true;
         writer.Write(text);
         writer.Flush();
         return true;
@@ -58,24 +63,38 @@ public sealed partial class UiScreen : ITextCatcher
         }
     }
 
-    /// <summary>Writes everything that waited. The normal screen is back.</summary>
-    private void WriteTexts()
+    /// <summary>Writes everything that waited. The normal screen is back, for a while or for ever.</summary>
+    private void WriteTexts(bool ends = false)
     {
-        _console?.Dispose();
-        _console = null;
+        if (ends)
+        {
+            _console?.Dispose();
+            _console = null;
+        }
+
         Action<UiOutput>[] texts;
         int forgotten;
         lock (_texts)
         {
-            (texts, forgotten, _isWritten) = ([.. _texts], _forgotten, true);
+            (texts, forgotten, _isWritten) = ([.. _texts], _forgotten, _isWritten || ends);
             _texts.Clear();
             _forgotten = 0;
         }
 
-        if (forgotten > 0) _output.Print(new StyledLine(string.Empty).Muted(Said($"… {forgotten} earlier texts are left out")));
-        foreach (Action<UiOutput> write in texts)
+        if (texts.Length == 0) return;
+        if (_startsFresh) WriteCodes(UiOutput.FreshLine(Width));
+        _startsFresh = false;
+        try
         {
-            if (_outer?.Keep(write) != true) write(_output); // below another window it goes on waiting
+            if (forgotten > 0) _output.Print(new StyledLine(string.Empty).Muted(Said($"… {forgotten} earlier texts are left out")));
+            foreach (Action<UiOutput> write in texts)
+            {
+                if (_outer?.Keep(write) != true) write(_output); // below another window it goes on waiting
+            }
+        }
+        catch (IOException)
+        {
+            // The terminal is gone.
         }
     }
 
@@ -89,14 +108,14 @@ public sealed partial class UiScreen : ITextCatcher
             if (frame.Height == 0) return 0;
             screen._console?.FlushRest(); // a line without an end is a line of its own
             bool kept = screen.Keep(output => output.WriteFrame(frame));
-            if (!kept || screen._draw is null) base.WriteFrame(frame);
+            if (!kept || screen.IsBlank) base.WriteFrame(frame);
             return frame.Height;
         }
 
         /// <summary>Rows of a guide, for example. A question on a picture is not drawn with this.</summary>
         internal override void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
         {
-            if (screen._draw is null || !screen.Keep(output => output.WriteFrame(frame, before, after))) base.WriteFrame(frame, before, after);
+            if (screen.IsBlank || !screen.Keep(output => output.WriteFrame(frame, before, after))) base.WriteFrame(frame, before, after);
         }
 
         internal override void WriteText(string text)
@@ -107,7 +126,7 @@ public sealed partial class UiScreen : ITextCatcher
                 if (screen.Keep(output => output.WriteText(text)))
                 {
                     // Past the console, or the text would be caught there a second time.
-                    if (screen._draw is null) WriteBytes(System.Text.Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));
+                    if (screen.IsBlank) WriteBytes(System.Text.Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));
                     return;
                 }
             }

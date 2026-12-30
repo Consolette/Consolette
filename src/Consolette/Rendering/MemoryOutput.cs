@@ -44,12 +44,12 @@ internal sealed class MemoryOutput(int width, int height, bool interactive, Film
     public override (int Width, int Height) Size => (_width, _height);
 
     // Moving pictures are drawn before every key of the test, so the result never depends on the speed of the computer.
-    internal override LiveStage? Stage => interactive && !UI.Plain ? _stage : null;
+    internal override LiveStage? OwnStage => interactive && !UI.Plain ? _stage : null;
 
     internal override bool HasCursor => false;
 
     /// <summary>Draws what moves, as it is now.</summary>
-    public void Tick() => _stage.Tick();
+    public void Tick() => _stage.Here.Tick();
 
     /// <summary>Lets this time pass at once.</summary>
     public void Leap(TimeSpan time) => _clock.Leap(time);

@@ -17,20 +17,24 @@ internal sealed class KeyTurn : IDisposable
     }
 
     private const int Pause = 50;
+    private const int Echo = 300; // for so long Ctrl+C can still be the one that has ended another program
 
     private static readonly Desk Console = new();
     private static readonly ConditionalWeakTable<object, Desk> Others = [];
     private static readonly AsyncLocal<KeyTurn?> Current = new();
+    private static long _backAt = -Echo;
 
     private readonly Desk _desk;
     private readonly KeyTurn? _outer; // the question or window whose code asks this one
     private readonly bool _isWindow;
     private readonly string _name;
-    private readonly int _thread; // the one that waits, or 0
+    private int _thread; // the one that waits, or 0
     private KeyTurn? _below;
     private int _works;
     private bool _isOpen, _isAside, _isStopped;
     private volatile bool _isWanted;
+    private volatile bool _isLent; // another program has the terminal
+    private volatile bool _isOver; // the code of this window has ended
 
     private KeyTurn(object? terminal, bool isWindow, string name, int thread)
     {
@@ -45,6 +49,25 @@ internal sealed class KeyTurn : IDisposable
 
     /// <summary>Brings it back.</summary>
     public Action? Back { get; set; }
+
+    /// <summary>Takes the terminal back from another program, see <see cref="Lend"/>.</summary>
+    public Action? TakeBack { get; set; }
+
+    /// <summary>What has lent the terminal shows something that moves. So no other program is there now, and Ctrl+C is for this one.</summary>
+    public bool IsShowing { get; set; }
+
+    /// <summary>True for the code that runs inside of this one, and for everything that it has started.</summary>
+    public bool IsHere => Current.Value is { } now && (now == this || now.IsInside(this));
+
+    /// <summary>True when another program has the console now, and somebody else has lent it.</summary>
+    public static bool IsAway => Volatile.Read(ref Console.Top) is { _isLent: true, IsHere: false };
+
+    /// <summary>
+    /// True when Ctrl+C is for another program that has the console now. When it has ended that program, it can arrive here a moment later.
+    /// </summary>
+    public static bool IsCtrlCForOthers => Volatile.Read(ref Console.Top) is { _isLent: true } top
+        ? !top.IsShowing && !top.IsLeft
+        : Environment.TickCount64 - Volatile.Read(ref _backAt) < Echo;
 
     /// <summary>True when the loop of this question has to call <see cref="LetOthers"/>.</summary>
     public bool IsWanted => _isWanted || _isAside;
@@ -73,6 +96,17 @@ internal sealed class KeyTurn : IDisposable
         }
 
         turn.Begin();
+        return turn;
+    }
+
+    /// <summary>
+    /// Takes the keys for another program. Before that somebody answers the question that is open. Until this is disposed only the code that has
+    /// called it can ask something, and what it has started.
+    /// </summary>
+    public static KeyTurn Lend(object? terminal)
+    {
+        KeyTurn turn = Take(terminal, isWindow: false, string.Empty, CancellationToken.None);
+        lock (turn._desk) (turn._isLent, turn._works, turn._thread) = (true, 1, 0); // this thread can do something else before it is disposed
         return turn;
     }
 
@@ -114,6 +148,7 @@ internal sealed class KeyTurn : IDisposable
                 if (turn._below == this) turn._below = _below;
             }
 
+            if (_isOpen && _isLent && _desk == Console) Volatile.Write(ref _backAt, Environment.TickCount64);
             _isOpen = false;
             Monitor.PulseAll(_desk);
         }
@@ -139,10 +174,13 @@ internal sealed class KeyTurn : IDisposable
         lock (_desk) return _desk.Top == this && read();
     }
 
-    /// <summary>Reads a key of the console for something that moves. It gets one only when there is no question and no window.</summary>
+    /// <summary>
+    /// Reads a key of the console for something that moves. It gets one only when there is no question, no window and no other program. Who has
+    /// lent the terminal can show something that moves too.
+    /// </summary>
     public static bool ReadWhenFree(Func<bool> read)
     {
-        lock (Console) return Console.Top is null && read();
+        lock (Console) return Console.Top is null or { _isLent: true, IsHere: true } && read();
     }
 
     /// <summary>Runs code of the program for this question. What it asks goes on top, from this thread and from every other one.</summary>
@@ -168,6 +206,7 @@ internal sealed class KeyTurn : IDisposable
 
     private void EndWork()
     {
+        EndForgotten();
         lock (_desk)
         {
             WaitForOthers();
@@ -180,6 +219,38 @@ internal sealed class KeyTurn : IDisposable
         Back?.Invoke();
     }
 
+    /// <summary>Somebody has lent the terminal in code that is over now, and has not taken it back: <c>UI.Pause()</c> without "using".</summary>
+    public void EndForgotten()
+    {
+        while (Current.Value is { _isOpen: true, TakeBack: { } forgotten } turn && turn != this && turn.IsInside(this)) forgotten();
+    }
+
+    /// <summary>The code of this window is over. Waits for the questions of others that lie on it, and for their programs.</summary>
+    public void End()
+    {
+        _isOver = true;
+        EndForgotten();
+        WaitForOthers();
+    }
+
+    /// <summary>The same without blocking the thread.</summary>
+    public Task EndAsync()
+    {
+        _isOver = true;
+        return WaitForOthersAsync();
+    }
+
+    /// <summary>True when the window is over in which the terminal was lent.</summary>
+    private bool IsLeft
+    {
+        get
+        {
+            KeyTurn? turn = _outer;
+            while (turn is { _isOver: false }) turn = turn._outer;
+            return turn is not null;
+        }
+    }
+
     /// <summary>Waits until nothing lies on top any more, and nobody wants to come.</summary>
     public void WaitForOthers()
     {
@@ -189,8 +260,7 @@ internal sealed class KeyTurn : IDisposable
         }
     }
 
-    /// <summary>The same without blocking the thread.</summary>
-    public async Task WaitForOthersAsync()
+    private async Task WaitForOthersAsync()
     {
         while (true)
         {

@@ -59,7 +59,7 @@ public static partial class UI
             // Before the first "await". Without a catch the runtime would print the exception on the screen that disappears.
             using (turn)
             {
-                turn?.WaitForOthers();
+                turn?.End();
                 if (IsEnd(e, screen)) return Task.FromResult(Finish(screen));
                 screen.Dispose();
                 throw;
@@ -81,7 +81,7 @@ public static partial class UI
             }
             catch (Exception e)
             {
-                if (turn is not null) await turn.WaitForOthersAsync().ConfigureAwait(false);
+                if (turn is not null) await turn.EndAsync().ConfigureAwait(false);
                 if (!IsEnd(e, screen))
                 {
                     screen.Dispose();
@@ -89,7 +89,7 @@ public static partial class UI
                 }
             }
 
-            if (turn is not null) await turn.WaitForOthersAsync().ConfigureAwait(false);
+            if (turn is not null) await turn.EndAsync().ConfigureAwait(false);
             return Finish(screen);
         }
     }
@@ -99,7 +99,7 @@ public static partial class UI
 
 public sealed partial class UiScreen
 {
-    private const int Pause = 16;
+    private const int Beat = 16; // milliseconds between two looks
 
     private readonly Lock _drawing = new();
     private int _waits, _questions;
@@ -122,7 +122,7 @@ public sealed partial class UiScreen
         public int Rest => RestAfter(Environment.TickCount64 - _start);
 
         internal int RestAfter(long passed) =>
-            timeout is { } time && time != Timeout.InfiniteTimeSpan ? (int)Math.Ceiling(Math.Clamp(time.TotalMilliseconds - passed, 0, Pause)) : Pause;
+            timeout is { } time && time != Timeout.InfiniteTimeSpan ? (int)Math.Ceiling(Math.Clamp(time.TotalMilliseconds - passed, 0, Beat)) : Beat;
     }
 
     /// <summary>
@@ -168,7 +168,7 @@ public sealed partial class UiScreen
         // What loads has a moving sign, and at the end the new items have to appear.
         bool moves = _loads != loads || (loads && Environment.TickCount64 - _drawnAt >= 80);
         _loads = loads;
-        if (_draw is not null && !_plain && (moves || IsOutdated)) Draw();
+        if (_draw is not null && !_plain && _open && (moves || IsOutdated)) Draw();
         return false;
     }
 
@@ -264,7 +264,7 @@ public sealed partial class UiScreen
         {
             if (_isGone) return;
             _late ??= _output.Clock.CreateTimer(_ => LookAround(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            _late.Change(TimeSpan.FromMilliseconds(Pause), Timeout.InfiniteTimeSpan);
+            _late.Change(TimeSpan.FromMilliseconds(Beat), Timeout.InfiniteTimeSpan);
         }
     }
 

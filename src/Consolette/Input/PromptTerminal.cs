@@ -24,8 +24,8 @@ internal sealed class PromptTerminal : IDisposable
     private readonly TerminalDevice? _device;
     private static int _open;
 
-    /// <summary>A question reads the keys now, so nobody else may read from the terminal.</summary>
-    public static bool IsBusy => _open > 0;
+    /// <summary>A question or another program reads the keys now, so nobody else may read from the terminal.</summary>
+    public static bool IsBusy => _open > 0 || KeyTurn.IsAway;
 
     private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device, KeyTurn turn)
     {

@@ -37,7 +37,8 @@ public sealed partial class UiScreen
         while (output is Output { Screen: { _isGone: true } gone }) output = gone._output;
         UiScreen? front = output is Output own ? own.Screen : output.Stage?.Screen;
         while (front?._inner is { } inner) front = inner;
-        return front?.Writer ?? output;
+        // Who has given the terminal to another program sees only the windows that were opened after that.
+        return front is { IsLentHere: true } ? Front(front.Lowest._output) : front?.Writer ?? output;
     }
 
     /// <summary>What gives the keys of an output, or null for the console of the program.</summary>
@@ -101,7 +102,12 @@ public sealed partial class UiScreen
         }
 
         ToastPile toasts;
-        lock (_gate) toasts = _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
+        lock (_gate)
+        {
+            toasts = _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
+            if (!_open) toasts.Hold();
+        }
+
         toasts.Add(toast, Width, Height, ThemeManager.Current); // not in the lock: the message can hold a component of the program
         toasts.Draw(Width, Height, ThemeManager.Current);
         lock (_gate) _clock ??= _output.Clock.CreateTimer(_ => Tick(), null, ToastPile.Beat, ToastPile.Beat);
@@ -118,7 +124,7 @@ public sealed partial class UiScreen
         }
     }
 
-    /// <summary>The window is free again, after another one. The code of this one can be busy, so it is not asked for a picture.</summary>
+    /// <summary>The window is free again, after another one or another program. The code of this one can be busy, so it is not asked for a picture.</summary>
     private void ShowAgain()
     {
         if (_draw is null || _plain) return;

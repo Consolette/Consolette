@@ -30,7 +30,7 @@ public sealed class LiveArea : IDisposable
     public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
     /// <summary>Takes the picture away until the result is disposed, for example to start another program.</summary>
-    public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
+    public IDisposable Pause() => _stage is null ? NoPause.Instance : Loan.Begin(_output);
 
     /// <summary>Removes the picture at the end. Without this the last one stays.</summary>
     public LiveArea LeaveNothing()
@@ -141,15 +141,5 @@ public sealed class LiveArea : IDisposable
                 IsAsking = false;
             }
         }
-    }
-}
-
-/// <summary>What Pause returns when nothing moves anyway.</summary>
-internal sealed class NoPause : IDisposable
-{
-    public static NoPause Instance { get; } = new();
-
-    public void Dispose()
-    {
     }
 }

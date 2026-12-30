@@ -18,12 +18,14 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
     /// <summary>In the last moment the colors fade.</summary>
     private const double FadeSeconds = 0.4;
 
+    private const long Goes = long.MinValue; // the time does not stand still
+
     /// <summary>A message, since when it is there, and the rows that could be drawn last.</summary>
     private sealed class Shown(Toast toast, long start, List<Row> rows)
     {
         public Toast Toast => toast;
 
-        public long Start => start;
+        public long Start { get; set; } = start;
 
         public List<Row> Rows { get; set; } = rows;
     }
@@ -32,6 +34,7 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
     private readonly Lock _drawing = new();
     private volatile bool _stale;
     private volatile List<Card> _cards = [];
+    private long _heldAt = Goes; // the time stands still since then
 
     public bool IsEmpty
     {
@@ -62,7 +65,34 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
 
     /// <summary>The seconds that are left. In <see cref="UI.Test"/> the time stands still, so no test depends on the speed of the computer.</summary>
     private double Left(Toast toast, long start) =>
-        toast.IsClosed ? 0 : toast.Time is not { } time ? double.MaxValue : isTest ? time.TotalSeconds : (time - clock.GetElapsedTime(start)).TotalSeconds;
+        toast.IsClosed ? 0 : toast.Time is not { } time ? double.MaxValue : isTest ? time.TotalSeconds : (time - Passed(start)).TotalSeconds;
+
+    private TimeSpan Passed(long start)
+    {
+        long end = Volatile.Read(ref _heldAt);
+        return end == Goes ? clock.GetElapsedTime(start) : clock.GetElapsedTime(Math.Min(start, end), end);
+    }
+
+    /// <summary>Nobody sees the messages now, for example because an editor has the terminal. Their time stands still until <see cref="GoOn"/>.</summary>
+    public void Hold()
+    {
+        lock (_all)
+        {
+            if (_heldAt == Goes) Volatile.Write(ref _heldAt, clock.GetTimestamp());
+        }
+    }
+
+    /// <summary>They are on the screen again, also the ones that came meanwhile.</summary>
+    public void GoOn()
+    {
+        lock (_all)
+        {
+            if (_heldAt == Goes) return;
+            long now = clock.GetTimestamp();
+            foreach (Shown one in _all) one.Start = now - Math.Max(0, _heldAt - one.Start);
+            Volatile.Write(ref _heldAt, Goes);
+        }
+    }
 
     /// <summary>Takes away what is over. True when the picture has to be drawn again.</summary>
     public bool Pass()

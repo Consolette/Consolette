@@ -72,7 +72,7 @@ internal static class PromptLoop
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
             e.Cancel = true; // the question ends and the program can clean up
-            Volatile.Write(ref stopped, true);
+            if (!KeyTurn.IsCtrlCForOthers) Volatile.Write(ref stopped, true);
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
@@ -197,7 +197,8 @@ internal static class PromptLoop
             if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
             else if (IsCtrlC(key)) Interrupt();
             else turn.Work(() => OneStepBack(() => question.Step(key)));
-            if ((question.TakeOutside() ?? question.TakeWork()) is { } work) turn.Work(() => Lend(work));
+            if (question.TakeOutside() is { } outside) turn.Work(() => Lend(() => Alone(outside)));
+            else if (question.TakeWork() is { } work) turn.Work(() => Lend(work));
         }
 
         void Interrupt()
@@ -205,6 +206,12 @@ internal static class PromptLoop
             if (question.Interrupted()) return;
             turn.StopWaiting();
             throw Quietly(question.Name);
+        }
+
+        // An editor needs the whole terminal: a window goes away, and others do not write into its picture.
+        void Alone(Action outside)
+        {
+            using (Loan.Begin(output)) outside();
         }
 
         // Another program gets the terminal the way it was before the question, and the question is drawn again below it.

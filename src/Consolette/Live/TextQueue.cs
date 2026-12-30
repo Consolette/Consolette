@@ -22,10 +22,9 @@ internal sealed class TextQueue
     private readonly Lock _gate = new();
     private readonly List<WaitingText> _texts = [];
     private volatile bool _open;
-    private volatile int _pauses;
 
     /// <summary>True when text has to wait. False: it can be written at once.</summary>
-    public bool IsOpen => _open && _pauses == 0;
+    public bool IsOpen => _open;
 
     /// <summary>True when there is something that can be written now.</summary>
     public bool HasRows
@@ -50,17 +49,6 @@ internal sealed class TextQueue
             _open = false;
             return true;
         }
-    }
-
-    /// <summary>Nothing waits until <see cref="Resume"/>.</summary>
-    public void Pause()
-    {
-        lock (_gate) _pauses++;
-    }
-
-    public void Resume()
-    {
-        lock (_gate) _pauses--;
     }
 
     /// <summary>False when nothing moves now. Then the text can be written at once.</summary>

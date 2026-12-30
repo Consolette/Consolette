@@ -29,7 +29,7 @@ public static partial class UI
     /// <summary>The place where everything is written to. The console, if you do not change it.</summary>
     public static UiOutput Output
     {
-        get => Redirected.Value ?? _output;
+        get => Redirected.Value?.Here ?? _output;
         set => _output = value ?? throw new ArgumentNullException(nameof(value));
     }
 

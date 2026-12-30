@@ -93,6 +93,7 @@ public static partial class TerminalSession
             _handler = (_, e) =>
             {
                 e.Cancel = true;
+                if (KeyTurn.IsCtrlCForOthers) return;
                 _cancelled = true;
                 _ctrlC.Cancel();
             };
@@ -193,6 +194,20 @@ public static partial class TerminalSession
             {
                 NativeWindows.SetConsoleMode(NativeWindows.STD_INPUT_HANDLE, _savedWindowsMode);
             }
+        }
+
+        /// <summary>Another program gets the terminal as it was, until <see cref="TakeBack"/>. Meanwhile there can be another session.</summary>
+        internal void Lend()
+        {
+            RestoreInputMode();
+            Restore(this);
+        }
+
+        internal void TakeBack()
+        {
+            if (_disposed) return;
+            lock (Gate) _active ??= this;
+            ApplyInputMode();
         }
 
         /// <summary>Gives the terminal back as it was.</summary>

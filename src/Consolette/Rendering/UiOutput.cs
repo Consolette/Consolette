@@ -77,7 +77,13 @@ public abstract class UiOutput
     internal virtual bool TakesCodes => IsInteractive;
 
     /// <summary>The place that draws moving pictures. Null: nothing moves here, for example in a pipe.</summary>
-    internal virtual LiveStage? Stage => null;
+    internal LiveStage? Stage => OwnStage?.Here;
+
+    /// <summary>The output for the code that asks: below a window when it has given the terminal to another program.</summary>
+    internal virtual UiOutput Here => this;
+
+    /// <summary>The one for everybody who has not lent the terminal, see <see cref="LiveStage.Here"/>.</summary>
+    internal virtual LiveStage? OwnStage => null;
 
     /// <summary>The columns at the left side that belong to a <see cref="Guide"/>. They are not a part of <see cref="Size"/>.</summary>
     internal virtual int Inset => 0;
@@ -191,9 +197,9 @@ public abstract class UiOutput
 
         internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
 
-        internal override LiveStage? Stage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
+        internal override LiveStage? OwnStage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
 
-        internal override bool ShowsPixels => IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving) is not { KeepsText: true } && !TerminalSession.IsActive;
+        internal override bool ShowsPixels => IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
 
         // A program that catches its text with Console.SetOut gets it as plain lines, like a pipe.
         public override bool IsInteractive => !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);

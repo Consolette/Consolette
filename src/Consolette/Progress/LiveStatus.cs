@@ -106,7 +106,7 @@ public sealed class LiveStatus : IDisposable
     public void Say(UiComponent component) => _output.Print(component ?? throw new ArgumentNullException(nameof(component)));
 
     /// <summary>Takes the spinner away until the result is disposed, for example to start another program.</summary>
-    public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
+    public IDisposable Pause() => _stage is null ? NoPause.Instance : Loan.Begin(_output);
 
     // ------------------------------------------------------------------ how it went
 

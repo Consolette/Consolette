@@ -9,6 +9,9 @@ internal interface ITextCatcher
     /// <summary>False: text can be written at once.</summary>
     bool KeepsText { get; }
 
+    /// <summary>False when what this code writes is not for this one, see <see cref="LiveStage.Hears"/>.</summary>
+    bool Hears => true;
+
     /// <summary>Takes text that the program wrote to <paramref name="writer"/>. False when it can be written at once.</summary>
     bool Take(TextWriter writer, string text);
 
@@ -94,6 +97,12 @@ internal sealed class CaughtWriter(ITextCatcher catcher, TextWriter inner, Lock 
     public override void Write(ReadOnlySpan<char> buffer)
     {
         if (buffer.IsEmpty) return;
+        if (!catcher.Hears)
+        {
+            inner.Write(buffer);
+            return;
+        }
+
         lock (gate)
         {
             // Only the new text is looked at: a program can write one line in a hundred thousand pieces.

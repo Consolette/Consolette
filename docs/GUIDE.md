@@ -641,6 +641,19 @@ public sealed record Job(string Name, int Waiting)
 
 With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading …"); … })`, and `await UI.Pager(lines)` shows lines while they come.
 
+Another program can have the terminal for a while, for example an editor. The window goes away, the other program gets every key and Ctrl+C, and then everything is there as before:
+
+```csharp
+using System.Diagnostics;
+
+UI.FullScreen(() => new Pane(File.ReadAllText("notes.txt")).Title("notes.txt"), keys => keys.On("e", "edit", () =>
+{
+    using (UI.Pause()) Process.Start("vi", "notes.txt").WaitForExit();
+}));
+```
+
+In the pause your program can print and ask on the normal screen. What other threads print meanwhile comes after it. `UI.Pause()` works beside a progress or a status too, and the text of a `TextArea` opens in the editor of the user with Ctrl+O, without a line of code.
+
 ## On top of the screen
 
 Dialogs, short messages and a list of all commands lie on the picture and give it back. Every other question, for example `UI.Ask` in a key of your window, stands in its last rows. The same calls work without a full screen: then a dialog is a normal question and a message is one line.

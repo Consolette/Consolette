@@ -69,8 +69,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         if (Ends(key)) return TakeEnter();
 
         bool used = question.Handle(key);
-        TakeOutside()?.Invoke();
-        TakeWork()?.Invoke();
+        DoWork();
         if (_stage == PromptStage.Cancelled) // a table closes with q, but here it is a part of the window
         {
             _stage = PromptStage.Open;
@@ -86,9 +85,18 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     bool IKeyTaker.TakeClick(UiClick click)
     {
         bool used = ((IQuestion)this).Click(click, null);
-        TakeOutside()?.Invoke();
-        TakeWork()?.Invoke();
+        DoWork();
         return used;
+    }
+
+    private void DoWork()
+    {
+        if (TakeOutside() is { } outside)
+        {
+            using (UI.Pause()) outside(); // the window goes away for it
+        }
+
+        TakeWork()?.Invoke();
     }
 
     private Func<bool>? _enter; // what Enter does while a click is used

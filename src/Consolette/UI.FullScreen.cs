@@ -39,7 +39,7 @@ public static partial class UI
         catch
         {
             // Not only "finally": without a catch the runtime would print the exception on the screen that disappears.
-            turn?.WaitForOthers();
+            turn?.End();
             screen.Dispose();
             throw;
         }
@@ -48,7 +48,7 @@ public static partial class UI
             Redirected.Value = before;
         }
 
-        turn?.WaitForOthers(); // somebody may have asked something on this window
+        turn?.End(); // somebody may have asked something on this window
         return Finish(screen);
     }
 
@@ -89,6 +89,7 @@ public sealed partial class UiScreen : IDisposable
     private IInputReader? _reader;
     private readonly UiScreen? _outer; // a question on the whole window can be asked while the program already uses it
     private readonly KeyTurn? _turn;
+    private readonly LiveStage? _stage; // what moves below the window. Only the lowest one knows it
     private readonly ShellStop? _stop;
     private readonly StreamKeys? _connection;
     private readonly CancellationTokenSource? _hungUp;
@@ -129,7 +130,7 @@ public sealed partial class UiScreen : IDisposable
             {
                 Watch(PosixSignal.SIGQUIT, GiveBack);
                 Watch(PosixSignal.SIGHUP, GiveBack);
-                _stop = new ShellStop(Close, Open); // Ctrl+Z shows the shell again, and "fg" comes back
+                _stop = new ShellStop(CloseAll, OpenAll); // Ctrl+Z shows the shell again, and "fg" comes back
             }
         }
         else if (RemoteTerminal.Of(output) is { } remote)
@@ -140,7 +141,8 @@ public sealed partial class UiScreen : IDisposable
             _connection.Listen(HangUp);
         }
 
-        if (_outer is null && !_plain) _output.Stage?.Cover(this);
+        if (_outer is null && !_plain) _stage = _output.Stage;
+        _stage?.Cover(this);
 
         Open();
     }
@@ -166,7 +168,7 @@ public sealed partial class UiScreen : IDisposable
     /// True when the picture has to be drawn again now. Nobody sees more than one picture in 16 ms, however often somebody asks for one. A test
     /// does not wait.
     /// </summary>
-    internal bool IsOutdated => IsUnknown || ((_stale || HasChanged) && (_output is MemoryOutput || Environment.TickCount64 - _drawnAt >= Pause));
+    internal bool IsOutdated => IsUnknown || ((_stale || HasChanged) && (_output is MemoryOutput || Environment.TickCount64 - _drawnAt >= Beat));
 
     /// <summary>True after another size and after something else was written over the picture. Then all of it is drawn, not only what is different.</summary>
     private bool IsUnknown =>
@@ -229,9 +231,10 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Takes the key that is there, when nobody else has the keys now.</summary>
     private bool TakeFrom(IKeySource keys)
     {
-        if (_turn is { HasKeys: false } || !Waits(keys)) return false;
+        KeyTurn? turn = Lowest._lent is { IsHere: true } lent ? lent : _turn; // "press a key" after another program
+        if (turn is { HasKeys: false } || !Waits(keys)) return false;
         if (_draw is not null && !_plain && (_stale || IsUnknown) && !IsInPaste) Draw(); // the user has to see what the key does
-        return _turn is null ? Look() : _turn.Read(Look);
+        return turn is null ? Look() : turn.Read(Look);
 
         bool Look()
         {
@@ -336,7 +339,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (_plain)
         {
-            Speak();
+            if (Lowest._lent is null) Speak(); // else the next look for a key does it
             return;
         }
 
@@ -424,6 +427,7 @@ public sealed partial class UiScreen : IDisposable
             if (_open || _isGone) return;
             _open = true;
             _opened++;
+            _toasts?.GoOn();
             KeepQuiet();
             if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
             else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
@@ -437,6 +441,7 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
+            _toasts?.Hold();
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
             if (_marks) WriteCodes(PasteReader.Off);
@@ -451,21 +456,20 @@ public sealed partial class UiScreen : IDisposable
         _console?.FlushRest();
         Close();
         _isGone = true;
-        _output.Stage?.Uncover(this);
-        try
-        {
-            WriteTexts();
-        }
-        catch (IOException)
-        {
-            // The terminal is gone.
-        }
+        _stage?.Uncover(this);
+        WriteTexts(ends: true);
     }
 
     private void Leave(object? sender, EventArgs e) => GiveBack();
 
     private void Interrupted(object? sender, ConsoleCancelEventArgs e)
     {
+        if (KeyTurn.IsCtrlCForOthers)
+        {
+            e.Cancel = true;
+            return;
+        }
+
         if (++_interrupts < 2) return; // the session has cancelled the token
         GiveBack();
         e.Cancel = false; // the work does not listen: the second Ctrl+C ends the program
@@ -540,6 +544,8 @@ public sealed partial class UiScreen : IDisposable
         public override (int Width, int Height) Size => below.Size;
 
         internal override bool HasCursor => below.HasCursor;
+
+        internal override UiOutput Here => screen.IsLentHere ? Front(this) : this;
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {

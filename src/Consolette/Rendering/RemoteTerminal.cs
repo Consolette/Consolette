@@ -48,7 +48,7 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
         }
     }
 
-    internal override LiveStage? Stage => UI.Plain ? null : _stage;
+    internal override LiveStage? OwnStage => UI.Plain ? null : _stage;
 
     // Nobody changes the ends of the lines on the way, as the system does it for a console.
     internal override void WriteText(string text) => WriteBytes(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));

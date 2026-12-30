@@ -16,19 +16,58 @@ internal sealed unsafe partial class ShellStop : IDisposable
     private static readonly List<PosixSignalRegistration> Signals = [];
     private static volatile bool _stops, _goesOn;
     private static long _backAt = -Echo;
+    private static int _loans; // how often the terminal is given to another program now, one inside the other
     private static Timer? _looks;
     private static int _stopped; // a program that was stopped at the last look
 
     private readonly Action _leave, _back;
+    private readonly int _loan;
 
     public ShellStop(Action leave, Action back)
     {
         (_leave, _back) = (leave, back);
-        if (OperatingSystem.IsWindows()) return;
         lock (Gate)
         {
+            _loan = _loans;
             All.Add(this);
-            if (All.Count > 1) return;
+            Listen();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (Gate)
+        {
+            if (All.Remove(this)) Listen();
+        }
+    }
+
+    /// <summary>
+    /// Another program has the terminal until <see cref="TakeBack"/>. Who has changed it before has given it back already, so nobody listens any
+    /// more, and the system stops both programs. Only who comes after this is asked.
+    /// </summary>
+    public static void Lend() => Count(1);
+
+    public static void TakeBack() => Count(-1);
+
+    private static void Count(int more)
+    {
+        lock (Gate)
+        {
+            _loans += more;
+            Listen();
+        }
+    }
+
+    /// <summary>True when this one has changed the terminal after it was given to another program for the last time.</summary>
+    private bool Matters => _loan >= _loans;
+
+    private static void Listen()
+    {
+        bool listens = All.Exists(static one => one.Matters);
+        if (listens == Signals.Count > 0 || OperatingSystem.IsWindows()) return;
+        if (listens)
+        {
             Signals.Add(PosixSignalRegistration.Create(PosixSignal.SIGTSTP, static signal =>
             {
                 signal.Cancel = true;
@@ -36,22 +75,13 @@ internal sealed unsafe partial class ShellStop : IDisposable
             }));
             Signals.Add(PosixSignalRegistration.Create(PosixSignal.SIGCONT, static _ => Continue()));
             if (OperatingSystem.IsMacOS()) _looks = new Timer(static _ => FreeSignals(), null, Look, Look);
-        }
-    }
-
-    public void Dispose()
-    {
-        PosixSignalRegistration[] signals;
-        lock (Gate)
-        {
-            if (!All.Remove(this) || All.Count > 0) return;
-            signals = [.. Signals];
-            Signals.Clear();
-            _looks?.Dispose();
-            _looks = null;
+            return;
         }
 
-        foreach (PosixSignalRegistration signal in signals) signal.Dispose();
+        foreach (PosixSignalRegistration signal in Signals) signal.Dispose();
+        Signals.Clear();
+        _looks?.Dispose();
+        _looks = null;
     }
 
     /// <summary>Ctrl+Z came as a key, because the terminal does not make a signal of it. The whole line of the shell stops, as with the signal.</summary>
@@ -61,12 +91,12 @@ internal sealed unsafe partial class ShellStop : IDisposable
 
     private static void Stop()
     {
-        ShellStop[] all;
-        lock (Gate) all = [.. All];
+        List<ShellStop> all;
+        lock (Gate) all = All.FindAll(static one => one.Matters);
         _stops = true;
         try
         {
-            for (int i = all.Length - 1; i >= 0; i--) all[i]._leave();
+            for (int i = all.Count - 1; i >= 0; i--) all[i]._leave();
             _goesOn = false;
             StopNow();
             LetDotNetGoFirst();
@@ -108,8 +138,8 @@ internal sealed unsafe partial class ShellStop : IDisposable
     {
         _goesOn = true;
         if (_stops || Environment.TickCount64 - Volatile.Read(ref _backAt) < Echo) return;
-        ShellStop[] all;
-        lock (Gate) all = [.. All];
+        List<ShellStop> all;
+        lock (Gate) all = All.FindAll(static one => one.Matters);
         foreach (ShellStop one in all) one._back();
     }
 

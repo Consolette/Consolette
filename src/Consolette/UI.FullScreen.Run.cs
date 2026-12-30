@@ -61,6 +61,7 @@ public sealed partial class UiScreen
                     Mouse(wanted);
                 }
 
+                _turn?.EndForgotten(); // a key of the program has given the terminal away and has not taken it back
                 Show(() => new KeyLine(draw(), this, known));
                 TimeSpan? wait = known.IsBusy ? TimeSpan.FromMilliseconds(80) : Often(every);
                 if ((wait is { } time ? ReadKey(time) : ReadKey()) is { } key) Press(key, known);
@@ -86,12 +87,16 @@ public sealed partial class UiScreen
         }
 
         _handsOut = true;
-        do Show(draw);
+        do
+        {
+            _turn?.EndForgotten();
+            Show(draw);
+        }
         while ((Often(every) is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || pressed == default || key(pressed));
     }
 
     /// <summary>More pictures than a screen can show help nobody, and without a pause the program would only draw.</summary>
-    private static TimeSpan? Often(TimeSpan? every) => every is { Ticks: >= 0 } time && time.TotalMilliseconds < Pause ? TimeSpan.FromMilliseconds(Pause) : every;
+    private static TimeSpan? Often(TimeSpan? every) => every is { Ticks: >= 0 } time && time.TotalMilliseconds < Beat ? TimeSpan.FromMilliseconds(Beat) : every;
 
     /// <summary>
     /// Who gets the key: Ctrl and Alt and the F keys belong to the program, and letters too as long as nobody writes a text. The arrows, Enter, Esc and

@@ -150,7 +150,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     }
 
     /// <summary>Takes the bars away until the result is disposed, for example to start another program.</summary>
-    public IDisposable Pause() => _stage?.Pause() ?? NoPause.Instance;
+    public IDisposable Pause() => _stage is null ? NoPause.Instance : Loan.Begin(_output ?? UI.Output);
 
     /// <summary>Goes through the items and counts them in a task of their own.</summary>
     public IEnumerable<T> Track<T>(StyledLine label, IEnumerable<T> items)
