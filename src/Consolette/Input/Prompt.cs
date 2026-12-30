@@ -212,8 +212,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Gives a key of the user to a question on your own screen. Enter answers and Esc cancels; look at <see cref="IsAnswered"/> afterwards.</summary>
     public TSelf Press(ConsoleKeyInfo key)
     {
-        StepNow(key);
-        return (TSelf)this;
+        return UiScreen.Give(key, () =>
+        {
+            StepNow(key);
+            return (TSelf)this;
+        });
     }
 
     /// <summary>True when the question was answered.</summary>
@@ -247,7 +250,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Gives one key only to the field: Enter and Esc do not end the question here. See also <see cref="Press(ConsoleKeyInfo)"/>.</summary>
     public void HandleKey(ConsoleKeyInfo key)
     {
-        ((IQuestion)this).Handle(key);
+        UiScreen.Give(key, () => ((IQuestion)this).Handle(key));
         TakeWork()?.Invoke();
     }
 

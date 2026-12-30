@@ -162,6 +162,7 @@ public sealed partial class UiScreen
         _keysThread = Environment.CurrentManagedThreadId;
         ThrowIfStopped();
         if (keys is not null && TakeFrom(keys)) return true;
+        _burst = default; // nothing waits, so the next key is typed
         bool loads = Load();
         // What loads has a moving sign, and at the end the new items have to appear.
         bool moves = _loads != loads || (loads && Environment.TickCount64 - _drawnAt >= 80);

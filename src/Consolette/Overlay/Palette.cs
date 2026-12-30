@@ -98,6 +98,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
     /// </summary>
     public bool Run(ConsoleKeyInfo key)
     {
+        if (UiScreen.IsPasted(key)) return false;
         if (_keys.Any(name => KeyText.Matches(name, key)))
         {
             Run();

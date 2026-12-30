@@ -160,7 +160,7 @@ public sealed partial class Pager : UiBlock<Pager>
     /// Gives a key of the user to a pager on your own screen. Returns false when the user wants to close it. Ctrl+C throws
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    public bool HandleKey(ConsoleKeyInfo key) => Press(key) ?? true;
+    public bool HandleKey(ConsoleKeyInfo key) => UiScreen.Give(key, () => Press(key)) ?? true;
 
     /// <summary>True for a key that did something, false for one that closes the pager, null for one that means nothing here.</summary>
     private bool? Press(ConsoleKeyInfo key)
@@ -175,6 +175,7 @@ public sealed partial class Pager : UiBlock<Pager>
     {
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (control && key.Key == ConsoleKey.C) throw PromptLoop.Quietly(TitleText);
+        if (KeyBurst.IsPasted && !_typing && _outline is null) return true; // a pasted text is only for a field, its letters are no commands
         if (_help)
         {
             _help = false;
@@ -241,7 +242,12 @@ public sealed partial class Pager : UiBlock<Pager>
             (_typing, _top) = (false, _from);
             SearchFor(string.Empty);
         }
-        else if (_editor.Press(key) && _editor.Text != _word) SearchFor(_editor.Text);
+        else
+        {
+            _editor.Press(key);
+            // Of a pasted text all of it is looked for, not every beginning.
+            if (!KeyBurst.IsPasted && _editor.Text != _word) SearchFor(_editor.Text);
+        }
     }
 
     private void StartSearch()

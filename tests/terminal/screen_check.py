@@ -32,6 +32,7 @@ class Screen:
         self.saved = (0, 0)
         self.alt = None
         self.visible = True
+        self.modes = set()  # what is switched on now, for example 2004: the terminal puts marks around a pasted text
         self.pending = b""
 
     def lf(self):
@@ -102,6 +103,7 @@ class Screen:
         n = [int(a) if a else 0 for a in args.split(";")]
         one = max(1, n[0])
         if private == "?":
+            if final in "hl": (self.modes.update if final == "h" else self.modes.difference_update)(n)
             if 1049 in n and final == "h":
                 self.alt = (self.g, self.x, self.y)
                 self.g = [[" "] * COLS for _ in range(ROWS)]

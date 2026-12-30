@@ -159,7 +159,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Esc is one step back, Ctrl+C ends everything.** Both throw `OperationCanceledException`, with different marks inside.
 - **Text from behind a window is kept and written after it,** never into the picture.
 - **Only "1,234" can be two numbers.** `UI.Culture` and the culture of the computer decide, and when they disagree the number is refused with both ways to write it. Dates with slashes that can be two days are refused everywhere.
-- **A paste is text, never a key.** Questions without a text field read it like a line of a pipe.
+- **A paste is text, never a key.** Questions without a text field read it like a line of a pipe. In a window only the part with the focus gets it. When a window closes in the middle of a paste its rest is thrown away, because the shell would run the lines.
 - **What a paste changes is worked out once, behind its last letter:** suggestions, the filter of a list and the check of a refused answer.
 - **Nothing hidden in a text reaches the terminal.** `UI.Write` and a file get the same characters as a picture: no codes, no signs without a width.
 - **Keys typed during a slow check belong to the next question;** after a problem they are dropped.

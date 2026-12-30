@@ -186,7 +186,8 @@ public sealed partial class UiScreen : IDisposable
         ArgumentNullException.ThrowIfNull(draw);
         ThrowIfStopped();
         _draw = draw;
-        if (_interactive && (!_plain || _spoken is null || _pressed)) Draw();
+        if (IsInPaste) _stale = true;
+        else if (_interactive && (!_plain || _spoken is null || _pressed)) Draw();
     }
 
     /// <summary>Shows the rows that the function returns for a height.</summary>
@@ -198,6 +199,7 @@ public sealed partial class UiScreen : IDisposable
 
     /// <summary>
     /// Waits for a key. Meanwhile the picture follows the size of the window. After Ctrl+C it does not return, <see cref="UI.FullScreen(Action{UiScreen})"/> ends.
+    /// The letters of a pasted text have no name (<see cref="ConsoleKey.None"/>), so nobody takes them for keys, and <see cref="Use"/> gives them to a field.
     /// </summary>
     public ConsoleKeyInfo ReadKey() => Next(null)!.Value;
 
@@ -217,28 +219,33 @@ public sealed partial class UiScreen : IDisposable
     {
         if (!_interactive) End(); // nobody can press a key: the picture is done
         _reader ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(_output)?.Keys ?? Keyboard();
-        if (_plain && timeout is null && _draw is not null) Draw(); // nothing changes any more until a key comes
-        return _reader;
+        if (_reader is IKeySource keys) _pastes ??= ReadPastes(keys);
+        if (_plain && timeout is null && _draw is not null && !IsInPaste) Draw(); // nothing changes any more until a key comes
+        return (IInputReader?)_pastes ?? _reader;
     }
 
     /// <summary>Takes the key that is there, when nobody else has the keys now.</summary>
     private bool TakeFrom(IKeySource keys)
     {
         if (_turn is { HasKeys: false } || !keys.PeekKey()) return false;
-        if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw(); // the user has to see what the key does
+        if (_draw is not null && !_plain && (_stale || IsUnknown) && !IsInPaste) Draw(); // the user has to see what the key does
         return _turn is null ? Look() : _turn.Read(Look);
 
         bool Look()
         {
-            if (!keys.PeekKey()) return false; // a question came in between and got it
-            Take();
+            do
+            {
+                if (!keys.PeekKey()) return false; // a question came in between and got it
+                Take();
+            }
+            while (IsNoKey);
             return true;
         }
     }
 
     private void Take()
     {
-        _pressed = _reader!.TryReadKey(out _key, Stopped);
+        _pressed = Read(out _key);
         _isClicked = _pressed && MouseReport.Of(_key) is { } report && KeyAt(report) is { };
         if (_isClicked) _key = KeyAt(MouseReport.Of(_key)!.Value)!.Value; // a click on the name of a key presses it
     }
@@ -415,6 +422,7 @@ public sealed partial class UiScreen : IDisposable
             _opened++;
             if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
             else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
+            if (_marks) WriteCodes(PasteReader.On);
         }
     }
 
@@ -426,6 +434,7 @@ public sealed partial class UiScreen : IDisposable
             _open = false;
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
+            if (_marks) WriteCodes(PasteReader.Off);
             if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
         }
     }
@@ -464,6 +473,7 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Gives the window back.</summary>
     public void Dispose()
     {
+        _pastes?.DropRest();
         GiveBack();
         if (BringsMouse) Listen(false);
         if (_outer?._inner == this) _outer._inner = null;

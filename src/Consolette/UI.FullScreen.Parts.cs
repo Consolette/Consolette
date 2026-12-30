@@ -163,9 +163,6 @@ public sealed partial class UiScreen
         return true;
     }
 
-    /// <summary>While a part changes by a key no other thread draws it. Their pictures come right after it.</summary>
-    private bool Hand(IKeyTaker part, ConsoleKeyInfo key) => Handing(() => part.TakeKey(key));
-
     private bool Handing(Func<bool> work)
     {
         int before = _handing;

@@ -76,8 +76,9 @@ internal static class PromptLoop
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
-        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, paste = live && pastes is not null;
-        bool tells = paste && question.TellsShiftEnter && TerminalDetection.TellsShiftEnter();
+        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, marks = live && pastes is not null;
+        bool paste = marks && region.Window is not { MarksPastes: true }; // the window below has done it and needs it later
+        bool tells = marks && question.TellsShiftEnter && TerminalDetection.TellsShiftEnter();
         string on = (cursor ? Caret.Hide : string.Empty) + (paste ? PasteReader.On : string.Empty) + (tells ? KeyDecoder.TellAll : string.Empty);
         string off = (tells ? KeyDecoder.TellLess : string.Empty) + (paste ? PasteReader.Off : string.Empty) + (cursor ? Caret.Show : string.Empty);
         bool inText = live && !question.UsesWindow; // it stands below the text of the program

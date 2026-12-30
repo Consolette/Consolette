@@ -87,7 +87,7 @@ public sealed partial class UiScreen
 
         _handsOut = true;
         do Show(draw);
-        while ((Often(every) is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || key(pressed));
+        while ((Often(every) is { } pause ? ReadKey(pause) : ReadKey()) is not { } pressed || Use(pressed) || pressed == default || key(pressed));
     }
 
     /// <summary>More pictures than a screen can show help nobody, and without a pause the program would only draw.</summary>
@@ -106,9 +106,9 @@ public sealed partial class UiScreen
             return;
         }
 
-        if (MouseReport.Of(key) is not null)
+        if (MouseReport.Of(key) is not null || _burst.Paste != 0 || key == default)
         {
-            Use(key);
+            Use(key); // a click, or a pasted text: its letters are no keys of the program
             return;
         }
 

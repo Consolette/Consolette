@@ -75,6 +75,23 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
         }
     }
 
+    /// <summary>Gives back only what was read behind something that was no mark.</summary>
+    public void ReturnRest()
+    {
+        if (_ready.Count > 0) Return([]);
+    }
+
+    /// <summary>
+    /// Whoever reads the keys ends in the middle of a pasted text. Its rest has no mark at the beginning any more, so the next one, for example
+    /// the shell, would take the lines for commands. Nobody gets them.
+    /// </summary>
+    public void DropRest()
+    {
+        while (_pasting && Follows(50) && TryReadKey(out _, CancellationToken.None))
+        {
+        }
+    }
+
     public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => keys.GiveBack(early);
 
     private bool ReadMark(ConsoleKeyInfo first, int at, CancellationToken cancellationToken)

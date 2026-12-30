@@ -240,7 +240,7 @@ internal abstract partial class LevelList
             case ConsoleKey.Spacebar: return Switch(here);
         }
 
-        return key.KeyChar switch
+        return !UiScreen.IsPasted(key) && key.KeyChar switch
         {
             '+' => Tell(OpenBelow(AllTops())),
             '-' => Tell(CloseAll()),

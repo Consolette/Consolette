@@ -141,10 +141,15 @@ def check(job):
     elif name not in ("log", "view"):
         expect(filled, "the layout does not fill the window")
     expect(lambda: r.screen.alt is not None and not r.screen.visible, "not on the other screen, or the cursor is visible")
+    marks = lambda: 2004 in r.screen.modes
+    if not name.startswith("parts"):  # there the work waits first
+        expect(marks, "the terminal does not mark a pasted text")
     code = 0
     if name == "keys and sizes":
         r.keys("<Down>")
         expect(lambda: count("key 1 DownArrow") == 1, "the key is not shown")
+        r.keys("\x1b[200~xe\rq\x1b[201~")
+        expect(lambda: count("key 6 None") == 1 and r.process.poll() is None, "a pasted letter works as a key")
         for rows, cols in ((20, 90), (9, 33), (14, 60)):
             r.resize(rows, cols)
             expect(lambda: filled() and count(f"width {cols}") == 1, f"wrong picture in {cols}x{rows}")
@@ -155,6 +160,9 @@ def check(job):
         r.resize(14, 60)
         names = lambda: "r reload" in lines()[-1] and lines()[-1].endswith("q close")
         expect(lambda: names() and count("row 1.") == 1, "the parts are not there after the work")
+        expect(marks, "the terminal does not mark a pasted text")
+        r.keys("\x1b[200~qrx\r\x1b\x1b[201~")
+        r.keys("\x1b")  # the list has looked for the text, and shows all again
         r.keys("<Down>")
         expect(lambda: count("❯ second") == 1 and count("row 1.") == 1, "the list does not get the arrows")
         r.keys("<Tab>")
@@ -220,6 +228,7 @@ def check(job):
         expect(lambda: count("Your name?") == 1, "the question is not visible")
         r.keys("Ann<Enter>")
         expect(lambda: filled() and count("asked Ann") == 1 and count("Your name?") == 0, "the picture is not complete after the question")
+        expect(marks, "after a question the terminal does not mark a pasted text any more")
         r.keys("q")
     elif name in ("exception", "exception in a thread"):
         r.keys("x" if name == "exception" else "t")
@@ -244,8 +253,9 @@ def check(job):
     elif name == "ctrl+z and back":
         r.process.send_signal(signal.SIGTSTP)
         expect(lambda: r.screen.alt is None and r.screen.visible, "the normal screen is not back while the program is stopped")
+        expect(lambda: not marks(), "while the program is stopped the shell gets the marks of a pasted text")
         r.process.send_signal(signal.SIGCONT)
-        expect(lambda: r.screen.alt is not None and filled(), "the picture is not back after fg")
+        expect(lambda: r.screen.alt is not None and filled() and marks(), "the picture is not back after fg")
         r.keys("q")
 
     # Read while it ends: macOS throws away what nobody has read when the last program closes the terminal.
@@ -259,6 +269,7 @@ def check(job):
             "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
     expect(lambda: r.screen.visible, "the cursor is not visible", 1)
+    expect(lambda: not marks(), "the terminal still marks a pasted text", 1)
     expect(lambda: count("line before") == 1, "the normal screen was not given back", 1)
     expect(lambda: count("bottom line") == 0, "a part of the picture is left", 1)
     if name.startswith("printed"):

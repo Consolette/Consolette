@@ -107,7 +107,7 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
             ConsoleKey.RightArrow => _selected + 1,
             ConsoleKey.Home => 0,
             ConsoleKey.End => _tabs.Count - 1,
-            _ when key.KeyChar is >= '1' and <= '9' && key.KeyChar - '1' < _tabs.Count => key.KeyChar - '1',
+            _ when key.KeyChar is >= '1' and <= '9' && key.KeyChar - '1' < _tabs.Count && !UiScreen.IsPasted(key) => key.KeyChar - '1',
             _ => null,
         };
         if (to is null) return false;
