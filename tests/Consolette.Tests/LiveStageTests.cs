@@ -90,6 +90,61 @@ public sealed class LiveStageTests
         Assert.Single(screen.Text.TrimEnd().Split('\n'));
     }
 
+    /// <summary>Both signals come at the same time, and each one is handled in a thread of its own.</summary>
+    [Fact]
+    public void Ctrl_c_can_be_slower_than_the_go_on_of_the_shell()
+    {
+        var screen = new MemoryScreen(40, 4);
+        screen.Run(() =>
+        {
+            using LiveStatus status = UI.Status("Deploy");
+            screen.Wait(0.2);
+            screen.Stage!.Continue(stopped: false);
+            screen.Wait(0.2); // no new picture until now
+            screen.Stage.Rescue();
+            status.Error("Deploy");
+        });
+        Assert.StartsWith("✗ Deploy", screen.Text);
+        Assert.Single(screen.Text.TrimEnd().Split('\n'));
+    }
+
+    /// <summary>zsh says "go on" to the last program of a pipe when another one has ended, and then the work is over too.</summary>
+    [Fact]
+    public void The_end_of_the_work_can_come_with_the_go_on_of_the_shell()
+    {
+        var screen = new MemoryScreen(40, 4);
+        screen.Run(() =>
+        {
+            using LiveStatus status = UI.Status("Deploy");
+            screen.Wait(0.2);
+            screen.Stage!.Continue(stopped: false);
+            status.Ok("Deploy");
+            UI.Say("next");
+        });
+        Assert.Matches("^✓ Deploy[^\n]*\nnext$", screen.Text.TrimEnd());
+    }
+
+    /// <summary>Somebody has stopped the program by force. The text of the shell stands below the old picture now, and it stays.</summary>
+    [Fact]
+    public void After_a_stop_by_force_the_picture_goes_on_below_the_text_of_the_shell()
+    {
+        var screen = new MemoryScreen(40, 8);
+        screen.Run(() =>
+        {
+            using LiveStatus status = UI.Status("Deploy");
+            screen.Wait(0.2);
+            UI.Output.WriteRaw("suspended\r\n$ fg\r\n"u8);
+            string shown = screen.Text;
+            screen.Stage!.Continue(stopped: false);
+            screen.Wait(0.2);
+            Assert.Equal(shown, screen.Text);
+            screen.Wait(0.3);
+            Assert.Matches("^. Deploy\nsuspended\n\\$ fg\n. Deploy$", screen.Text.TrimEnd());
+            status.Ok("Deploy");
+        });
+        Assert.Matches("^. Deploy\nsuspended\n\\$ fg\n✓ Deploy[^\n]*$", screen.Text.TrimEnd());
+    }
+
     [Fact]
     public void It_can_be_ended_twice()
     {

@@ -21,13 +21,15 @@ usage: python3 tests/terminal/live_check.py [--show]
      handles the key itself goes on, and without Undo nothing changes;
   13. icons of the user with different widths move, and the text beside them stays in its column until the end.
   14. the time beside some work becomes one line, a countdown leaves nothing at its end, Ctrl+C ends the program in it with 130, and a clock
-     in a full screen moves by itself.
+     in a full screen moves by itself;
+  15. a program that was stopped by force goes on below the text of the shell, and after a "go on" that nobody needs, as zsh sends it,
+     everything is there only once.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import input_check as ic
-from input_check import CTRL_C, ENTER, Tool
+from input_check import CTRL_C, DOWN, ENTER, Tool
 
 ic.PROGRAM = '''using System.Net;
 using System.Net.Sockets;
@@ -607,6 +609,57 @@ def cases(app):
         t.end()
         return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("after" not in t.lines(), "the program goes on"))
 
+    def stop_by_force(mode, need):
+        """Somebody stops the program, the shell writes its text, and "fg" lets the program go on."""
+        t = LiveTool(app, mode, need=need)
+        t.kill(signal.SIGSTOP)
+        t.wait(quiet=0.2, limit=0.5)
+        old = t.lines()
+        os.write(t.slave, b"\r\nsuspended\r\n$ fg\r\n")
+        t.wait(quiet=1, limit=1)  # nobody types faster
+        t.kill(signal.SIGCONT)
+        until = time.time() + 10
+        while t.lines() == old + ["suspended", "$ fg"] and time.time() < until:
+            t.wait(quiet=0.05, limit=0.1)
+        t.wait(quiet=0.3, limit=0.5)
+        return t, old + ["suspended", "$ fg"]
+
+    def a_picture_after_a_stop_by_force():
+        t, before = stop_by_force("bar", "Work")
+        shown = t.lines()
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems((shown[:-1] == before and "Work" in shown[-1], f"not below the text of the shell: {shown}"),)
+
+    def a_question_after_a_stop_by_force():
+        t, before = stop_by_force("ask", "? Name")
+        t.keys("Ann", ENTER)
+        t.end()
+        return t.problems((t.lines() == before + ["✓ Name  Ann", "got Ann"], f"not below the text of the shell: {t.lines()}"),)
+
+    def a_picture_and_a_go_on_that_nobody_needs():
+        t = LiveTool(app, "bar", need="Work")
+        for _ in range(3):
+            t.kill(signal.SIGCONT)
+            t.wait(quiet=0.1, limit=0.2)
+        t.kill(signal.SIGSTOP)  # nothing runs for a while, as on a very busy computer. Then Ctrl+C comes, and zsh says "go on"
+        time.sleep(0.8)
+        t.kill(signal.SIGINT)
+        t.kill(signal.SIGCONT)
+        t.end()
+        return t.problems((len(t.lines()) == 2 and "Work" in t.lines()[1], f"not one picture: {t.lines()}"), (t.process.returncode == 130, f"the exit code is {t.process.returncode}"))
+
+    def a_question_and_a_go_on_that_nobody_needs():
+        t = LiveTool(app, "select", need="Green")
+        before = t.lines()
+        for _ in range(3):
+            t.kill(signal.SIGCONT)
+            t.wait(quiet=0.1, limit=0.2)
+        shown = t.lines()
+        t.keys(DOWN, ENTER)
+        t.end()
+        return t.problems((shown == before, f"the question is there again: {shown}"), (t.lines()[1:] == ["✓ Color  Green", "got Green"], f"not one answer: {t.lines()}"))
+
     def moves_by_itself(mode):
         t = LiveTool(app, mode, need="0:0")
         first = shown = t.lines()
@@ -626,7 +679,7 @@ def cases(app):
     def a_clock_moves_while_the_work_of_a_full_screen_waits():
         return moves_by_itself("clock-await")
 
-    helpers = {moves_by_itself, killed, handler, undo, undone_list, pump_a_little}
+    helpers = {moves_by_itself, stop_by_force, killed, handler, undo, undone_list, pump_a_little}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 

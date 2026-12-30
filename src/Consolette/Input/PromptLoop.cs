@@ -68,6 +68,7 @@ internal static class PromptLoop
         bool stopped = false, gone = false, drops = question.IsCareful && keys is not null;
         var drawing = new Lock();
         bool aside = false, sleeps = false, wakes = false; // another question has the terminal, or the shell after Ctrl+Z
+        var pulse = new Pulse(TimeProvider.System);
 
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
@@ -289,6 +290,7 @@ internal static class PromptLoop
         {
             lock (drawing)
             {
+                if (!sleeps && !pulse.MayHaveStopped) return; // zsh says "go on" to programs too that never stopped
                 sleeps = false;
                 if (aside) return;
                 if (on.Length > 0) region.WriteCodes(on);
@@ -312,6 +314,7 @@ internal static class PromptLoop
                 region.Waits();
                 if (check is { IsCompleted: true } || clock.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
+                pulse.Beat(16);
             }
         }
 

@@ -48,7 +48,9 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     private bool _hidden, _cursorHidden, _startsFresh;
     private volatile bool _broken, _silent, _over; // over: the program ends, and nothing is drawn any more
     private volatile bool _stopped; // by Ctrl+Z, until "fg"
-    private long _promptAt, _silentSince, _beat, _rescued;
+    private long _promptAt, _silentSince, _rescued;
+    private int _leftOut; // so many pictures are left out, see Continue
+    private volatile Pulse? _pulse; // of the thread that draws
     private long _started;
     private int _restRows;
     private TabState _tab;
@@ -91,7 +93,8 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _looksLater = _lent is not null;
             if (isConsole && !_looksLater) QuietKeys.Begin();
             var run = _run = new ManualResetEventSlim();
-            new Thread(() => Loop(run)) { IsBackground = true, Name = "Consolette pictures" }.Start();
+            var pulse = _pulse = new Pulse(TimeProvider.System);
+            new Thread(() => Loop(run, pulse)) { IsBackground = true, Name = "Consolette pictures" }.Start();
         }
     }
 
@@ -165,6 +168,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     {
         int width = window.Width;
         bool ends = _parts.Count == 0;
+        _leftOut = 0;
         if (ends)
         {
             _run?.Set();
@@ -471,13 +475,14 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
     // ------------------------------------------------------------------ drawing
 
-    private void Loop(ManualResetEventSlim run)
+    private void Loop(ManualResetEventSlim run, Pulse pulse)
     {
         int wait = FrameMs / 2, last = 0;
+        pulse.Beat(wait);
         while (!run.Wait(wait))
         {
+            pulse.Beat(0);
             long before = Environment.TickCount64;
-            Volatile.Write(ref _beat, before);
             try
             {
                 Tick();
@@ -492,6 +497,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             int took = (int)(Environment.TickCount64 - before);
             wait = Math.Max(FrameMs, Math.Min(took, last) * 4);
             last = took;
+            pulse.Beat(wait);
         }
 
         run.Dispose();
@@ -508,7 +514,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         EndOver(now: false);
         lock (_gate)
         {
-            if (!IsDue)
+            if (!IsDue || LeavesOut())
             {
                 _toasts?.Hold(); // a question or a window covers them
                 return;
@@ -697,6 +703,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
                 return;
             }
 
+            _leftOut = 0;
             if (ends) _guard?.FlushRest();
             if (CanDraw && !_hidden) Paint(_window);
             else if (_lent is not null) WriteWaiting(_window.Width, all: true);
@@ -758,19 +765,28 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     }
 
     /// <summary>
-    /// After "fg" in the shell other text stands below the old picture, so a new one begins. zsh also says "go on" to a program that never
-    /// stopped, after Ctrl+C. Its picture is still the last thing on the screen. <paramref name="stopped"/>: it did stop. Without that
-    /// it may have been stopped by force, and then no picture was drawn for a while. But that is so on a busy computer too.
+    /// After "fg" in the shell other text stands below the old picture, so a new one begins. <paramref name="stopped"/>: it was Ctrl+Z. Without that the
+    /// program was stopped by force, or it never was: zsh says "go on" also after Ctrl+C and when another program of the pipe has ended. Then the
+    /// old picture is still the last thing on the screen. Both signals come at the same time and in any order, so the next pictures are left out until it is
+    /// clear that the work goes on.
     /// </summary>
     public void Continue(bool stopped)
     {
-        long now = Environment.TickCount64;
-        if (!stopped && (now - Volatile.Read(ref _beat) < 4 * FrameMs || now - Volatile.Read(ref _rescued) < 5000)) return;
+        if (!stopped && (_pulse is { MayHaveStopped: false } || Environment.TickCount64 - Volatile.Read(ref _rescued) < 5000)) return;
         lock (_gate)
         {
-            _painter.Forget();
+            if (stopped) _painter.Forget();
+            else _leftOut = 6;
             _silent = _stopped = false;
             if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
         }
+    }
+
+    /// <summary>True for the next pictures after a "go on". With the last one of them it is clear that other text stands below the old picture.</summary>
+    private bool LeavesOut()
+    {
+        if (_leftOut == 0) return false;
+        if (--_leftOut == 0) _painter.Forget();
+        return _leftOut > 0;
     }
 }
