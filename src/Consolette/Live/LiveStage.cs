@@ -93,7 +93,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _looksLater = _lent is not null;
             if (isConsole && !_looksLater) QuietKeys.Begin();
             var run = _run = new ManualResetEventSlim();
-            var pulse = _pulse = new Pulse(TimeProvider.System);
+            Pulse? pulse = _pulse = isConsole ? Pulse.OfProgram() : null;
             new Thread(() => Loop(run, pulse)) { IsBackground = true, Name = "Consolette pictures" }.Start();
         }
     }
@@ -475,13 +475,13 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
     // ------------------------------------------------------------------ drawing
 
-    private void Loop(ManualResetEventSlim run, Pulse pulse)
+    private void Loop(ManualResetEventSlim run, Pulse? pulse)
     {
         int wait = FrameMs / 2, last = 0;
-        pulse.Beat(wait);
+        pulse?.GoOn(wait);
         while (!run.Wait(wait))
         {
-            pulse.Beat(0);
+            if (pulse?.Beat(last * 2) == true) Continue(stopped: true);
             long before = Environment.TickCount64;
             try
             {
@@ -497,7 +497,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             int took = (int)(Environment.TickCount64 - before);
             wait = Math.Max(FrameMs, Math.Min(took, last) * 4);
             last = took;
-            pulse.Beat(wait);
+            pulse?.GoOn(wait);
         }
 
         run.Dispose();
@@ -524,9 +524,10 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         _toasts?.GoOn();
         Window window = Look(_target);
         Compose(window);
+        if (_pulse?.Beat(0) == true) Continue(stopped: true); // it can stop here too
         lock (_gate)
         {
-            if (!IsDue) return; // the program ends or asks something since this picture was begun
+            if (!IsDue || _leftOut > 0) return; // the program ends or asks something since this picture was begun
             _hidden = _silent = false;
             Paint(window);
         }
@@ -540,10 +541,11 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         StartFresh(window.Width);
         WriteWaiting(window.Width, false);
         ScreenBuffer frame = Picture(window);
-        if (!_cursorHidden && frame.Height > 0)
+        // The system can stop the program at every moment then, and the shell needs its cursor.
+        if (_cursorHidden ? ShellStop.IsDeaf : frame.Height > 0 && !ShellStop.IsDeaf)
         {
-            _painter.Put("\x1b[?25l");
-            _cursorHidden = true;
+            _cursorHidden = !_cursorHidden;
+            _painter.Put(_cursorHidden ? "\x1b[?25l" : "\x1b[?25h");
         }
 
         if (HasKeys && frame.Height > 0) QuietKeys.Keep();
@@ -780,6 +782,8 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _silent = _stopped = false;
             if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
         }
+
+        _pulse?.Heard();
     }
 
     /// <summary>True for the next pictures after a "go on". With the last one of them it is clear that other text stands below the old picture.</summary>

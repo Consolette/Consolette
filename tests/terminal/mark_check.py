@@ -20,6 +20,7 @@ import input_check as ic
 from input_check import BACK, CTRL_C, DOWN, END, ENTER, ESC, HOME, LEFT, RIGHT, TAB, UP, Tool
 import resize_check as rc
 import fullscreen_check as fc
+from fullscreen_check import as_in_a_shell, is_stopped
 import screen_check as sc
 
 S_LEFT, S_RIGHT, S_UP, S_DOWN, S_HOME, S_END = (b"\x1b[1;2" + letter for letter in (b"D", b"C", b"A", b"B", b"H", b"F"))
@@ -75,21 +76,6 @@ void Sleep()
 
 def clipboard(text):
     return b"\x1b]52;c;" + base64.b64encode(text.encode()) + b"\x1b\\"
-
-
-def is_stopped(r):
-    """True when the program that the small shell has started is stopped, as by Ctrl+Z."""
-    said = subprocess.run(["ps", "-axo", "ppid=,state="], capture_output=True, text=True).stdout
-    return any(line.split()[0] == str(r.process.pid) and line.split()[1].startswith("T") for line in said.splitlines())
-
-
-def as_in_a_shell(r):
-    """A shell has its own settings for the terminal, and the program that goes on finds these. They come from the side of the programs: when they
-    come from the other one, macOS throws away what nobody has read yet."""
-    settings = termios.tcgetattr(r.master)
-    settings[3] |= termios.ICANON | termios.ECHO | termios.ISIG
-    settings[6][termios.VINTR] = b"\x03"
-    termios.tcsetattr(sc.KEPT[r.master][0], termios.TCSANOW, settings)
 
 
 def cases(app):

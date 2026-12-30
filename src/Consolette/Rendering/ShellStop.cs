@@ -9,23 +9,29 @@ namespace Consolette.Rendering;
 internal sealed unsafe partial class ShellStop : IDisposable
 {
     private const int Echo = 1000; // for so long "fg" is the end of our own stop and not of one from outside
-    private const int Look = 50, Keeps = 0x20;
+    private const int Look = 50, Looks = 4, Keeps = 0x20;
 
     private static readonly Lock Gate = new();
     private static readonly List<ShellStop> All = [];
-    private static readonly List<PosixSignalRegistration> Signals = [];
+    private static PosixSignalRegistration? _stop, _goOn;
     private static volatile bool _stops, _goesOn;
     private static long _backAt = -Echo;
     private static int _loans; // how often the terminal is given to another program now, one inside the other
-    private static Timer? _looks;
     private static int _stopped; // a program that was stopped at the last look
+    private static bool _isWatched;
+    private static volatile bool _isDeaf, _asks;
+    private static volatile int _turn; // a signal that has waited since an older one comes too late
 
     private readonly Action _leave, _back;
+    private readonly bool _isReady;
     private readonly int _loan;
 
-    public ShellStop(Action leave, Action back)
+    /// <param name="leave">Gives the terminal back.</param>
+    /// <param name="back">Takes it again.</param>
+    /// <param name="isReady">True for somebody who leaves the terminal as the shell needs it while <see cref="IsDeaf"/>. Then the system can stop the program.</param>
+    public ShellStop(Action leave, Action back, bool isReady = false)
     {
-        (_leave, _back) = (leave, back);
+        (_leave, _back, _isReady) = (leave, back, isReady);
         lock (Gate)
         {
             _loan = _loans;
@@ -59,29 +65,88 @@ internal sealed unsafe partial class ShellStop : IDisposable
         }
     }
 
+    /// <summary>
+    /// True while no signal can come. .NET hands them on in the pool of threads, and a program can have given so much work to it that Ctrl+Z waits for
+    /// seconds, or until the end. So the system gets this key back and stops the program at once.
+    /// </summary>
+    public static bool IsDeaf => _isDeaf;
+
     /// <summary>True when this one has changed the terminal after it was given to another program for the last time.</summary>
     private bool Matters => _loan >= _loans;
 
     private static void Listen()
     {
-        bool listens = All.Exists(static one => one.Matters);
-        if (listens == Signals.Count > 0 || OperatingSystem.IsWindows()) return;
-        if (listens)
+        if (OperatingSystem.IsWindows()) return;
+        bool listens = All.Exists(static one => one.Matters), stops = All.Exists(static one => one.Matters && !(_isDeaf && one._isReady));
+        if (stops)
         {
-            Signals.Add(PosixSignalRegistration.Create(PosixSignal.SIGTSTP, static signal =>
+            int turn = _turn;
+            _stop ??= PosixSignalRegistration.Create(PosixSignal.SIGTSTP, signal =>
             {
                 signal.Cancel = true;
-                Stop();
-            }));
-            Signals.Add(PosixSignalRegistration.Create(PosixSignal.SIGCONT, static _ => Continue()));
-            if (OperatingSystem.IsMacOS()) _looks = new Timer(static _ => FreeSignals(), null, Look, Look);
-            return;
+                if (turn == _turn) Stop();
+            });
+        }
+        else
+        {
+            _stop?.Dispose();
+            _stop = null;
         }
 
-        foreach (PosixSignalRegistration signal in Signals) signal.Dispose();
-        Signals.Clear();
-        _looks?.Dispose();
-        _looks = null;
+        if (listens)
+        {
+            _goOn ??= PosixSignalRegistration.Create(PosixSignal.SIGCONT, static _ => Continue());
+            if (_isWatched) return;
+            _isWatched = true;
+            new Thread(Watch, maxStackSize: 256 * 1024) { IsBackground = true, Name = "Consolette signals" }.UnsafeStart();
+        }
+        else
+        {
+            _goOn?.Dispose();
+            _goOn = null;
+        }
+    }
+
+
+    /// <summary>Looks again and again whether signals can come, as long as somebody listens. This is a thread of its own, because a timer waits for the pool too.</summary>
+    private static void Watch()
+    {
+        int late = 0, quick = 0;
+        while (true)
+        {
+            Thread.Sleep(Look);
+            if (OperatingSystem.IsMacOS()) FreeSignals();
+            (late, quick) = _asks ? (late + 1, 0) : (0, quick + 1);
+            lock (Gate)
+            {
+                if (_goOn is null)
+                {
+                    _isDeaf = _isWatched = false;
+                    return;
+                }
+
+                if ((_isDeaf ? quick : late) == Looks)
+                {
+                    if (!_isDeaf) _turn++;
+                    _isDeaf = !_isDeaf;
+                    Listen();
+                }
+            }
+
+            if (_asks || !(_isDeaf || IsPoolFull())) continue;
+            _asks = true;
+            ThreadPool.UnsafeQueueUserWorkItem(static _ => _asks = false, null);
+        }
+    }
+
+    /// <summary>True when something new has to wait there. Most programs never use the pool, and for them it is not even started.</summary>
+    private static bool IsPoolFull()
+    {
+        if (ThreadPool.PendingWorkItemCount > 0) return true;
+        ThreadPool.GetMinThreads(out int fewest, out _);
+        ThreadPool.GetMaxThreads(out int most, out _);
+        ThreadPool.GetAvailableThreads(out int free, out _);
+        return most - free >= fewest;
     }
 
     /// <summary>Ctrl+Z came as a key, because the terminal does not make a signal of it. The whole line of the shell stops, as with the signal.</summary>

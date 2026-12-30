@@ -26,7 +26,7 @@ internal sealed class ConsoleGuard : IDisposable
         {
             stage.Continue(stopped);
             stopped = false;
-        });
+        }, isReady: true);
         _console = new CaughtConsole(stage);
     }
 

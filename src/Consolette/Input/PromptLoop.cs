@@ -68,7 +68,7 @@ internal static class PromptLoop
         bool stopped = false, gone = false, drops = question.IsCareful && keys is not null;
         var drawing = new Lock();
         bool aside = false, sleeps = false, wakes = false; // another question has the terminal, or the shell after Ctrl+Z
-        var pulse = new Pulse(TimeProvider.System);
+        Pulse? pulse = null;
 
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
@@ -94,7 +94,8 @@ internal static class PromptLoop
             lastMoment = new LastMoment(() => region.WriteCodes(region.ToTheEnd + off));
         }
 
-        using ShellStop? sleep = keys is null or StreamKeys || !region.KeepsLine || question.UsesWindow ? null : new ShellStop(Sleep, Wake);
+        using ShellStop? sleep = keys is null or StreamKeys || !region.KeepsLine || question.UsesWindow ? null : new ShellStop(Sleep, () => Wake(stopped: false));
+        if (sleep is not null) pulse = Pulse.OfProgram();
         (turn.Aside, turn.Back) = (StepAside, ComeBack);
         string end = Said("cancelled");
         try
@@ -287,17 +288,18 @@ internal static class PromptLoop
             }
         }
 
-        void Wake()
+        void Wake(bool stopped)
         {
             lock (drawing)
             {
-                if (!sleeps && !pulse.MayHaveStopped) return; // zsh says "go on" to programs too that never stopped
+                if (!sleeps && !stopped && pulse?.MayHaveStopped != true) return; // zsh says "go on" to programs too that never stopped
                 sleeps = false;
                 if (aside) return;
                 if (on.Length > 0) region.WriteCodes(on);
                 region.Forget();
                 (shown, lastKey) = (null, clock.GetTimestamp());
                 Volatile.Write(ref wakes, true);
+                pulse?.Heard();
             }
         }
 
@@ -306,7 +308,9 @@ internal static class PromptLoop
             // The countdown and the moving sign need a new frame now and then, everything else waits for a key.
             long from = clock.GetTimestamp();
             double seconds = check is not null || works ? 0.08 : left is { } time ? time.TotalSeconds - Math.Ceiling(time.TotalSeconds) + 1 : double.MaxValue;
-            while (!keys!.PeekKey())
+            Func<bool> isKey = keys!.PeekKey;
+            pulse?.GoOn(16);
+            while (!isKey())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 KeepMark();
@@ -316,7 +320,7 @@ internal static class PromptLoop
                 if ((screen ?? region.Window)?.Waits(question) == true) return;
                 if (check is { IsCompleted: true } || clock.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
-                pulse.Beat(16);
+                if (pulse?.Beat(16, isKey) == true) Wake(stopped: true);
             }
         }
 

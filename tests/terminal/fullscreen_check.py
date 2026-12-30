@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SHOW, ONLY = "--show" in sys.argv, [name for name in sys.argv[1:] if not name.startswith("-")]
 sys.argv = [sys.argv[0], "samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll"]
 import resize_check as rc
+import screen_check as sc
 
 PROGRAM = r'''
 using Consolette;
@@ -173,6 +174,21 @@ while True:
 code = os.waitstatus_to_exitcode(status)
 sys.exit(128 - code if code < 0 else code)
 """]
+
+
+def is_stopped(r):
+    """True when the program that the small shell has started is stopped, as by Ctrl+Z."""
+    said = subprocess.run(["ps", "-axo", "ppid=,state="], capture_output=True, text=True).stdout
+    return any(line.split()[0] == str(r.process.pid) and line.split()[1].startswith("T") for line in said.splitlines())
+
+
+def as_in_a_shell(r):
+    """A shell has its own settings for the terminal, and the program that goes on finds these. They come from the side of the programs: when they
+    come from the other one, macOS throws away what nobody has read yet."""
+    settings = termios.tcgetattr(r.master)
+    settings[3] |= termios.ICANON | termios.ECHO | termios.ISIG
+    settings[6][termios.VINTR] = b"\x03"
+    termios.tcsetattr(sc.KEPT[r.master][0], termios.TCSANOW, settings)
 
 
 def check(job):

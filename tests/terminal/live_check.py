@@ -23,13 +23,19 @@ usage: python3 tests/terminal/live_check.py [--show]
   14. the time beside some work becomes one line, a countdown leaves nothing at its end, Ctrl+C ends the program in it with 130, and a clock
      in a full screen moves by itself;
   15. a program that was stopped by force goes on below the text of the shell, and after a "go on" that nobody needs, as zsh sends it,
-     everything is there only once.
+     everything is there only once;
+  16. Ctrl+Z stops a progress at once and leaves a visible cursor, and "fg" brings it back, also when the work of the program has taken all
+     threads and no signal can come.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, signal, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import input_check as ic
 from input_check import CTRL_C, DOWN, ENTER, Tool
+import resize_check as rc
+import fullscreen_check as fc
+import screen_check as sc
+from fullscreen_check import as_in_a_shell, is_stopped
 
 ic.PROGRAM = '''using System.Net;
 using System.Net.Sockets;
@@ -37,6 +43,7 @@ using System.Runtime.InteropServices;
 using Consolette;
 if (args.Contains("tty")) UI.Prompts.Input = PromptInput.Terminal;
 string id = $"pid {Environment.ProcessId}.";
+if (args.Contains("busy")) for (int i = 0; i < 100_000; i++) _ = Task.Run(() => Thread.Sleep(100)); // nothing else comes to its turn there
 switch (args[0])
 {
     case "ask": Console.Error.WriteLine(id); Console.WriteLine("got " + UI.Ask("Name")); break;
@@ -609,9 +616,9 @@ def cases(app):
         t.end()
         return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("after" not in t.lines(), "the program goes on"))
 
-    def stop_by_force(mode, need):
+    def stop_by_force(mode, need, *args):
         """Somebody stops the program, the shell writes its text, and "fg" lets the program go on."""
-        t = LiveTool(app, mode, need=need)
+        t = LiveTool(app, mode, *args, need=need)
         t.kill(signal.SIGSTOP)
         t.wait(quiet=0.2, limit=0.5)
         old = t.lines()
@@ -624,18 +631,60 @@ def cases(app):
         t.wait(quiet=0.3, limit=0.5)
         return t, old + ["suspended", "$ fg"]
 
-    def a_picture_after_a_stop_by_force():
-        t, before = stop_by_force("bar", "Work")
+    def a_picture_after_a_stop_by_force(*args):
+        t, before = stop_by_force("bar", "Work", *args)
         shown = t.lines()
         t.keys(CTRL_C)
         t.end()
         return t.problems((shown[:-1] == before and "Work" in shown[-1], f"not below the text of the shell: {shown}"),)
 
-    def a_question_after_a_stop_by_force():
-        t, before = stop_by_force("ask", "? Name")
+    def a_picture_after_a_stop_by_force_while_all_threads_work():
+        return a_picture_after_a_stop_by_force("busy")
+
+    def a_question_after_a_stop_by_force(*args):
+        t, before = stop_by_force("ask", "? Name", *args)
         t.keys("Ann", ENTER)
         t.end()
         return t.problems((t.lines() == before + ["✓ Name  Ann", "got Ann"], f"not below the text of the shell: {t.lines()}"),)
+
+    def a_question_after_a_stop_by_force_while_all_threads_work():
+        return a_question_after_a_stop_by_force("busy")
+
+    def ctrl_z_in_a_progress(*args):
+        r = rc.Run([*fc.JOB, "dotnet", app, "bar", *args], 20, 60, need="Work", limit=0.1)  # it is never quiet
+        lines = lambda: [line for line in r.lines() if line]
+        checks = []
+
+        def expect(ok, why):
+            rc.until(r, ok, 8)
+            checks.append((ok(), why))
+            return ok()
+
+        if args:
+            expect(lambda: r.screen.visible, "nobody sees that no signal can come")
+        for i in (1, 2):
+            os.write(r.master, b"\x1a")
+            if not expect(lambda: is_stopped(r), f"Ctrl+Z does not stop it, {i}"):
+                r.close()
+                return [why for ok, why in checks if not ok], "\n".join("      |" + line for line in lines())
+            expect(lambda: r.screen.visible, f"the shell has no cursor, {i}")
+            before = [*lines(), "suspended", "$ fg"]
+            as_in_a_shell(r)
+            os.write(sc.KEPT[r.master][0], b"\r\nsuspended\r\n$ fg\r\n")
+            r.wait(quiet=1, limit=1)
+            r.process.send_signal(signal.SIGCONT)
+            expect(lambda: len(lines()) > len(before), f"the picture is not back, {i}")
+            r.wait(quiet=0.5, limit=0.5)
+            shown = lines()
+            checks.append((shown[:-1] == before and "Work" in shown[-1], f"not below the text of the shell: {shown}"))
+        os.write(r.master, CTRL_C)
+        rc.until(r, lambda: r.process.poll() is not None, 8)
+        checks += [(r.process.poll() == 130, f"the exit code is {r.process.poll()}"), (r.screen.visible, "the cursor stays hidden")]
+        r.close()
+        return [why for ok, why in checks if not ok], "\n".join("      |" + line for line in lines())
+
+    def ctrl_z_in_a_progress_while_all_threads_work():
+        return ctrl_z_in_a_progress("busy")
 
     def a_picture_and_a_go_on_that_nobody_needs():
         t = LiveTool(app, "bar", need="Work")
