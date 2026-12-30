@@ -94,7 +94,7 @@ switch (args[0])
     case "status": { using var status = UI.Status("Connecting"); Thread.Sleep(300); status.Ok("Connected"); status.Text("Loading"); Thread.Sleep(300); status.Error("No answer"); } break;
     case "statusask": UI.Status("Working", s => { Thread.Sleep(200); Console.WriteLine("answer " + UI.Confirm("Go on now?")); Thread.Sleep(600); }); break;
     case "steps": new TaskList().Add("Build", s => { s.Text("12 projects"); Thread.Sleep(200); }).Group("Test", g => g.Together().Add("a", () => Thread.Sleep(150)).Add("b", () => Thread.Sleep(100))).Add("Upload", () => throw new Exception("no answer")).Add("Restart", () => { }).Run(); break;
-    case "write": UI.Write("Copying ... "); UI.Write($"<success>{3}</> files of {1500:bytes} "); UI.Say("done"); break;
+    case "write": UI.Write("Copying ... "); UI.Write($"<success>{3}</> files of {1500:bytes} "); Thread.Sleep(600); UI.Say("done"); break; // so slow is a busy computer
     case "writelive": UI.Status("Working", s => { Thread.Sleep(150); UI.Write("wri"); Thread.Sleep(150); UI.Write($"<b>tt</>en\n"); Thread.Sleep(150); }); break;
     case "log": UI.Log.From("Web").Info("Server started and it is ready for a lot of people now", ("port", 5000)); break;
     case "stopped": case "crash": case "exit": UI.TabProgress = true; UI.Progress("Copy", 100, t =>
@@ -306,7 +306,8 @@ def job(item):
             out = subprocess.run([*app, arg], capture_output=True, text=True, timeout=30).stdout
             lines = between(out.split("\n"))
         else:
-            run = rc.Run([*app, arg], *size, need="now?" if arg.startswith("confirm") else "B", limit=8)
+            # The whole line, because "1.5 kB" has a B too, and the rest of that line comes later.
+            run = rc.Run([*app, arg], *size, need="now?" if arg.startswith("confirm") else "\nB\n", limit=8)
             lines = between(run.lines())
             if arg.startswith("confirm"):
                 lines = [l for l in lines if l.strip()]

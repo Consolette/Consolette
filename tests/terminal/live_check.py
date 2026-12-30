@@ -93,7 +93,7 @@ switch (args[0])
         break;
     case "rest-bar": Console.Write("Hello "); UI.Progress("Work", 10, task => Slowly(task, 10)); break;
     case "rest-status": Console.Write("Hello "); UI.Status("Work", () => Thread.Sleep(200)); break;
-    case "rest-ask": Console.Write("Hello "); Console.WriteLine("got " + UI.Ask("Name")); break;
+    case "rest-ask": Console.Write("Hello "); Thread.Sleep(700); Console.WriteLine("got " + UI.Ask("Name")); break; // so slow is a busy computer
     case "rest-table": Console.Write("Hello "); new Table("A", "B").Row(1, 2).Print(); break;
     case "rest-say": Console.Write("Hello "); UI.Say($"<b>you</>"); break;
     case "caught":
@@ -411,7 +411,7 @@ def cases(app):
         bad, pictures = [], []
         for mode, keys, first, second in (("bar", (), "Hello", "✓ Work"), ("status", (), "Hello", "✓ Work"), ("ask", ("Ann", ENTER), "Hello", "✓ Name  Ann"),
                                           ("table", (), "Hello", "A  B"), ("say", (), "Hello you", None)):
-            t = LiveTool(app, "rest-" + mode, need="Hello")
+            t = LiveTool(app, "rest-" + mode, need="? Name" if keys else "Hello")  # a key that comes before the question stands beside "Hello"
             t.keys(*keys)
             t.end()
             lines = t.lines()
