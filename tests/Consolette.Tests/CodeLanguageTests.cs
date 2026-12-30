@@ -91,6 +91,16 @@ public class CodeLanguageTests
     public void A_file_name_says_the_language(string file, string language) =>
         Assert.Same(CodeLanguage.Find(language), CodeLanguage.Find(file));
 
+    [Theory]
+    [InlineData("csharp", true)]
+    [InlineData("Program.cs", true)]
+    [InlineData("Dockerfile", true)]
+    [InlineData("plain", false)]
+    [InlineData("notes.txt", false)]
+    [InlineData("README", false)]
+    [InlineData("", false)]
+    public void A_program_can_ask_for_a_language(string name, bool has) => Assert.Equal(has, CodeLanguages.Has(name));
+
     [Fact]
     public void Every_language_has_one_name_in_the_list()
     {

@@ -16,6 +16,10 @@ internal static class Samples
 {
     public static IReadOnlyList<Sample> All { get; } =
     [
+        Draws("Data", "show", "The output of a command, in the way that fits it", "docker images | cui show",
+            () => Known("REPOSITORY   TAG       IMAGE ID       CREATED       SIZE\npostgres     17        f49abb9855df   2 weeks ago   438MB\nnginx        1.27      a830707172e8   3 weeks ago   192MB\n")),
+        Draws("Data", "show", "JSON as a table, when it is a list", "curl -s https://example.com/servers.json | cui show",
+            () => Known("""[{"name":"web-1","town":"London","cpu":41},{"name":"mail","town":"Leeds","cpu":12}]""")),
         Runs<TableStyle>("Data", "table", "A table from words, CSV, JSON or a command", typeof(TableStyles), "Name,Region,Load", "api-1,London,41.5", "worker-1,Durham,12.0"),
         Runs("Data", "table", "Sorted, with a sum", "Item,Price", "Tea,3.20", "Coffee,4.10", "Cake,5.50", "--sort", "-Price", "--total", "--style", "Rounded"),
         Runs<KeyValueListStyle>("Data", "list", "Names and values", typeof(KeyValueListStyles), "Host=api-1", "Region=London", "Load=41%"),
@@ -145,6 +149,13 @@ internal static class Samples
     private static IEnumerable<string> Names<TStyle>([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type presets) where TStyle : class => Styles.Of<TStyle>(presets).Select(s => s.Key);
 
     private static string Line(string command, string[] words) => $"cui {command} {string.Join(' ', words.Select(word => word.Contains(' ') || word.Contains('<') ? $"\"{word}\"" : ShellText.Quote(word)))}";
+
+    /// <summary>What "cui show" makes of a text. In a narrow window columns stay as they are.</summary>
+    private static void Known(string text)
+    {
+        if (KnownText.Find(text, Program.Width) is { } known) Program.Print(known);
+        else Program.Raw(text.TrimEnd('\n'));
+    }
 
     private static void Run(string[] words, string? look)
     {

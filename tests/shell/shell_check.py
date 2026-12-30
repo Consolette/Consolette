@@ -18,6 +18,7 @@ screen_check.ROWS, screen_check.COLS = 30, 100
 parser = argparse.ArgumentParser()
 parser.add_argument("folder")
 parser.add_argument("--need", default="")
+parser.add_argument("--only", default="", help="only these parts while you work on one, such as show,zsh")
 options = parser.parse_args()
 CUI = os.path.realpath(os.path.join(options.folder, "cui"))
 if not os.path.exists(CUI):
@@ -83,6 +84,10 @@ class Shell:
         self.text += new
         return plain(new)
 
+    def pause(self, seconds):
+        """Reads for this time, whatever comes."""
+        return self.read("(?!)", seconds)
+
     def shown(self):
         """The screen as a person sees it. A moving picture writes only what changed, so its output alone says little."""
         return "\n".join(screen_check.text(self.screen))
@@ -116,7 +121,7 @@ class Shell:
         self.send(typed + "\t")
         got = self.read(expect, limit)
         self.send("\x15")
-        self.read("$^", 0.1)
+        self.pause(0.1)
         return got
 
     def close(self):
@@ -330,6 +335,54 @@ def stops(name):
         check(f"{name}: a function can tidy up after Ctrl+C, and no file stays behind", os.path.exists(home + "/tidy") and not glob.glob(home + "/cui.*"), str(os.listdir(home)))
     finally:
         shutil.rmtree(home, ignore_errors=True)
+
+
+def show():
+    """cui show in sh: a table for a person, and every byte as it was for everything else."""
+    home = new_home("show")
+    with open(f"{home}/bytes", "wb") as file:
+        file.write(os.urandom(300_000))
+    with open(f"{home}/people.csv", "w") as file:
+        file.write("name,town\nAnn,London\n")
+    with open(f"{home}/bin/stubborn", "w") as file:
+        file.write("#!/bin/sh\ntrap '' INT\nwhile echo still here; do sleep 0.1; done\n")
+    os.chmod(f"{home}/bin/stubborn", 0o755)
+    shell = plain_shell(home)
+    try:
+        def shows(what, line, wanted, wanted_code="0", keys=()):
+            shell.run("clear")
+            got, code = shell.run(line, keys=keys)
+            check(f"show: {what}", wanted in shell.shown() and code == wanted_code, f"{code}\n{shell.shown()}")
+
+        shows("columns become a table", "printf 'NAME   SIZE\\nweb      12\\n' | cui show", "\nNAME  SIZE\n──────────\nweb     12\n")
+        shows("a file too", "cui show people.csv", "\nname  town\n────────────\nAnn   London\n")
+        shows("other text stays", "printf 'one   two\\nthree\\n\\n  four' | cui show; echo", "\none   two\nthree\n\n  four\n")
+        shows("text with colors keeps them", "printf '\\033[1mNAME\\033[0m   SIZE\\nweb      12\\n' | cui show | cat; printf '\\033[1mNAME\\033[0m   SIZE\\nweb      12\\n' | cui show", "NAME   SIZE\nweb      12\nNAME   SIZE\nweb      12\n")
+        check("show: the colors are really there", "\x1b[1mNAME\x1b[0m   SIZE" in shell.text, shell.text[-300:])
+        shows("nothing is nothing", "printf '' | cui show; echo end", "\nend\n")
+        shows("without a pipe it says what is missing", "cui show", "Nothing to show", "2")
+        shows("a file that is not there is a mistake", "cui show nothing.csv", "There is no file \"nothing.csv\"", "2")
+        shows("every byte goes through a pipe", "cui show < bytes | cmp - bytes && echo the same", "\nthe same\n")
+        shows("a file goes through a pipe too", "cui show people.csv | cmp - people.csv && echo the same", "\nthe same\n")
+        shows("with --width it is drawn in a pipe too", "cui show people.csv --width 40 | cat", "\nAnn   London\n")
+        # The first line says that this is no table, so nobody waits for the second one.
+        shows("a text comes line by line", "{ echo 'asking web'; read x </dev/tty; echo $x; } | cui show", "\nasking web\nred\nred\n", keys=[("asking web\n", "red\r")])
+        shows("what could be a table is shown after a while", "{ printf 'NAME   SIZE\\nweb      12\\n'; read x </dev/tty; echo $x; } | cui show", "\nNAME   SIZE\nweb      12\nred\nred\n", keys=[("12\n", "red\r")])
+        shell.send("stubborn | cui show\r")
+        shell.read("still here\n", 5)
+        shell.send("\x03")
+        shell.pause(0.3)
+        after = shell.pause(0.3)
+        shell.send("\x03")
+        got, code = shell.run("echo it ended")
+        check("show: the first Ctrl+C is for the program, the second one ends both", "still here" in after and "it ended\n" in got, f"{after}\n{got}")
+    finally:
+        shell.close()
+        shutil.rmtree(home, ignore_errors=True)
+    got = ends("yes | cui show | head -2")
+    check("show: it ends when nobody reads its lines", got == ("y\ny\n", 0), str(got))
+    got = ends("(yes; echo $? >&2) 2>/dev/null | cui show | head -1; seq 1 300000 | cui show | tail -1")
+    check("show: long texts go through", got == ("y\n300000\n", 0), str(got))
 
 
 def zsh():
@@ -701,7 +754,7 @@ def guarded(name, work):
 
 # The hook starts this in the background, and there the shell switches Ctrl+C off for everything below it.
 signal.signal(signal.SIGINT, signal.default_int_handler)
-todo = [("pipe", pipes), ("spin", spins), ("install", install), ("asks", asks), ("shows", shows), ("page", page)]
+todo = [("pipe", pipes), ("spin", spins), ("install", install), ("asks", asks), ("shows", shows), ("show", show), ("page", page)]
 for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]:
     if shutil.which(name):
         todo.append((name, work))
@@ -709,8 +762,9 @@ for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]
         check(f"{name} is installed", False)
     else:
         print(f"  [skip] {name} is not installed")
+only = options.only.split(",") if options.only else [name for name, _ in todo]
 with concurrent.futures.ThreadPoolExecutor() as pool:
-    list(pool.map(lambda job: guarded(*job), todo))
+    list(pool.map(lambda job: guarded(*job), [job for job in todo if job[0] in only]))
 
 for name, ok, detail in results:
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + ("" if ok else f"\n        {detail!r}"))

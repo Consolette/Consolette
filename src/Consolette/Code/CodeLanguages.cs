@@ -21,6 +21,9 @@ public static class CodeLanguages
 
     /// <summary>One name for every language, with your own ones.</summary>
     public static IReadOnlyList<string> All => CodeLanguage.Names;
+
+    /// <summary>True when code gets colors in this language. A file name such as "Program.cs" works too.</summary>
+    public static bool Has(string language) => CodeLanguage.Find(language) != CodeLanguage.Kind.Plain;
 }
 
 /// <summary>

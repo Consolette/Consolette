@@ -25,7 +25,7 @@ internal static class Program
             .Flag("plain", "Words and no drawings, for a screen reader")
             .Before(Prepare)
             .OnError(Explain)
-            .Section("Data").Commands(DataCommands.Add)
+            .Section("Data").Commands(ShowCommand.Add).Commands(DataCommands.Add)
             .Section("Charts").Commands(ChartCommands.Add)
             .Section("Text").Commands(TextCommands.Add).Commands(ReportCommands.Add)
             .Section("Files").Commands(CodeCommands.Add).Commands(ReadCommands.Add)
@@ -58,6 +58,9 @@ internal static class Program
 
     /// <summary>True when the user wants an own width.</summary>
     public static bool HasOwnWidth => _width is not null;
+
+    /// <summary>True when somebody looks at the output, or wants a picture in a pipe or a file too: with <c>--color always</c> or <c>--width</c>.</summary>
+    public static bool IsSeen => UI.Output.IsInteractive || _color == "always" || HasOwnWidth;
 
     /// <summary>The columns that there are, or that the user wants.</summary>
     public static int Width => Math.Min(_width ?? int.MaxValue, UI.Output.Width);

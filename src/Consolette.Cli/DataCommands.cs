@@ -88,10 +88,7 @@ internal static class DataCommands
             return;
         }
 
-        Table table = new Table([.. data.Headers]).ShowHeader(header).Numbered(numbered).Expand(expand);
-        for (int c = 0; c < data.Headers.Count; c++)
-            if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
-        table.Rows(data.Rows.Select(row => row.Select(object? (cell) => cell).ToArray()));
+        Table table = TableOf(data).ShowHeader(header).Numbered(numbered).Expand(expand);
         if (total)
         {
             table.Footer([.. Enumerable.Range(0, data.Headers.Count).Select(object? (c) =>
@@ -101,6 +98,21 @@ internal static class DataCommands
         if (title is not null) table.Title(title);
         if (style is not null) table.Style(style);
         Program.Print(table);
+    }
+
+    /// <summary>The rows with their names. Numbers stand on the right.</summary>
+    /// <param name="data">The rows.</param>
+    /// <param name="shorten">Long texts end with "…" and do not wrap.</param>
+    public static Table TableOf(Data data, bool shorten = false)
+    {
+        var table = new Table([.. data.Headers]);
+        for (int c = 0; c < data.Headers.Count; c++)
+        {
+            if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
+            else if (shorten) table.Column(data.Headers[c], column => column.Shorten());
+        }
+
+        return table.Rows(data.Rows.Select(row => row.Select(object? (cell) => cell).ToArray()));
     }
 
     /// <summary>A server without entries is no mistake, so a script goes on.</summary>

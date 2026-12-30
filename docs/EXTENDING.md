@@ -260,7 +260,7 @@ For a question: `public static string AskPin() => new PinBox().Ask();`. For a me
 
 ## Languages for code
 
-`UI.Code` knows about 30 languages. Name the words of yours once, at the start of the program. Markdown, `CodeBlock` and `DiffView` know it then too.
+`UI.Code` knows about 30 languages, and `CodeLanguages.Has("app.cs")` says whether a file is in one of them. Name the words of yours once, at the start of the program. Markdown, `CodeBlock` and `DiffView` know it then too.
 
 ```csharp
 CodeLanguages.Add("hcl tf", l => l.Keywords("resource variable module").Constants("true false").Comments("#", "/*", "*/"));

@@ -34,6 +34,10 @@ public class DataTests
     public void Csv_keeps_what_is_in_quotes() =>
         Assert.Equal("name|note\na,b|say \"hi\"\nc|two\nlines\nd|", Show(Data.Parse("name,note\r\n\"a,b\",\"say \"\"hi\"\"\"\r\nc,\"two\nlines\"\nd,\"\"\n")));
 
+    [Fact]
+    public void Spaces_before_a_tab_only_fill_the_column_up() => // "helm list" does it
+        Assert.Equal("NAME|STATUS\nweb|deployed\n db|failed", Show(Data.Parse("NAME\tSTATUS  \nweb \tdeployed\n db \tfailed  \n")));
+
     [Theory]
     [InlineData("name,load\napi,41\nworker,12,\n", "name|load\napi|41\nworker|12", "Line 3 has 3 values, the head has 2")]
     [InlineData("name,load\n\"a\nb\",41\n\nworker\ndb,7,x\nweb,3\nx,1\n", "name|load|\na\nb|41|\nworker||\ndb|7|x\nweb|3|\nx|1|", "Line 5 has 1 value, the head has 2 (1 more like this)")]

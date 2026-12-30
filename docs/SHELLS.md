@@ -4,6 +4,7 @@
 without anything else to install, and it starts in a few milliseconds.
 
 ```sh
+docker ps | cui show
 df -h | cui table --style Rounded
 git ls-files | cui tree --style Folders
 cui chart api=41 worker=12 db=77 --style Gradient
@@ -57,6 +58,21 @@ Add one line to the settings of your shell:
 
 In zsh the line goes below `compinit`. With `--keys`, Ctrl+R finds an old command and Alt+C goes to
 a folder: `eval "$(cui init zsh --keys)"`.
+
+## Tables without another word
+
+`cui show` finds out what it gets. Columns, CSV and lists in JSON become a table, other JSON and patches
+get colors, and every other text stays as it is.
+
+```sh
+docker ps | cui show
+curl -s https://example.com/servers.json | cui show
+git diff | cui show
+cui show README.md
+```
+
+`cui show` draws only what it knows for sure: the first line has to look like names of columns. For everything else
+take `cui table`, which believes what you say. With `--width 80` or `--color always` it draws in a pipe and in a file too.
 
 ## Functions for zsh, bash and fish
 

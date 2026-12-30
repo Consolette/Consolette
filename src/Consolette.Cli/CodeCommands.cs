@@ -56,7 +56,7 @@ internal static class CodeCommands
             .Option<UiColor?>("on", "A color behind transparent parts", null).Called("color")
             .Flag("gray", "Without colors")
             .Option<PixelStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<PixelStyle>(typeof(PixelStyles))).Called("name")
-            .Do(Show)
+            .Do(ShowPicture)
             .Example("cui picture logo.png --height 12", "A small one")
             .Example("cui picture photo.jpg", "As large as the window, and upright")
             .Example("cui picture logo.png --on white", "A dark logo in a dark terminal")
@@ -132,7 +132,8 @@ internal static class CodeCommands
         Program.Print(view);
     }
 
-    private static void Show(string file, int? height, string? cut, int? turn, UiColor? on, bool gray, PixelStyle? style)
+    /// <summary>Shows a picture, as large as the window. One that moves goes on until a key is pressed.</summary>
+    public static void ShowPicture(string file, int? height = null, string? cut = null, int? turn = null, UiColor? on = null, bool gray = false, PixelStyle? style = null)
     {
         Picture picture;
         try

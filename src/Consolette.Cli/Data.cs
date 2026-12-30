@@ -121,7 +121,8 @@ internal sealed class Data
         return false;
     }
 
-    private static bool IsYear(string? text) => text?.Trim() is { Length: 4 } four && int.TryParse(four, NumberStyles.None, CultureInfo.InvariantCulture, out int year) && year is >= 1900 and < 2100;
+    /// <summary>True for "2026". It is a number and also a name for a column.</summary>
+    public static bool IsYear(string? text) => text?.Trim() is { Length: 4 } four && int.TryParse(four, NumberStyles.None, CultureInfo.InvariantCulture, out int year) && year is >= 1900 and < 2100;
 
     public Data Take(int rows) => With(Headers, Rows.Take(rows));
 
@@ -209,6 +210,8 @@ internal sealed class Data
     {
         var lines = new List<int>();
         List<string[]> records = Csv(text, mark, lines);
+        // "helm list" fills its values up with spaces before every tab.
+        if (mark == '\t') records = records.ConvertAll(record => Array.ConvertAll(record, cell => cell.TrimEnd()));
         int[] wrong = [.. Enumerable.Range(0, records.Count).Where(i => records[i].Length != records[0].Length)];
         if (wrong.Length == 0) return FromRecords(records);
         int count = records[wrong[0]].Length;
@@ -233,8 +236,8 @@ internal sealed class Data
 
     private static bool IsColumnName(string text) => text.Length > 0 && (char.IsLetter(text[0]) || text[0] is '_' or '#' or '%' || IsYear(text));
 
-    // The mark that stands equally often in every line, or null.
-    private static char? CsvMark(string text)
+    /// <summary>The mark that stands equally often in every line, or null.</summary>
+    public static char? CsvMark(string text)
     {
         string[] lines = [.. text.Split('\n').Where(l => l.Length > 0).Take(20)];
         if (lines.Length == 0) return null;

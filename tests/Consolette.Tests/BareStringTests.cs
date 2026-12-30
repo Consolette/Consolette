@@ -62,7 +62,7 @@ public sealed class BareStringTests
         "UI.App.name", "UiCommand.Argument.name", "UiCommand.Arguments.name", "UiCommand.Count.name", "UiCommand.Flag.name",
         "UiCommand.Option.name", "UiCommand.Options.name", "UiCommand.Pairs.name", "UiCommand.Rest.name", "UiCommandBase.Command.name",
         // languages and the names in objects
-        "TextArea.Language.name", "TextBox.Language.name", "CodeLanguages.Add.names", "CodeLanguageBuilder.Constants.words",
+        "TextArea.Language.name", "TextBox.Language.name", "CodeLanguages.Add.names", "CodeLanguages.Has.language", "CodeLanguageBuilder.Constants.words",
         "CodeLanguageBuilder.Keywords.words", "CodeLanguageBuilder.Types.words", "JsonView.Hide.names", "ObjectView.Hide.names",
         "FilePrompt.Only.names", "ColumnOptions.Name.name",
         // the texts of a list of strings; single texts go in as components
