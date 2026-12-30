@@ -44,7 +44,7 @@ No key for nuget.org is stored, and the one for Homebrew can only write into tha
 2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
 3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository.
 
-"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, the key too, and publishes nothing.
+"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew, and publishes nothing.
 
 ## The website
 
