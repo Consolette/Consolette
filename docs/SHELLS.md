@@ -235,9 +235,9 @@ and when a function ends with `exit`. In bash and zsh Ctrl+C ends the command an
 and PowerShell this is not tested yet. When the output is not a terminal, for example in a build on a
 server, there is no animation, only one line for the start and one for the end.
 
-`cui countdown` waits and shows how much time is left, for example `90s`, `5m` or `1h30m`. At the end nothing stays on the
-screen, and Ctrl+C ends the script too. `--style Digits` can be read from far away. How long a command takes stands behind
-its name after `cui spin`.
+`cui countdown` waits and shows how much time is left, for example `90s`, `5m` or `1h30m`. As on a kitchen timer `1:30` is a
+minute and a half, and `1:30:00` has hours. At the end nothing stays on the screen, and Ctrl+C ends the script too.
+`--style Digits` can be read from far away. How long a command takes stands behind its name after `cui spin`.
 
 Keys that somebody presses meanwhile are not shown. A command that reads from the terminal still gets its lines.
 

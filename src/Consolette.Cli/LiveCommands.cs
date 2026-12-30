@@ -34,7 +34,7 @@ internal static class LiveCommands
             .About("When the output goes into a pipe or a file, the lines go there too."));
 
         cui.AddCommand("countdown", "Waits and shows how much time is left", c => c
-            .Argument<TimeSpan>("time", "How long: 90s, 5m or 1h30m")
+            .Argument<TimeSpan>("time", "How long: 90s, 5m, 1h30m, or 1:30 for a minute and a half").ParseWith(Times.Read)
             .Argument<string>("text", "What it is for", "")
             .Option<TimeCounterStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TimeCounterStyle>(typeof(TimeCounterStyles))).Called("name")
             .Do(Countdown)

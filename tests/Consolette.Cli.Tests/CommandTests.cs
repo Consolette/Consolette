@@ -63,12 +63,28 @@ public class CommandTests
         Assert.Equal(("", "▸ Break  50 ms", 0), (result.Output, result.Errors.TrimEnd(), result.ExitCode));
         Assert.Equal("running: Break  50 ms", Try("countdown", "50ms", "Break", "--plain").Errors.TrimEnd());
         Assert.Equal("▸ 50 ms", Try("countdown", "50ms").Errors.TrimEnd());
-        Assert.StartsWith("✗ <time> needs a duration like 90s, 5m or 1h30m, not \"5\".", Wrong("countdown", "5", "Break"));
+        Assert.Equal("▸ 0 ms", Try("countdown", "0:00").Errors.TrimEnd());
+        Assert.StartsWith("✗ <time> cannot be \"soon\": write 90s, 5m, 1h30m or 1:30", Wrong("countdown", "soon", "Break"));
         Assert.StartsWith("✗ <time> is missing.", Wrong("countdown"));
         Assert.Contains("Digits", Tab("countdown", "5m", "--style", ""));
         // On a terminal nothing stays. In a test the hours pass at once.
         Assert.Equal((0, ""), Cui.Ask(_ => { }, "countdown", "3h", "Break", "--style", "Ring"));
     }
+
+    [Theory]
+    [InlineData("90s", "1:30"), InlineData("90", "1:30"), InlineData("1:30", "1:30"), InlineData("0:90", "1:30"), InlineData("1m30s", "1:30"), InlineData("1M 30S", "1:30"), InlineData("1.5min", "1:30")]
+    [InlineData("1:30:00", "1:30:00"), InlineData("90:00", "1:30:00"), InlineData("1h30m", "1:30:00"), InlineData("1.5h", "1:30:00"), InlineData("2d", "48:00:00")]
+    [InlineData("250ms", "0:00.25"), InlineData("0:00.25", "0:00.25"), InlineData(" .25 ", "0:00.25"), InlineData("0", "0:00")]
+    public void A_time_is_read_as_on_a_kitchen_timer(string typed, string expected)
+    {
+        TimeSpan time = Times.Read(typed);
+        Assert.Equal(expected, $"{(time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time:mm}" : $"{time:%m}")}:{time:ss\\.FF}".TrimEnd('.'));
+    }
+
+    [Theory]
+    [InlineData(""), InlineData(" "), InlineData("soon"), InlineData("-5"), InlineData("5 x"), InlineData("s"), InlineData("1:"), InlineData(":30"), InlineData("1:2:3:4"), InlineData("1:30m"), InlineData("5m3")]
+    [InlineData("1.2.3s"), InlineData("NaN"), InlineData("Infinity"), InlineData("99999999999"), InlineData("９0s")]
+    public void What_is_no_time_is_refused(string typed) => Assert.Throws<FormatException>(() => Times.Read(typed));
 
     // What Tab offers in fish: one line for each word, with its help behind a tab.
     private static string[] Tab(params string[] words) => [.. Run(["[complete]", "fish", "cui", .. words]).Split('\n').Select(l => l.Split('\t')[0])];
