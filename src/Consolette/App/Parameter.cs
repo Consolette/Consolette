@@ -96,6 +96,12 @@ internal abstract class Parameter
 
     public abstract Type ValueType { get; }
 
+    /// <summary>True when the program reads the word with a function of its own, so nobody else knows how it is written.</summary>
+    public abstract bool IsReadByItself { get; }
+
+    /// <summary>The smallest and the largest value that is allowed.</summary>
+    public (object? Least, object? Most) Limits { get; protected set; }
+
     /// <summary>The value for "not given" as a word, empty when it is not worth a word or a secret.</summary>
     public abstract string FallbackText { get; }
 
@@ -183,6 +189,8 @@ internal sealed class Parameter<T> : Parameter
 
     public override Type ValueType => _word;
 
+    public override bool IsReadByItself => _parse is not null;
+
     public override object? Fallback => _fallback;
 
     public override string FallbackText => HasFallback && !IsSecret && Kind is not (ParameterKind.Flag or ParameterKind.Count) ? ValueText.Write(_fallback) : string.Empty;
@@ -190,7 +198,11 @@ internal sealed class Parameter<T> : Parameter
     public void Check(Func<T, bool> ok, string message) =>
         _checks.Add((ok, typed => typed is null ? $"{Label} {message}." : Said($"{Label} {message}, not \"{typed}\".")));
 
-    public void Range(T least, T most) => _checks.Add((value => ValueText.IsBetween(value, least, most), typed => NotInRange(least, most, typed)));
+    public void Range(T least, T most)
+    {
+        Limits = (least, most);
+        _checks.Add((value => ValueText.IsBetween(value, least, most), typed => NotInRange(least, most, typed)));
+    }
 
     /// <summary>The message is one sentence in every language, so it is made only when somebody has to read it.</summary>
     public string NotInRange(T least, T most, string? typed)

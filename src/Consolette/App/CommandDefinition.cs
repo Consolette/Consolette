@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Consolette;
 
 /// <summary>Everything that is known about one command. The builders with their types only fill it.</summary>
@@ -44,6 +46,10 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     // Only the first command, the app itself, uses these.
     public string? Version { get; set; }
+
+    /// <summary>What <c>--version</c> prints.</summary>
+    public string VersionText =>
+        Version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0";
 
     public Func<int, int>? After { get; set; }
 

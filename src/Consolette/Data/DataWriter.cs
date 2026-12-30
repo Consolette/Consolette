@@ -21,15 +21,17 @@ internal sealed class DataWriter
 
     // ------------------------------------------------------------------ groups
 
-    public void List<T>(IEnumerable<T> items, Action<T> write)
+    /// <summary>A list. The outermost one has a line for each item, another one only with <paramref name="lines"/>.</summary>
+    public void List<T>(IEnumerable<T> items, Action<T> write, bool lines = false)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack(); // a list can contain itself, and the end of the stack cannot be caught
-        string between = _text.Length == 0 ? "," + Environment.NewLine + " " : ",";
+        string line = lines || _text.Length == 0 ? Environment.NewLine + " " : string.Empty;
         bool any = false;
         _text.Append('[');
         foreach (T item in items)
         {
-            if (any) _text.Append(between);
+            if (any) _text.Append(',');
+            if (any || lines) _text.Append(line);
             any = true;
             write(item);
         }

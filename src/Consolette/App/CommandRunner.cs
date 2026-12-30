@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Consolette;
@@ -84,7 +83,7 @@ internal sealed class CommandRunner(CommandDefinition root)
 
         if (line.WantsVersion)
         {
-            UI.Say(root.Version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0");
+            UI.Say(root.VersionText);
             return 0;
         }
 

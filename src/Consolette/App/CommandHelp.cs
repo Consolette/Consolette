@@ -3,7 +3,19 @@ namespace Consolette;
 /// <summary>Makes the help page of a command from its definition.</summary>
 internal static class CommandHelp
 {
-    public static UiComponent Of(CommandDefinition command)
+    public static UiComponent Of(CommandDefinition command) => new HelpPage(command, Page(command));
+
+    /// <summary>The page for people. Another program gets the description instead, with <c>--help --json</c>.</summary>
+    private sealed class HelpPage(CommandDefinition command, Stack page) : UiBlock<HelpPage>
+    {
+        internal override bool HasData => true;
+
+        internal override void WriteData(DataWriter data) => CommandDescription.Write(data, command);
+
+        private protected override List<Row> Layout(int width, UiTheme theme) => page.RowsFor(width);
+    }
+
+    private static Stack Page(CommandDefinition command)
     {
         var page = new Stack().Gap(1);
         StyledLine title = UI.Line().Styled(command.FullName, UI.Theme.HeadingStyle).Text("  " + command.Help);

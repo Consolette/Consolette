@@ -90,6 +90,17 @@ public static class AppExamples
                     }));
                 app.Run(["list", "--json"]);
                 """),
+        Example.Of("App", "A description for programs", "With --help --json another program reads what a command takes, in the words of JSON Schema.",
+            () => JsonView.From(Stock().Test("add --help --json").Output),
+            code: """
+                var app = UI.App("shop", "Manages a small shop")
+                    .Json()
+                    .Command("add", "Adds an item", c => c
+                        .Argument<string>("name", "Its name")
+                        .Option("count|n", "How many", 1).Range(1, 100)
+                        .Do((name, count) => UI.Ok($"{count} x {name}")));
+                app.Run(["add", "--help", "--json"]);
+                """),
         Example.Of("App", "Its own shell", "Started without arguments the program asks for one command after the other. Tab, colors, a history and help work at once.",
             () => UI.Test(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter(), width: 60),
             code: """
@@ -117,6 +128,10 @@ public static class AppExamples
 
     private static UiCommandBase Stock() => UI.App("shop", "Manages a small shop")
         .Json()
+        .Command("add", "Adds an item", c => c
+            .Argument<string>("name", "Its name")
+            .Option("count|n", "How many", 1).Range(1, 100)
+            .Do((name, count) => UI.Ok($"{count} x {name}")))
         .Command("list", "Shows all items", c => c.Do(() =>
         {
             UI.Heading("In the shop");

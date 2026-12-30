@@ -871,6 +871,10 @@ app.Run(["list", "--json"]);
 The names come from the titles of the columns, `.Column("In stock", x => x.Count, c => c.Name("count"))` gives another one. A command that
 has more to say to a program than to a person asks for it: `if (UI.WantsJson) UI.Json(order);`. In a terminal the data has colors.
 
+`shop --help --json` describes the program itself: every command with its arguments and options, what each of them can be, the examples and
+the exit codes. `shop add --help --json` describes one command. The words for a value are those of JSON Schema, such as `type`, `enum`,
+`minimum` and `default`.
+
 ## Small programs
 
 A native program is one file that starts at once and needs no .NET. It carries only the parts of the library that it uses:

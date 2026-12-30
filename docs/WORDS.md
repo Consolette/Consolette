@@ -323,6 +323,7 @@ folder
 follow
 following
 from {0}
+from {0} to {1}
 go on
 go there
 half a page

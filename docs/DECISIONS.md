@@ -123,6 +123,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Data has all rows and no more than the rows.** `MaxRows`, totals, row numbers and captions are for the eye. The title of a group stands in every row, so a row is whole without the one before it.
 - **A name in JSON comes from the property or the title of the column, in camel case.** Data that had names before, from JSON, CSV, a database or a dictionary, keeps them. A name that comes twice gets a number.
 - **Two tables are two documents, one after the other,** as `jq` and others read them. A program that wants one asks `UI.WantsJson` and writes it with `UI.Json`.
+- **`--help --json` says what a value can be in the words of JSON Schema,** and in a sentence what they cannot say: "a duration like 90s, 5m or 1h30m". What is not there is not written, so a small program has a short description, with a line for each command.
 - **Times are written as ISO 8601 and never moved to another zone,** infinity is a text, because JSON has no number for it, and half of an emoji becomes the sign for a broken one.
 - **The website runs the playground as WebAssembly**, 3 MB and only after a click. A browser has one thread, so steps of a `TaskList` run directly there. Tab always belongs to the browser.
 - **Only two slow pictures in a row make the drawing slower.** The first picture is always slow, and on a busy computer the next ones came too late. A picture that is still being made when the program ends is not written any more.
