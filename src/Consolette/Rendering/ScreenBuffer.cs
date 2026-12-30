@@ -52,12 +52,10 @@ public sealed class ScreenBuffer
     /// <summary>Creates a growable buffer that starts at 0x0 and grows as content is written.</summary>
     public static ScreenBuffer Create() => new(0, 0, growable: true);
 
-    /// <summary>Prints the buffer content and returns the rows used.</summary>
-    public int Print()
+    /// <summary>Prints the buffer content.</summary>
+    public void Print()
     {
-        if (_width == 0 || _height == 0) return 0;
-        UI.Output.WriteFrame(this);
-        return Height;
+        if (_width > 0 && _height > 0) UI.Output.WriteFrame(this);
     }
 
     /// <summary>Clears every cell to blank with the plain style.</summary>

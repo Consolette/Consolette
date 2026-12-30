@@ -839,6 +839,8 @@ Commands
 More about a command: shop add --help
 ```
 
+A number that `.Do(…)` gives back is the exit code, and without one it is 0: `.Do(() => orders.Count == 0 ? 1 : 0)`.
+
 With `.Ask()` behind an argument or option, a person who forgets it is asked: a list for fixed words, yes or no
 for a flag, else a line of text with the same rules. In a pipe and on a build server it stays an error.
 

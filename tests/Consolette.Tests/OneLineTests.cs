@@ -236,13 +236,10 @@ public sealed class OneLineTests
     }
 
     [Fact]
-    public void Pane_Print_returns_height_and_draws()
+    public void Pane_Print_draws_its_whole_height()
     {
-        string output = CaptureOutput(() =>
-        {
-            int rows = new Pane().Title("X").Width(30).Height(4).Print();
-            Assert.Equal(4, rows);
-        });
+        string output = CaptureOutput(() => new Pane().Title("X").Width(30).Height(4).Print());
+        Assert.Equal(4, output.TrimEnd('\r', '\n').Split('\n').Length);
         Assert.Contains("X", output);
     }
 
@@ -283,13 +280,10 @@ public sealed class OneLineTests
     }
 
     [Fact]
-    public void TabBar_Print_returns_two_rows()
+    public void TabBar_Print_draws_two_rows()
     {
-        string output = CaptureOutput(() =>
-        {
-            int rows = new TabBar().Tabs(["A", "B"]).Width(40).Print();
-            Assert.Equal(2, rows);
-        });
+        string output = CaptureOutput(() => new TabBar().Tabs(["A", "B"]).Width(40).Print());
+        Assert.Equal(2, output.TrimEnd('\r', '\n').Split('\n').Length);
         Assert.Contains("A", output);
         Assert.Contains("B", output);
     }

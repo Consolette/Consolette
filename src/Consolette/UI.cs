@@ -52,45 +52,47 @@ public static partial class UI
 
     // ------------------------------------------------------------------ components
 
-    /// <summary>Shows any component at the current position and returns the number of rows. For a text there is <see cref="Say"/>.</summary>
-    public static int Print(UiComponent component)
+    // What prints gives back nothing. A command takes a number as its exit code, and .Do(() => UI.Table(items)) would end with the rows of the table.
+
+    /// <summary>Shows any component at the current position. For a text there is <see cref="Say"/>.</summary>
+    public static void Print(UiComponent component)
     {
         ArgumentNullException.ThrowIfNull(component);
-        return Output.Print(component);
+        Output.Print(component);
     }
 
     /// <summary>Shows a list as a table: one row for every item, one column for every property.</summary>
-    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items) =>
+    public static void Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items) =>
         Print(Consolette.Table.From(items));
 
     /// <summary>Shows a list as a table with a look from <see cref="TableStyles"/>.</summary>
-    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items, TableStyle style) =>
+    public static void Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T> items, TableStyle style) =>
         Print(Consolette.Table.From(items).Style(style));
 
     /// <summary>Shows a table of a list: <c>UI.Table(Table.From(files).Column("Name", f => f.Name))</c>.</summary>
-    public static int Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(DataTable<T> table) => Print(table);
+    public static void Table<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(DataTable<T> table) => Print(table);
 
     /// <summary>Shows rows as a table.</summary>
-    public static int Table(IEnumerable<string> headers, IEnumerable<object?[]> rows, TableStyle? style = null) =>
+    public static void Table(IEnumerable<string> headers, IEnumerable<object?[]> rows, TableStyle? style = null) =>
         Print(style is null ? new Table(headers).Rows(rows) : new Table(headers).Rows(rows).Style(style));
 
     /// <summary>Shows rows as a table: <c>UI.Table(["Name", "Free"], [["api-1", $"{size:bytes}"], ["web-1", 0]])</c>.</summary>
     [OverloadResolutionPriority(1)]
-    public static int Table(StyledLine[] headers, IEnumerable<TableCell?[]> rows, TableStyle? style = null)
+    public static void Table(StyledLine[] headers, IEnumerable<TableCell?[]> rows, TableStyle? style = null)
     {
         Table table = new Table(headers).Rows(rows);
-        return Print(style is null ? table : table.Style(style));
+        Print(style is null ? table : table.Style(style));
     }
 
     /// <summary>Shows the result of a database query.</summary>
-    public static int Table(System.Data.IDataReader reader) => Print(Consolette.Table.From(reader));
+    public static void Table(System.Data.IDataReader reader) => Print(Consolette.Table.From(reader));
 
     /// <summary>Shows all rows of a <see cref="System.Data.DataTable"/>.</summary>
-    public static int Table(System.Data.DataTable data) => Print(Consolette.Table.From(data));
+    public static void Table(System.Data.DataTable data) => Print(Consolette.Table.From(data));
 
     /// <summary>Shows some rows of a <see cref="System.Data.DataTable"/>.</summary>
-    public static int Table(IEnumerable<System.Data.DataRow> rows) => Print(Consolette.Table.From(rows));
+    public static void Table(IEnumerable<System.Data.DataRow> rows) => Print(Consolette.Table.From(rows));
 
     /// <summary>Shows a table.</summary>
-    public static int Table(Table table) => Print(table);
+    public static void Table(Table table) => Print(table);
 }

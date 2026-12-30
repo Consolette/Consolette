@@ -23,6 +23,27 @@ public class AppTests
             .Command("list", "Shows them", l => l.Do(() => UI.Say("london")))
             .Command("remove|rm", "Removes some", r => r.Arguments<string>("names", "Their names", 1).Do(names => names.Length)));
 
+    /// <summary>The number of printed rows was the exit code, so <c>shop list && echo well</c> never came to the second part.</summary>
+    [Fact]
+    public void A_command_that_ends_with_printing_ends_well()
+    {
+        UiCommand app = UI.App("shop", "Manages a small shop")
+            .Command("list", "Shows all items", c => c.Do(() => UI.Table(["Item", "Count"], [["Apple", 3], ["Pear", 12]])))
+            .Command("tree", "Shows the files", c => c.Do(() => new Tree("src").Leaf("a.cs", "b.cs").Print()))
+            .Command("names", "Shows the names", c => c.Do(() => UI.List("Ann", "Evan")));
+        Assert.Equal([0, 0, 0], new[] { "list", "tree", "names" }.Select(name => app.Test(name).ExitCode));
+        Assert.Equal("• Ann\n• Evan", app.Test("names").Output);
+    }
+
+    /// <summary>A number is the exit code of a command, so only a function whose answer is a number can give back one.</summary>
+    [Fact]
+    public void Nothing_that_prints_gives_back_a_number()
+    {
+        Assert.Equal([nameof(UI.Rate)], typeof(UI).GetMethods().Where(method => method.IsStatic && method.ReturnType == typeof(int)).Select(method => method.Name).Distinct());
+        Assert.All(typeof(UI).Assembly.GetExportedTypes().SelectMany(type => type.GetMethods()).Where(method => method.Name == nameof(UiComponent.Print)),
+            method => Assert.Equal(typeof(void), method.ReturnType));
+    }
+
     private static string Added(string line)
     {
         var log = new List<string>();

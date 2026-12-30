@@ -161,10 +161,10 @@ public class TableDataTests
     }
 
     [Fact]
-    public void UI_Table_Reflection_Overload_Does_Not_Throw()
+    public void UI_Table_shows_a_list_with_all_its_properties()
     {
-        // UI.Table<T> writes to the console; in tests the console is a no-op. Just ensure no exception.
-        int rows = UI.Table(Servers);
-        Assert.True(rows > 0);
+        string shown = UI.Capture(() => UI.Table(Servers));
+        Assert.Equal(Table.From(Servers).ToText(80), shown.TrimEnd());
+        Assert.All(Servers, server => Assert.Contains(server.Name, shown));
     }
 }

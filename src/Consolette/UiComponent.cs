@@ -45,8 +45,8 @@ public partial class UiComponent
         return buffer;
     }
 
-    /// <summary>Prints the component at the current position and returns the number of rows.</summary>
-    public int Print() => UI.Print(this);
+    /// <summary>Prints the component at the current position.</summary>
+    public void Print() => UI.Print(this);
 
     /// <summary>The component as plain text, for logs, files and tests.</summary>
     public string ToText(int width = 80) => UiScreen.Still(() => TextOf(width));
