@@ -464,7 +464,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Hint;
         if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
         if (question.Count > 0 && _seconds >= 0 && ShowsSeconds) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
-        if (Edited?.MarkKeys is { Length: > 0 } marked) keys = room => PromptLook.Keys(room, string.Empty, theme, marked);
+        // With the mouse no new row comes: the text could move away below the pointer, and the next click would miss it.
+        if (Edited is { MarkKeys: { Length: > 0 } marked } text && (keys is not null || !text.IsByMouse)) keys = room => PromptLook.Keys(room, string.Empty, theme, marked);
         return new PromptParts
         {
             Question = question,

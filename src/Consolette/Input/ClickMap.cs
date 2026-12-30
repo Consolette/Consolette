@@ -45,10 +45,38 @@ internal sealed class ClickMap
         int start = row * _width + column;
         for (int i = start; i >= row * _width; i--)
         {
-            if (_places[i] is { Part: { } part } mark && (i == start || part is not ClickSpot)) return (part, mark.Item, i < start);
+            if (_places[i] is not { Part: { } part } mark || (i < start && part is ClickSpot)) continue;
+            // Behind a typed text stand blanks or a quiet word of the same question. A click there is one behind the text.
+            for (int text = i; mark.Item == Nothing && text >= row * _width && ReferenceEquals(_places[text]?.Part, part); text--)
+            {
+                if (IndexOf(_places[text]!.Item) is not null) return (part, _places[text]!.Item, true);
+            }
+
+            return (part, mark.Item, i < start);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The letter of this typed text that is nearest to the pointer: the one below it, or the first or the last one of its row, and above or below the
+    /// text one of the row at its edge. Null when the text is not in the picture.
+    /// </summary>
+    public UiDrag? Near(object text, int column, int row, bool rests)
+    {
+        int top = Array.FindIndex(_places, IsLetter), bottom = Array.FindLastIndex(_places, IsLetter);
+        if (top < 0) return null;
+        (top, bottom) = (top / _width, bottom / _width);
+        int at = Math.Clamp(row, top, bottom), start = at * _width;
+        int first = Array.FindIndex(_places, start, _width, IsLetter);
+        if (first < 0) return null; // something covers this row
+        first -= start;
+        int last = Array.FindLastIndex(_places, start + _width - 1, _width, IsLetter) - start, nearest = Math.Clamp(column, first, last);
+        while (!IsLetter(_places[start + nearest])) nearest--;
+        int edge = row <= 0 && top == 0 ? -1 : (row + 1) * _width >= _places.Length && (bottom + 1) * _width >= _places.Length ? 1 : 0;
+        return new UiDrag(_places[start + nearest]!.Item, column < first ? -1 : column > last ? 1 : 0, column - first, row - at, edge, rests);
+
+        bool IsLetter(LinkTarget? mark) => mark is not null && ReferenceEquals(mark.Part, text) && IndexOf(mark.Item) is not null;
     }
 
     /// <summary>The item for a place in a typed text.</summary>

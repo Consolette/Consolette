@@ -64,9 +64,10 @@ internal sealed class FilmCamera
     /// <summary>The program waits for a key: the moment before it is pressed.</summary>
     public void BeforeKey(MemoryOutput output, ConsoleKeyInfo key)
     {
-        bool types = !char.IsControl(key.KeyChar);
-        // Typing is quick and a little uneven. Before everything else a person looks first.
-        double seconds = !types ? 0.45 : _types ? 0.09 + key.KeyChar % 5 * 0.015 : 0.7;
+        MouseAction? mouse = MouseReport.Of(key)?.Action;
+        bool types = mouse is null && !char.IsControl(key.KeyChar);
+        // Typing is quick and a little uneven, and so is a hand that moves. Before everything else a person looks first.
+        double seconds = mouse is MouseAction.Drag or MouseAction.Release ? 0.08 : !types ? 0.45 : _types ? 0.09 + key.KeyChar % 5 * 0.015 : 0.7;
         _types = types;
         Pass(output, TimeSpan.FromSeconds(seconds));
     }

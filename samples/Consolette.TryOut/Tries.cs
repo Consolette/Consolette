@@ -22,7 +22,7 @@ internal sealed class Tries(Action<double> wait)
         (string Name, Func<string> Work)[] all =
         [
             ("Signs and colors", Signs), ("Movement", Movement), ("Typing", Typing), ("Paste", Paste), ("Lists", Lists),
-            ("Clicks and the wheel", Clicks), ("Size of the window", Size), ("Back in the terminal", Back),
+            ("Clicks and the wheel", Clicks), ("Mark with the mouse", Mark), ("Size of the window", Size), ("Back in the terminal", Back),
         ];
 
         new Banner("Consolette").Style(BannerStyles.Depth with { Gradient = true }).Play();
@@ -119,6 +119,19 @@ internal sealed class Tries(Action<double> wait)
         string note = $"{clicked.Count} of {corners.Length} corners, {room ?? "no room"}";
         if (clicked.Count == corners.Length && room == $"Room {Rooms}") return note;
         throw clicked.Count == 0 && room is null ? new OperationCanceledException(note) : new BadException(note);
+    }
+
+    private static string Mark()
+    {
+        TextBox from = new TextBox("Text").StartWith(Pasted), to = new TextBox("Copy");
+        bool wants = UI.FullScreen(() => new Stack(from, to, UI.Line(), UI.Line("Pull the mouse over the word Leeds and press Ctrl+C."),
+            UI.Line("Then click behind the word Copy and press Ctrl+V."), UI.Line().Muted("Enter goes on, Esc jumps over")), keys =>
+        {
+            keys.Mouse().ShowKeys(false).On("Esc", "jump over", keys.Close);
+            to.OnAnswer(_ => keys.Close());
+        });
+        if (to.Text.Length == 0) throw new OperationCanceledException("nothing was copied");
+        return wants && to.Text.Trim() == "Leeds" ? "" : throw new BadException($"the program got \"{to.Text}\"");
     }
 
     private static string Size()

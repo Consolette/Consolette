@@ -196,6 +196,7 @@ internal static class PromptLoop
             if (report is { } hit && below?.KeyAt(hit, question) is { } named) (key, report) = (named, null);
             if (report is not null && below is null) return;
             lastKey = clock.GetTimestamp();
+            if (report is null) below?.Typed();
             if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
             else if (IsCtrlC(key))
             {
@@ -312,6 +313,7 @@ internal static class PromptLoop
                 if (Volatile.Read(ref stopped) || output.Size.Height != window.Height) return;
                 if (turn.IsWanted || Volatile.Read(ref wakes) || (screen?.IsOutdated ?? (region.IsOutdated || region.HasTextAbove))) return;
                 region.Waits();
+                if ((screen ?? region.Window)?.Waits(question) == true) return;
                 if (check is { IsCompleted: true } || clock.GetElapsedTime(from).TotalSeconds >= seconds) return;
                 Thread.Sleep(16);
                 pulse.Beat(16);

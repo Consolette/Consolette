@@ -32,19 +32,30 @@ public sealed class WindowsKeysTests
     [Fact]
     public void The_left_button_and_the_wheel_are_reports()
     {
-        Assert.Equal("Press@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, 0)));
-        Assert.Equal("Press@4,2 Press@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, 0), Mouse(4, 2, Left, Second), Mouse(4, 2, 0)));
+        Assert.Equal("Press@4,2 Release@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, 0)));
+        Assert.Equal("Press@4,2 Release@4,2 Press@4,2 Release@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, 0), Mouse(4, 2, Left, Second), Mouse(4, 2, 0)));
         Assert.Equal("WheelUp@0,0 WheelDown@79,24", Clicks(Mouse(0, 0, Up, Wheel), Mouse(79, 24, Down, Wheel)));
-        Assert.Equal("Press+Control@1,1 Press+Shift@1,1 Press+Alt@1,1", Clicks(Mouse(1, 1, Left, held: 0x8), Mouse(1, 1, 0), Mouse(1, 1, Left, held: 0x10), Mouse(1, 1, 0), Mouse(1, 1, Left, held: 0x2)));
+        Assert.Equal("Press+Control@1,1 Release@1,1 Press+Shift@1,1 Release@1,1 Press+Alt@1,1", Clicks(Mouse(1, 1, Left, held: 0x8), Mouse(1, 1, 0), Mouse(1, 1, Left, held: 0x10), Mouse(1, 1, 0), Mouse(1, 1, Left, held: 0x2)));
     }
 
     [Fact]
     public void Everything_else_of_the_mouse_is_nothing()
     {
         Assert.Equal("", Clicks(Mouse(4, 2, 0, Moved), Mouse(4, 2, Right), Mouse(4, 2, 0), Mouse(4, 2, 0, 8)));
-        // One press is one click, also when the mouse moves or another button goes down meanwhile.
-        Assert.Equal("Press@4,2", Clicks(Mouse(4, 2, Left), Mouse(5, 2, Left, Moved), Mouse(5, 2, Left | Right), Mouse(5, 2, Left), Mouse(5, 2, 0)));
         Assert.Empty(Read(mouse: false, Mouse(4, 2, Left), Mouse(4, 2, 0)));
+    }
+
+    [Fact]
+    public void The_way_of_the_pointer_with_its_button_down_is_told()
+    {
+        // One press is one click, also when another button goes down meanwhile.
+        Assert.Equal("Press@4,2 Drag@5,2 Release@5,2", Clicks(Mouse(4, 2, Left), Mouse(5, 2, Left, Moved), Mouse(5, 2, Left | Right), Mouse(5, 2, Left), Mouse(5, 2, 0)));
+        // The system also tells movements inside of one place. Of the ones that nobody has read yet only the last one counts.
+        Assert.Equal("Press@4,2 Release@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, Left, Moved), Mouse(4, 2, Left, Moved), Mouse(4, 2, 0)));
+        Assert.Equal("Press@4,2 Drag@9,3 Release@9,3", Clicks(Mouse(4, 2, Left), Mouse(5, 2, Left, Moved), Mouse(8, 3, Left, Moved), Mouse(9, 3, Left, Moved), Mouse(9, 3, 0)));
+        // It was let go outside of the console, and only the next movement says so.
+        Assert.Equal("Press@4,2 Drag@5,2 Release@7,1", Clicks(Mouse(4, 2, Left), Mouse(5, 2, Left, Moved), Mouse(7, 1, 0, Moved), Mouse(8, 1, 0, Moved)));
+        Assert.Equal("Press@4,2 WheelDown@4,2 Drag@4,3", Clicks(Mouse(4, 2, Left), Mouse(4, 2, Down, Wheel), Mouse(4, 3, Left, Moved)));
     }
 
     [Fact]
@@ -82,7 +93,10 @@ public sealed class WindowsKeysTests
             _ = GetConsoleMode(input, out uint mode);
             Assert.Equal(WindowsKeys.ModeFor(before), mode);
 
-            Record[] records = [Key(ConsoleKey.A, 'a'), Key(ConsoleKey.A, 'a', down: false), Mouse(7, 3, Left), Mouse(7, 3, 0), Key(ConsoleKey.B, 'b'), Mouse(7, 3, Down, Wheel)];
+            Record[] records =
+            [
+                Key(ConsoleKey.A, 'a'), Key(ConsoleKey.A, 'a', down: false), Mouse(7, 3, Left), Mouse(8, 3, Left, Moved), Mouse(8, 3, 0), Key(ConsoleKey.B, 'b'), Mouse(7, 3, Down, Wheel),
+            ];
             Assert.NotEqual(0, WriteConsoleInput(input, records, (uint)records.Length, out uint written));
             Assert.Equal((uint)records.Length, written);
             var all = new List<string>();
@@ -92,7 +106,7 @@ public sealed class WindowsKeysTests
                 all.Add(MouseReport.Of(key) is { } report ? $"{report.Action}@{report.Column}" : key.KeyChar.ToString());
             }
 
-            Assert.Equal(["a", "Press@7", "b", "WheelDown@7"], all);
+            Assert.Equal(["a", "Press@7", "Drag@8", "Release@8", "b", "WheelDown@7"], all);
         }
         finally
         {

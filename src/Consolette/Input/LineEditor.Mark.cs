@@ -38,6 +38,7 @@ internal sealed partial class LineEditor
         place = Math.Clamp(place, 0, Text.Length);
         _anchor = !marks || !CanMark ? -1 : _anchor < 0 ? _cursor : _anchor;
         Cursor = place;
+        (_last, IsByMouse) = (Edit.None, false); // the next letter begins a new step
     }
 
     /// <summary>The place where a key for the cursor goes to, or null for another key.</summary>

@@ -96,7 +96,7 @@ internal sealed partial class LineEditor
     public bool Press(ConsoleKeyInfo key)
     {
         if (key == default) return false; // the end of a paste
-        Note = string.Empty;
+        (Note, IsByMouse) = (string.Empty, false);
         if (!Lines && Joins(key.KeyChar)) return true;
         bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         // AltGr is Alt and Control together and types characters such as @ and €.
@@ -108,7 +108,6 @@ internal sealed partial class LineEditor
         if (PlaceFor(key, alt, control) is { } place)
         {
             MoveTo(place, (key.Modifiers & ConsoleModifiers.Shift) != 0);
-            _last = Edit.None; // after a move the next letter begins a new step
             return Cursor != cursor || Marked != marked;
         }
 
@@ -259,17 +258,6 @@ internal sealed partial class LineEditor
     // Everything that is not ASCII belongs to a word, so that no accent and no emoji is cut in two.
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c > 0x7f;
 
-    /// <summary>The question that this text belongs to. With it a click puts the cursor somewhere.</summary>
-    public IKeyTaker? Owner { get; set; }
-
-    /// <summary>Puts the cursor where the user has clicked, or at the end for a click behind the text. False when another thing was hit.</summary>
-    public bool Click(UiClick click)
-    {
-        if (ClickMap.IndexOf(click.Item) is not { } at) return false;
-        MoveTo(click.IsBehind ? Text.Length : at, (click.Modifiers & ConsoleModifiers.Shift) != 0);
-        return true;
-    }
-
     /// <summary>
     /// The line in at most <paramref name="room"/> columns. A longer text scrolls so that the cursor is always
     /// visible, and … marks every side where text is hidden. The text stands still while the cursor moves in the
@@ -309,6 +297,7 @@ internal sealed partial class LineEditor
             _scroll = first;
         }
 
+        _seen = last < first ? default : (items[first].Start, last + 1 < items.Count ? items[last + 1].Start : int.MaxValue);
         var row = new Row();
         (int from, int to) = active ? Marked : default;
         IKeyTaker? owner = Owner is { } mine && UiScreen.TakesClicks(mine) ? mine : null;

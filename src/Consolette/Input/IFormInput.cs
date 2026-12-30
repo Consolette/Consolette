@@ -94,6 +94,9 @@ internal interface IQuestion
     /// <summary>Uses a click. <paramref name="enter"/> is what Enter does for the one who asks, or null in a window. False when it means nothing here.</summary>
     bool Click(UiClick click, Func<bool>? enter);
 
+    /// <summary>The pointer moves with the button down after a click on the text of this question. False when nothing has changed.</summary>
+    bool Drag(UiDrag drag);
+
     /// <summary>True when this part is a question inside of this one, for example a field of a form.</summary>
     bool Holds(IKeyTaker part);
 

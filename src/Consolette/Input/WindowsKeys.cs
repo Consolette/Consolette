@@ -15,7 +15,9 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
     private static WindowsKeys? _console; // made for the first window with a mouse
 
     private readonly Queue<ConsoleKeyInfo> _keys = new();
+    private ConsoleKeyInfo _newest; // the last one in the queue, when there is one
     private bool _tellsMouse, _left;
+    private (int Column, int Row) _at; // where the pointer was with the left button down
     private uint _before;
 
     /// <summary>The keys of the normal console as long as a window there wants clicks, else null and .NET reads them.</summary>
@@ -67,7 +69,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
     /// <summary>The next one. Only after <see cref="Any"/>.</summary>
     public ConsoleKeyInfo Next() => _keys.TryDequeue(out ConsoleKeyInfo key) ? key : default;
 
-    /// <summary>Makes keys of a record. Most of them are none: a key that goes up, Shift alone, a movement of the mouse, a new size.</summary>
+    /// <summary>Makes keys of a record. Most of them are none: a key that goes up, Shift alone, a movement without a button, a new size.</summary>
     /// <param name="record">What the console says.</param>
     /// <param name="corner">The place in the history that is at the top left of the window.</param>
     internal void Take(in InputRecord record, (int Column, int Row) corner = default)
@@ -76,20 +78,24 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         if (record.Type == InputRecord.Mouse)
         {
             if (!_tellsMouse) return;
-            bool was = _left;
-            _left = (record.Buttons & 1) != 0;
+            bool was = _left, wheel = record.Flags == 4;
+            if (!wheel) _left = (record.Buttons & 1) != 0;
+            (int column, int row) = (record.Column - corner.Column, record.Row - corner.Row);
+            if (was && !wheel) (column, row) = (Math.Max(0, column), Math.Max(0, row)); // with the button down the pointer can leave the window
             MouseAction? action = record.Flags switch
             {
-                0 or 2 when _left && !was => MouseAction.Press, // 2 is the second one of two quick clicks
                 4 => (int)record.Buttons > 0 ? MouseAction.WheelUp : MouseAction.WheelDown, // the upper half says how far, and to which side
+                _ when was && !_left => MouseAction.Release,
+                0 or 2 when _left && !was => MouseAction.Press, // 2 is the second one of two quick clicks
+                1 when _left && was && (column, row) != _at => MouseAction.Drag,
                 _ => null,
             };
-            if (record.Flags == 4) _left = was;
-            (int column, int row) = (record.Column - corner.Column, record.Row - corner.Row);
             if (action is not { } done || column < 0 || row < 0) return;
+            if (!wheel) _at = (column, row);
             ConsoleModifiers held = ((record.Held & shift) != 0 ? ConsoleModifiers.Shift : 0) | ((record.Held & alt) != 0 ? ConsoleModifiers.Alt : 0)
                 | ((record.Held & control) != 0 ? ConsoleModifiers.Control : 0);
-            _keys.Enqueue(new MouseReport(done, column, row, held).ToKey());
+            var report = new MouseReport(done, column, row, held);
+            if (_keys.Count == 0 || !report.Replaces(_newest)) Add(report.ToKey());
             return;
         }
 
@@ -101,7 +107,13 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         var key = typedWithAlt
             ? new ConsoleKeyInfo((char)record.Character, KeyDecoder.KeyOf((char)record.Character), false, false, false)
             : new ConsoleKeyInfo((char)record.Character, (ConsoleKey)record.Key, (record.State & shift) != 0, (record.State & alt) != 0, (record.State & control) != 0);
-        for (int i = 0; i < Math.Max((ushort)1, record.Repeat); i++) _keys.Enqueue(key);
+        for (int i = 0; i < Math.Max((ushort)1, record.Repeat); i++) Add(key);
+    }
+
+    private void Add(ConsoleKeyInfo key)
+    {
+        _keys.Enqueue(key);
+        _newest = key;
     }
 
     private (int Column, int Row) Corner()

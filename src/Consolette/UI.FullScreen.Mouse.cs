@@ -11,19 +11,24 @@ public readonly record struct UiClick(int Item, bool IsDouble = false, ConsoleMo
 
     /// <summary>The click was at the right side of the text that was hit.</summary>
     internal bool IsBehind { get; init; }
+
+    /// <summary>So many quick clicks came in the same place, with this one.</summary>
+    internal int Times { get => field > 0 ? field : IsDouble ? 2 : 1; init; }
 }
 
 // The mouse. It is off until a program wants it, because a terminal that reports clicks does not mark text with the mouse in the normal way.
 public sealed partial class UiScreen
 {
     private const int Quick = 400; // milliseconds between two clicks that belong together
+    private const int Longest = 2000; // the same with the work of the program after the first one
     private const int RowsOfTheWheel = 3;
 
     [ThreadStatic] private static IQuestion? _question; // a question that lies on a window with a mouse and is drawn now
 
     private volatile bool _mouse;
     private ClickMap? _clicks;
-    private (object Part, int Item, long Time)? _last;
+    private (object Part, int Item, MouseReport At, long Time, int Times)? _last;
+    private long _quiet; // the last look that has found no key
 
     // The parts of the picture that the user sees. When it was drawn twice, a part that is made new every time is there twice too, and the keys go
     // to the first one. Both stand in the same place of their lists.
@@ -31,7 +36,7 @@ public sealed partial class UiScreen
 
     /// <summary>
     /// From now on the parts of the window take clicks: <c>UI.FullScreen(screen => { screen.Mouse(); screen.Run(() => Page()); })</c>. The wheel
-    /// scrolls the part below the pointer. To mark text with the mouse the user then holds Shift, in some terminals Option or Fn.
+    /// scrolls the part below the pointer, and the pointer marks what is typed. To mark other text the user holds Shift, in some terminals Option or Fn.
     /// A program with a loop of its own needs only this: <see cref="ReadKey()"/> gives the key whose name was clicked, an arrow for the wheel, and
     /// after <see cref="UiComponent.OnClick(Action)"/> a key without a name. For lists and other parts it calls <see cref="Use"/>.
     /// </summary>
@@ -89,6 +94,12 @@ public sealed partial class UiScreen
     /// <summary>Gives a click or a turn of the wheel to the question that lies on this window. Other clicks do nothing as long as it is there.</summary>
     internal void Give(MouseReport report, IQuestion question)
     {
+        if (report.Action is MouseAction.Drag or MouseAction.Release)
+        {
+            Drag(report, question);
+            return;
+        }
+
         if (_clicks?.At(report.Column, report.Row) is not var (part, item, behind) || !IsIn(question, part)) return;
         if (report.Action != MouseAction.Press)
         {
@@ -96,23 +107,34 @@ public sealed partial class UiScreen
             return;
         }
 
-        question.Click(new UiClick(item, IsSecond(part, item), report.Modifiers) { Inner = ReferenceEquals(part, question) ? null : part, IsBehind = behind }, () =>
+        LetGo();
+        question.Click(Click(part, item, report) with { Inner = ReferenceEquals(part, question) ? null : part, IsBehind = behind }, () =>
         {
             question.Step(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
             return true;
         });
+        Hold(part, report);
     }
 
     private static ConsoleKeyInfo Arrow(MouseReport report) =>
         new('\0', report.Action == MouseAction.WheelUp ? ConsoleKey.UpArrow : ConsoleKey.DownArrow, false, false, false);
 
-    /// <summary>True for the second one of two quick clicks in the same place.</summary>
-    private bool IsSecond(object part, int item)
+    /// <summary>A click, and how many quick ones there were in the same place. Every second one is a double click.</summary>
+    private UiClick Click(object part, int item, MouseReport report)
     {
         long now = _output.Clock.GetTimestamp();
-        bool second = _last is { } last && ReferenceEquals(last.Part, part) && last.Item == item && _output.Clock.GetElapsedTime(last.Time, now).TotalMilliseconds < Quick;
-        _last = second ? null : (part, item, now);
-        return second;
+        int times = _last is { } last && ReferenceEquals(last.Part, part) && IsSame(last.Item, last.At) && IsQuick(last.Time) ? last.Times + 1 : 1;
+        _last = (part, item, report, now, times);
+        return new UiClick(item, times % 2 == 0, report.Modifiers) { Times = times };
+
+        // The second one waits while the program works after the first one. It came at any time after the last look that has found no key.
+        bool IsQuick(long before) => Since(before, Math.Max(before, _quiet)) < Quick && Since(before, now) < Longest;
+
+        double Since(long from, long to) => _output.Clock.GetElapsedTime(from, to).TotalMilliseconds;
+
+        // In a text the first click brings the cursor, and behind the last letter that is a new place for the second one.
+        bool IsSame(int before, MouseReport at) =>
+            before == item || ((at.Column, at.Row) == (report.Column, report.Row) && ClickMap.IndexOf(before) is not null && ClickMap.IndexOf(item) is not null);
     }
 
     /// <summary>Tells the ones who read the keys that a message about the mouse is one now.</summary>
@@ -135,7 +157,7 @@ public sealed partial class UiScreen
         if (report.Action != MouseAction.Press) return Turn(part, Arrow(report));
 
         IKeyTaker? inner = part is IQuestion holder && holder.Holds(seen) ? seen : null;
-        var click = new UiClick(item, IsSecond(inner ?? part, item), report.Modifiers) { Inner = inner, IsBehind = behind };
+        UiClick click = Click(inner ?? part, item, report) with { Inner = inner, IsBehind = behind };
         bool moved = Focused() is not { } here || here != part;
         if (moved)
         {
@@ -143,7 +165,10 @@ public sealed partial class UiScreen
             _focus = part;
         }
 
-        return Handing(() => part.TakeClick(click)) || moved;
+        LetGo();
+        bool used = Handing(() => part.TakeClick(click)) || moved;
+        Hold(seen, report);
+        return used;
     }
 
     /// <summary>What a program that reads the keys itself gets for a click or the wheel. A part of the picture gets it with <see cref="Use"/>.</summary>

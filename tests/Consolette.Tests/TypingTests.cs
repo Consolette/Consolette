@@ -159,7 +159,8 @@ public sealed class TypingTests
 
     [Theory]
     [InlineData("[<65;10;5M", "wheel")]
-    [InlineData("[<0;3;1m", "nothing")] // a button that goes up
+    [InlineData("[<0;3;1m", "release")] // a button that goes up
+    [InlineData("[<32;3;1Mq", "drag q")] // a movement with the button down
     [InlineData("[<35;10;5M", "nothing")] // a movement
     [InlineData("[", "[")]
     [InlineData("[x", "[x")]
@@ -186,7 +187,8 @@ public sealed class TypingTests
             while (TypedAhead.TryTake(out ConsoleKeyInfo key) || keys.Count > 0)
             {
                 if (key == default) key = KeyCodes.Whole(keys.Dequeue(), () => keys.Count > 0, keys.Dequeue);
-                all += MouseReport.Of(key) is { Action: MouseAction.WheelDown } ? "wheel " : key == default ? "nothing" : key.KeyChar == '\0' ? key.Key : key.KeyChar;
+                all += MouseReport.Of(key) is { } report ? $"{(report.Action == MouseAction.WheelDown ? "wheel" : report.Action.ToString().ToLowerInvariant())} "
+                    : key == default ? "nothing" : key.KeyChar == '\0' ? key.Key : key.KeyChar;
             }
 
             Assert.Equal(seen, all.TrimEnd());

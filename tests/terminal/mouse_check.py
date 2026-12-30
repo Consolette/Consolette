@@ -27,6 +27,7 @@ bool normal = UI.FullScreen(screen =>
         .On("x", "crash", () => throw new InvalidOperationException("boom in the work"))
         .On("e", "exit", () => Environment.Exit(3))
         .On("d", "ask", () => answer = new Dialog("Really?").Button("Yes").Button("No").Ask())
+        .On("s", "slow", () => answer = new Select<string>("Place").Items("Leeds", "Durham", "Hull").OnMove(_ => Thread.Sleep(600)).Ask())
         .On("m", "mouse off", () => screen.Mouse(false)));
 });
 Console.WriteLine($"line after {normal}, {count}, {town}, {answer}");
@@ -91,7 +92,7 @@ def check(job):
         r.keys("q")
         end = "line after True, 0, -, -"
     else:
-        expect(lambda: {1000, 1006} <= r.screen.on, "the terminal was not asked for clicks")
+        expect(lambda: {1000, 1002, 1006} <= r.screen.on, "the terminal was not asked for clicks")
     if name == "clicks":
         click("add one")
         expect(lambda: count("count 1,") == 1, "the click on the text did nothing")
@@ -135,8 +136,12 @@ def check(job):
         expect(lambda: count("answer No") == 1 and count("Really?") == 0, "the click on the button did nothing")
         click("add one")
         expect(lambda: count("count 1,") == 1, "after the question the click did nothing")
+        r.keys("s")
+        expect(lambda: count("Durham") == 1, "the slow question is not there")
+        click("Durham", times=2)
+        expect(lambda: count("answer Durham") == 1, "while the program works after a click it does not know the second one")
         r.keys("q")
-        end = "line after True, 1, -, No"
+        end = "line after True, 1, -, Durham"
     elif name == "off again":
         r.keys("m")
         expect(lambda: not r.screen.on & MOUSE, "Mouse(false) does not switch it off")
@@ -159,7 +164,7 @@ def check(job):
         r.process.send_signal(signal.SIGTSTP)
         expect(lambda: r.screen.alt is None and not r.screen.on & MOUSE, "while the program is stopped the shell gets the clicks")
         r.process.send_signal(signal.SIGCONT)
-        expect(lambda: r.screen.alt is not None and {1000, 1006} <= r.screen.on and count("add one") == 1, "after fg there are no clicks")
+        expect(lambda: r.screen.alt is not None and {1000, 1002, 1006} <= r.screen.on and count("add one") == 1, "after fg there are no clicks")
         click("add one")
         expect(lambda: count("count 1,") == 1, "after fg the click did nothing")
         r.keys("q")

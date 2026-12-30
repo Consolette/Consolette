@@ -214,8 +214,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
         _turn?.WaitForOthers();
-        if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw(); // keys of a test do not wait
-        Take();
+        TakeNext();
         return Taken();
     }
 
@@ -257,6 +256,7 @@ public sealed partial class UiScreen : IDisposable
 
     private ConsoleKeyInfo Taken()
     {
+        if (_pressed && MouseReport.Of(_key) is null) Typed();
         if (_pressed && PromptLoop.IsCtrlC(_key) && (_isClicked || CopyKey.Ends(_reader)))
         {
             if (Copies()) return default;

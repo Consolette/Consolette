@@ -26,6 +26,10 @@ public sealed class MouseTests
     [InlineData("\e[<4;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Shift)]
     [InlineData("\e[<8;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Alt)]
     [InlineData("\e[<16;2;3M", MouseAction.Press, 1, 2, ConsoleModifiers.Control)]
+    [InlineData("\e[<0;12;5m", MouseAction.Release, 11, 4, ConsoleModifiers.None)]
+    [InlineData("\e[<32;12;5m", MouseAction.Release, 11, 4, ConsoleModifiers.None)] // so do a few terminals say it
+    [InlineData("\e[<32;12;5M", MouseAction.Drag, 11, 4, ConsoleModifiers.None)]
+    [InlineData("\e[<36;12;5M", MouseAction.Drag, 11, 4, ConsoleModifiers.Shift)]
     [InlineData("\e[<64;2;3M", MouseAction.WheelUp, 1, 2, ConsoleModifiers.None)]
     [InlineData("\e[<65;2;3M", MouseAction.WheelDown, 1, 2, ConsoleModifiers.None)]
     internal void A_message_of_the_mouse_is_one_key_with_its_place(string code, MouseAction action, int column, int row, ConsoleModifiers held)
@@ -35,10 +39,12 @@ public sealed class MouseTests
     }
 
     [Theory]
-    [InlineData("\e[<0;12;5m")] // the button goes up
     [InlineData("\e[<1;12;5M")] // the button in the middle
     [InlineData("\e[<2;12;5M")] // the right button
-    [InlineData("\e[<32;12;5M")] // a movement with the button down
+    [InlineData("\e[<2;12;5m")] // the right button goes up
+    [InlineData("\e[<33;12;5M")] // a movement with the button in the middle
+    [InlineData("\e[<34;12;5M")] // a movement with the right button
+    [InlineData("\e[<65;12;5m")]
     [InlineData("\e[<35;12;5M")] // a movement
     [InlineData("\e[<66;12;5M")] // the wheel to the side
     [InlineData("\e[<128;12;5M")] // a button at the side
@@ -57,6 +63,16 @@ public sealed class MouseTests
     {
         ConsoleKeyInfo key = Assert.Single(Decoded("\e[<", "0;1", "2;5", "M"));
         Assert.Equal(new MouseReport(MouseAction.Press, 11, 4), MouseReport.Of(key));
+    }
+
+    /// <summary>A program can be busy while the pointer moves. Then only the last place counts, and nothing else is lost.</summary>
+    [Fact]
+    public void Movements_that_nobody_has_read_yet_are_one()
+    {
+        string Said(params string[] pieces) => string.Join(' ', Decoded(pieces).Select(key => MouseReport.Of(key) is { } at ? $"{at.Action}@{at.Column},{at.Row}" : key.KeyChar.ToString()));
+
+        Assert.Equal("Press@0,0 Drag@4,1 Release@4,1", Said("\e[<0;1;1M\e[<32;2;1M\e[<32;3;1M", "\e[<32;4;1M\e[<32;5;2M\e[<0;5;2m"));
+        Assert.Equal("Drag@1,0 a Drag@2,0 WheelUp@2,0 WheelUp@2,0 Drag@4,0", Said("\e[<32;2;1Ma\e[<32;3;1M\e[<64;3;1M\e[<64;3;1M\e[<32;4;1M\e[<32;5;1M"));
     }
 
     [Fact]
@@ -156,6 +172,50 @@ public sealed class MouseTests
         Try(() => towns, keys => keys.Click("Durham").Look(_ => Assert.Empty(taken)).Enter().Look(_ => Assert.Equal(["Durham"], taken))
             .Click("London", times: 2).Look(_ => Assert.Equal(["Durham", "London"], taken)).Press(ConsoleKey.Q, with: ConsoleModifiers.Control).Escape());
         Assert.Equal(["Durham", "London"], taken);
+    }
+
+    /// <summary>Keys that come at their time by the clock of the screen. A look that finds none takes 16 milliseconds.</summary>
+    private sealed class KeysByClock(MemoryScreen screen, params (double At, ConsoleKeyInfo Key)[] keys) : IKeySource
+    {
+        private int _next;
+
+        public bool PeekKey()
+        {
+            if (_next == keys.Length || screen.Clock.GetElapsedTime(0).TotalSeconds >= keys[_next].At) return true;
+            screen.Wait(0.016);
+            return false;
+        }
+
+        public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
+        {
+            bool isThere = _next < keys.Length;
+            key = isThere ? keys[_next++].Key : default;
+            return isThere;
+        }
+
+        public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => throw new InvalidOperationException();
+    }
+
+    [Theory]
+    [InlineData(1.2, 0, "Leeds")]
+    [InlineData(1.6, 0, null)] // too slow
+    [InlineData(1.2, 0.7, "Leeds")] // the program works after the first one, so it sees the second one later than it came
+    [InlineData(2.2, 0.7, null)] // the work was done long before
+    [InlineData(1.2, 3, null)] // nobody waits so long for the answer to a double click
+    public void Two_clicks_belong_together_when_they_come_soon(double second, double work, string? expected)
+    {
+        var screen = new MemoryScreen(40, 8);
+        string? answer = null;
+        Select<string> towns = new Select<string>("Town").Items("London", "Leeds").OnMove(_ => screen.Wait(work)).OnAnswer(town => answer = town);
+        ConsoleKeyInfo click = new MouseReport(MouseAction.Press, 4, 2).ToKey();
+        screen.Run(() =>
+        {
+            using var window = new UiScreen(screen, new KeysByClock(screen, (1, click), (second, click)));
+            window.Mouse();
+            Assert.Throws<OperationCanceledException>(() => window.Run(() => towns)); // no more keys
+        });
+        Assert.Equal(expected, answer);
+        Assert.Equal("Leeds", towns.SelectedItem);
     }
 
     [Fact]

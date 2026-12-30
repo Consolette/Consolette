@@ -350,6 +350,7 @@ public sealed class Member
 | Give the terminal to another program | `UI.FullScreen(() => "notes", keys => keys.On("e", "edit", () => { using (UI.Pause()) System.Diagnostics.Process.Start("vi")?.WaitForExit(); }))` | yes: it gets every key and Ctrl+C, and then the window is there as before; the same while something moves |
 | Clicks | `UI.FullScreen(() => new Select<string>("Page").Items(["a", "b"]), keys => keys.Mouse())` | yes: rows, tabs, heads of columns, check marks, branches, days, sliders, stars, fields, buttons and the names of the keys; two clicks are Enter, and the wheel scrolls what is below the pointer |
 | Click on something of your own | `UI.FullScreen(() => new Pane("Reload").OnClick(() => UI.Toast("Loaded")), keys => keys.Mouse())` | yes, on every component |
+| Mark typed text with the mouse | `UI.FullScreen(() => new TextArea("Notes").StartWith("Call Ann"), keys => keys.Mouse())` | yes: pull the pointer over it, two clicks take a word and three the line, Shift and a click everything up to there |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
 | Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |
 | Open and close JSON or an object | `UI.Browse(JsonView.From(json).Depth(1))` | yes, also what `Depth` and `MaxItems` have left out; `new ObjectView(servers).Browse()` is the same |

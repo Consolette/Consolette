@@ -9,7 +9,9 @@ usage: python3 tests/terminal/mark_check.py [--show]
   3. while something is marked no other program of the pipe and no handler of this one hears Ctrl+C, and without a mark they do as always;
   4. a program that a window has started gets Ctrl+C, also while a text of the window is marked;
   5. Ctrl+Z and back keeps the mark, a signal from another program ends the question all the same;
-  6. the terminal has the same settings after it as before.
+  6. in a window the mouse marks: it is dragged over the text, two clicks take a word and three the line, Shift and a click everything up to there,
+     and a long text scrolls while the pointer rests below it;
+  7. the terminal has the same settings after it as before.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import base64, os, signal, subprocess, sys, termios, time
@@ -48,6 +50,16 @@ switch (args[0])
             .On("F6", "quiet", Sleep)
             .On("Ctrl+X", "close", () => heard = 100));
         Console.WriteLine($"closed {ok} with {box.Text}, runs {heard}");
+        break;
+    case "mouse":
+        var name = new TextBox("Name").StartWith("Ann, Evan and Joe");
+        UI.FullScreen(() => name, keys => keys.Mouse().On("F5", "close", keys.Close));
+        Console.WriteLine($"closed with {name.Text}");
+        break;
+    case "notes":
+        var notes = new TextArea("Notes").StartWith(string.Join('\\n', Enumerable.Range(1, 60).Select(i => $"row {i}.")));
+        UI.FullScreen(() => notes, keys => keys.Mouse().On("F5", "close", keys.Close));
+        Console.WriteLine($"closed with {notes.Text.Length}");
         break;
 }
 
@@ -212,6 +224,82 @@ def cases(app):
         t.end()
         return t.problems(marked, (t.lines() == ["closed False with Ann, runs 0"], "it goes on"))
 
+    def mouse(t, *steps):
+        """What a terminal sends: "+" presses the button on the first letter of this text, ">" goes there with the button down, "-" lets it go there.
+        "++" and "+++" are the last press of two and three clicks, "^+" is one with Shift. A place can also be (column, row)."""
+        for kind, to in steps:
+            if isinstance(to, str):
+                y = next((y for y, row in enumerate(t.screen.g) if to in "".join(row)), None)
+                if y is None:
+                    raise AssertionError(f"'{to}' is not on the screen: {t.lines()}")
+                to = ("".join(t.screen.g[y]).index(to), y)
+            code, last = {"+": (0, "M"), "^+": (4, "M"), ">": (32, "M"), "-": (0, "m"), "++": (0, "M"), "+++": (0, "M")}[kind]
+            place = f"{to[0] + 1};{to[1] + 1}"
+            # Two and three clicks are sent at once: on a busy computer there would be too much time between them.
+            t.keys((f"\x1b[<0;{place}M\x1b[<0;{place}m" * (len(kind) - 1) if kind in ("++", "+++") else "") + f"\x1b[<{code};{place}{last}")
+
+    def marks(t, names=True):
+        """Waits until the last line names the keys for a marked text, or does not any more."""
+        rc.until(t, lambda: (KEYS.split("   ")[1] in t.lines()[-1]) == names, 5)
+        return (KEYS.split("   ")[1] in t.lines()[-1]) == names, f"{'nothing' if names else 'something'} is marked: {t.lines()}"
+
+    def the_mouse_is_dragged_over_a_text():
+        t = Tool(app, "mouse")
+        asked = b"\x1b[?1002h" in t.raw, "the terminal is not asked for the way of the pointer"
+        mouse(t, ("+", "Evan"), (">", "van"), (">", "and"))
+        marked = marks(t)
+        mouse(t, ("-", "and"))
+        t.keys(CTRL_C)
+        copied = marks(t, False)
+        mouse(t, ("+", "Joe"), (">", "Ann"), ("-", "Ann"))
+        t.keys("Marty", CTRL_V, b"\x1b[15~")
+        t.end()
+        off = t.raw.rfind(b"\x1b[?1002l") > t.raw.rfind(b"\x1b[?1002h"), "after the program the terminal still tells the way of the pointer"
+        return t.problems(asked, marked, copied, off, (clipboard("Evan a") in t.raw, "the clipboard gets something else"), (t.lines() == ["closed with MartyEvan aoe"], "wrong text"))
+
+    def two_clicks_take_a_word_and_three_the_line():
+        t = Tool(app, "mouse")
+        mouse(t, ("++", "van"), ("-", "van"))
+        word = marks(t)
+        t.keys(CTRL_C)
+        copied = marks(t, False)
+        mouse(t, ("+++", "and"), ("-", "and"))
+        line = marks(t)
+        t.keys(CTRL_X)
+        cut = marks(t, False)
+        t.keys("x", CTRL_V, b"\x1b[15~")
+        t.end()
+        return t.problems(word, copied, line, cut, (clipboard("Evan") in t.raw, "two clicks do not take the word"), (clipboard("Ann, Evan and Joe") in t.raw, "three clicks do not take the line"),
+                          (t.lines() == ["closed with xAnn, Evan and Joe"], "wrong text"))
+
+    def shift_and_a_click():
+        t = Tool(app, "mouse")
+        mouse(t, ("+", "Evan"), ("-", "Evan"), ("^+", " Joe"), ("-", " Joe"))
+        marked = marks(t)
+        t.keys(CTRL_C)
+        copied = marks(t, False)
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems(marked, copied, (clipboard("Evan and") in t.raw or clipboard("Evan and ") in t.raw, "the clipboard gets something else"), (t.lines() == ["closed with Ann, Evan and Joe"], "wrong end"))
+
+    def a_long_text_scrolls_while_the_pointer_rests():
+        t = Tool(app, "notes", need="row 1.", rows=12)
+        t.keys(b"\x1b[1;5H")  # Ctrl+Home
+        rc.until(t, lambda: any("row 1." in line for line in t.lines()), 5)
+        mouse(t, ("+", "row 3."), (">", (6, 11)))
+        rc.until(t, lambda: any("row 60." in line for line in t.lines()), 10)
+        below = any("row 60." in line for line in t.lines()), f"the text does not go on below the pointer: {t.lines()}"
+        mouse(t, (">", "row 58."), ("-", "row 58."))
+        time.sleep(0.3)
+        t.wait()
+        stays = any("row 58." in line for line in t.lines()), f"the text goes on although the button is up: {t.lines()}"
+        t.keys(CTRL_C)
+        copied = marks(t, False)
+        t.keys(CTRL_C)
+        t.end()
+        whole = "\n".join(f"row {i}." for i in range(3, 58)) + "\n"
+        return t.problems(below, stays, copied, (clipboard(whole + "r") in t.raw, "the clipboard gets something else"))
+
     def job(*command, rows=20):
         return rc.Run([*fc.JOB, *command], rows, 70, need="Name", limit=20)
 
@@ -306,7 +394,7 @@ def cases(app):
         checks.append(until(r, has(r, "got AnnAnn"), "the answer does not come"))
         return ended(r, *checks)
 
-    return [value for name, value in locals().items() if callable(value) and name not in ("shows", "job", "ended", "until", "has")]
+    return [value for name, value in locals().items() if callable(value) and name not in ("shows", "mouse", "marks", "job", "ended", "until", "has")]
 
 
 ic.cases = cases

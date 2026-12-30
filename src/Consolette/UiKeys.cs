@@ -95,26 +95,57 @@ public sealed class UiKeys : IInputReader
     {
         ArgumentException.ThrowIfNullOrEmpty(text);
         // The second click hits the same place, also when the first one has changed the window.
-        MouseReport? place = null;
-        return Point(times, window => place ??= Find(window));
-
-        MouseReport Find(Recording window)
-        {
-            string[] rows = window.Text.Split('\n');
-            int row = Array.FindIndex(rows, line => line.Contains(text, StringComparison.Ordinal));
-            if (row < 0) Fail(new InvalidOperationException($"Cannot click on \"{text}\", it is not on the screen.{Shown(window)}"));
-            return new MouseReport(MouseAction.Press, CharacterWidth.Width(rows[row][..rows[row].IndexOf(text, StringComparison.Ordinal)]), row);
-        }
+        (int Column, int Row)? place = null;
+        return Point(times, window => (place ??= Find(window, text)) is var (column, row) ? new MouseReport(MouseAction.Press, column, row) : default);
     }
 
     /// <summary>Clicks on a place of the window. Column and row are counted from 0.</summary>
     public UiKeys Click(int column, int row, int times = 1) => Point(times, _ => new MouseReport(MouseAction.Press, column, row));
 
+    /// <summary>
+    /// Marks a typed text with the mouse, in a window with <see cref="UiScreen.Mouse"/>: <c>keys.Drag("first word", "last word")</c>. The button goes down on
+    /// the first letter of <paramref name="from"/> and up on the last one of <paramref name="to"/>.
+    /// </summary>
+    public UiKeys Drag(string from, string to)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(from);
+        ArgumentException.ThrowIfNullOrEmpty(to);
+        ((int Column, int Row) From, (int Column, int Row) To)? way = null; // as it was when the button went down
+        return Drag(window => way ??= (Find(window, from), Find(window, to) is var (column, row) ? (column + Math.Max(1, CharacterWidth.Width(to)) - 1, row) : default));
+    }
+
+    /// <summary>Moves the mouse with its button down from one place of the window to another one. Columns and rows are counted from 0.</summary>
+    public UiKeys Drag(int column, int row, int toColumn, int toRow) => Drag(_ => ((column, row), (toColumn, toRow)));
+
+    private UiKeys Drag(Func<Recording, ((int Column, int Row) From, (int Column, int Row) To)> way)
+    {
+        const int Moves = 4; // between the press and the end, so that the program sees places on the way
+        for (int i = 0; i <= Moves + 1; i++)
+        {
+            int moves = Math.Min(i, Moves);
+            MouseAction action = i == 0 ? MouseAction.Press : i <= Moves ? MouseAction.Drag : MouseAction.Release;
+            Point(1, window => way(window) is var (from, to)
+                ? new MouseReport(action, from.Column + (to.Column - from.Column) * moves / Moves, from.Row + (to.Row - from.Row) * moves / Moves) : default);
+        }
+
+        return this;
+    }
+
+    /// <summary>The first place from the top that shows this text.</summary>
+    internal (int Column, int Row) Find(Recording window, string text)
+    {
+        string[] rows = window.Text.Split('\n');
+        int row = Array.FindIndex(rows, line => line.Contains(text, StringComparison.Ordinal));
+        if (row < 0) Fail(new InvalidOperationException($"Cannot click on \"{text}\", it is not on the screen.{Shown(window)}"));
+        return (CharacterWidth.Width(rows[row][..rows[row].IndexOf(text, StringComparison.Ordinal)]), row);
+    }
+
     /// <summary>Turns the wheel over a place of the window, down with a number above 0 and up with one below.</summary>
     public UiKeys Wheel(int column, int row, int steps = 1) =>
         Point(Math.Abs(steps), _ => new MouseReport(steps < 0 ? MouseAction.WheelUp : MouseAction.WheelDown, column, row));
 
-    private UiKeys Point(int times, Func<Recording, MouseReport> where)
+    /// <summary>One message of the mouse, several times if you like. The window says where.</summary>
+    internal UiKeys Point(int times, Func<Recording, MouseReport> where)
     {
         for (int i = 0; i < times; i++) _steps.Enqueue((default, null, where));
         return this;

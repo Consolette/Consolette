@@ -89,9 +89,11 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         if (Shape is not null && Shape.Click(Editor, click)) return true;
         if (Editor.Click(click)) return true;
         if (click.Item != ClickMap.Nothing) return false;
-        Editor.MoveTo(Editor.Text.Length, marks: (click.Modifiers & ConsoleModifiers.Shift) != 0);
+        Editor.PointAt(Editor.Text.Length, click with { IsDouble = false, Times = 1, IsBehind = true });
         return true;
     }
+
+    private protected override bool Dragged(UiDrag drag) => ClickMap.IndexOf(drag.Item) is { } at && Editor.DragTo(at, drag.Side, drag.Rests);
 
     private protected override int WheelSteps => 0;
 

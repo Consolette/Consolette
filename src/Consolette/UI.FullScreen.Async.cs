@@ -164,7 +164,7 @@ public sealed partial class UiScreen
         ThrowIfStopped();
         KeepQuiet();
         KeepMark(reads: keys is not null);
-        if (keys is not null && TakeFrom(keys)) return true;
+        if (keys is not null && TakesKey(keys)) return true;
         _burst = default; // nothing waits, so the next key is typed
         bool loads = Load();
         // What loads has a moving sign, and at the end the new items have to appear.

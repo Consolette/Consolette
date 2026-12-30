@@ -160,6 +160,16 @@ public static class FullScreenExamples
                     keys => keys.Mouse());
                 """,
         },
+        new()
+        {
+            Component = "FullScreen", Name = "Mark with the mouse", Description = "The pointer marks a text that is typed. Two clicks take a word and three the line, and Ctrl+C copies it.",
+            Build = _ => Marked(keys => keys.Drag("Evan", "Leeds")),
+            Steps = _ => Step.Keys(Marked(_ => { }), Marked(keys => keys.Drag("Evan", "Evan")), Marked(keys => keys.Drag("Evan", "Leeds")), Marked(keys => keys.Click("order", times: 2)), Marked(keys => keys.Click("order", times: 3))),
+            Code = """
+                var notes = new TextArea("Notes").StartWith("Call Ann and Evan\nThey moved to Leeds\n\nCheck the order of March");
+                UI.FullScreen(() => notes, keys => keys.Mouse());
+                """,
+        },
         Example.Of("FullScreen", "Work that waits", "With \"await\" the picture follows the window while your code waits. Every thread can call Refresh.",
             () => Orders("Loading …"),
             code: """
@@ -256,6 +266,12 @@ public static class FullScreenExamples
         int orders = 1420;
         Select<string> pages = new Select<string>("Show").Items(["Orders", "Stock", "Returns"]);
         return Window(() => new Stack(pages, new Pane($"{orders:N0} orders, add one").OnClick(() => orders++)), names => names.Mouse(), keys);
+    }
+
+    private static UiComponent Marked(Action<UiKeys> keys)
+    {
+        TextArea notes = new TextArea("Notes").StartWith("Call Ann and Evan\nThey moved to Leeds\n\nCheck the order of March");
+        return Window(() => notes, names => names.Mouse(), keys);
     }
 
     private static UiComponent Orders(string text) => new Pane(text).Title("Orders").Height(5).Expand();

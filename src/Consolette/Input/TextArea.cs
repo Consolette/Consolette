@@ -18,6 +18,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private bool _numbers, _wantsEditor, _asksBack, _enterSends;
     private AnswerHistory? _history;
     private int _top, _page = 5, _goal = -1;
+    private bool _stands; // the mouse marks what is seen, so it does not scroll
     private WrappedText _wrapped = new(string.Empty, WidthOfAPicture);
 
     /// <summary>Creates the question.</summary>
@@ -107,7 +108,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
-        (_note, _asksBack) = (string.Empty, false);
+        (_note, _asksBack, _stands) = (string.Empty, false, false);
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0, shift = (key.Modifiers & ConsoleModifiers.Shift) != 0;
         int step = key.Key switch
         {
@@ -146,9 +147,21 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         if (ClickMap.IndexOf(click.Item) is not { } at) return false;
         WrappedText rows = Wrapped(_wrapped.Width);
-        (_goal, _note, _asksBack) = (-1, string.Empty, false);
-        MoveTo(click.IsBehind ? rows.Place(rows.Find(at).Row, int.MaxValue) : at, marks: (click.Modifiers & ConsoleModifiers.Shift) != 0);
+        (_goal, _note, _asksBack, _stands) = (-1, string.Empty, false, true);
+        Editor.PointAt(click.IsBehind ? rows.Place(rows.Find(at).Row, int.MaxValue) : at, click);
         return true;
+    }
+
+    /// <summary>Above and below the rows that are seen the text scrolls, the faster the further away the pointer is.</summary>
+    private protected override bool Dragged(UiDrag drag)
+    {
+        if (ClickMap.IndexOf(drag.Item) is not { } at) return false;
+        WrappedText rows = Wrapped(_wrapped.Width);
+        int count = rows.Rows.Count, to = rows.Find(at).Row + (drag.Rows != 0 ? drag.Rows : drag.Edge);
+        _stands = drag.Rows == 0 && (drag.Edge == 0 || to < 0 || to >= count);
+        if (_stands) return !drag.Rests && Editor.DragTo(at, drag.Side);
+        if (to < 0) return Editor.DragTo(0, side: -1);
+        return to >= count ? Editor.DragTo(Text.Length, side: 1) : Editor.DragTo(rows.Place(to, Math.Max(0, drag.Column)), Math.Sign(Math.Min(0, drag.Column)));
     }
 
     private protected override int WheelSteps => 3;
@@ -243,7 +256,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         base.Clear();
         _history?.Leave();
-        (_top, _goal, _note, _asksBack, _wantsEditor) = (0, -1, string.Empty, false, false);
+        (_top, _goal, _note, _asksBack, _wantsEditor, _stands) = (0, -1, string.Empty, false, false, false);
     }
 
     // ------------------------------------------------------------------ the picture
@@ -286,7 +299,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         _page = Math.Max(2, page);
 
         int count = Math.Min(page, text.Rows.Count), at = text.Find(CursorPosition).Row;
-        _top = active ? Math.Clamp(_top, Math.Max(0, at - count + 1), at) : 0;
+        if (!(active && _stands && Editor.IsMarked)) _top = active ? Math.Clamp(_top, Math.Max(0, at - count + 1), at) : 0;
         _top = Math.Clamp(_top, 0, text.Rows.Count - count);
         var rows = new List<Row>();
         bool clicks = UiScreen.TakesClicks(this);
@@ -311,7 +324,8 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         }
 
         // An empty text already looks like a place for more than one line. A picture is as wide as its text needs.
-        while (rows.Count < Math.Min(_enterSends ? 1 : 3, page)) rows.Add([]);
+        while (rows.Count < Math.Min(_enterSends ? 1 : 3, page))
+            rows.Add(clicks && Text.Length > 0 ? RowKit.Of(RowKit.Space(numbers), default).Put(ClickMap.Mark(RowKit.Of(" ", default), this, ClickMap.TextAt(Text.Length))) : []);
         int wide = IsAsked ? most + numbers : Math.Min(most + numbers, Math.Max(WidthOfAPicture, RowKit.Widest(rows) + (scrolls ? 2 : 0)));
         if (scrolls) RowMarks.Bar(rows, wide - 1, _top, count, text.Rows.Count, theme);
         rows[0].Pad(wide);

@@ -8,7 +8,7 @@ public sealed class MarkedTextTests
     private const ConsoleModifiers Shift = ConsoleModifiers.Shift, Control = ConsoleModifiers.Control, Alt = ConsoleModifiers.Alt;
 
     /// <summary>The picture with [ and ] around everything that is marked.</summary>
-    private static string Look(UiComponent field, int width = 60)
+    internal static string Look(UiComponent field, int width = 60)
     {
         UiTheme theme = ThemeManager.Current;
         var text = new StringBuilder();

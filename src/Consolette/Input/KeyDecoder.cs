@@ -14,6 +14,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Queue<ConsoleKeyInfo> _keys = new();
     private readonly List<byte> _bytes = [];
+    private ConsoleKeyInfo _newest; // the last one in the queue, when there is one
     private long _last;
 
     public bool HasKey => _keys.Count > 0;
@@ -44,15 +45,19 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     }
 
     /// <summary>Puts a key behind the others that is a key already.</summary>
-    public void Add(ConsoleKeyInfo key) => _keys.Enqueue(key);
+    public void Add(ConsoleKeyInfo key)
+    {
+        _keys.Enqueue(key);
+        _newest = key;
+    }
 
     /// <summary>Puts keys in front of the others.</summary>
     public void PutBack(IReadOnlyList<ConsoleKeyInfo> early)
     {
         ConsoleKeyInfo[] later = [.. _keys];
         _keys.Clear();
-        foreach (ConsoleKeyInfo key in early) _keys.Enqueue(key);
-        foreach (ConsoleKeyInfo key in later) _keys.Enqueue(key);
+        foreach (ConsoleKeyInfo key in early) Add(key);
+        foreach (ConsoleKeyInfo key in later) Add(key);
     }
 
     /// <summary>Takes everything that nobody has read.</summary>
@@ -187,7 +192,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         // A code with a sign in front is a message of the terminal, for example of the mouse, and not a key.
         if (text.Length > 0 && text[0] is '<' or '=' or '>' or '?')
         {
-            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report) _keys.Enqueue(report.ToKey());
+            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report && !(_keys.Count > 0 && report.Replaces(_newest))) Add(report.ToKey());
             return end + 1;
         }
 
@@ -280,7 +285,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
             ConsoleKey.PageUp, ConsoleKey.PageDown, ConsoleKey.Home, ConsoleKey.End, ConsoleKey.Insert, ConsoleKey.Delete])[number - 18], '\0', held);
     }
 
-    private void Put(ConsoleKey key, char character, ConsoleModifiers held = 0) => _keys.Enqueue(new ConsoleKeyInfo(character, key,
+    private void Put(ConsoleKey key, char character, ConsoleModifiers held = 0) => Add(new ConsoleKeyInfo(character, key,
         (held & ConsoleModifiers.Shift) != 0, (held & ConsoleModifiers.Alt) != 0, (held & ConsoleModifiers.Control) != 0));
 
     /// <summary>The key that types this character, as far as it is known. The prompts need only these.</summary>

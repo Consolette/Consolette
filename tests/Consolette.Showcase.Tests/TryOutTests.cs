@@ -33,6 +33,7 @@ public sealed class TryOutTests : IDisposable
             keys.Down(2).Enter().See("space bar").Space().Down(3).Space().Enter();
             keys.Click("top left").Click("top right").Click("bottom left").Click("bottom right").See("✓ bottom right")
                 .Wheel(5, 8, 20).See("❯ Room 40").Click("❯ Room 40", times: 2);
+            keys.See("Pull the mouse").Drag(21, 0, 25, 0).Press(ConsoleKey.C, with: ConsoleModifiers.Control).Click("Copy").Press(ConsoleKey.V, with: ConsoleModifiers.Control).See("Copy  Leeds").Enter();
             keys.See("Make the window smaller").Escape();
             Yes(keys);
         });
@@ -41,6 +42,7 @@ public sealed class TryOutTests : IDisposable
         Assert.Contains("good     Paste", text);
         Assert.Contains("good     Lists", text);
         Assert.Contains("good     Clicks and the wheel: 4 of 4 corners, Room 40", text);
+        Assert.Contains("good     Mark with the mouse", text);
         Assert.Contains("skipped  Size of the window: the size stayed the same", text);
         Assert.Contains("good     Back in the terminal", text);
         Assert.DoesNotContain("BAD", text);
@@ -52,8 +54,8 @@ public sealed class TryOutTests : IDisposable
     [InlineData(30, 12)]
     public void Esc_jumps_over_every_try(int width, int height)
     {
-        string text = Run(keys => keys.Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape(), width, height);
-        Assert.Equal(8, text.Split("skipped  ").Length - 1);
+        string text = Run(keys => keys.Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape(), width, height);
+        Assert.Equal(9, text.Split("skipped  ").Length - 1);
         Assert.DoesNotContain("BAD", text);
     }
 
@@ -61,11 +63,12 @@ public sealed class TryOutTests : IDisposable
     public void What_is_wrong_stands_in_the_file()
     {
         string text = Run(keys => keys.Down().Enter().See("What did you see?").Type("the lines have gaps").Enter()
-            .Escape().Type("Leeds").Enter().Escape().Enter().Click("top left").Escape().Escape().Escape());
+            .Escape().Type("Leeds").Enter().Escape().Enter().Click("top left").Escape().Type("Ann").Click("Copy").Type("Lee").Escape().Escape().Escape());
         Assert.Contains("BAD      Signs and colors: the lines have gaps", text);
         Assert.Contains("BAD      Typing: the program got \"Leeds\"", text);
         Assert.Contains("BAD      Lists: the program got Leeds", text);
         Assert.Contains("BAD      Clicks and the wheel: 1 of 4 corners, no room", text);
+        Assert.Contains("BAD      Mark with the mouse: the program got \"Lee\"", text);
     }
 
     [Fact]
@@ -73,7 +76,7 @@ public sealed class TryOutTests : IDisposable
     {
         string name = Path.GetFileName(_file), other = Path.Combine(Path.GetTempPath(), name);
         UI.Test(() => new Tries(_ => { }).Run(Path.Combine(Path.GetTempPath(), "no such folder", name)),
-            keys => keys.Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape().Look(window => Assert.Contains(name, window.Text.ReplaceLineEndings("").Replace(" ", ""))).Enter());
+            keys => keys.Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape().Look(window => Assert.Contains(name, window.Text.ReplaceLineEndings("").Replace(" ", ""))).Enter());
         Assert.Contains("skipped  Typing", File.ReadAllText(other));
     }
 

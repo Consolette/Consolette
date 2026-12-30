@@ -136,12 +136,17 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         }
     }
 
+    bool IQuestion.Drag(UiDrag drag) => _stage == PromptStage.Open && Dragged(drag);
+
     bool IQuestion.Holds(IKeyTaker part) => Holds(part);
 
     int IQuestion.WheelSteps => WheelSteps;
 
     /// <summary>Uses a click on something that the question has marked in its picture. False when it means nothing here.</summary>
     private protected virtual bool Clicked(UiClick click) => !click.IsBehind && ClickMap.KeyOf(click.Item) is { } key && Use(key);
+
+    /// <summary>Uses a movement with the button down, for a question with a text that can be marked. False when nothing has changed.</summary>
+    private protected virtual bool Dragged(UiDrag drag) => false;
 
     /// <summary>True when this part is a question inside of this one.</summary>
     private protected virtual bool Holds(IKeyTaker part) => false;
