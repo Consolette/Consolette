@@ -9,6 +9,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
     private readonly TimeParts _time = new();
     private TimePickerStyle _timeLook = TimePickerStyles.Simple;
     private TimeOnly? _start;
+    private DateTime? _now;
     private bool _begun, _onTime;
 
     /// <summary>Creates the question.</summary>
@@ -42,7 +43,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         return this;
     }
 
-    /// <summary>Sets the day and the time that are shown at the start. Without it this is now.</summary>
+    /// <summary>Sets the day and the time that are shown at the start. Without it this is now, or the next possible time.</summary>
     public DateTimePicker Start(DateTime moment)
     {
         (_start, _begun) = (TimeOnly.FromDateTime(moment), false);
@@ -58,13 +59,25 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
 
     private protected override string EnterText => _onTime ? Said("take") : Said("go on");
 
+    /// <summary>One look at the clock for the day and the time, so that midnight cannot come between them.</summary>
+    private DateTime Moment => _now ??= UI.Output.Clock.GetLocalNow().DateTime;
+
+    private protected override DateOnly Soonest
+    {
+        get
+        {
+            _ = _time.Near(TimeOnly.FromDateTime(Moment), out bool isTomorrow);
+            return isTomorrow ? DateText.Moved(DayOf(Moment), 1) : DayOf(Moment);
+        }
+    }
+
     private TimeParts Time
     {
         get
         {
             if (_begun) return _time;
             _begun = true;
-            _time.Value = _start ?? _time.Near(TimeOnly.FromDateTime(UI.Output.Clock.GetLocalNow().DateTime));
+            _time.Value = _start ?? _time.Near(TimeOnly.FromDateTime(Moment));
             _time.GoTo(0);
             return _time;
         }
@@ -75,7 +88,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
     private protected override void Clear()
     {
         base.Clear();
-        (_begun, _onTime) = (false, false);
+        (_begun, _onTime, _now) = (false, false, null);
     }
 
     private protected override bool NextPart()

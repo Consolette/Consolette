@@ -3,12 +3,26 @@ namespace Consolette.Cli.Tests;
 /// <summary>The commands that ask for a day, a time, a color, a number, switches and stars.</summary>
 public class ValueTests
 {
+    /// <summary>Tests with the day of today. When midnight comes in between, they begin again with the new day.</summary>
+    private static void OnOneDay(Action<DateOnly> test)
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        try
+        {
+            test(today);
+        }
+        catch when (today != DateOnly.FromDateTime(DateTime.Now))
+        {
+            test(DateOnly.FromDateTime(DateTime.Now));
+        }
+    }
+
     [Fact]
     public void Date_prints_a_day_that_a_script_can_read()
     {
         Assert.Equal((0, "2026-12-25"), Cui.Ask(k => k.See("24 Dec 2026").Right().Enter(), "date", "Day", "--default", "2026-12-24"));
         Assert.Equal((0, "24.12.2026"), Cui.Ask(k => k.Enter(), "date", "Day", "--default", "2026-12-24", "--format", "dd.MM.yyyy"));
-        Assert.Equal((0, DateTime.Today.AddDays(7).ToString("yyyy-MM-dd")), Cui.Ask(k => k.Enter(), "date", "Day", "--default", "+7"));
+        OnOneDay(today => Assert.Equal((0, today.AddDays(7).ToString("yyyy-MM-dd")), Cui.Ask(k => k.Enter(), "date", "Day", "--default", "+7")));
         Assert.Equal((0, "2026-12-24"), Cui.Ask(k => k.Right().Enter(), "date", "Day", "--default", "2026-12-24", "--max", "2026-12-24"));
         Assert.Equal((0, "2026-12-24T08:30"), Cui.Ask(k => k.Enter().Enter(), "date", "Start", "--default", "2026-12-24", "--time=08:30"));
         Assert.Equal((130, ""), Cui.Ask(k => k.Escape(), "date", "Day"));
@@ -19,7 +33,7 @@ public class ValueTests
     public void Dates_prints_the_first_and_the_last_day()
     {
         Assert.Equal((0, "2026-12-24\n2026-12-26"), Cui.Ask(k => k.Enter(), "dates", "Holiday", "--default", "2026-12-24,2026-12-26"));
-        Assert.Equal((0, $"{DateTime.Today:yyyy-MM-dd}\n{DateTime.Today.AddDays(2):yyyy-MM-dd}"), Cui.Ask(k => k.Enter().Right(2).Enter(), "dates", "Holiday"));
+        OnOneDay(today => Assert.Equal((0, $"{today:yyyy-MM-dd}\n{today.AddDays(2):yyyy-MM-dd}"), Cui.Ask(k => k.Enter().Right(2).Enter(), "dates", "Holiday")));
     }
 
     [Fact]

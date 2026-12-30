@@ -209,7 +209,7 @@ public sealed class MouseValueTests
     [Fact]
     public void A_click_on_the_line_of_the_day_goes_to_that_time()
     {
-        TimePicker picker = new TimePicker("Start").Step(15).Style(TimePickerStyles.Day);
+        TimePicker picker = new TimePicker("Start").Step(15).Start(new TimeOnly(9, 0)).Style(TimePickerStyles.Day);
         List<TimeOnly> times = Sweep(picker, () => picker.Time, 3, 60).Find(row => row.Contains(new TimeOnly(0, 0)))!;
         times = times[times.IndexOf(new TimeOnly(0, 0))..];
         Assert.Equal(times.Order(), times);

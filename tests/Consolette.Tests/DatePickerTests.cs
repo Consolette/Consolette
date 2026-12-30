@@ -385,6 +385,53 @@ public sealed class DatePickerTests
 
     // ---------- with a time ----------
 
+    /// <summary>Works on a screen whose clock shows this time of 1 January 2026.</summary>
+    private static void At(TimeOnly time, Action work)
+    {
+        var screen = new MemoryScreen();
+        screen.Wait((time - TimeOnly.FromDateTime(screen.Clock.GetLocalNow().DateTime)).TotalSeconds);
+        Assert.Equal(new DateTime(2026, 1, 1).Add(time.ToTimeSpan()), screen.Clock.GetLocalNow().DateTime);
+        screen.Run(work);
+    }
+
+    private static DateTime First(DateTimePicker picker) => picker.Press(ConsoleKey.Enter).Press(ConsoleKey.Enter).Answer;
+
+    [Fact]
+    public void The_first_moment_is_never_in_the_past()
+    {
+        At(new TimeOnly(23, 58, 30), () =>
+        {
+            Assert.Equal(new DateTime(2026, 1, 2), First(new DateTimePicker("Start").Step(15)));
+            Assert.Equal(new DateTime(2026, 1, 1, 23, 58, 0), First(new DateTimePicker("Start")));
+            Assert.Equal(new DateTime(2027, 1, 12), First(new DateTimePicker("Start").Today(Monday).Step(15)));
+            Assert.Equal(new DateTime(2026, 1, 2, 8, 0, 0), First(new DateTimePicker("Start").Times(new TimeOnly(8, 0), new TimeOnly(17, 0))));
+            Assert.Equal(new DateTime(2026, 1, 1, 9, 0, 0), First(new DateTimePicker("Start").Start(new DateTime(2026, 1, 1, 9, 0, 0)).Step(15)));
+            Assert.Equal(new TimeOnly(0, 0), new TimePicker("Start").Step(15).Time);
+        });
+    }
+
+    [Fact]
+    public void The_first_moment_of_a_night_can_be_today()
+    {
+        At(new TimeOnly(18, 0), () =>
+        {
+            Assert.Equal(new DateTime(2026, 1, 1, 18, 0, 0), First(new DateTimePicker("Start").Step(15)));
+            Assert.Equal(new DateTime(2026, 1, 1, 22, 0, 0), First(new DateTimePicker("Start").Times(new TimeOnly(22, 0), new TimeOnly(6, 0))));
+            Assert.Equal(new DateTime(2026, 1, 1, 20, 0, 0), First(new DateTimePicker("Start").Times(new TimeOnly(20, 0), new TimeOnly(21, 0))));
+        });
+    }
+
+    [Fact]
+    public void The_next_day_must_be_possible_too()
+    {
+        At(new TimeOnly(23, 58), () =>
+        {
+            Assert.Equal(new DateTime(2026, 1, 5), First(new DateTimePicker("Start").Step(15).Disable(DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday)));
+            Assert.Equal(new DateTime(2026, 1, 9), First(new DateTimePicker("Start").Step(15).Range(new DateOnly(2026, 1, 9), new DateOnly(2026, 1, 12))));
+            Assert.Equal(DateOnly.MaxValue, new DateTimePicker("Start").Step(15).Today(DateOnly.MaxValue).Day);
+        });
+    }
+
     private static DateTimePicker Meeting() => new DateTimePicker("Meeting").Today(Monday).Start(new DateTime(2027, 1, 15, 14, 30, 0));
 
     [Fact]

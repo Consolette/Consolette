@@ -60,6 +60,14 @@ internal sealed class TimeParts
         return TimeOf(IsAllowed(seconds) ? seconds : _min);
     }
 
+    /// <summary>The same, and whether this time only comes on the next day: at 23:58 the next quarter is 00:00.</summary>
+    public TimeOnly Near(TimeOnly time, out bool isTomorrow)
+    {
+        TimeOnly near = Near(time);
+        isTomorrow = Seconds(near) < (HasSeconds ? Seconds(time) : Seconds(time) / 60 * 60);
+        return near;
+    }
+
     public void GoTo(int part) => (At, _isTyping) = (Math.Clamp(part, 0, Parts.Length - 1), false);
 
     /// <summary>Why the time cannot be the answer, or null.</summary>

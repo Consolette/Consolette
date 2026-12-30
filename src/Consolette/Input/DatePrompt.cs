@@ -160,7 +160,12 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override string Hint => string.Empty;
 
-    private protected DateOnly Now => _today ?? DateOnly.FromDateTime(UI.Output.Clock.GetLocalNow().DateTime);
+    private protected DateOnly Now => DayOf(UI.Output.Clock.GetLocalNow().DateTime);
+
+    private protected DateOnly DayOf(DateTime now) => _today ?? DateOnly.FromDateTime(now);
+
+    /// <summary>The first day that is not over yet.</summary>
+    private protected virtual DateOnly Soonest => Now;
 
     /// <summary>The days that belong to the answer as far as it is known, for the line between two days.</summary>
     private protected virtual (DateOnly From, DateOnly To)? Between => null;
@@ -173,7 +178,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private DateOnly FirstDay()
     {
-        DateOnly day = Clamped(_start ?? Now);
+        DateOnly day = Clamped(_start ?? Soonest);
         if (_start is not null || Why(day) is null) return day;
         for (int i = 1; i <= 366; i++)
         {
