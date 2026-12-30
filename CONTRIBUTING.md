@@ -36,12 +36,15 @@ Tests do not see if a picture flickers. `dotnet run --project samples/Consolette
 
 ## A release
 
-Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, publishes the release and sends the packages `Consolette` and `Consolette.Logging` to nuget.org. `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
+Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, tries it with Homebrew, publishes the release, sends the packages `Consolette` and `Consolette.Logging` to nuget.org and the formula to [homebrew-tap](https://github.com/Consolette/homebrew-tap). `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
 
-No key is stored. Two things have to be set once:
+No key for nuget.org is stored, and the one for Homebrew can only write into that repository. Three things have to be set once:
 
 1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `Consolette`, the repository `Consolette` and the workflow file `release.yml`.
 2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
+3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository.
+
+"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, the key too, and publishes nothing.
 
 ## The website
 

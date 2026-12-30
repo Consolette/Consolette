@@ -87,8 +87,44 @@ jobs:
           path: nuget/*
           if-no-files-found: error
 
+  # Homebrew installs the files that were just built. A formula that does not work stops the release before anything is published.
+  homebrew:
+    needs: build
+    # As in build.yml: a rehearsal on the branch "try" says in its steps what is wrong and sends no mail.
+    continue-on-error: ${{ github.ref_name == 'try' }}
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cui-*
+          path: files
+          merge-multiple: true
+      - name: Install with Homebrew
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
+          version=0.0.0-rehearsal
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          (cd files && shasum -a 256 cui-*) > checksums.txt
+          brew tap-new --no-git consolette/tap
+          formula=$(brew --repository consolette/tap)/Formula/cui.rb
+          mkdir -p "$(dirname "$formula")"
+          python3 tools/homebrew.py "$version" checksums.txt "file://$PWD/files" > "$formula"
+          cat "$formula"
+          brew install consolette/tap/cui
+          test "$("$(brew --prefix)/bin/cui" --version)" = "$version"
+          brew test consolette/tap/cui
+          brew style consolette/tap/cui
+
   publish:
-    needs: [build, packages]
+    needs: [build, packages, homebrew]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -137,3 +173,38 @@ jobs:
         env:
           KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push "nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$KEY" --skip-duplicate
+
+  # "brew install consolette/tap/cui" reads the formula from the repository homebrew-tap. The key can write only there. A rehearsal
+  # tries the key and sends nothing. A version like 1.0.0-beta stays away from Homebrew.
+  tap:
+    needs: [homebrew, publish]
+    continue-on-error: ${{ github.ref_name == 'try' }}
+    if: >-
+      !cancelled() && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')
+      && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: Consolette/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cui-*
+          path: files
+          merge-multiple: true
+      - name: Send the formula to Homebrew
+        run: |
+          version=0.0.0-rehearsal; try=--dry-run
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; try=; fi
+          (cd files && sha256sum cui-*) > checksums.txt
+          mkdir -p tap/Formula
+          python3 tools/homebrew.py "$version" checksums.txt > tap/Formula/cui.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/cui.rb
+          git diff --cached --quiet || git commit -m "cui $version"
+          git push $try origin HEAD:main

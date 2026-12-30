@@ -17,6 +17,12 @@ cui examples
 
 ## Install
 
+With Homebrew on macOS and Linux, from version 0.2 on:
+
+```sh
+brew install consolette/tap/cui
+```
+
 macOS and Linux:
 
 ```sh
