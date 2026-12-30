@@ -82,7 +82,7 @@ public static partial class UI
     }
 
     /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>
-    internal static UiOutput? Person() =>
-        Output.IsInteractive ? Output : Output is MemoryOutput or UiRecorder or WriterOutput ? null
+    internal static UiOutput? Person() => Output.ForPeople is { IsInteractive: true } output ? output
+        : Output.ForPeople is MemoryOutput or UiRecorder or WriterOutput ? null
         : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : PromptTerminal.OnDevice;
 }

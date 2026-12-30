@@ -45,6 +45,8 @@ public sealed partial class Sparkline : UiBlock<Sparkline>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.Value(_values);
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

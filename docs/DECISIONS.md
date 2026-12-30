@@ -118,6 +118,12 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **What is copied belongs to the person at the terminal.** Ctrl+V puts it into every field of the program, also when the terminal has no clipboard, and two people who use the same server never share it. A password can be marked and replaced, not copied.
 - **A named history is a small file of the user** (mode 0600, 500 lines, `XDG_DATA_HOME` wins). Lines with a secret option are not kept.
 - **A shell of a program (`.Shell()`) reads commands from a pipe too**: every line is a command, `#` a comment, the exit code is the one of the last command.
+- **What prints gives nothing back.** The number of rows was an `int`, and a command that ended with `UI.Table(…)` took it for its exit code.
+- **`--json` is there only after `.Json()`,** because the names of the columns are then a promise to other programs. Data goes to the result, everything for people to the error stream, also a chart: it is a picture of numbers that a table has too.
+- **Data has all rows and no more than the rows.** `MaxRows`, totals, row numbers and captions are for the eye. The title of a group stands in every row, so a row is whole without the one before it.
+- **A name in JSON comes from the property or the title of the column, in camel case.** Data that had names before, from JSON, CSV, a database or a dictionary, keeps them. A name that comes twice gets a number.
+- **Two tables are two documents, one after the other,** as `jq` and others read them. A program that wants one asks `UI.WantsJson` and writes it with `UI.Json`.
+- **Times are written as ISO 8601 and never moved to another zone,** infinity is a text, because JSON has no number for it, and half of an emoji becomes the sign for a broken one.
 - **The website runs the playground as WebAssembly**, 3 MB and only after a click. A browser has one thread, so steps of a `TaskList` run directly there. Tab always belongs to the browser.
 - **Only two slow pictures in a row make the drawing slower.** The first picture is always slow, and on a busy computer the next ones came too late. A picture that is still being made when the program ends is not written any more.
 - **The mouse wheel turns the pages of a window without tracking the mouse.** Mode 1007 makes arrow keys of it, so selecting text still works. The old setting comes back afterwards.

@@ -67,6 +67,8 @@ public sealed partial class Chips : UiBlock<Chips>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.List(_items, item => data.Text(item.Text.PlainText));
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

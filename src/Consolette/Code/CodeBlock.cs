@@ -87,6 +87,8 @@ public sealed class CodeBlock : UiBlock<CodeBlock>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.Text(_code);
+
     private protected override bool DrawsTitle => _style.Frame is not null || _style.Rules is not null || _style.Header || _style.Window;
 
     private protected override bool IsAscii => _style.Ascii;

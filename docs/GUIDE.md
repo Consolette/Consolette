@@ -847,6 +847,30 @@ for a flag, else a line of text with the same rules. In a pipe and on a build se
 `.Shell("shop> ")` before `.Run(args)` gives the program its own shell: without arguments it asks for one command after
 the other, with suggestions, colors, `help` and a history that stays.
 
+### Data for other programs
+
+`.Json()` gives every command the option `--json`. Tables, lists, trees and objects then come out as JSON, with all their rows, and a
+number stays a number. Titles, messages and charts go to the error stream, so a script or an AI agent reads nothing but the data:
+
+```csharp
+var app = UI.App("shop", "Manages a small shop")
+    .Json()
+    .Command("list", "Shows all items", c => c.Do(() =>
+    {
+        UI.Heading("In the shop");
+        UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]]);
+    }));
+app.Run(["list", "--json"]);
+```
+
+```text
+[{"item":"Apple","inStock":3},
+ {"item":"Pear","inStock":12}]
+```
+
+The names come from the titles of the columns, `.Column("In stock", x => x.Count, c => c.Name("count"))` gives another one. A command that
+has more to say to a program than to a person asks for it: `if (UI.WantsJson) UI.Json(order);`. In a terminal the data has colors.
+
 ## Small programs
 
 A native program is one file that starts at once and needs no .NET. It carries only the parts of the library that it uses:

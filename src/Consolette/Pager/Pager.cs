@@ -294,6 +294,8 @@ public sealed partial class Pager : UiBlock<Pager>
     private protected override bool IsAscii => _style.Ascii;
 
     // A pager fills the window or the area it stands in. Without one it is a picture of its first rows.
+    internal override IEnumerable<UiComponent> Nested => [_content];
+
     internal override bool WantsHeight => !UiScreen.IsForPipe;
 
     // Some layouts of a window ask for the natural height first. The place of the reader does not change by that.

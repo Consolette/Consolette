@@ -64,7 +64,7 @@ public sealed class BareStringTests
         // languages and the names in objects
         "TextArea.Language.name", "TextBox.Language.name", "CodeLanguages.Add.names", "CodeLanguageBuilder.Constants.words",
         "CodeLanguageBuilder.Keywords.words", "CodeLanguageBuilder.Types.words", "JsonView.Hide.names", "ObjectView.Hide.names",
-        "FilePrompt.Only.names",
+        "FilePrompt.Only.names", "ColumnOptions.Name.name",
         // the texts of a list of strings; single texts go in as components
         "Columns.new.texts", "Stack.new.texts",
         // a dictionary of a language

@@ -389,6 +389,7 @@ public sealed class Member
 | Its own shell | `UI.App("a", "A").Command("list", "All", c => c.Do(() => UI.Ok("Ann"))).Shell("a> ").Run([])` | yes, with suggestions, colors, history and help |
 | Exit codes, errors, Ctrl+C | `UI.App("a", "A").OnError(e => 3).Do(() => 0).Run([])` | yes |
 | Test a command line | `UI.App("a", "A").Do(() => UI.Ok("done")).Test("").Output.Contains("done")` | yes |
+| Data for other programs | `UI.App("a", "A").Json().Command("list", "All", c => c.Do(() => UI.Table(["Name"], [["Ann"]]))).Run(["list", "--json"])` | yes: tables, lists, trees and objects; everything else goes to the error stream |
 | A description for other programs | – | no |
 
 ## Terminals, pipes and build servers

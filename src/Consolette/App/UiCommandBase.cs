@@ -222,6 +222,16 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
         return Self;
     }
 
+    /// <summary>
+    /// Adds the option <c>--json</c> for all commands, behind one command only for that one. Then tables, lists and trees come out as JSON for other
+    /// programs and for agents, and all other texts go to the error stream.
+    /// </summary>
+    public TSelf Json()
+    {
+        DataOutput.Offer(Definition);
+        return Self;
+    }
+
     /// <summary>Runs after every command. Gets the exit code and gives back the one to use.</summary>
     public TSelf After(Func<int, int> work)
     {

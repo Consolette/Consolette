@@ -121,6 +121,8 @@ public sealed class Pane : UiBlock<Pane>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    internal override IEnumerable<UiComponent> Nested => [_content];
+
     internal override bool WantsHeight => _height == 0 && _content.WantsHeight;
 
     internal override bool CanGrow => _height == 0 && _content.CanGrow;

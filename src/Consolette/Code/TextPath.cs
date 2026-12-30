@@ -52,6 +52,8 @@ public sealed class TextPath : UiBlock<TextPath>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.Text(_line > 0 ? $"{_path}:{_line}" : _path);
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => CodeText.Fit(width, room => Arrange(room, theme));

@@ -46,6 +46,8 @@ public sealed partial class Callout : UiBlock<Callout>
         return this;
     }
 
+    internal override IEnumerable<UiComponent> Nested => _content;
+
     private protected override bool DrawsTitle => true;
 
     private protected override bool IsAscii => _style.Ascii;

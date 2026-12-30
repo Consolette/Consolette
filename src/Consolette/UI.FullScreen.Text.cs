@@ -103,6 +103,7 @@ public sealed partial class UiScreen : ITextCatcher
         /// <summary>What the program prints. The picture of a question is drawn with the other methods, and it belongs into the window.</summary>
         internal override int Print(UiComponent component, bool wide = false)
         {
+            if (TakesData(component)) return below.Print(component, wide);
             if (!screen.KeepsText) return base.Print(component, wide);
             ScreenBuffer frame = PlainText.Draw(Colors, () => component.Draw(Width), asked: true);
             if (frame.Height == 0) return 0;

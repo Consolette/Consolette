@@ -18,7 +18,7 @@ namespace Consolette;
 ///     .Print();
 /// </code>
 /// </summary>
-public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T> : UiComponent
+public sealed partial class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T> : UiComponent
 {
     private readonly Func<IEnumerable<T>> _items;
     private readonly List<TableColumn<T>> _columns = [];
@@ -164,15 +164,21 @@ public sealed class DataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
     private Built? _built;
 
-    private Table Build(IEnumerable<T> source)
+    /// <summary>The items in their order, and the columns.</summary>
+    private (List<T> Items, List<TableColumn<T>> Columns) Read(IEnumerable<T> source)
     {
         List<T> items = _filter is null ? [.. source] : [.. source.Where(_filter)];
         List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
+        return (_sort is null ? items : [.. _sort(items)], columns);
+    }
+
+    private Table Build(IEnumerable<T> source)
+    {
+        (List<T> items, List<TableColumn<T>> columns) = Read(source);
         var table = new Table();
         foreach (TableColumn<T> column in columns) table.AddColumn(column.Spec);
         if (_columns.Count == 0 && columns.TrueForAll(column => column.Spec.Header.PlainText.Length == 0)) table.ShowHeader(false);
 
-        if (_sort is not null) items = [.. _sort(items)];
         List<T> all = items;
         if (_group is not null) items = [.. items.GroupBy(_group).SelectMany(group => group)]; // the limit counts what stands on the screen
         if (items.Count > _maxRows)
@@ -260,7 +266,8 @@ public sealed partial class Table
         NoFileName(text, "FromCsv", ".csv", ".tsv", ".txt");
         List<string[]> records = ReadCsv(text.TrimStart('\ufeff'), separator);
         if (records.Count == 0) return new Table();
-        var table = new Table(records[0]);
+        Table table = Named(records[0]);
+        table._columns.ForEach(column => column.IsRead = true);
         for (int i = 1; i < records.Count; i++) table.Row(records[i]);
         for (int c = 0; c < records[0].Length; c++)
         {
@@ -269,6 +276,14 @@ public sealed partial class Table
                 table._columns[c].Alignment = TextAlignment.Right;
         }
 
+        return table;
+    }
+
+    /// <summary>A table with the names that the data has.</summary>
+    private static Table Named(IEnumerable<string> names)
+    {
+        var table = new Table();
+        table._columns.AddRange(names.Select(name => new ColumnSpec { Header = name, Name = name }));
         return table;
     }
 
@@ -375,9 +390,8 @@ public sealed partial class Table
         foreach (JsonElement item in items.Where(item => item.ValueKind == JsonValueKind.Object))
             foreach (JsonProperty property in item.EnumerateObject())
                 if (!names.Contains(property.Name)) names.Add(property.Name);
-        if (names.Count == 0) names.Add("Value");
 
-        var table = new Table([.. names]);
+        Table table = names.Count == 0 ? new Table("Value") : Named(names);
         foreach (JsonElement item in items)
         {
             table.Row(item.ValueKind == JsonValueKind.Object
@@ -396,6 +410,6 @@ public sealed partial class Table
         JsonValueKind.False => false,
         JsonValueKind.String => value.GetString(),
         JsonValueKind.Number => new TableCell(value.GetDouble()).WithText(value.GetRawText()),
-        _ => value.GetRawText(),
+        _ => new TableCell(value.GetRawText()).WithValue(value.Clone()),
     };
 }

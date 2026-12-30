@@ -186,6 +186,8 @@ public sealed partial class UiScreen
 
         internal override List<Row> RowsFor(int width) => content.RowsFor(width);
 
+        internal override IEnumerable<UiComponent> Nested => [content];
+
         internal override ScreenBuffer Draw(int width)
         {
             if (!screen._plain || !keys.IsShown) return content.Draw(width);

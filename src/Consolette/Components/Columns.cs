@@ -73,6 +73,8 @@ public sealed class Columns : UiBlock<Columns>
         return this;
     }
 
+    internal override IEnumerable<UiComponent> Nested => _items;
+
     internal override bool WantsHeight => _items.Any(item => item.WantsHeight);
 
     internal override bool CanGrow => _items.Any(item => item.CanGrow);

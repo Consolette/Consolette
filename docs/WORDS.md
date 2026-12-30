@@ -246,6 +246,7 @@ Type {0}.
 Usage
 Warning
 Working
+Write the data as JSON
 Yes
 a color like orange or #ff8800
 a date like 2027-03-31

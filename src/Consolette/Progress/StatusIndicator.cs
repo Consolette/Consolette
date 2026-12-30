@@ -83,6 +83,8 @@ public sealed class StatusIndicator : UiBlock<StatusIndicator>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.Text(Message);
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

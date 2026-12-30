@@ -566,6 +566,10 @@ public sealed partial class UiScreen : IDisposable
 
         internal override UiOutput Here => screen.IsLentHere ? Front(this) : this;
 
+        internal override UiOutput ForPeople => IsInteractive ? this : below.ForPeople;
+
+        internal override bool TakesData(UiComponent component) => below.TakesData(component);
+
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {
             screen._dirty = true;

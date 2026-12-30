@@ -52,6 +52,9 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public Func<Exception, int?>? OnError { get; set; }
 
+    /// <summary>Runs this command and those below it, or their help, in another way, for example with the data as JSON. The output gets the messages.</summary>
+    public Func<CommandLine, UiOutput, Func<Task<int>>, Task<int>>? Around { get; set; }
+
     /// <summary>This command and everything below it.</summary>
     public IEnumerable<CommandDefinition> All => Commands.SelectMany(c => c.All).Prepend(this);
 

@@ -88,12 +88,20 @@ internal sealed class CommandRunner(CommandDefinition root)
             return 0;
         }
 
-        if (line.WantsHelp || (args.Length == 0 && command.Handler is null))
-        {
-            UI.Print(CommandHelp.Of(command));
-            return 0;
-        }
+        bool help = line.WantsHelp || (args.Length == 0 && command.Handler is null);
+        return await (command.Chain.LastOrDefault(c => c.Around is not null)?.Around is { } around ? around(line, errors, Work) : Work()).ConfigureAwait(false);
 
+        Task<int> Work() => help ? Task.FromResult(Help(command)) : RunAsync(line, command, errors, outside);
+    }
+
+    private static int Help(CommandDefinition command)
+    {
+        UI.Print(CommandHelp.Of(command));
+        return 0;
+    }
+
+    private static async Task<int> RunAsync(CommandLine line, CommandDefinition command, UiOutput errors, CancellationToken outside)
+    {
         if (command.Handler is null)
             throw new UsageError(Said($"\"{command.FullName}\" needs a command."), Said($"Possible: {string.Join(", ", command.Commands.Where(c => !c.IsHidden).Select(c => c.Name))}"));
 

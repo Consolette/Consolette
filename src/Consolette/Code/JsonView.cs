@@ -117,6 +117,14 @@ public sealed partial class JsonView : UiBlock<JsonView>
         return this;
     }
 
+    internal override bool HasData => _mistake is null;
+
+    internal override void WriteData(DataWriter data)
+    {
+        if (_mistake is not null) base.WriteData(data);
+        else data.Json(_json ?? default, _hidden);
+    }
+
     private protected override bool DrawsTitle => _style.Frame is not null;
 
     private protected override bool IsAscii => _style.Ascii;
@@ -213,7 +221,8 @@ public sealed partial class JsonView : UiBlock<JsonView>
         return node;
     }
 
-    private static string Text(JsonElement json)
+    /// <summary>The text of a value in quotes.</summary>
+    internal static string Text(JsonElement json)
     {
         try
         {

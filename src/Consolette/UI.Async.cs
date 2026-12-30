@@ -45,7 +45,7 @@ public static partial class UI
     private static Task RunIn(MemoryOutput output, UiKeys? keys, Func<Task> work) => Started(() =>
     {
         CatchConsole();
-        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? Keys.Value, (output, output));
+        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? Keys.Value, new Places(output, output));
     }, work, LeaveConsole);
 
     /// <summary>

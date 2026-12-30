@@ -50,6 +50,8 @@ public abstract class UiPart : UiComponent
     public sealed override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
         width < 1 || height < 1 ? 0 : Shown(width).RenderComponent(buffer, x, y, width, height);
 
+    internal sealed override IEnumerable<UiComponent> Nested => [Content(Width)];
+
     internal sealed override List<Row> RowsFor(int width) => Shown(width).RowsFor(width);
 
     internal sealed override ScreenBuffer Draw(int width) => Shown(width).Draw(width);

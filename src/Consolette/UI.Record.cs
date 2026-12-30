@@ -10,8 +10,13 @@ public static partial class UI
 
     /// <summary>The keys of <see cref="Test"/> while a program runs in it.</summary>
     internal static UiKeys? TestKeys => Keys.Value;
-    /// <summary>What stands for the two streams of the program while it is recorded or tested.</summary>
-    private static readonly AsyncLocal<(UiOutput Out, UiOutput Error)?> Streams = new();
+
+    /// <summary>
+    /// What stands for the two streams of the program while it is recorded or tested, and the output of a command whose data is wanted as JSON.
+    /// </summary>
+    private readonly record struct Places(UiOutput? Out, UiOutput? Error, DataOutput? Data = null);
+
+    private static readonly AsyncLocal<Places> Streams = new();
 
     private static readonly Lock WriterGate = new();
     private static TextWriter? _consoleWriter, _errorWriter;
@@ -67,9 +72,9 @@ public static partial class UI
     }
 
     /// <summary>The console and its error stream are somewhere else while a program is recorded. Every other place is itself.</summary>
-    private static UiOutput? Reached(UiOutput? output) => Streams.Value is not { } streams ? output
-        : ReferenceEquals(output, UiOutput.Error) ? streams.Error
-        : ReferenceEquals(output, UiOutput.Console) ? streams.Out : output;
+    private static UiOutput? Reached(UiOutput? output) =>
+        ReferenceEquals(output, UiOutput.Error) ? Streams.Value.Error ?? output
+        : ReferenceEquals(output, UiOutput.Console) ? Streams.Value.Data ?? Streams.Value.Out ?? output : output;
 
     private static void RunIn(MemoryOutput output, UiKeys? keys, Action work) => RunIn(output, output, keys, work);
 
@@ -78,7 +83,7 @@ public static partial class UI
     {
         (UiOutput? before, UiKeys? keysBefore, var streamsBefore) = (Redirected.Value, Keys.Value, Streams.Value);
         CatchConsole();
-        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? keysBefore, (output, errors));
+        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? keysBefore, new Places(output, errors));
         try
         {
             work();
@@ -135,7 +140,8 @@ public static partial class UI
         {
             MemoryOutput or UiScreen.Output { Below: MemoryOutput } => output,
             GuideOutput guide => Recorded(guide.Below),
-            _ when Streams.Value is { } streams && (ReferenceEquals(output, streams.Out) || ReferenceEquals(output, streams.Error)) => error ? streams.Error : streams.Out,
+            DataOutput data => Recorded(data.Result),
+            _ when Streams.Value is { Out: { } normal, Error: { } errors } && (ReferenceEquals(output, normal) || ReferenceEquals(output, errors)) => error ? errors : normal,
             _ => null,
         };
 

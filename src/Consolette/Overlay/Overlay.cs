@@ -50,6 +50,8 @@ public sealed class Overlay : UiBlock<Overlay>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    internal override IEnumerable<UiComponent> Nested => [_below, .. _parts.Select(part => part.Part)];
+
     internal override bool WantsHeight => _below.WantsHeight;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

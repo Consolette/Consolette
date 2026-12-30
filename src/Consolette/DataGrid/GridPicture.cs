@@ -42,6 +42,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override string Hint => string.Empty;
 
+    internal override IEnumerable<UiComponent> Nested => [ToTable()];
+
     // A grid fills the window or the area it stands in. Without one it is a picture of the first rows.
     internal override bool WantsHeight => !UiScreen.IsForPipe;
 
@@ -575,4 +577,6 @@ internal sealed class FirstLine(UiComponent content) : UiComponent
         width < 1 || height < 1 ? 0 : TextLayout.Draw(buffer, x, y, RowsFor(width), 1);
 
     internal override List<Row> RowsFor(int width) => content.RowsFor(Math.Max(1, width)) is [var first, ..] ? [first] : [[]];
+
+    internal override IEnumerable<UiComponent> Nested => [content];
 }

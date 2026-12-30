@@ -7,6 +7,14 @@ internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutp
 
     internal override bool TakesCodes => inner.TakesCodes;
 
+    internal override bool HasSigns => inner.HasSigns;
+
+    internal override UiOutput ForPeople => inner.ForPeople is var people && ReferenceEquals(people, inner) ? this : people.WithColors(colors);
+
+    internal override bool TakesData(UiComponent component) => inner.TakesData(component);
+
+    internal override int Print(UiComponent component, bool wide = false) => TakesData(component) ? inner.Print(component, wide) : base.Print(component, wide);
+
     public override ColorMode Colors => colors;
 
     public override (int Width, int Height) Size => inner.Size;

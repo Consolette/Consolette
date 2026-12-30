@@ -16,6 +16,8 @@ public sealed class AnsiText : UiBlock<AnsiText>
     /// <summary>The text with its styles, before it is broken into rows.</summary>
     internal Row Runs => _runs;
 
+    internal override void WriteData(DataWriter data) => data.Text(string.Concat(_runs.ConvertAll(run => run.Text)));
+
     private protected override List<Row> Layout(int width, UiTheme theme) => TextLayout.Wrap(_runs, width);
 
     // Everything below the blank without "\n" and "\t".

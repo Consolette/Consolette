@@ -103,8 +103,11 @@ internal sealed class DataNode : ILevelNode
         return here;
     }
 
+    /// <summary>What stands for a value that nobody may see.</summary>
+    public const string Dots = "••••••";
+
     /// <summary>A value that nobody may see.</summary>
-    public static DataNode Secret(string name) => new() { Name = name, Text = "••••••", Part = CodePart.Sign, IsSecret = true };
+    public static DataNode Secret(string name) => new() { Name = name, Text = Dots, Part = CodePart.Sign, IsSecret = true };
 
     public static DataNode Value(string name, string text, CodePart part) => new() { Name = name, Text = text, Part = part };
 

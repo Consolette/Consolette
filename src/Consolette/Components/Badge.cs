@@ -48,6 +48,15 @@ public sealed partial class Badge : UiBlock<Badge>
         return this;
     }
 
+    internal override void WriteData(DataWriter data)
+    {
+        if (_items is [var only]) Write(only);
+        else data.List(_items, Write);
+
+        void Write((StyledLine? Label, StyledLine Value, Tone Tone) item) =>
+            data.Text(item.Label is null ? item.Value.PlainText : $"{item.Label.PlainText}: {item.Value.PlainText}");
+    }
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

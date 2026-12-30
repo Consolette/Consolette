@@ -124,6 +124,8 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
         return this;
     }
 
+    internal override void WriteData(DataWriter data) => data.Value(_noEnd ? null : Progress);
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme)

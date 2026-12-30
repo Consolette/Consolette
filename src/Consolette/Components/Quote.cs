@@ -17,6 +17,8 @@ public sealed class Quote : UiBlock<Quote>
         _author = author;
     }
 
+    internal override IEnumerable<UiComponent> Nested => [_content];
+
     /// <summary>Sets who said it.</summary>
     public Quote Author(StyledLine author)
     {

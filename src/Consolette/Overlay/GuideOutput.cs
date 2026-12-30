@@ -64,6 +64,10 @@ internal sealed class GuideOutput : UiOutput
 
     internal override UiOutput Here => Below.Here is var below && ReferenceEquals(below, Below) ? this : On(below);
 
+    internal override UiOutput ForPeople => Below.ForPeople is var below && ReferenceEquals(below, Below) ? this : On(below);
+
+    internal override bool TakesData(UiComponent component) => Below.TakesData(component);
+
     internal override bool HasCursor => Below.HasCursor;
 
     public override (int Width, int Height) Size => (Math.Max(1, Below.Width - Inset), Below.Size.Height);
@@ -136,6 +140,9 @@ internal sealed class GuideOutput : UiOutput
     internal override List<Row> Dress(List<Row> rows) => Below.Dress(With(rows, GuideRow.Text));
 
     // ------------------------------------------------------------------ everything that others write
+
+    // Another program reads the data, so it stands without the line.
+    internal override int Print(UiComponent component, bool wide = false) => TakesData(component) ? Below.Print(component, wide) : base.Print(component, wide);
 
     internal override void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
     {

@@ -20,10 +20,12 @@ internal enum PathKind
 /// <summary>One argument, option or flag of a command.</summary>
 internal abstract class Parameter
 {
+    private readonly string _help;
+
     protected Parameter(ParameterKind kind, string names, string help)
     {
         Kind = kind;
-        Help = help;
+        _help = help;
         // "count|n": long names and letters in one text.
         foreach (string name in names.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
@@ -42,7 +44,10 @@ internal abstract class Parameter
 
     public List<char> Letters { get; } = [];
 
-    public string Help { get; }
+    public string Help => Says?.Invoke() ?? _help;
+
+    /// <summary>The help of an option of the library, in the language of the moment.</summary>
+    public Func<string>? Says { get; init; }
 
     /// <summary>The title in the help, null for the normal place.</summary>
     public string? Section { get; set; }

@@ -20,6 +20,7 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
     {
         RemoteTerminal remote => remote,
         GuideOutput guide => Of(guide.Below),
+        DataOutput data => Of(data.Result),
         UiScreen.Output screen => Of(screen.Below),
         _ => null,
     };

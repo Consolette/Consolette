@@ -70,6 +70,8 @@ public sealed partial class Split : UiBlock<Split>
 
     private protected override bool IsAscii => _style.Ascii;
 
+    internal override IEnumerable<UiComponent> Nested => _root.All;
+
     internal override bool WantsHeight => _height == 0;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => Draw(width, _height, theme);
@@ -364,6 +366,9 @@ public sealed class SplitArea
     internal double Weight { get; private set; } = 1;
     internal UiComponent? Content { get; private set; }
     internal StyledLine? Head { get; private set; }
+
+    /// <summary>The contents of the areas in it.</summary>
+    internal IEnumerable<UiComponent> All => Content is not null ? [Content] : Shown().SelectMany(part => part.All);
 
     internal List<SplitArea> Shown() => [.. _parts.Where(p => p.IsVisible && (p._parts.Count == 0 || p.Shown().Count > 0))];
 

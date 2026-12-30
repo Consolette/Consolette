@@ -12,7 +12,7 @@ public sealed partial class Table
     public static Table From(IDataReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
-        var table = new Table([.. Enumerable.Range(0, reader.FieldCount).Select(reader.GetName)]);
+        Table table = Named(Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
         while (reader.Read())
         {
             var values = new object?[reader.FieldCount];
@@ -40,7 +40,8 @@ public sealed partial class Table
 
     private static Table Of(DataTable data, IEnumerable<DataRow> rows)
     {
-        var table = new Table([.. data.Columns.Cast<DataColumn>().Select(column => column.Caption)]);
+        var table = new Table();
+        table._columns.AddRange(data.Columns.Cast<DataColumn>().Select(column => new ColumnSpec { Header = column.Caption, Name = column.ColumnName }));
         foreach (DataRow row in rows)
         {
             if (row.RowState != DataRowState.Deleted) table.Row([.. row.ItemArray.Select(Known)]);

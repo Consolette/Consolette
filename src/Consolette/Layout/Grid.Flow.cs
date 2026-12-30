@@ -4,6 +4,7 @@ namespace Consolette;
 public sealed partial class Grid
 {
     private List<UiComponent>? _flow;
+    private readonly List<object?> _values = []; // the same as they are, and not how they look
 
     /// <summary>
     /// Puts the items into as many columns as fit, from the top to the bottom: <c>new Grid().Cells(names).Print()</c>. Say how an item looks when it
@@ -13,9 +14,26 @@ public sealed partial class Grid
     {
         ArgumentNullException.ThrowIfNull(items);
         _flow ??= [];
-        foreach (T item in items) _flow.Add(show?.Invoke(item) ?? item as UiComponent ?? RowKit.CellText(item));
+        foreach (T item in items)
+        {
+            UiComponent? shown = show?.Invoke(item);
+            _values.Add(shown ?? (object?)item);
+            _flow.Add(shown ?? item as UiComponent ?? RowKit.CellText(item));
+        }
+
         return this;
     }
+
+    // Names beside each other are a list, as they are with "ls". A grid with rows only gives others a place.
+    internal override bool HasData => _rows.Count == 0 && _flow?.TrueForAll(item => item.AsText is not null) == true;
+
+    internal override void WriteData(DataWriter data)
+    {
+        if (HasData) data.List(_values, data.Value);
+        else base.WriteData(data);
+    }
+
+    internal override IEnumerable<UiComponent> Nested => [.. _rows.SelectMany(row => row), .. _flow ?? []];
 
     /// <summary>The same grid with rows for this width.</summary>
     private Grid InRows(List<UiComponent> flow, int width)

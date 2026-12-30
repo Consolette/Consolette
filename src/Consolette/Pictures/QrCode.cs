@@ -52,6 +52,8 @@ public sealed partial class QrCode : UiBlock<QrCode>
     /// <summary>The modules, made once.</summary>
     internal QrMatrix Matrix => _matrix ??= QrMatrix.Encode(_text, _level);
 
+    internal override void WriteData(DataWriter data) => data.Text(_text);
+
     private protected override bool IsAscii => _style.Ascii;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => Layout(width, 0, theme);

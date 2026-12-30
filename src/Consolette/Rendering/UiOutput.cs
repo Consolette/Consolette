@@ -82,6 +82,9 @@ public abstract class UiOutput
     /// <summary>The same for the console of the program, whichever way leads to it.</summary>
     private protected static string? CopiedHere { get; set; }
 
+    /// <summary>False for a console whose character set does not know all characters.</summary>
+    internal virtual bool HasSigns => true;
+
     /// <summary>True for a terminal that understands codes. The shell window of some editors shows them as text.</summary>
     internal virtual bool TakesCodes => IsInteractive;
 
@@ -90,6 +93,12 @@ public abstract class UiOutput
 
     /// <summary>The output for the code that asks: below a window when it has given the terminal to another program.</summary>
     internal virtual UiOutput Here => this;
+
+    /// <summary>The place where a person can be asked. With <c>--json</c> another program can read the result.</summary>
+    internal virtual UiOutput ForPeople => this;
+
+    /// <summary>True when the component goes to another program as data and not to a person as a picture.</summary>
+    internal virtual bool TakesData(UiComponent component) => false;
 
     /// <summary>The one for everybody who has not lent the terminal, see <see cref="LiveStage.Here"/>.</summary>
     internal virtual LiveStage? OwnStage => null;
@@ -223,6 +232,8 @@ public abstract class UiOutput
         internal override string? Copied { get => CopiedHere; set => CopiedHere = value; }
 
         internal override bool CanCopy => TerminalDetection.CanCopy();
+
+        internal override bool HasSigns => ConsoleCharset.HasSigns(System.Console.OutputEncoding);
 
         internal override LiveStage? OwnStage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
 

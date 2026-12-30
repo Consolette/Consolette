@@ -20,6 +20,8 @@ internal sealed class ColumnSpec
     public string? Format;
     public int? Decimals; // known before, when most rows are not here
     public string? Property; // the name in the program, when the header is made from it
+    public string? Name; // the exact name in JSON
+    public bool IsRead; // the values come from a text, so nobody has said which of them are numbers
 
     /// <summary>The same column with another header.</summary>
     public ColumnSpec With(StyledLine header)
@@ -99,6 +101,9 @@ public abstract class ColumnOptions<TSelf> where TSelf : ColumnOptions<TSelf>
 
     /// <summary>Sets the header.</summary>
     public TSelf Header(StyledLine text) => Set(s => s.Header = text);
+
+    /// <summary>The name of the values in JSON, for a command with <c>--json</c>. Without it the header makes the name: "Free space" is freeSpace.</summary>
+    public TSelf Name(string name) => Set(s => s.Name = name);
 }
 
 /// <summary>A column of a <see cref="Table"/>.</summary>

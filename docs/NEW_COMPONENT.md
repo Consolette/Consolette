@@ -48,6 +48,10 @@ Every public member has a `/// <summary>`: one or two short sentences, and an ex
 
 With `UI.Plain` (or `CONSOLETTE_PLAIN=1`, for screen readers) nothing is drawn: the base takes the rows of a component, removes lines and blocks and writes words instead of signs (`PlainRows`). A text or a table needs nothing else. A component that says something only with a drawing, such as a chart, says it in words: override `PlainLayout` in `src/Consolette/Plain/`, for example "api-1: 93". Look at it with `CONSOLETTE_PLAIN=1 dotnet run ...`. `PlainSweepTests` draws the whole catalog this way.
 
+## Data for other programs
+
+A command with `--json` writes data and no pictures. A component that shows records, such as a table, a list or a tree, says so in `src/Consolette/Data/`: `HasData` is true and `WriteData` writes them, all of them and with their own types. A component that holds others names them in `Nested`, so the data in it is found; `NestedTests` finds the ones that forget it. A picture of one value, such as a `Badge` in a cell, only needs `WriteData`. Everything else is for people and needs nothing. A native program without `.Json()` carries nothing of this.
+
 ## Speed
 
 A component draws in well under a millisecond. Measure a text once, avoid regular expressions and LINQ over single characters in code that runs for every row, no reflection except the documented `From<T>` of tables.

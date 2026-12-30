@@ -5,7 +5,7 @@ namespace Consolette;
 /// <summary>Names and values below each other, for settings and details. In a narrow window the value moves below its name.</summary>
 public sealed class KeyValueList : UiBlock<KeyValueList>
 {
-    private readonly record struct Item(StyledLine Key, int KeyWidth, string Text, UiComponent? Block, Tone Tone)
+    private readonly record struct Item(StyledLine Key, int KeyWidth, string Text, UiComponent? Block, Tone Tone, object? Value, string? Name, bool IsKey)
     {
         public int Width(int room) => Block?.Measure(room).Width ?? CharacterWidth.Width(Text);
 
@@ -23,13 +23,15 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
     /// <summary>
     /// Adds a line. The value can be a text, a number, a date and also any component, for example a badge or a bar.
     /// </summary>
-    public KeyValueList Add(StyledLine key, object? value, Tone tone = Tone.Default)
+    public KeyValueList Add(StyledLine key, object? value, Tone tone = Tone.Default) => Add(key, value, tone, null, isKey: false);
+
+    private KeyValueList Add(StyledLine key, object? value, Tone tone, string? inProgram, bool isKey)
     {
         StyledLine name = key is null ? string.Empty : key.InOneRow();
         // A cell knows how every kind of value looks.
         TableCell? cell = value is UiComponent || UI.Values.Of(value) is not null ? new TableCell(value) : value as TableCell;
         if (tone == Tone.Default && cell is not null) tone = cell.Meaning;
-        _items.Add(new Item(name, CharacterWidth.Width(name.PlainText), cell is null ? RowKit.Expand(RowKit.Text(value)) : cell.Text, cell?.Block, tone));
+        _items.Add(new Item(name, CharacterWidth.Width(name.PlainText), cell is null ? RowKit.Expand(RowKit.Text(value)) : cell.Text, cell?.Block, tone, value, inProgram, isKey));
         return this;
     }
 
@@ -43,12 +45,12 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         var list = new KeyValueList();
         if (ObjectParts.KindOf(item.GetType()) == ObjectKind.Dictionary)
         {
-            foreach ((string name, object? value) in ObjectParts.Entries(item)) list.Add(name, value);
+            foreach ((string name, object? value) in ObjectParts.Entries(item)) list.Add(name, value, Tone.Default, name, isKey: true);
             return list;
         }
 
         // A variable of the type object says nothing, so the object itself is asked.
-        foreach (ObjectProperty property in typeof(T) == typeof(object) ? ObjectParts.PropertiesOf(item) : ObjectParts.Properties(typeof(T))) list.Add(property.Label, property.Of(item));
+        foreach (ObjectProperty property in typeof(T) == typeof(object) ? ObjectParts.PropertiesOf(item) : ObjectParts.Properties(typeof(T))) list.Add(property.Label, property.Of(item), Tone.Default, property.Info.Name, isKey: false);
         return list;
     }
 
@@ -58,6 +60,11 @@ public sealed class KeyValueList : UiBlock<KeyValueList>
         _style = style ?? throw new ArgumentNullException(nameof(style));
         return this;
     }
+
+    internal override bool HasData => true;
+
+    internal override void WriteData(DataWriter data) =>
+        data.Object(_items, item => item.IsKey ? item.Name! : DataNames.Of(item.Name ?? item.Key.PlainText), item => data.Value(item.Value));
 
     private protected override bool DrawsTitle => _style.Frame is not null;
 

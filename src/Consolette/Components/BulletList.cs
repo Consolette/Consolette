@@ -10,7 +10,7 @@ namespace Consolette;
 /// </summary>
 public sealed partial class BulletList : UiBlock<BulletList>
 {
-    private sealed record Item(UiComponent Content, BulletList? Inside, bool? Done, Tone Tone);
+    private sealed record Item(UiComponent Content, object? Value, BulletList? Inside, bool? Done, Tone Tone);
 
     /// <summary>Less room than this makes a text a tower of letters, so the levels move together.</summary>
     private const int LeastRoom = 8;
@@ -21,6 +21,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
     private BulletListStyle? _style;
     private Func<int, string>? _mark;
     private int _start = 1, _gap;
+    private bool _checks, _levels; // made from a list whose items can say whether they are done, or have others below them
 
     /// <summary>A list with these items: texts or any other components.</summary>
     public BulletList(params IEnumerable<UiComponent> items)
@@ -38,7 +39,9 @@ public sealed partial class BulletList : UiBlock<BulletList>
         ArgumentNullException.ThrowIfNull(items);
         // The way to the item. An item that is below itself would never end.
         var way = new HashSet<object>(typeof(T).IsValueType || typeof(T) == typeof(string) ? EqualityComparer<object>.Default : ReferenceEqualityComparer.Instance);
-        return Of(items);
+        BulletList all = Of(items);
+        (all._checks, all._levels) = (done is not null, children is not null);
+        return all;
 
         BulletList Of(IEnumerable<T> some)
         {
@@ -46,7 +49,8 @@ public sealed partial class BulletList : UiBlock<BulletList>
             foreach (T item in some)
             {
                 BulletList? inside = null;
-                UiComponent content = Shown(text is null ? item : text(item));
+                object? value = text is null ? item : text(item);
+                UiComponent content = Shown(value);
                 if (children is not null && item is not null)
                 {
                     if (way.Count >= DeepestLevel || !way.Add(item))
@@ -59,7 +63,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
                     way.Remove(item);
                 }
 
-                list._items.Add(new Item(content, inside, done?.Invoke(item), tone?.Invoke(item) ?? Tone.Default));
+                list._items.Add(new Item(content, value, inside, done?.Invoke(item), tone?.Invoke(item) ?? Tone.Default));
             }
 
             return list;
@@ -79,7 +83,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
     public BulletList Add(UiComponent content, bool? done = null, Tone tone = Tone.Default)
     {
         ArgumentNullException.ThrowIfNull(content);
-        _items.Add(new Item(content, null, done, tone));
+        _items.Add(new Item(content, content, null, done, tone));
         return this;
     }
 
@@ -90,7 +94,7 @@ public sealed partial class BulletList : UiBlock<BulletList>
         ArgumentNullException.ThrowIfNull(inside);
         var list = new BulletList();
         inside(list);
-        _items.Add(new Item(content, list, done, tone));
+        _items.Add(new Item(content, content, list, done, tone));
         return this;
     }
 

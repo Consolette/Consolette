@@ -75,7 +75,7 @@ internal sealed class PromptTerminal : IDisposable
 
     private static PromptTerminal? Find(IInputReader? own, bool pipeIsData, KeyTurn turn)
     {
-        UiOutput output = UI.Output;
+        UiOutput output = UI.Output.ForPeople;
         if (own is not null) return new PromptTerminal(output, own, null, turn);
         _ = ThemeManager.Current; // the theme asks the terminal for its background, and later the keys belong to the question
         TerminalQuestion.ReadLate();
@@ -114,7 +114,7 @@ internal sealed class PromptTerminal : IDisposable
     }
 
     /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
-    public static UiOutput ForLines() => UI.Output switch
+    public static UiOutput ForLines() => UI.Output.ForPeople switch
     {
         { IsInteractive: false } output when ReferenceEquals(output, UiOutput.Console) => UiOutput.Error,
         GuideOutput { IsInteractive: false } guide when ReferenceEquals(guide.Below, UiOutput.Console) => guide.On(UiOutput.Error),

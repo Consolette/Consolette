@@ -78,6 +78,18 @@ public static class AppExamples
                 UiAppResult result = app.Test("deploy --traget production");
                 UI.Say(result.Errors);
                 """),
+        Example.Of("App", "Data for other programs", "With --json tables, lists and trees come out as JSON. Titles and messages go to the error stream.",
+            () => UI.Line(Stock().Test("list --json").Output),
+            code: """
+                var app = UI.App("shop", "Manages a small shop")
+                    .Json()
+                    .Command("list", "Shows all items", c => c.Do(() =>
+                    {
+                        UI.Heading("In the shop");
+                        UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]]);
+                    }));
+                app.Run(["list", "--json"]);
+                """),
         Example.Of("App", "Its own shell", "Started without arguments the program asks for one command after the other. Tab, colors, a history and help work at once.",
             () => UI.Test(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter(), width: 60),
             code: """
@@ -102,6 +114,14 @@ public static class AppExamples
         .Count("verbose|v", "Says more")
         .Before((theme, level) => UI.Say($"theme {theme}, level {level}"))
         .Command("list", "Shows all notes", c => c.Do(() => UI.Ok("3 notes")));
+
+    private static UiCommandBase Stock() => UI.App("shop", "Manages a small shop")
+        .Json()
+        .Command("list", "Shows all items", c => c.Do(() =>
+        {
+            UI.Heading("In the shop");
+            UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]]);
+        }));
 
     private static UiCommand Deploy() => UI.App("site", "Works with a website")
         .Command("deploy", "Brings it online", c => c

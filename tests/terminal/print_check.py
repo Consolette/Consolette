@@ -58,6 +58,12 @@ switch (args[0])
         for (int row = 0; row < 11; row++) for (int col = 0; col < 21; col++) if (grown.ReadCell(col, row).Rune != plain.ReadCell(col, row).Rune) different++;
         Console.WriteLine($"{grown.Width}x{grown.Height} wrong {different}"); break;
     case "latin": UI.Table(new[] { "one", "two" }, TableStyles.Rounded); UI.Ok("Done"); break;
+    case "json":
+        UI.App("shop", "A small shop").Json().Command("list", "Shows all", c => c.Do(() =>
+        {
+            UI.Ok("Here they are");
+            UI.Table(["Name", "Town", "Free space"], [["Zoë", "東京", 1.5]]);
+        })).Run(["list", "--json"]); break;
     case "latinwide": UI.Print(new Pane("✅ Build", "語 wide", "plain").Title("Jobs")); break;
     case "widecell": new Table("Text", "N").Row(string.Join(' ', Enumerable.Repeat("word", 30)), 1).Print(); break;
     case "lineindent": UI.Line("  - ").Accent("build").Print(); break;
@@ -230,6 +236,11 @@ MOVING = [
     ("A terminal that is not UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.ISO8859-1"}, lambda r: lines_of(r) == LATIN and r.screen.raw.isascii(), "ASCII signs instead of broken ones"),
     ("Wide signs in a terminal that is not UTF-8", "latinwide", (24, 60), {"LC_ALL": "en_US.ISO8859-1"},
      lambda r: lines_of(r) == ["+- Jobs ---+", "| v  Build |", "| ?  wide  |", "| plain    |", "+----------+"], "the frame stays straight"),
+    ("Data for another program", "json", None, {"LC_ALL": "en_US.UTF-8"}, lambda t: t == '[{"name":"Zoë","town":"東京","freeSpace":1.5}]', "nothing but the data is in the result"),
+    ("Data in a pipe that is not UTF-8", "json", None, {"LC_ALL": "en_US.ISO8859-1"}, lambda t: t == r'[{"name":"Zo\u00eb","town":"\u6771\u4eac","freeSpace":1.5}]', "every program reads the same names in it"),
+    ("Data in a terminal", "json", (24, 60), {"LC_ALL": "en_US.UTF-8"},
+     lambda r: lines_of(r) == ["✓ Here they are", "[", "  {", '    "name": "Zoë",', '    "town": "東京",', '    "freeSpace": 1.5', "  }", "]"] and len(set(re.findall(rb"38;2;[\d;]*|38;5;\d+", r.screen.raw))) > 2,
+     "a person sees it with colors, one value in a row"),
     ("A terminal with UTF-8", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8"}, lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done", "lines and signs"),
     ("A terminal without codes", "latin", (24, 60), {"LC_ALL": "en_US.UTF-8", "TERM": "dumb", "COLORTERM": ""},
      lambda r: lines_of(r)[0] == "╭───────╮" and lines_of(r)[-1] == "✓ Done" and b"\x1b" not in r.screen.raw, "with TERM=dumb codes would be seen as text"),

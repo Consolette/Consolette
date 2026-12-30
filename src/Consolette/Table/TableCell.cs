@@ -17,7 +17,8 @@ public sealed partial class TableCell
     internal Tone Meaning;
     internal UiStyle? Own;
     private int _width = -1;
-    private object? _open; // the value, as long as the column decides how it is written
+    private object? _value;
+    private bool _open, _exact; // the column decides how the value is written; the text is the value, as the program has read it
     private int _decimals = -1;
     private string? _format;
 
@@ -36,6 +37,7 @@ public sealed partial class TableCell
     private void Fill(object? content, string? format)
     {
         if (content is Half small && UI.Values.Of(content) is null) content = (double)small;
+        _value = content;
         if (content is UiComponent block)
         {
             Block = block;
@@ -51,25 +53,25 @@ public sealed partial class TableCell
 
         IsNumber = ValueFormat.IsNumber(content) || content is TimeSpan;
         if (content is null) Meaning = Consolette.Tone.Muted;
-        if (format is null && content is IFormattable && UI.Values.Of(content) is null) _open = content;
+        _open = format is null && content is IFormattable && UI.Values.Of(content) is null;
         Text = RowKit.Expand(RowKit.CellText(content, format));
     }
 
     /// <summary>True for a number or a date that has no format of its own.</summary>
-    internal bool IsOpen => _open is not null;
+    internal bool IsOpen => _open;
 
     /// <summary>The decimals that the number needs to keep its value.</summary>
-    internal int Decimals => ValueFormat.DecimalsOf(_open);
+    internal int Decimals => ValueFormat.DecimalsOf(_open ? _value : null);
 
     /// <summary>The number without its sign, or 0 for everything else.</summary>
-    internal double Size => ValueFormat.SizeOf(_open);
+    internal double Size => ValueFormat.SizeOf(_open ? _value : null);
 
     /// <summary>Writes the value again, in the way of its column.</summary>
     internal void Settle(int decimals, string? format)
     {
-        if (_open is null || (_decimals == decimals && _format == format)) return;
+        if (!_open || (_decimals == decimals && _format == format)) return;
         (_decimals, _format) = (decimals, format);
-        string? text = format is not null ? RowKit.CellText(_open, format) : _open switch
+        string? text = format is not null ? RowKit.CellText(_value, format) : _value switch
         {
             double number => ValueFormat.Aligned(number, decimals),
             float number => ValueFormat.Aligned(number, decimals),
@@ -96,8 +98,22 @@ public sealed partial class TableCell
     /// <summary>The same cell with another text, for numbers that must look exactly as they were written.</summary>
     internal TableCell WithText(string text)
     {
-        (Text, _open) = (text, null);
+        (Text, _open, _exact) = (text, false, true);
         return this;
+    }
+
+    /// <summary>The same cell for another value, when its text is only one way to write it.</summary>
+    internal TableCell WithValue(object value)
+    {
+        _value = value;
+        return this;
+    }
+
+    /// <summary>Writes the value itself, and not how it looks.</summary>
+    internal void WriteValue(DataWriter data)
+    {
+        if (_exact) data.Number(Text);
+        else data.Value(_value);
     }
 
     /// <summary>The same cell with words instead of signs, for <see cref="UI.Plain"/>. A component in it does that by itself.</summary>
@@ -105,7 +121,7 @@ public sealed partial class TableCell
 
     private TableCell WithWords(string words)
     {
-        (Text, _open, _width) = (words, null, -1);
+        (Text, _open, _width) = (words, false, -1);
         return this;
     }
 

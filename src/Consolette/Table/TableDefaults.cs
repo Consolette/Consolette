@@ -92,7 +92,7 @@ internal static class TableDefaults
         foreach (T item in items)
         {
             foreach ((string name, _) in ObjectParts.Entries(item))
-                if (known.Add(name)) columns.Add(new TableColumn<T>(name, one => ObjectParts.Find(one, name)));
+                if (known.Add(name)) columns.Add(new TableColumn<T>(new ColumnSpec { Header = name, Name = name }, one => ObjectParts.Find(one, name)));
         }
 
         return columns;

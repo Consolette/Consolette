@@ -118,6 +118,8 @@ public sealed partial class TabBar : UiBlock<TabBar>, IKeyTaker
     private protected override bool IsAscii => _style.Ascii;
 
     // The content of the open tab gets the height of the window or the area.
+    internal override IEnumerable<UiComponent> Nested => _tabs.Select(tab => tab.Content).OfType<UiComponent>();
+
     internal override bool WantsHeight => _tabs.Count > 0 && _tabs[_selected].Content is { WantsHeight: true };
 
     internal override bool CanGrow => _tabs.Count > 0 && _tabs[_selected].Content is { CanGrow: true };

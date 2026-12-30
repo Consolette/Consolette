@@ -11,6 +11,7 @@ public sealed partial class Tree : UiBlock<Tree>
 {
     private readonly TreeNode _root = new(new StyledLine(string.Empty)) { IsHead = true };
     private readonly bool _hasRoot;
+    private bool _isOne; // made from one item, and not from a list of them
     private TreeStyle _style { get => UI.Plain ? PlainLooks.Tree : field; set; } = TreeStyles.Rounded;
     private bool _ascii, _cut;
 
@@ -78,7 +79,9 @@ public sealed partial class Tree : UiBlock<Tree>
     public static Tree From<T>(T root, Func<T, UiComponent> show, Func<T, IEnumerable<T>?> children) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(root);
-        return From([root], show, children);
+        Tree tree = From([root], show, children);
+        tree._isOne = true;
+        return tree;
     }
 
     /// <summary>A tree with several roots from your own objects.</summary>
@@ -143,6 +146,15 @@ public sealed partial class Tree : UiBlock<Tree>
     }
 
     private static readonly char[] Separators = ['/', '\\'];
+
+    internal override bool HasData => true;
+
+    internal override void WriteData(DataWriter data)
+    {
+        if (_hasRoot) _root.WriteData(data);
+        else if (_isOne && _root.Children is [var only]) only.WriteData(data);
+        else data.List(_root.Children, branch => branch.WriteData(data));
+    }
 
     private protected override bool IsAscii => _style.Ascii || _ascii;
 
@@ -299,6 +311,14 @@ public sealed class TreeNode : ILevelNode
         IsFolded = _given = folded;
         return this;
     }
+
+    /// <summary>Writes the branch for another program: its name and everything below it, also when it is folded.</summary>
+    internal void WriteData(DataWriter data) => data.Object(() =>
+    {
+        data.Pair("name", _title);
+        data.Name("children");
+        data.List(_children, child => child.WriteData(data));
+    });
 
     string ILevelNode.Name => Title;
 

@@ -90,6 +90,8 @@ public sealed class Place : UiBlock<Place>
         return (Math.Min(Math.Max(1, availableWidth), width + (_background.Kind == ColorKind.None && _across == TextAlignment.Left ? _right : 0)), height);
     }
 
+    internal override IEnumerable<UiComponent> Nested => [_content];
+
     internal override bool WantsHeight => _content.WantsHeight;
 
     internal override bool CanGrow => _across == TextAlignment.Left && _down == TextAlignment.Left && _content.CanGrow;

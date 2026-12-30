@@ -71,6 +71,8 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
 
     private protected override bool IsAscii => _folds.Style.Ascii;
 
+    internal override IEnumerable<UiComponent> Nested => _content;
+
     internal override bool WantsHeight => _folds.HasFocus;
 
     private protected override List<Row> Layout(int width, UiTheme theme) => _folds.Draw(width, 0, theme, this);
@@ -151,6 +153,8 @@ public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
     bool IKeyTaker.TakeClick(UiClick click) => _folds.Click(click.Item);
 
     private protected override bool IsAscii => _folds.Style.Ascii;
+
+    internal override IEnumerable<UiComponent> Nested => _sections;
 
     internal override bool WantsHeight => _folds.HasFocus;
 
