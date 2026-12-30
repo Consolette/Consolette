@@ -151,7 +151,7 @@ internal static class PromptLoop
                 {
                     if (keys.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
                     {
-                        KeyBurst.Next(more: keys.PeekKey(), pastes!.Paste);
+                        KeyBurst.Next(pastes!.More, pastes.Paste);
                         if (check is null || IsCtrlC(key) || key.Key == ConsoleKey.Escape) Step(key);
                         else if (MouseReport.Of(key) is null) early.Add((key, pastes.Paste)); // the next question stands somewhere else
                         continue;

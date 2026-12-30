@@ -333,6 +333,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>What a pasted text does here.</summary>
     private protected virtual PasteUse Paste => PasteUse.Typed;
 
+    /// <summary>The work behind the last letter of a pasted text, for example a search. After every letter it would make a long text slow.</summary>
+    private protected virtual void Pasted()
+    {
+    }
+
     /// <summary>True for a text with several lines.</summary>
     private protected virtual bool TakesLines => false;
 
@@ -579,7 +584,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     void IQuestion.Restart()
     {
         if (_stage != PromptStage.Open) Clear();
-        _badPaste = string.Empty;
+        (_badPaste, _inPaste) = (string.Empty, false);
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
         _focused ??= true;
     }
@@ -587,7 +592,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     void IQuestion.Reset()
     {
         Clear();
-        _badPaste = string.Empty;
+        (_badPaste, _inPaste) = (string.Empty, false);
         (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
     }
 
@@ -613,6 +618,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     void IQuestion.Step(ConsoleKeyInfo key)
     {
+        EndPaste();
         if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
         {
             if (key.Key != ConsoleKey.Escape || _stage != PromptStage.Open || !Escaped()) Cancel();
@@ -634,17 +640,33 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.Handle(ConsoleKeyInfo key)
     {
+        EndPaste();
         if ((KeyBurst.IsPasted || key == default) && Paste != PasteUse.Typed) return Paste == PasteUse.Line && TakePaste(key.KeyChar);
         _problem = _refused ? _problem : string.Empty;
-        bool used = (!KeyBurst.IsPasted && UseOwn(key)) || Use(key);
-        if (used) _badPaste = string.Empty;
-        if (_refused && used)
-        {
-            _problem = ChecksWhileTyping ? Check(out _) ?? string.Empty : string.Empty;
-            _refused = _problem.Length > 0;
-        }
+        if ((KeyBurst.IsPasted || !UseOwn(key)) && !Use(key)) return false;
+        _badPaste = string.Empty;
+        if (KeyBurst.IsPasted) _inPaste = true;
+        else CheckAgain();
+        return true;
+    }
 
-        return used;
+    /// <summary>A wrong answer is checked again after every change.</summary>
+    private void CheckAgain()
+    {
+        if (!_refused) return;
+        _problem = ChecksWhileTyping ? Check(out _) ?? string.Empty : string.Empty;
+        _refused = _problem.Length > 0;
+    }
+
+    private bool _inPaste; // letters of a pasted text came, and the work behind the last one still has to be done
+
+    /// <summary>Whatever comes behind a pasted text ends it: normally the mark of the terminal, and without that the next key.</summary>
+    private void EndPaste()
+    {
+        if (!_inPaste || KeyBurst.IsPasted) return;
+        _inPaste = false;
+        Pasted();
+        CheckAgain();
     }
 
     /// <summary>Collects a pasted text. At its end it is read like the line of a pipe. When that is not possible, Enter does not take the old answer.</summary>
@@ -673,6 +695,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.Accept(bool finish)
     {
+        EndPaste();
         if (Check(out TResult? answer) is { } problem)
         {
             Refuse(TakeProblem(problem) ? string.Empty : problem);

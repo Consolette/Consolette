@@ -52,7 +52,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected NumberPrompt(StyledLine? label, IInputReader? reader) : base(label, reader)
     {
-        Editor.Allows = MayType;
+        Editor.Allows = static (c, _) => MayType(c);
         Editor.Break = " | "; // two pasted numbers are never one
     }
 
@@ -147,7 +147,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
     /// Everything that stands in numbers. What was pasted is shown as it is, and Enter says when it is not a number. Only a blank of a finger is left
     /// out: it stands between thousands and changes nothing.
     /// </summary>
-    private static bool MayType(char c, string text, int at) => KeyBurst.IsFast || (c != ' ' && NumberText.IsPart(c, Decimals));
+    private static bool MayType(char c) => KeyBurst.IsFast || (c != ' ' && NumberText.IsPart(c, Decimals));
 
     private bool TryRead(string text, out T number, out string problem) => NumberText.TryRead(WithoutUnit(text.Trim()), Decimals, Positive, out number, out problem);
 

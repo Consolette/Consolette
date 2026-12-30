@@ -322,6 +322,7 @@ public sealed class Member
 | A file or a folder | `string file = UI.PickFile("Picture", "*.png")` | yes, with a preview; `UI.PickFiles` and `UI.PickFolder` |
 | A long text | `new TextArea("Notes").Ask()` | partly: undo works, but there is no selection |
 | A chat | `new TextArea("You").EnterSends().Ask()` | yes, Ctrl+J, Alt+Enter or Shift+Enter starts a new line |
+| Paste a long text | `new TextArea("Article").Ask()` | yes, a million letters in less than a second; no letter or line end of it is a key |
 | Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | yes |
 | Pages, and a way back | `new Form("App").Page("Basics").Text("name", "Name").Page("Place").Text("city", "City").Ask()` | yes, each page is checked before the next one |
 | A field only when it is needed | `new Form("App").Toggle("web", "Web?").Text("host", "Host").When(a => a.Yes("web")).Ask()` | yes, pages too |

@@ -6,6 +6,14 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private readonly OwnKeys<TSelf, T> _own = new();
     private Action? _work;
 
+    private protected override void Pasted()
+    {
+        Build();
+        Node? before = _at;
+        FilterChanged();
+        Moved(before);
+    }
+
     /// <summary>
     /// Your own key for the current item. The list stays open, and the line below it names the key:
     /// <c>.On("Ctrl+D", "delete", (list, branch) => { Delete(branch); list.Remove(branch); })</c>. The list goes away while your code runs,

@@ -6,16 +6,38 @@ namespace Consolette;
 /// </summary>
 internal static class KeyBurst
 {
-    /// <summary>This key begins a paste.</summary>
-    [ThreadStatic] public static bool Begins;
+    /// <summary>What is known about one key.</summary>
+    public readonly record struct State(bool Begins, bool GoesOn, int Paste)
+    {
+        /// <summary>The same for the key after it. <paramref name="more"/>: one more waits already.</summary>
+        public State Next(bool more, int paste)
+        {
+            bool goesOn = (Begins || GoesOn) && paste == Paste; // the mark at the end of a paste is its end
+            return new(more && !goesOn, goesOn, paste);
+        }
+    }
 
-    /// <summary>This key belongs to the paste of the key before it.</summary>
-    [ThreadStatic] public static bool GoesOn;
-
-    /// <summary>The number of the marked paste that this key belongs to, or 0 for a key that somebody pressed.</summary>
-    [ThreadStatic] public static int Paste;
+    /// <summary>The key that this thread works on.</summary>
+    [ThreadStatic] public static State Now;
 
     private static int _pastes;
+
+    /// <summary>This key begins a paste.</summary>
+    public static bool Begins => Now.Begins;
+
+    /// <summary>This key belongs to the paste of the key before it.</summary>
+    public static bool GoesOn
+    {
+        get => Now.GoesOn;
+        set => Now = Now with { GoesOn = value };
+    }
+
+    /// <summary>The number of the marked paste that this key belongs to, or 0 for a key that somebody pressed.</summary>
+    public static int Paste
+    {
+        get => Now.Paste;
+        set => Now = Now with { Paste = value };
+    }
 
     /// <summary>The key comes from a pasted text and not from a finger, so it is a letter and never a command.</summary>
     public static bool IsPasted => Paste != 0;
@@ -26,10 +48,25 @@ internal static class KeyBurst
     public static int NewPaste() => Interlocked.Increment(ref _pastes);
 
     /// <summary>Tells about the key that was read now. <paramref name="more"/>: the next one waits already.</summary>
-    public static void Next(bool more, int paste = 0) => (Begins, GoesOn, Paste) = (more && !Begins && !GoesOn, Begins || GoesOn, paste);
+    public static void Next(bool more, int paste = 0) => Now = Now.Next(more, paste);
 
     /// <summary>All keys were read. The next one is typed.</summary>
-    public static void End() => (Begins, GoesOn, Paste) = (false, false, 0);
+    public static void End() => Now = default;
+
+    /// <summary>Does something with a key and what is known about it.</summary>
+    public static T Tell<T>(State key, Func<T> use)
+    {
+        State before = Now;
+        Now = key;
+        try
+        {
+            return use();
+        }
+        finally
+        {
+            Now = before;
+        }
+    }
 }
 
 // Undo and redo: one step for each word, each paste and each cut.
@@ -77,6 +114,7 @@ internal sealed partial class LineEditor
         _typed.Clear();
         _text = text;
         _cursor = Math.Clamp(cursor, 0, text.Length);
+        Changes++;
     }
 
     private bool Undo() => Back(_undo, _redo);
@@ -90,6 +128,7 @@ internal sealed partial class LineEditor
         to.Add(new Moment(Text, Cursor));
         (_text, _cursor) = from[^1];
         from.RemoveAt(from.Count - 1);
+        Changes++;
         return true;
     }
 

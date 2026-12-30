@@ -111,8 +111,9 @@ internal sealed class TypedPattern
     public bool IsWhole(string typed) => typed.Length == Free && Match(typed, withFixed: false) is not null;
 
     /// <summary>The rule for the editor: no letter may be typed or pushed into a place where it does not fit.</summary>
-    public bool Allows(char c, string typed, int cursor)
+    public bool Allows(char c, LineEditor editor)
     {
+        (string typed, int cursor) = (editor.Text, editor.Cursor);
         // Somebody who types or pastes the whole number also types the fixed signs. They are there already.
         int next = PlaceOf(cursor), first = next;
         while (first > 0 && !_places[first - 1].IsFree) first--;

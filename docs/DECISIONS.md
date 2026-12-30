@@ -113,7 +113,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **An empty pipe asks on the terminal** when somebody sits there; never on a build server (`CI`), in the background or in `UI.Plain`.
 - **A dangerous question never has Yes marked** and drops the keys that were pressed before it. `mustType` needs the exact word, also in a pipe.
 - **The real cursor stands where the user types**, for screen readers and for Chinese, Japanese and Korean input. A field marks its cell with a style flag; recordings paint the cursor instead.
-- **Undo has one step for every word, paste or cut**, at most 200. Keys that arrive together are one paste.
+- **Undo has one step for every word, paste or cut**, at most 200. Keys that arrive together are one paste, until the terminal marks one: then it marks them all, and the others were typed.
 - **A named history is a small file of the user** (mode 0600, 500 lines, `XDG_DATA_HOME` wins). Lines with a secret option are not kept.
 - **A shell of a program (`.Shell()`) reads commands from a pipe too**: every line is a command, `#` a comment, the exit code is the one of the last command.
 - **The website runs the playground as WebAssembly**, 3 MB and only after a click. A browser has one thread, so steps of a `TaskList` run directly there. Tab always belongs to the browser.
@@ -160,6 +160,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Text from behind a window is kept and written after it,** never into the picture.
 - **Only "1,234" can be two numbers.** `UI.Culture` and the culture of the computer decide, and when they disagree the number is refused with both ways to write it. Dates with slashes that can be two days are refused everywhere.
 - **A paste is text, never a key.** Questions without a text field read it like a line of a pipe.
+- **What a paste changes is worked out once, behind its last letter:** suggestions, the filter of a list and the check of a refused answer.
 - **Nothing hidden in a text reaches the terminal.** `UI.Write` and a file get the same characters as a picture: no codes, no signs without a width.
 - **Keys typed during a slow check belong to the next question;** after a problem they are dropped.
 - **Checks that need the whole object run only at the end of a form.**

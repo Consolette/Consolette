@@ -60,6 +60,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key)
     {
+        EndPaste();
         IQuestion question = this;
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (control && key.Key == ConsoleKey.C) return false;
@@ -95,6 +96,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     bool IQuestion.Click(UiClick click, Func<bool>? enter)
     {
         if (_stage != PromptStage.Open) return false;
+        EndPaste();
         (Func<bool>? before, bool refused, string problem) = (_enter, _refused, _problem);
         (_enter, _refused, _problem) = (enter, false, string.Empty);
         try

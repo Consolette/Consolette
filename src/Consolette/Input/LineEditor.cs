@@ -45,8 +45,8 @@ internal sealed partial class LineEditor
     /// <summary>For secret texts: a jump over one word would show where the words are, so it goes over all of them.</summary>
     public bool OneWord { get; set; }
 
-    /// <summary>Says which characters may be typed at which place. Null: all.</summary>
-    public Func<char, string, int, bool>? Allows { get; set; }
+    /// <summary>Says which characters may be typed at the cursor. Null: all.</summary>
+    public Func<char, LineEditor, bool>? Allows { get; set; }
 
     /// <summary>What a pasted new line becomes in a text with one line.</summary>
     public string Break { get; set; } = " ";
@@ -62,6 +62,9 @@ internal sealed partial class LineEditor
     /// <summary>The number of <c>char</c>s in the text.</summary>
     public int Length => _text.Length + _typed.Length;
 
+    /// <summary>Another number after every change. To compare the whole text after every letter would make a long paste slow.</summary>
+    public int Changes { get; private set; }
+
     /// <summary>Starts with this text. Nothing can be taken back.</summary>
     public void Set(string text)
     {
@@ -72,6 +75,7 @@ internal sealed partial class LineEditor
         _text = text ?? string.Empty;
         _cursor = _text.Length;
         JoinedLines = 0;
+        Changes++;
     }
 
     /// <summary>Moves the cursor. The place has to be one between two visible characters.</summary>
@@ -137,10 +141,11 @@ internal sealed partial class LineEditor
         // An emoji arrives as two halves. A half alone must never stay in the text.
         bool second = char.IsLowSurrogate(c), first = char.IsHighSurrogate(c);
         if (second ? !char.IsHighSurrogate(CharBefore) : Length + (first ? 2 : 1) > MaxLength) return false;
-        if (Allows is { } allows && !allows(c, Text, Cursor)) return false;
+        if (Allows is { } allows && !allows(c, this)) return false;
         RememberTyping(c);
         _typed.Append(c);
         _cursor++;
+        Changes++;
         return true;
     }
 
@@ -188,6 +193,7 @@ internal sealed partial class LineEditor
         if (keep) _cut = Text[from..to];
         _text = Text.Remove(from, to - from);
         _cursor = from;
+        Changes++;
     }
 
     /// <summary>The next place for the cursor on the left (-1) or on the right (1).</summary>

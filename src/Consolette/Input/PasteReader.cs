@@ -13,13 +13,19 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
 
     private const string Start = "[200~", End = "[201~";
     private readonly Queue<ConsoleKeyInfo> _ready = new(); // the keys of something that was no mark
-    private bool _pasting, _afterReturn;
+    private bool _pasting, _afterReturn, _marks;
     private long _last;
 
     /// <summary>The number of the paste that the last key belongs to, or 0.</summary>
     public int Paste { get; private set; }
 
     public bool PeekKey() => _ready.Count > 0 || keys.PeekKey();
+
+    /// <summary>
+    /// True when the next key waits already, so this one can be the beginning of a paste. A terminal that has marked one marks them all, and then
+    /// keys without marks were typed, however fast they arrive.
+    /// </summary>
+    public bool More => (_pasting || !_marks) && PeekKey();
 
     /// <summary>
     /// Reads one key. The key <c>default</c> means nothing: it stands for a mark, and with <see cref="Paste"/> 0 for the end of a paste.
@@ -92,7 +98,7 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
         return false;
     }
 
-    private void Turn(bool pasting) => (_pasting, _afterReturn, Paste) = (pasting, false, pasting ? KeyBurst.NewPaste() : 0);
+    private void Turn(bool pasting) => (_pasting, _afterReturn, _marks, Paste) = (pasting, false, true, pasting ? KeyBurst.NewPaste() : 0);
 
     /// <summary>Waits a moment for the next key.</summary>
     private bool Follows(int milliseconds)

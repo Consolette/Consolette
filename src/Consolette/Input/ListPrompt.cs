@@ -670,13 +670,12 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
             return true;
         }
 
-        if ((!_canFilter && !ShowsField) || HasKeys || (key.KeyChar == ' ' && _filter.Text.Length == 0)) return false;
+        if ((!_canFilter && !ShowsField) || HasKeys || (key.KeyChar == ' ' && _filter.Length == 0)) return false;
         if (!ShowsField && key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Home or ConsoleKey.End) return false;
         if (key.Key == ConsoleKey.Tab) return false;
-        string before = _filter.Text;
+        int before = _filter.Changes;
         if (!_filter.Press(key)) return false;
-        if (_filter.Text == before) return true;
-        FilterChanged();
+        if (_filter.Changes != before && !KeyBurst.IsPasted) FilterChanged();
         return true;
     }
 

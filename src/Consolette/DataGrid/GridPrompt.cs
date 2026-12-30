@@ -359,11 +359,13 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
             return true;
         }
 
-        string before = _editor.Text;
+        int before = _editor.Changes;
         if (!_editor.Press(key)) return false;
-        if (_editor.Text != before) ChangeFilter();
+        if (_editor.Changes != before && !KeyBurst.IsPasted) ChangeFilter();
         return true;
     }
+
+    private protected override void Pasted() => ChangeFilter();
 
     private protected virtual bool Command(ConsoleKeyInfo key)
     {

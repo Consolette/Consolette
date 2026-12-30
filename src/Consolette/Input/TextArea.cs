@@ -135,9 +135,9 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
             case ConsoleKey.None when key.KeyChar is '\n' or '\t': return Editor.Insert(key.KeyChar);
         }
 
-        string before = Text;
+        int before = Editor.Changes;
         bool used = Editor.Press(key);
-        if (Text != before) _history?.Leave();
+        if (Editor.Changes != before) _history?.Leave();
         return used;
     }
 

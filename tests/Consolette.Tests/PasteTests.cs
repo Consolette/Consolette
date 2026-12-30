@@ -160,4 +160,98 @@ public sealed class PasteTests
         box.HandleKey(default); // the mark behind the text
         then?.Invoke(box);
     }
+
+    private static readonly string[] Many = [.. Enumerable.Range(1, 500).Select(i => $"xxxx town {i}")];
+
+    private const int Letters = 30_000;
+
+    private const string AllOfThem = "30000", NothingFits = "nothing fits";
+
+    /// <summary>Everything that can be asked, and what comes out of a very long text and Enter.</summary>
+    private static readonly Dictionary<string, (Func<IInputReader, object> Ask, string Answer)> Kinds = new()
+    {
+        ["text"] = (keys => new TextBox("Name", keys).Ask().Length, AllOfThem),
+        ["text with suggestions"] = (keys => new TextBox("Name", keys).Suggest(Many).Ask().Length, AllOfThem),
+        ["text that was wrong before"] = (keys => new TextBox("Name", keys).Validate(name => name.Length > 0 ? null : "Say something.").Ask().Length, AllOfThem),
+        ["long text"] = (keys => new TextArea("Note", keys).EnterSends().Ask().Length, AllOfThem),
+        ["password"] = (keys => new PasswordBox("Password", keys).Ask().Length, AllOfThem),
+        ["number"] = (keys => new NumberBox("Number", keys).Ask(), NothingFits),
+        ["date"] = (keys => new DatePicker("Day", keys).Ask(), NothingFits),
+        ["slider"] = (keys => new Slider("Volume", keys).Ask(), NothingFits),
+        ["yes or no"] = (keys => new Confirm("Sure?", keys).Ask(), "False"),
+        ["list"] = (keys => new Select<string>("Town", keys).Items(Many).Ask(), NothingFits),
+        ["list with check marks"] = (keys => new MultiSelect<string>("Towns", keys).Items(Many).Ask().Count, "0"),
+        ["list to search"] = (keys => new SearchBox<string>("Town", keys).Items(Many).Ask(), NothingFits),
+        ["switches"] = (keys => new Toggles("Options", keys).Items(Many).Ask().Count(option => option.Value), "0"),
+        ["order"] = (keys => new Arrange<string>("Order", keys).Items(Many).Ask().Count, "500"),
+        ["table"] = (keys => new DataGrid<string>("Towns", Many, keys).Ask(), NothingFits),
+        ["form"] = (keys => new Form("Person", keys).Text("name", "Name").Ask().Text("name").Length, NothingFits), // its button needs one more Enter
+    };
+
+    public static TheoryData<string> Names => [.. Kinds.Keys];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void A_long_paste_is_no_work_for_every_letter(string kind)
+    {
+        string? answer = null;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        With((kind.EndsWith("before") ? "\r" : string.Empty) + Pasted(new string('x', Letters)) + "\r\x1b\x1b\x1b", keys =>
+        {
+            try
+            {
+                answer = $"{Kinds[kind].Ask(keys)}";
+            }
+            catch (OperationCanceledException)
+            {
+                answer = NothingFits; // Esc was the only way out
+            }
+        });
+        long each = (GC.GetAllocatedBytesForCurrentThread() - before) / Letters;
+        Assert.Equal(Kinds[kind].Answer, answer);
+        Assert.True(each < 1_000, $"{each:N0} bytes for every letter");
+    }
+
+    [Fact]
+    public void Where_the_terminal_marks_a_paste_other_keys_are_typed()
+    {
+        // On Windows an Enter between keys that arrive together is a new line, because the old window there marks nothing.
+        // Behind a marked paste it has to send the text, also when both arrive at once over a slow line.
+        var typed = new List<bool>();
+        With("ab" + Pasted("cd") + "\r\r", source =>
+        {
+            var keys = new PasteReader((IKeySource)source);
+            for (int i = 0; i < 8 && keys.TryReadKey(out ConsoleKeyInfo key, CancellationToken.None); i++)
+            {
+                KeyBurst.Next(keys.More, keys.Paste);
+                if (key != default) typed.Add(!KeyBurst.IsFast);
+            }
+
+            KeyBurst.End();
+        });
+        Assert.Equal([false, false, false, false, true, true], typed);
+    }
+
+    [Fact]
+    public void Behind_a_paste_a_list_and_a_field_know_all_of_it()
+    {
+        var asked = new List<string>();
+        IEnumerable<string> Towns(string word)
+        {
+            asked.Add(word);
+            return new[] { "New York", "Newcastle", "Newport" }.Where(town => town.StartsWith(word, StringComparison.OrdinalIgnoreCase));
+        }
+
+        With(Pasted("new yo") + "\r", keys => Assert.Equal("New York", new Select<string>("Town", keys).Items("Newcastle", "New York", "York").Ask()));
+        With(Pasted("new yo") + "\t\r", keys => Assert.Equal("New York", new TextBox("Town", keys).Suggest(Towns).Ask()));
+        Assert.DoesNotContain(asked, word => word is "n" or "ne" or "new" or "new " or "new y"); // a program can look into a slow table
+        Assert.Contains("new yo", asked);
+
+        // A bad connection can lose the mark behind the text. Then the next key is its end.
+        var list = new Select<string>("Town").Items("Newcastle", "New York", "York");
+        KeyBurst.Paste = KeyBurst.NewPaste();
+        foreach (char c in "new yo") list.HandleKey(new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false));
+        KeyBurst.End();
+        Assert.Equal("New York", list.Press(ConsoleKey.Enter).Answer);
+    }
 }

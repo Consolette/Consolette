@@ -286,13 +286,13 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
         if (c == ' ') return IsSpan && Turn();
         if (c == '+') return Move(1);
         if (c == '-' && (_low >= 0 || _typed.Text.Length > 0)) return Move(-1);
-        return c > ' ' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0 && MayType(c, _typed.Text, _typed.Cursor) && Typed(key);
+        return c > ' ' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0 && MayType(c, _typed) && Typed(key);
     }
 
-    private bool MayType(char c, string text, int at) => c switch
+    private bool MayType(char c, LineEditor typed) => c switch
     {
-        '-' => at == 0 && !text.StartsWith('-') && _low < 0,
-        _ => text.Length < 40 && (KeyBurst.IsPasted || NumberText.IsPart(c, Decimals)),
+        '-' => typed.Cursor == 0 && !typed.Text.StartsWith('-') && _low < 0,
+        _ => typed.Length < 40 && (KeyBurst.IsPasted || NumberText.IsPart(c, Decimals)),
     };
 
     private bool Typed(ConsoleKeyInfo key)

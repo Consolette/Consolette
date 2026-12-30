@@ -148,14 +148,16 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
             case ConsoleKey.R when key.Modifiers == ConsoleModifiers.Control: return Search();
         }
 
-        string before = Text;
+        int before = Editor.Changes;
         if (!Editor.Press(key)) return false;
         _history?.Leave();
-        // After a move of the cursor nobody waits for suggestions.
-        if (Text == before && !IsSearching) _list.Close();
+        // After a move of the cursor nobody waits for suggestions, and in a pasted text only for the ones behind its last letter.
+        if (KeyBurst.IsPasted || (Editor.Changes == before && !IsSearching)) _list.Close();
         else FindSuggestions(all: false);
         return true;
     }
+
+    private protected override void Pasted() => FindSuggestions(all: false);
 
     private void FindSuggestions(bool all)
     {
