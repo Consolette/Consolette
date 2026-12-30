@@ -93,9 +93,8 @@ public static partial class TerminalSession
             _handler = (_, e) =>
             {
                 e.Cancel = true;
-                if (KeyTurn.IsCtrlCForOthers) return;
-                _cancelled = true;
-                _ctrlC.Cancel();
+                if (KeyTurn.IsCtrlCForOthers || CopyKey.Takes(e)) return;
+                Interrupt();
             };
 
             Console.CancelKeyPress += _handler;
@@ -106,6 +105,13 @@ public static partial class TerminalSession
         /// with your own cancellation sources if you need both.
         /// </summary>
         public CancellationToken CtrlC => _ctrlC.Token;
+
+        /// <summary>Ctrl+C was pressed, as a signal or as a key.</summary>
+        internal void Interrupt()
+        {
+            _cancelled = true;
+            _ctrlC.Cancel();
+        }
 
         /// <summary>Whether Ctrl+C has been pressed while this scope was active.</summary>
         public bool IsCtrlCPressed => _cancelled;

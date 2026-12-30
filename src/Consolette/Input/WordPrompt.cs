@@ -143,7 +143,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
         switch (key.Key)
         {
             case ConsoleKey.Tab when plain || key.Modifiers == ConsoleModifiers.Shift: return Tab(plain ? 1 : -1);
-            case ConsoleKey.RightArrow when plain && Editor.AtEnd && _list.Ghost.Length > 0: return TakeBest();
+            case ConsoleKey.RightArrow when plain && Editor.AtEnd && !Editor.IsMarked && _list.Ghost.Length > 0: return TakeBest();
             case ConsoleKey.UpArrow or ConsoleKey.DownArrow: return Turn(key.Key == ConsoleKey.UpArrow ? -1 : 1);
             case ConsoleKey.R when key.Modifiers == ConsoleModifiers.Control: return Search();
         }

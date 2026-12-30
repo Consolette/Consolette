@@ -453,7 +453,10 @@ if (UI.WaitForKey("Restarting, a key stops it", TimeSpan.FromSeconds(10))) retur
 
 - Typing filters every list, in the names and in the descriptions; letters may be left out. `.SearchBy(…)` and
   `.Filter((item, typed) => …)` change what is searched.
-- Esc and Ctrl+C cancel: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)` returns false on Esc.
+- Shift with an arrow, Home or End marks a part of what is typed, with Ctrl whole words, and Ctrl+A twice marks all of it.
+  Then Ctrl+C copies, Ctrl+X cuts, and Ctrl+V puts it into any field of the program. A password can be replaced, not copied.
+- Esc and Ctrl+C cancel, unless something is marked: `Ask()` throws `OperationCanceledException`, `TryAsk(out var answer)`
+  returns false on Esc.
 - `yes | tool` works: every question reads one line of the pipe.
 - `name=$(tool)` works too: the question is drawn on the terminal, only your own output goes into the pipe.
 - Without a terminal the default is taken. When a pipe is empty and somebody sits at the terminal, a question without a

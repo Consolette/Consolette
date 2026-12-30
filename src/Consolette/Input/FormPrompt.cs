@@ -162,6 +162,8 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override bool TakesLines => All.Any(one => one.Question.TakesLines);
 
+    private protected override LineEditor? Edited => Here?.Question.Edited;
+
     private protected override Action? TakeOutside() => Changed(Here?.Question.TakeOutside());
 
     private protected override Action? TakeWork() => Changed(Here?.Question.TakeWork());

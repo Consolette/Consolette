@@ -40,6 +40,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
 
         /// <summary>Not a look but a mark: the user types here, see <see cref="Rendering.Caret"/>.</summary>
         Caret = 256,
+
+        /// <summary>With <see cref="Caret"/>: the terminal has its own cursor here, so the character looks as it does without one.</summary>
+        CaretTaken = 512,
     }
 
     /// <summary>A color alone is a style: <c>UiStyle warm = UiColor.Orange;</c></summary>
@@ -132,6 +135,9 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     /// <summary>Whether the cursor of the user stands here.</summary>
     internal bool IsCaret => Has(StyleFlags.Caret);
 
+    /// <summary>Whether the terminal draws the cursor here itself.</summary>
+    internal bool IsCaretTaken => Has(StyleFlags.CaretTaken);
+
     /// <summary>Returns a copy with overline turned on or off.</summary>
     public UiStyle Overline(bool on = true) => SetFlag(StyleFlags.Overline, on);
 
@@ -139,7 +145,7 @@ public readonly struct UiStyle : IEquatable<UiStyle>
     public UiStyle Blink(bool on = true) => SetFlag(StyleFlags.Blink, on);
 
     /// <summary>Returns a copy with or without the mark for the cursor of the user.</summary>
-    internal UiStyle WithCaret(bool caret) => SetFlag(StyleFlags.Caret, caret);
+    internal UiStyle WithCaret(bool caret, bool taken = false) => SetFlag(StyleFlags.Caret, caret).SetFlag(StyleFlags.CaretTaken, taken);
 
     private static ulong Bits(StyleFlags flags) => (ulong)flags << 2 * ColorBits;
 

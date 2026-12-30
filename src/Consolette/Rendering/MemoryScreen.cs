@@ -80,6 +80,8 @@ public sealed class MemoryScreen : UiOutput
 
     internal override LiveStage? OwnStage => IsInteractive && !UI.Plain ? _stage : null;
 
+    internal override bool CanCopy => TerminalDetection.CanCopy();
+
     /// <summary>
     /// Runs <paramref name="work"/> with this screen instead of the console, also for the threads it starts. That is for
     /// everything of this library; <c>Console.WriteLine</c> still writes to the real console.

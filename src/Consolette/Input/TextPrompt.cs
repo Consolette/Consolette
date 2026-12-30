@@ -6,15 +6,15 @@ namespace Consolette;
 /// <summary>
 /// The base of every question that is answered by typing. All keys of a shell work: arrows, Home, End, jumps over words,
 /// Ctrl+A/E/U/K/W/Y, Delete, and pasting. Ctrl+_ or Alt+Z takes back the last word or paste, Alt+Shift+Z does it again.
+/// Shift with an arrow, Home or End marks a part, Ctrl+A twice everything. Then Ctrl+C copies, Ctrl+X cuts, and Ctrl+V puts it in again.
 /// A text that is longer than the window scrolls.
 /// </summary>
 public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : TextPrompt<TSelf, TResult>
 {
     private string _placeholder = string.Empty, _start = string.Empty;
+    private TypedPattern? _shape;
 
-    private protected TextPrompt(StyledLine? label, IInputReader? reader) : base(label, reader)
-    {
-    }
+    private protected TextPrompt(StyledLine? label, IInputReader? reader) : base(label, reader) => Editor.CanMark = true;
 
     private protected LineEditor Editor { get; } = new();
 
@@ -69,8 +69,14 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     /// <summary>The colors of the typed text, for code. Null: all of it looks the same.</summary>
     private protected TypedColors? Colors { get; set; }
 
-    /// <summary>The form that the text must have, or null.</summary>
-    private protected TypedPattern? Shape { get; set; }
+    /// <summary>The form that the text must have, or null. Its signs do not move, so nothing is marked there.</summary>
+    private protected TypedPattern? Shape
+    {
+        get => _shape;
+        set => (_shape, Editor.CanMark) = (value, value is null);
+    }
+
+    private protected override LineEditor? Edited => Editor;
 
     /// <summary>What hangs below the field while the user types, for example suggestions, at most <paramref name="left"/> rows.</summary>
     private protected virtual List<Row> Below(UiTheme theme, bool active, int room, int left) => [];
@@ -83,7 +89,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         if (Shape is not null && Shape.Click(Editor, click)) return true;
         if (Editor.Click(click)) return true;
         if (click.Item != ClickMap.Nothing) return false;
-        Editor.MoveTo(Editor.Text.Length);
+        Editor.MoveTo(Editor.Text.Length, marks: (click.Modifiers & ConsoleModifiers.Shift) != 0);
         return true;
     }
 
@@ -101,11 +107,12 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, field: room => Field(theme, active, room), typed: true, below: (room, rows) => Noted(theme, active, room, rows));
 
-    /// <summary>Says that a pasted text with several lines stands in one line now.</summary>
-    private List<Row> Noted(UiTheme theme, bool active, int room, int left)
+    /// <summary>What the user should know about the last key: a pasted text with several lines stands in one line now, or a text was not copied.</summary>
+    private protected List<Row> Noted(UiTheme theme, bool active, int room, int left)
     {
-        if (!active || Editor.JoinedLines < 2 || left < 1) return Below(theme, active, room, left);
-        return [RowKit.Of(RowKit.Shorten("! " + Said($"{Editor.JoinedLines} lines became one"), room), theme.WarningStyle.Bold(false)), .. Below(theme, active, room, left - 1)];
+        string note = Editor.Note.Length > 0 ? Editor.Note : Editor.JoinedLines > 1 ? Said($"{Editor.JoinedLines} lines became one") : string.Empty;
+        if (!active || note.Length == 0 || left < 1) return Below(theme, active, room, left);
+        return [RowKit.Of(RowKit.Shorten("! " + note, room), theme.WarningStyle.Bold(false)), .. Below(theme, active, room, left - 1)];
     }
 
     private protected Row Field(UiTheme theme, bool active, int room)
@@ -113,7 +120,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         Editor.Owner = this;
         if (Shape is not null && !(UI.Plain && Editor.Text.Length == 0)) return Shape.Show(Editor, room, active, theme, Caret.Style(theme));
         string behind = Behind.Length > 0 && Behind.Length + 6 < room ? " " + Behind : string.Empty;
-        string after = Editor.Text.Length > 0 ? active ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Hint : string.Empty;
+        string after = Editor.Text.Length > 0 ? active && !Editor.IsMarked ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Hint : string.Empty;
         // Without colors nobody could tell it from the typed text.
         if (PlainText.HidesQuiet && after.Length > 0) after = Editor.Text.Length == 0 ? $"({after})" : string.Empty;
         Row row = Editor.Show(room - CharacterWidth.Width(behind), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), after, MaskText, Colors?.Of(Editor.Text, theme));

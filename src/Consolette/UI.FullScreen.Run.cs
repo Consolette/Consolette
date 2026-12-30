@@ -117,6 +117,8 @@ public sealed partial class UiScreen
             return;
         }
 
+        // Ctrl+C and Ctrl+X are for a marked text as long as there is one.
+        if (key is { Modifiers: ConsoleModifiers.Control, Key: ConsoleKey.C or ConsoleKey.X } && Marked is not null && Use(key)) return;
         bool typing = Focused() is { IsTyping: true }, sign = key.KeyChar > ' ' && key.KeyChar != '\x7f' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0;
         bool first = typing ? !sign && IsChord(key) : sign || IsChord(key);
         if (first && Command(key, keys)) return;
@@ -141,16 +143,20 @@ public sealed partial class UiScreen
 
     private void ShowAllKeys(ScreenKeys keys)
     {
-        var names = KeyHelp.Own([.. keys.Names(), .. OfPart(keys), .. General(keys, all: true)]);
+        var names = KeyHelp.Own([.. NamesOf(keys), .. OfPart(keys), .. General(keys, all: true)]);
         List<Row> rows = new Pane(names.ShowAll()).Title(Said("Keys")).Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
         if (_plain) _output.Print(names);
         else Lay(_allKeys = new Layer(OverlayStyles.Focus, Spot.Center, false) { Rows = rows });
     }
 
+    /// <summary>The keys of the program, without the ones that a marked text needs now.</summary>
+    private (string Key, string Text)[] NamesOf(ScreenKeys keys) => Marked is { } text ? [.. keys.Names().ExceptBy(text.MarkKeys.Select(key => key.Key), key => key.Key)] : [.. keys.Names()];
+
     /// <summary>The keys of the active part, without the ones that the program uses for something else.</summary>
     private IEnumerable<(string Key, string Text)> OfPart(ScreenKeys keys)
     {
         if (Focused() is not { } here) return [];
+        if (Marked is not null) return here.Keys;
         bool slash = keys.HasLetters && !here.IsTyping; // "type" would start the commands of the program
         return here.Keys.Select(key => slash && key.Key == "type" ? ("/", key.Text) : key).Where(key => !keys.Uses(key.Item1));
     }
@@ -164,7 +170,7 @@ public sealed partial class UiScreen
         if (all && keys.Any) yield return ("Ctrl+P", "find a command");
         if (typing || !keys.Uses("?")) yield return (typing ? "F1" : "?", "all keys");
         if (!typing && !keys.Uses("q")) yield return ("q", "close");
-        else if (!keys.Uses("Esc") && !Takes("Esc")) yield return ("Esc", "close");
+        else if (!keys.Uses("Esc") && !Takes("Esc") && Marked is null) yield return ("Esc", "close");
 
         bool Takes(string name) => here?.Keys.Any(key => key.Key == name) == true;
     }
@@ -183,7 +189,7 @@ public sealed partial class UiScreen
         internal override ScreenBuffer Draw(int width)
         {
             if (!screen._plain || !keys.IsShown) return content.Draw(width);
-            return new Stack(content, Help([.. keys.Names(), .. screen.OfPart(keys), .. screen.General(keys, all: false)])).Draw(width);
+            return new Stack(content, Help([.. screen.NamesOf(keys), .. screen.OfPart(keys), .. screen.General(keys, all: false)])).Draw(width);
         }
 
         internal override List<Row> Fill(int width, int height)
@@ -202,7 +208,7 @@ public sealed partial class UiScreen
         {
             bool band = keys.Look.Band;
             int room = Math.Max(1, width - 2);
-            (string, string)[] own = [.. keys.Names()], mine = [.. own, .. screen.OfPart(keys)], general = [.. screen.General(keys, all: false)];
+            (string, string)[] own = screen.NamesOf(keys), mine = [.. own, .. screen.OfPart(keys)], general = [.. screen.General(keys, all: false)];
             // In a narrow window the names of the program are more important than the ones that are the same everywhere.
             int most = own.Length == 0 ? room : Math.Max(room / 2, room - Widest(own) - 3);
             while (general.Length > 1 && Widest(general) > most) general = general[1..];

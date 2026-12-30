@@ -26,24 +26,21 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     /// <summary>True when the next key is this letter with Ctrl.</summary>
     public bool NextIsCtrl(ConsoleKey letter) => _keys.TryPeek(out ConsoleKeyInfo key) && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
 
-    /// <summary>True when somebody has pressed Ctrl+C and nobody has read it yet.</summary>
-    public bool HasCtrlC
+    /// <summary>How often somebody has pressed Ctrl+C and nobody has read it yet.</summary>
+    public int CtrlC
     {
         get
         {
-            foreach (ConsoleKeyInfo key in _keys)
-            {
-                if (PromptLoop.IsCtrlC(key)) return true;
-            }
-
-            return false;
+            int count = 0;
+            foreach (ConsoleKeyInfo key in _keys) count += PromptLoop.IsCtrlC(key) ? 1 : 0;
+            return count;
         }
     }
 
     /// <summary>Ctrl+C has ended something already, so it and what was typed before it is not for the next one.</summary>
     public void DropCtrlC()
     {
-        while (HasCtrlC) _keys.Dequeue();
+        while (CtrlC > 0) _keys.Dequeue();
     }
 
     /// <summary>Puts a key behind the others that is a key already.</summary>

@@ -33,6 +33,18 @@ public sealed class TerminalTests
         Assert.True(In(() => UI.Copy(new string('a', 70_000))).Result);
     }
 
+    [Fact]
+    public void In_a_test_a_window_copies_like_the_rest_of_the_program()
+    {
+        var copied = new List<bool>();
+        UI.Test(() =>
+        {
+            copied.Add(UI.Copy("a"));
+            UI.FullScreen(screen => copied.Add(UI.Copy("b")));
+        }, _ => { });
+        Assert.Equal([true, true], copied);
+    }
+
     [Theory]
     [InlineData("TERM_PROGRAM", "iTerm.app", "\e]9;Backup: Done, 3 files\a")]
     [InlineData("TERM_PROGRAM", "WezTerm", "\e]777;notify;Backup;Done, 3 files\e\\")]

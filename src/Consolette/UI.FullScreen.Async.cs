@@ -151,6 +151,7 @@ public sealed partial class UiScreen
         finally
         {
             Interlocked.Decrement(ref _waits);
+            CopyKey.Release(this);
         }
 
         return Taken();
@@ -162,6 +163,7 @@ public sealed partial class UiScreen
         _keysThread = Environment.CurrentManagedThreadId;
         ThrowIfStopped();
         KeepQuiet();
+        KeepMark(reads: keys is not null);
         if (keys is not null && TakeFrom(keys)) return true;
         _burst = default; // nothing waits, so the next key is typed
         bool loads = Load();

@@ -23,6 +23,8 @@ internal sealed class PromptTerminal : IDisposable
 {
     private readonly TerminalDevice? _device;
     private static int _open;
+    private static volatile UiOutput? _onDevice;
+    private readonly UiOutput? _before;
 
     /// <summary>A question or another program reads the keys now, so nobody else may read from the terminal.</summary>
     public static bool IsBusy => _open > 0 || KeyTurn.IsAway;
@@ -33,8 +35,13 @@ internal sealed class PromptTerminal : IDisposable
         Reader = reader;
         Turn = turn;
         _device = device;
+        _before = _onDevice;
+        if (device is not null) _onDevice = device.Output;
         Interlocked.Increment(ref _open);
     }
+
+    /// <summary>The terminal that a question had to open by itself, because the program has none in its streams. Null: there is no such question.</summary>
+    public static UiOutput? OnDevice => _onDevice;
 
     public UiOutput Output { get; }
 
@@ -127,6 +134,7 @@ internal sealed class PromptTerminal : IDisposable
     public void Dispose()
     {
         Interlocked.Decrement(ref _open);
+        if (_device is not null) _onDevice = _before;
         _device?.Dispose();
         Turn.Dispose();
     }

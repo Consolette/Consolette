@@ -72,7 +72,7 @@ internal static class PromptLoop
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
             e.Cancel = true; // the question ends and the program can clean up
-            if (!KeyTurn.IsCtrlCForOthers) Volatile.Write(ref stopped, true);
+            if (!KeyTurn.IsCtrlCForOthers && !CopyKey.Takes(e)) Volatile.Write(ref stopped, true);
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
@@ -164,6 +164,7 @@ internal static class PromptLoop
                 }
 
                 KeyBurst.End();
+                KeepMark();
             }
 
             Finish();
@@ -195,17 +196,32 @@ internal static class PromptLoop
             if (report is not null && below is null) return;
             lastKey = clock.GetTimestamp();
             if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
-            else if (IsCtrlC(key)) Interrupt();
+            else if (IsCtrlC(key))
+            {
+                if (question.Edited?.Copies() != true) Interrupt(below);
+            }
             else turn.Work(() => OneStepBack(() => question.Step(key)));
             if (question.TakeOutside() is { } outside) turn.Work(() => Lend(() => Alone(outside)));
             else if (question.TakeWork() is { } work) turn.Work(() => Lend(work));
         }
 
-        void Interrupt()
+        void Interrupt(UiScreen? window = null)
         {
             if (question.Interrupted()) return;
             turn.StopWaiting();
+            window?.Interrupt(); // it gets the signal by itself, but not the key
             throw Quietly(question.Name);
+        }
+
+        // Ctrl+C copies a marked text, so as long as there is one it must not be a signal that ends other programs too.
+        void KeepMark()
+        {
+            lock (drawing)
+            {
+                if (!sleeps && !aside) CopyKey.Keep(reader, turn, question.Edited is { IsMarked: true });
+            }
+
+            if (CopyKey.IsAsked(turn)) _ = question.Edited?.Copies();
         }
 
         // An editor needs the whole terminal: a window goes away, and others do not write into its picture.
@@ -239,6 +255,7 @@ internal static class PromptLoop
             {
                 if (aside) return;
                 aside = true;
+                CopyKey.Forget(turn);
                 if (live) region.Erase();
                 if (on.Length > 0) region.WriteCodes(off);
                 if (inText) region.Close();
@@ -263,6 +280,7 @@ internal static class PromptLoop
             lock (drawing)
             {
                 sleeps = true;
+                CopyKey.Forget(turn);
                 if (!aside && live) region.WriteCodes(region.ToTheEnd + off);
             }
         }
@@ -288,6 +306,7 @@ internal static class PromptLoop
             while (!keys!.PeekKey())
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                KeepMark();
                 if (Volatile.Read(ref stopped) || output.Size.Height != window.Height) return;
                 if (turn.IsWanted || Volatile.Read(ref wakes) || (screen?.IsOutdated ?? (region.IsOutdated || region.HasTextAbove))) return;
                 region.Waits();
@@ -354,6 +373,7 @@ internal static class PromptLoop
             pastes?.Return(early);
             if (keys is not null) Console.CancelKeyPress -= Stop;
             (turn.Aside, turn.Back) = (null, null);
+            CopyKey.Keep(reader, turn, marked: false);
             ComeBack();
             screen?.Dispose(); // the window is as it was before
             if (gone || screen is { IsInside: true }) shown = null;

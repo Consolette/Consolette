@@ -17,6 +17,12 @@ internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutp
 
     public override TimeProvider Clock => inner.Clock;
 
+    internal override string? Copied { get => inner.Copied; set => inner.Copied = value; }
+
+    internal override bool CanCopy => inner.CanCopy;
+
+    internal override void WriteUnseen(ReadOnlySpan<byte> code) => inner.WriteUnseen(code);
+
     internal override LiveStage? OwnStage => inner.OwnStage;
 
     internal override void WriteRaw(ReadOnlySpan<byte> bytes) => inner.WriteRaw(bytes);

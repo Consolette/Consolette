@@ -73,6 +73,15 @@ public abstract class UiOutput
     /// <summary>The clock for moving pictures and for the times in a log.</summary>
     public virtual TimeProvider Clock => TimeProvider.System;
 
+    /// <summary>
+    /// What was copied or cut last in a text field of the program, or null. It belongs to the person at this terminal, so nobody at another connection
+    /// gets it.
+    /// </summary>
+    internal virtual string? Copied { get; set; }
+
+    /// <summary>The same for the console of the program, whichever way leads to it.</summary>
+    private protected static string? CopiedHere { get; set; }
+
     /// <summary>True for a terminal that understands codes. The shell window of some editors shows them as text.</summary>
     internal virtual bool TakesCodes => IsInteractive;
 
@@ -97,20 +106,34 @@ public abstract class UiOutput
     /// <summary>True when a printed picture can have real pixels here: in a terminal, and when nothing moves below it.</summary>
     internal virtual bool ShowsPixels => false;
 
+    /// <summary>False for a terminal that is known to ignore a text for the clipboard. Nobody knows that of the other end of a connection.</summary>
+    internal virtual bool CanCopy => true;
+
     /// <summary>Writes past the moving pictures. Only they do this.</summary>
     internal virtual void WriteRaw(ReadOnlySpan<byte> bytes) => WriteBytes(bytes);
+
+    /// <summary>
+    /// Writes a code that changes nothing on the screen, for example a text for the clipboard. It waits for no picture, and no picture is drawn again
+    /// because of it.
+    /// </summary>
+    internal virtual void WriteUnseen(ReadOnlySpan<byte> code) => WriteRaw(code);
 
     internal abstract void WriteText(string text);
 
     internal abstract void WriteBytes(ReadOnlySpan<byte> bytes);
 
-    /// <summary>Writes control codes. Only a terminal that understands them gets them.</summary>
-    internal void WriteCodes(string codes)
+    /// <summary>
+    /// Writes control codes. Only a terminal that understands them gets them. <paramref name="unseen"/>: they change nothing on the screen, see
+    /// <see cref="WriteUnseen"/>.
+    /// </summary>
+    internal void WriteCodes(string codes, bool unseen = false)
     {
         if (!TakesCodes || codes.Length == 0) return;
+        byte[] bytes = Encoding.UTF8.GetBytes(codes);
         try
         {
-            WriteBytes(Encoding.UTF8.GetBytes(codes));
+            if (unseen) WriteUnseen(bytes);
+            else WriteBytes(bytes);
         }
         catch (IOException)
         {
@@ -196,6 +219,10 @@ public abstract class UiOutput
         private Stream? _stream;
 
         internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
+
+        internal override string? Copied { get => CopiedHere; set => CopiedHere = value; }
+
+        internal override bool CanCopy => TerminalDetection.CanCopy();
 
         internal override LiveStage? OwnStage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
 

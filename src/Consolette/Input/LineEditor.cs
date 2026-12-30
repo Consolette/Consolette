@@ -1,4 +1,5 @@
 using System.Text;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -14,7 +15,6 @@ internal sealed partial class LineEditor
     // Letters that were typed one after the other. They go into the text together, so a long text can be pasted fast.
     private readonly StringBuilder _typed = new();
     private string _text = string.Empty;
-    private string _cut = string.Empty;
     private int _cursor, _scroll;
 
     public string Text
@@ -42,8 +42,11 @@ internal sealed partial class LineEditor
 
     public int MaxLength { get; set; } = int.MaxValue;
 
-    /// <summary>For secret texts: a jump over one word would show where the words are, so it goes over all of them.</summary>
+    /// <summary>Everything is one word. In a secret text a jump over one word would show where the words are.</summary>
     public bool OneWord { get; set; }
+
+    /// <summary>What is typed must not be seen, so it is not copied either.</summary>
+    public bool IsSecret { get; set; }
 
     /// <summary>Says which characters may be typed at the cursor. Null: all.</summary>
     public Func<char, LineEditor, bool>? Allows { get; set; }
@@ -73,13 +76,10 @@ internal sealed partial class LineEditor
         _last = Edit.None;
         _typed.Clear();
         _text = text ?? string.Empty;
-        _cursor = _text.Length;
-        JoinedLines = 0;
+        (_cursor, _anchor) = (_text.Length, -1);
+        (JoinedLines, Note) = (0, string.Empty);
         Changes++;
     }
-
-    /// <summary>Moves the cursor. The place has to be one between two visible characters.</summary>
-    public void MoveTo(int place) => Cursor = Math.Clamp(place, 0, Text.Length);
 
     private void Flush()
     {
@@ -96,57 +96,72 @@ internal sealed partial class LineEditor
     public bool Press(ConsoleKeyInfo key)
     {
         if (key == default) return false; // the end of a paste
+        Note = string.Empty;
         if (!Lines && Joins(key.KeyChar)) return true;
         bool alt = (key.Modifiers & ConsoleModifiers.Alt) != 0, control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         // AltGr is Alt and Control together and types characters such as @ and €.
         if (key.KeyChar >= ' ' && key.KeyChar != '\x7f' && alt == control) return Insert(key.KeyChar);
 
         if (TakeBack(key, alt, control) is { } done) return done;
-        (string text, int cursor) = (Text, Cursor);
+        (string text, int cursor, (int, int) marked) = (Text, Cursor, Marked);
+        if (MarksAll(key, alt, control)) return Cursor != cursor || Marked != marked;
+        if (PlaceFor(key, alt, control) is { } place)
+        {
+            MoveTo(place, (key.Modifiers & ConsoleModifiers.Shift) != 0);
+            _last = Edit.None; // after a move the next letter begins a new step
+            return Cursor != cursor || Marked != marked;
+        }
+
         switch (key.Key)
         {
             case ConsoleKey.Backspace when alt || control: Remove(WordLeft(), Cursor, keep: true); break;
             case ConsoleKey.Backspace: Remove(Step(-1), Cursor); break;
             case ConsoleKey.Delete when alt || control: Remove(Cursor, WordRight(), keep: true); break;
             case ConsoleKey.Delete: Remove(Cursor, Step(1)); break;
-            case ConsoleKey.LeftArrow: Cursor = alt || control ? WordLeft() : Step(-1); break;
-            case ConsoleKey.RightArrow: Cursor = alt || control ? WordRight() : Step(1); break;
-            case ConsoleKey.Home: Cursor = LineStart; break;
-            case ConsoleKey.End: Cursor = LineEnd; break;
-            case ConsoleKey.A when control: Cursor = LineStart; break;
-            case ConsoleKey.E when control: Cursor = LineEnd; break;
-            case ConsoleKey.B when control: Cursor = Step(-1); break;
-            case ConsoleKey.F when control: Cursor = Step(1); break;
             case ConsoleKey.D when control: Remove(Cursor, Step(1)); break;
             // At the start or the end of a line these two take the break of the line.
             case ConsoleKey.U when control: Remove(Math.Min(LineStart, Lines && Cursor > 0 ? Cursor - 1 : Cursor), Cursor, keep: true); break;
             case ConsoleKey.K when control: Remove(Cursor, Math.Min(Text.Length, Math.Max(LineEnd, Cursor + 1)), keep: true); break;
             case ConsoleKey.W when control: Remove(WordLeft(), Cursor, keep: true); break;
-            case ConsoleKey.Y when control: Paste(_cut); break;
-            // Terminals of macOS send these for Option and an arrow.
-            case ConsoleKey.B when alt: Cursor = WordLeft(); break;
-            case ConsoleKey.F when alt: Cursor = WordRight(); break;
             case ConsoleKey.D when alt: Remove(Cursor, WordRight(), keep: true); break;
+            case ConsoleKey.C when control: return Copies();
+            case ConsoleKey.X when control && IsMarked:
+                if (Copy()) Remove(Marked.From, Marked.To);
+                break;
+            case ConsoleKey.V or ConsoleKey.Y when control: Paste(Kept); break;
             default: return false;
         }
 
         bool same = ReferenceEquals(Text, text);
-        if (same) _last = Edit.None; // after a move the next letter begins a new step
-        return Cursor != cursor || !same;
+        if (same) _last = Edit.None;
+        return !same || Note.Length > 0;
     }
 
-    /// <summary>Puts one character at the cursor. Returns false when there is no room for it.</summary>
+    /// <summary>Puts one character at the cursor or in the place of what is marked. Returns false when there is no room for it.</summary>
     public bool Insert(char c)
+    {
+        if (IsMarked) return Overwrite(c);
+        if (!Fits(c)) return false;
+        RememberTyping(c);
+        Append(c);
+        return true;
+    }
+
+    /// <summary>True when this character may stand at the cursor.</summary>
+    private bool Fits(char c)
     {
         // An emoji arrives as two halves. A half alone must never stay in the text.
         bool second = char.IsLowSurrogate(c), first = char.IsHighSurrogate(c);
         if (second ? !char.IsHighSurrogate(CharBefore) : Length + (first ? 2 : 1) > MaxLength) return false;
-        if (Allows is { } allows && !allows(c, this)) return false;
-        RememberTyping(c);
+        return Allows is not { } allows || allows(c, this);
+    }
+
+    private void Append(char c)
+    {
         _typed.Append(c);
         _cursor++;
+        _anchor = -1;
         Changes++;
-        return true;
     }
 
     /// <summary>A paste with several lines goes into one line, with <see cref="Break"/> between them. True for a key that is nothing more than the end of a line.</summary>
@@ -170,29 +185,37 @@ internal sealed partial class LineEditor
         return true;
     }
 
+    /// <summary>Puts in what was copied or cut, in the same way as a text that comes from the terminal.</summary>
     private void Paste(string text)
     {
         if (text.Length == 0) return;
         _last = Edit.None;
-        foreach (char c in text)
+        KeyBurst.Tell(new KeyBurst.State(Begins: true, GoesOn: false, KeyBurst.NewPaste()), () =>
         {
-            Insert(c);
-            KeyBurst.GoesOn = true;
-        }
+            foreach (char c in text)
+            {
+                if (Lines || !Joins(c)) Insert(c);
+                KeyBurst.GoesOn = true;
+            }
 
-        KeyBurst.End();
+            return true;
+        });
     }
 
     /// <summary>The character before the cursor.</summary>
     private char CharBefore => _typed.Length > 0 ? _typed[^1] : _cursor > 0 ? _text[_cursor - 1] : '\0';
 
+    /// <summary>Takes a part of the text away. When something is marked it is that, whatever the key takes away otherwise.</summary>
     private void Remove(int from, int to, bool keep = false)
     {
+        bool marked = IsMarked;
+        if (marked) (from, to) = Marked;
         if (to <= from) return;
-        Remember(keep ? Edit.Cut : Edit.Erase, joins: !keep);
-        if (keep) _cut = Text[from..to];
+        Remember(keep ? Edit.Cut : Edit.Erase, joins: !keep && !marked);
+        if (keep) Kept = Text[from..to];
         _text = Text.Remove(from, to - from);
-        _cursor = from;
+        (_cursor, _anchor) = (from, -1);
+        if (marked) _last = Edit.None; // what goes after it is another step
         Changes++;
     }
 
@@ -243,7 +266,7 @@ internal sealed partial class LineEditor
     public bool Click(UiClick click)
     {
         if (ClickMap.IndexOf(click.Item) is not { } at) return false;
-        MoveTo(click.IsBehind ? Text.Length : at);
+        MoveTo(click.IsBehind ? Text.Length : at, (click.Modifiers & ConsoleModifiers.Shift) != 0);
         return true;
     }
 
@@ -287,6 +310,7 @@ internal sealed partial class LineEditor
         }
 
         var row = new Row();
+        (int from, int to) = active ? Marked : default;
         IKeyTaker? owner = Owner is { } mine && UiScreen.TakesClicks(mine) ? mine : null;
         if (last < first) return at >= 0 ? row.Put("…", cursor) : row.Put("…", normal); // no room for even one character
         if (first > 0) Dots(items[first - 1], normal);
@@ -294,7 +318,9 @@ internal sealed partial class LineEditor
         UiStyle style = normal;
         for (int i = first; i <= last; i++)
         {
-            UiStyle own = i == at ? cursor : items[i].Quiet ? quiet : colors is null || items[i].Start >= colors.Length ? normal : colors[items[i].Start];
+            UiStyle own = items[i].Quiet ? quiet : colors is null || items[i].Start >= colors.Length ? normal : colors[items[i].Start];
+            if (IsIn(items[i])) own = own.AsMarked(ThemeManager.Current);
+            if (i == at) own = IsIn(items[i]) ? Caret.On(own) : cursor;
             if (owner is not null)
             {
                 row.Put(ClickMap.Mark(RowKit.Of(items[i].Text, own), owner, ClickMap.TextAt(items[i].Start)));
@@ -315,9 +341,11 @@ internal sealed partial class LineEditor
         if (last < items.Count - 1) Dots(items[last + 1], items[last].Quiet ? quiet : normal);
         return row;
 
+        bool IsIn(Item item) => item.Start >= from && item.Start < to && !item.Quiet;
+
         void Dots(Item hidden, UiStyle look)
         {
-            Row dots = RowKit.Of("…", look);
+            Row dots = RowKit.Of("…", IsIn(hidden) ? look.AsMarked(ThemeManager.Current) : look);
             row.Put(owner is null ? dots : ClickMap.Mark(dots, owner, ClickMap.TextAt(hidden.Start)));
         }
     }

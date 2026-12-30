@@ -55,8 +55,11 @@ internal interface IQuestion
     /// <summary>One key of the user while the question is asked: Enter answers, Esc cancels.</summary>
     void Step(ConsoleKeyInfo key);
 
-    /// <summary>Ctrl+C. Returns true when the question goes on, for example with an empty line.</summary>
+    /// <summary>Ctrl+C while nothing is marked. Returns true when the question goes on, for example with an empty line.</summary>
     bool Interrupted();
+
+    /// <summary>The text that the keys change now, when a part of it can be marked: the one of this question, or of a field in it. Else null.</summary>
+    LineEditor? Edited { get; }
 
     /// <summary>True for the key that answers. It is Enter for most questions; a text with several lines needs Enter itself.</summary>
     bool Ends(ConsoleKeyInfo key);

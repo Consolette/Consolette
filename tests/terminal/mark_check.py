@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Checks a marked text in a real pseudo-terminal. Ctrl+C is the difficult part: it copies as long as something is marked, although a terminal
+makes a signal of it that goes to every program of a pipe.
+
+usage: python3 tests/terminal/mark_check.py [--show]
+
+  1. Shift and the arrows mark, Ctrl+C copies and ends nothing, the next one cancels; in a question, a form, a long text and a window;
+  2. what is copied goes to the clipboard of the terminal, never into a pipe;
+  3. while something is marked no other program of the pipe and no handler of this one hears Ctrl+C, and without a mark they do as always;
+  4. a program that a window has started gets Ctrl+C, also while a text of the window is marked;
+  5. Ctrl+Z and back keeps the mark, a signal from another program ends the question all the same;
+  6. the terminal has the same settings after it as before.
+Needs a finished Release build of src/Consolette. Works on macOS and Linux.
+"""
+import base64, os, signal, subprocess, sys, termios, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import input_check as ic
+from input_check import BACK, CTRL_C, DOWN, END, ENTER, ESC, HOME, LEFT, RIGHT, TAB, UP, Tool
+import resize_check as rc
+import fullscreen_check as fc
+import screen_check as sc
+
+S_LEFT, S_RIGHT, S_UP, S_DOWN, S_HOME, S_END = (b"\x1b[1;2" + letter for letter in (b"D", b"C", b"A", b"B", b"H", b"F"))
+CTRL_A, CTRL_V, CTRL_X, CTRL_D, CTRL_Z = b"\x01", b"\x16", b"\x18", b"\x04", b"\x1a"
+KEYS = "Ctrl+C copy   Ctrl+X cut"
+ic.PROGRAM = '''using System.Diagnostics;
+using Consolette;
+if (args.Contains("tty")) UI.Prompts.Input = PromptInput.Terminal;
+int heard = 0;
+switch (args[0])
+{
+    case "ask": Console.WriteLine($"got {UI.Ask("Name")}"); break;
+    case "data": Console.WriteLine($"got {Console.In.ReadToEnd().Trim()} {UI.Ask("Name")}"); break;
+    case "text": Console.WriteLine($"got {UI.AskText("Name").Replace("\\n", "|")}"); break;
+    case "form":
+        FormAnswers user = new Form("User").Text("name", "Name").Text("town", "Town").Ask();
+        Console.WriteLine($"got {user.Text("name")} {user.Text("town")}");
+        break;
+    case "secret": Console.WriteLine($"got {UI.AskPassword("Name").Length}"); break;
+    case "handler":
+        Console.CancelKeyPress += (_, e) => heard++;
+        try { UI.Ask("Name"); } catch (OperationCanceledException) { Console.WriteLine($"cancelled, heard {heard}"); }
+        break;
+    case "window":
+        var box = new TextBox("Name");
+        bool ok = UI.FullScreen(() => new Stack(box, $"runs {heard}"), keys => keys
+            .On("F5", "sleep", () => { using (UI.Pause()) Sleep(); })
+            .On("F6", "quiet", Sleep)
+            .On("Ctrl+X", "close", () => heard = 100));
+        Console.WriteLine($"closed {ok} with {box.Text}, runs {heard}");
+        break;
+}
+
+void Sleep()
+{
+    Console.WriteLine("asleep");
+    using Process other = Process.Start("sleep", "20");
+    other.WaitForExit();
+    heard++;
+}
+'''
+
+
+def clipboard(text):
+    return b"\x1b]52;c;" + base64.b64encode(text.encode()) + b"\x1b\\"
+
+
+def is_stopped(r):
+    """True when the program that the small shell has started is stopped, as by Ctrl+Z."""
+    said = subprocess.run(["ps", "-axo", "ppid=,state="], capture_output=True, text=True).stdout
+    return any(line.split()[0] == str(r.process.pid) and line.split()[1].startswith("T") for line in said.splitlines())
+
+
+def as_in_a_shell(r):
+    """A shell has its own settings for the terminal, and the program that goes on finds these. They come from the side of the programs: when they
+    come from the other one, macOS throws away what nobody has read yet."""
+    settings = termios.tcgetattr(r.master)
+    settings[3] |= termios.ICANON | termios.ECHO | termios.ISIG
+    settings[6][termios.VINTR] = b"\x03"
+    termios.tcsetattr(sc.KEPT[r.master][0], termios.TCSANOW, settings)
+
+
+def cases(app):
+    def shows(t, *expected):
+        """Waits for these lines, because a busy computer needs a while."""
+        rc.until(t, lambda: t.lines() == list(expected), 5)
+        return t.lines() == list(expected), f"the terminal does not show {expected} but {t.lines()}"
+
+    def ctrl_c_copies():
+        t = Tool(app, "ask")
+        t.keys("Ann", S_HOME)
+        marked = shows(t, "? Name  Ann", "  " + KEYS)
+        t.keys(CTRL_C)
+        copied = shows(t, "? Name  Ann")
+        t.keys(END, CTRL_V, CTRL_V, ENTER)
+        t.end()
+        return t.problems(marked, copied, (clipboard("Ann") in t.raw, "the clipboard of the terminal gets nothing"), (t.lines() == ["✓ Name  AnnAnnAnn", "got AnnAnnAnn"], "Ctrl+V does not put it in"))
+
+    def the_next_ctrl_c_cancels():
+        t = Tool(app, "ask")
+        t.keys("Ann", S_LEFT, CTRL_C, CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "not only one line is left"))
+
+    def two_ctrl_c_at_once():
+        t = Tool(app, "ask")
+        t.keys("Ann", S_LEFT)
+        marked = shows(t, "? Name  Ann", "  " + KEYS)
+        t.keys(CTRL_C + CTRL_C)
+        t.end()
+        return t.problems(marked, (t.process.returncode == 130, "the exit code is not 130"), (clipboard("n") in t.raw, "the first one copies nothing"), (t.lines() == ["✗ Name  cancelled"], "not only one line is left"))
+
+    def cut_and_everything():
+        t = Tool(app, "ask")
+        t.keys("Ann Evan", CTRL_A, CTRL_A, CTRL_X, "x", CTRL_V, S_LEFT, S_LEFT, "y", ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  xAnn Evy", "got xAnn Evy"], "wrong answer"))
+
+    def esc_takes_the_mark_away():
+        t = Tool(app, "ask")
+        t.keys("Ann", S_LEFT, ESC)
+        first = shows(t, "? Name  Ann")
+        t.keys(ESC)
+        t.end()
+        return t.problems(first, (t.lines() == ["✗ Name  cancelled"], "the second Esc does not cancel"))
+
+    def in_a_form():
+        t = Tool(app, "form", rows=14)
+        t.keys("Ann", S_HOME, CTRL_C, TAB, CTRL_V, "e", ENTER, ENTER)
+        t.end()
+        return t.problems((t.out == "" and t.lines()[-1] == "got Ann Anne", "wrong answer"))
+
+    def in_a_long_text():
+        t = Tool(app, "text")
+        t.keys("Ann", ENTER, "Evan", ENTER, "Joe", S_UP, S_UP, CTRL_C, CTRL_V, S_LEFT, BACK, CTRL_D)
+        t.end()
+        return t.problems((clipboard("\nEvan\nJoe") in t.raw, "the clipboard of the terminal gets something else"), (t.lines()[-1] == "got Ann|Evan|Jo|Evan|Joe", "wrong answer"))
+
+    def a_password_is_not_copied():
+        t = Tool(app, "secret")
+        t.keys("Ann", S_HOME, CTRL_C)
+        note = shows(t, "? Name  •••", "  ! A secret text is not copied")
+        t.keys(ENTER)
+        t.end()
+        return t.problems(note, (b"\x1b]52" not in t.raw, "the clipboard gets something"), (t.lines()[-1] == "got 3", "wrong answer"))
+
+    def the_answer_goes_into_a_pipe():
+        t = Tool(app, "ask", stdout=False)
+        t.keys("Ann", S_HOME, CTRL_C, END, CTRL_V, ENTER)
+        t.end()
+        return t.problems((t.out == "got AnnAnn\n", "the pipe has more than the answer"), (clipboard("Ann") in t.raw, "the clipboard of the terminal gets nothing"), (t.lines() == ["✓ Name  AnnAnn"], "not exactly one line is left"))
+
+    def the_keys_come_from_the_device():
+        t = Tool(app, "data", "tty", stdin="one\n")
+        t.keys("Ann", S_HOME, CTRL_C, END, CTRL_V, ENTER)
+        t.end()
+        return t.problems((t.lines() == ["✓ Name  AnnAnn", "got one AnnAnn"], "wrong answer"))
+
+    def the_device_and_the_next_ctrl_c():
+        t = Tool(app, "data", "tty", stdin="one\n")
+        t.keys("Ann", S_HOME, CTRL_C, CTRL_C)
+        t.end()
+        return t.problems((t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "not only one line is left"))
+
+    def the_handler_of_the_program_hears_only_the_second():
+        t = Tool(app, "handler")
+        t.keys("Ann", S_HOME, CTRL_C)
+        copied = shows(t, "? Name  Ann")
+        t.keys(CTRL_C)
+        t.end()
+        return t.problems(copied, (t.lines() == ["✗ Name  cancelled", "cancelled, heard 1"], "the handler hears something else"))
+
+    def a_signal_from_another_program_ends_it():
+        t = Tool(app, "ask")
+        t.keys("Ann", S_HOME)
+        marked = shows(t, "? Name  Ann", "  " + KEYS)
+        time.sleep(0.7)
+        os.killpg(t.process.pid, signal.SIGINT)
+        t.end()
+        return t.problems(marked, (t.process.returncode == 130, "the exit code is not 130"), (t.lines() == ["✗ Name  cancelled"], "it goes on"))
+
+    def without_colors():
+        t = Tool(app, "ask", env={"NO_COLOR": "1"})
+        t.keys("Ann")
+        before = len(t.raw)
+        t.keys(S_HOME)
+        marked = shows(t, "? Name  Ann", "  " + KEYS)
+        shown = t.raw[before:]
+        t.keys(ENTER)
+        t.end()
+        return t.problems(marked, (b"7mnn" in shown, f"nobody sees what is marked: {shown}"))
+
+    def in_a_window():
+        t = Tool(app, "window")
+        t.keys("Ann", S_HOME)
+        rc.until(t, lambda: "Ctrl+X cut" in t.lines()[-1], 5)
+        marked = "Ctrl+X cut" in t.lines()[-1], f"the last line does not name the keys: {t.lines()[-1]}"
+        t.keys(CTRL_C)
+        rc.until(t, lambda: "Ctrl+X close" in t.lines()[-1], 5)
+        copied = "Ctrl+X close" in t.lines()[-1], f"the keys of the program are not back: {t.lines()}"
+        t.keys(END, CTRL_V, CTRL_X, CTRL_C)
+        t.end()
+        return t.problems(marked, copied, (clipboard("Ann") in t.raw, "the clipboard of the terminal gets nothing"), (t.lines() == ["closed False with AnnAnn, runs 100"], "wrong end"))
+
+    def a_signal_from_another_program_ends_a_window():
+        t = Tool(app, "window")
+        t.keys("Ann", S_HOME)
+        rc.until(t, lambda: "Ctrl+X cut" in t.lines()[-1], 5)
+        marked = "Ctrl+X cut" in t.lines()[-1], f"nothing is marked: {t.lines()}"
+        time.sleep(0.7)
+        os.killpg(t.process.pid, signal.SIGINT)
+        t.end()
+        return t.problems(marked, (t.lines() == ["closed False with Ann, runs 0"], "it goes on"))
+
+    def job(*command, rows=20):
+        return rc.Run([*fc.JOB, *command], rows, 70, need="Name", limit=20)
+
+    def ended(r, *checks, code=0):
+        rc.until(r, lambda: r.process.poll() is not None, 8)
+        r.wait(quiet=0.2, limit=1)
+        bad = [why for ok, why in checks if not ok]
+        if r.process.poll() != code:
+            bad.append(f"the exit code is {r.process.poll()}, not {code}")
+        picture = "\n".join("      |" + line for line in r.lines() if line)
+        r.close()
+        return bad, picture
+
+    def until(r, ok, why, seconds=8):
+        rc.until(r, ok, seconds)
+        return ok(), why + ": " + " / ".join(line for line in r.lines() if line)
+
+    def has(r, text):
+        return lambda: any(text in line for line in r.lines())
+
+    def nobody_else_hears_it():
+        # The other program of the pipe, and the shell with both.
+        r = job("sh", "-c", 'trap "echo shell heard it" INT; dotnet "$0" ask | sh -c \'trap "echo pipe heard it" INT; while ! read -r line; do :; done; echo "$line"\'; echo end', app)
+        r.keys("Ann\x1b[1;2H")
+        checks = [until(r, has(r, KEYS), "nothing is marked")]
+        r.keys("\x03")
+        checks.append(until(r, lambda: not has(r, KEYS)(), "nothing is copied"))
+        checks.append((not has(r, "heard")(), "another program hears Ctrl+C"))
+        r.keys("\x1b[F\x16\r")
+        checks.append(until(r, has(r, "got AnnAnn"), "the answer does not come"))
+        return ended(r, *checks)
+
+    def without_a_mark_they_do():
+        r = job("sh", "-c", 'trap "echo shell heard it" INT; dotnet "$0" ask | sh -c \'trap "echo pipe heard it" INT; cat; sleep 0.3\'; echo end', app)
+        r.keys("Ann\x1b[1;2H")
+        checks = [until(r, has(r, KEYS), "nothing is marked")]
+        r.keys("\x03")
+        checks.append(until(r, lambda: termios.tcgetattr(r.master)[6][termios.VINTR] == b"\x03", "Ctrl+C is still a key"))
+        checks.append((not has(r, "heard")(), "another program hears the first Ctrl+C"))
+        r.keys("\x03")
+        checks += [until(r, has(r, text), f"after the second Ctrl+C there is no '{text}'") for text in ("cancelled", "shell heard it", "pipe heard it")]
+        return ended(r, *checks)
+
+    def a_started_program_gets_it():
+        r = job("dotnet", app, "window")
+        r.keys("Ann\x1b[1;2H")
+        checks = [until(r, has(r, "Ctrl+X cut"), "nothing is marked")]
+        r.keys("\x1b[15~")
+        checks.append(until(r, lambda: r.screen.alt is None and has(r, "asleep")(), "the other program does not begin"))
+        time.sleep(0.3)
+        checks.append((termios.tcgetattr(r.master)[6][termios.VINTR] == b"\x03", "the other program would not get Ctrl+C"))
+        r.keys("\x03")
+        checks.append(until(r, lambda: r.screen.alt is not None and has(r, "runs 1")(), "Ctrl+C does not end the other program, or it ends the window too"))
+        checks.append(until(r, has(r, "Ctrl+X cut"), "the mark is gone"))
+        time.sleep(0.5)  # until then Ctrl+C can still be the one that was for the other program
+        r.keys("\x03")
+        checks.append(until(r, has(r, "Ctrl+X close"), "it does not copy after that"))
+        r.keys("\x03")
+        checks.append(until(r, has(r, "closed False with Ann, runs 1"), "the next one does not end the window"))
+        return ended(r, *checks)
+
+    def a_quiet_program_gets_it_too():
+        r = job("dotnet", app, "window")
+        r.keys("Ann\x1b[1;2H")
+        checks = [until(r, has(r, "Ctrl+X cut"), "nothing is marked")]
+        r.keys("\x1b[17~")
+        time.sleep(0.5)
+        r.keys("\x03")  # it ends the other program and copies, but it does not end the window
+        checks.append(until(r, has(r, "runs 1"), "Ctrl+C does not end the other program"))
+        checks.append(until(r, has(r, "Ctrl+X close"), "it does not copy"))
+        r.keys("\x03")
+        checks.append(until(r, has(r, "closed False with Ann, runs 1"), "the next one does not end the window"))
+        return ended(r, *checks)
+
+    def ctrl_z_and_back():
+        r = job("dotnet", app, "ask")
+        r.keys("Ann\x1b[1;2H")
+        checks = [until(r, has(r, KEYS), "nothing is marked")]
+        for questions in (2, 3):
+            os.write(r.master, CTRL_Z)
+            checks.append(until(r, lambda: is_stopped(r), "Ctrl+Z does not stop it"))
+            as_in_a_shell(r)
+            r.process.send_signal(signal.SIGCONT)
+            checks.append(until(r, lambda: not is_stopped(r), "it does not go on"))
+            # The old question stays where it was, as above the text of a shell. The new one below it has the same mark.
+            checks.append(until(r, lambda: sum(KEYS in line for line in r.lines()) == questions, "the question is not there again"))
+            # At the next look for a key Ctrl+C is a key again.
+            checks.append(until(r, lambda: termios.tcgetattr(r.master)[6][termios.VINTR] != b"\x03", "Ctrl+C would be a signal now"))
+        r.keys("\x03")
+        checks.append(until(r, lambda: [line for line in r.lines() if line][-1] == "? Name  Ann" and r.process.poll() is None, "it does not copy after that"))
+        r.keys("\x1b[F\x16\r")
+        checks.append(until(r, has(r, "got AnnAnn"), "the answer does not come"))
+        return ended(r, *checks)
+
+    return [value for name, value in locals().items() if callable(value) and name not in ("shows", "job", "ended", "until", "has")]
+
+
+ic.cases = cases
+if __name__ == "__main__":
+    ic.main()

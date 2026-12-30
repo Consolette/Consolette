@@ -114,6 +114,8 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **A dangerous question never has Yes marked** and drops the keys that were pressed before it. `mustType` needs the exact word, also in a pipe.
 - **The real cursor stands where the user types**, for screen readers and for Chinese, Japanese and Korean input. A field marks its cell with a style flag; recordings paint the cursor instead.
 - **Undo has one step for every word, paste or cut**, at most 200. Keys that arrive together are one paste, until the terminal marks one: then it marks them all, and the others were typed.
+- **Ctrl+C copies as long as something is marked, and takes the mark away,** so the next one cancels as always. Meanwhile it comes as a key: as a signal it would also end the other programs of a pipe and the script around it.
+- **What is copied belongs to the person at the terminal.** Ctrl+V puts it into every field of the program, also when the terminal has no clipboard, and two people who use the same server never share it. A password can be marked and replaced, not copied.
 - **A named history is a small file of the user** (mode 0600, 500 lines, `XDG_DATA_HOME` wins). Lines with a secret option are not kept.
 - **A shell of a program (`.Shell()`) reads commands from a pipe too**: every line is a command, `#` a comment, the exit code is the one of the last command.
 - **The website runs the playground as WebAssembly**, 3 MB and only after a click. A browser has one thread, so steps of a `TaskList` run directly there. Tab always belongs to the browser.

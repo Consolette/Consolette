@@ -50,21 +50,23 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         set
         {
             if (value && _focused == false) Entered();
+            if (!value) Edited?.Unmark(); // nobody would see it any more
             _focused = value;
         }
     }
 
     bool IKeyTaker.IsTyping => IsTyping;
 
-    IEnumerable<(string Key, string Text)> IKeyTaker.Keys => _onAnswer is null ? PartKeys : [.. PartKeys, AnswerKey];
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys =>
+        Edited?.MarkKeys is { Length: > 0 } marked ? marked : _onAnswer is null ? PartKeys : [.. PartKeys, AnswerKey];
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key)
     {
         EndPaste();
         IQuestion question = this;
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
-        if (control && key.Key == ConsoleKey.C) return false;
-        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Escaped() || ShowsAll();
+        if (control && key.Key == ConsoleKey.C) return Edited?.Copies() == true;
+        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Edited?.Unmark() == true || Escaped() || ShowsAll();
         if (key.Key == ConsoleKey.Tab && !TakesTab) return false; // it goes to the next part of the window
         if (Ends(key)) return TakeEnter();
 

@@ -54,10 +54,10 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(text);
         const int Most = 100_000; // many terminals ignore longer codes
-        if (Person() is not { } output || (output is not MemoryOutput && !TerminalDetection.CanCopy())) return false;
+        if (Person() is not { CanCopy: true } output) return false;
         string code = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
         if (code.Length > Most) return false;
-        output.WriteCodes($"\e]52;c;{code}\e\\");
+        output.WriteCodes($"\e]52;c;{code}\e\\", unseen: true);
         return true;
     }
 
@@ -77,12 +77,12 @@ public static partial class UI
         if (Person() is not { } output || code == MessageCode.None) return false;
         static string Clean(string part) => string.Concat(part.Select(c => char.IsControl(c) ? ' ' : c)).Trim();
         string head = Clean(title.Plain()).Replace(';', ','), body = Clean(text.Plain());
-        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{head}: {body}\a" : $"\e]777;notify;{head};{body}\e\\");
+        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{head}: {body}\a" : $"\e]777;notify;{head};{body}\e\\", unseen: true);
         return true;
     }
 
     /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>
-    private static UiOutput? Person() =>
+    internal static UiOutput? Person() =>
         Output.IsInteractive ? Output : Output is MemoryOutput or UiRecorder or WriterOutput ? null
-        : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : null;
+        : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : PromptTerminal.OnDevice;
 }

@@ -128,7 +128,8 @@ internal sealed class WrappedText
     /// <param name="normal">The look of the text.</param>
     /// <param name="atCursor">The look of the character under the cursor.</param>
     /// <param name="colors">The color of every <c>char</c>, for code.</param>
-    public Row Show(int row, int cursor, UiStyle normal, UiStyle atCursor, UiStyle[]? colors = null)
+    /// <param name="marked">The part of the text that is marked.</param>
+    public Row Show(int row, int cursor, UiStyle normal, UiStyle atCursor, UiStyle[]? colors = null, (int From, int To) marked = default)
     {
         Piece piece = _rows[row];
         bool here = cursor >= piece.Start && (cursor < piece.End || (cursor == piece.End && (row + 1 == _rows.Count || _rows[row + 1].Start > piece.End)));
@@ -139,11 +140,13 @@ internal sealed class WrappedText
         for (int i = piece.Start; i < piece.End;)
         {
             int length = Next(i, column, out int columns);
-            if (colors is not null && i < colors.Length && colors[i] != style)
+            UiStyle own = colors is not null && i < colors.Length ? colors[i] : normal;
+            if (IsMarked(i)) own = own.AsMarked(ThemeManager.Current);
+            if (own != style)
             {
                 shown.Put(text.ToString(), style);
                 text.Clear();
-                style = colors[i];
+                style = own;
             }
 
             if (_text[i] is ' ' or '\t')
@@ -157,7 +160,8 @@ internal sealed class WrappedText
             {
                 shown.Put(text.ToString(), style);
                 text.Clear();
-                shown.Put(_text[i] == '\t' ? " " : _text.Substring(i, length), atCursor).Put(_text[i] == '\t' ? RowKit.Space(columns - 1) : string.Empty, style);
+                UiStyle caret = IsMarked(i) ? Rendering.Caret.On(style) : atCursor;
+                shown.Put(_text[i] == '\t' ? " " : _text.Substring(i, length), caret).Put(_text[i] == '\t' ? RowKit.Space(columns - 1) : string.Empty, style);
                 here = false;
             }
             else if (_text[i] == '\t') text.Append(' ', columns);
@@ -168,6 +172,11 @@ internal sealed class WrappedText
         }
 
         shown.Put(text.ToString(), style);
-        return here ? shown.Put(" ", atCursor) : shown;
+        // A marked end of a line is one marked blank, or nobody would see it.
+        bool ends = IsMarked(piece.End) && piece.End < _text.Length && _text[piece.End] == '\n';
+        UiStyle end = normal.AsMarked(ThemeManager.Current);
+        return here ? shown.Put(" ", ends ? Rendering.Caret.On(end) : atCursor) : ends ? shown.Put(" ", end) : shown;
+
+        bool IsMarked(int place) => place >= marked.From && place < marked.To;
     }
 }

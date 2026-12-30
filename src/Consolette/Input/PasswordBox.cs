@@ -7,7 +7,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     private string? _required;
 
     /// <summary>Creates the question.</summary>
-    public PasswordBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader) => Editor.OneWord = true;
+    public PasswordBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader) => (Editor.OneWord, Editor.IsSecret) = (true, true);
 
     /// <summary>Creates a password field that reads from <paramref name="reader"/>.</summary>
     public PasswordBox(IInputReader reader) : this(null, reader)
@@ -18,6 +18,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     public PasswordBox Mask(char mask)
     {
         _mask = mask.ToString();
+        Editor.CanMark = true;
         return this;
     }
 
@@ -25,6 +26,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     public PasswordBox ShowNothing()
     {
         _mask = string.Empty;
+        Editor.CanMark = false; // nobody would see what is marked
         return this;
     }
 

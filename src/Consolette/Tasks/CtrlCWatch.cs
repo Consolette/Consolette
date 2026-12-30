@@ -30,6 +30,7 @@ internal sealed class CtrlCWatch : IDisposable
 
     private static void Pressed(object? sender, ConsoleCancelEventArgs e)
     {
+        if (CopyKey.Takes(e)) return;
         lock (Gate)
         {
             if (e.Cancel || e.SpecialKey != ConsoleSpecialKey.ControlC || _caller is not null || Open.Count == 0) return;

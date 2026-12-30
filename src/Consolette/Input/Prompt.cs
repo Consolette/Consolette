@@ -245,7 +245,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public void Focus() => _focused = true;
 
     /// <summary>Takes the cursor away.</summary>
-    public void Blur() => _focused = false;
+    public void Blur()
+    {
+        _focused = false;
+        Edited?.Unmark();
+    }
 
     /// <summary>Gives one key only to the field: Enter and Esc do not end the question here. See also <see cref="Press(ConsoleKeyInfo)"/>.</summary>
     public void HandleKey(ConsoleKeyInfo key)
@@ -387,6 +391,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Ctrl+C ends the question. Returns true when it goes on.</summary>
     private protected virtual bool Interrupted() => false;
 
+    /// <summary>The text whose parts can be marked now, or null.</summary>
+    private protected virtual LineEditor? Edited => null;
+
     /// <summary>Ends the question without an answer.</summary>
     private protected void Cancel() => _stage = PromptStage.Cancelled;
 
@@ -457,6 +464,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Hint;
         if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
         if (question.Count > 0 && _seconds >= 0 && ShowsSeconds) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
+        if (Edited?.MarkKeys is { Length: > 0 } marked) keys = room => PromptLook.Keys(room, string.Empty, theme, marked);
         return new PromptParts
         {
             Question = question,
@@ -601,6 +609,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.Interrupted() => Interrupted();
 
+    LineEditor? IQuestion.Edited => Edited;
+
     bool IQuestion.Ends(ConsoleKeyInfo key) => Ends(key);
 
     string? IQuestion.EnterDoes => EnterDoes;
@@ -624,7 +634,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         EndPaste();
         if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && (key.Modifiers & ConsoleModifiers.Control) != 0))
         {
-            if (key.Key != ConsoleKey.Escape || _stage != PromptStage.Open || !Escaped()) Cancel();
+            bool goesOn = key.Key != ConsoleKey.Escape ? Edited?.Copies() == true : _stage == PromptStage.Open && (Edited?.Unmark() == true || Escaped());
+            if (!goesOn) Cancel();
             return;
         }
 
@@ -646,6 +657,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         EndPaste();
         if ((KeyBurst.IsPasted || key == default) && Paste != PasteUse.Typed) return Paste == PasteUse.Line && TakePaste(key.KeyChar);
         _problem = _refused ? _problem : string.Empty;
+        if (Edited is { } text) text.Note = string.Empty;
         if ((KeyBurst.IsPasted || !UseOwn(key)) && !Use(key)) return false;
         _badPaste = string.Empty;
         if (KeyBurst.IsPasted) _inPaste = true;
@@ -707,6 +719,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
         (_answer, _refused, _problem) = (answer, false, string.Empty);
         if (!finish) return true;
+        Edited?.Unmark();
         _stage = HasSlowCheck ? PromptStage.Checking : PromptStage.Done;
         if (_stage == PromptStage.Done) Finished(answer!);
         return true;

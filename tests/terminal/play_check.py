@@ -6,7 +6,7 @@ usage: python3 tests/terminal/play_check.py [--show]
   1. a question gets the keys of the user, shows its answer and gives the keys back with Ctrl+E and with Esc twice, also when
      both come in one go;
   2. letters are text where a text is typed, and commands where not;
-  3. c puts exactly the code of the picture into the clipboard;
+  3. c puts exactly the code of the picture into the clipboard, or says that the terminal cannot do that;
   4. what moves goes on without a key, stands still at its end and starts again with Enter;
   5. in a narrower or wider window the knobs go below the picture or beside it, and nothing of the old picture is left;
   6. q, Esc and Ctrl+C leave a clean terminal, also while the component has the keys;
@@ -29,8 +29,8 @@ class App(ic.Tool):
     size = staticmethod(rc.Run.size)
     resize = rc.Run.resize
 
-    def __init__(self, page, rows=30, cols=110, tried=True):
-        super().__init__(SHOWCASE, rows=rows, cols=cols, need="type to search")
+    def __init__(self, page, rows=30, cols=110, tried=True, env=None):
+        super().__init__(SHOWCASE, rows=rows, cols=cols, need="type to search", env=env)
         self.problem = []
         self.keys(":")
         self.see("Go to")
@@ -129,6 +129,17 @@ def copy():
     return t.leave("q")
 
 
+def cannot_copy():
+    t = App("sparkline", env={"TERM_PROGRAM": "Apple_Terminal"})
+    t.keys("c")
+    t.see("This terminal cannot copy, use the mouse")
+    if b"\x1b]52;" in t.raw:
+        t.problem.append("the terminal gets a text for the clipboard all the same")
+    t.keys(DOWN)
+    t.see("▶ Data", without=("cannot copy",))
+    return t.leave("q")
+
+
 def moves():
     t = App("progress")
     t.see("✓ video.mp4", "✓ sound.wav", seconds=20)  # without a key it goes on to its end
@@ -176,6 +187,7 @@ def ctrl_c():
 
 
 CASES = {"a question gets the keys": question, "Esc twice": esc_twice, "letters are text or commands": letters, "the clipboard": copy,
+         "a terminal without a clipboard": cannot_copy,
          "what moves": moves, "the film of a dialog": films, "other windows": windows, "Ctrl+C": ctrl_c}
 
 

@@ -108,7 +108,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private protected override bool Use(ConsoleKeyInfo key)
     {
         (_note, _asksBack) = (string.Empty, false);
-        bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
+        bool control = (key.Modifiers & ConsoleModifiers.Control) != 0, shift = (key.Modifiers & ConsoleModifiers.Shift) != 0;
         int step = key.Key switch
         {
             ConsoleKey.UpArrow => -1,
@@ -119,15 +119,15 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
             ConsoleKey.PageDown => _page - 1,
             _ => 0,
         };
-        if (step != 0) return MoveRows(step);
+        if (step != 0) return MoveRows(step, marks: shift);
         _goal = -1;
         switch (key.Key)
         {
             case ConsoleKey.F4:
             case ConsoleKey.O when control:
                 return _wantsEditor = EditorCommand.Length > 0;
-            case ConsoleKey.Home when control: return MoveTo(0);
-            case ConsoleKey.End when control: return MoveTo(Text.Length);
+            case ConsoleKey.Home when control: return MoveTo(0, shift);
+            case ConsoleKey.End when control: return MoveTo(Text.Length, shift);
             case ConsoleKey.Enter:
             case ConsoleKey.J when control: return Editor.Insert('\n');
             // In a form Tab goes to the next field.
@@ -147,29 +147,31 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (ClickMap.IndexOf(click.Item) is not { } at) return false;
         WrappedText rows = Wrapped(_wrapped.Width);
         (_goal, _note, _asksBack) = (-1, string.Empty, false);
-        MoveTo(click.IsBehind ? rows.Place(rows.Find(at).Row, int.MaxValue) : at);
+        MoveTo(click.IsBehind ? rows.Place(rows.Find(at).Row, int.MaxValue) : at, marks: (click.Modifiers & ConsoleModifiers.Shift) != 0);
         return true;
     }
 
     private protected override int WheelSteps => 3;
 
-    private bool MoveTo(int place)
+    /// <summary>Moves the cursor, with <paramref name="marks"/> also the end of what is marked. False when nothing has changed.</summary>
+    private bool MoveTo(int place, bool marks = false)
     {
-        bool moves = CursorPosition != place;
-        Editor.MoveTo(place);
-        return moves;
+        (int cursor, (int, int) marked) = (CursorPosition, Editor.Marked);
+        Editor.MoveTo(place, marks);
+        return CursorPosition != cursor || Editor.Marked != marked;
     }
 
     /// <summary>Up and down go through the visible rows and come back to the same column after a short one.</summary>
-    private bool MoveRows(int by)
+    private bool MoveRows(int by, bool marks)
     {
         WrappedText rows = Wrapped(_wrapped.Width);
         (int row, int column) = rows.Find(CursorPosition);
         if (_goal < 0) _goal = column;
         int to = Math.Clamp(row + by, 0, rows.Rows.Count - 1);
         // In a form the arrows leave the text at its first and last row. Alone they go to the start or the end of it.
+        if (to == row && marks) return MoveTo(by < 0 ? 0 : Text.Length, marks) || InForm; // who marks a text does not leave it
         if (to == row) return !InForm && (TurnHistory(Math.Sign(by)) || MoveTo(by < 0 ? 0 : Text.Length));
-        return MoveTo(rows.Place(to, _goal));
+        return MoveTo(rows.Place(to, _goal), marks);
     }
 
     private bool TurnHistory(int by)
@@ -269,7 +271,8 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         PromptStyle look = Look;
         UiStyle color = look.Tone.Style(theme).Bold(false);
         (string first, string other) = Edge(look, room);
-        bool line = look.Line is not null && first.Length > 0 && left > 2, counts = Editor.MaxLength < int.MaxValue && (left > 3 || InForm), says = _note.Length > 0;
+        string note = _note.Length > 0 ? _note : active ? Editor.Note : string.Empty;
+        bool line = look.Line is not null && first.Length > 0 && left > 2, counts = Editor.MaxLength < int.MaxValue && (left > 3 || InForm), says = note.Length > 0;
         int numbers = _numbers && room >= 16 ? Math.Max(2, Wrapped(_wrapped.Width).Lines.ToString(CultureInfo.InvariantCulture).Length) + 2 : 0;
 
         // One column more than the text is for the cursor, two are for the bar at the side.
@@ -295,7 +298,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         {
             for (int i = _top; i < _top + count; i++)
             {
-                Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, Caret.Style(theme), Colors?.Of(Text, theme));
+                Row row = text.Show(i, active ? CursorPosition : -1, theme.TextStyle, Caret.Style(theme), Colors?.Of(Text, theme), active ? Editor.Marked : default);
                 if (clicks) row = Clickable(row, text, i);
                 if (numbers > 0)
                 {
@@ -315,7 +318,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         if (counts) rows.Add(Counter(theme, wide));
         rows = [.. rows.Select((row, i) => RowKit.Of(i == 0 ? first : other, look.Pointer is null && !line ? theme.BorderStyle : color).Put(row))];
         if (line) rows.Add(RowKit.Of(RowKit.Repeat(look.Line!.Value, Math.Min(room, wide + 1)), color));
-        if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + _note, Math.Max(1, room - first.Length)), theme.WarningStyle.Bold(false)));
+        if (says) rows.Add(RowKit.Of(RowKit.Space(first.Length), default).Put(RowKit.Shorten("! " + note, Math.Max(1, room - first.Length)), theme.WarningStyle.Bold(false)));
         return rows;
     }
 

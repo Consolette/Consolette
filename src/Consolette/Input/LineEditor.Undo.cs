@@ -75,7 +75,7 @@ internal sealed partial class LineEditor
     /// <summary>Nobody takes back more steps. Every step keeps the whole text, so a very long one has fewer of them.</summary>
     private const int MostSteps = 200, MostLetters = 10_000_000;
 
-    private readonly record struct Moment(string Text, int Cursor);
+    private readonly record struct Moment(string Text, int Cursor, int Anchor);
 
     /// <summary>What the last edit did. The next one of the same kind belongs to the same step.</summary>
     private enum Edit
@@ -96,7 +96,7 @@ internal sealed partial class LineEditor
         if (joins && edit == _last) return;
         _last = edit;
         if (_undo.Count == MostSteps || (long)_undo.Count * Length > MostLetters) _undo.RemoveAt(0);
-        _undo.Add(new Moment(Text, Cursor));
+        _undo.Add(new Moment(Text, Cursor, _anchor));
         _redo.Clear();
     }
 
@@ -113,7 +113,7 @@ internal sealed partial class LineEditor
         Remember(Edit.Replace, joins);
         _typed.Clear();
         _text = text;
-        _cursor = Math.Clamp(cursor, 0, text.Length);
+        (_cursor, _anchor) = (Math.Clamp(cursor, 0, text.Length), -1);
         Changes++;
     }
 
@@ -125,8 +125,8 @@ internal sealed partial class LineEditor
     {
         _last = Edit.None;
         if (from.Count == 0) return false;
-        to.Add(new Moment(Text, Cursor));
-        (_text, _cursor) = from[^1];
+        to.Add(new Moment(Text, Cursor, _anchor));
+        (_text, _cursor, _anchor) = from[^1]; // what was marked then is marked again
         from.RemoveAt(from.Count - 1);
         Changes++;
         return true;

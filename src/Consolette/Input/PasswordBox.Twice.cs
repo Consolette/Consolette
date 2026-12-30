@@ -92,7 +92,8 @@ public sealed partial class PasswordBox
         (_first, _isShown) = (null, false);
     }
 
-    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, typed: true, field: room => TwoFields(theme, active, room), keys: KeysOf(theme));
+    private protected override PromptParts Inside(UiTheme theme, bool active) =>
+        With(theme, typed: true, field: room => TwoFields(theme, active, room), keys: KeysOf(theme), below: (room, rows) => Noted(theme, active, room, rows));
 
     private Func<int, Row>? KeysOf(UiTheme theme) => _peeks
         ? room => PromptLook.Keys(room, string.Empty, theme, ("Enter", _different is not null && _first is null ? "once more" : "take"), ("Ctrl+T", _isShown ? "hide it" : "show it"))

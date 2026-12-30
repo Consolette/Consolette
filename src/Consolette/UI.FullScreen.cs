@@ -257,9 +257,10 @@ public sealed partial class UiScreen : IDisposable
 
     private ConsoleKeyInfo Taken()
     {
-        if (_pressed && (_reader is StreamKeys || _isClicked) && PromptLoop.IsCtrlC(_key)) // no system between them and us
+        if (_pressed && PromptLoop.IsCtrlC(_key) && (_isClicked || CopyKey.Ends(_reader)))
         {
-            _interrupts++;
+            if (Copies()) return default;
+            Interrupt();
             End();
         }
 
@@ -297,6 +298,7 @@ public sealed partial class UiScreen : IDisposable
         finally
         {
             Interlocked.Decrement(ref _waits);
+            CopyKey.Release(this);
         }
     }
 
@@ -441,6 +443,7 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
+            CopyKey.Forget(this);
             _toasts?.Hold();
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
@@ -464,7 +467,7 @@ public sealed partial class UiScreen : IDisposable
 
     private void Interrupted(object? sender, ConsoleCancelEventArgs e)
     {
-        if (KeyTurn.IsCtrlCForOthers)
+        if (KeyTurn.IsCtrlCForOthers || CopyKey.Takes(e))
         {
             e.Cancel = true;
             return;
@@ -473,6 +476,15 @@ public sealed partial class UiScreen : IDisposable
         if (++_interrupts < 2) return; // the session has cancelled the token
         GiveBack();
         e.Cancel = false; // the work does not listen: the second Ctrl+C ends the program
+    }
+
+    /// <summary>Ctrl+C came as a key, so the system tells nobody about it. It ends this window and the ones below it, as the signal does.</summary>
+    internal void Interrupt()
+    {
+        _interrupts++;
+        _session?.Interrupt();
+        if (_hungUp is not null) HangUp();
+        _outer?.Interrupt();
     }
 
     /// <summary>Ctrl+C at the other end of a connection, or its end. The work gets it even when it does not look for a key.</summary>
@@ -534,6 +546,12 @@ public sealed partial class UiScreen : IDisposable
         public UiScreen Screen => screen;
 
         public override TimeProvider Clock => below.Clock;
+
+        internal override string? Copied { get => below.Copied; set => below.Copied = value; }
+
+        internal override bool CanCopy => below.CanCopy;
+
+        internal override void WriteUnseen(ReadOnlySpan<byte> code) => below.WriteUnseen(code);
 
         public override bool IsInteractive => below.IsInteractive;
 

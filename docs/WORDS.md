@@ -56,6 +56,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 1 value
 1 value: {0}
 A new name is possible too.
+A secret text is not copied
 A text with spaces needs quotes.
 Arguments
 At least {0}, please
@@ -67,6 +68,7 @@ Ctrl
 Ctrl+D ends the text.
 Ctrl+T hides it
 Ctrl+T shows it
+Ctrl+V has the text, the clipboard does not
 Ctrl+Z and Enter end the text.
 Did you mean {0}?
 Done
@@ -290,7 +292,9 @@ column
 columns
 columns {0}–{1} of {2}
 command
+copy
 could not be taken back: {0}
+cut
 d MMM
 d MMM yyyy
 day

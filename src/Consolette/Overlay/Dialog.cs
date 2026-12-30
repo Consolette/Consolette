@@ -155,6 +155,8 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         return true;
     }
 
+    private protected override LineEditor? Edited => _inForm ? _form?.Inner.Edited : null;
+
     private protected override bool Holds(IKeyTaker part) => _form is not null && (ReferenceEquals(_form.Inner, part) || _form.Inner.Holds(part));
 
     private protected override int WheelSteps => _hidden > 0 && _form is null ? 3 : 0;
@@ -405,6 +407,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private Row KeyRow(int room, UiTheme theme)
     {
+        if (Edited?.MarkKeys is { Length: > 0 } marked) return PromptLook.Keys(room, string.Empty, theme, marked);
         if (_inForm) return PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", "next"), ("Esc", Buttons[Way].Text.ToLowerInvariant()));
         (string, string) enter = ("Enter", Buttons[At].Text.ToLowerInvariant()), escape = ("Esc", Buttons[Way].Text.ToLowerInvariant());
         (string, string) move = (Lined && _hidden == 0 ? "↑↓" : "←→", "move"); // a long text needs the others for itself

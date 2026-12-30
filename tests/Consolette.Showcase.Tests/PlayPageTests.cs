@@ -76,8 +76,8 @@ public class PlayPageTests
         .Escape().Escape().Type("q"));
 
     [Fact]
-    public void C_copies_the_code_or_says_that_it_cannot() => Run("Rule", keys => keys
-        .Tab().Type("c").See("ℹ This terminal cannot copy").Down().Look(window => Assert.DoesNotContain("cannot copy", window.Text)) // play_check.py copies
+    public void C_copies_the_code() => Run("Rule", keys => keys // play_check.py has also a terminal that cannot copy
+        .Tab().Type("c").See("ℹ The code is in the clipboard").Down().Look(window => Assert.DoesNotContain("clipboard", window.Text))
         .Escape().Escape().Type("q"));
 
     [Fact]

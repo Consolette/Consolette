@@ -3,10 +3,17 @@ namespace Consolette;
 /// <summary>Keys that come as bytes over a connection, in the way that every terminal sends them.</summary>
 internal sealed class StreamKeys(Stream stream) : IKeySource
 {
+    private const int Moment = 200; // whoever looks for keys does it more often, also when it draws in between
+
     private readonly KeyDecoder _keys = new();
     private readonly Lock _gate = new();
     private Action? _stopped;
+    private Timer? _again;
     private bool _reads, _ended;
+    private long _lookedAt = -Moment;
+
+    /// <summary>A part of a text is marked, and the keys are for it. Then Ctrl+C copies it and ends nothing.</summary>
+    public bool IsForText { get; set; }
 
     /// <summary>True while a window at the other end wants clicks.</summary>
     public bool TellsMouse
@@ -20,6 +27,7 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
         {
             Start();
             _keys.Pause();
+            _lookedAt = Environment.TickCount64;
             return _keys.HasKey || _ended;
         }
     }
@@ -42,8 +50,9 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
     }
 
     /// <summary>
-    /// Calls <paramref name="stopped"/> as soon as somebody presses Ctrl+C or the connection ends, also when nobody waits for a key. A connection that
-    /// ends with keys that nobody has read yet calls nothing: these keys still have something to say.
+    /// Calls <paramref name="stopped"/> when the connection ends, and when somebody presses Ctrl+C while nobody looks for keys. Who looks for them gets it in
+    /// its turn, because it can copy a marked text. A connection that ends with keys that nobody has read yet calls nothing: these keys still have
+    /// something to say.
     /// </summary>
     public void Listen(Action stopped)
     {
@@ -78,7 +87,23 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
     private void Tell()
     {
         Action? stopped;
-        lock (_gate) stopped = _keys.HasCtrlC || (_ended && !_keys.HasKey) ? _stopped : null;
+        lock (_gate)
+        {
+            if (!_ended || _keys.HasKey)
+            {
+                int pressed = _keys.CtrlC;
+                if (pressed == 0 || (pressed == 1 && IsForText)) return;
+                if (Environment.TickCount64 - _lookedAt < Moment)
+                {
+                    _again ??= new Timer(_ => Tell());
+                    _again.Change(Moment, Timeout.Infinite);
+                    return;
+                }
+            }
+
+            stopped = _stopped;
+        }
+
         stopped?.Invoke();
     }
 

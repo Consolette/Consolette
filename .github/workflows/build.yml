@@ -78,6 +78,9 @@ jobs:
       - name: Question checks (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/input_check.py
+      - name: Mark and copy a typed text (pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/mark_check.py
       - name: Typing (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/typing_check.py

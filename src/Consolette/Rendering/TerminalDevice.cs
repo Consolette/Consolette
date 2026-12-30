@@ -48,6 +48,10 @@ internal sealed class DeviceOutput(Action<ReadOnlySpan<byte>> write, Func<(int W
 
     public override (int Width, int Height) Size => size();
 
+    internal override string? Copied { get => CopiedHere; set => CopiedHere = value; }
+
+    internal override bool CanCopy => TerminalDetection.CanCopy();
+
     internal override void WriteText(string text) => write(Encoding.UTF8.GetBytes(text));
 
     internal override void WriteBytes(ReadOnlySpan<byte> bytes) => write(bytes);

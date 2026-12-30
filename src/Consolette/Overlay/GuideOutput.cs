@@ -54,6 +54,12 @@ internal sealed class GuideOutput : UiOutput
 
     public override TimeProvider Clock => Below.Clock;
 
+    internal override string? Copied { get => Below.Copied; set => Below.Copied = value; }
+
+    internal override bool CanCopy => Below.CanCopy;
+
+    internal override void WriteUnseen(ReadOnlySpan<byte> code) => Below.WriteUnseen(code);
+
     internal override LiveStage? OwnStage => Below.OwnStage;
 
     internal override UiOutput Here => Below.Here is var below && ReferenceEquals(below, Below) ? this : On(below);

@@ -291,6 +291,7 @@ public sealed class Member
 | Code in colors while typing | `new TextBox("Query").Language("sql").Ask()` | yes, `TextArea` too |
 | A line below the field | `new TextBox("Name").Preview(x => $"{x.Length} letters").Ask()` | yes, any component |
 | Take back what was typed | `new TextBox("Title").Ask()` | yes, in every text: Ctrl+_ or Alt+Z, on Windows also Ctrl+Z; Alt+Shift+Z does it again |
+| Mark, copy and cut what is typed | `new TextBox("Title").StartWith("Release notes").Ask()` | yes, in every text: Shift and an arrow, Ctrl+A twice for all of it, then Ctrl+C, Ctrl+X, Ctrl+V |
 | Only certain answers | `new TextBox("City").OneOf(names).Ask()` | yes |
 | A pattern such as 9999-99 | `new TextBox("Phone").Pattern("+353 ## ### ####").Ask()` | yes, # is a digit, ? a letter, * both |
 | A check that takes time | `new TextBox("User").ValidateAsync(async x => { await Task.Delay(1); return null; }).Ask()` | yes |
@@ -320,7 +321,7 @@ public sealed class Member
 | Stars | `int stars = UI.Rate("How was it?")` | yes |
 | A color | `UiColor color = UI.PickColor("Accent")` | yes |
 | A file or a folder | `string file = UI.PickFile("Picture", "*.png")` | yes, with a preview; `UI.PickFiles` and `UI.PickFolder` |
-| A long text | `new TextArea("Notes").Ask()` | partly: undo works, but there is no selection |
+| A long text | `new TextArea("Notes").Ask()` | yes, with undo, a selection, and the editor of the user on Ctrl+O |
 | A chat | `new TextArea("You").EnterSends().Ask()` | yes, Ctrl+J, Alt+Enter or Shift+Enter starts a new line |
 | Paste a long text | `new TextArea("Article").Ask()` | yes, a million letters in less than a second; no letter or line end of it is a key, in a full screen too |
 | Form | `new Form("User").Text("name", "Name").Number("age", "Age").Ask()` | yes |
