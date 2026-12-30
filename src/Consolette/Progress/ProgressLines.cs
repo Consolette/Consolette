@@ -11,6 +11,8 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
     {
         public bool Known { get; set; }
 
+        public int Thread { get; set; } // the one that added it
+
         public bool Begin { get; set; }
 
         public bool Waits { get; set; }
@@ -36,29 +38,13 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
 
         lock (_gate)
         {
-            // A new task can still say that it begins later or is not necessary, so its line waits for a moment.
             if (!task.Told.Known)
             {
-                task.Told.Known = true;
-                _new.Add(task);
-                ITimer? timer = null;
-                timer = progress.Clock.CreateTimer(_ =>
-                {
-                    try
-                    {
-                        lock (_gate) SayNew(columns);
-                    }
-                    catch (Exception)
-                    {
-                        // Nobody can catch an error of this thread, and it would end the program. The next line has the same one.
-                    }
-
-                    timer?.Dispose();
-                }, null, TimeSpan.FromMilliseconds(100), Timeout.InfiniteTimeSpan);
+                Wait(task, columns);
                 return;
             }
 
-            ProgressTask[] said = SayNew(columns);
+            List<ProgressTask> said = _new.Count == 0 ? _new : SayNew(Ready(task), columns);
             for (ProgressTask? one = task; one is not null; one = one.Parent)
             {
                 if (!said.Contains(one)) Look(one, columns);
@@ -66,12 +52,41 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         }
     }
 
-    /// <summary>One that is new may have ended already, but all of them began before.</summary>
-    private ProgressTask[] SayNew(ProgressColumns columns)
+    /// <summary>A new task can still say that it begins later or is not necessary, so its line waits for a moment.</summary>
+    private void Wait(ProgressTask task, ProgressColumns columns)
     {
-        if (_new.Count == 0) return [];
-        ProgressTask[] tasks = [.. _new];
-        _new.Clear();
+        (task.Told.Known, task.Told.Thread) = (true, Environment.CurrentManagedThreadId);
+        _new.Add(task);
+        ITimer? timer = null;
+        timer = progress.Clock.CreateTimer(_ =>
+        {
+            try
+            {
+                lock (_gate) SayNew(_new.GetRange(0, _new.IndexOf(task) + 1), columns); // those behind it still have their moment
+            }
+            catch (Exception)
+            {
+                // Nobody can catch an error of this thread, and it would end the program. The next line has the same one.
+            }
+
+            timer?.Dispose();
+        }, null, TimeSpan.FromMilliseconds(100), Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>
+    /// The new tasks that have their line before the news of this one: what the same thread has added, because it is done with that.
+    /// One of another thread can still say that it begins later. An end comes after everything that began before it.
+    /// </summary>
+    private List<ProgressTask> Ready(ProgressTask task)
+    {
+        bool ends = task.Now().State.IsEnd();
+        return _new.FindAll(one => ends || one == task || one.Told.Thread == Environment.CurrentManagedThreadId);
+    }
+
+    /// <summary>One that is new may have ended already, but all of them began before.</summary>
+    private List<ProgressTask> SayNew(List<ProgressTask> tasks, ProgressColumns columns)
+    {
+        _new.RemoveAll(tasks.Contains);
         foreach (ProgressTask task in tasks) Begin(task, task.Now().State);
         foreach (ProgressTask task in tasks)
         {

@@ -68,6 +68,44 @@ public sealed class WorkEndTests
     }), MemoryScreen.Pipe()));
 
     [Fact]
+    public void Every_task_has_its_own_moment_to_say_that_it_begins_later() => Film.Shows("""
+        ▸ Copy
+        – Sign: skipped, no key
+        ✓ Copy in 0.2 s
+        """, Play(pipe => UI.Progress(p =>
+    {
+        ProgressTask copy = p.Add("Copy");
+        pipe.Wait(0.09);
+        ProgressTask sign = p.Add("Sign", 1);
+        pipe.Wait(0.02); // the moment of "Copy" is over
+        OnAnotherThread(() => copy.Note("a.txt").Note("")); // and it has news
+        sign.Later();
+        pipe.Wait(0.1);
+        sign.Skip("no key");
+        copy.Done();
+    }), MemoryScreen.Pipe()));
+
+    [Fact]
+    public void An_end_on_another_thread_comes_after_everything_that_began_before_it() => Film.Shows("""
+        ▸ Copy
+        ▸ Check
+        ✓ Copy in 0 ms
+        ✓ Check in 0 ms
+        """, Play(_ => UI.Progress(p =>
+    {
+        ProgressTask copy = p.Add("Copy"), check = p.Add("Check");
+        OnAnotherThread(() => copy.Done());
+        check.Done();
+    }), MemoryScreen.Pipe()));
+
+    private static void OnAnotherThread(Action work)
+    {
+        var other = new Thread(() => work());
+        other.Start();
+        other.Join();
+    }
+
+    [Fact]
     public void A_pipe_says_every_try_and_the_text_of_a_step()
     {
         int tries = 0;
