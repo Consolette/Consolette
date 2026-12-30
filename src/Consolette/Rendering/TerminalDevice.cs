@@ -317,6 +317,15 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
         return () => _ = SetConsoleMode(handle, before);
     }
 
+    /// <summary>A text in the character set that a console of this Windows has by itself, for example 850 in the west of Europe. .NET alone does not know it.</summary>
+    public static string OldLetters(ReadOnlySpan<byte> bytes)
+    {
+        var letters = new char[bytes.Length]; // never more letters than bytes
+        fixed (byte* from = bytes)
+        fixed (char* to = letters)
+            return new string(letters, 0, MultiByteToWideChar(1, 0, from, bytes.Length, to, letters.Length)); // CP_OEMCP
+    }
+
     public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => TypedAhead.PutBack(early);
 
     public bool PeekKey()
@@ -398,6 +407,9 @@ internal sealed unsafe partial class WindowsTerminal : TerminalDevice, IKeySourc
 
     [LibraryImport("kernel32.dll")]
     private static partial nint GetConsoleWindow();
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int MultiByteToWideChar(uint characterSet, uint flags, byte* bytes, int byteCount, char* letters, int letterCount);
 
     [LibraryImport("kernel32.dll")]
     private static partial nint GetStdHandle(int number);

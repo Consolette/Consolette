@@ -48,6 +48,24 @@ public sealed class ProgramRunTests
         Assert.Equal("", run.Output);
     }
 
+    /// <summary>On Windows one program writes UTF-8, the next one the letters of an old console, and they can come through the same pipe.</summary>
+    [Fact]
+    public void Letters_of_every_program_arrive()
+    {
+        string file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "Zoë 東京\n");
+            ProgramRun? run = null;
+            Play(() => run = UI.Run("Asking", Shell($"{(OperatingSystem.IsWindows() ? "type" : "cat")} {file}& echo Zoë")));
+            Assert.Equal(["Zoë 東京", "Zoë"], run!.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public void A_program_that_does_not_exist_is_no_exception()
     {

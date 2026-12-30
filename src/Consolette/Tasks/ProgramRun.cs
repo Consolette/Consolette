@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Unicode;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -55,11 +57,15 @@ public sealed class ProgramRun
         start.FileName = Find(start.FileName);
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
+        // On Windows every byte comes as one sign at first, see Letters.
+        bool mixedOutput = OperatingSystem.IsWindows() && start.StandardOutputEncoding is null, mixedErrors = OperatingSystem.IsWindows() && start.StandardErrorEncoding is null;
+        if (mixedOutput) start.StandardOutputEncoding = Encoding.Latin1;
+        if (mixedErrors) start.StandardErrorEncoding = Encoding.Latin1;
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Exited += (_, _) => exit.TrySetResult();
-        process.OutputDataReceived += (_, e) => run.Take(e.Data, run._output);
-        process.ErrorDataReceived += (_, e) => run.Take(e.Data, run._errors);
+        process.OutputDataReceived += (_, e) => run.Take(mixedOutput ? Letters(e.Data) : e.Data, run._output);
+        process.ErrorDataReceived += (_, e) => run.Take(mixedErrors ? Letters(e.Data) : e.Data, run._errors);
         try
         {
             process.Start();
@@ -99,6 +105,17 @@ public sealed class ProgramRun
         while (!all.IsCompleted && Stopwatch.GetElapsedTime(Volatile.Read(ref _heard)) < Quiet && Stopwatch.GetElapsedTime(began) < MostRest)
             await Task.WhenAny(all, Task.Delay(Quiet / 8)).ConfigureAwait(false);
         lock (_gate) _over = true;
+    }
+
+    /// <summary>
+    /// The line of a program on Windows. Many programs write UTF-8 there, others the character set of an old console, and one that starts others mixes
+    /// both. Nobody says which it is, but a line that is no UTF-8 is not wrong by chance.
+    /// </summary>
+    private static string? Letters(string? line)
+    {
+        if (line is null || Ascii.IsValid(line)) return line;
+        byte[] bytes = Encoding.Latin1.GetBytes(line);
+        return Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : WindowsTerminal.OldLetters(bytes);
     }
 
     private static void End(Process process)
