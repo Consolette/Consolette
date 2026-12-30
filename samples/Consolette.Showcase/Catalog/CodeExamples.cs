@@ -59,6 +59,11 @@ public static class JsonViewExamples
     [
         Example.Of("JsonView", "From a text", "Any JSON, for example the answer of a web service.",
             () => JsonView.From("""{"id":1041,"paid":true,"total":129.9,"tags":["new","gift"],"note":null}""")),
+        Example.Of("JsonView", "From an object", "Any object of your program. In a pipe or a file another program can read it.",
+            () => JsonView.From(purchase),
+            code: """
+                UI.Json(purchase);
+                """),
         Example.Of("JsonView", "Only the first levels", "Depth folds what is deeper and says how much there is.",
             () => JsonView.From(json).Depth(1).Title("Order")),
         Example.Of("JsonView", "Compact", "What fits into one row stays in one row.",

@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Consolette;
@@ -11,6 +13,8 @@ namespace Consolette;
 /// </summary>
 public sealed partial class JsonView : UiBlock<JsonView>
 {
+    private static JsonSerializerOptions? _likeTheWeb;
+
     private readonly JsonElement? _json;
     private readonly string _text;
     private readonly JsonException? _mistake;
@@ -53,6 +57,20 @@ public sealed partial class JsonView : UiBlock<JsonView>
 
     /// <summary>JSON that was read before.</summary>
     public static JsonView From(JsonElement json) => new(json.ValueKind == JsonValueKind.Undefined ? null : json);
+
+    /// <summary>
+    /// Any object as JSON: <c>JsonView.From(order)</c>. Without options the names begin with a small letter as on the web, enums are words, and
+    /// what would go in a circle is null.
+    /// </summary>
+    [RequiresUnreferencedCode(ObjectReader.Why), RequiresDynamicCode(ObjectReader.Why)]
+    public static JsonView From<T>(T value, JsonSerializerOptions? options = null) => new(JsonSerializer.SerializeToElement(value, options ?? (_likeTheWeb ??= new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        ReferenceHandler = ReferenceHandler.IgnoreCycles,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        IncludeFields = true, // without it a tuple is empty
+        MaxDepth = 256,
+    })));
 
     /// <summary>An object as JSON, written by the source generator: <c>JsonView.From(order, MyJson.Default.Order)</c>.</summary>
     public static JsonView From<T>(T value, JsonTypeInfo<T> type) => new(JsonSerializer.SerializeToElement(value, type));

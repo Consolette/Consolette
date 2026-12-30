@@ -185,7 +185,7 @@ public static class MyUi
 | Your own language for code | `CodeLanguages.Add("hcl", l => l.Keywords("resource module").Comments("#"))` | yes, `Like("csharp")` starts with a known one |
 | Line numbers, marked lines, notes | `new CodeBlock("int a;\nint b;", "csharp").LineNumbers().Highlight(2).Note(2, 5, "not used").Print()` | yes |
 | JSON | `UI.Json(json)` | yes, a mistake gets a mark; into a pipe or a file it stays valid JSON |
-| JSON of an object | `UI.Json(System.Text.Json.JsonSerializer.Serialize(servers[0]))` | partly: you make the text yourself |
+| JSON of an object | `UI.Json(servers[0])` | yes, names as on the web and enums as words, or your own `JsonSerializerOptions`; a native program gives `MyJson.Default.Server` too |
 | Any object with everything in it | `UI.Dump(servers)` | yes, with depth, hidden names and circles |
 | What changed | `UI.Diff("port = 8080", "port = 9090")` | yes, also side by side, by word and from a patch |
 | Markdown | `UI.Markdown("# Title\n\n- **one**\n- two")` | yes |

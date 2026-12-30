@@ -9,6 +9,17 @@ public partial class JsonViewTests
 
     internal sealed record Point(int X, int Y);
 
+    private enum PayState { Open, PaidLater }
+
+    private sealed record Payment(int Id, PayState State, (double From, double To) Range, DateOnly Day, string[] Tags, Dictionary<string, int> Parts, string? Note);
+
+    private sealed class Folder(string name)
+    {
+        public string Name => name;
+
+        public Folder? Inside { get; set; }
+    }
+
     [JsonSerializable(typeof(Point))]
     internal sealed partial class PointJson : JsonSerializerContext;
 
@@ -120,6 +131,79 @@ public partial class JsonViewTests
         Shown.Is(expected, JsonView.From(new Point(1, 2), PointJson.Default.Point));
         using JsonDocument document = JsonDocument.Parse("""{"X":1,"Y":2}""");
         Shown.Is(expected, JsonView.From(document.RootElement));
+    }
+
+    [Fact]
+    public void Any_object_becomes_json() => Shown.Is("""
+        {
+          "id": 7,
+          "state": "PaidLater",
+          "range": {
+            "item1": 0.5,
+            "item2": "NaN"
+          },
+          "day": "2026-03-14",
+          "tags": ["new", "日本 <b>"],
+          "parts": {
+            "Desk lamp": 2
+          },
+          "note": null
+        }
+        """, JsonView.From(new Payment(7, PayState.PaidLater, (0.5, double.NaN), new DateOnly(2026, 3, 14), ["new", "日本 <b>"], new() { ["Desk lamp"] = 2 }, null)));
+
+    [Fact]
+    public void A_list_from_a_query_and_an_object_without_a_name_become_json()
+    {
+        Shown.Is("""[2, 4]""", JsonView.From(new[] { 1, 2 }.Select(n => n * 2)));
+        Shown.Is("""
+            {
+              "name": "Ann",
+              "age": 34
+            }
+            """, JsonView.From((object)new { Name = "Ann", Age = 34 }));
+        Shown.Is("null", JsonView.From((Point?)null));
+    }
+
+    [Fact]
+    public void An_object_in_itself_ends_with_null()
+    {
+        var folder = new Folder("src");
+        folder.Inside = folder;
+        Shown.Is("""
+            {
+              "name": "src",
+              "inside": null
+            }
+            """, JsonView.From(folder));
+    }
+
+    [Fact]
+    public void Own_options_decide_how_an_object_is_written()
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseUpper };
+        Assert.Equal("{\n  \"DAY_OF_WEEK\": 6\n}\n", UI.Capture(() => UI.Json(new { DayOfWeek = DayOfWeek.Saturday }, options)));
+        Assert.Equal("{\n  \"X\": 1,\n  \"Y\": 2\n}\n", UI.Capture(() => UI.Json(new Point(1, 2), PointJson.Default.Point)));
+    }
+
+    [Fact]
+    public void Another_program_can_read_an_object_from_a_pipe()
+    {
+        var payment = new Payment(7, PayState.Open, (1, 2), new DateOnly(2026, 3, 14), [string.Join(" ", Enumerable.Repeat("a long text", 40))], [], "\"\\\n");
+        string piped = UI.Capture(() => UI.Json(payment));
+        using JsonDocument read = JsonDocument.Parse(piped);
+        Assert.Equal((payment.Tags[0], payment.Note), (read.RootElement.GetProperty("tags")[0].GetString(), read.RootElement.GetProperty("note").GetString()));
+    }
+
+    [Fact]
+    public void A_text_is_read_as_json_and_not_written_as_a_value() =>
+        Assert.Equal("[1]\n", UI.Capture(() => UI.Json("[1]")));
+
+    [Fact]
+    public void An_object_that_json_does_not_know_says_so_and_nothing_is_written()
+    {
+        string? why = null;
+        Assert.Equal("", UI.Capture(() => why = Assert.Throws<NotSupportedException>(() => UI.Json(new { Kind = typeof(int) })).Message));
+        Assert.Contains("$.Kind", why, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

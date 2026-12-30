@@ -188,6 +188,8 @@ config  +1 -1
 
 `UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, `UI.Dump(value)` any object, and `UI.Hex(bytes)` bytes.
 
+`UI.Json(order)` writes an object as JSON. On the screen it has colors, and in a pipe or a file another program can read it.
+
 ## Progress
 
 ![Four steps, seven bars with their state and a log](images/work.svg)

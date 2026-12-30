@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Consolette;
 
@@ -14,6 +15,13 @@ public static partial class UI
 
     /// <summary>Writes JSON in colors.</summary>
     public static int Json(JsonElement json) => Print(JsonView.From(json));
+
+    /// <summary>Writes any object as JSON: <c>UI.Json(order);</c>. Without options the names begin with a small letter as on the web, and enums are words.</summary>
+    [RequiresUnreferencedCode(ObjectReader.Why), RequiresDynamicCode(ObjectReader.Why)]
+    public static int Json<T>(T value, JsonSerializerOptions? options = null) => Print(JsonView.From(value, options));
+
+    /// <summary>Writes an object as JSON in a native program: <c>UI.Json(order, MyJson.Default.Order);</c>.</summary>
+    public static int Json<T>(T value, JsonTypeInfo<T> type) => Print(JsonView.From(value, type));
 
     /// <summary>Writes what changed between two texts.</summary>
     public static int Diff(string before, string after) => Print(DiffView.Of(before, after));

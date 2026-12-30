@@ -54,7 +54,7 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
             ("Log", "lines while the program runs"), ("Steps", "steps that are still to come"), ("Calendar", "days in a month"), ("FlowChart", "ways with branches")),
         ["CodeBlock"] = new(["syntax highlighting", "source code", "snippet", "listing", "line numbers", "sql", "xml", "yaml"],
             ("DiffView", "two versions of a text"), ("JsonView", "JSON with levels that close"), ("Markdown", "text with code in it"), ("TextArea", "the user writes the code"), ("HexView", "bytes instead of a text")),
-        ["JsonView"] = new(["json", "pretty print", "api response", "payload", "format json"],
+        ["JsonView"] = new(["json", "pretty print", "api response", "payload", "format json", "serialize"],
             ("ObjectView", "an object of your program"), ("Table", "a list from JSON"), ("CodeBlock", "any other language"), ("Tree", "your own levels")),
         ["DiffView"] = new(["compare", "changes", "git diff", "patch", "merge", "before and after"],
             ("CodeBlock", "only one version"), ("JsonView", "read one JSON text"), ("ObjectView", "the values of an object")),
