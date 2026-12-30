@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace Consolette.Cli;
@@ -12,13 +13,35 @@ internal sealed class CtrlC : IDisposable
     private readonly PosixSignalRegistration[] _signals;
     private readonly Lock _gate = new();
     private bool _ended;
+    private int _command;
+    private long _began;
 
     /// <param name="say">Says that the work was cancelled.</param>
-    public CtrlC(Action say) => _signals = [.. new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP }.Select(one => PosixSignalRegistration.Create(one, _ =>
+    public CtrlC(Action say) => _signals = [.. new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP }.Select(one => PosixSignalRegistration.Create(one, _ => Came(one, say)))];
+
+    private void Came(PosixSignal signal, Action say)
     {
         _came.Set();
-        Once(say);
-    }))];
+        if (!_gate.TryEnter(2000)) return; // the start of the command hangs, and this program ends all the same
+        try
+        {
+            if (signal == PosixSignal.SIGINT) PassOn();
+            Once(say);
+        }
+        finally
+        {
+            _gate.Exit();
+        }
+    }
+
+    /// <summary>
+    /// The terminal sends Ctrl+C to the programs that are there. A command that began only a moment ago may have missed it, and then it would go
+    /// on alone.
+    /// </summary>
+    private void PassOn()
+    {
+        if (_command != 0 && Environment.TickCount64 - _began < 500 && !OperatingSystem.IsWindows()) _ = Send(_command, 2); // SIGINT
+    }
 
     /// <summary>
     /// Begins what a person sees. Ctrl+C can come in the same moment: it waits until the spinner is there, or nobody would end its line.
@@ -31,6 +54,17 @@ internal sealed class CtrlC : IDisposable
             return begin();
         }
     }
+
+    /// <summary>
+    /// Begins a command. Ctrl+C waits here too: until the command is there, what this program writes goes into the pipe of the command, and nobody
+    /// would see the last line of the spinner.
+    /// </summary>
+    public T Begin<T>(Func<T> begin, Func<T, Process> command) => Begin(() =>
+    {
+        T begun = begin();
+        (_command, _began) = (command(begun).Id, Environment.TickCount64);
+        return begun;
+    });
 
     /// <summary>Says how the work ended, when Ctrl+C has not said it before.</summary>
     public void Once(Action say)
@@ -57,4 +91,7 @@ internal sealed class CtrlC : IDisposable
         foreach (PosixSignalRegistration signal in _signals) signal.Dispose();
         _came.Dispose();
     }
+
+    [DllImport("libc", EntryPoint = "kill")]
+    private static extern int Send(int process, int signal);
 }

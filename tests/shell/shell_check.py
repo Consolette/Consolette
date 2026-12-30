@@ -597,6 +597,55 @@ def page():
         shutil.rmtree(home, ignore_errors=True)
 
 
+def lives(file):
+    """True while the program runs that has written its number into this file."""
+    try:
+        with open(file, encoding="utf-8") as text:
+            os.kill(int(text.read()), 0)
+        return True
+    except (OSError, ValueError):  # it is over, or it has never come so far
+        return False
+
+
+def spins():
+    """Ctrl+C while a command still begins. Here that takes some seconds: cui looks for the command in a folder that is a link to itself."""
+    def pressed(found):
+        """The screen after Ctrl+C, how long it took, and whether the command goes on. found: the folder is a real one a moment later, so the command begins."""
+        os.symlink("./" * 500 + "l", home + "/l")
+        # The shell stays at the end, or the system would end a command that goes on alone.
+        shell = Shell(["sh", "-c", f"trap : INT; PATH={'l:' * 50000}$PATH; $HOME/bin/cui spin Deploy -- work; echo it ended; sleep 2"], home)
+        try:
+            shell.read(" {100}", 20)  # cui begins with a line of its own, and then it looks for the command
+            shell.read("no such text", 0.5)
+            shell.send("\x03")
+            began = time.time()
+            shell.read("no such text", 0.05)
+            if found:
+                os.symlink("bin", home + "/real")
+                os.replace(home + "/real", home + "/l")
+            while "it ended" not in shell.shown() and time.time() - began < 20:
+                shell.read("no such text", 0.05)
+            took = time.time() - began
+            shell.read("no such text", 0.3)
+            return shell.shown().strip(), took, lives(home + "/number")
+        finally:
+            shell.close()
+            os.remove(home + "/l")
+
+    home = new_home("spin")
+    try:
+        with open(home + "/bin/work", "w", encoding="utf-8") as file:
+            file.write("#!/bin/sh\necho $$ > number\nexec /bin/sleep 20\n")
+        os.chmod(home + "/bin/work", 0o755)
+        shown, _, alone = pressed(found=True)
+        check("spin: Ctrl+C while a command begins ends the command too", "it ended" in shown and not alone, shown)
+        check("spin: and the last line says that it was cancelled", re.fullmatch(r"(\^C\s*)?✗ Deploy  cancelled  [\d.]+ m?s\s+it ended", shown), shown)
+        shown, took, alone = pressed(found=False)
+        check("spin: Ctrl+C ends cui although the start of the command hangs", "it ended" in shown and ("cancelled" not in shown or took < 3.5) and not alone, f"{took:.1f} s {shown}")
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def install():
     """The script that installs cui, with a small program instead of the real one."""
     home = os.path.realpath(tempfile.mkdtemp(prefix="cui-install-"))
@@ -652,7 +701,7 @@ def guarded(name, work):
 
 # The hook starts this in the background, and there the shell switches Ctrl+C off for everything below it.
 signal.signal(signal.SIGINT, signal.default_int_handler)
-todo = [("pipe", pipes), ("install", install), ("asks", asks), ("shows", shows), ("page", page)]
+todo = [("pipe", pipes), ("spin", spins), ("install", install), ("asks", asks), ("shows", shows), ("page", page)]
 for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]:
     if shutil.which(name):
         todo.append((name, work))

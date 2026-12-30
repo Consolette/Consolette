@@ -104,7 +104,7 @@ internal static class LiveCommands
                 else status.Text(line.Length > 0 ? UI.Line(text).Muted("  " + line) : UI.Line(text));
             }
 
-            code = wait ? WaitForPipe(Now) : Start(command, said, Now, next, status);
+            code = wait ? WaitForPipe(Now) : Start(command, said, Now, next, status, stop);
             if (code is null or Questions.CancelledCode) stop.WaitForSignal();
             stop.Once(() =>
             {
@@ -135,12 +135,12 @@ internal static class LiveCommands
         return int.TryParse(last, out int code) ? code : null;
     }
 
-    private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next, LiveStatus status)
+    private static int Start(string[] command, StringBuilder said, Action<string> now, NextProgram? next, LiveStatus status, CtrlC stop)
     {
         // A person reads both streams as one text, so they stay in the order in which the command wrote them.
         if (next is null && !OperatingSystem.IsWindows())
         {
-            (Process one, StreamReader both) = InOrder();
+            (Process one, StreamReader both) = stop.Begin(InOrder, begun => begun.Process);
             using (one)
             using (both)
             {
@@ -150,14 +150,14 @@ internal static class LiveCommands
             }
         }
 
-        using Process process = Programs.Start(command);
+        using Process process = stop.Begin(() => Programs.Start(command), begun => begun);
         Task output = next is not null ? Pass(process.StandardOutput) : Task.Run(() => Read(process.StandardOutput));
         Task errors = Task.Run(() => Read(process.StandardError));
         process.WaitForExit();
         Task.WaitAll(output, errors);
         return process.ExitCode;
 
-        (Process, StreamReader) InOrder()
+        (Process Process, StreamReader Output) InOrder()
         {
             using IDisposable pause = status.Pause(); // nobody else may write in this moment
             return Programs.StartWithOnePipe(command);
