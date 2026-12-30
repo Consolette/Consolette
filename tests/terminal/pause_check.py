@@ -237,9 +237,9 @@ void Inside(UiScreen screen)
     screen.Show(() => Page());
     Console.WriteLine("printed before");
     screen.ReadKey();
-    away = true;
     using (screen.Pause())
     {
+        away = true; // not earlier, or a text of the other thread can still come before the pause
         Console.WriteLine("printed in the pause");
         UI.Ok("the library in the pause");
         string name = UI.Ask("Name");
