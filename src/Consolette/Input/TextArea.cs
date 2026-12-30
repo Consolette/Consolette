@@ -276,7 +276,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         int most = Math.Max(1, Math.Min(room - first.Length - numbers, WidestLine)), width = Math.Max(1, most - 1);
         int others = (line ? 1 : 0) + (counts ? 1 : 0) + (says ? 1 : 0);
         int high = Math.Max(1, left == int.MaxValue ? int.MaxValue : left - others);
-        int page = InForm ? high : left == int.MaxValue ? 10 : Math.Min(high, Math.Max(10, left / 2));
+        int page = InForm || HasArea ? high : left == int.MaxValue ? 10 : Math.Min(high, Math.Max(10, left / 2));
         WrappedText text = Wrapped(width);
         bool scrolls = text.Rows.Count > page;
         if (scrolls) text = Wrapped(width = Math.Max(1, width - 2));

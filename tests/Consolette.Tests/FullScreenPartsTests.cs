@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Consolette.Rendering;
 using Xunit;
 
@@ -161,6 +162,20 @@ public sealed class FullScreenPartsTests
         var list = new Select<int>("Numbers").Items(Enumerable.Range(1, 100));
         Test(() => new Split("top", "list").Area("top", a => a.Size(1).Show("title")).Show("list", list), keys => keys
             .Down(40).See("❯ 41").See("title").Look(w => Assert.Equal(10, w.Height)).Press(ConsoleKey.End).See("❯ 100").Press(ConsoleKey.Escape), height: 10);
+    }
+
+    [Fact]
+    public void A_list_and_a_text_use_all_of_their_area()
+    {
+        var list = new Select<int>("Numbers").Items(Enumerable.Range(1, 100));
+        var text = new TextArea("Notes").Default(Long);
+        // One row of 30 is for the keys, one for the name of the question.
+        Test(() => Split.Columns("list", "text").Show("list", list).Show("text", text), keys => keys
+            .Look(w => Assert.Equal((28, 28), (Regex.Count(w.Text, @"(?m)^(❯ |  )\d"), Regex.Count(w.Text, @"row \d"))))
+            .Press(ConsoleKey.PageDown).See("❯ 29").Press(ConsoleKey.PageUp).See("❯ 1").Press(ConsoleKey.Escape), height: 30);
+
+        // A question in the shell leaves the half of the window to what stands above it.
+        UI.Test(() => list.Reset().Ask(), keys => keys.Look(w => Assert.DoesNotContain("  20", w.Text)).Enter(), height: 30);
     }
 
     [Fact]

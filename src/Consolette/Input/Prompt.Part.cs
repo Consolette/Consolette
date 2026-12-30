@@ -155,17 +155,20 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         return _onAnswer is not null;
     }
 
+    /// <summary>True while the question is drawn into an area of a window that belongs to it alone.</summary>
+    private protected bool HasArea { get; private set; }
+
     // In an area of a window a list scrolls.
     private protected override List<Row> Layout(int width, int height, UiTheme theme)
     {
-        _limit = Math.Max(1, height);
+        (_limit, HasArea) = (Math.Max(1, height), true);
         try
         {
             return Layout(width, theme);
         }
         finally
         {
-            _limit = int.MaxValue;
+            (_limit, HasArea) = (int.MaxValue, false);
         }
     }
 }

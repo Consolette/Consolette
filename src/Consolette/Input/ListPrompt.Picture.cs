@@ -89,7 +89,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     {
         if (UI.Plain) return PlainList(theme, room);
         if (_preview is null || _at is not { HasValue: true }) return List(theme, active, room, left);
-        int page = Math.Min(left, _pageSize ?? RowsOfAPicture);
+        int page = Math.Min(left, _pageSize ?? (HasArea ? left : RowsOfAPicture));
         UiComponent? preview = _preview(_at.Value);
         int first = ListLook.Pointer.Length + _nameWidth + 2 + (_describedWidth > 0 ? Math.Min(_describedWidth, 24) + 2 : 0);
         int beside = room - first - 3;
@@ -135,10 +135,10 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         if (IsInline && Inline(theme, look, active, room) is { } line && line.Count <= Math.Min(left, 3)) return line;
         int pointer = Math.Max(CharacterWidth.Width(look.Pointer), CharacterWidth.Width(look.Rest));
         if (look.Filled) pointer = 1;
-        // The window height decides, but a list of a hundred items does not fill a big window completely.
+        // The window height decides, but a list of a hundred items does not fill a big window completely. An area of its own it does.
         bool two = HasTwoRows;
         int each = two ? 2 : 1, gap = Math.Max(0, look.Gap), most = RowsOfAPicture + (each + gap - 1) * 4;
-        int page = Math.Min(left, _pageSize ?? (left == int.MaxValue ? most : Math.Max(most, left / 2)));
+        int page = Math.Min(left, _pageSize ?? (left == int.MaxValue ? most : HasArea ? left : Math.Max(most, left / 2)));
         if (page < 3 * (each + gap) && _view.Count * (each + gap) - gap - (two ? _shortItems : 0) > page) gap = 0; // in a low window the items are more important than the space between them
         int all = _view.Count * (each + gap) - gap - (two ? _shortItems : 0);
 
@@ -160,6 +160,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
             bar = 2;
         }
 
+        _pageOfArea = HasArea ? count : 0;
         Scroll(_at is null ? 0 : _view.IndexOf(_at), count);
         int first = _top;
         if (two && count < _view.Count) (first, count) = Fuller(first, count, page, gap, name.Count + below.Count);
@@ -227,10 +228,13 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>True when every item has its second text in a row of its own.</summary>
     private bool HasTwoRows => ListLook.TextBelow && _describedWidth > 0;
 
+    private int _pageOfArea; // the items that the last picture in an area has shown
+
     private int ItemsOfAPage
     {
         get
         {
+            if (_pageOfArea > 0) return _pageOfArea;
             MeasureNames();
             int each = (HasTwoRows ? 2 : 1) + Math.Max(0, ListLook.Gap);
             return Math.Max(1, (_pageSize ?? RowsOfAPicture + (each - 1) * 4) / each);

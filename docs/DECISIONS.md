@@ -166,6 +166,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Checks that need the whole object run only at the end of a form.**
 - **An ASCII sign keeps the columns of the sign it replaces;** blanks fill the rest. "…" is ">": a dot makes a shorter number of "12.", and "~" reads as a home folder.
 - **`UiStyle` is one 64-bit number and a link.** A `Cell` stays 20 bytes with numbers only, so frames are compared as bytes; the buffer keeps its links alive, and unused ones free their number.
+- **A question in the shell takes at most half of the window, in an area of its own all of it.** Above a question stands what the user needs for the answer.
 - **What is printed shows everything; a window and a moving picture keep their shares.** Only a photo with real pixels is at most as high as the window, because a terminal cannot place it above its first row. A bit smaller and sharp is better than large blocks. When it would lose more than half of its height, it stays large and has blocks.
 - **`ThemeManager.Use` is for the calling flow, `UI.Theme = x` for the program.**
 - **Up to three decimals are shown when they are exact,** else two, and a whole column has the same number.
