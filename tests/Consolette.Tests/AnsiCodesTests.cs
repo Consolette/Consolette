@@ -77,6 +77,13 @@ public sealed class AnsiCodesTests
     }
 
     [Fact]
+    public void A_code_with_very_many_colors_is_read_quickly()
+    {
+        string code = $"\e[{string.Join(';', Enumerable.Repeat("38;5;1", 100_000))};38;2;1;2;3mx";
+        Speed.AssertFast(400, () => Assert.Equal(UiColor.Rgb(1, 2, 3), new AnsiText(code).Runs[0].Style.Foreground));
+    }
+
+    [Fact]
     public void A_long_progress_line_is_read_quickly()
     {
         string log = string.Concat(Enumerable.Repeat("a line of the log\n", 20_000)) + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"\r\e[32m{i}\e[0m"));

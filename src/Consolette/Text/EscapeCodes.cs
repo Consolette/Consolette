@@ -96,7 +96,9 @@ internal static class EscapeCodes
     private static UiColor? Color(ReadOnlySpan<char> text, ref int at, char separator)
     {
         int kind = Number(text, ref at, separator);
-        int left = at > text.Length ? 0 : text[at..].Count(separator) + 1;
+        int left = 0;
+        // Nobody needs more than four. To count all of them for every color would make a very long code slow.
+        for (int next = at; left < 4 && next <= text.Length; left++) Next(text, ref next, separator);
         if (kind == 5 && left > 0) return UiColor.Ansi256(Byte(text, ref at, separator));
         if (kind == 2 && left > 2)
         {
