@@ -62,6 +62,20 @@ public sealed class FullScreenPartsTests
     }
 
     [Fact]
+    public async Task What_a_part_does_with_a_key_is_seen_without_another_Show()
+    {
+        var (name, list) = (new TextBox("Name"), new Select<string>("Town").Items("Leeds", "London"));
+        using var person = new RemotePerson();
+        Task session = person.Runs(() => UI.FullScreen(screen =>
+        {
+            screen.Show(new Stack(name, list));
+            while (screen.ReadKey() is var key && key.Key != ConsoleKey.F2) screen.Use(key);
+        }));
+        person.Sees("❯ Leeds").Types("Ann").Sees("Name  Ann").Types("\t\x1b[B").Sees("❯ London").Types("\x1bOQ");
+        await session.WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
     public void The_program_can_move_the_focus()
     {
         Counter a = new("a"), b = new("b");

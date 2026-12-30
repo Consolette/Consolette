@@ -137,7 +137,7 @@ public sealed partial class UiScreen
 
     /// <summary>
     /// Gives a key to the part of the picture that has the focus: a list, a text field, a <see cref="Pager"/>, a <see cref="Section"/>, a part of your
-    /// own. Tab goes to the next one. Returns false when the key means nothing there, so the program can use it.
+    /// own. Tab goes to the next one. The picture is drawn again. Returns false when the key means nothing there, so the program can use it.
     /// </summary>
     public bool Use(ConsoleKeyInfo key)
     {
@@ -147,6 +147,13 @@ public sealed partial class UiScreen
             if (_draw is not null) Draw(); // the questions in the picture work from now on
         }
 
+        if (!IsUsed(key)) return false;
+        Wake(); // the user sees it also when the program does not call Show again
+        return true;
+    }
+
+    private bool IsUsed(ConsoleKeyInfo key)
+    {
         if (MouseReport.Of(key) is { } report)
         {
             Point(report);
