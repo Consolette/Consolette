@@ -193,8 +193,10 @@ def run_keys_in_pty(cmd, keys, cols=100, rows=30, timeout=60, wait_text=None):
     def pump():
         try:
             # Wait until the expected text appears in the log
-            # instead of a fixed sleep, then send the keys.
-            deadline = time.time() + (10 if wait_text else 1.2)
+            # instead of a fixed sleep, then send the keys. A busy computer needs
+            # long for the start, and a key that comes before it, such as Ctrl+C,
+            # would end the program before there is anything to see.
+            deadline = time.time() + (timeout if wait_text else 1.2)
             while time.time() < deadline:
                 try:
                     with open(log.name, "rb") as f:
