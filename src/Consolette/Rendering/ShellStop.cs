@@ -9,12 +9,15 @@ namespace Consolette.Rendering;
 internal sealed unsafe partial class ShellStop : IDisposable
 {
     private const int Echo = 1000; // for so long "fg" is the end of our own stop and not of one from outside
+    private const int Look = 50, Keeps = 0x20;
 
     private static readonly Lock Gate = new();
     private static readonly List<ShellStop> All = [];
     private static readonly List<PosixSignalRegistration> Signals = [];
     private static volatile bool _stops, _goesOn;
     private static long _backAt = -Echo;
+    private static Timer? _looks;
+    private static int _stopped; // a program that was stopped at the last look
 
     private readonly Action _leave, _back;
 
@@ -32,6 +35,7 @@ internal sealed unsafe partial class ShellStop : IDisposable
                 Stop();
             }));
             Signals.Add(PosixSignalRegistration.Create(PosixSignal.SIGCONT, static _ => Continue()));
+            if (OperatingSystem.IsMacOS()) _looks = new Timer(static _ => FreeSignals(), null, Look, Look);
         }
     }
 
@@ -43,6 +47,8 @@ internal sealed unsafe partial class ShellStop : IDisposable
             if (!All.Remove(this) || All.Count > 0) return;
             signals = [.. Signals];
             Signals.Clear();
+            _looks?.Dispose();
+            _looks = null;
         }
 
         foreach (PosixSignalRegistration signal in signals) signal.Dispose();
@@ -106,6 +112,36 @@ internal sealed unsafe partial class ShellStop : IDisposable
         lock (Gate) all = [.. All];
         foreach (ShellStop one in all) one._back();
     }
+
+    /// <summary>
+    /// Ctrl+Z stops the programs too that this one has started, and then .NET does not hand on any signal on macOS: it looks for programs that
+    /// have ended, and the system names the ones that are only stopped, again and again. It does so until somebody asks for just these. That is
+    /// done here, but only for one that was stopped at the last look too, so everybody else who wants to know it was faster.
+    /// </summary>
+    private static void FreeSignals()
+    {
+        byte* about = stackalloc byte[256]; // larger than siginfo_t
+        int stopped = NextStopped(about, Keeps);
+        if (stopped != 0 && stopped == Interlocked.Exchange(ref _stopped, stopped))
+        {
+            while (NextStopped(about, 0) != 0)
+            {
+            }
+        }
+
+        Volatile.Write(ref _stopped, stopped);
+    }
+
+    /// <summary>A program that this one has started and that is stopped now, or 0. The names are the ones of macOS.</summary>
+    private static int NextStopped(byte* about, int keeps)
+    {
+        const int all = 0, noHang = 1, stopped = 8, process = 12; // the place of si_pid
+        new Span<byte>(about, 256).Clear();
+        return waitid(all, 0, about, stopped | noHang | keeps) == 0 ? *(int*)(about + process) : 0;
+    }
+
+    [LibraryImport("libc")]
+    private static partial int waitid(int kind, uint id, byte* about, int options);
 
     [LibraryImport("libc")]
     private static partial int sigaction(int signal, byte* action, byte* before);

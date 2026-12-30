@@ -151,9 +151,10 @@ def hand_on(number, _):
     if number == signal.SIGCONT:
         os.waitpid(job.pid, os.WUNTRACED)
     os.killpg(job.pid, number)
-for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH):
+for number in (signal.SIGTSTP, signal.SIGCONT, signal.SIGWINCH, signal.SIGINT, signal.SIGTERM):
     signal.signal(number, hand_on)
-sys.exit(job.wait())
+code = job.wait()
+sys.exit(128 - code if code < 0 else code)
 """]
 
 
@@ -161,7 +162,7 @@ def check(job):
     name, app = job
     if name == "no keys":
         app = ["sh", "-c", 'exec "$@" < /dev/null', "sh", *app]
-    if name in ("ctrl+z and back", "parts", "no keys") or "typed" in name:
+    if name in ("parts", "no keys") or "ctrl+z" in name or "typed" in name:
         app = [*JOB, *app]
     # The message of an exception has long lines and must not scroll away.
     r = rc.Run([*app, next((m for m in ("view", "every", "still", "parts", "log", "begins", "blocks", "program") if m in name), "no-keys" if name == "no keys" else "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
@@ -201,7 +202,7 @@ def check(job):
         expect(filled, "the layout does not fill the window")
     expect(lambda: r.screen.alt is not None and not r.screen.visible, "not on the other screen, or the cursor is visible")
     marks = lambda: 2004 in r.screen.modes
-    if "parts" not in name and "typed" not in name and name != "no keys":  # there the work waits first
+    if not any(word in name for word in ("parts", "typed", "program")) and name != "no keys":  # there the work waits first
         expect(marks, "the terminal does not mark a pasted text")
     code = 0
     if name == "keys and sizes":
@@ -337,6 +338,15 @@ def check(job):
         r.process.send_signal(signal.SIGCONT)
         expect(lambda: r.screen.alt is not None and filled() and marks(), "the picture is not back after fg")
         r.keys("q")
+    elif name == "ctrl+z while a program blocks":  # it stops the other program too
+        for i in ("first", "second", "third"):
+            expect(lambda: r.screen.alt is not None and count("another program runs") == 1, f"the picture is not there before the {i} Ctrl+Z")
+            r.process.send_signal(signal.SIGTSTP)
+            expect(lambda: r.screen.alt is None and r.screen.visible, f"the normal screen is not back after the {i} Ctrl+Z")
+            r.process.send_signal(signal.SIGCONT)
+        r.keys("<Down>")
+        expect(lambda: count("it is over, DownArrow") == 1, "the key got lost")
+        r.keys("q")
 
     # Read while it ends: macOS throws away what nobody has read when the last program closes the terminal.
     rc.until(r, lambda: r.process.poll() is not None, 12)
@@ -345,7 +355,7 @@ def check(job):
     r.wait(quiet=0.3, limit=1)
     if code is not None and r.process.returncode not in (code, 128 - code if code < 0 else code):
         problems.append(f"exit code {r.process.returncode} instead of {code}")
-    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True",
+    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True", "ctrl+z while a program blocks": "line after True",
             "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True", "typed while parts load": "line after True, 0 loads, third", "typed while a program begins": "line after True York",
             "typed while a program runs": "line after True", "typed while a program blocks": "line after True", "no keys": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
@@ -400,7 +410,7 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "ctrl+z while a program blocks", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
              "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
     names = ONLY or names
     with multiprocessing.get_context("fork").Pool(4) as pool:
