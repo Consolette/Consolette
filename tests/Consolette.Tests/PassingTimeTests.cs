@@ -281,4 +281,19 @@ public sealed class PassingTimeTests
         Assert.Contains("50 s", film.At(10.5).Text);
         Assert.Contains("✓ Ann", film.ToString());
     }
+
+    [Fact]
+    public void A_time_limit_begins_when_the_question_is_there()
+    {
+        bool isSlow = true;
+        var film = UI.Film(() => new Slider("Volume").Show(Percent).Default(30).Timeout(Seconds(5)).Ask(), width: 40);
+        Assert.InRange(film.Length.TotalSeconds, 5, 25);
+
+        StyledLine Percent(int volume)
+        {
+            if (isSlow) Thread.Sleep(300); // the first picture takes long
+            isSlow = false;
+            return $"{volume} %";
+        }
+    }
 }

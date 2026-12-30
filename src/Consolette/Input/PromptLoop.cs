@@ -65,7 +65,7 @@ internal static class PromptLoop
         long lastKey = clock.GetTimestamp(), started = lastKey;
         using var checking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<string?>? check = null;
-        bool stopped = false, gone = false, drops = question.IsCareful && keys is not null;
+        bool stopped = false, gone = false, seen = false, drops = question.IsCareful && keys is not null;
         var drawing = new Lock();
         bool aside = false, sleeps = false, wakes = false; // another question has the terminal, or the shell after Ctrl+Z
         Pulse? pulse = null;
@@ -132,6 +132,7 @@ internal static class PromptLoop
                 }
 
                 if (live) Draw(Math.Max(0, (int)Math.Ceiling(left?.TotalSeconds ?? -1)));
+                if (!seen) (seen, lastKey) = (true, clock.GetTimestamp()); // nobody can answer a question that is not there yet
                 if (drops) DropEarlyKeys();
                 if (keys is null)
                 {
