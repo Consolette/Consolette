@@ -214,6 +214,7 @@ public sealed partial class UiScreen : IDisposable
     {
         if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
         _turn?.WaitForOthers();
+        if (_reader is UiKeys keys && !WaitsFor(keys, timeout)) return null;
         TakeNext();
         return Taken();
     }

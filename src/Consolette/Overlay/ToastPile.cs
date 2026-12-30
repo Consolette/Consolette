@@ -10,7 +10,7 @@ namespace Consolette;
 /// while nobody holds a lock, and <see cref="Cover(ScreenBuffer, UiTheme)"/> only puts these rows on a picture.
 /// </para>
 /// </summary>
-internal sealed class ToastPile(TimeProvider clock, bool isTest)
+internal sealed class ToastPile(TimeProvider clock)
 {
     /// <summary>How often the messages are looked at.</summary>
     public static readonly TimeSpan Beat = TimeSpan.FromMilliseconds(100);
@@ -63,9 +63,8 @@ internal sealed class ToastPile(TimeProvider clock, bool isTest)
         lock (_all) return _all.RemoveAll(one => ReferenceEquals(one.Toast, toast)) > 0;
     }
 
-    /// <summary>The seconds that are left. In <see cref="UI.Test"/> the time stands still, so no test depends on the speed of the computer.</summary>
-    private double Left(Toast toast, long start) =>
-        toast.IsClosed ? 0 : toast.Time is not { } time ? double.MaxValue : isTest ? time.TotalSeconds : (time - Passed(start)).TotalSeconds;
+    /// <summary>The seconds that are left.</summary>
+    private double Left(Toast toast, long start) => toast.IsClosed ? 0 : toast.Time is { } time ? (time - Passed(start)).TotalSeconds : double.MaxValue;
 
     private TimeSpan Passed(long start)
     {

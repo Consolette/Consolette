@@ -788,6 +788,26 @@ True
 When a key is missing or left over, the message shows the screen. Your code needs no interface that is handed around: it calls `UI`, and a test
 catches that, `Console.WriteLine` and the error stream, also when several tests run at the same time.
 
+No time passes in a test until it waits, so it never depends on the speed of the computer. `keys.Wait(4)` lets four seconds pass at once: clocks go on, short
+messages go away, a time limit ends.
+
+```csharp
+Recording shown = UI.Test(
+    () =>
+    {
+        var baking = new TimeCounter("Baking");
+        UI.FullScreen(() => baking, own => own.On("s", "save", () => UI.Toast("Saved")));
+        UI.Print(baking);
+    },
+    keys => keys.Type("s").See("Saved").Wait(5).See("5.0 s").Type("q"));
+
+Console.WriteLine(shown);
+```
+
+```text
+▸ Baking  5.0 s
+```
+
 ## A program with commands
 
 Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab

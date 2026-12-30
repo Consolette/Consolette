@@ -372,7 +372,7 @@ public sealed class Member
 | Save everything that is printed | `UI.Record(() => { UI.Heading("Report"); UI.Table(servers); }).Save("report.html")` | yes, also with `await` |
 | A film that plays by itself | `UI.Film(() => UI.Ok("Saved")).Save("saved.svg")` | yes: svg without a script, or cast; with typed keys. No gif |
 | Text or HTML for your own code | `string html = new Pane("Hello").ToHtml()` | yes, also `ToText`, `ToAnsi`, `ToSvg` |
-| Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | partly: time does not pass |
+| Test with keys | `UI.Test(() => UI.Ok(UI.Ask("Name")), keys => keys.Type("Ann").Enter()).Contains("Ann")` | yes; `keys.Wait(3)` lets three seconds pass at once |
 | Test what moves | `new MemoryScreen(60, 10).Run(() => UI.Progress("Copy", 4, t => t.Advance(4)))` | yes |
 
 ## Programs with commands

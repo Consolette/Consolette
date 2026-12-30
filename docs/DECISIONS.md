@@ -42,7 +42,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Progress in the tab only for known terminals**, others show the same code as a desktop message.
 - **Async overloads have the same name without "Async"**, so `async p => ...` never becomes async void.
 - **In a log a plain string is exact text.** Only an interpolated text with values reads tags.
-- **`UI.Test` draws moving pictures before every key** and not by time, so a test never depends on the speed of the computer. For time there is `MemoryScreen`.
+- **The clock of `UI.Test` stands still until the test waits:** `keys.Wait(3)` lets three seconds pass at once, and what was wound rings at its own time. Moving pictures are drawn before every key. So a test never depends on the speed of the computer. A film and `UI.Record` have the time of the computer. A timer that nobody waits for in the test still rings when the computer has waited for it, or a program that only waits would never go on.
 - **Esc and Ctrl+C in a question:** at Esc `Ask()` throws `OperationCanceledException` and `TryAsk` returns false. Ctrl+C throws from both; when nobody catches it the program ends quietly with exit code 130.
 - **BREAKING:** `UI.Select` throws at Esc instead of returning null, so it works for value types too. `UI.Ask(validator: ...)` is now `validate: text => message or null`. The "With..." methods of the questions are gone.
 - **A question never goes into a redirected stdout.** It is drawn on stderr or the terminal itself (`/dev/tty`, on Windows `CONOUT$`).

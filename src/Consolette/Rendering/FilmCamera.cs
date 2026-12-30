@@ -11,12 +11,13 @@ internal sealed class FilmCamera
     // The output calls Write and Take one after the other, so these need no lock of their own.
     private readonly List<(TimeSpan At, Recording Window)> _pictures = [];
     private readonly List<(TimeSpan At, string Codes)> _written = [];
-    private readonly FilmClock _clock = new();
     private TimeSpan? _changed; // the time of the last change that is in no picture yet
     private bool _types;
 
-    /// <summary>The time in the film.</summary>
-    public TimeProvider Clock => _clock;
+    /// <summary>The time in the film: the one of the computer, and the moments that only pass in the film.</summary>
+    public HandClock Clock { get; } = new(runs: true);
+
+    private TimeSpan Now => TimeSpan.FromTicks(Clock.GetTimestamp());
 
     /// <summary>
     /// Keeps what the program writes, with all codes. The window is still as it was before. When that stood for a while, it is a
@@ -24,7 +25,7 @@ internal sealed class FilmCamera
     /// </summary>
     public void Write(string codes, Func<Recording> window)
     {
-        TimeSpan now = _clock.Time;
+        TimeSpan now = Now;
         if (now - _changed >= TimeSpan.FromMilliseconds(FrameMs)) Take(window);
         _written.Add((now, codes));
         _changed = now;
@@ -77,13 +78,13 @@ internal sealed class FilmCamera
     {
         output.Tick();
         output.Look();
-        _clock.Pass(time);
+        Clock.Pass(time);
     }
 
     /// <summary>The film from the first picture that shows something.</summary>
     public Film Develop(MemoryOutput output)
     {
-        TimeSpan end = _clock.Time;
+        TimeSpan end = Now;
         int first = Math.Max(0, _pictures.FindIndex(picture => picture.Window.Height > 0));
         TimeSpan start = _pictures.Count > 0 ? _pictures[first].At : end;
         return new Film([.. _pictures.Skip(first).Select(picture => (picture.At - start, picture.Window))],
@@ -93,20 +94,5 @@ internal sealed class FilmCamera
     private sealed class Stop(Action stop) : IDisposable
     {
         public void Dispose() => stop();
-    }
-
-    /// <summary>The time of the computer, and the moments that only pass in the film.</summary>
-    private sealed class FilmClock : TimeProvider
-    {
-        private readonly long _start = System.GetTimestamp();
-        private long _more;
-
-        public TimeSpan Time => System.GetElapsedTime(_start, GetTimestamp());
-
-        public void Pass(TimeSpan time) => Interlocked.Add(ref _more, (long)(time.TotalSeconds * TimestampFrequency));
-
-        public override long GetTimestamp() => System.GetTimestamp() + Interlocked.Read(ref _more);
-
-        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + TimeSpan.FromSeconds((double)Interlocked.Read(ref _more) / TimestampFrequency);
     }
 }

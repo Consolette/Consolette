@@ -104,7 +104,7 @@ public sealed partial class UiScreen
         ToastPile toasts;
         lock (_gate)
         {
-            toasts = _toasts ??= new ToastPile(_output.Clock, isTest: _output is MemoryOutput { IsTest: true });
+            toasts = _toasts ??= new ToastPile(_output.Clock);
             if (!_open) toasts.Hold();
         }
 

@@ -11,10 +11,15 @@ namespace Consolette;
 /// </summary>
 public sealed class UiKeys : IInputReader
 {
-    // A key, or a look at the screen between two keys.
-    private readonly Queue<(ConsoleKeyInfo Key, Action<Recording>? Look, Func<Recording, MouseReport>? Point)> _steps = new();
+    /// <summary>A key, a message of the mouse, or what is between two keys: a look at the screen, or some time.</summary>
+    private readonly record struct Step(ConsoleKeyInfo Key = default, Func<Recording, MouseReport>? Point = null, Action<Recording>? Look = null, TimeSpan Wait = default);
+
+    private static readonly TimeSpan Frame = TimeSpan.FromSeconds(0.1);
+
+    private readonly Queue<Step> _steps = new();
     private readonly MemoryOutput _screen;
     private readonly UiOutput? _outside;
+    private TimeSpan _waited; // so much of the next step has passed
     private ExceptionDispatchInfo? _failed;
 
     internal UiKeys(MemoryOutput screen, UiOutput? outside) => (_screen, _outside) = (screen, outside);
@@ -34,7 +39,7 @@ public sealed class UiKeys : IInputReader
                 _ when char.IsAsciiLetter(c) => ConsoleKey.A + (char.ToUpperInvariant(c) - 'A'),
                 _ => ConsoleKey.None,
             };
-            _steps.Enqueue((new ConsoleKeyInfo(c, key, char.IsAsciiLetterUpper(c), alt: false, control: false), null, null));
+            _steps.Enqueue(new Step(new ConsoleKeyInfo(c, key, char.IsAsciiLetterUpper(c), alt: false, control: false)));
         }
 
         return this;
@@ -56,7 +61,7 @@ public sealed class UiKeys : IInputReader
             _ => '\0',
         };
         var info = new ConsoleKeyInfo(typed, key, with.HasFlag(ConsoleModifiers.Shift), with.HasFlag(ConsoleModifiers.Alt), with.HasFlag(ConsoleModifiers.Control));
-        for (int i = 0; i < times; i++) _steps.Enqueue((info, null, null));
+        for (int i = 0; i < times; i++) _steps.Enqueue(new Step(info));
         return this;
     }
 
@@ -147,18 +152,25 @@ public sealed class UiKeys : IInputReader
     /// <summary>One message of the mouse, several times if you like. The window says where.</summary>
     internal UiKeys Point(int times, Func<Recording, MouseReport> where)
     {
-        for (int i = 0; i < times; i++) _steps.Enqueue((default, null, where));
+        for (int i = 0; i < times; i++) _steps.Enqueue(new Step(Point: where));
         return this;
     }
 
-    /// <summary>Waits before the next key, so that the viewer of a <see cref="Film"/> can read. A test does not wait.</summary>
-    public UiKeys Wait(double seconds) => Look(_ => _screen.Pass(TimeSpan.FromSeconds(Math.Max(0, seconds))));
+    /// <summary>
+    /// Waits before the next key, as a person does: clocks go on, short messages go away, and a time limit can end. In a test this time passes at once, and
+    /// no other time passes there.
+    /// </summary>
+    public UiKeys Wait(double seconds)
+    {
+        if (seconds > 0) _steps.Enqueue(new Step(Wait: TimeSpan.FromSeconds(seconds)));
+        return this;
+    }
 
     /// <summary>Looks at the window at this moment, for a check between two keys.</summary>
     public UiKeys Look(Action<Recording> look)
     {
         ArgumentNullException.ThrowIfNull(look);
-        _steps.Enqueue((default, look, null));
+        _steps.Enqueue(new Step(Look: look));
         return this;
     }
 
@@ -174,11 +186,32 @@ public sealed class UiKeys : IInputReader
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LookNow();
+        while (LetTimePass())
+        {
+            // Who asks for a key does not look at the time.
+        }
+
         if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but {Name} has no more keys.{Shown(_screen.Window())}"));
-        var step = _steps.Dequeue();
+        Step step = _steps.Dequeue();
         key = step.Point is { } point ? point(_screen.Window()).ToKey() : step.Key;
         _screen.BeforeKey(key);
+        return true;
+    }
+
+    /// <summary>
+    /// Lets the time of a <see cref="Wait"/> pass, but not much more than <paramref name="most"/>. True when some of it has passed: then the program looks
+    /// what is different, and asks again. False when a key comes next.
+    /// </summary>
+    internal bool LetTimePass(TimeSpan? most = null)
+    {
+        LookNow();
+        if (!_steps.TryPeek(out Step step) || step.Wait == default) return false;
+        long rest = (step.Wait - _waited).Ticks;
+        if (most is { } limit) rest = Math.Min(rest, Math.Max(limit.Ticks, step.Wait.Ticks / 1000)); // nobody looks at more than a thousand pictures
+        _waited += Pass(TimeSpan.FromTicks(rest));
+        if (_waited < step.Wait) return true;
+        _waited = default;
+        _steps.Dequeue();
         return true;
     }
 
@@ -186,12 +219,28 @@ public sealed class UiKeys : IInputReader
     /// Nobody presses a key any more, so the time limit of a question is over at once and the test does not wait for it. False when there
     /// still is a key.
     /// </summary>
-    internal bool LetTimePass(TimeSpan left)
+    internal bool LetTimeEnd(TimeSpan left)
     {
         LookNow();
         if (_steps.Count > 0) return false;
-        _screen.Leap(left);
+        Pass(left);
         return true;
+    }
+
+    /// <summary>A film shows what moves meanwhile, so there only a part of the time passes. The result is how much it was.</summary>
+    private TimeSpan Pass(TimeSpan time)
+    {
+        if (!_screen.IsTest && time > Frame) time = Frame;
+        try
+        {
+            _screen.Pass(time);
+        }
+        catch (Exception e)
+        {
+            Fail(e); // of a timer: outside of a test nobody could catch it, and it would end the program
+        }
+
+        return time;
     }
 
     /// <summary>Does the looks that stand before the next key.</summary>
@@ -225,7 +274,12 @@ public sealed class UiKeys : IInputReader
     /// <summary>Says when the program ended although the test still has keys for it.</summary>
     internal void End()
     {
-        LookNow();
+        _screen.Stop();
+        while (LetTimePass())
+        {
+            // The program does not see it any more, but a film goes on.
+        }
+
         if (_steps.Count > 0)
             throw new InvalidOperationException($"The program ended, but {Name} has {_steps.Count} more {(_steps.Count == 1 ? "key" : "keys")} for it.{Shown(_screen.All())}");
     }

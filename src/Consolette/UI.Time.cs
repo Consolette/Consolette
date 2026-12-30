@@ -117,8 +117,7 @@ public static partial class UI
             cancellationToken.ThrowIfCancellationRequested();
             if (GuideOutput.Without(output) is MemoryOutput memory)
             {
-                if (memory.IsTest) memory.Leap(left);
-                else memory.Pass(TimeSpan.FromTicks(Math.Min(left.Ticks, Math.Max(TimeSpan.TicksPerSecond / 10, left.Ticks / 100))));
+                memory.Pass(memory.IsTest ? left : TimeSpan.FromTicks(Math.Min(left.Ticks, Math.Max(TimeSpan.TicksPerSecond / 10, left.Ticks / 100))));
                 continue;
             }
 

@@ -210,24 +210,55 @@ public sealed partial class UiScreen
         if (at < Volatile.Read(ref _changesAt)) Volatile.Write(ref _changesAt, at);
     }
 
-    /// <summary>True when the time of <see cref="ChangesIn"/> is over. In a test only its keys make new pictures.</summary>
-    private bool HasChanged => _output is not MemoryOutput && IsLate;
+    /// <summary>True when the time of <see cref="ChangesIn"/> is over.</summary>
+    private bool HasChanged => Volatile.Read(ref _changesAt) is < long.MaxValue and var at && _output.Clock.GetTimestamp() >= at;
 
-    private bool IsLate => Volatile.Read(ref _changesAt) is < long.MaxValue and var at && _output.Clock.GetTimestamp() >= at;
+    // ------------------------------------------------------------------ tests and films, where the time passes at once
 
-    /// <summary>In a film the time passes at once, and what moves by itself moves there too.</summary>
+    /// <summary>The time until the picture changes by itself, but not more than <paramref name="most"/>.</summary>
+    internal TimeSpan? UntilChange(TimeSpan? most)
+    {
+        if (Volatile.Read(ref _changesAt) is not (< long.MaxValue and var at)) return most;
+        TimeProvider clock = _output.Clock;
+        TimeSpan rest = clock.GetElapsedTime(clock.GetTimestamp(), at);
+        if (rest < TimeSpan.FromMilliseconds(1)) rest = TimeSpan.FromMilliseconds(1);
+        return most < rest ? most : rest;
+    }
+
+    /// <summary>Some time has passed without a key: what is old is drawn again, and the next click is not the second one of two.</summary>
+    internal void Passed()
+    {
+        _quiet = _output.Clock.GetTimestamp();
+        if (_draw is not null && !_plain && _open && IsOutdated) Draw();
+    }
+
+    /// <summary>The program waits for a time and not for a key.</summary>
     private void PassIn(MemoryOutput memory, TimeSpan time)
     {
-        while (!memory.IsTest && time > TimeSpan.Zero && _changesAt < long.MaxValue)
+        long least = time.Ticks / 1000; // nobody looks at more pictures than this
+        while (time > TimeSpan.Zero)
         {
-            TimeSpan step = memory.Clock.GetElapsedTime(memory.Clock.GetTimestamp(), _changesAt);
-            step = TimeSpan.FromTicks(Math.Min(time.Ticks, Math.Max(step.Ticks, TimeSpan.TicksPerMillisecond)));
+            TimeSpan step = TimeSpan.FromTicks(Math.Min(time.Ticks, Math.Max(UntilChange(time)!.Value.Ticks, least)));
             memory.Pass(step);
             time -= step;
-            if (IsLate && !Draw()) break;
+            Passed();
+        }
+    }
+
+    /// <summary>Lets the time pass that the test waits before its next key. False when the time of the program is over first.</summary>
+    private bool WaitsFor(UiKeys keys, TimeSpan? timeout)
+    {
+        TimeProvider clock = _output.Clock;
+        long began = clock.GetTimestamp();
+        // Who only looks whether there is a key does something else meanwhile, and that takes some time too.
+        TimeSpan? limit = timeout is not { } time || time == Timeout.InfiniteTimeSpan ? null : time.TotalMilliseconds < Beat ? TimeSpan.FromMilliseconds(Beat) : time;
+        while (limit - clock.GetElapsedTime(began) is not { Ticks: <= 0 })
+        {
+            if (!keys.LetTimePass(UntilChange(limit - clock.GetElapsedTime(began)))) return true;
+            Passed();
         }
 
-        memory.Pass(time);
+        return false;
     }
 
     /// <summary>

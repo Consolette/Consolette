@@ -620,7 +620,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         lock (_gate)
         {
             if (_parts.Count == 0) return false;
-            toasts = _toasts ??= new ToastPile(Clock, isTest: GuideOutput.Without(_target) is MemoryOutput { IsTest: true });
+            toasts = _toasts ??= new ToastPile(Clock);
         }
 
         // It is drawn once in the thread of the program. So a fault in its component comes to the one who shows it.

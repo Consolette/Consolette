@@ -136,9 +136,10 @@ internal static class PromptLoop
                 if (keys is null)
                 {
                     // A reader without a keyboard behind it: no more keys means that nobody will answer.
-                    if (check is null && !works && left is { } rest && reader is UiKeys test && test.LetTimePass(rest)) continue;
-                    if (check is null && !works && reader.TryReadKey(out ConsoleKeyInfo own, cancellationToken)) Step(own);
-                    else if (check is null && !works && left is null) throw new OperationCanceledException("There are no more keys.", cancellationToken);
+                    if (check is not null || works) Thread.Sleep(5);
+                    else if (reader is UiKeys test && Passes(test, left)) continue;
+                    else if (reader.TryReadKey(out ConsoleKeyInfo own, cancellationToken)) Step(own);
+                    else if (left is null) throw new OperationCanceledException("There are no more keys.", cancellationToken);
                     else Thread.Sleep(5);
                     continue;
                 }
@@ -178,6 +179,15 @@ internal static class PromptLoop
             // the cursor would stay hidden.
             Finish();
             throw;
+        }
+
+        // The time before the next key of a test passes at once, and what lies below the question moves too.
+        bool Passes(UiKeys test, TimeSpan? left)
+        {
+            UiScreen? below = screen ?? region.Window;
+            if (!test.LetTimePass(below is null ? left : below.UntilChange(left))) return left is { } rest && test.LetTimeEnd(rest);
+            below?.Passed();
+            return true;
         }
 
         // An Enter that was meant for something else must not delete a database.
