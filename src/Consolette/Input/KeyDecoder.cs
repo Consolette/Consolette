@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace Consolette;
@@ -7,11 +6,12 @@ namespace Consolette;
 /// Turns the bytes that a Unix terminal sends into keys. .NET does this only for the standard input; it is needed
 /// here when the input of the program is a pipe and the keys come from /dev/tty.
 /// </summary>
-internal sealed class KeyDecoder
+internal sealed class KeyDecoder(TimeProvider? clock = null)
 {
     /// <summary>Asks the terminal to tell Shift+Enter from Enter, and takes it back.</summary>
     public const string TellAll = "\e[>1u", TellLess = "\e[<u";
 
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Queue<ConsoleKeyInfo> _keys = new();
     private readonly List<byte> _bytes = [];
     private long _last;
@@ -70,14 +70,14 @@ internal sealed class KeyDecoder
     public void Add(ReadOnlySpan<byte> bytes)
     {
         _bytes.AddRange(bytes);
-        _last = Stopwatch.GetTimestamp();
+        _last = _clock.GetTimestamp();
         Decode(more: true);
     }
 
     /// <summary>Nothing came for a moment: an Esc that still waits for more is the key Esc.</summary>
     public void Pause()
     {
-        if (_bytes.Count > 0 && Stopwatch.GetElapsedTime(_last).TotalMilliseconds > Patience(_bytes, TellsMouse)) Decode(more: false);
+        if (_bytes.Count > 0 && _clock.GetElapsedTime(_last).TotalMilliseconds > Patience(_bytes, TellsMouse)) Decode(more: false);
     }
 
     /// <summary>

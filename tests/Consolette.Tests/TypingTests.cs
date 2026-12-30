@@ -106,9 +106,10 @@ public sealed class TypingTests
         Assert.False(TypedAhead.TryTake(out _));
 
         // As bytes, from /dev/tty or a connection.
-        var decoder = new KeyDecoder();
+        var screen = new MemoryScreen();
+        var decoder = new KeyDecoder(screen.Clock);
         decoder.Add(Encoding.UTF8.GetBytes(first));
-        Thread.Sleep(100);
+        screen.Wait(0.4);
         decoder.Pause();
         Assert.False(decoder.HasKey);
         decoder.Add(Encoding.UTF8.GetBytes(rest));
@@ -119,15 +120,19 @@ public sealed class TypingTests
     [Fact]
     public void A_letter_that_comes_in_pieces_is_one_letter_and_a_single_Esc_does_not_wait()
     {
-        var decoder = new KeyDecoder();
+        var screen = new MemoryScreen();
+        var decoder = new KeyDecoder(screen.Clock);
         decoder.Add([0xe6, 0x97]);
-        Thread.Sleep(60);
+        screen.Wait(0.4);
         decoder.Pause();
         decoder.Add([0xa5]);
         Assert.Equal('日', decoder.Next().KeyChar);
 
         decoder.Add([0x1b]);
-        Thread.Sleep(60);
+        screen.Wait(0.02);
+        decoder.Pause();
+        Assert.False(decoder.HasKey);
+        screen.Wait(0.02);
         decoder.Pause();
         Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
     }
@@ -135,10 +140,11 @@ public sealed class TypingTests
     [Fact]
     public void Where_clicks_can_come_a_code_can_be_cut_after_its_Esc()
     {
-        var decoder = new KeyDecoder { TellsMouse = true };
+        var screen = new MemoryScreen();
+        var decoder = new KeyDecoder(screen.Clock) { TellsMouse = true };
         decoder.Add("\e[<0;3;1M\e"u8);
         Assert.NotNull(MouseReport.Of(decoder.Next()));
-        Thread.Sleep(50);
+        screen.Wait(0.08);
         decoder.Pause();
         Assert.False(decoder.HasKey);
         decoder.Add("[<65;3;1M"u8);
@@ -146,7 +152,7 @@ public sealed class TypingTests
         Assert.False(decoder.HasKey);
 
         decoder.Add([0x1b]);
-        Thread.Sleep(150);
+        screen.Wait(0.12);
         decoder.Pause();
         Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
     }
