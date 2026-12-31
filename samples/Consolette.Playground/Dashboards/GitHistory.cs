@@ -89,8 +89,9 @@ public sealed class GitHistory(string name, string branch, Func<Commit, Changes>
     private Place Head(int width)
     {
         int people = _all.DistinctBy(c => c.Author).Count();
+        string commits = _all.Count == 1 ? "1 commit" : $"{_all.Count:#,0} commits";
         return new Grid().Columns("*", GridColumn.Auto.Right()).Row(
-            UI.Line().Accent(name).Muted(width < 60 ? UI.Line($"  {_all.Count:#,0} commits") : UI.Line($"  {branch}, {_all.Count:#,0} commits by {people} {(people == 1 ? "person" : "people")}")).Shorten(),
+            UI.Line().Accent(name).Muted(width < 60 ? UI.Line($"  {commits}") : UI.Line($"  {branch}, {commits} by {people} {(people == 1 ? "person" : "people")}")).Shorten(),
             UI.Line().Success("● ").Text("live  ").Muted($"{_now:HH:mm:ss}")).Pad(1);
     }
 

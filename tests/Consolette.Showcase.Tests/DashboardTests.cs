@@ -310,7 +310,8 @@ public sealed partial class DashboardTests
     public void A_history_can_be_empty_short_or_strange()
     {
         Assert.Contains("0 commits", History());
-        Assert.Contains("1 commits by 1 person ", History(new Commit("a1b2c3d", Noon, "Ann", "Begin")));
+        Assert.Contains("main, 0 commits by 0 people ", History());
+        Assert.Contains("main, 1 commit by 1 person ", History(new Commit("a1b2c3d", Noon, "Ann", "Begin")));
         string text = History(
             new Commit("a000000", Noon.AddSeconds(5), "Ann", "feat!: a clock that is ahead"),
             new Commit("a000001", Noon.AddMinutes(-7), "Ann", "Fix the clock"),
