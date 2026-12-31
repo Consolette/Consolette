@@ -308,7 +308,7 @@ internal static class PromptLoop
             {
                 if (aside) return;
                 aside = true;
-                CopyKey.Forget(turn);
+                CopyKey.Forget(reader, turn);
                 if (live && !stays) region.Erase();
                 if (on.Length > 0) region.WriteCodes(off);
                 Untell();
@@ -334,7 +334,7 @@ internal static class PromptLoop
             lock (drawing)
             {
                 sleeps = true;
-                CopyKey.Forget(turn);
+                CopyKey.Forget(reader, turn);
                 if (!aside && live) region.WriteCodes(region.ToTheEnd + off);
                 if (teller is not null) output.WriteCodes(teller.Sleep(), unseen: true);
             }

@@ -459,7 +459,7 @@ public sealed partial class UiScreen : IDisposable
         {
             if (!_open) return;
             _open = false;
-            CopyKey.Forget(this);
+            CopyKey.Forget(_reader, this);
             ForgetHint();
             _toasts?.Hold();
             if (_typing && IsInside) WriteCodes(Caret.Hide);

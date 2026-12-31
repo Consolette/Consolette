@@ -493,6 +493,22 @@ public sealed class VisitorTests
         Assert.Equal(["copied", "taken back"], log);
     }
 
+    /// <summary>The first Ctrl+C is for a marked text, but only as long as there is one.</summary>
+    [Fact]
+    public async Task Ctrl_C_ends_the_work_after_a_window_that_was_closed_with_a_marked_text()
+    {
+        using var person = new RemotePerson(60);
+        Task run = person.Runs(() =>
+        {
+            TextBox city = new TextBox("City").StartWith("London");
+            UI.FullScreen(() => city, keys => keys.On("F6", "close", keys.Close));
+            new TaskList().Add("Copy", () => { }).Undo(() => { }).Add("Wait", step => Task.Delay(Timeout.Infinite, step.Token)).Run();
+        });
+        person.Sees("London").Types("\e[1;6D").Sees("Ctrl+X").Types("\e[17~").Sees("Wait").Types("\x03"); // Ctrl+Shift+Left marks the word
+        OperationCanceledException end = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Limit));
+        Assert.True(PromptLoop.IsFromUser(end));
+    }
+
     /// <summary>A program can keep a recording for everybody. Whoever goes away while it is made must not leave a half of it to the others.</summary>
     [Fact]
     public async Task What_runs_in_the_memory_is_not_ended_with_the_connection()

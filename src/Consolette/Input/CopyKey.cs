@@ -47,8 +47,9 @@ internal static unsafe partial class CopyKey
     }
 
     /// <summary>Nothing is marked any more, or something else has the terminal.</summary>
-    public static void Forget(object owner)
+    public static void Forget(IInputReader? keys, object owner)
     {
+        if (keys is StreamKeys connection) connection.IsForText = false;
         if (Volatile.Read(ref _owner) != owner) return;
         lock (Gate)
         {
