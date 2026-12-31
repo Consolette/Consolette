@@ -29,6 +29,7 @@ internal sealed class Unreleased
         ("cui init", "--show", "M:Consolette.CodeLanguages.Has(System.String)"),
         ("cui banner", "--move", "T:Consolette.BannerMove"),
         ("cui banner", "--list", "T:Consolette.BannerMove"),
+        ("cui table", "--group", "P:Consolette.UI.WindowTitle"),
     ];
 
     private readonly HashSet<string> _ids;

@@ -176,6 +176,8 @@ public sealed partial class SiteGeneratorTests
             docker ps | cui show
             eval "$(cui init zsh --keys --show df)"
             cui banner Hello --style Gradient
+            cui select --file hosts.csv --group region
+            cui table --file hosts.csv --group region
             ```
             """;
         string folder = Path.Combine(site.Plain, "..", "commands"), file = Path.Combine(folder, "Consolette.xml");
@@ -184,8 +186,8 @@ public sealed partial class SiteGeneratorTests
         Entry[] rule = [.. Entries.Where(entry => entry.Name == "Rule")];
 
         new SiteWriter(folder, rule, null, [("SHELLS.md", Shells), ("MORE.md", "# More\n\nNo commands.")], released: file).Write();
-        Assert.Contains("<div class=\"text\"><p>Only in the next version: <code>cui show</code>, <code>cui init --show</code>.</p>", File.ReadAllText(Path.Combine(folder, "shells.html")));
-        Assert.Contains("> Pictures for a script.\n\nOnly in the next version: `cui show`, `cui init --show`.\n\nPictures for a script.\n\n```sh\n", File.ReadAllText(Path.Combine(folder, "shells.md")));
+        Assert.Contains("<div class=\"text\"><p>Only in the next version: <code>cui show</code>, <code>cui init --show</code>, <code>cui table --group</code>.</p>", File.ReadAllText(Path.Combine(folder, "shells.html")));
+        Assert.Contains("> Pictures for a script.\n\nOnly in the next version: `cui show`, `cui init --show`, `cui table --group`.\n\nPictures for a script.\n\n```sh\n", File.ReadAllText(Path.Combine(folder, "shells.md")));
         Assert.DoesNotContain(NextVersion, File.ReadAllText(Path.Combine(folder, "more.html")));
 
         new SiteWriter(folder, rule, null, [("SHELLS.md", Shells)]).Write(); // nobody knows what was published
