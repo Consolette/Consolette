@@ -119,6 +119,11 @@ jobs:
       - name: A hundred people use a program in the browser
         if: runner.os == 'Linux'
         run: python3 tests/remote/people_check.py
+      - name: A program through SSH, with the settings of the guide
+        if: runner.os == 'Linux'
+        run: |
+          [ -x /usr/sbin/sshd ] || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          python3 tests/remote/ssh_check.py
       - name: The feature list (every line of code)
         if: runner.os == 'Linux'
         run: python3 tests/docs/check_features.py

@@ -112,6 +112,7 @@ run list     python3 tests/terminal/list_check.py
 run live     python3 tests/terminal/live_check.py
 run serve    python3 tests/remote/serve_check.py --changed "$WORK/changed.txt"
 run people   python3 tests/remote/people_check.py
+run ssh      python3 tests/remote/ssh_check.py
 run features python3 tests/docs/check_features.py
 run plays    python3 tests/docs/check_play.py
 run play     python3 tests/terminal/play_check.py
@@ -127,7 +128,7 @@ wait
 parts=
 
 red=0
-for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people features plays play shells release homebrew package size; do
+for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people ssh features plays play shells release homebrew package size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

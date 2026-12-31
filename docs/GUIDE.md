@@ -20,6 +20,7 @@ Every example below is compiled and run before a commit, and the text under it i
 - [Test your program](#test-your-program)
 - [A program with commands](#a-program-with-commands)
 - [In the browser](#in-the-browser)
+- [Through SSH](#through-ssh)
 - [Small programs](#small-programs)
 - [In your shell](#in-your-shell)
 - [Another theme](#another-theme)
@@ -1034,6 +1035,35 @@ await UI.Serve(() => UI.Ok($"Hello {UI.Ask("Your name?")}"), server => server
 - **Who closes the page ends their program.** The next question or the next text does it. A program that only works has half a minute to finish, then its next `Thread.Sleep` or other wait ends it. Work after an `await`, in a timer or in a thread of its own has to ask a token: `UI.Serve(token => Shop.RunAsync(token))`.
 - **An error ends only the program of this person.** The page says that there was one, and the terminal of the server shows it.
 - **It is small and fast.** A key and its new picture take a few milliseconds. 100 people who read or think need about 95 MB of memory and a fifth of one processor core.
+
+## Through SSH
+
+A program needs nothing for SSH. The full window, keys, the mouse, another size of the window, questions and the exit code work as on this computer:
+
+```sh
+ssh -t example.com shop            # -t gives the program a terminal, so it can ask and use the whole window
+ssh example.com shop list --json   # without a terminal it writes its data and ends
+```
+
+A server can also give people the program and nothing else. They need only `ssh`, and `ssh shop@example.com` opens the window at once. For that the server has a user, here `shop`, with the key of every person in the file `.ssh/authorized_keys` of its home folder, and these lines at the end of `/etc/ssh/sshd_config`:
+
+```sshconfig
+Match User shop
+    ForceCommand sh -c 'set -f; unset VISUAL EDITOR; exec /usr/local/bin/shop $SSH_ORIGINAL_COMMAND'
+    DisableForwarding yes
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ClientAliveInterval 30
+    SetEnv COLORTERM=truecolor
+```
+
+`sudo sshd -t` says whether the file is right. Then the server has to read it again, on many systems with `sudo systemctl reload ssh`.
+
+- **Words reach the program:** `ssh shop@example.com list --json` writes the data here, and the exit code comes back. They are cut at every blank, also inside of quotes, and nothing else happens to them: `;`, `*` and `$(…)` are only letters.
+- **Nobody gets a shell, files or a way into your network.** But everybody can use every command and option of the program, with the rights of this user. So it must have none that opens a file or starts a program that the visitor names, and it must not start `less`, `vi` or anything else with a shell inside. That is why `unset` takes away the editor that Ctrl+O opens in a `TextArea`.
+- **Everybody has a run of their own, but all of them are one user of the server.** Files belong to everybody, and so do the old answers that `History("…")` keeps.
+- **Who closes the window ends the program.** A connection that is lost ends it after a minute and a half, or after some minutes when the program writes all the time.
+- **SSH does not say how many colors a terminal has.** The last line says it for all of them. Without it there are 256.
 
 ## Small programs
 
