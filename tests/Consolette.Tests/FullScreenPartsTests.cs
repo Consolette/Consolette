@@ -278,6 +278,19 @@ public sealed class FullScreenPartsTests
         foreach ((string does, UiComponent part) in parts) Test(() => part, keys => keys.Look(w => Assert.Equal(does, Enter(w))).Escape(), width: 60);
     }
 
+    [Fact]
+    public void The_program_names_what_Enter_does()
+    {
+        var grid = new DataGrid<string>("Servers", ["api-1", "db-1"]).Column("Name", x => x).OnAnswer(_ => { }, "restart");
+        Test(() => grid, keys => keys.Look(w => Assert.Equal("restart", Enter(w))).Up().Look(w => Assert.Equal("sort by Name", Enter(w))).Type("q"), width: 60);
+
+        var list = new Select<string>("Towns").Group("Yorkshire", ["Leeds", "York"]).Folded().OnAnswer(_ => { }, "go there");
+        Test(() => list, keys => keys.Look(w => Assert.Equal("open", Enter(w))).Enter().Down().Look(w => Assert.Equal("go there", Enter(w))).Type("q"), width: 120);
+
+        var note = new TextArea("Note").OnAnswer(_ => { }, "keep it"); // here Enter is a new line
+        Test(() => note, keys => keys.Look(w => Assert.Contains("Ctrl+D keep it", Last(w))).Escape(), width: 60);
+    }
+
     /// <summary>A form does much with Enter before it sends its answers. Its button is named by the program.</summary>
     [Theory]
     [InlineData(null, "send")]

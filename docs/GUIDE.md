@@ -647,7 +647,8 @@ UI.FullScreen(
 ```
 
 In a grid `OnClick` gets the row, and one click is enough: `new DataGrid<Server>(servers).OnClick(server => Show(server))`. `OnAnswer` does the
-same for Enter and for two quick clicks, so it works without a mouse too.
+same for Enter and for two quick clicks, so it works without a mouse too. Say with a word what happens, and it stands in the last line:
+`.OnAnswer(Restart, "restart")` shows "Enter restart".
 
 The right button opens a menu at the pointer. `OnMenu` fills it, for a list, a tree or a table anew for every row:
 

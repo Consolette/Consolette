@@ -4,14 +4,17 @@ namespace Consolette;
 public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
 {
     private Action<TResult>? _onAnswer;
+    private string _answerName = string.Empty;
 
     /// <summary>
     /// Calls the program when the user presses Enter while the question is a part of a window:
-    /// <c>UI.FullScreen(() => new Select&lt;Page>("Pages").Items(pages).OnAnswer(Open))</c>. The question stays there and can be answered again.
+    /// <c>UI.FullScreen(() => new Select&lt;Page>("Pages").Items(pages).OnAnswer(Open, "open"))</c>. The question stays there and can be answered again.
+    /// With <paramref name="what"/> the last line of the window says "Enter open".
     /// </summary>
-    public TSelf OnAnswer(Action<TResult> answered)
+    public TSelf OnAnswer(Action<TResult> answered, StyledLine? what = null)
     {
         _onAnswer = answered ?? throw new ArgumentNullException(nameof(answered));
+        _answerName = what.Or(string.Empty);
         return (TSelf)this;
     }
 
@@ -69,8 +72,11 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
             if (Marking?.MarkKeys is { Length: > 0 } marked) return marked;
             (string Key, string Text) answer = AnswerKey;
             (string Key, string Text)[] keys = [.. PartKeys];
-            if (_onAnswer is null && EnterAnswers) return keys.Where(key => key.Key != answer.Key); // nobody wants the answer
-            return keys.Any(key => key.Key == answer.Key) ? keys : [.. keys, answer];
+            int at = Array.FindIndex(keys, key => key.Key == answer.Key);
+            if (_onAnswer is null && EnterAnswers) return keys.Where((_, i) => i != at); // nobody wants the answer
+            if (at < 0) (keys, at) = ([.. keys, answer], keys.Length);
+            if (_answerName.Length > 0 && EnterAnswers) keys[at].Text = _answerName;
+            return keys;
         }
     }
 
