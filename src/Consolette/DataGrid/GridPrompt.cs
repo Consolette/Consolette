@@ -170,6 +170,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         _nameColumn = rows.Items.Length == 0 ? 0 : Math.Max(0, columns.FindIndex(column => column.Value(rows.Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
         _natural = null;
         (_place, _top, _left, _inHead, _filtering, _help) = (0, 0, 1, false, false, false);
+        (_anchor, _far, _held, _switched, _note) = (-1, -1, -1, false, string.Empty);
         _column = Math.Min(_column, columns.Count - 1);
         if (_firstSort is { } sort)
         {
@@ -255,6 +256,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
             return true;
         }
 
+        if (MarksRows(key)) return true;
         int count = Data.Visible.Length, page = Math.Max(1, _page - 1);
         switch (key.Key)
         {
@@ -271,7 +273,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
             case ConsoleKey.RightArrow when !InText: _column = Math.Min(Data.Columns.Count - 1, _column + 1); return true;
         }
 
-        if (Chord(key)) return true;
+        if (Chord(key) || MarksAll(key)) return true;
         return _filtering || (TypingFilters && BeginsText(key)) ? Typed(key) : Command(key);
     }
 
@@ -283,7 +285,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     /// <summary>
     /// A click goes to a row, and in a table with check marks it switches it. Two quick clicks are Enter; where Enter does nothing they are two
-    /// clicks. A click on a head sorts.
+    /// clicks. With Shift everything up to this row is marked. A click on a head sorts.
     /// </summary>
     private protected override bool Clicked(UiClick click)
     {
@@ -303,15 +305,25 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         }
 
         if (click.Item < 0 || !ReferenceEquals(Data.Items, _clickable) || Data.PlaceOf(click.Item) is not (>= 0 and var place)) return false;
-        bool used = place != _place || _inHead;
+        if ((click.Modifiers & ConsoleModifiers.Shift) != 0)
+        {
+            Mark(_anchor < 0 ? _place : _anchor, place);
+            _held = _anchor;
+            return true;
+        }
+
+        bool used = place != _place || _inHead || Unmark();
         Go(place);
-        if (IsChosen(click.Item) is not null)
+        _held = place;
+        if (IsChosen(click.Item) is { } chosen)
         {
             Space();
+            _switched = IsChosen(click.Item) != chosen;
             used = true;
         }
         else if (click.IsDouble)
         {
+            _held = -1;
             if (!TakesWhileFiltering) _filtering = false;
             if (TakeEnter()) return true;
         }
@@ -402,8 +414,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private void Up()
     {
         // The heads of the columns are above the first row.
-        if (_place == 0 && !InForm && (!_filtering || TypingFilters)) _inHead = true;
-        else Go(_place - 1);
+        bool toHead = _place == 0 && !InForm && (!_filtering || TypingFilters);
+        Go(_place - 1);
+        _inHead = toHead;
     }
 
     private void Down()
@@ -412,7 +425,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         else Go(_place + 1);
     }
 
-    private void Go(int place) => (_place, _inHead) = (Math.Clamp(place, 0, Math.Max(0, Data.Visible.Length - 1)), false);
+    /// <summary>The cursor goes there. Nothing is marked any more.</summary>
+    private void Go(int place)
+    {
+        (_place, _inHead) = (Math.Clamp(place, 0, Math.Max(0, Data.Visible.Length - 1)), false);
+        Unmark();
+    }
 
     private void StartFilter()
     {
@@ -428,6 +446,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         if (again && rows.IsDescending) rows.Sort(-1, false);
         else rows.Sort(_column, again);
         (_place, _top) = (0, 0);
+        Unmark();
     }
 
     /// <summary>The cursor stays on its row as long as the row is visible.</summary>
@@ -436,6 +455,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         int row = Current;
         Data.Filter(_editor.Text);
         _place = row < 0 ? 0 : Math.Max(0, Data.PlaceOf(row));
+        Unmark();
     }
 
     private protected override void Clear() => Changed();

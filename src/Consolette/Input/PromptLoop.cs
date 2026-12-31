@@ -244,7 +244,7 @@ internal static class PromptLoop
             if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
             else if (IsCtrlC(key))
             {
-                if (question.Edited?.Copies() != true) Interrupt(below);
+                if (question.Marking?.Copies() != true) Interrupt(below);
             }
             else turn.Work(() => OneStepBack(() => question.Step(key)));
             if (question.TakeOutside() is { } outside) turn.Work(() => Lend(() => Alone(outside)));
@@ -265,10 +265,10 @@ internal static class PromptLoop
         {
             lock (drawing)
             {
-                if (!sleeps && !aside) CopyKey.Keep(reader, turn, question.Edited is { IsMarked: true });
+                if (!sleeps && !aside) CopyKey.Keep(reader, turn, question.Marking is { IsMarked: true });
             }
 
-            if (CopyKey.IsAsked(turn)) _ = question.Edited?.Copies();
+            if (CopyKey.IsAsked(turn)) _ = question.Marking?.Copies();
         }
 
         // An editor needs the whole terminal: a window goes away, and others do not write into its picture.

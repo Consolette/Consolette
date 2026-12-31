@@ -26,7 +26,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected abstract (string Key, string What)[] MainKeys { get; }
 
     /// <summary>More keys for the list that ? shows.</summary>
-    private protected virtual (string Key, string What)[] MoreKeys => [];
+    private protected virtual (string Key, string What)[] MoreKeys => [("Ctrl+A", "mark all rows")];
 
     /// <summary>Whether the user has chosen this row. Null: only one row can be taken, so there are no check marks.</summary>
     private protected virtual bool? IsChosen(int row) => null;
@@ -93,6 +93,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (airy) rows.Insert(0, []);
         if (status) rows.Add(!fills || room < 12 ? Status(theme, active, room)
             : RowKit.Of(" ", default).Put(Status(theme, active, room - 2)).Pad(room).On(theme.Surface));
+        else if (InForm && active && _note.Length > 0) rows.Add(RowKit.Of(RowKit.Shorten(_note, room), theme.MutedStyle));
         return rows;
     }
 
@@ -184,7 +185,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             int y = places.Rows[i];
             lines[y] = RowMarks.Find(lines[y], data.Words, hit);
-            if (_top + i == _place && !_inHead) lines[y] = CurrentRow(lines[y].Pad(width), places.Side, width, active, theme);
+            bool current = _top + i == _place && !_inHead;
+            if (IsMarkedAt(_top + i) && !(current && Marks.Filled)) lines[y] = MarkedRow(lines[y].Pad(width), places.Side, width, theme);
+            else if (current) lines[y] = CurrentRow(lines[y].Pad(width), places.Side, width, active, theme);
         }
 
         if (gutter > 0)
@@ -216,6 +219,16 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         inside = Marks.Filled ? inside.OnStyle(RowKit.Filled(color)) : RowMarks.Paint(inside, _ => UiStyle.Plain.On(theme.Selection));
         return line.Take(0, side).Put(inside).Put(line.Take(width - side, width));
     }
+
+    /// <summary>A marked row looks like a marked text. The sign beside it still says where the user is.</summary>
+    private static Row MarkedRow(Row line, int side, int width, UiTheme theme)
+    {
+        Row inside = line.Take(side, width - side);
+        for (int i = 0; i < inside.Count; i++) inside[i] = inside[i] with { Style = inside[i].Style.AsMarked(theme) };
+        return line.Take(0, side).Put(inside).Put(line.Take(width - side, width));
+    }
+
+    private bool IsMarkedAt(int place) => _anchor >= 0 && place >= Math.Min(_anchor, _far) && place <= Math.Max(_anchor, _far);
 
     /// <summary>The column that s sorts has a line below its name. When the user is in the header it is filled.</summary>
     private void MarkHead(List<Row> lines, Table.Places places, int column, UiTheme theme)
@@ -524,14 +537,17 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         int count = data.Visible.Length, all = data.Items.Length;
         var row = new Row();
         int most = KeysWanted && !InForm && room >= 28 ? room - 14 : room; // everybody has to see how to go on
+        string marked = _note.Length > 0 ? _note : _anchor >= 0 ? Said($"{Math.Abs(_far - _anchor) + 1:N0} marked") : string.Empty;
         if (_filtering)
         {
             row.Put(FilterLine(theme, active, Math.Max(1, Math.Min(room, Math.Max(12, room / 3)))));
+            if (marked.Length > 0) Add(marked, string.Empty);
             if (Count.Length > 0) Add(Count, string.Empty);
             Add(Said($"{count:N0} of {all:N0}"), string.Empty);
         }
         else
         {
+            if (marked.Length > 0) Add(marked, string.Empty);
             if (Count.Length > 0) Add(Count, string.Empty);
             if (count == 0 && all > 0) Add(Said($"{0} of {all:N0}"), string.Empty);
             else if (all > 0) AddWhole(Said($"{_place + 1:N0} of {count:N0}"), count == all ? string.Empty : Said($"{_place + 1:N0} of {count:N0} from {all:N0}"));
@@ -572,6 +588,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         get
         {
             string column = Data.Columns[_column].Spec.Header.PlainText;
+            if (_anchor >= 0) return MarkKeys;
             if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
             if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
             bool filtered = _filtering || Data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
@@ -591,7 +608,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private IEnumerable<(string Key, string What)> AllKeys =>
     [
-        .. MainKeys, .. MoreKeys, .. OwnNames, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
+        .. MainKeys, .. MoreKeys, .. OwnNames, ("↑↓", "move"), ("Shift+↑↓", "mark"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
         TypingFilters ? ("Ctrl+S", "sort") : ("s", "sort"), TypingFilters ? FilterKey : ("/", "filter"), TypingFilters ? ("Ctrl+D", "details") : ("d", "details"), ("Esc", "back"),
     ];
 }

@@ -126,8 +126,8 @@ public sealed class UiKeys : IInputReader
     }
 
     /// <summary>
-    /// Marks a typed text with the mouse, in a window with <see cref="UiScreen.Mouse"/>: <c>keys.Drag("first word", "last word")</c>. The button goes down on
-    /// the first letter of <paramref name="from"/> and up on the last one of <paramref name="to"/>.
+    /// Marks a typed text or rows of a table with the mouse, in a window with <see cref="UiScreen.Mouse"/>: <c>keys.Drag("first word", "last word")</c>. The
+    /// button goes down on the first letter of <paramref name="from"/> and up on the last one of <paramref name="to"/>.
     /// </summary>
     public UiKeys Drag(string from, string to)
     {

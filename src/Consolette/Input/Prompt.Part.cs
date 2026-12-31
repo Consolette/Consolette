@@ -50,7 +50,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         set
         {
             if (value && _focused == false) Entered();
-            if (!value) Edited?.Unmark(); // nobody would see it any more
+            if (!value) Marking?.Unmark(); // nobody would see it any more
             _focused = value;
         }
     }
@@ -58,15 +58,15 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     bool IKeyTaker.IsTyping => IsTyping;
 
     IEnumerable<(string Key, string Text)> IKeyTaker.Keys =>
-        Edited?.MarkKeys is { Length: > 0 } marked ? marked : _onAnswer is null ? PartKeys : [.. PartKeys, AnswerKey];
+        Marking?.MarkKeys is { Length: > 0 } marked ? marked : _onAnswer is null ? PartKeys : [.. PartKeys, AnswerKey];
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key)
     {
         EndPaste();
         IQuestion question = this;
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
-        if (control && key.Key == ConsoleKey.C) return Edited?.Copies() == true;
-        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Edited?.Unmark() == true || Escaped() || ShowsAll();
+        if (control && key.Key == ConsoleKey.C) return Marking?.Copies() == true;
+        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Marking?.Unmark() == true || Escaped() || ShowsAll();
         if (key.Key == ConsoleKey.Tab && !TakesTab) return false; // it goes to the next part of the window
         if (Ends(key)) return TakeEnter();
 
@@ -145,17 +145,17 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         }
     }
 
-    bool IQuestion.Drag(TextDrag drag)
+    bool IQuestion.Drag(MarkDrag drag)
     {
         if (_stage != PromptStage.Open || !Dragged(drag)) return false;
         EndNote();
         return true;
     }
 
-    /// <summary>What was said about a copied text goes with the next key, click or mark.</summary>
+    /// <summary>What was said about copied things goes with the next key, click or mark.</summary>
     private void EndNote()
     {
-        if (Edited is { } text) text.Note = string.Empty;
+        if (Marking is { } marking) marking.Note = string.Empty;
     }
 
     void IQuestion.Hover(UiClick click) => Hovered(click);
@@ -175,8 +175,8 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     /// <summary>Uses a click on something that the question has marked in its picture. False when it means nothing here.</summary>
     private protected virtual bool Clicked(UiClick click) => !click.IsBehind && ClickMap.KeyOf(click.Item) is { } key && Use(key);
 
-    /// <summary>Uses a movement with the button down, for a question with a text that can be marked. False when nothing has changed.</summary>
-    private protected virtual bool Dragged(TextDrag drag) => false;
+    /// <summary>Uses a movement with the button down, for a question in which something can be marked. False when nothing has changed.</summary>
+    private protected virtual bool Dragged(MarkDrag drag) => false;
 
     /// <summary>Uses a movement without a button, for a question that shows what is below the pointer.</summary>
     private protected virtual void Hovered(UiClick click)
@@ -343,7 +343,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override bool IsTyping => _filtering || Data.FilterText.Length > 0;
 
     private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        LineKeys.Where(key => key.Key is not ("q" or "Enter" or "?") && (key.Key != "Esc" || IsTyping));
+        LineKeys.Where(key => key.Key is not ("q" or "Enter" or "?") && (key.Key != "Esc" || IsTyping)).Append(("Shift+↑↓", "mark"));
 }
 
 public abstract partial class CustomPrompt<T>

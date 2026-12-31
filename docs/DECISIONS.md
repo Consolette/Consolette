@@ -121,6 +121,10 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Undo has one step for every word, paste or cut**, at most 200. Keys that arrive together are one paste, until the terminal marks one: then it marks them all, and the others were typed.
 - **Ctrl+C copies as long as something is marked, and takes the mark away,** so the next one cancels as always. Meanwhile it comes as a key: as a signal it would also end the other programs of a pipe and the script around it.
 - **What is copied belongs to the person at the terminal.** Ctrl+V puts it into every field of the program, also when the terminal has no clipboard, and two people who use the same server never share it. A password can be marked and replaced, not copied.
+- **Marked rows are copied as the user sees them, with all their columns,** also the ones that have no room in the window. A tab or a line break inside of a cell becomes a blank, because a spreadsheet would begin a new cell there. The heads are left out: whoever adds rows to a sheet has them already.
+- **With the mouse a row is marked only when the pointer leaves the one that was pressed.** A hand moves a little between two clicks, and that must take the row and not mark it.
+- **New data keeps the mark only when exactly the same rows still stand together.** A key of the program may remove what is marked, so no other row can come among them.
+- **In a table with check marks Ctrl+A chooses all rows as before,** and the space bar chooses all that are marked. So there is one way to pick many rows there and not two.
 - **A named history is a small file of the user** (mode 0600, 500 lines, `XDG_DATA_HOME` wins). Lines with a secret option are not kept.
 - **A shell of a program (`.Shell()`) reads commands from a pipe too**: every line is a command, `#` a comment, the exit code is the one of the last command.
 - **What prints gives nothing back.** The number of rows was an `int`, and a command that ended with `UI.Table(…)` took it for its exit code.

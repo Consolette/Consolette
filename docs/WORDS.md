@@ -351,6 +351,7 @@ letter
 like 2026-12-28
 loading
 mark
+mark all rows
 menu
 middle
 min
@@ -481,6 +482,7 @@ yesterday
 {0} left
 {0} lines
 {0} lines became one
+{0} marked
 {0} must be from {1} to {2}, not "{3}".
 {0} must be from {1} to {2}.
 {0} needs a value: {1} <{2}>
@@ -500,6 +502,7 @@ yesterday
 {0} on {1} days
 {0} paused
 {0} points, across from {1} to {2}, up from {3} to {4}
+{0} rows copied
 {0} running
 {0} skipped
 {0} stopped

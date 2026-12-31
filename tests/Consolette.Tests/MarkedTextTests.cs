@@ -367,7 +367,7 @@ public sealed class MarkedTextTests
     private const string Left = "\e[1;2D", ToStart = "\e[1;2H", CtrlC = "\x03", CtrlV = "\x16", CtrlX = "\x18", CtrlU = "\x15"; // with Shift
 
     /// <summary>Runs a program at the terminal of somebody at the other end, and waits until it has ended.</summary>
-    private static void With(RemotePerson person, Action program, Action<RemotePerson> use)
+    internal static void With(RemotePerson person, Action program, Action<RemotePerson> use)
     {
         using (person)
         {

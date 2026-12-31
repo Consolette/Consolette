@@ -3,7 +3,7 @@ namespace Consolette;
 // The mouse with its button down. Only the part that was pressed hears of it, so a program with a loop of its own gets no key for any movement.
 public sealed partial class UiScreen
 {
-    private const int Again = 50; // milliseconds between two rows of a text that scrolls because the pointer rests outside of it
+    private const int Again = 50; // milliseconds between two rows of a text or a table that scrolls because the pointer rests outside of it
 
     private (IKeyTaker Part, MouseReport At, long Since, (int Column, int Row) Corner)? _drag;
 
@@ -12,18 +12,18 @@ public sealed partial class UiScreen
         MouseReport.Of(key) is { Action: MouseAction.Drag or MouseAction.Release or MouseAction.Move } report ? report : null;
 
     /// <summary>
-    /// The button went down on this part, whose left upper corner was there. It gets the movements until the button goes up. Of the questions only a text
-    /// that was hit wants them.
+    /// The button went down on this part, whose left upper corner was there. It gets the movements until the button goes up. Of the questions only those
+    /// want them in which a text or a row was hit.
     /// </summary>
     private void Hold(IKeyTaker part, MouseReport report, (int Column, int Row) corner = default) =>
-        _drag = part is IQuestion and not { Edited.IsHeld: true } ? null : (part, report, _output.Clock.GetTimestamp(), corner);
+        _drag = part is IQuestion and not { Marking.IsHeld: true } ? null : (part, report, _output.Clock.GetTimestamp(), corner);
 
     /// <summary>The button went up, or something else came between.</summary>
     private void LetGo()
     {
         if (_drag is not { } drag) return;
         _drag = null;
-        if (drag.Part is IQuestion question) question.Edited?.LetGo();
+        if (drag.Part is IQuestion question) question.Marking?.LetGo();
         else Handing(() => Drag(drag.Part, drag.At, drag.Corner, isOver: true));
     }
 
@@ -53,26 +53,27 @@ public sealed partial class UiScreen
             return Drag(drag.Part, report.Action == MouseAction.Move ? drag.At : report, drag.Corner, isOver: _drag is null);
         }
 
-        // The question with the keys is the text itself, or the form or the dialog around it.
-        if (report.Action is MouseAction.Release or MouseAction.Move || question.Edited is not { } text || (above ?? Focused() as IQuestion)?.Edited != text)
+        // The question with the keys is this one, or the form or the dialog around it.
+        if (report.Action is MouseAction.Release or MouseAction.Move || question.Marking is not { } marking || (above ?? Focused() as IQuestion)?.Marking != marking)
         {
             LetGo();
             return false;
         }
 
-        if (!rests) _last = null; // the next press is not the second one of two
         _drag = drag with { At = report, Since = _output.Clock.GetTimestamp() };
-        return _clicks?.Near(question, report.Column, report.Row, rests) is { } near && question.Drag(near);
+        if (_clicks?.Near(question, marking, report.Column, report.Row, rests) is not { } near || !question.Drag(near)) return false;
+        _last = null; // something is marked, so the next press is not the second one of two
+        return true;
     }
 
-    /// <summary>A question on this window looks for a key, and there is none. True when a text has scrolled to the pointer that rests outside of it.</summary>
+    /// <summary>A question on this window looks for a key, and there is none. True when something has scrolled to the pointer that rests outside of it.</summary>
     internal bool Waits(IQuestion question)
     {
         _quiet = _output.Clock.GetTimestamp();
         return DragOn(question);
     }
 
-    /// <summary>A terminal says nothing while the pointer rests. Outside of a text that scrolls the last movement counts again and again.</summary>
+    /// <summary>A terminal says nothing while the pointer rests. Outside of something that scrolls the last movement counts again and again.</summary>
     private bool DragOn(IQuestion? above) =>
         _drag is { } drag && _output.Clock.GetElapsedTime(drag.Since).TotalMilliseconds >= Again && Drag(drag.At, above, rests: true);
 

@@ -153,7 +153,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     }
 
     /// <summary>Above and below the rows that are seen the text scrolls, the faster the further away the pointer is.</summary>
-    private protected override bool Dragged(TextDrag drag)
+    private protected override bool Dragged(MarkDrag drag)
     {
         if (ClickMap.IndexOf(drag.Item) is not { } at) return false;
         WrappedText rows = Wrapped(_wrapped.Width);

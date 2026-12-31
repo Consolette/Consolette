@@ -36,6 +36,13 @@ public static class DataGridExamples
                 .On("Ctrl+R", "restart", (grid, server) => UI.Ok($"{server.Name} starts again"))
                 .On("Delete", "delete", (grid, server) => grid.Remove(server)),
             x => x.Type("api")),
+        Movie.Played("DataGrid", "Mark and copy rows", "Shift and the arrows mark rows, or the mouse, and Ctrl+A marks all of them. Ctrl+C copies them, and in a spreadsheet every cell has its column.",
+            """
+            UI.FullScreen(new DataGrid<Server>("Servers", servers), keys => keys.Mouse());
+            """,
+            () => UI.FullScreen(new DataGrid<Server>("Servers", servers), keys => keys.Mouse()),
+            (keys, look) => keys.Look(look).Press(ConsoleKey.DownArrow, with: ConsoleModifiers.Shift).Look(look).Press(ConsoleKey.DownArrow, with: ConsoleModifiers.Shift).Look(look)
+                .Press(ConsoleKey.C, with: ConsoleModifiers.Control).Look(look).Drag(3, 6, 3, 8).Look(look).Press(ConsoleKey.C, with: ConsoleModifiers.Control).Look(look).Type("q"), still: 2),
         Example.Of("DataGrid", "Filter while you look", "Typing filters here too. Every word must be in the row, in any column. Accents and capital letters do not matter. q closes the table as long as nothing is typed.",
             () => new DataGrid<Sale>("Sales", sales).Column("Customer", s => s.Customer).Column("City", s => s.City).Column("Product", s => s.Product)
                 .ViewOnly().Press(ConsoleKey.DownArrow).Type("kov lamp"),

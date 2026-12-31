@@ -512,7 +512,24 @@ Server busy = new DataGrid<Server>("Look at", servers)
 record Server(string Name, string Region, double Load);
 ```
 
-`UI.Pager` does the same for a long text or any other component. `/` searches and `n` goes to the next match:
+Shift with `↑` or `↓` marks rows, `Ctrl+A` marks all of them, and `Ctrl+C` copies them with tabs between the cells, so everything lands in the
+right columns of a spreadsheet. `MarkedItems` has the marked rows for a key of your own:
+
+```csharp
+Server[] servers = [new("api-1", "London"), new("db-1", "Bolton"), new("cache-1", "Leeds")];
+
+var table = new DataGrid<Server>("Servers", servers)
+    .On("Delete", "remove", grid =>
+    {
+        foreach (Server server in grid.MarkedItems) grid.Remove(server);
+    });
+
+UI.FullScreen(table, keys => keys.Mouse());
+
+record Server(string Name, string Region);
+```
+
+`UI.Pager` does the same as `UI.Browse` for a long text or any other component. `/` searches and `n` goes to the next match:
 
 ```csharp
 UI.Pager("app.log", File.ReadAllText("app.log"));
@@ -663,7 +680,8 @@ UI.FullScreen(
 ```
 
 In a text that is typed the pointer does what it does everywhere: pull it over some letters to mark them, two clicks take a word and three
-the line, Shift and a click takes everything up to there. A long text scrolls while the pointer rests below it.
+the line, Shift and a click takes everything up to there. A long text scrolls while the pointer rests below it. In a table the pointer marks whole
+rows in the same way.
 
 The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
 terminals. The wheel scrolls in both cases.

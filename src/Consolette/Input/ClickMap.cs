@@ -61,24 +61,24 @@ internal sealed class ClickMap
     }
 
     /// <summary>
-    /// The letter of this typed text that is nearest to the pointer: the one below it, or the first or the last one of its row, and above or below the
-    /// text one of the row at its edge. Null when the text is not in the picture.
+    /// The place in this typed text or table that is nearest to the pointer: the one below it, or the first or the last one of its row, and above or below
+    /// everything one of the row at its edge. Null when nothing of it is in the picture.
     /// </summary>
-    public TextDrag? Near(object text, int column, int row, bool rests)
+    public MarkDrag? Near(object part, IMarking marking, int column, int row, bool rests)
     {
-        int top = Array.FindIndex(_places, IsLetter), bottom = Array.FindLastIndex(_places, IsLetter);
+        int top = Array.FindIndex(_places, IsPlace), bottom = Array.FindLastIndex(_places, IsPlace);
         if (top < 0) return null;
         (top, bottom) = (top / _width, bottom / _width);
         int at = Math.Clamp(row, top, bottom), start = at * _width;
-        int first = Array.FindIndex(_places, start, _width, IsLetter);
-        if (first < 0) return null; // something covers this row
+        int first = Array.FindIndex(_places, start, _width, IsPlace);
+        if (first < 0) return null; // something covers this row, or it is a line between two rows of a table
         first -= start;
-        int last = Array.FindLastIndex(_places, start + _width - 1, _width, IsLetter) - start, nearest = Math.Clamp(column, first, last);
-        while (!IsLetter(_places[start + nearest])) nearest--;
+        int last = Array.FindLastIndex(_places, start + _width - 1, _width, IsPlace) - start, nearest = Math.Clamp(column, first, last);
+        while (!IsPlace(_places[start + nearest])) nearest--;
         int edge = row <= 0 && top == 0 ? -1 : (row + 1) * _width >= _places.Length && (bottom + 1) * _width >= _places.Length ? 1 : 0;
-        return new TextDrag(_places[start + nearest]!.Item, column < first ? -1 : column > last ? 1 : 0, column - first, row - at, edge, rests);
+        return new MarkDrag(_places[start + nearest]!.Item, column < first ? -1 : column > last ? 1 : 0, column - first, row - at, edge, rests);
 
-        bool IsLetter(LinkTarget? mark) => mark is not null && ReferenceEquals(mark.Part, text) && IndexOf(mark.Item) is not null;
+        bool IsPlace(LinkTarget? mark) => mark is not null && ReferenceEquals(mark.Part, part) && marking.IsPlace(mark.Item);
     }
 
     /// <summary>The first cell of a part, or of an item in it. Null when it is not in the picture.</summary>

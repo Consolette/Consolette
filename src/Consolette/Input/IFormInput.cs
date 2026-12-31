@@ -58,8 +58,8 @@ internal interface IQuestion
     /// <summary>Ctrl+C while nothing is marked. Returns true when the question goes on, for example with an empty line.</summary>
     bool Interrupted();
 
-    /// <summary>The text that the keys change now, when a part of it can be marked: the one of this question, or of a field in it. Else null.</summary>
-    LineEditor? Edited { get; }
+    /// <summary>What the user can mark now, in this question or in a field of it: a typed text, or the rows of a table. Else null.</summary>
+    IMarking? Marking { get; }
 
     /// <summary>True for the key that answers. It is Enter for most questions; a text with several lines needs Enter itself.</summary>
     bool Ends(ConsoleKeyInfo key);
@@ -97,8 +97,8 @@ internal interface IQuestion
     /// <summary>Uses a click. <paramref name="enter"/> is what Enter does for the one who asks, or null in a window. False when it means nothing here.</summary>
     bool Click(UiClick click, Func<bool>? enter);
 
-    /// <summary>The pointer moves with the button down after a click on the text of this question. False when nothing has changed.</summary>
-    bool Drag(TextDrag drag);
+    /// <summary>The pointer moves with the button down after a press on a text or a row of this question. False when nothing has changed.</summary>
+    bool Drag(MarkDrag drag);
 
     /// <summary>The pointer moves without a button.</summary>
     void Hover(UiClick click);

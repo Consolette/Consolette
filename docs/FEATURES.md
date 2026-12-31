@@ -360,6 +360,7 @@ public sealed class Member
 | Lines that the user can move | `UI.FullScreen(() => Split.Columns("files", "text").Movable(), keys => keys.Mouse())` | yes, between the areas of a `Split`: with the mouse, or with Tab and the arrows; `Sizes` keeps them for the next time |
 | Mark typed text with the mouse | `UI.FullScreen(() => new TextArea("Notes").StartWith("Call Ann"), keys => keys.Mouse())` | yes: pull the pointer over it, two clicks take a word and three the line, Shift and a click everything up to there |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
+| Copy rows of a table into a spreadsheet | `UI.Browse("Servers", servers)` | yes: Shift and the arrows, Ctrl+A or the mouse mark them, Ctrl+C copies them with tabs between the cells; `MarkedItems` has them for a key of your own |
 | Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |
 | Open and close JSON or an object | `UI.Browse(JsonView.From(json).Depth(1))` | yes, also what `Depth` and `MaxItems` have left out; `new ObjectView(servers).Browse()` is the same |
 | Fold from the program | `JsonView.From(json).Fold("tags").Print()` | yes; `tree.Find("src")?.Fold()`, `FoldAll()`, and `OnToggle` and `OnChoose` say what the user does |

@@ -76,7 +76,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         set => (_shape, Editor.CanMark) = (value, value is null);
     }
 
-    private protected override LineEditor? Edited => Editor;
+    private protected override IMarking? Marking => Editor;
 
     /// <summary>What hangs below the field while the user types, for example suggestions, at most <paramref name="left"/> rows.</summary>
     private protected virtual List<Row> Below(UiTheme theme, bool active, int room, int left) => [];
@@ -93,7 +93,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         return true;
     }
 
-    private protected override bool Dragged(TextDrag drag) => ClickMap.IndexOf(drag.Item) is { } at && Editor.DragTo(at, drag.Side, drag.Rests);
+    private protected override bool Dragged(MarkDrag drag) => ClickMap.IndexOf(drag.Item) is { } at && Editor.DragTo(at, drag.Side, drag.Rests);
 
     private protected override int WheelSteps => 0;
 

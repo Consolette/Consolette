@@ -2,15 +2,6 @@ using Consolette.Rendering;
 
 namespace Consolette;
 
-/// <summary>The pointer moves with the button down after a press on a text, see <see cref="IQuestion.Drag"/>.</summary>
-/// <param name="Item">The letter below the pointer, or the one of the text that is nearest to it.</param>
-/// <param name="Side">-1 when the pointer is at the left side of all letters in its row, 1 at the right side, else 0.</param>
-/// <param name="Column">The column of the pointer, counted from the first letter of the row.</param>
-/// <param name="Rows">How many rows the pointer is above the text (below 0) or below it.</param>
-/// <param name="Edge">-1 in the first row of the window when the text begins there, 1 in the last one when it ends there: nobody can go further.</param>
-/// <param name="Rests">The pointer has not moved. This one is only for a text that scrolls, because the pointer is where it goes on.</param>
-internal readonly record struct TextDrag(int Item, int Side, int Column, int Rows, int Edge, bool Rests);
-
 // The mouse: a press puts the cursor somewhere, two mark a word and three the line. With the button down the mark follows the pointer.
 internal sealed partial class LineEditor
 {
@@ -30,11 +21,11 @@ internal sealed partial class LineEditor
     /// <summary>True when the mouse has put the cursor where it is, or has marked something, and no key came after it.</summary>
     public bool IsByMouse { get; private set; }
 
-    /// <summary>True from a press on this text until <see cref="LetGo"/>.</summary>
     public bool IsHeld => _held is not null;
 
-    /// <summary>The button is up again.</summary>
     public void LetGo() => _held = null;
+
+    public bool IsPlace(int item) => ClickMap.IndexOf(item) is not null;
 
     /// <summary>Uses a click on a letter, or behind the text for its end. False when another thing was hit.</summary>
     public bool Click(UiClick click)

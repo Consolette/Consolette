@@ -1,7 +1,7 @@
 namespace Consolette;
 
 // A part of the text is marked: Shift and a key for the cursor do it, and what is typed or pasted then takes the place of it.
-internal sealed partial class LineEditor
+internal sealed partial class LineEditor : IMarking
 {
     private int _anchor = -1; // where the marking began. The cursor is the other end
     private string _cut = string.Empty; // for a secret text, and when nobody sits at a terminal
@@ -18,7 +18,8 @@ internal sealed partial class LineEditor
     /// <summary>The keys for the marked text. A secret one has none.</summary>
     public (string Key, string What)[] MarkKeys => IsMarked && !IsSecret ? [("Ctrl+C", "copy"), ("Ctrl+X", "cut")] : [];
 
-    /// <summary>What the user should know about the last key, for example that a text was not copied.</summary>
+    public bool MayAddRow => !IsByMouse;
+
     public string Note { get; set; } = string.Empty;
 
     /// <summary>Takes the mark away. The text and the cursor stay. False when nothing was marked.</summary>
@@ -127,7 +128,6 @@ internal sealed partial class LineEditor
         return true;
     }
 
-    /// <summary>Ctrl+C: copies and takes the mark away, so the next Ctrl+C cancels as always. False when nothing is marked.</summary>
     public bool Copies()
     {
         if (!IsMarked) return false;

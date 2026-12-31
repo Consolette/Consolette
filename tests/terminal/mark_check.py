@@ -11,7 +11,8 @@ usage: python3 tests/terminal/mark_check.py [--show]
   5. Ctrl+Z and back keeps the mark, a signal from another program ends the question all the same;
   6. in a window the mouse marks: it is dragged over the text, two clicks take a word and three the line, Shift and a click everything up to there,
      and a long text scrolls while the pointer rests below it;
-  7. the terminal has the same settings after it as before.
+  7. rows of a table are marked and copied in the same ways, with tabs between the cells;
+  8. the terminal has the same settings after it as before.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import base64, os, signal, subprocess, sys, termios, time
@@ -62,7 +63,15 @@ switch (args[0])
         UI.FullScreen(() => notes, keys => keys.Mouse().On("F5", "close", keys.Close));
         Console.WriteLine($"closed with {notes.Text.Length}");
         break;
+    case "table": UI.Browse("Rows", Rows(3)); Console.WriteLine("closed"); break;
+    case "rows":
+        var table = new DataGrid<Line>("Rows", Rows(60));
+        UI.FullScreen(() => table, keys => keys.Mouse().On("F5", "close", keys.Close));
+        Console.WriteLine($"closed at {table.CurrentItem!.Name}");
+        break;
 }
+
+static Line[] Rows(int count) => [.. Enumerable.Range(1, count).Select(i => new Line($"row {i}.", i))];
 
 void Sleep()
 {
@@ -71,6 +80,8 @@ void Sleep()
     other.WaitForExit();
     heard++;
 }
+
+record Line(string Name, int Size);
 '''
 
 
@@ -286,6 +297,46 @@ def cases(app):
         whole = "\n".join(f"row {i}." for i in range(3, 58)) + "\n"
         return t.problems(below, stays, copied, (clipboard(whole + "r") in t.raw, "the clipboard gets something else"))
 
+    def has_marked(t, count):
+        rc.until(t, lambda: any(f"{count} marked" in line for line in t.lines()), 5)
+        return any(f"{count} marked" in line for line in t.lines()), f"{count} rows are not marked: {t.lines()}"
+
+    def has_copied(t, count):
+        rc.until(t, lambda: any(f"{count} rows copied" in line for line in t.lines()), 5)
+        return any(f"{count} rows copied" in line for line in t.lines()), f"nobody says that {count} rows are copied: {t.lines()}"
+
+    def rows_of_a_table():
+        t = Tool(app, "table", need="row 3.")
+        t.keys(S_DOWN)
+        marked = has_marked(t, 2)
+        t.keys(CTRL_C)
+        copied = has_copied(t, 2)
+        t.keys(CTRL_A)
+        everything = has_marked(t, 3)
+        t.keys(CTRL_C, "q")
+        t.end()
+        return t.problems(marked, copied, everything, (clipboard("row 1.\t1\nrow 2.\t2") in t.raw, "the clipboard gets something else"),
+                          (clipboard("row 1.\t1\nrow 2.\t2\nrow 3.\t3") in t.raw, "Ctrl+A does not take all rows"), (t.lines() == ["closed"], "wrong end"))
+
+    def rows_with_the_mouse():
+        t = Tool(app, "rows", need="row 1.", rows=14)
+        mouse(t, ("+", "row 2."), (">", "row 3."), (">", "row 4."), ("-", "row 4."))
+        marked = has_marked(t, 3)
+        t.keys(CTRL_C)
+        copied = has_copied(t, 3)
+        mouse(t, ("+", "row 3."), (">", (6, 13)))
+        rc.until(t, lambda: any("row 60." in line for line in t.lines()), 15)
+        below = any("row 60." in line for line in t.lines()), f"the table does not go on below the pointer: {t.lines()}"
+        mouse(t, (">", "row 58."), ("-", "row 58."))
+        stays = has_marked(t, 56)
+        t.keys(CTRL_C)
+        long = has_copied(t, 56)
+        t.keys(b"\x1b[15~")
+        t.end()
+        many = "\n".join(f"row {i}.\t{i}" for i in range(3, 59))
+        return t.problems(marked, copied, below, stays, long, (clipboard("row 2.\t2\nrow 3.\t3\nrow 4.\t4") in t.raw, "the clipboard gets something else"),
+                          (clipboard(many) in t.raw, "the clipboard does not get the rows that were scrolled"), (t.lines() == ["closed at row 58."], "wrong end"))
+
     def job(*command, rows=20):
         return rc.Run([*fc.JOB, *command], rows, 70, need="Name", limit=20)
 
@@ -380,7 +431,7 @@ def cases(app):
         checks.append(until(r, has(r, "got AnnAnn"), "the answer does not come"))
         return ended(r, *checks)
 
-    return [value for name, value in locals().items() if callable(value) and name not in ("shows", "mouse", "marks", "job", "ended", "until", "has")]
+    return [value for name, value in locals().items() if callable(value) and name not in ("shows", "mouse", "marks", "has_marked", "has_copied", "job", "ended", "until", "has")]
 
 
 ic.cases = cases

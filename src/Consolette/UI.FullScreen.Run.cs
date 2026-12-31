@@ -117,7 +117,7 @@ public sealed partial class UiScreen
             return;
         }
 
-        // Ctrl+C and Ctrl+X are for a marked text as long as there is one.
+        // Ctrl+C and Ctrl+X are for what is marked as long as something is.
         if (key is { Modifiers: ConsoleModifiers.Control, Key: ConsoleKey.C or ConsoleKey.X } && Marked is not null && Use(key)) return;
         bool typing = Focused() is { IsTyping: true }, sign = key.KeyChar > ' ' && key.KeyChar != '\x7f' && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0;
         bool first = typing ? !sign && IsChord(key) : sign || IsChord(key);
@@ -150,8 +150,8 @@ public sealed partial class UiScreen
         else Lay(_allKeys = new Layer(new LayerPlace(OverlayStyles.Focus, Spot.Center)) { Rows = rows });
     }
 
-    /// <summary>The keys of the program, without the ones that a marked text needs now.</summary>
-    private (string Key, string Text)[] NamesOf(ScreenKeys keys) => Marked is { } text ? [.. keys.Names().ExceptBy(text.MarkKeys.Select(key => key.Key), key => key.Key)] : [.. keys.Names()];
+    /// <summary>The keys of the program, without the ones that something marked needs now.</summary>
+    private (string Key, string Text)[] NamesOf(ScreenKeys keys) => Marked is { } marked ? [.. keys.Names().ExceptBy(marked.MarkKeys.Select(key => key.Key), key => key.Key)] : [.. keys.Names()];
 
     /// <summary>The keys of the active part, without the ones that the program uses for something else.</summary>
     private IEnumerable<(string Key, string Text)> OfPart(ScreenKeys keys)

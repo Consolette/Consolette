@@ -66,6 +66,8 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
 
     private protected override (string Key, string What)[] MoreKeys => [("Ctrl+A", "choose all visible rows")];
 
+    private protected override (string Key, string What)[] MarkKeys => [(IsTypingText ? "Tab" : "Space", "choose"), .. base.MarkKeys];
+
     private protected override bool? IsChosen(int row) => Chosen.Contains(row);
 
     private protected override string Count
@@ -106,9 +108,12 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     private protected override void Renumber(Func<int, int> placeOf) =>
         _chosen = _chosen is null ? null : [.. _chosen.Select(placeOf).Where(row => row >= 0)];
 
+    /// <summary>Marked rows are all chosen at once.</summary>
     private protected override void Space()
     {
-        if (Current is >= 0 and var row) Set([row]);
+        if (MarkedRows is { Length: > 0 } marked) Set(marked);
+        else if (Current is >= 0 and var row) Set([row]);
+        Unmark();
     }
 
     /// <summary>Chooses all of them, or none when all are chosen already.</summary>

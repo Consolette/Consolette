@@ -94,7 +94,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private void Show(T[] items, Func<int, int> placeOf)
     {
         GridRows<T> before = Data, now = RowsOf(items, before.Columns);
-        int current = Current, place = _place;
+        int current = Current, place = _place, held = _held < 0 ? -1 : before.Visible[_held];
+        (int[] marked, bool isUp) = (MarkedRows, _far < _anchor);
         if (before.SortedBy >= 0) now.Sort(before.SortedBy, before.IsDescending);
         if (before.FilterText.Length > 0) now.Filter(before.FilterText);
         Renumber(placeOf);
@@ -102,6 +103,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         int row = current < 0 ? -1 : placeOf(current);
         int found = row < 0 ? -1 : now.PlaceOf(row);
         Go(found >= 0 ? found : place);
+        _held = held >= 0 && placeOf(held) is >= 0 and var pressed ? now.PlaceOf(pressed) : -1;
+        MarkAgain(Array.ConvertAll(marked, one => placeOf(one)), isUp);
     }
 
     /// <summary>The rows have other numbers now.</summary>

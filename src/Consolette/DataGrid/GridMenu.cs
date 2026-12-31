@@ -31,7 +31,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override bool MenuClicked(UiClick click)
     {
         if (!Offers(click)) return false;
-        Go(Data.PlaceOf(click.Item));
+        int place = Data.PlaceOf(click.Item);
+        if (IsMarkedAt(place)) _place = place; // the menu can be for all marked rows
+        else Go(place);
         return _menu!.Open(click.MenuAt);
     }
 
