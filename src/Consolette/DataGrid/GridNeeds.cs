@@ -46,7 +46,7 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
         public void Fit(TableCell cell, ColumnSpec spec)
         {
             cell.Settle(Decimals, spec.Format);
-            Width = Math.Max(Width, cell.Natural(cell.Block is null or StyledLine ? WidestColumn : WidestPicture));
+            Width = Math.Max(Width, cell.InOneRow().Natural(cell.Block is null or StyledLine ? WidestColumn : WidestPicture));
         }
     }
 

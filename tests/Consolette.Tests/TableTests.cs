@@ -115,6 +115,39 @@ public sealed class TableTests
     }
 
     [Fact]
+    public void A_text_with_line_breaks_has_blanks_where_a_column_shows_one_row()
+    {
+        const string Lines = "first\nsecond\r\nthird";
+        foreach (object text in (object[])[Lines, UI.Line().Accent(Lines), UI.Line().Accent("first").Muted("\nsecond\r\nthird")])
+        {
+            var table = new Table().Column("Short", c => c.Shorten().MaxWidth(14)).Column("Cut", c => c.Cut().MaxWidth(14)).Column("Wrapped");
+            Shown.Is("""
+                Short           Cut             Wrapped
+                ───────────────────────────────────────
+                first second…   first second t  first
+                                                second
+                                                third
+                x               y               z
+                first second third              one
+                                                two
+                """, table.Row(text, text, text).Row("x", "y", "z").Row(new TableCell(text).Span(2), "one\ntwo"), 60);
+        }
+    }
+
+    [Fact]
+    public void A_column_of_one_row_is_as_wide_as_all_lines_of_its_text_together()
+    {
+        foreach (object text in (object[])["first\nsecond", UI.Line().Accent("first\nsecond")])
+        {
+            Shown.Is("""
+                S             C             N
+                ─────────────────────────────
+                first second  first second  1
+                """, new Table().Column("S", c => c.Shorten()).Column("C", c => c.Cut()).Column("N").Row(text, text, 1), 60);
+        }
+    }
+
+    [Fact]
     public void Auto_width_column_fits_widest_content()
     {
         var table = new Table();

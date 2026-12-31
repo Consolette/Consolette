@@ -427,8 +427,24 @@ public sealed partial class Table : UiComponent
             rows = rows.ConvertAll(row => new Entry { Kind = row.Kind, Cells = Array.ConvertAll(row.Cells, cell => cell.InWords()), Tone = row.Tone });
             if (footer is not null) footer = Array.ConvertAll(footer, cell => cell.InWords());
         }
+        else if (columns.Exists(column => column.Overflow != Overflow.Wrap)) rows = rows.ConvertAll(row => InOneRow(row, columns));
 
         return (columns, rows, footer, hidden, natural, changes);
+    }
+
+    /// <summary>A column that shortens or cuts its texts has one line in every row.</summary>
+    private static Entry InOneRow(Entry row, List<ColumnSpec> columns)
+    {
+        TableCell[] cells = row.Cells;
+        for (int i = 0, c = 0; row.Kind == RowKind.Data && c < cells.Length && i < columns.Count; i += cells[c++].Columns)
+        {
+            TableCell one = columns[i].Overflow == Overflow.Wrap ? cells[c] : cells[c].InOneRow();
+            if (ReferenceEquals(one, cells[c])) continue;
+            if (ReferenceEquals(cells, row.Cells)) cells = [.. cells];
+            cells[c] = one;
+        }
+
+        return ReferenceEquals(cells, row.Cells) ? row : new Entry { Kind = row.Kind, Cells = cells, Tone = row.Tone };
     }
 
     /// <summary>Keeps the widest cells of a picture for the next one, when nothing has changed since.</summary>

@@ -177,8 +177,7 @@ public sealed partial class StyledLine : UiComponent
     internal List<Row> Layout(int width, UiStyle under)
     {
         UiTheme theme = ThemeManager.Current;
-        Row row = Row(theme, under);
-        List<Row> rows = _oneRow && !UI.Plain ? [row.Cut(width)] : TextLayout.Wrap(row, width);
+        List<Row> rows = _oneRow && !UI.Plain ? [InOneRow().Row(theme, under).Cut(width)] : TextLayout.Wrap(Row(theme, under), width);
         return theme.Glyphs == ThemeGlyphs.Ascii ? rows.ConvertAll(RowKit.ToAscii) : rows;
     }
 

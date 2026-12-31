@@ -192,6 +192,17 @@ public sealed class TextWrapTests
     }
 
     [Fact]
+    public void A_shortened_text_has_one_row_also_when_it_has_line_breaks()
+    {
+        Shown.Is("first second", UI.Line("first\nsecond").Shorten(), 40);
+        Shown.Is("first se…", UI.Line().Accent("first").Muted("\r\nsecond").Shorten(), 9);
+        Shown.Is("""
+            first
+            second
+            """, UI.Line("first\nsecond"), 40);
+    }
+
+    [Fact]
     public void Paragraphs_keep_their_styles()
     {
         var buffer = ScreenBuffer.Create(40, 10);

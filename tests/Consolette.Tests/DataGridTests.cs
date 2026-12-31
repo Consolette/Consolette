@@ -185,6 +185,21 @@ public sealed class DataGridTests
     private static int RowKitWidth(UiComponent component, int width) => component.Measure(width).Width;
 
     [Fact]
+    public void A_text_with_line_breaks_keeps_its_words_apart()
+    {
+        // The column is as wide as the whole text, also when no other text is as long.
+        foreach (Func<string, object> look in (Func<string, object>[])[text => text, text => UI.Line().Accent(text)])
+        {
+            Still("""
+                  Text          Next
+                  ────────────────────
+                ❯ first second  x
+                1 of 1    Enter take   Esc cancel   type to filter   Ctrl+S sort by Text
+                """, new DataGrid<string>(["first\nsecond"]).Column("Text", look).Column("Next", _ => "x"), 80);
+        }
+    }
+
+    [Fact]
     public void A_component_in_a_cell_shows_its_first_row()
     {
         string text = Text(new DataGrid<Server>(Servers).Column("Name", s => s.Name)

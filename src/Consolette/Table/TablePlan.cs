@@ -431,14 +431,15 @@ public sealed partial class Table
         private static List<Row> Content(TableCell cell, int width, UiStyle style, Overflow overflow)
         {
             width = Math.Max(1, width);
-            List<Row> rows = cell.Block switch
+            return cell.Block switch
             {
-                null when overflow == Overflow.Shorten => [RowKit.Of(RowKit.Shorten(cell.Text.ReplaceLineEndings(" "), width), style)],
+                null when overflow == Overflow.Shorten => [RowKit.Of(RowKit.Shorten(cell.Text, width), style)],
                 null => RowKit.Wrap(cell.Text, style, width),
-                StyledLine line => overflow == Overflow.Wrap ? line.Layout(width, style) : [line.Row(ThemeManager.Current, style).Cut(width)],
+                StyledLine line when overflow == Overflow.Shorten => [line.Row(ThemeManager.Current, style).Cut(width)],
+                StyledLine line when overflow == Overflow.Crop => [line.Row(ThemeManager.Current, style).Take(0, width)],
+                StyledLine line => line.Layout(width, style),
                 _ => cell.Block.RowsFor(width),
             };
-            return rows;
         }
 
         private UiStyle CellStyle(Part part, Entry? entry, int column, TableCell cell)

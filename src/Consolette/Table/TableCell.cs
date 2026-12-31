@@ -189,6 +189,15 @@ public sealed partial class TableCell
         return longest;
     }
 
+    /// <summary>The cell for a row that has one line: every line break is a blank. The cell itself stays as it is.</summary>
+    internal TableCell InOneRow()
+    {
+        object? old = Block ?? (object)Text;
+        object? one = Block is StyledLine line ? line.InOneRow() : old;
+        if (Block is null && Text.AsSpan().ContainsAny('\r', '\n')) one = RowKit.OneRow(Text);
+        return ReferenceEquals(one, old) ? this : new TableCell(one) { Alignment = Alignment, Columns = Columns, Meaning = Meaning, Own = Own };
+    }
+
     /// <summary>True when the text stands in one row as it is.</summary>
     internal bool FitsPlain(int width) => Block is null && Natural(width) <= width && !Text.Contains('\n') && !Text.Contains('\t');
 }
