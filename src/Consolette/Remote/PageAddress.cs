@@ -15,7 +15,7 @@ internal static class PageAddress
         IPEndPoint[] others = Listeners();
         if (port is { } wanted)
         {
-            if (wanted > 0 && IsTaken(address, wanted, others)) throw Taken(wanted, null);
+            if (wanted > 0 && (IsTaken(address, wanted, others) || IsAnswered(address, wanted))) throw Taken(wanted, null);
             try
             {
                 return Open(address, wanted);
@@ -32,7 +32,7 @@ internal static class PageAddress
 
         for (int next = First; next <= Last; next++)
         {
-            if (IsTaken(address, next, others)) continue;
+            if (IsTaken(address, next, others) || IsAnswered(address, next)) continue;
             try
             {
                 return Open(address, next);
@@ -72,7 +72,7 @@ internal static class PageAddress
         }
     }
 
-    /// <summary>Where the programs of this computer listen now.</summary>
+    /// <summary>Where the programs of this computer listen now. On a Mac it is only this program itself.</summary>
     internal static IPEndPoint[] Listeners()
     {
         try
@@ -91,6 +91,31 @@ internal static class PageAddress
     /// </summary>
     internal static bool IsTaken(IPAddress address, int port, IPEndPoint[] others) =>
         Array.Exists(others, one => one.Port == port && (one.Address.Equals(address) || IsAll(one.Address) || IsAll(address)));
+
+    /// <summary>True when somebody answers at this port. Only a Mac needs it, because it does not say where other programs listen.</summary>
+    private static bool IsAnswered(IPAddress address, int port)
+    {
+        if (!OperatingSystem.IsMacOS()) return false;
+        if (!IsAll(address)) return Answers(address, port);
+        return Answers(IPAddress.Loopback, port) || Answers(IPAddress.IPv6Loopback, port) || (OfNetwork() is { } own && Answers(own, port));
+    }
+
+    /// <summary>Knocks at a port of this computer. When nobody is there, the system says it at once.</summary>
+    internal static bool Answers(IPAddress address, int port)
+    {
+        using var limit = new CancellationTokenSource(200); // somebody who is there and has no time
+        try
+        {
+            using var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            socket.Bind(new IPEndPoint(address, 0)); // goes wrong with an address of another computer, so nobody knocks there
+            socket.ConnectAsync(new IPEndPoint(address, port), limit.Token).AsTask().GetAwaiter().GetResult();
+            return !Equals(socket.LocalEndPoint, socket.RemoteEndPoint); // with the same number on both sides it has found itself
+        }
+        catch (Exception e) when (e is SocketException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
 
     private static bool IsAll(IPAddress address) => address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any);
 

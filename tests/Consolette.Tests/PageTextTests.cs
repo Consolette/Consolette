@@ -135,6 +135,18 @@ public sealed partial class PageTextTests
         Assert.Contains((IPEndPoint)other.LocalEndpoint, PageAddress.Listeners());
     }
 
+    /// <summary>A Mac does not say where other programs listen, so there it knocks. tests/remote/people_check.py does it with another program.</summary>
+    [Fact]
+    public void It_can_knock_at_a_port()
+    {
+        TcpListener other = PageAddress.Listen(IPAddress.Loopback, 0);
+        int port = PortOf(other);
+        Assert.True(PageAddress.Answers(IPAddress.Loopback, port));
+        other.Dispose();
+        Assert.False(PageAddress.Answers(IPAddress.Loopback, port));
+        Assert.False(PageAddress.Answers(IPAddress.Parse("203.0.113.7"), port)); // it is only for examples, and no address of this computer
+    }
+
     [Fact]
     public void Without_a_port_the_first_free_one_is_taken()
     {

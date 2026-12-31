@@ -42,11 +42,13 @@ using Consolette.Rendering;
 using Consolette.Showcase.Catalog;
 
 string kind = args[0], folder = args[1];
+if (int.TryParse(kind, out int port)) UI.CatchErrors();
 using var flood = new ManualResetEventSlim();
 await UI.Serve(() => Run(UI.Ask("What")), server =>
 {
     server.Title("Check & <i>co</i>").Port(0).OnStart(address => Console.Error.WriteLine("ADDRESS " + address));
     if (kind == "network") server.Network("127.0.0.1").MaxPeople(1).MaxIdle(TimeSpan.FromSeconds(1.5));
+    if (port > 0) server.Port(port).Network();
 });
 
 void Run(string what)

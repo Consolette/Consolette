@@ -6,7 +6,7 @@ usage: python3 tests/remote/people_check.py [people]     build the solution firs
 
 The limits leave room for a computer that has other work too. What it prints is for a quiet one.
 """
-import asyncio, base64, os, random, re, signal, struct, subprocess, sys, tempfile, textwrap, shutil, time
+import asyncio, base64, os, random, re, signal, socket, struct, subprocess, sys, tempfile, textwrap, shutil, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve_check import SHOWCASE, Server, build
@@ -175,6 +175,19 @@ async def stuck(folder, name):
     test("and the server says nothing about it", output == "", output)
 
 
+def taken(folder):
+    """Another program has the port at 127.0.0.1, and this one wants it at all addresses. A Mac and Windows let both in, and who opens the page here finds the other one."""
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        program = subprocess.Popen([os.path.join(folder, "out", "check"), str(port), folder], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            said = program.communicate(timeout=20)[0]
+        except subprocess.TimeoutExpired:
+            program.kill()
+            said = "it runs: " + program.communicate()[0]
+        test("a port that another program has is not taken", f"Another program uses port {port}." in said and program.returncode != 0, said)
+
+
 async def ends(folder):
     await asyncio.gather(stuck(folder, signal.SIGTERM), stuck(folder, signal.SIGHUP))  # "kill", and a terminal window that is closed
 
@@ -195,6 +208,7 @@ def main():
             output = server.end()
         test("nothing goes wrong at the server", output == "", output)
         asyncio.run(ends(folder))
+        taken(folder)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     print("people check: " + ("green" if not problems else f"RED, {len(problems)} problems"))
