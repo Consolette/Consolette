@@ -58,6 +58,11 @@ public sealed class ShownCommandsTests
     public void A_program_alone_stands_for_all_its_commands(string list) => Assert.Equal(Functions("zsh", "docker"), Functions("zsh", list));
 
     [Theory]
+    [InlineData("df,ps,'docker ps'")] // the list as the message writes it, in quotes itself
+    [InlineData(" 'df' , \"ps\",docker ps")]
+    public void A_command_can_have_quotes(string list) => Assert.Equal(Functions("zsh", "df,ps,docker ps"), Functions("zsh", list));
+
+    [Theory]
     [InlineData("zsh")]
     [InlineData("bash")]
     [InlineData("fish")]
@@ -83,7 +88,10 @@ public sealed class ShownCommandsTests
     [InlineData("$(ls)")]
     [InlineData("`ls`")]
     [InlineData("df|cat")]
-    [InlineData("'df'")]
+    [InlineData("'df")]
+    [InlineData("df'")]
+    [InlineData("'df\"")]
+    [InlineData("''")]
     [InlineData("a\"b")]
     [InlineData("/bin/df")]
     [InlineData("-x")]

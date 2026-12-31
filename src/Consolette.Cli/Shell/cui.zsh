@@ -84,7 +84,11 @@ _cui_folder_key() {
   zle reset-prompt
 }
 _cui_show_key() {
-  [[ $BUFFER == *[^[:space:]]* && $BUFFER != *'| cui show' ]] && BUFFER+=' | cui show'
+  if [[ $BUFFER == *[^[:space:]]* && $BUFFER != *'| cui show' ]]; then
+    # Only a line that is whole gets the words: not "echo one;", and not a text without its second quote. zsh reads it here and runs nothing.
+    { functions[_cui_line]="$PREBUFFER$BUFFER | cui show" } 2>/dev/null
+    (( $+functions[_cui_line] )) && unfunction _cui_line && BUFFER+=' | cui show'
+  fi
   zle accept-line
 }
 zle -N _cui_history_key

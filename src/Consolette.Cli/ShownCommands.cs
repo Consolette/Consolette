@@ -18,7 +18,10 @@ internal static class ShownCommands
         && commands.TrueForAll(words => words[0][0] != '-' && !Never.Contains(words[0]) && Array.TrueForAll(words, word => word.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '+' or '-')));
 
     private static List<string[]> Read(string? list) =>
-        [.. (list ?? "").Split(',').Select(command => command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Where(words => words.Length > 0)];
+        [.. (list ?? "").Split(',').Select(command => Bare(command).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Where(words => words.Length > 0)];
+
+    // "df,'docker ps'": who puts quotes around the whole list can leave the ones around a command.
+    private static string Bare(string command) => command.Trim() is ['\'' or '"', .., '\'' or '"'] quoted && quoted.Length > 1 && quoted[0] == quoted[^1] ? quoted[1..^1] : command;
 
     /// <summary>The functions for zsh, bash or fish. They exist only for programs that are there when the shell starts.</summary>
     public static string Functions(string shell, string list)

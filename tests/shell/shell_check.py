@@ -481,6 +481,9 @@ def tables(name, words):
         if name == "zsh" or subprocess.run([name, "-c", "[ ${BASH_VERSINFO[0]} -ge 4 ]"]).returncode == 0:
             key(name, shell, "Alt+T does not add the words again", ["command servers ps | cui show\x1bt"], "> command servers ps | cui show\n" + TABLE)
             key(name, shell, "Alt+T on an empty line is only Enter", ["  \x1bt"], ">\n>")
+            key(name, shell, "Alt+T is only Enter where no word can follow", ["echo one;\x1bt"], "> echo one;\none\n>")
+        if name == "zsh":
+            key(name, shell, "Alt+T waits for the end of a text in quotes", ["echo 'one\x1bt", "two'\x1bt"], "> echo 'one\nquote> two' | cui show\none\ntwo\n>")
     finally:
         shell.close()
         shutil.rmtree(home, ignore_errors=True)
@@ -583,6 +586,11 @@ def fish_tables():
         shell.read("ready\n", 20)
         key("fish", shell, "Alt+T runs the line and shows its output", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
         key("fish", shell, "Alt+T does not add the words again", ["command servers ps | cui show\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        key("fish", shell, "Alt+T is only Enter where no word can follow", ["echo one;\x1bt"], "> echo one;\none\n>")
+        key("fish", shell, "Alt+T waits for the end of a text in quotes", ["echo 'one\x1bt", "two'\x1bt"], "> echo 'one\n  two' | cui show\none\ntwo\n>")
+        shell.send("set -g fish_escape_delay_ms 4000\r")  # fish waits only 30 ms for the letter, docs/SHELLS.md says how it waits longer
+        shell.pause(0.3)
+        key("fish", shell, "Esc and then T is the same key", ["command servers ps", "\x1b", "t"], "> command servers ps | cui show\n" + TABLE)
         shell.ready()
         shell.send("clear; servers ask\r")
         shell.read("asking web\n", 10)
@@ -683,6 +691,9 @@ def pwsh_tables(words, load):
             key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
             key("pwsh", shell, "Enter shows the text of a function too", ["pods\r"], "> pods | Show-UI\n" + TABLE)
             key("pwsh", shell, "Alt+T shows the output of every command", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
+            key("pwsh", shell, "Esc and then T is the same key", ["servers group ps", "\x1b", "t"], "> servers group ps | cui show\n" + TABLE)
+            key("pwsh", shell, "Alt+T is only Enter where no word can follow", ["Write-Output one;\x1bt"], "> Write-Output one;\none\n>")
+            key("pwsh", shell, "Alt+T waits for the end of a text in quotes", ["Write-Output 'one\x1bt", "two'\x1bt"], "> Write-Output 'one\n>> two' | Show-UI\none\ntwo\n>")
             shell.clear()
             shell.send("Get-ChildItem | Select-UI | ForEach-Object { 'chosen: ' + $_.GetType().Name + ' ' + $_.Name }\r")
             shell.read("❯", 10)

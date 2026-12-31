@@ -103,6 +103,7 @@ A program that runs for a long time, such as `ping`, shows every line when it co
 - `command df` runs the program alone. An alias such as `alias df='df -h'` still works. In fish an alias is a function too, and the later one counts.
 - When the window is too narrow for a table, the text stays as it is.
 - On a Mac press Esc and then T, or switch on that the Option key works as Alt or Meta in the settings of your terminal.
+  fish waits only a moment for the T: `set -g fish_escape_delay_ms 500` gives you half a second.
 
 `cui show` draws only what it knows for sure: the first line has to look like names of columns. For everything else
 take `cui table`, which believes what you say. With `--width 80` or `--color always` it draws in a pipe and in a file too.

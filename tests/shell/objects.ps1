@@ -100,7 +100,7 @@ try {
   # What Enter and Alt+T put behind a line.
   Set-Alias pods whoami
   foreach ($one in @(@('pods', ' | cui show'), @('ls', $(if ((Get-Command ls).CommandType -eq 'Application') { ' | cui show' } else { ' | Show-UI' })), @('Get-Item a | ft', ''), @('Get-Item a | Format-List *', ''),
-      @('cui table a,b', ''), @('Get-Item a | Show-UITable Name', ''))) {
+      @('Get-Item a;', ''), @('cui table a,b', ''), @('Get-Item a | Show-UITable Name', ''))) {
     $more = "$(Get-CuiShow $one[0])"
     Check "Behind '$($one[0])' comes '$($one[1])'" ($more -eq $one[1]) $more
   }

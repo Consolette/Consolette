@@ -87,7 +87,7 @@ _cui_history_key() {
   line=$(_cui_old_commands | cui search --title "Old commands" --unique --query "$READLINE_LINE") && [ -n "$line" ] && READLINE_LINE=$line && READLINE_POINT=${#line}
 }
 _cui_show_key() {
-  case $READLINE_LINE in *'| cui show') ;; *[![:space:]]*) READLINE_LINE="$READLINE_LINE | cui show" ;; esac
+  case $READLINE_LINE in *'| cui show' | *[\;\&\|]) ;; *[![:space:]]*) READLINE_LINE="$READLINE_LINE | cui show" ;; esac
 }
 if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then
   bind -x '"\C-r": _cui_history_key'

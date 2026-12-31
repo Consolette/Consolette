@@ -59,6 +59,8 @@ function _cui_show_key
     set -l line (commandline | string collect)
     if string match -qr '\S' -- $line; and not string match -q '*| cui show' -- $line
         commandline -a ' | cui show'
+        # Only a line that is whole keeps the words: not "echo one;", and not a text without its second quote. A fish before 3.4 cannot say it.
+        set -l unknown (commandline --is-valid 2>&1); or test -n "$unknown"; or commandline -r -- $line
     end
     commandline -f execute
 end

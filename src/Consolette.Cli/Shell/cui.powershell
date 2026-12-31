@@ -241,7 +241,7 @@ function Get-CuiShow([string]$Line, [string[]]$Commands) {
   if ($mistakes -or $statements.Count -ne 1 -or $statements[0] -isnot [System.Management.Automation.Language.PipelineAst]) { return }
   $parts = @($statements[0].PipelineElements)
   $last = $parts[-1]
-  if ($last -isnot [System.Management.Automation.Language.CommandAst] -or $last.Redirections.Count -or $tokens[-2].Kind -eq 'Ampersand') { return } # the last token is the end
+  if ($last -isnot [System.Management.Automation.Language.CommandAst] -or $last.Redirections.Count -or $tokens[-2].Kind -in 'Ampersand', 'Semi') { return } # the last token is the end
   if ($Commands) {
     $words = "$(($last.CommandElements | ForEach-Object { $_.Extent.Text }) -join ' ') "
     if ($parts.Count -gt 1 -or -not ($Commands | Where-Object { $words.StartsWith("$_ ", [StringComparison]::OrdinalIgnoreCase) })) { return }
@@ -274,6 +274,11 @@ if (Get-Module PSReadLine) {
 }
 # --keys
 # Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter that shows the output.
+# Esc and then the letter is the same, as in the other shells, when Esc alone does nothing: in the mode that PowerShell has on a Mac and on Linux.
+function Get-CuiKey([string]$Letter) {
+  "Alt+$Letter"
+  if ((Get-PSReadLineOption).EditMode -eq 'Emacs') { "Escape,$Letter" }
+}
 if (Get-Module PSReadLine) {
   Set-PSReadLineKeyHandler -Key Ctrl+r -BriefDescription 'cui: old commands' -ScriptBlock {
     $line = $null; $cursor = $null
@@ -287,9 +292,9 @@ if (Get-Module PSReadLine) {
     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
     if ($found) { [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, "$found") }
   }
-  Set-PSReadLineKeyHandler -Key Alt+c -BriefDescription 'cui: go to a folder' -ScriptBlock {
+  Set-PSReadLineKeyHandler -Key (Get-CuiKey c) -BriefDescription 'cui: go to a folder' -ScriptBlock {
     Set-UILocation
     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
   }
-  Set-PSReadLineKeyHandler -Key Alt+t -BriefDescription 'cui: show the output' -ScriptBlock { Add-CuiShow }
+  Set-PSReadLineKeyHandler -Key (Get-CuiKey t) -BriefDescription 'cui: show the output' -ScriptBlock { Add-CuiShow }
 }
