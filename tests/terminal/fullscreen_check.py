@@ -216,7 +216,8 @@ def check(job):
             r.keys("a")
         os.close(r.master)
         try:
-            code = r.process.wait(6)
+            # Only a program that goes on needs so long. "parts" loads for 3.5 seconds before it looks at the terminal again, on a busy computer much longer.
+            code = r.process.wait(60)
             return name, [] if code in (0, 7, 130) else [f"it ended with the code {code}, not quietly"], ""
         except subprocess.TimeoutExpired:
             r.process.kill()

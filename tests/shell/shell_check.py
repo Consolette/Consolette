@@ -855,8 +855,10 @@ def shows():
         got, code = shell.run("cui spin Build --lines -- sh -c 'echo line one; echo line two; exit 3'")
         check("sh: spin shows the lines, and all of them once after a failure", code == "3" and shell.shown().count("line one") == 1 + shell.shown().count("echo line one"), shell.shown())
         shell.run("clear")
-        got, code = shell.run("cui spin Upload --icons 🌍,Up,+ --interval 100 -- sleep 1")
-        check("sh: spin shows your own icons, one after the other", code == "0" and "🌍" in got.split("sleep 1", 1)[-1] and "Up" in got.split("sleep 1", 1)[-1].replace("Upload", "")
+        # The command waits until all of them were seen. Nobody knows how many a busy computer draws in a second.
+        icons = ["🌍", "Up(?!load)", r"\+"]
+        got, code = shell.run("cui spin Upload --icons 🌍,Up,+ --interval 100 -- sh -c 'read x'", limit=30, keys=[(r"read x'.*\n", ""), *((icon, "") for icon in icons), ("", "\r")])
+        check("sh: spin shows your own icons, one after the other", code == "0" and all(re.search(icon, got.split("read x'", 1)[-1]) for icon in icons)
               and re.search(r"\n✓  Upload  [\d.]+ s\n", shell.shown()), got + shell.shown())
         shell.run("clear")
         got, code = shell.run("cui spin Order -- sh -c 'for i in 1 2 3 4 5 6; do echo out $i; echo err $i >&2; done; exit 3'")
