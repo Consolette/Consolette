@@ -64,8 +64,12 @@ public sealed class ProgramRun
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Exited += (_, _) => exit.TrySetResult();
-        process.OutputDataReceived += (_, e) => run.Take(mixedOutput ? Letters(e.Data) : e.Data, run._output);
-        process.ErrorDataReceived += (_, e) => run.Take(mixedErrors ? Letters(e.Data) : e.Data, run._errors);
+        if (!OperatingSystem.IsWindows())
+        {
+            process.OutputDataReceived += (_, e) => run.Take(e.Data, run._output);
+            process.ErrorDataReceived += (_, e) => run.Take(e.Data, run._errors);
+        }
+
         try
         {
             process.Start();
@@ -76,22 +80,36 @@ public sealed class ProgramRun
             return File.Exists(start.FileName) ? run.Fails(126, Said($"\"{run.Name}\" could not begin: {error.Message}")) : run.Fails(127, Said($"There is no program \"{run.Name}\""));
         }
 
+        using WindowsJob? job = OperatingSystem.IsWindows() ? WindowsJob.For(process) : null;
         process.StandardInput.Close();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        Task? read = null;
+        if (OperatingSystem.IsWindows())
+        {
+            read = Task.WhenAll(
+                Listen(process.StandardOutput, line => run.Take(mixedOutput ? Letters(line) : line, run._output)),
+                Listen(process.StandardError, line => run.Take(mixedErrors ? Letters(line) : line, run._errors)));
+        }
+        else
+        {
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+
         try
         {
             await exit.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            End(process);
+            if (job?.End() == true) process.Dispose();
+            else End(process);
             throw;
         }
 
+        job?.LetGo();
         run.Code = process.ExitCode;
         // The end of the output. It is not disposed before, or a server that was left behind would end with its next line.
-        Task all = process.WaitForExitAsync(CancellationToken.None);
+        Task all = read ?? process.WaitForExitAsync(CancellationToken.None);
         _ = all.ContinueWith(_ => process.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         await run.Rest(all).ConfigureAwait(false);
         return run;
@@ -105,6 +123,55 @@ public sealed class ProgramRun
         while (!all.IsCompleted && Stopwatch.GetElapsedTime(Volatile.Read(ref _heard)) < Quiet && Stopwatch.GetElapsedTime(began) < MostRest)
             await Task.WhenAny(all, Task.Delay(Quiet / 8)).ConfigureAwait(false);
         lock (_gate) _over = true;
+    }
+
+    /// <summary>
+    /// Reads lines on a thread of its own. On Windows a read from a pipe keeps its thread until something comes. The pool has only a few of them and gets
+    /// new ones slowly, so with some programs at the same time everything else would wait.
+    /// </summary>
+    private static Task Listen(StreamReader from, Action<string> line)
+    {
+        var over = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        new Thread(Read, 256 * 1024) { IsBackground = true, Name = "Consolette output" }.Start();
+        return over.Task;
+
+        void Read()
+        {
+            try
+            {
+                var text = new StringBuilder();
+                var buffer = new char[4096];
+                bool returned = false; // "\r\n" is one end of a line
+                while (from.Read(buffer, 0, buffer.Length) is > 0 and int count)
+                {
+                    foreach (char c in buffer.AsSpan(0, count))
+                    {
+                        if (c is not ('\r' or '\n'))
+                        {
+                            text.Append(c);
+                        }
+                        else if (c == '\r' || !returned)
+                        {
+                            line(text.ToString());
+                            text.Clear();
+                        }
+
+                        returned = c == '\r';
+                    }
+                }
+
+                if (text.Length > 0) line(text.ToString());
+            }
+            catch (Exception error) when (error is IOException or ObjectDisposedException)
+            {
+                // The program was ended.
+            }
+            finally
+            {
+                from.Dispose();
+                over.TrySetResult();
+            }
+        }
     }
 
     /// <summary>

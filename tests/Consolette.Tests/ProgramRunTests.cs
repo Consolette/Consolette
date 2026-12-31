@@ -97,6 +97,20 @@ public sealed class ProgramRunTests
         Film.IsGivenBack(screen);
     }
 
+    /// <summary>
+    /// On Windows a read from a pipe keeps its thread until something comes. The pool has one for every processor, so some programs at the same time took
+    /// all of them, and everything else waited for seconds.
+    /// </summary>
+    [Fact]
+    public async Task On_Windows_reading_takes_no_thread_of_the_pool()
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere nothing waits there
+        bool? ofThePool = null;
+        ProgramRun run = await ProgramRun.Do(Shell("echo one"), _ => ofThePool = Thread.CurrentThread.IsThreadPoolThread, CancellationToken.None);
+        Assert.Equal("one", run.Output.Trim());
+        Assert.False(ofThePool);
+    }
+
     [Fact]
     public void Lines_of_the_work_stand_below_a_status()
     {
