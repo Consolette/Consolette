@@ -50,7 +50,13 @@ internal sealed class CommandRunner(CommandDefinition root)
         }
         catch (Exception e) when (PromptLoop.IsWrongAnswer(e))
         {
-            UI.WriteTo(errors, () => UI.WrongAnswer(e)); // like a wrong option: the program itself is fine
+            UI.WriteTo(errors, () =>
+            {
+                UI.WrongAnswer(e); // like a wrong option: the program itself is fine
+                // A script or an AI agent cannot type an answer. It can write it into its next call, when it knows where.
+                if (PromptLoop.Unanswered(e) is { } question && line.CouldAnswer(question is Confirm or Toggle) is { Length: > 0 } others)
+                    UI.Muted(Said($"Perhaps this answers it: {string.Join(", ", others)}"));
+            });
             code = 2;
         }
         catch (Exception e)

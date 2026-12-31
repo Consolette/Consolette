@@ -174,6 +174,19 @@ internal sealed class CommandLine(CommandDefinition root)
         return !string.IsNullOrEmpty(word) && flag.Read([word]) is true;
     }
 
+    /// <summary>
+    /// What was not given and perhaps answers a question of the command, as it is written in a call. The first ones, because nobody reads a long
+    /// list.
+    /// </summary>
+    /// <param name="isYesNo">True for a question that only a switch can answer.</param>
+    public string[] CouldAnswer(bool isYesNo) =>
+    [
+        .. Command.Parameters.Concat(Command.SharedOptions)
+            .Where(p => !p.IsHidden && !Given.ContainsKey(p) && p.Kind is ParameterKind.Argument or ParameterKind.Option or ParameterKind.Flag && Command.Chain.All(c => c.JsonOption != p))
+            .Where(p => !isYesNo || ValueText.NameOf(p.ValueType) == "yes|no").Take(6)
+            .Select(p => p is { Kind: ParameterKind.Flag, Fallback: true, Names.Count: > 0 } ? "--no-" + p.Name : p.TakesValue ? $"{p.Label} <{CommandHelp.Value(p)}>" : p.Label)
+    ];
+
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
     public CommandValues Resolve(Func<string, string?> environment)
     {

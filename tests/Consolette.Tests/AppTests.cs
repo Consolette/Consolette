@@ -230,6 +230,38 @@ public class AppTests
         Assert.Contains("InvalidOperationException", result.Errors);
     }
 
+    /// <summary>A script and an AI agent cannot type an answer, but they can write it into their next call.</summary>
+    [Theory]
+    [InlineData("remove apple", "✗ \"Really?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.\nPerhaps this answers it: --force, --no-careful, --quiet")]
+    [InlineData("remove apple --force=no --quiet", "✗ \"Really?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.\nPerhaps this answers it: --no-careful")]
+    [InlineData("remove apple --force=no --no-careful", "✗ \"Really?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.\nPerhaps this answers it: --quiet")]
+    [InlineData("add", "✗ \"Its name?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.\nPerhaps this answers it: <name>, --color <red|dark-blue>, --quiet")]
+    [InlineData("add --color red --quiet", "✗ \"Its name?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.\nPerhaps this answers it: <name>")]
+    public void A_question_that_nobody_can_answer_names_the_options_that_can(string line, string errors)
+    {
+        UiAppResult result = null!;
+        UiCommandBase app = UI.App("shop", "Manages a small shop").Json()
+            .Flag("quiet|q", "Says less").Count("verbose|v", "Says more").Flag("secret", "Nobody sees it").Hidden()
+            .Command("remove", "Takes an item away", c => c.Argument<string>("name", "Its name").Option("reason", "Why", "").Flag("force|f", "Does not ask").Flag("careful", "Asks twice", true)
+                .Do((_, _, force, _) => force || UI.Confirm("Really?") ? 0 : 1))
+            .Command("add", "Adds an item", c => c.Argument("name", "Its name", "").Option<Color?>("color", "Its color", null).Do((name, _) => UI.Say(name.Length > 0 ? name : UI.Ask("Its name?"))));
+        PipeTests.With("", () => result = app.Test(line));
+        Assert.Equal((2, "", errors), (result.ExitCode, result.Output, result.Errors));
+    }
+
+    /// <summary>Advice that is no help is not given: for a wrong answer, and when nothing is left that could answer.</summary>
+    [Fact]
+    public void Nothing_is_advised_when_nothing_can_answer()
+    {
+        UiAppResult result = null!;
+        UiCommandBase app = UI.App("t", "Test").Option("count", "How many", 1).Do(_ => UI.Confirm("Really?") ? 0 : 1);
+        PipeTests.With("", () => result = app.Test(""));
+        Assert.Equal("✗ \"Really?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question.", result.Errors);
+        PipeTests.With("perhaps\n", () => result = UI.App("t", "Test").Flag("yes", "Does not ask").Do(_ => UI.Confirm("Really?") ? 0 : 1).Test(""));
+        Assert.StartsWith("✗ The answer \"perhaps\" to \"Really?\" is not possible.", result.Errors);
+        Assert.DoesNotContain("--yes", result.Errors);
+    }
+
     [Fact]
     public void Shared_options_work_before_and_behind_the_command()
     {

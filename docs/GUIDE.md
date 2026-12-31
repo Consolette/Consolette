@@ -987,8 +987,9 @@ Some agents have a command for that, such as `claude mcp add shop -- shop mcp`.
   time. `shop mcp --read-only` offers no other commands.
 - **A tool does the same as the command does for a person,** because the program is started anew for every call. With `.Json()` the agent
   gets the data too.
-- **Nobody is asked anything.** A question ends the command with an error that names what is missing, and `ssh` or `sudo` find no terminal
-  either. A call that the agent takes back gets Ctrl+C. Windows knows no Ctrl+C for such a program, so there it ends at once.
+- **Nobody is asked anything.** A question ends the command with an error that names the options which can answer it, so give every question
+  one, such as `.Flag("yes", "Does not ask")`. `ssh` and `sudo` find no terminal either.
+- **A call that the agent takes back** gets Ctrl+C. Windows knows no Ctrl+C for such a program, so there it ends at once.
 - **A secret stays yours.** An option with `.AskSecret()` and `.FromEnvironment("SHOP_TOKEN")` is no part of the tool as soon as the list of
   servers has the variable: `"env": { "SHOP_TOKEN": "…" }`.
 - **The output belongs to the agent,** so write nothing with `Console.WriteLine` before `Run(args)`.

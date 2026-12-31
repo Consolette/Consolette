@@ -34,7 +34,7 @@ return await UI.App("shop", "Manages a small shop").Version("2.1").Json().Mcp()
         using Process other = Process.Start(start)!;
         other.WaitForExit();
     }))
-    .Command("ask", "Asks a person", c => c.Do(() => UI.Say("Hello " + UI.Ask("What is your name?"))))
+    .Command("ask", "Asks a person", c => c.Option<string?>("name", "Who it is", null).Do(name => UI.Say("Hello " + (name ?? UI.Ask("What is your name?")))))
     .Command("knock", "Writes on the terminal itself", c => c.Do(() =>
     {
         try
@@ -272,7 +272,9 @@ def nobody_is_asked(start):
     begin = time.monotonic()
     text, result = agent.call("ask")
     assert result["isError"] and "needs an answer, but there is no terminal" in text, text
+    assert text.endswith("\nPerhaps this answers it: --name <text>\nExit code 2"), text
     assert time.monotonic() - begin < 30, "it waited for an answer"
+    assert agent.call("ask", name="Ann")[0] == "Hello Ann"  # so the next call can do it
 
 
 def too_much(start):

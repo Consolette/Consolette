@@ -149,6 +149,7 @@ Others
 Page {0} of {1}: {2}
 Palette
 Password
+Perhaps this answers it: {0}
 PgDn
 PgUp
 Picture

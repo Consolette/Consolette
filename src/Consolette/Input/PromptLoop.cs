@@ -29,7 +29,7 @@ internal static class PromptLoop
         if (late is not null) return Ask(question, late, cancellationToken);
         if (missing.Problem.Length > 0) throw WrongAnswer(Said($"The default of {NameOf(missing)} is not possible.") + " " + missing.Problem);
         throw WrongAnswer(TerminalDetection.IsInputInteractive() ? Said($"{NameOf(missing)} needs an answer, but the input has ended.")
-            : Said($"{NameOf(missing)} needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question."));
+            : Said($"{NameOf(missing)} needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question."), missing);
     }
 
     private static string NameOf(IQuestion question) => $"\"{(question.Name.Length > 0 ? question.Name : Said("Question"))}\"";
@@ -37,15 +37,18 @@ internal static class PromptLoop
     private static readonly object InInput = new(); // marks the exceptions that are about the input and not about the program
 
     /// <summary>The exception for a pipe or a file whose answer is wrong or missing.</summary>
-    private static InvalidOperationException WrongAnswer(string message)
+    private static InvalidOperationException WrongAnswer(string message, IQuestion? missing = null)
     {
         var error = new InvalidOperationException(message.TrimEnd());
-        error.Data[InInput] = true;
+        error.Data[InInput] = missing;
         return error;
     }
 
     /// <summary>True for an answer of a pipe that is wrong or missing. Whoever sends it needs the message only, without the place in the code.</summary>
     public static bool IsWrongAnswer(Exception error) => error.Data.Contains(InInput);
+
+    /// <summary>The question that got no answer, because there was nobody to ask. Null for a wrong answer and for every other error.</summary>
+    public static IQuestion? Unanswered(Exception error) => error.Data[InInput] as IQuestion;
 
     /// <summary>Asks on this terminal. Returns false when the user pressed Esc.</summary>
     public static bool Ask(IQuestion question, PromptTerminal terminal, CancellationToken cancellationToken)
