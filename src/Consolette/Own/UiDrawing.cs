@@ -54,7 +54,7 @@ public abstract class UiDrawing : UiComponent
         List<Row> rows = RowKit.FromBuffer(pen.Cells);
         if (UI.Plain) return PlainRows.Within(PlainRows.Of(rows), width);
         if (theme.Glyphs == ThemeGlyphs.Ascii) for (int i = 0; i < rows.Count; i++) rows[i] = RowKit.ToAscii(rows[i]);
-        return rows;
+        return ClickMap.Own(rows, this);
     }
 
     internal sealed override List<Row> Fill(int width, int height) => RowsFor(width);

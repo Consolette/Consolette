@@ -42,6 +42,7 @@ public partial class UiComponent
         (int columns, int rows) = Measure(width);
         var buffer = ScreenBuffer.Create(Math.Clamp(columns, 1, width), Math.Max(0, rows));
         if (buffer.Height > 0) RenderComponent(buffer, 0, 0, width, buffer.Height);
+        ClickMap.Own(buffer, 0, 0, buffer.Width, buffer.Height, this);
         return buffer;
     }
 

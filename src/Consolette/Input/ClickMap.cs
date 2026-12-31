@@ -150,6 +150,32 @@ internal sealed class ClickMap
         for (int i = 0; i < rows.Count; i++) rows[i] = Mark(rows[i], part, item);
     }
 
+    /// <summary>Marks the rows of a component that a program has made, when it takes keys. An empty one gets a blank, so a click there counts too.</summary>
+    public static List<Row> Own(List<Row> rows, UiComponent component)
+    {
+        if (component is not IKeyTaker part || !UiScreen.TakesClicks(part)) return rows;
+        var marked = new List<Row>(rows.Count);
+        foreach (Row row in rows) marked.Add(Mark(row.Count == 0 ? RowKit.Of(" ", default) : row, part));
+        return marked;
+    }
+
+    /// <summary>The same for one that has drawn into this rectangle of a buffer.</summary>
+    public static void Own(ScreenBuffer buffer, int x, int y, int width, int height, UiComponent component)
+    {
+        if (component is not IKeyTaker part || !UiScreen.TakesClicks(part)) return;
+        LinkTarget? mark = null;
+        for (int row = y; row < y + height; row++)
+        {
+            for (int column = x; column < x + width; column++)
+            {
+                Cell cell = buffer.ReadCell(column, row);
+                if ((cell.IsEmpty && column > x) || LinkOf(cell.Style) is { Part: not null }) continue;
+                LinkTarget? link = LinkOf(cell.Style);
+                buffer.SetStyle(column, row, cell.Style.WithTarget(link is null ? mark ??= LinkTarget.To(part, Nothing, null) : LinkTarget.To(part, Nothing, link)));
+            }
+        }
+    }
+
     /// <summary>The same row with marks. The old one stays as it is, because a part can keep it for the next picture.</summary>
     public static Row Mark(Row row, IKeyTaker part, int item = Nothing)
     {

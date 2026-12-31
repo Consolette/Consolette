@@ -47,16 +47,26 @@ public abstract class UiPart : UiComponent
     public sealed override (int Width, int Height) Measure(int availableWidth) => Content(availableWidth).Measure(availableWidth);
 
     /// <summary>Draws the content into the rectangle and returns the rows used.</summary>
-    public sealed override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height) =>
-        width < 1 || height < 1 ? 0 : Shown(width).RenderComponent(buffer, x, y, width, height);
+    public sealed override int RenderComponent(ScreenBuffer buffer, int x, int y, int width, int height)
+    {
+        if (width < 1 || height < 1) return 0;
+        int used = Shown(width).RenderComponent(buffer, x, y, width, height);
+        ClickMap.Own(buffer, x, y, width, used, this);
+        return used;
+    }
 
     internal sealed override IEnumerable<UiComponent> Nested => [Content(Width)];
 
-    internal sealed override List<Row> RowsFor(int width) => Shown(width).RowsFor(width);
+    internal sealed override List<Row> RowsFor(int width) => ClickMap.Own(Shown(width).RowsFor(width), this);
 
-    internal sealed override ScreenBuffer Draw(int width) => Shown(width).Draw(width);
+    internal sealed override ScreenBuffer Draw(int width)
+    {
+        ScreenBuffer buffer = Shown(width).Draw(width);
+        ClickMap.Own(buffer, 0, 0, buffer.Width, buffer.Height, this);
+        return buffer;
+    }
 
-    internal sealed override List<Row> Fill(int width, int height) => Shown(width).Fill(width, height);
+    internal sealed override List<Row> Fill(int width, int height) => ClickMap.Own(Shown(width).Fill(width, height), this);
 
     internal sealed override bool WantsHeight => Content(Width).WantsHeight;
 

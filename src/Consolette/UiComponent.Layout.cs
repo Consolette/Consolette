@@ -24,6 +24,7 @@ public partial class UiComponent
         UiScreen.Meet(this);
         var buffer = ScreenBuffer.Create(Math.Max(1, width), Math.Max(1, height));
         int used = RenderComponent(buffer, 0, 0, buffer.Width, buffer.Height);
+        ClickMap.Own(buffer, 0, 0, buffer.Width, Math.Clamp(used, 0, buffer.Height), this);
         List<Row> rows = RowKit.FromBuffer(buffer);
         rows.RemoveRange(Math.Clamp(used, 0, rows.Count), rows.Count - Math.Clamp(used, 0, rows.Count));
         return rows;
