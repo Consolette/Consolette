@@ -179,6 +179,16 @@ class Agent:
         self.process.wait()
 
 
+def ends_in_time(measure):
+    """Agents wait about two seconds for the end of a server. When many more programs want to work than this computer has processors, a late end says
+    nothing about the server. Then it is measured again, three times at most."""
+    for _ in range(3):
+        seconds = measure()
+        if seconds < 2.5 or WINDOWS or os.getloadavg()[0] < 2 * os.cpu_count():
+            break
+    assert seconds < 2.5, f"the server needs {seconds:.1f} s to end"
+
+
 # ---------------------------------------------------------------------- the cases
 
 def older_way(start):
@@ -301,26 +311,33 @@ def a_call_that_does_not_listen(start):
 
 
 def the_agent_goes_away(start):
-    agent = start()
-    agent.send("tools/call", {"name": "wait"})
-    agent.send("tools/call", {"name": "stubborn"})
-    pids = [agent.noted("waits"), agent.noted("stubborn")]
-    seconds, _ = agent.leave()
-    assert seconds < 2.5, f"the server needs {seconds:.1f} s to end"  # agents wait two seconds, and this computer can be busy
-    assert until(lambda: not any(map(alive, pids)), 5), "a command goes on without the agent"
-    assert WINDOWS or agent.noted("cleaned") == pids[0]
+    def measure():
+        agent = start()
+        agent.send("tools/call", {"name": "wait"})
+        agent.send("tools/call", {"name": "stubborn"})
+        pids = [agent.noted("waits"), agent.noted("stubborn")]
+        seconds, _ = agent.leave()
+        assert until(lambda: not any(map(alive, pids)), 5), "a command goes on without the agent"
+        assert WINDOWS or agent.noted("cleaned") == pids[0]
+        return seconds
+
+    ends_in_time(measure)
 
 
 def the_system_stops_it(start):
-    agent = start()
-    agent.send("tools/call", {"name": "wait"})
-    pid = agent.noted("waits")
-    begin = time.monotonic()
-    agent.process.terminate()  # on Windows nobody is asked, the server is gone at once
-    agent.process.wait(LONGEST)
-    assert time.monotonic() - begin < 2.5, "the server needs too long to end"
-    assert until(lambda: not alive(pid), 5), "a command goes on without the server"
-    assert WINDOWS or agent.noted("cleaned") == pid
+    def measure():
+        agent = start()
+        agent.send("tools/call", {"name": "wait"})
+        pid = agent.noted("waits")
+        begin = time.monotonic()
+        agent.process.terminate()  # on Windows nobody is asked, the server is gone at once
+        agent.process.wait(LONGEST)
+        seconds = time.monotonic() - begin
+        assert until(lambda: not alive(pid), 5), "a command goes on without the server"
+        assert WINDOWS or agent.noted("cleaned") == pid
+        return seconds
+
+    ends_in_time(measure)
 
 
 def what_a_command_started_goes_on(start):
