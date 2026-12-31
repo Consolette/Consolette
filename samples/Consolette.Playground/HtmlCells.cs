@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -41,8 +42,8 @@ public static class HtmlCells
     }
 
     /// <summary>
-    /// The same for HTML that the library has written, for example <see cref="PlaySession.Html"/>. Blocks are drawn here with a color
-    /// behind them and not by the font, because in most fonts they do not touch the row above. play.css has the classes.
+    /// The same for HTML that the library has written, for example <see cref="PlaySession.Html"/>, with a tag around every block, see
+    /// <see cref="BlockClass"/>.
     /// </summary>
     public static string Straight(string html)
     {
@@ -67,27 +68,37 @@ public static class HtmlCells
         int start = 0;
         while (start < text.Length)
         {
-            int block = text.AsSpan(start).IndexOfAnyInRange(FirstBlock, LastBlock);
+            int block = text.AsSpan(start).IndexOfAny(Blocks);
             if (block < 0) block = text.Length - start;
             if (block > 0) Append(html, text.Substring(start, block));
             start += block;
             if (start == text.Length) break;
             int end = start + 1;
             while (end < text.Length && text[end] == text[start]) end++;
-            html.Append(ClassOf(text[start])).Append(text, start, end - start).Append("</b>");
+            html.Append("<b class=").Append(BlockClass(text[start])).Append('>').Append(text, start, end - start).Append("</b>");
             start = end;
         }
     }
 
-    private const char FirstBlock = '▀', LastBlock = '▐';
+    /// <summary>
+    /// The characters that are a part of a filled cell. The page fills this part itself and does not draw the character: the blocks of most
+    /// fonts do not touch each other.
+    /// </summary>
+    public static SearchValues<char> Blocks { get; } = SearchValues.Create("▀▁▂▃▄▅▆▇█▉▊▋▌▍▎▏▐▔▕▖▗▘▙▚▛▜▝▞▟");
 
-    /// <summary>"--e" is the size in eighths of a cell.</summary>
-    private static string ClassOf(char block) => block switch
+    /// <summary>
+    /// The class of a block in site.css, or an empty text for every other character: "u4" is the lower half, "u8" the whole cell, "l3" three
+    /// eighths at the left, "o4" the upper half, "r4" the right one.
+    /// </summary>
+    public static string BlockClass(char block) => !Blocks.Contains(block) ? "" : block switch
     {
-        '▀' => "<b class=\"up\">",
-        '▐' => "<b class=\"right\">",
-        <= '█' => $"<b class=\"low\" style=\"--e:{block - FirstBlock}\">",
-        _ => $"<b class=\"left\" style=\"--e:{8 - (block - '█')}\">",
+        '▀' => "o4",
+        '▔' => "o1",
+        '▐' => "r4",
+        '▕' => "r1",
+        <= '█' => $"u{block - '▀'}",
+        <= '▏' => $"l{'▐' - block}",
+        _ => $"q{(int)block & 15:x}", // some quarters of a cell, by the last digit of the character
     };
 
     /// <summary>Letters, signs, lines and blocks: every font for terminals has them.</summary>

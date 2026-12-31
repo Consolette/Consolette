@@ -60,7 +60,7 @@ internal static partial class SiteMarkdown
                 var code = new List<string>();
                 while (++i < lines.Count && !lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal))
                     code.Add(lines[i][Math.Min(indent, lines[i].Length - lines[i].TrimStart().Length)..]);
-                html.Append($"<div class=\"codebox\">{CopyButton()}{SiteText.Code(string.Join('\n', code), trimmed[3..].Trim())}</div>\n");
+                html.Append(CodeBox(string.Join('\n', code), trimmed[3..].Trim())).Append('\n');
                 i++;
             }
             else if (Heading().Match(line) is { Success: true } heading)
@@ -153,6 +153,11 @@ internal static partial class SiteMarkdown
             return at;
         }
     }
+
+    /// <summary>Code with a button that copies it. The class "one" says that it has only one line: there the button stands in the middle.</summary>
+    /// <param name="name">What is copied, for people who hear the page.</param>
+    public static string CodeBox(string code, string language, string name = "") =>
+        $"<div class=\"codebox{(code.Trim('\n').Contains('\n') ? "" : " one")}\">{CopyButton(name)}{SiteText.Code(code, language)}</div>";
 
     /// <param name="name">What is copied, for people who hear the page.</param>
     public static string CopyButton(string name = "") =>

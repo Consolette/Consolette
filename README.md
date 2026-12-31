@@ -131,6 +131,8 @@ Several bars, downloads and steps that depend on each other: [progress](docs/GUI
 
 ![A system monitor in the terminal: the processor as a curve, every core as a row of colors, memory, disks, network and a list of processes](docs/images/screen.svg)
 
+This is one of four [live dashboards](https://consolette.github.io/Consolette/dashboards.html). The others show the history of a Git repository, the traffic of a website and which services answer. Each one is a single file that you can take.
+
 A `Split` divides the window into areas with names. Any component stands in any other.
 
 ```csharp

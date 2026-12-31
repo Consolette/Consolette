@@ -5,7 +5,20 @@ namespace Consolette.Playground.Dashboards;
 /// <param name="Title">The name for people.</param>
 /// <param name="Description">One sentence.</param>
 /// <param name="Start">Begins it with numbers that are made up.</param>
-public sealed record DashboardInfo(string Name, string Title, string Description, Func<LiveDashboard> Start);
+public sealed record DashboardInfo(string Name, string Title, string Description, Func<LiveDashboard> Start)
+{
+    /// <summary>
+    /// Goes from this picture of a film to the next one, a second later. The numbers of a history stay as they are, so somebody walks through
+    /// it: down and back.
+    /// </summary>
+    public void Next(LiveDashboard live, int picture)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        live.Next();
+        if (Name == "commits" && picture % 2 == 1)
+            live.Press(new ConsoleKeyInfo('\0', picture < LiveDashboard.Period / 2 ? ConsoleKey.DownArrow : ConsoleKey.UpArrow, false, false, false));
+    }
+}
 
 /// <summary>A dashboard that runs without a console: it gets a moment, a key and a size, and gives a picture.</summary>
 public sealed class LiveDashboard

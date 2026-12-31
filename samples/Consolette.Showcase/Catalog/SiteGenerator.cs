@@ -67,7 +67,7 @@ internal sealed partial class SiteWriter
                 : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
         }
 
-        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, PlaygroundFile, "404.html" };
+        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, DashboardsFile, PlaygroundFile, "404.html" };
         string Free(string name)
         {
             string file = name + ".html";
@@ -93,6 +93,7 @@ internal sealed partial class SiteWriter
         foreach (TextPage text in _texts) MarkdownPage(text);
         foreach (Topic topic in _topics) TopicPage(topic);
         ComponentsPage();
+        DashboardsPage();
         if (HasProgram)
         {
             PlaygroundPage();
@@ -100,6 +101,7 @@ internal sealed partial class SiteWriter
         }
 
         NotFoundPage();
+        Films();
 
         // The colors are complete only after the last picture.
         Save("site.css", SiteGenerator.ReadEmbedded("site.css") + "\n/* The styles of the pictures. Their colors are in themes/. */\n" + _book.ClassCss());
@@ -121,7 +123,7 @@ internal sealed partial class SiteWriter
 
     // ------------------------------------------------------------------ the frame of every page
 
-    private enum Kind { Home, Page, Component, Play, NotFound }
+    private enum Kind { Home, Show, Page, Component, Play, NotFound }
 
     private void Page(string file, string title, string description, string body, Kind kind = Kind.Page, string head = "")
     {
@@ -133,6 +135,7 @@ internal sealed partial class SiteWriter
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="{ThemePaint.Of(ThemeNames.All[0].Theme).Page}">
             <title>{SiteText.Escape(name)}</title>
             <meta name="description" content="{SiteText.Escape(description)}">
             <meta property="og:type" content="website">
@@ -151,9 +154,9 @@ internal sealed partial class SiteWriter
             <link rel="stylesheet" id="theme" href="themes/{SiteText.Slug(ThemeNames.All[0].Name)}.css">
             <script>{HeadScript}</script>
             {head}</head>
-            <body class="{kind switch { Kind.Home => "home", Kind.Play => "inside wide", Kind.Component => "inside component", _ => "inside" }}">
+            <body class="{kind switch { Kind.Home => "home", Kind.Show => "home show", Kind.Play => "inside wide", Kind.Component => "inside component", _ => "inside" }}">
             <a class="skip" href="{(kind == Kind.NotFound ? file : "")}#content">Skip to the content</a>
-            <header class="top">
+            <header class="top ground">
             <a class="brand" href="index.html"{(kind == Kind.Home ? " aria-current=\"page\"" : "")}><img src="icon.svg" alt="" width="28" height="28">{Title}</a>
             <nav class="links" aria-label="Main pages">{string.Concat(MainPages().Select(p => Link(p.File, p.Label, file)))}</nav>
             <button type="button" class="find" id="search" aria-haspopup="dialog" aria-label="Find a component" hidden>{Icons.Search}<span>Find a component</span><kbd></kbd></button>
@@ -167,7 +170,7 @@ internal sealed partial class SiteWriter
             {body}
             </main>
             </div>
-            <footer class="bottom"><div><p>Every picture here is drawn by the library, and every example is compiled and run before a commit.</p><p><a href="{Repository}">Source</a><a href="{Repository}/issues">Questions and bugs</a><a href="{Repository}/blob/main/LICENSE">MIT license</a></p></div></footer>
+            <footer class="bottom ground"><div><p>Every picture here is drawn by the library, and every example is compiled and run before a commit.</p><p><a href="{Repository}">Source</a><a href="{Repository}/issues">Questions and bugs</a><a href="{Repository}/blob/main/LICENSE">MIT license</a></p></div></footer>
             <p class="quiet" id="spoken" role="status"></p>
             <script src="site.js"></script>
             </body>
@@ -196,6 +199,7 @@ internal sealed partial class SiteWriter
     {
         yield return ("getting-started.html", "Getting started");
         yield return (ComponentsFile, "Components");
+        yield return (DashboardsFile, "Dashboards");
         // "#try" says that somebody wants to play: the page begins at once.
         if (HasProgram) yield return (PlaygroundFile + "#try", "Playground");
         foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) yield return (topic.File, topic.Name);
@@ -245,7 +249,17 @@ internal sealed partial class SiteWriter
         Index("page", text.Page.Title, text.File, "", text.Page.Description, text.Page.Title == "In your shell" ? ["bash", "zsh", "fish", "powershell", "cui", "shell script", "command line tool"] : null);
         foreach (var (id, words) in text.Page.Headings) Index("example", words, $"{text.File}#{id}", text.Page.Title);
         string html = LinksOfPages(text.Page.Html, "docs/");
-        Page(text.File, text.Page.Title, Short(text.Page.Description), $"<h1>{SiteText.Escape(text.Page.Title)}</h1>\n{OnThisPage(text.Page.Headings)}<div class=\"text\">{html}</div>");
+        Page(text.File, text.Page.Title, Short(text.Page.Description), Intro(text.Page.Title, ref html) + $"<div class=\"body\">{OnThisPage(text.Page.Headings)}<div class=\"text\">{html}</div></div>");
+    }
+
+    /// <summary>The top of a page of text. The first paragraph says what it is about, so it stands there and no longer in the text.</summary>
+    private static string Intro(string title, ref string html)
+    {
+        const string From = "<p>", To = "</p>";
+        string first = "";
+        if (html.TrimStart().StartsWith(From, StringComparison.Ordinal) && html.IndexOf(To, StringComparison.Ordinal) is > 0 and var end)
+            (first, html) = (html[(html.IndexOf(From, StringComparison.Ordinal) + From.Length)..end], html[(end + To.Length)..]);
+        return $"<div class=\"intro ground\"><h1>{SiteText.Escape(title)}</h1>{(first.Length == 0 ? "" : $"<p class=\"lead\">{first}</p>")}</div>\n";
     }
 
     /// <summary>A link to another Markdown file goes to its page, or to the file on GitHub when it has none. The text comes from a file in this folder.</summary>
@@ -267,7 +281,7 @@ internal sealed partial class SiteWriter
     {
         const string Description = "The first steps with Consolette: add the library, print a table, put parts into each other, choose a theme.";
         Index("page", "Getting started", "getting-started.html", "", Description, ["install", "nuget", "package", "quick start", "hello world", "first steps", "requirements", ".net 10", "tutorial"]);
-        var body = new StringBuilder("<h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p><div class=\"text\">");
+        var body = new StringBuilder("<div class=\"intro ground\"><h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p></div>\n<div class=\"body\"><div class=\"text\">");
         int listed = body.Length - "<div class=\"text\">".Length;
         var parts = new List<(string Id, string Text)>();
         void Text(string markdown) => body.Append(SiteMarkdown.Html(markdown, parts));
@@ -367,7 +381,7 @@ internal sealed partial class SiteWriter
         foreach (var (name, why) in new[] { ("Recipes", "short answers to “how do I do that?”"), ("Table", "all looks and options of tables"), ("Themes", "every set of colors with the same picture") })
             if (_topics.FirstOrDefault(t => t.Name == name) is { } topic) body.Append($"<li><a href=\"{topic.File}\">{name}</a>: {why}</li>");
         foreach (TextPage text in _texts) body.Append($"<li><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a></li>");
-        body.Append($"<li><a href=\"{ComponentsFile}\">Components</a>: everything at a glance</li></ul></div>");
+        body.Append($"<li><a href=\"{ComponentsFile}\">Components</a>: everything at a glance</li></ul></div></div>");
         Page("getting-started.html", "Getting started", Description, body.Insert(listed, OnThisPage(parts)).ToString());
     }
 
@@ -377,7 +391,6 @@ internal sealed partial class SiteWriter
 
     private void NotFoundPage() =>
         Page("404.html", "Page not found", "This page does not exist.",
-            "<h1>Page not found</h1><p class=\"lead\">There is no page at this address. It may have a new name.</p>"
-            + Plain(() => Callout.Warning("Nothing to show here.").Title("404").Add("Search with Ctrl+K or go back to the start.").Style(CalloutStyles.Box))
-            + "<p><a class=\"button\" href=\"index.html\">Go to the start page</a> <a href=\"" + ComponentsFile + "\">See all components</a></p>", Kind.NotFound);
+            $"<div class=\"lost ground\">{Letters("404")}<h1>Page not found</h1><p class=\"lead\">There is no page at this address. It may have a new name.</p>"
+            + $"<p><a class=\"button\" href=\"index.html\">Go to the start page</a> <a href=\"{ComponentsFile}\">See all components</a></p></div>", Kind.NotFound);
 }

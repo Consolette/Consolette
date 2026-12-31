@@ -1,3 +1,5 @@
+using Consolette.Playground.Dashboards;
+
 namespace Consolette.Playground;
 
 /// <summary>A component while somebody plays with it: it takes keys, moves and gives an answer.</summary>
@@ -23,8 +25,11 @@ internal abstract class Stage
     {
     }
 
-    /// <summary>Lets time pass.</summary>
-    public virtual void Pass(double seconds)
+    /// <summary>Lets time pass. Returns true when there is another picture now.</summary>
+    public virtual bool Pass(double seconds) => false;
+
+    /// <summary>Goes from the beginning to a picture of the film that the website has of it.</summary>
+    public virtual void GoTo(int picture, int width, int height)
     {
     }
 }
@@ -43,6 +48,40 @@ internal sealed class KeyStage<T>(T shown, Func<T, ConsoleKeyInfo, bool> press) 
     public override bool TakesKeys => true;
 
     public override void Press(ConsoleKeyInfo key) => press(shown, key);
+}
+
+/// <summary>A dashboard. It moves and takes keys at the same time.</summary>
+internal sealed class DashboardStage(DashboardInfo info) : Stage
+{
+    private readonly LiveDashboard _live = info.Start();
+    private double _time;
+
+    public override UiComponent Picture(int width, int height) => new Place(_live.DrawWithKeys(width, height)).Height(height);
+
+    public override bool TakesKeys => true;
+
+    public override bool Moves => true;
+
+    public override void Press(ConsoleKeyInfo key) => _live.Press(key);
+
+    /// <summary>Every second is a moment. After a break, for example in another tab of the browser, it goes on where it was.</summary>
+    public override bool Pass(double seconds)
+    {
+        _time += Math.Clamp(seconds, 0, 1);
+        if (_time < 1) return false;
+        _time -= 1;
+        _live.Next();
+        return true;
+    }
+
+    public override void GoTo(int picture, int width, int height)
+    {
+        for (int i = 0; i < picture; i++)
+        {
+            info.Next(_live, i);
+            if (i == LiveDashboard.Period / 2) Picture(width, height).ToText(width); // a list that was drawn here knows how far down it was
+        }
+    }
 }
 
 /// <summary>
@@ -157,7 +196,12 @@ internal sealed class FilmStage(Action<FilmClock> program) : Stage
 
     private int At => Math.Min((int)(_time * 1000 / StepMs), _film.Count - 1);
 
-    public override void Pass(double seconds) => _time += Math.Max(0, seconds);
+    public override bool Pass(double seconds)
+    {
+        int before = At;
+        _time += Math.Max(0, seconds);
+        return At != before;
+    }
 
     public override UiComponent Picture(int width, int height)
     {
@@ -207,12 +251,19 @@ internal sealed class AgainStage(Action show) : Stage
 
     public override bool Moves => true;
 
-    public override void Pass(double seconds) => _time = seconds >= LongBreak ? 0 : _time + Math.Max(0, seconds);
+    private int At => (int)(_time * 1000 / StepMs) % Math.Max(1, _film.Count);
+
+    public override bool Pass(double seconds)
+    {
+        int before = At;
+        _time = seconds >= LongBreak ? 0 : _time + Math.Max(0, seconds);
+        return At != before;
+    }
 
     public override UiComponent Picture(int width, int height)
     {
         if (_recorded != (width, ThemeManager.Current, UI.Language)) (_film, _recorded) = (Record(width), (width, ThemeManager.Current, UI.Language));
-        return _film[(int)(_time * 1000 / StepMs) % _film.Count];
+        return _film[At];
     }
 
     private List<UiComponent> Record(int width)

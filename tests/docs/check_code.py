@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compiles and runs every C# example a reader can copy: README.md, docs/GUIDE.md, docs/EXTENDING.md, the getting
-started page and the code under every example of the website.
+"""Compiles and runs everything a reader can copy: the C# examples of README.md, docs/GUIDE.md, docs/EXTENDING.md, of the
+getting started page and under every picture of the website, the lines for a shell, and the dashboards.
 
 usage: python3 tests/docs/check_code.py <site dir> [--keep]
 
@@ -16,14 +16,18 @@ README.md, GUIDE.md, EXTENDING.md and getting-started.html must stand on their o
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
+A line for a shell (data-shell) runs in bash with the real command cui, and it must print the picture beside it. There
+"df" and "git" print the texts of ShellLines.cs. The dashboards are whole programs: check_dashboards.py uses them.
 Needs a finished Release build. Snippets that wait for a key, that move or that print the time of now are compiled
 but not run.
 """
-import glob, html, os, re, shutil, subprocess, sys, tempfile
+import glob, html, os, re, shutil, subprocess, sys, tempfile, textwrap
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SITE = os.path.abspath(sys.argv[1])
 SAMPLE = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "SampleData.cs")
+SHELL_LINES = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "Site", "ShellLines.cs")
+CUI = os.path.join(ROOT, "src", "Consolette.Cli", "bin", "Release", "net10.0")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
 NOT_RUN = re.compile(r"\bUI\.(Ask|Arrange|Select|Search|Confirm|Pick|Slide|Toggle|Rate|Dialog|Palette|Guide|Fill|WaitForKey)|\.(Ask|AskAsync|TryAsk)\(|\.Start\((?!new )|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track|Time|Countdown)\(|\.Down\(TimeSpan|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bUI\.(Terminal|Copy|Notify)\b|\bPicture\.Load\(|\bUI\.(Together|Download|Browse|Pager)|\bIAsyncEnumerable\b|\.Browse\(|\bnew Pager\(|\bkeys => keys\b|\bUI\.CatchErrors\(")
 PAGES = {"README.md": "README.md", "GUIDE.md": os.path.join("docs", "GUIDE.md"), "EXTENDING.md": os.path.join("docs", "EXTENDING.md")}
@@ -52,6 +56,8 @@ def collect():
                 yield page, f"block {i}", code, True, pictures
             continue
         for part in re.split(r'(?=<div class="example[" ])', source)[1:]:
+            if is_for_a_shell(part):
+                continue
             part = part.split('<a class="thumb"')[0]  # small pictures after the last example belong to other pages
             name = re.search(r'<span class="name">(.*?)</span>', part, re.S)
             code = re.search(r'<details class="code".*?<pre[^>]*>(.*?)</pre>', part, re.S)
@@ -60,6 +66,31 @@ def collect():
                 yield page, text(name.group(1)) if name else "?", text(code.group(1)), False, pictures
             elif page != "components.html":
                 yield page, text(name.group(1)) if name else "?", "", False, pictures
+
+
+def is_for_a_shell(part):
+    return "data-shell" in part.split(">", 1)[0]
+
+
+def shell_lines():
+    """Runs every line for a shell. Returns how many there are, and what is wrong with them."""
+    source, wrong, number = open(os.path.join(SITE, "index.html"), encoding="utf-8").read(), [], 0
+    with tempfile.TemporaryDirectory(prefix="consolette-shell-") as work:
+        # Every computer has other disks and files, so these two commands say here what stands in the file.
+        for name, said in re.findall(r'public const string (\w+) = """\n(.*?)\n *""";', open(SHELL_LINES, encoding="utf-8").read(), re.S):
+            command = os.path.join(work, name.lower())
+            with open(command, "w", encoding="utf-8") as f:
+                f.write(f"#!/bin/sh\ncat <<'END'\n{textwrap.dedent(said)}\nEND\n")
+            os.chmod(command, 0o755)
+        env = dict(os.environ, PATH=os.pathsep.join([work, CUI, os.environ["PATH"]]), COLUMNS="58", LC_ALL="en_US.UTF-8")
+        for part in filter(is_for_a_shell, re.split(r'(?=<div class="example[" ])', source)):
+            number += 1
+            line = text(re.search(r"<code>(.*?)</code>", part, re.S).group(1))
+            done = subprocess.run(["bash", "-c", "set -o pipefail; " + line], cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            printed, shown = ([row.rstrip() for row in t.strip("\n").split("\n")] for t in (done.stdout.decode("utf-8", "replace"), pictures_of(part)[0]))
+            if done.returncode != 0 or printed != shown:
+                wrong.append(f"index.html / {line}: exit code {done.returncode}, and it does not print the picture beside it but:\n" + "\n".join(printed) + "\n" + done.stderr.decode("utf-8", "replace"))
+    return number, wrong
 
 
 def pictures_of(part):
@@ -209,10 +240,12 @@ def main():
                 fail(k, "the picture shows something else: " + "; ".join(
                     f"{what} {', '.join(found[:5])}" for what, found in (("not printed:", missing), ("not in the picture:", extra)) if found))
 
-    for _, line in sorted(failures):
+    lines, wrong = shell_lines()
+    for line in [line for _, line in sorted(failures)] + wrong:
         print("[FAIL]", line)
-    bad = len({k for k, _ in failures})
-    print(f"check_code: {len(snippets)} snippets, {len(compiled)} compiled, {len(calls)} run, {bad} FAILED")
+    bad = len({k for k, _ in failures}) + len(wrong)
+    print(f"check_code: {len(snippets)} snippets, {len(compiled)} compiled, {len(calls)} run, {lines} lines for a shell, {bad} FAILED", flush=True)
+    bad += subprocess.run([sys.executable, os.path.join(ROOT, "tests", "docs", "check_dashboards.py"), SITE]).returncode
     if "--keep" in sys.argv:
         print("kept:", work)
     else:

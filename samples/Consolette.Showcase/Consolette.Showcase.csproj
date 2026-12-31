@@ -25,6 +25,8 @@
     <EmbeddedResource Include="Catalog/play.css" />
     <EmbeddedResource Include="Catalog/play.js" />
     <EmbeddedResource Include="../../README.md" LogicalName="README.md" />
+    <!-- The code of the dashboards. A reader of the website can take it. -->
+    <EmbeddedResource Include="../Consolette.Playground/Dashboards/*.cs;Dashboards/*.cs" LogicalName="code:%(Filename)%(Extension)" />
     <!-- Every one of these files becomes a page of the website. -->
     <EmbeddedResource Include="../../docs/SHELLS.md" LogicalName="page:SHELLS.md" Condition="Exists('../../docs/SHELLS.md')" />
     <EmbeddedResource Include="../../docs/pages/*.md" LogicalName="page:%(Filename)%(Extension)" />

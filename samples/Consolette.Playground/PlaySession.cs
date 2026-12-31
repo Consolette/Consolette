@@ -148,8 +148,18 @@ public sealed class PlaySession
     /// <summary>Gives a key by its name: "a", "Enter", "ArrowDown", "Backspace", "Ctrl+A". The names of a web page work as they are.</summary>
     public bool Press(string key) => Press(KeyNames.Parse(key));
 
-    /// <summary>Lets some time pass for something that moves.</summary>
-    public void Pass(double seconds) => _stage?.Pass(seconds);
+    /// <summary>Lets some time pass for something that moves. Returns true when there is another picture now.</summary>
+    public bool Pass(double seconds) => _stage?.Pass(seconds) ?? false;
+
+    /// <summary>
+    /// Goes to a picture of the film of a dashboard, right after the beginning. So the dashboard takes the place of its film, and nobody sees
+    /// a cut. Everything else has no film and stays as it is.
+    /// </summary>
+    public void GoTo(int picture, int width, int height) => Live(stage =>
+    {
+        stage.GoTo(picture, Math.Max(1, width), Math.Max(4, height));
+        return true;
+    });
 
     // ------------------------------------------------------------------ for a web page
 

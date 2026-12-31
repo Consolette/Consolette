@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Consolette.Playground;
+using Consolette.Playground.Dashboards;
 using Consolette.Showcase.Catalog;
 using Consolette.Showcase.Catalog.Site;
 using Xunit;
@@ -72,7 +74,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     [GeneratedRegex("\\.(S\\w+)\\{")] private static partial Regex ClassRule();
     [GeneratedRegex("<b class=\"?(S[0-9a-z]+)")] private static partial Regex ClassUse();
     [GeneratedRegex("(--c\\w+):")] private static partial Regex VariableValue();
-    [GeneratedRegex("""<b class="?(?:S[0-9a-z]+ )?([ou]\d)"?>(.*?)</b>""", RegexOptions.Singleline)]
+    [GeneratedRegex("""<b class="?(?:S[0-9a-z]+ )?([ouqlr][0-9a-f])"?>(.*?)</b>""", RegexOptions.Singleline)]
     private static partial Regex BlockText();
 
     [GeneratedRegex("var\\((--c\\w+)\\)")] private static partial Regex VariableUse();
@@ -230,14 +232,13 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
             foreach (Match m in BlockText().Matches(File.ReadAllText(file)))
             {
                 string block = m.Groups[1].Value, text = m.Groups[2].Value;
-                char only = block == "o4" ? '▀' : (char)('▁' + block[1] - '1');
-                Assert.True(text.Trim([only, '\n']).Length == 0, $"{Path.GetFileName(file)}: \"{m.Value}\"");
+                Assert.True(text.All(c => c == '\n' || HtmlCells.BlockClass(c) == block), $"{Path.GetFileName(file)}: \"{m.Value}\"");
                 blocks.Add(block);
             }
         }
 
         string css = site.Read("site.css");
-        Assert.All(["o4", "u1", "u4", "u8"], block => Assert.Contains(block, blocks));
+        Assert.All(["o4", "u1", "u4", "u8", "l4", "r4", "q9"], block => Assert.Contains(block, blocks));
         Assert.All(blocks, block => Assert.Contains($"pre .{block} {{ background", css));
     }
 
@@ -364,7 +365,8 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
             Assert.True(new FileInfo(file).Length < 500_000, $"{Path.GetFileName(file)} has {new FileInfo(file).Length:N0} bytes");
         long all = Directory.GetFiles(site.Plain, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
         int examples = Catalog.Catalog.All.Count;
-        Assert.True(all < 1_000_000 + examples * 6_000, $"the site has {all:N0} bytes for {examples} examples");
+        int dashboards = LiveDashboard.All.Count; // each has a film for three widths, a picture and its whole program
+        Assert.True(all < 1_000_000 + examples * 6_000 + dashboards * 150_000, $"the site has {all:N0} bytes for {examples} examples and {dashboards} dashboards");
     }
 
     [Fact]
@@ -404,8 +406,7 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         Assert.Contains("<a href=\"shells.html\">Use it from a shell</a>", site.ReadOnline("index.html"));
 
         string html = site.ReadOnline("shells.html");
-        Assert.Contains("<h1>Use it from a shell</h1>", html);
-        Assert.Contains("<p>Draw <em>tables</em> and <strong>charts</strong> in <code>zsh</code>, see <a href=\"https://github.com/Consolette/Consolette/blob/main/docs/NEW_COMPONENT.md\">the guide</a> or <a href=\"https://github.com/Consolette/Consolette/blob/main/README.md#speed\">the start</a>.</p>", html);
+        Assert.Contains("<div class=\"intro ground\"><h1>Use it from a shell</h1><p class=\"lead\">Draw <em>tables</em> and <strong>charts</strong> in <code>zsh</code>, see <a href=\"https://github.com/Consolette/Consolette/blob/main/docs/NEW_COMPONENT.md\">the guide</a> or <a href=\"https://github.com/Consolette/Consolette/blob/main/README.md#speed\">the start</a>.</p>", html);
         Assert.Contains("<h2 id=\"install\"><a href=\"#install\">Install</a></h2>", html);
         Assert.Contains("<b class=m>cui</b> table &lt; servers.csv   <b class=c># draws &lt;b&gt;</b></code></pre>", html);
         Assert.Contains("<th class=\"center\">Works</th></tr></thead><tbody><tr><td>zsh</td><td class=\"center\">yes</td></tr>", html);

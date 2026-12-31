@@ -12,7 +12,7 @@ A second Chrome then uses the pages with real keys: the search, the menu, the li
 and the components of a site that was made with --program (play_check.py).
 """
 import concurrent.futures, glob, html, json, os, platform, re, shutil, subprocess, sys, tempfile, time
-import play_check
+import page_check, play_check
 
 CHROME = next((c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome"), shutil.which("chromium")] if c and os.path.exists(c)), None)
@@ -21,6 +21,8 @@ PROBE = r"""
 <script>
 window.addEventListener('load', () => setTimeout(async () => {
   const R = [], ok = (n, c, d) => R.push([n, !!c, String(d ?? '')]);
+  const tell = () => parent.postMessage({ id: location.hash.slice(1), results: R, dark: matchMedia('(prefers-color-scheme: dark)').matches }, '*');
+  addEventListener('unhandledrejection', ev => { ok('no script stops with an error', false, ev.reason?.stack ?? ev.reason); tell(); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shown = e => e.getClientRects().length > 0;
   // Every color as red, green, blue: also oklab() and color-mix().
@@ -57,7 +59,7 @@ window.addEventListener('load', () => setTimeout(async () => {
     await setTheme(names[2]);
     const after = pictures.map(look), page = rgb(css(document.documentElement, '--bg').trim()).join();
     const own = e => e.dataset.fixedTheme || e.querySelector('.screen[style*="--bg"]');
-    const still = pictures.filter((e, i) => own(e) ? before[i] !== after[i] : before[i] === after[i] || rgb(css(e.querySelector('pre.term'), 'background-color')).join() !== page);
+    const still = pictures.filter((e, i) => own(e) ? before[i] !== after[i] : before[i] === after[i] || rgb(back(e.querySelector('pre.term'))).join() !== page);
     ok('theme picker changes every example', !still.length && !bad().length, still.length + ' wrong in ' + names[2] + ', first ' + (still[0]?.id || still[0]?.textContent.trim().slice(0, 20)));
     ok('most examples follow the picker', pictures.filter(own).length <= pick.options.length + 2, pictures.filter(own).length + ' keep their own theme');
     const blank = pictures.filter(e => /\n[ \n]*\n[ \n]*\n\s*$/.test(terms(e)[0]?.innerText ?? ''));
@@ -68,17 +70,20 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('every picture fits into its box', !cut.length, cut.length + ' cut, first in ' + (cut[0]?.closest('[id]')?.id ?? '') + ': ' + cut[0]?.scrollWidth + ' px in ' + cut[0]?.clientWidth);
 
     // Runs with the same class have the same colors, so one of each is enough. In a drawing with letters they are pixels.
-    const kinds = new Map();
-    document.querySelectorAll('pre.term b').forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style') + e.closest('.theme-combo')?.dataset.theme; if (!kinds.has(key) && !e.closest('[data-drawing]') && /[\p{L}\p{N}]/u.test(e.textContent)) kinds.set(key, e); });
-    const unreadable = [];
+    const kinds = where => {
+      const found = new Map();
+      document.querySelectorAll(where).forEach(e => { const key = e.className + e.closest('[style*="--bg"]')?.getAttribute('style') + e.closest('.theme-combo')?.dataset.theme; if (!found.has(key) && !e.closest('[data-drawing]') && /[\p{L}\p{N}]/u.test(e.textContent)) found.set(key, e); });
+      return [...found.values()];
+    };
+    const printed = kinds('pre.term:not(.live *) b'), unreadable = [];
     for (const name of names) {
       await setTheme(name);
-      for (const pre of new Set([...kinds.values()].map(e => e.closest('pre')))) if (contrast(css(pre, 'color'), css(pre, 'background-color')) < 2.5) unreadable.push(['the text color', name]);
-      for (const e of kinds.values()) {
+      const runs = [...printed, ...kinds('.live pre.term b')];  // a dashboard goes on meanwhile and has new ones
+      for (const pre of new Set(runs.map(e => e.closest('pre')))) if (contrast(css(pre, 'color'), back(pre)) < 2.5) unreadable.push(['the text color', name]);
+      for (const e of runs) {
         const drawnFor = e.closest('.theme-combo')?.dataset.theme ?? '*';  // other themes have a picture of their own
         if (drawnFor !== '*' && !e.closest('[data-fixed-theme]') && !drawnFor.split(' ').includes(name.replaceAll(' ', '-'))) continue;
-        const own = css(e, 'background-color'), behind = rgb(own)[3] === 0 ? css(e.closest('pre'), 'background-color') : own;
-        if (contrast(css(e, 'color'), behind) < 2.5) unreadable.push([e.textContent.trim().slice(0, 20), name]);
+        if (contrast(css(e, 'color'), back(e)) < 2.5) unreadable.push([e.textContent.trim().slice(0, 20), name]);
       }
     }
     ok('text is readable in every theme', !unreadable.length, unreadable.length + ' runs, for example "' + unreadable[0]?.[0] + '" in ' + unreadable[0]?.[1]);
@@ -114,7 +119,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   // The page itself takes its accent from the theme, so its own text must be readable in every theme too.
   if (pick) {
     const faint = new Set();
-    const texts = [...document.querySelectorAll('h1, h2, h3, .lead, .desc, main a, main p, nav a, .top a, .top button, .button, .what, .source b, .source code, summary, footer p, td, th, .toc a, .shots label, .ruler span, .said')].filter(e => shown(e) && e.textContent.trim());
+    const texts = [...document.querySelectorAll('h1, h2, h3, .lead, .desc, main a, main p, nav a, .top a, .top button, .button, .what, .source b, .source code, summary, footer p, td, th, .toc a, .monitor label span, .monitor output, .monitor .playbtn, .said')].filter(e => shown(e) && e.textContent.trim());
     const some = [...new Map(texts.map(e => [e.tagName + e.className + e.parentElement.tagName + e.parentElement.className + e.getAttribute('aria-current'), e])).values()];
     for (const option of pick.options) {
       await setTheme(option.value);
@@ -124,26 +129,58 @@ window.addEventListener('load', () => setTimeout(async () => {
     await setTheme(pick.options[0].value);
   }
 
-  const monitor = document.getElementById('monitor');
-  if (monitor) {
-    const fader = document.getElementById('width'), label = () => document.getElementById('columncount').textContent;
-    const visible = () => [...monitor.querySelectorAll('.theme-combo')].filter(shown);
-    const wrong = [], widths = new Set();
-    for (const key of document.querySelectorAll('input[name=shot]')) {
-      key.click();
-      for (let v = Number(fader.max); v >= 0; v--) {
+  // Every window with a dashboard: its film comes, also from a disk, and one picture of it stands there at every width.
+  for (const monitor of document.querySelectorAll('.monitor')) {
+    monitor.scrollIntoView({ block: 'center' });
+    const box = monitor.querySelector('.live'), fader = monitor.querySelector('input[type=range]'), label = () => monitor.querySelector('output').textContent;
+    const wrong = [], widths = new Set(), tabs = [...monitor.querySelectorAll('input[name=shot]')], place = () => box.dataset.live + ' at ' + label();
+    const look = () => {
+      const now = [...box.querySelectorAll('pre')].filter(shown), rows = now[0]?.textContent.split('\n') ?? [];
+      const right = Math.max(...[...now[0]?.children ?? []].map(row => row.getBoundingClientRect().right));
+      if (now.length !== 1 || rows.length !== Number(box.dataset.rows) || right > box.getBoundingClientRect().right + 1) wrong.push(place() + ': ' + now.length + ' pictures, ' + rows.length + ' rows, ' + Math.round(right - box.getBoundingClientRect().right) + ' px too wide');
+      return now[0];
+    };
+    for (const tab of tabs.length ? tabs : [null]) {
+      tab?.click();
+      for (const v of new Set([Number(fader.max), 80, 79, 44, Number(fader.min), Number(fader.max)]).values()) {
+        if (v > fader.max) continue;
         fader.value = v;
         fader.dispatchEvent(new Event('input'));
-        const now = visible(), pre = now[0]?.querySelector('pre');
-        widths.add(label());
-        if (now.length !== 1 || now[0].scrollWidth > now[0].clientWidth + 2) wrong.push(key.value + ' at ' + label() + ': ' + now.length + ' visible, ' + now[0]?.scrollWidth + ' px in ' + now[0]?.clientWidth);
+        const wide = v >= 124 ? 124 : v >= 80 ? 80 : 44;
+        for (let i = 0; i < 100 && !box.querySelector(`pre:only-child[data-columns="${wide}"]`); i++) await wait(50);
+        if (!box.querySelector(`pre:only-child[data-columns="${wide}"]`)) wrong.push(place() + ': the film did not come');
+        look();
       }
     }
-    ok('the large picture fits at every width', !wrong.length, wrong[0]);
-    const places = Number(fader.max) + 1;
+    ok('a dashboard fits at every width', !wrong.length, wrong.length + ' wrong, ' + wrong[0]);
+    for (let v = Number(fader.max); v >= Number(fader.min); v--) { fader.value = v; fader.dispatchEvent(new Event('input')); widths.add(label()); }
+    const places = Number(fader.max) - Number(fader.min) + 1;
     ok('every place of the control for the width has its own width', widths.size === places, places + ' places for ' + [...widths].join(', '));
-    ok('the control for the width is there when it can change something', shown(fader) === (places > 1), places + ' places');
+    ok('the control for the width is there when it can change something', shown(fader) === Number(fader.max) >= 80, fader.max + ' columns');
+    fader.value = fader.max;
+    fader.dispatchEvent(new Event('input'));
+    const before = box.textContent;
+    for (let i = 0; i < 100 && box.textContent === before; i++) await wait(50);
+    ok('a dashboard goes on by itself', box.textContent !== before, place());
   }
+  scrollTo(0, 0);
+
+  // Each small window of the start page wears its own theme.
+  const pads = [...document.querySelectorAll('.wall label')], dim = pads.filter(e => contrast(css(e.querySelector('span'), 'color'), back(e.querySelector('span'))) < 4.5);
+  ok('the name of every theme can be read in its own colors', !dim.length, dim.length + ', for example ' + dim[0]?.innerText);
+  if (pads.length) {
+    pads[3].querySelector('input').click();
+    await wait(300);
+    ok('a press on a theme gives it to the page', pick.value === pads[3].querySelector('input').value && document.querySelector('[data-theme-name]').textContent === pick.value.replaceAll(' ', ''), pick.value);
+    await setTheme(pick.options[0].value);
+  }
+
+  // A row that is not a whole number of dots high leaves thin lines in a picture made of blocks.
+  const seams = [...document.querySelectorAll('.cells pre.term')].filter(shown).filter(pre => {
+    const row = pre.getBoundingClientRect().height / pre.textContent.replace(/\n$/, '').split('\n').length * devicePixelRatio;
+    return Math.abs(row - Math.round(row)) > .02;
+  });
+  ok('the rows of a drawing touch each other', !seams.length, seams.length + ' pictures, first in ' + seams[0]?.closest('[id]')?.id);
 
   // The search works from a disk too. Its text is readable in every theme, also in the row that is chosen.
   document.getElementById('search').click();
@@ -180,7 +217,9 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
   ok('no address twice on a page', new Set(ids).size === ids.length, ids.filter((d, i) => ids.indexOf(d) !== i).slice(0, 3).join());
   ok('no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + ' px in ' + innerWidth);
-  parent.postMessage({ id: location.hash.slice(1), results: R, dark: matchMedia('(prefers-color-scheme: dark)').matches }, '*');
+  const covered = COVERED;
+  ok('nothing lies on something else', !covered.length, covered.length + ' times, first ' + covered[0]);
+  tell();
 }, 100));
 </script>
 """
@@ -212,6 +251,8 @@ def broken_links(site):
     """Links to files and parts of pages that do not exist. All links must be relative, so the site works in any folder."""
     pages = {os.path.relpath(p, site): open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(site, "**", "*.html"), recursive=True)}
     parts = {name: set(re.findall(r'\bid="([^"]+)"', text)) for name, text in pages.items()}
+    if "playground.html" in parts:  # "#banner" opens a component there
+        parts["playground.html"] |= {name.lower() for name in re.findall(r'\bdata-play="([^"]+)"', pages["playground.html"])}
     for name, text in pages.items():
         for link in map(html.unescape, re.findall(r'<(?:a|link|script|img)\b[^>]*?\b(?:href|src)="([^"]*)"', text)):
             if re.match(r"(https?:|mailto:|data:)", link):
@@ -259,7 +300,7 @@ def main():
         for page in sorted(glob.glob(os.path.join(site, "*.html"))):
             text = open(page, encoding="utf-8").read()
             text = re.sub(r"<base [^>]*>", "", text)  # only for a web server, here the pages come from the disk
-            open(page, "w", encoding="utf-8").write(text.replace("</body>", PROBE + "</body>"))
+            open(page, "w", encoding="utf-8").write(text.replace("</body>", PROBE.replace("COVERED", page_check.COVERED) + "</body>"))
             small = [(360, 740, "light")] if os.path.basename(page) == "index.html" else []  # room for one width of the large picture
             for width, height, scheme in ((1280, 900, "light"), (390, 844, "dark"), *small):
                 jobs.append({"id": f"job{len(jobs)}-{scheme}", "page": os.path.basename(page), "width": width, "height": height, "scheme": scheme})

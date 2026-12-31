@@ -67,7 +67,8 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
         ["Charts"] = new(["bar chart", "graph", "pie", "donut", "stacked bar", "share chart", "percentage", "horizontal bars"],
             ("ColumnChart", "standing bars, for time"), ("Gauge", "one value and its limit"), ("Histogram", "counts raw numbers"), ("Table", "the exact numbers"), ("Sparkline", "fits into a line")),
         ["ColumnChart"] = new(["vertical bar chart", "bar graph", "column graph", "monthly", "standing bars"],
-            ("Charts", "lying bars, for long names"), ("LineChart", "many points in time"), ("Histogram", "counts raw numbers"), ("Sparkline", "fits into a line")),
+            ("Charts", "lying bars, for long names"), ("LineChart", "many points in time"), ("Histogram", "counts raw numbers"), ("Sparkline", "fits into a line"))
+        { Cover = "One week" },
         ["LineChart"] = new(["line graph", "plot", "curve", "time series", "area chart", "trend", "graph"],
             ("Sparkline", "the same in one line"), ("ColumnChart", "few points in time"), ("ScatterChart", "points without an order"), ("Canvas", "draw a curve yourself"))
         { Cover = "Two areas" },
@@ -154,9 +155,11 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
         ["TabBar"] = new(["tabs", "tabbed", "navigation", "segmented control", "menu bar"],
             ("Section", "several parts open at once"), ("Steps", "a fixed order"), ("Split", "everything visible at once"), ("Select", "many choices")),
         ["Layout"] = new(["stack", "center", "align", "flexbox", "vertical", "spacing", "below each other"],
-            ("Columns", "only side by side"), ("Grid", "rows and columns"), ("Split", "areas of a whole window"), ("Overlay", "on top of each other")),
+            ("Columns", "only side by side"), ("Grid", "rows and columns"), ("Split", "areas of a whole window"), ("Overlay", "on top of each other"))
+        { Cover = "Everything in everything" },
         ["Grid"] = new(["css grid", "cells", "cards", "rows and columns", "matrix", "align"],
-            ("Columns", "one row"), ("Table", "data instead of components"), ("Split", "areas with names"), ("Layout", "freely placed")),
+            ("Columns", "one row"), ("Table", "data instead of components"), ("Split", "areas with names"), ("Layout", "freely placed"))
+        { Cover = "Widths and sides" },
         ["Split"] = new(["split pane", "sidebar", "areas", "regions", "master detail", "dashboard", "window layout"],
             ("Columns", "parts of the output"), ("Grid", "many parts of the same size"), ("FullScreen", "the program around it"), ("TabBar", "one part at a time")),
         ["Pager"] = new(["scroll", "more", "man page", "viewer", "long text", "paging"],

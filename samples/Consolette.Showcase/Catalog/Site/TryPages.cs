@@ -19,13 +19,11 @@ internal sealed partial class SiteWriter
     private bool HasProgram => _program is not null;
 
     /// <summary>
-    /// The first example of the start page. It becomes a real question when somebody presses a key on it. The same question is in the
-    /// playground, a test compares the two.
+    /// The question of the start page. It becomes a real one when somebody presses a key on it. The same question is in the playground, a
+    /// test compares the two.
     /// </summary>
-    internal static Example Living { get; } = Asked.Of("Home", "Press a key",
-        "This is no recording. The library itself runs in your browser as soon as you press a key.", "string city",
-        () => new Select<string>("Which city?")
-            .Items("London", "Leeds", "Durham", "Bolton", "Bury"));
+    internal static Example Living { get; } = Example.Of("Home", "Ask a question", "", () => new Select<string>("Which city?").Items(SampleData.cities),
+        code: "var city = UI.Select(\"Which city?\", cities);");
 
     /// <summary>True for a component with something to change or to press.</summary>
     private static bool CanTry(Topic topic) => PlayPanel.Has(topic.Name);
@@ -66,10 +64,12 @@ internal sealed partial class SiteWriter
         Save("play.js", SiteGenerator.ReadEmbedded("play.js").Replace("\"CODE\"", Quote(SiteText.CSharpWords), StringComparison.Ordinal));
     }
 
-    /// <summary>The button on the page of a component, and the place where the living component comes.</summary>
-    private static string TryIt(string component) =>
-        $"<p class=\"start\"{OnlyLiving}><button type=\"button\" class=\"button\" data-start>Try it</button><span>Change it, press keys and take the code.</span></p>"
-        + $"<section id=\"try\" class=\"play\" data-component=\"{SiteText.Escape(component)}\" aria-label=\"Try it\" hidden></section>";
+    /// <summary>The button on the page of a component.</summary>
+    private const string TryIt = $"<p class=\"start\"{OnlyLiving}><button type=\"button\" class=\"button\" data-start>Try it</button><span>Change it, press keys and take the code.</span></p>";
+
+    /// <summary>The place where the living component comes.</summary>
+    private static string TryHere(string component) =>
+        $"<section id=\"try\" class=\"play ground\" data-component=\"{SiteText.Escape(component)}\" aria-label=\"Try it\" hidden></section>";
 
     /// <summary>The link that opens the living component with this look. Only for a look that the playground has too.</summary>
     private string TryLook(Topic topic, Example look)
@@ -80,16 +80,20 @@ internal sealed partial class SiteWriter
             ? $"<a class=\"small\" href=\"#try?Style={name}\" aria-label=\"Try the look {name}\"{OnlyLiving}>Try</a>" : "";
     }
 
+    /// <summary>With these somebody can begin who does not know the names yet.</summary>
+    internal static readonly string[] Starts = ["Table", "LineChart", "Select", "Heatmap", "Calendar", "Banner"];
+
     private void PlaygroundPage()
     {
         const string Description = "Every component in your browser: change it, use it with the keys and take the code.";
         Index("page", "Playground", PlaygroundFile, "", Description, ["try", "online", "demo", "sandbox", "live editor"]);
         string cannot = "This needs a web server and a browser of the last years. <a href=\"components.html\">The list of components</a> shows pictures of everything.";
         Page(PlaygroundFile, "Playground", Description,
-            $"<h1>Playground</h1><p class=\"lead\" data-no-living>{cannot}</p>"
+            $"<div class=\"intro gallery ground cells\"><h1>Playground</h1><p class=\"lead\" data-no-living>{cannot}</p>"
             + $"<div class=\"start\"{OnlyLiving}><p class=\"lead\">Choose a component. Change it, use it with the keys and take the code. The library itself runs in this page.</p>"
-            + "<p><a class=\"button\" href=\"#try\">Start</a></p></div>"
-            + $"<section id=\"try\" class=\"play\" data-first=\"{(_topics.Find(t => t.Name == "Table") ?? _topics.First(CanTry)).Name}\" aria-label=\"The component\" hidden></section>",
+            + "<p><a class=\"button\" href=\"#try\">Start</a></p><section class=\"group\"><h2>Or begin with one of these</h2><div class=\"tiles\">"
+            + string.Concat(_topics.Where(t => Starts.Contains(t.Name)).Select(t => Cover(t, t.Blurb, "#" + Path.GetFileNameWithoutExtension(t.File)))) + "</div></section></div></div>\n"
+            + $"<section id=\"try\" class=\"play ground\" data-first=\"{(_topics.Find(t => t.Name == "Table") ?? _topics.First(CanTry)).Name}\" aria-label=\"The component\" hidden></section>",
             Kind.Play, "<link rel=\"stylesheet\" href=\"play.css\">\n");
     }
 

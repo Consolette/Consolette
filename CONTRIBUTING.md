@@ -62,4 +62,8 @@ dotnet run --project samples/Consolette.Showcase -c Release -- --site site --pro
 python3 -m http.server --directory site --bind 127.0.0.1
 ```
 
-GitHub publishes it after every green build of `main` (`pages.yml`).
+The live dashboards are in `samples/Consolette.Playground/Dashboards`, and what reads their real numbers is in `samples/Consolette.Showcase/Dashboards`. The website joins both into one file that people can copy. `tests/docs/check_dashboards.py` compiles these files and uses them in a terminal.
+
+`python3 tests/site/site_check.py site` opens every page in Chrome, wide and narrow, in every theme, and uses it with the keyboard and the mouse. It needs about two minutes and runs on GitHub too.
+
+GitHub publishes the website after every green build of `main` (`pages.yml`).

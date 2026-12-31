@@ -28,6 +28,8 @@ public static class SampleData
     public static readonly Folder project =
         new("shop", [new("src", [new("Cart.cs"), new("Checkout.cs")]), new("tests", [new("CartTests.cs")]), new("README.md")]);
 
+    public static readonly string[] cities = ["London", "Leeds", "Durham", "Bolton", "Bury"];
+
     public static readonly double[] load = [12, 18, 25, 41, 38, 52, 70, 93, 88, 61, 45, 47, 40, 28, 19, 22];
 
     // One day of a server, a value every ten minutes.

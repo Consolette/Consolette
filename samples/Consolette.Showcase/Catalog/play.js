@@ -1,5 +1,6 @@
 // The living components. site.js loads this file with the first press of "Try it" and never before. The program behind it is
-// samples/Consolette.Web: it makes the pictures and the code, this file gives it values, keys and the size of the box.
+// samples/Consolette.Web: it makes the pictures and the code, this file gives it values, keys and the size of the box. Everything that
+// lives on a page has a place in the program, and its number goes with every call.
 
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -13,7 +14,7 @@ const button = (text, press, properties = {}) => make('button', { type: 'button'
 
 // ---------------------------------------------------------------- the program
 
-let app, loading;
+let app, loading, places = 0;
 
 /** Loads the program once. "step" gets a number from 0 to 1 while the files come. */
 function load(step = () => { }) {
@@ -59,7 +60,8 @@ function nameOf(ev) {
 
 /** The picture in its box, the line below it and the keys for a finger. */
 class Terminal {
-  #site; #rows; #html = ''; #columns = 0; #state = {}; #played = 0; #ended = 0; #isPaused; #before; #clock;
+  place = places++; state = {}; isPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  #site; #rows; #html = ''; #columns = 0; #played = 0; #ended = 0; #before; #clock;
 
   /** @param screen The box of the picture. @param rows The rows of the window that the program sees. */
   constructor(screen, site, rows) {
@@ -78,16 +80,15 @@ class Terminal {
     screen.classList.add('living');
     screen.addEventListener('keydown', ev => this.#key(ev));
     screen.addEventListener('paste', ev => { if (this.#takes()) { ev.preventDefault(); this.press(...ev.clipboardData.getData('text').slice(0, 200)); } });
-    screen.addEventListener('focus', ev => { if (ev.relatedTarget && !this.line.contains(ev.relatedTarget)) this.#before = ev.relatedTarget; this.#say(); });
-    screen.addEventListener('blur', () => this.#say());
+    screen.addEventListener('focus', ev => { if (ev.relatedTarget && !this.line.contains(ev.relatedTarget)) this.#before = ev.relatedTarget; this.say(); });
+    screen.addEventListener('blur', () => this.say());
     this.#typing();
-    new ResizeObserver(() => { if (app && this.#html && this.#measure() !== this.#columns) this.draw(); }).observe(screen);
+    new ResizeObserver(() => { if (app && this.#html && this.columns() !== this.#columns) this.draw(); }).observe(screen);
     document.addEventListener('themechange', () => { if (this.#html) this.draw(); });
-    this.#isPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   /** The number of columns that fit into the box. */
-  #measure() {
+  columns() {
     const ruler = make('pre', { className: 'term ruler', textContent: '0'.repeat(100) });
     this.screen.append(ruler);
     const one = ruler.getBoundingClientRect().width / 100, style = getComputedStyle(this.screen);
@@ -103,22 +104,22 @@ class Terminal {
     this.#played = performance.now();
     this.#ended = 0;
     this.draw();
-    // Who does not want motion sees the end of the work.
-    if (this.#state.moves && this.#isPaused) { app.Pass(3600); this.draw(); }
+    // Who does not want motion sees the end of the work. What takes keys has no end.
+    if (this.state.moves && !this.state.takesKeys && this.isPaused) { app.Pass(this.place, 3600); this.draw(); }
     clearInterval(this.#clock);
-    if (this.#state.moves) this.#clock = setInterval(() => this.#move(), 100);
+    if (this.state.moves) this.#clock = setInterval(() => this.#move(), 100);
   }
 
   again() {
-    app.Restart();
+    app.Restart(this.place);
     this.begin();
   }
 
   draw() {
     if (!this.screen.isConnected) { clearInterval(this.#clock); return; }
-    this.#columns = this.#measure();
-    const html = app.Draw(this.#site.theme(), this.#columns, this.#rows);
-    this.#state = JSON.parse(app.State());
+    this.#columns = this.columns();
+    const html = app.Draw(this.place, this.#site.theme(), this.#columns, this.#rows);
+    this.state = JSON.parse(app.State(this.place));
     if (html !== this.#html) {
       this.#html = html;
       this.screen.innerHTML = html;
@@ -126,27 +127,27 @@ class Terminal {
       Object.assign(this.screen.style, { backgroundColor: picture.style.backgroundColor, color: picture.style.color });
       for (const link of all('a', picture)) Object.assign(link, { target: '_blank', rel: 'noopener nofollow' });
       // A list that becomes shorter while somebody types must not move the page.
-      this.screen.style.minHeight = this.screen.offsetHeight + 'px';
+      this.screen.style.minHeight = this.screen.getBoundingClientRect().height + 'px';
     }
-    const takes = Boolean(this.#state.takesKeys);
+    const takes = Boolean(this.state.takesKeys);
     if (takes) this.screen.tabIndex = 0; else this.screen.removeAttribute('tabindex');
     this.screen.role = takes ? 'application' : 'img';
     this.keys.hidden = !takes;
-    this.#say();
+    this.say();
   }
 
   #takes() {
-    return this.#state.takesKeys && !this.#state.isDone;
+    return this.state.takesKeys && !this.state.isDone;
   }
 
   /** Gives keys to the component. After its end Enter begins again. */
   press(...names) {
-    if (!this.#state.takesKeys) return;
-    if (this.#state.isDone) {
+    if (!this.state.takesKeys) return;
+    if (this.state.isDone) {
       if (names[0] === 'Enter') this.again();
       return;
     }
-    for (const name of names) app.Press(name);
+    for (const name of names) app.Press(this.place, name);
     this.draw();
   }
 
@@ -155,8 +156,10 @@ class Terminal {
     if (ev.target !== this.screen || !name || !this.#takes() && name !== 'Enter' && name !== 'Escape') return;
     ev.preventDefault();
     ev.stopPropagation();
+    const before = this.#html;
     this.press(name);
-    if (name === 'Escape') this.#leave();
+    // Esc can also be for the picture: it ends the search in a list, and only the next one gives the keys back.
+    if (name === 'Escape' && (this.state.isDone || this.#html === before)) this.#leave();
   }
 
   /** The focus goes back to where it was. After an answer the next thing is to ask again. */
@@ -191,23 +194,23 @@ class Terminal {
   #move() {
     const now = performance.now(), place = this.screen.getBoundingClientRect(), passed = (now - this.#played) / 1000;
     this.#played = now;
-    if (this.#isPaused || document.hidden || place.bottom < 0 || place.top > innerHeight) return;
-    if (!this.#state.isDone) { app.Pass(passed); this.draw(); this.#ended = now; }
+    if (this.isPaused || document.hidden || place.bottom < 0 || place.top > innerHeight) return;
+    if (!this.state.isDone) { if (app.Pass(this.place, passed)) this.draw(); this.#ended = now; }
     else if (now - this.#ended > 3000) this.again();
   }
 
   #pause() {
-    this.#isPaused = !this.#isPaused;
-    if (!this.#isPaused && this.#state.isDone) this.again(); else this.#say();
+    this.isPaused = !this.isPaused;
+    if (!this.isPaused && this.state.isDone) this.again(); else this.say();
     this.line.querySelector('button').focus({ preventScroll: true });
   }
 
   // -------------------------------------------------------------- the line below it
 
-  #say() {
-    const { takesKeys, moves, isDone, isCancelled, answer } = this.#state, focused = document.activeElement === this.screen;
+  say() {
+    const { takesKeys, moves, isDone, isCancelled, answer } = this.state, focused = document.activeElement === this.screen;
     const kbd = text => make('kbd', { textContent: text });
-    const parts = moves ? [button(this.#isPaused ? 'Play' : 'Pause', () => this.#pause())]
+    const parts = moves ? [button(this.isPaused ? 'Play' : 'Pause', () => this.#pause())]
       : !takesKeys ? []
       : isDone ? [
         ...isCancelled ? ['Left with Esc, the program gets no answer.'] : answer ? ['The program gets ', make('code', { textContent: answer })] : ['The program has ended.'],
@@ -244,8 +247,8 @@ function colored(code) {
 
 // ---------------------------------------------------------------- the knobs
 
-/** One knob as a control of the page. "change" gets its new value. */
-function control(knob, change) {
+/** One knob as a control of the page. "change" gets its new value, "move" goes to another one of a list and returns it. */
+function control(knob, change, move) {
   const id = 'knob-' + knob.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const label = make('label', { htmlFor: id, textContent: knob.name });
   if (knob.kind === 'toggle') {
@@ -272,7 +275,7 @@ function control(knob, change) {
 
   const list = make('select', { id, onchange: () => change(list.value) }, ...knob.choices.map(name => make('option', { value: name, textContent: name })));
   list.value = knob.value;
-  const step = by => { list.value = app.Move(knob.name, by); change(list.value); };
+  const step = by => { list.value = move(by); change(list.value); };
   return make('div', { className: 'knob choice' }, label, list,
     button('‹', () => step(-1), { ariaLabel: knob.name + ': one back' }), button('›', () => step(1), { ariaLabel: knob.name + ': next' }));
 }
@@ -304,6 +307,10 @@ class View {
         make('div', { className: 'codebox' }, button('Copy', null, { className: 'copybtn' }), this.code)));
   }
 
+  get #place() {
+    return this.#terminal.place;
+  }
+
   /** Opens a component with the values of an address. */
   open(component, values, about, page) {
     this.component = component;
@@ -311,8 +318,8 @@ class View {
     if (this.isLarge) document.title = `${component} · Playground · Consolette`;
     this.about.replaceChildren(about ?? '', ...page ? [' ', make('a', { href: page, textContent: 'All examples' })] : []);
     this.about.hidden = !about;
-    app.Open(component);
-    for (const [knob, value] of values) if (knob === 'in') this.#site.setTheme(value, false); else app.Set(knob, value);
+    app.Open(this.#place, component);
+    for (const [knob, value] of values) if (knob === 'in') this.#site.setTheme(value, false); else app.Set(this.#place, knob, value);
     this.#build();
     this.#section.hidden = false;
     this.#terminal.begin();
@@ -321,8 +328,8 @@ class View {
   }
 
   #build() {
-    this.#knobs = JSON.parse(app.Knobs());
-    const controls = this.#knobs.map(knob => [knob.kind === 'toggle', control(knob, value => this.#change(knob, value))]);
+    this.#knobs = JSON.parse(app.Knobs(this.#place));
+    const controls = this.#knobs.map(knob => [knob.kind === 'toggle', control(knob, value => this.#change(knob, value), by => app.Move(this.#place, knob.name, by))]);
     const switches = controls.filter(([isSwitch]) => isSwitch).map(([, element]) => element);
     this.controls.replaceChildren(...controls.filter(([isSwitch]) => !isSwitch).map(([, element]) => element),
       ...switches.length ? [make('div', { className: 'switches' }, ...switches)] : []);
@@ -331,7 +338,7 @@ class View {
 
   /** A slider sends more values than the screen shows: one picture for every frame of the browser is enough. */
   #change(knob, value) {
-    knob.value = app.Set(knob.name, value) ?? knob.value;
+    knob.value = app.Set(this.#place, knob.name, value) ?? knob.value;
     this.#drawing ||= requestAnimationFrame(() => {
       this.#drawing = 0;
       this.#terminal.begin();
@@ -341,7 +348,7 @@ class View {
   }
 
   #write() {
-    this.code.replaceChildren(colored(app.Code()));
+    this.code.replaceChildren(colored(app.Code(this.#place)));
   }
 
   /** The address keeps the values, so people can share it. Values of the start are not in it. */
@@ -362,7 +369,7 @@ class View {
   }
 
   reset() {
-    app.Reset();
+    app.Reset(this.#place);
     this.#build();
     this.#terminal.begin();
     this.#write();
@@ -430,14 +437,45 @@ async function waiting(section) {
   }
 }
 
-/** The example of the start page: its picture becomes a real question. "keys" are the keys that were pressed while it came. */
+/** An example of the start page: its picture becomes a real one. "keys" are the keys that were pressed while it came. */
 export async function wake(screen, site, keys) {
   await Promise.all([styles(), load()]);
-  app.Open(screen.dataset.living);
   screen.style.setProperty('--size', getComputedStyle(screen.querySelector('pre')).fontSize); // the letters stay as they are
   const terminal = new Terminal(screen, site, 18);
+  app.Open(terminal.place, screen.dataset.living);
   screen.closest('.example').querySelector('.said').replaceWith(terminal.line);
   screen.after(terminal.keys);
   terminal.begin();
   terminal.press(...keys.map(nameOf).filter(name => name && name !== 'Escape'));
+}
+
+// ---------------------------------------------------------------- the dashboards
+
+/** A dashboard that was a film. The window around it has the name, the width and the button that stops it, see site.js. */
+class Dashboard extends Terminal {
+  constructor(screen, site, rows, columns) {
+    super(screen, site, rows);
+    Object.assign(this, { rows, columns });
+  }
+
+  /** Begins with the picture that the film shows, so that nobody sees a cut. */
+  open(name, picture) {
+    app.Open(this.place, name);
+    app.GoTo(this.place, picture, this.columns(), this.rows);
+    this.begin();
+  }
+
+  /** The window has its own line. */
+  say() { }
+}
+
+/** Runs a dashboard in the place of its film. "film" has its name, the number of its picture, the rows and the columns of the window. */
+export async function run(screen, site, film, keys) {
+  await Promise.all([styles(), load()]);
+  const dashboard = new Dashboard(screen, site, film.rows, film.columns);
+  dashboard.isPaused = film.isPaused();
+  dashboard.open(film.name(), film.picture());
+  screen.after(dashboard.keys);
+  dashboard.press(...keys.map(nameOf).filter(name => name && name !== 'Escape'));
+  return dashboard;
 }

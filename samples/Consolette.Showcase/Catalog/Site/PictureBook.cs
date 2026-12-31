@@ -1,5 +1,5 @@
-using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using Consolette.Playground;
 using Consolette.Rendering;
 
@@ -12,31 +12,6 @@ namespace Consolette.Showcase.Catalog.Site;
 /// </summary>
 internal sealed class PictureBook
 {
-    /// <summary>One run of the HTML that the library writes: the text and its style.</summary>
-    private readonly record struct Run(string Text, string Front, string Back, string Effects, string Link);
-
-    /// <summary>A picture in one theme.</summary>
-    private sealed record Drawing(int Theme, string Page, string Front, List<Run> Runs)
-    {
-        /// <summary>The same in two themes when only the colors are different.</summary>
-        public string Shape
-        {
-            get
-            {
-                var shape = new StringBuilder();
-                string last = "";
-                foreach (Run run in Runs)
-                {
-                    string effects = $"\u0001{run.Effects}\u0002{run.Link}\u0003";
-                    if (effects != last) shape.Append(last = effects);
-                    shape.Append(run.Text);
-                }
-
-                return shape.ToString();
-            }
-        }
-    }
-
     private readonly IReadOnlyList<(string Name, UiTheme Theme)> _themes = ThemeNames.All;
     private readonly Dictionary<string, string> _variables = [];
     private readonly List<string?[]> _values = [];
@@ -60,7 +35,7 @@ internal sealed class PictureBook
         }
 
         // A picture of one theme keeps its colors, all others take those of the page.
-        Drawing? own = only is null ? null : Read(0, ScreenText.Html(draw(only, 1)[0].Picture, only));
+        Drawing? own = only is null ? null : Drawing.Read(0, ScreenText.Html(draw(only, 1)[0].Picture, only));
         return new SitePicture(cuts, own is null ? "" : $"--bg:{own.Page};--fg:{own.Front}");
     }
 
@@ -80,7 +55,7 @@ internal sealed class PictureBook
                     times.Add(milliseconds);
                 }
 
-                frames[f].Add(Read(t, ScreenText.Html(picture, theme)));
+                frames[f].Add(Drawing.Read(t, ScreenText.Html(picture, theme)));
             }
         }
 
@@ -88,7 +63,7 @@ internal sealed class PictureBook
         if (frames.Count == 0 && only is not null)
         {
             var film = draw(only);
-            frames = [.. film.Select(frame => new List<Drawing> { Read(-1, ScreenText.Html(frame.Picture, only)) })];
+            frames = [.. film.Select(frame => new List<Drawing> { Drawing.Read(-1, ScreenText.Html(frame.Picture, only)) })];
             times = [.. film.Select(frame => frame.Milliseconds)];
         }
 
@@ -114,40 +89,63 @@ internal sealed class PictureBook
 
     // ------------------------------------------------------------------ one picture
 
+    /// <summary>A part of a picture with its class. In a flat one a space looks like every other space, because it has no background and no line.</summary>
+    private readonly record struct Part(string Text, string Colors, string Link, bool IsFlat);
+
     private string Pre(List<Drawing> drawings)
     {
-        const string Start = "<pre class=\"term\">";
-        var html = new StringBuilder(Start);
+        IReadOnlyList<int> themes = [.. drawings.Select(d => d.Theme)];
+        string html = Tags(Drawing.Parts(drawings).Select(part => new Part(part[0].Text,
+            ClassOf(themes, i => part[i].Front == drawings[i].Front ? "" : part[i].Front, i => part[i].Back, i => drawings[i].Front, part[0].Effects),
+            part[0].Link, part[0].Link.Length == 0 && part.All(run => run.Back.Length == 0 && !run.Effects.Contains("decoration")))));
+        return $"<pre class=\"term\">{(html.StartsWith('\n') ? "\n" : "")}{html}</pre>"; // a browser leaves out the first line break of a pre
+    }
+
+    /// <summary>The rows of a film, every different one once. A row is complete: no tag goes on in the next one.</summary>
+    public IReadOnlyList<string> Rows(DashboardFilm film)
+    {
+        IReadOnlyList<int> themes = [.. Enumerable.Range(0, _themes.Count)];
+        Part[] looks = [.. film.Looks.Select(look => new Part("", ClassOf(themes, i => look.Front[i], i => look.Back[i], i => film.Fronts[i], look.Effects), "",
+            look.Back.All(back => back.Length == 0) && !look.Effects.Contains("decoration")))];
+        return [.. film.Rows.Select(row => Tags(row.Select(piece => looks[piece.Look] with { Text = piece.Text })))];
+    }
+
+    private static string Tags(IEnumerable<Part> parts)
+    {
+        var html = new StringBuilder();
         string open = "\n";
         bool openIsFlat = true;
-        foreach (Run[] part in Parts(drawings))
+        foreach (Part part in parts)
         {
-            // Without a background or a line, a space looks the same in every style: it joins the run before it.
-            string link = part[0].Link;
-            bool flat = link.Length == 0 && part.All(r => r.Back.Length == 0 && !r.Effects.Contains("decoration"));
-            if (flat && openIsFlat && part[0].Text.AsSpan().Trim(" \n").IsEmpty)
+            // Without a background or a line, a space looks the same in every style: it joins the run before it, or stands alone.
+            if (part.IsFlat && part.Text.AsSpan().Trim(" \n").IsEmpty)
             {
-                html.Append(part[0].Text);
+                if (!openIsFlat)
+                {
+                    Close(html, open);
+                    (open, openIsFlat) = ("\n", true);
+                }
+
+                html.Append(part.Text);
                 continue;
             }
 
-            string block = BlockClass(part[0].Text), name = (ClassOf(drawings, part) + block).Trim();
-            string key = link + "\n" + name;
+            string block = HtmlCells.BlockClass(part.Text[0]), name = $"{part.Colors} {block}".Trim();
+            string key = part.Link + "\n" + name;
             if (key != open)
             {
                 Close(html, open);
-                if (link.Length > 0) html.Append($"<a href=\"{link}\">");
+                if (part.Link.Length > 0) html.Append($"<a href=\"{part.Link}\">");
                 if (name.Length > 0) html.Append(name.Contains(' ') ? $"<b class=\"{name}\">" : $"<b class={name}>"); // short, because half of the site is these tags
                 open = key;
-                openIsFlat = flat && block.Length == 0; // a bar has a background here, and a space behind it must not get it
+                openIsFlat = part.IsFlat && block.Length == 0; // a bar has a background here, and a space behind it must not get it
             }
 
-            HtmlCells.Append(html, part[0].Text);
+            HtmlCells.Append(html, part.Text);
         }
 
         Close(html, open);
-        if (html.Length > Start.Length && html[Start.Length] == '\n') html.Insert(Start.Length, '\n'); // a browser leaves out the first line break of a pre
-        return html.Append("</pre>").ToString();
+        return html.ToString();
     }
 
     private static void Close(StringBuilder html, string open)
@@ -156,52 +154,21 @@ internal sealed class PictureBook
         if (!open.StartsWith('\n')) html.Append("</a>");
     }
 
-    /// <summary>Cuts the runs of all themes at the same places: every part has one style per theme.</summary>
-    private static IEnumerable<Run[]> Parts(List<Drawing> drawings)
-    {
-        int[] run = new int[drawings.Count], offset = new int[drawings.Count];
-        while (run[0] < drawings[0].Runs.Count)
-        {
-            int length = drawings.Select((d, i) => d.Runs[run[i]].Text.Length - offset[i]).Min();
-            // Full blocks are a part of their own, see ClassOf.
-            ReadOnlySpan<char> text = drawings[0].Runs[run[0]].Text.AsSpan(offset[0], length);
-            int blocks = text[0] == '█' ? text.IndexOfAnyExcept('█') : text.IndexOf('█');
-            if (blocks > 0) length = blocks;
-            var part = new Run[drawings.Count];
-            for (int i = 0; i < part.Length; i++)
-            {
-                Run whole = drawings[i].Runs[run[i]];
-                part[i] = whole with { Text = whole.Text.Substring(offset[i], length) };
-                offset[i] += length;
-                if (offset[i] == whole.Text.Length) (run[i], offset[i]) = (run[i] + 1, 0);
-            }
-
-            yield return part;
-        }
-    }
-
     // ------------------------------------------------------------------ colors
 
-    /// <summary>
-    /// The class for characters that are all the same block. site.css fills this part of the row, without fine lines between the characters:
-    /// the blocks of a font often begin a little below the top of the row. "u4" is the lower half, "o4" the upper one and "u8" all of it.
-    /// </summary>
-    private static string BlockClass(string text) =>
-        text[0] is not ('▀' or >= '▁' and <= '█') || text.AsSpan().ContainsAnyExcept(text[0], '\n') ? "" : text[0] == '▀' ? " o4" : $" u{text[0] - '▁' + 1}";
-
-    private string ClassOf(List<Drawing> drawings, Run[] part)
+    /// <summary>The class for a style.</summary>
+    /// <param name="themes">The numbers of the themes, all functions get a place in this list.</param>
+    /// <param name="front">The color of the text, or an empty text for the usual one.</param>
+    /// <param name="back">The color behind the text, or an empty text for none.</param>
+    /// <param name="usual">The usual color of the text.</param>
+    /// <param name="effects">Lines and weight as CSS.</param>
+    private string ClassOf(IReadOnlyList<int> themes, Func<int, string> front, Func<int, string> back, Func<int, string> usual, string effects)
     {
         var css = new StringBuilder();
-        bool textColor = true, noBack = true;
-        for (int i = 0; i < part.Length; i++)
-        {
-            textColor &= part[i].Front.Length == 0 || part[i].Front == drawings[i].Front;
-            noBack &= part[i].Back.Length == 0;
-        }
-
-        if (!textColor) css.Append($"color:{Value(drawings, i => part[i].Front.Length == 0 ? drawings[i].Front : part[i].Front)};");
-        if (!noBack) css.Append($"background:{Value(drawings, i => part[i].Back.Length == 0 ? "transparent" : part[i].Back)};");
-        css.Append(part[0].Effects);
+        IEnumerable<int> places = Enumerable.Range(0, themes.Count);
+        if (places.Any(i => front(i).Length > 0)) css.Append($"color:{Value(themes, i => front(i).Length == 0 ? usual(i) : front(i))};");
+        if (places.Any(i => back(i).Length > 0)) css.Append($"background:{Value(themes, i => back(i).Length == 0 ? "transparent" : back(i))};");
+        css.Append(effects);
         if (css.Length == 0) return "";
         string rule = css.ToString();
         if (!_classes.TryGetValue(rule, out string? name)) _classes[rule] = name = "S" + Short(_classes.Count);
@@ -209,16 +176,16 @@ internal sealed class PictureBook
     }
 
     /// <summary>A color that is the same in all themes stays as it is, all others become a variable.</summary>
-    private string Value(List<Drawing> drawings, Func<int, string> color)
+    private string Value(IReadOnlyList<int> themes, Func<int, string> color)
     {
         var values = new string?[_themes.Count];
         string first = color(0);
         bool same = true;
-        for (int i = 0; i < drawings.Count; i++)
+        for (int i = 0; i < themes.Count; i++)
         {
             string value = color(i);
             same &= value == first;
-            if (drawings[i].Theme >= 0) values[drawings[i].Theme] = value;
+            if (themes[i] >= 0) values[themes[i]] = value;
         }
 
         if (same) return first;
@@ -251,7 +218,7 @@ internal sealed class PictureBook
     {
         UiTheme colors = _themes[theme].Theme;
         ThemePaint paint = ThemePaint.Of(colors);
-        var css = new StringBuilder($"/* {_themes[theme].Name} */\n:root{{--bg:{paint.Page};--fg:{paint.Text};--day:{paint.Day};--night:{paint.Night};--loud:{paint.Loud};--mute:{paint.Mute};{paint.Pad}");
+        var css = new StringBuilder($"/* {_themes[theme].Name} */\n:root{{--bg:{paint.Page};--fg:{paint.Text};--day:{paint.Day};--night:{paint.Night};--loud:{paint.Loud};--mute:{paint.Mute};--light:{paint.Light};--dark:{paint.Dark};--ground:{(colors.IsLight ? "light" : "dark")};{paint.Code}{paint.Pad}");
         for (int i = 0; i < _values.Count; i++)
         {
             // This theme draws the picture with other characters, so the one with this color is hidden: no color of its own.
@@ -261,87 +228,24 @@ internal sealed class PictureBook
         return css.Append("}\n").ToString();
     }
 
-    // ------------------------------------------------------------------ reading
-
-    /// <summary>Reads the HTML of <see cref="ScreenText.Html"/>: one pre, in it runs of text, span and links.</summary>
-    private static Drawing Read(int theme, string html)
+    /// <summary>The colors that a picture needs to stand on the page in this theme and not in the one of the page.</summary>
+    /// <param name="html">The picture.</param>
+    /// <param name="theme">The number of the theme.</param>
+    public string ColorsOf(string html, int theme)
     {
-        int at = html.IndexOf('>') + 1;
-        string page = Property(html[..at], "background"), front = Property(html[..at], "color");
-        var runs = new List<Run>();
-        string link = "", style = "";
-        while (at < html.Length)
-        {
-            if (html[at] == '<')
-            {
-                int end = html.IndexOf('>', at) + 1;
-                string tag = html[at..end];
-                if (tag.StartsWith("<a ", StringComparison.Ordinal)) link = Attribute(tag, "href");
-                else if (tag == "</a>") link = "";
-                else if (tag.StartsWith("<span", StringComparison.Ordinal)) style = Attribute(tag, "style");
-                else if (tag == "</span>") style = "";
-                at = end;
-                continue;
-            }
-
-            int next = html.IndexOf('<', at);
-            string text = WebUtility.HtmlDecode(html[at..next]);
-            string effects = string.Concat(style.Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Where(p => !p.StartsWith("color:", StringComparison.Ordinal) && !p.StartsWith("background:", StringComparison.Ordinal)).Select(p => p + ";"));
-            runs.Add(new Run(text, Property(style, "color"), Property(style, "background"), effects, link));
-            at = next;
-        }
-
-        return new Drawing(theme, page, front, runs.Select(r => r.Front).Concat(runs.Select(r => r.Back)).Distinct().Count() > ManyColors ? Fewer(runs) : runs);
-    }
-
-    /// <summary>A photo has more colors than this, a component never.</summary>
-    private const int ManyColors = 64;
-
-    /// <summary>
-    /// A photo has hundreds of colors that differ by one step, and each would be a rule that every page loads.
-    /// Steps of eight look the same, and equal neighbors become one run.
-    /// </summary>
-    private static List<Run> Fewer(List<Run> runs)
-    {
-        var fewer = new List<Run>();
-        foreach (Run run in runs)
-        {
-            Run next = run with { Front = Step(run.Front), Back = Step(run.Back) };
-            if (fewer.Count > 0 && fewer[^1] with { Text = next.Text } == next) fewer[^1] = next with { Text = fewer[^1].Text + next.Text };
-            else fewer.Add(next);
-        }
-
-        return fewer;
-
-        static string Step(string color)
-        {
-            if (color.Length != 7 || color[0] != '#') return color;
-            int[] parts = [.. Enumerable.Range(0, 3).Select(i => Math.Min(255, (Convert.ToInt32(color.Substring(1 + 2 * i, 2), 16) + 4) / 8 * 8))];
-            return $"#{parts[0]:x2}{parts[1]:x2}{parts[2]:x2}";
-        }
-    }
-
-    private static string Attribute(string tag, string name)
-    {
-        int start = tag.IndexOf(name + "=\"", StringComparison.Ordinal);
-        if (start < 0) return "";
-        start += name.Length + 2;
-        return tag[start..tag.IndexOf('"', start)];
-    }
-
-    private static string Property(string css, string name)
-    {
-        foreach (string part in css.Split(';', '"'))
-            if (part.StartsWith(name + ":", StringComparison.Ordinal)) return part[(name.Length + 1)..];
-        return "";
+        ThemePaint paint = ThemePaint.Of(_themes[theme].Theme);
+        var css = new StringBuilder($"--bg:{paint.Page};--fg:{paint.Text}");
+        foreach (var (rule, _) in _classes.Where(c => Regex.IsMatch(html, $"\\b{c.Value}\\b")))
+            foreach (int i in Enumerable.Range(0, _values.Count).Where(i => rule.Contains($"var(--c{Short(i)})")))
+                css.Append($";--c{Short(i)}:{_values[i][theme]}");
+        return css.ToString();
     }
 
     /// <summary>The text color and the page color that the library gives a style in this theme.</summary>
     internal static (string Front, string Page) ColorOf(UiTheme theme, UiColor color)
     {
         // A block and not a letter: the color of letters is changed until they can be read.
-        Drawing drawing = Read(0, ScreenText.Html(Buffer(UI.Line().Styled("█", UiStyle.Plain.Color(color))), theme));
+        Drawing drawing = Drawing.Read(0, ScreenText.Html(Buffer(UI.Line().Styled("█", UiStyle.Plain.Color(color))), theme));
         return (drawing.Runs[0].Front.Length == 0 ? drawing.Front : drawing.Runs[0].Front, drawing.Page);
 
         static ScreenBuffer Buffer(UiComponent component)
@@ -373,8 +277,11 @@ internal sealed record SitePicture(IReadOnlyList<Cut> Cuts, string Colors)
 /// <param name="Night">The accent for links on a dark page.</param>
 /// <param name="Loud">The text of the search, readable also in the chosen row.</param>
 /// <param name="Mute">Text that is less important, on the ground of a picture.</param>
+/// <param name="Light">The paper of a light page: the ground of the theme itself, or nearly white for a dark theme.</param>
+/// <param name="Dark">The paper of a dark page: the ground of the theme itself, or nearly black for a light theme.</param>
+/// <param name="Code">The colors of methods, texts and numbers in code, for a light page and for a dark one.</param>
 /// <param name="Pad">The colors of the small picture of the theme.</param>
-internal sealed record ThemePaint(string Page, string Text, string Day, string Night, string Loud, string Mute, string Pad)
+internal sealed record ThemePaint(string Page, string Text, string Day, string Night, string Loud, string Mute, string Light, string Dark, string Code, string Pad)
 {
     private static readonly UiColor DayPaper = "#eef0f4", NightPaper = "#272b35";
 
@@ -384,9 +291,25 @@ internal sealed record ThemePaint(string Page, string Text, string Day, string N
         string page = PictureBook.ColorOf(theme, theme.Text).Page, accent = Front(theme.Accent);
         // Some themes have quiet colors on purpose. The search needs text that can be read in all of them.
         UiColor ground = page, text = Front(theme.Text), away = UiTheme.Contrast(ground, "#ffffff") > UiTheme.Contrast(ground, "#000000") ? "#ffffff" : "#000000";
+        string light = theme.IsLight ? page : Hex(((UiColor)"#ffffff").Mix(accent, 0.02)), dark = theme.IsLight ? Hex(((UiColor)"#0d0e13").Mix(accent, 0.04)) : page;
         string loud = Readable(Hex(text), ground.Mix(accent, 0.2), away), mute = Readable(Hex(text.Mix(ground, 0.24)), ground, away);
-        return new ThemePaint(page, Front(theme.Text), Readable(accent, DayPaper, "#000000"), Readable(accent, NightPaper, "#ffffff"), loud, mute,
+        string OnDay(string color) => Readable(Readable(color, DayPaper, "#000000"), light, "#000000");
+        string OnNight(string color) => Readable(Readable(color, NightPaper, "#ffffff"), dark, "#ffffff");
+        string code = string.Concat(CodeColors(theme).Select(c => $"--day-{c.Kind}:{OnDay(c.Color)};--night-{c.Kind}:{OnNight(c.Color)};"));
+        return new ThemePaint(page, Front(theme.Text), OnDay(accent), OnNight(accent), loud, mute, light, dark, code,
             $"--p0:{page};--p1:{accent};--p2:{Front(theme.Secondary)};--p3:{Front(theme.Warning)};");
+    }
+
+    /// <summary>The colors of code in this theme. The library draws a line of code, and they are read from it. The kinds are those of <see cref="SiteText.Colored"/>.</summary>
+    private static (char Kind, string Color)[] CodeColors(UiTheme theme)
+    {
+        using IDisposable scope = ThemeManager.Use(theme);
+        ScreenBuffer buffer = ScreenBuffer.Create(12, 1);
+        new CodeBlock("Say(\"a\", 1);", "csharp").Style(CodeStyles.Plain).RenderComponent(buffer, 0, 0, 12, 1);
+        Drawing drawing = Drawing.Read(0, ScreenText.Html(buffer, theme));
+        return [('m', ColorOf("Say")), ('s', ColorOf("\"a\"")), ('n', ColorOf("1"))];
+
+        string ColorOf(string text) => drawing.Runs.Find(run => run.Text == text) is { Front.Length: > 0 } run ? run.Front : drawing.Front;
     }
 
     /// <summary>Moves the accent towards black or white until it can be read as text on the page.</summary>

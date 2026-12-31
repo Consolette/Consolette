@@ -7,6 +7,9 @@
   const keep = (name, value) => { try { if (value) localStorage.setItem(name, value); else localStorage.removeItem(name); } catch { } };
   const kept = name => { try { return localStorage.getItem(name); } catch { return null; } };
 
+  // The program that runs the components and the dashboards comes with play.js, and only when somebody wants it. From a disk a browser does not load it.
+  const canRun = 'WebAssembly' in window && 'DecompressionStream' in window && location.protocol.startsWith('http');
+
   // ---------------------------------------------------------------- themes
   // Every theme is a small file with the colors. The old file leaves when the new one is ready, so nothing flickers.
   const pick = document.getElementById('themepick');
@@ -35,13 +38,17 @@
     page.dataset.theme = name;
     pick.value = name;
     all('input[name=pad]').forEach(p => { p.checked = p.value === name; });
-    const label = document.getElementById('padname');
-    if (label) label.textContent = name;
+    all('[data-theme-name]').forEach(e => { e.textContent = name.replaceAll(' ', ''); });
     all('[data-use]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.use === name); b.textContent = b.dataset.use === name ? 'In use' : 'Use ' + b.dataset.use; });
     all('.example, .thumb, .text, .stage, .look, main, .body').forEach(paint);
     if (stays) keep('consolette-theme', name);
   }
   const nextTheme = step => setTheme(names[(names.indexOf(theme) + step + names.length) % names.length]);
+
+  // On a phone the bar of the browser stands on the ground of the theme too, so the page begins at the top of the screen.
+  function tint() { document.querySelector('meta[name=theme-color]').content = getComputedStyle(page).getPropertyValue('--bg'); }
+  document.addEventListener('themechange', tint);
+  addEventListener('load', tint);
 
   if (pick) {
     for (const [kind, some] of Object.entries(themes)) {
@@ -51,11 +58,12 @@
       pick.append(group);
     }
     pick.parentElement.hidden = false;
+    all('.wall fieldset').forEach(f => { f.disabled = false; });
     const saved = kept('consolette-theme');
     pick.addEventListener('change', () => setTheme(pick.value));
     document.addEventListener('change', ev => { if (ev.target.name === 'pad') setTheme(ev.target.value); });
     document.addEventListener('pointerover', ev => {
-      const name = ev.target.closest?.('.pads label')?.querySelector('input').value ?? ev.target.closest?.('[data-use]')?.dataset.use;
+      const name = ev.target.closest?.('.wall label')?.querySelector('input').value ?? ev.target.closest?.('[data-use]')?.dataset.use;
       if (!name || name === theme || document.querySelector(`link[rel=prefetch][href="${link(name)}"]`)) return;
       const early = document.createElement('link');
       early.rel = 'prefetch';
@@ -115,37 +123,36 @@
     box.removeAttribute('data-same');
   }
 
-  // One clock for all films. Every picture stays as long as the page says, and the showcase in a terminal has the same times.
-  // Pictures outside of the window stand still.
+  // One clock for everything that moves. A thing says how it goes on, and gets the milliseconds until the next time. The showcase in a
+  // terminal has the same times. What is outside of the window stands still.
   const moving = new Map();
   let clock = 0;
   const timesOf = box => box.dataset.times.split(' ').map(Number);
   function tick() {
     const now = performance.now();
-    const due = [...moving].filter(([box, film]) => now >= film.next && seen(box));
-    for (const [box, film] of due) {
-      const frame = (Number(box.dataset.current || 0) + 1) % film.times.length;
-      box.dataset.current = frame;
-      paint(box);
+    for (const [box, film] of [...moving].filter(([box, film]) => now >= film.next && seen(box))) {
+      const stays = film.forward();
       // The time counts from the moment when the picture was due. Else this clock would make every film a little slower.
-      film.next = (now - film.next < 100 ? film.next : now) + film.times[frame];
+      film.next = (now - film.next < 100 ? film.next : now) + stays;
     }
+  }
+  function keepMoving(box, film) {
+    if (film) moving.set(box, film); else moving.delete(box);
+    if (moving.size && !clock) clock = setInterval(tick, 40);
+    if (!moving.size && clock) clock = clearInterval(clock) ?? 0;
   }
   function seen(box) {
     const r = box.getBoundingClientRect();
     return r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   }
   function play(box, on) {
-    const times = timesOf(box);
-    if (on) moving.set(box, { times, next: performance.now() + times[Number(box.dataset.current || 0)] });
-    else moving.delete(box);
+    const times = timesOf(box), at = () => Number(box.dataset.current || 0);
+    keepMoving(box, on && { next: performance.now() + times[at()], forward() { box.dataset.current = (at() + 1) % times.length; paint(box); return times[at()]; } });
     const button = box.querySelector('.playbtn');
     if (button) {
       button.textContent = on ? 'Pause' : 'Play';
       button.ariaLabel = `${button.textContent} ${box.querySelector('.name').textContent}`;
     }
-    if (moving.size && !clock) clock = setInterval(tick, 40);
-    if (!moving.size && clock) clock = clearInterval(clock) ?? 0;
   }
   for (const box of all('.example')) {
     if (!box.querySelector('.playbar')) continue;
@@ -155,59 +162,130 @@
     paint(box);
   }
 
-  // ---------------------------------------------------------------- the large window of the start page
-  const monitor = document.getElementById('monitor');
-  if (monitor) {
-    const shots = all('.shot', monitor), keys = all('input[name=shot]');
-    const fader = document.getElementById('width'), columns = document.getElementById('columncount'), edge = columns.parentElement;
-    const widths = monitor.dataset.widths.split(' ').map(Number);
-    const cell = () => parseFloat(getComputedStyle(monitor).getPropertyValue('--step')), space = () => parseFloat(getComputedStyle(monitor).paddingLeft);
-    let places = widths;
+  // ---------------------------------------------------------------- the dashboards
+  // A film is a small script of its own, and the page gets it when somebody can see the window. Then only the rows that are new are written.
+  const films = {}, arrived = {}, unpacks = 'DecompressionStream' in window;
+  const film = name => films[name] ??= new Promise((done, failed) => {
+    arrived[name] = done;
+    document.head.append(Object.assign(document.createElement('script'), { src: `films/${name}.js`, onerror: () => { delete films[name]; failed(); } }));
+  }).then(async packed => {
+    const bytes = Uint8Array.from(atob(packed), sign => sign.charCodeAt(0));
+    const lines = (await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()).split('\n');
+    const count = Number(lines[0]), numbers = text => text ? text.split(' ').map(change => change.split(':').map(Number)) : [];
+    return { first: lines[1].split(' ').map(Number), changes: lines.slice(2, count + 2).map(numbers), rows: lines.slice(count + 2) };
+  });
 
-    function show(id) {
-      shots.forEach(s => {
-        const on = s.id === id;
-        s.classList.toggle('on', on);
-        s.dataset.current = '0';
-        paint(s);
-        if (s.dataset.frames) play(s, on && !calm.matches);
-        // A person who asked for less motion sees the end of the work.
-        if (on && s.dataset.frames && calm.matches) { s.dataset.current = String(s.dataset.frames - 1); paint(s); }
-      });
-      keys.forEach(k => { k.checked = k.value === id; });
+  // Letters are not equally large in every font: with the real sizes, and with the size of a dot of the screen, letters and lines touch
+  // each other in all rows and columns, see "--row" in site.css.
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = `1000px ${getComputedStyle(page).getPropertyValue('--mono')}`;
+  const letter = pen.measureText('0');
+  page.style.setProperty('--ratio', letter.width / 1000);
+  page.style.setProperty('--rise', letter.fontBoundingBoxAscent / 1000);
+  page.style.setProperty('--fall', letter.fontBoundingBoxDescent / 1000);
+  (function dots() {
+    page.style.setProperty('--dot', `${1 / devicePixelRatio}px`);
+    page.dataset.dot = '';
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', dots, { once: true });
+  })();
+
+  for (const monitor of all('.monitor')) {
+    const box = monitor.querySelector('.live'), button = monitor.querySelector('.playbtn'), hint = monitor.querySelector('.said');
+    const fader = monitor.querySelector('input[type=range]'), edge = monitor.querySelector('.edge'), count = monitor.querySelector('output');
+    const code = monitor.querySelector('.under .code');
+    const widths = all('pre', box).map(pre => Number(pre.dataset.columns));
+    const tabs = all('input[name=shot]', monitor), seconds = Number(monitor.dataset.seconds), runs = 'runs' in monitor.dataset && canRun;
+    let on = !calm.matches && !navigator.connection?.saveData, at = 0, width = 0, shown = '', later = 0, now = null, program = null, waking = null;
+    const least = runs ? 36 : widths.at(-1); // a film has nothing for a smaller window, the library has
+    const most = () => Number(getComputedStyle(monitor).getPropertyValue('--across')), columns = () => Math.min(width || most(), most());
+    const fits = () => widths.find(wide => wide <= columns()) ?? widths.at(-1);
+
+    // The film for this dashboard and this width, at the same moment as before.
+    function load() {
+      const wide = fits(), name = `${box.dataset.live}-${wide}`;
+      if (program || !unpacks || name === shown || performance.now() < later) return;
+      shown = name;
+      film(name).then(got => {
+        if (shown !== name || program) return;
+        const rows = [...got.first];
+        for (let i = 1; i <= at; i++) for (const [row, text] of got.changes[i]) rows[row] = text;
+        now = { ...got, name, wide };
+        box.innerHTML = `<pre class="term" data-columns="${wide}">${rows.map(row => `<span>${got.rows[row]}</span>`).join('\n')}</pre>`;
+      }, () => { shown = ''; later = performance.now() + 10000; }); // without a connection it tries again after a while
     }
-    // The control has one place for every width that the page has room for. When there is room for one, it is not needed.
+    function forward() {
+      if (!now || now.name !== shown || fits() !== now.wide) { load(); return 200; }
+      at = (at + 1) % now.changes.length;
+      const rows = box.firstElementChild.children;
+      for (const [row, text] of now.changes[at]) rows[row].innerHTML = now.rows[text];
+      return 1000 * seconds;
+    }
+    function go(value) {
+      on = value;
+      button.textContent = on ? 'Pause' : 'Play';
+      if (program) program.isPaused = !on; else keepMoving(monitor, on && { forward, next: performance.now() + 1000 * seconds });
+    }
+
+    // The right edge can be pulled with the mouse, a finger or the arrow keys.
+    function slide(value) {
+      width = value >= most() ? 0 : value;
+      if (width) monitor.style.setProperty('--w', width); else monitor.style.removeProperty('--w');
+      fader.value = columns();
+      count.textContent = fader.ariaValueText = `${columns()} columns`;
+      if (program) program.draw(); else if (seen(monitor)) load();
+    }
     function measure() {
-      const whole = fader.value === fader.max, before = places[places.length - 1 - fader.value];
-      const box = getComputedStyle(monitor.parentElement), room = monitor.parentElement.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight) - 2 * space();
-      places = widths.filter(w => w * cell() <= room + 1);
-      if (!places.length) places = widths.slice(-1);
-      fader.max = places.length - 1;
-      fader.value = whole ? fader.max : places.filter(w => w < before).length;
-      fader.hidden = edge.hidden = places.length < 2;
-      monitor.style.setProperty('--room', places[0]);
-      slide();
+      Object.assign(fader, { min: least, max: most() });
+      fader.hidden = edge.hidden = most() < 80;
+      slide(width || most());
     }
-    const slide = () => {
-      const width = places[places.length - 1 - fader.value];
-      monitor.style.setProperty('--w', width);
-      columns.textContent = fader.ariaValueText = `${width} columns`;
-    };
 
-    keys.forEach(k => k.addEventListener('change', () => show(k.value)));
-    fader.addEventListener('input', slide);
-    // The edge of the window can be taken with the mouse or a finger.
-    edge.addEventListener('pointerdown', ev => { ev.preventDefault(); edge.setPointerCapture(ev.pointerId); fader.focus({ preventScroll: true }); });
-    edge.addEventListener('pointermove', ev => {
-      if (!edge.hasPointerCapture(ev.pointerId)) return;
-      const wish = (ev.clientX - monitor.getBoundingClientRect().left - space()) / cell();
-      const nearest = places.reduce((best, w) => Math.abs(w - wish) < Math.abs(best - wish) ? w : best);
-      fader.value = places.length - 1 - places.indexOf(nearest);
-      slide();
-    });
-    addEventListener('resize', measure);
-    measure();
-    show(shots[0].id);
+    // The library itself takes the place of the film with the first key or click, and keeps the keys that came before it was there.
+    const pressed = [];
+    function wake(ev) {
+      if (!runs || program) return;
+      if (ev?.type === 'keydown') {
+        if (ev.key === 'Tab' || ev.key === 'Shift' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressed.push(ev);
+      }
+      if (waking) return;
+      hint.textContent = 'Loading the library …';
+      waking = import('./play.js').then(play => play.run(box, { theme: () => theme }, { name: () => box.dataset.live, picture: () => at, rows: Number(box.dataset.rows), columns, isPaused: () => !on }, pressed)).then(made => {
+        program = made;
+        keepMoving(monitor, false);
+        hint.textContent = 'Live in your browser.';
+      }, () => { waking = null; hint.textContent = 'No connection? Try again.'; });
+    }
+
+    if (unpacks) {
+      button.hidden = false;
+      button.addEventListener('click', () => go(!on));
+      tabs.forEach(tab => tab.addEventListener('change', () => {
+        Object.assign(box, { ariaLabel: tab.dataset.label });
+        box.dataset.live = tab.value;
+        code.hash = tab.value;
+        at = 0;
+        if (program) program.open(tab.value, 0); else load();
+      }));
+      if (tabs.length) tabs[0].closest('fieldset').hidden = false;
+      fader.addEventListener('input', () => { slide(Number(fader.value)); wake(); });
+      edge.addEventListener('pointerdown', ev => { ev.preventDefault(); edge.setPointerCapture(ev.pointerId); fader.focus({ preventScroll: true }); wake(); });
+      edge.addEventListener('pointermove', ev => {
+        if (edge.hasPointerCapture(ev.pointerId)) slide(Math.max(least, Math.round((ev.clientX - 13 - box.getBoundingClientRect().left) / box.getBoundingClientRect().width * columns())));
+      });
+      addEventListener('resize', measure);
+      measure();
+      go(on);
+    }
+    if (runs) {
+      hint.hidden = false;
+      hint.textContent = finger.matches ? 'Touch it to use it.' : 'Click it and use the keys.';
+      box.tabIndex = 0;
+      box.addEventListener('keydown', wake);
+      box.addEventListener('click', wake);
+    }
   }
 
   // ---------------------------------------------------------------- the menu
@@ -251,9 +329,8 @@
   }
 
   // ---------------------------------------------------------------- trying out
-  // The program that runs the components comes with play.js, and only when somebody wants it. From a disk a browser does not load it.
   const section = document.getElementById('try'), living = document.querySelector('[data-living]');
-  if ((section || living) && 'WebAssembly' in window && 'DecompressionStream' in window && location.protocol.startsWith('http')) {
+  if ((section || living) && canRun) {
     const site = { slug, setTheme, theme: () => theme, first: names[0], closed: () => { starter.closest('.start').hidden = false; starter.focus(); } };
     const starter = document.querySelector('[data-start]'), playable = all('[data-play]');
     all('[data-living-only]').forEach(e => { e.hidden = false; });
@@ -273,8 +350,8 @@
 
     // The living example: the first key or click brings the program, the keys that come before it is there are kept.
     if (living) {
-      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: finger.matches ? 'Touch the picture, then the keys come below it.' : 'Click the picture, then press <kbd>↓</kbd> and <kbd>Enter</kbd>.' });
-      const stage = Object.assign(document.createElement('div'), { className: 'stage' });
+      const keys = [], hint = Object.assign(document.createElement('p'), { className: 'said', innerHTML: finger.matches ? 'Touch the question. The library itself runs in your browser.' : 'Click the question and press <kbd>↓</kbd> and <kbd>Enter</kbd>. The library itself runs in your browser.' });
+      const stage = Object.assign(document.createElement('div'), { className: 'stage ground' });
       living.before(stage);
       stage.append(living);
       living.closest('.example').querySelector('.head').append(hint);
@@ -325,15 +402,17 @@
     if (spoken) { spoken.textContent = ''; setTimeout(() => { spoken.textContent = 'Copied'; }, 50); }
   }
   function copy(button) {
-    copyText((button.closest('.codebox') ?? button.closest('.example')).querySelector('pre.source').textContent);
+    const from = document.getElementById(button.dataset.copy) ?? (button.closest('.codebox') ?? button.closest('.example')).querySelector('pre.source');
+    copyText(from.textContent);
+    const label = button.dataset.label ??= button.textContent;
     button.textContent = 'Copied';
-    setTimeout(() => { button.textContent = 'Copy'; }, 1400);
+    setTimeout(() => { button.textContent = label; }, 1400);
   }
   document.addEventListener('click', ev => {
     const button = ev.target.closest('button');
     if (!button) return;
-    if (button.matches('.playbtn')) { const box = button.closest('.example'); play(box, !moving.has(box)); }
-    if (button.matches('.copybtn')) copy(button);
+    if (button.matches('.example .playbtn')) { const box = button.closest('.example'); play(box, !moving.has(box)); }
+    if (button.matches('.copybtn, [data-copy]')) copy(button);
     if (button.dataset.use) setTheme(button.dataset.use);
   });
 
@@ -348,7 +427,8 @@
   })));
   window.consolette = {
     all, mac, finger, names, theme: () => theme, setTheme, nextTheme, setScheme, copyText, paint, keep, kept, spoken,
-    moves: () => moving.size > 0, still: () => [...moving.keys()].forEach(box => play(box, false)),
+    moves: () => moving.size > 0, still: () => [...moving.keys()].forEach(box => keepMoving(box, false)),
+    film: (name, packed) => arrived[name]?.(packed),
   };
   function openFinder() {
     if (window.consolette.toggle) { window.consolette.toggle(); return; }

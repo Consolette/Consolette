@@ -10,6 +10,50 @@ CHOSEN = f"{FINDER}?.querySelector('[aria-selected=true] b')?.textContent ?? ''"
 TITLES = f"[...{FINDER}.querySelectorAll('.hits h3')].map(h => h.textContent).join()"
 FOCUS = "document.activeElement?.id || document.activeElement?.tagName"
 
+# Texts, buttons and pictures that lie on each other. The button in the corner of a code may cover the end of its lines.
+COVERED = r"""(() => {
+  // What one sees of a rectangle in boxes that cut or scroll. Null for what is not there and for what stays while the page scrolls.
+  const visible = (r, e) => {
+    let { left, top, right, bottom } = r;
+    for (; e && e !== document.body; e = e.parentElement) {
+      const c = getComputedStyle(e);
+      if (c.position === 'fixed' || c.position === 'sticky' || c.clipPath !== 'none' || c.clip !== 'auto') return null;
+      if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+      const box = e.getBoundingClientRect();
+      [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+    }
+    return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
+  };
+  const parts = [], add = (r, e, from, name) => { const v = visible(r, from); if (v) parts.push({ ...v, e, name }); };
+  const there = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('dialog, script, style, svg, option');
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; n = texts.nextNode();) {
+    if (!n.data.trim() || !there(n.parentElement) || n.parentElement.closest('pre')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) add(r, n.parentElement, n.parentElement, n.data.trim().slice(0, 30));
+  }
+  for (const e of document.querySelectorAll('button, input, select, .button, .small, pre')) {
+    if (!there(e)) continue;
+    let { left, top, right, bottom } = e.getBoundingClientRect();
+    if (e.matches('pre')) {  // a code keeps a place free for its button
+      const [t, r, b, l] = ['top', 'right', 'bottom', 'left'].map(side => parseFloat(getComputedStyle(e)['padding-' + side]));
+      [left, top, right, bottom] = [left + l, top + t, right - r, bottom - b];
+    }
+    add({ left, top, right, bottom }, e, e, e.tagName.toLowerCase() + ' ' + e.className);
+  }
+  parts.sort((a, b) => a.top - b.top);
+  const found = [];
+  parts.forEach((a, i) => {
+    for (let j = i + 1; j < parts.length && parts[j].top < a.bottom - 4; j++) {
+      const b = parts[j], code = a.e.closest('.codebox');
+      if (a.e.contains(b.e) || b.e.contains(a.e) || (code && code === b.e.closest('.codebox'))) continue;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2) found.push(`'${a.name}' and '${b.name}'`);
+    }
+  });
+  return found;
+})()"""
+
 
 def search_keys(self):
     """The keys open the search, move in it, and give the focus back."""
@@ -83,7 +127,10 @@ def search_words(self):
 def light(self):
     """The page follows the system until somebody decides, and keeps the decision."""
     ground = "getComputedStyle(document.body).backgroundColor + getComputedStyle(document.documentElement).colorScheme"
+    tinted = """(() => { const e = document.createElement('i'); e.style.color = document.querySelector('meta[name=theme-color]').content; document.body.append(e);
+      const color = getComputedStyle(e).color; e.remove(); return color === getComputedStyle(document.querySelector('.top')).backgroundColor; })()"""
     page = self.open("table.html", lives=False, dark=True)
+    self.ok("the bar of the browser has the color of the bar of the page", page.run(tinted))
     dark = page.run(ground)
     page.click("#scheme")
     self.ok("the button makes a light page", page.run("document.documentElement.dataset.scheme") == "light" and page.run(ground) != dark, page.run(ground))
@@ -92,28 +139,57 @@ def light(self):
     page.press("t")
     second = page.run("consolette.theme()")
     self.ok("t takes the next theme", second == page.run("consolette.names[1]"), second)
+    self.ok("the bar of the browser takes it too", page.wait(tinted, 5), page.run("document.querySelector('meta[name=theme-color]').content"))
     page.go(self.base + "tree.html")
     self.ok("the next page has the theme", page.run("consolette.theme()") == second and page.run("document.getElementById('themepick').value") == second)
+    self.ok("the bar of the browser has it on the next page", page.wait(tinted, 5), page.run("document.querySelector('meta[name=theme-color]').content"))
     self.end(page, "light and dark")
 
 
 def window(self):
-    """The large window of the start page: its edge can be dragged, and moved with the keys."""
+    """The windows with a dashboard: a film that goes on, other dashboards to choose from, and an edge that can be pulled."""
     page = self.open("index.html", 1440, 900, lives=False)
-    # The page holds only what is new in a later picture. The first and the last row are the same in all of them.
-    films = "[...document.querySelectorAll('#progress .theme-combo')].map(e => e.textContent)"
-    self.ok("every picture of a film is whole", page.run(f"{films}.length > 20 && {films}.every(text => /^Release 2\\.0\\n[^]*Build[^]*Tests[^]*Upload[^]*(one after the other|is online)$/.test(text.trim()))"), page.run(f"{films}[7]"))
-    columns = lambda: int(page.run("document.getElementById('columncount').textContent").split()[0])
+    # The page holds only what is new in a later picture. The first row is the same in all of them.
+    films = "[...document.querySelectorAll('#show-how-far-it-is .theme-combo')].map(e => e.textContent)"
+    self.ok("every picture of a film is whole", page.run(f"{films}.length > 5 && {films}.every(text => /^. Copy  [━─]+  \\d of 7( |$)/.test(text.trim()))"), page.run(f"{films}[7]"))
+
+    shown = "(document.querySelector('#monitor .live pre')?.textContent ?? '')"
+    loaded = lambda: [r.rsplit("/", 1)[1] for r in page.requests() if "/films/" in r]
+    first = page.run(shown)
+    self.ok("the dashboard goes on by itself", page.wait(f"{shown} !== {json.dumps(first)}", 6), first)
+    self.ok("only the film that somebody sees is loaded", loaded() == ["monitor-124.js"], loaded())
+    page.click(".monitor .playbtn")
+    stopped = page.run(shown)
+    page.run("new Promise(done => setTimeout(done, 1500))")
+    self.ok("Pause stops it", page.run(shown) == stopped and page.run("document.querySelector('#monitor .playbtn').textContent") == "Play")
+    page.run("document.querySelector('#monitor input[value=commits]').click()")
+    self.has(page, "another dashboard can be chosen", shown, "Commits")
+    self.ok("the link goes to its code", page.run("document.querySelector('#monitor .code').href").endswith("/dashboards.html#commits"), page.run("document.querySelector('#monitor .code').href"))
+    self.ok("a screen reader hears what it is", "Git history" in page.run("document.querySelector('#monitor .live').ariaLabel"))
+
+    columns = lambda: int(page.run("document.querySelector('#monitor output').textContent").split()[0])
     whole = columns()
     self.ok("a large page shows a large window", whole >= 100, whole)
     page.drag("#monitor .edge", -200)
     small = columns()
     self.ok("the edge can be dragged", 15 < whole - small < 30, f"from {whole} to {small} columns")
-    self.ok("the focus is on the control", page.run(FOCUS) == "width", page.run(FOCUS))
+    self.ok("the focus is on the control", page.run(FOCUS) == "monitor-width", page.run(FOCUS))
     page.order("Input.dispatchKeyEvent", type="rawKeyDown", key="ArrowRight", code="ArrowRight", windowsVirtualKeyCode=39)
     page.order("Input.dispatchKeyEvent", type="keyUp", key="ArrowRight", code="ArrowRight", windowsVirtualKeyCode=39)
-    self.ok("the keys move it too", columns() != small, f"{columns()} columns")
+    self.ok("the keys move it too", columns() == small + 1, f"{columns()} columns")
     self.end(page, "the large window")
+
+    # Four windows on one page. A film comes only when somebody can see it, and the program below it can be taken.
+    page = self.open("dashboards.html", 1440, 900, lives=False)
+    page.wait(f"performance.now() > 1500", 5)
+    self.ok("the films further down wait", "uptime-124.js" not in loaded(), loaded())
+    page.run("document.getElementById('uptime').scrollIntoView({ behavior: 'instant' })")
+    self.ok("a film comes when its window is seen", page.wait("!!document.querySelector('#uptime-live pre:only-child')", 6), loaded())
+    page.run("navigator.clipboard.writeText = async text => { window.taken = text; }")
+    page.click("[data-copy=uptime-code]")
+    self.ok("the button takes the whole program", page.run("window.taken?.startsWith('#:package Consolette@*\\n\\nusing System') && window.taken === document.getElementById('uptime-code').textContent"), page.run("window.taken?.slice(0, 60)"))
+    self.ok("the button says that it is done", page.run("document.querySelector('[data-copy=uptime-code]').textContent") == "Copied")
+    self.end(page, "the dashboards")
 
     # The row of looks takes its pictures from the examples below, also those that a theme draws with other characters.
     page = self.open("table.html", lives=False)
@@ -130,6 +206,12 @@ def window(self):
     self.ok("a picture says how many frames it has", page.run("(([at, all]) => +at === Math.floor(all / 2) + 1)(document.querySelector('.frameno').textContent.split('/'))"), first)
     page.click(".playbtn")
     self.ok("the button plays it all the same", page.wait(f"document.querySelector('.frameno').textContent !== '{first}'", 5))
+    page.go(self.base + "dashboards.html")
+    first = page.run("document.querySelector('.live').innerText")
+    page.run("new Promise(done => setTimeout(done, 1500))")
+    self.ok("a dashboard stands still too", not page.run("consolette.moves()") and page.run("document.querySelector('.live').innerText") == first)
+    page.click("#monitor-live .playbtn")
+    self.ok("the button plays it all the same", page.wait(f"document.querySelector('.live').innerText !== {json.dumps(first)}", 6))
     self.end(page, "less motion")
 
 
@@ -153,6 +235,12 @@ def phone(self):
     self.ok("Close closes it", page.wait(f"!{OPEN}", 3))
     self.end(page, "a small phone")
 
+    page = self.open("index.html", 390, 844, touch=True, lives=False)
+    small = page.run("[...document.querySelectorAll('.monitor label, .monitor .playbtn, .hero .button, .end .button, .end button, .wall label, .thumb')].filter(e => e.getClientRects().length && e.offsetHeight < 36).map(e => e.outerHTML.slice(0, 60)).join('; ')")
+    self.ok("the start page is large enough for a finger", not small, small)
+    self.ok("a phone has no edge to pull", page.run("document.querySelector('.edge').hidden && document.querySelector('.monitor input[type=range]').hidden"))
+    self.end(page, "the start page on a phone")
+
 
 def bar(self):
     """The bar has room in every window, also with a font that has wider letters: each system brings another one."""
@@ -173,4 +261,17 @@ def bar(self):
     self.end(page, "the bar")
 
 
-ALL = (search_keys, search_words, light, window, phone, bar)
+def room(self):
+    """Every kind of page in windows between the two sizes in which site_check.py opens all pages: nothing lies on something else."""
+    page = self.open("index.html", lives=False)
+    for name in ("index", "dashboards", "components", "table", "spinner", "toast", "themes", "recipes", "shells", "getting-started", "playground"):
+        page.go(self.base + name + ".html")
+        for wide in (320, 480, 640, 799, 800, 860, 916, 1024, 1100, 1920):
+            page.size(wide, 900, touch=wide < 700)
+            page.run("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            found = page.run(COVERED)
+            self.ok(f"{name}.html at {wide} px: nothing lies on something else", not found, f"{len(found)} times, first {found[:1]}")
+    self.end(page, "room for everything")
+
+
+ALL = (search_keys, search_words, light, window, phone, bar, room)

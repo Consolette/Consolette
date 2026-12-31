@@ -55,6 +55,68 @@ public class PlaySessionTests
     }
 
     [Fact]
+    public void A_dashboard_moves_and_takes_keys_at_the_same_time()
+    {
+        PlaySession play = Playbook.Open("monitor");
+        Assert.True(play is { TakesKeys: true, Moves: true, IsDone: false, Knobs.Count: 0, Code: "", Problem: null });
+        string Now() => play.ToText(100, 34);
+        string first = Now();
+        Assert.Equal(34, play.Html(100, 34).Split('\n').Length);
+        Assert.False(play.Pass(0.4)); // the page draws only when there is something new
+        Assert.False(play.Pass(0.4));
+        Assert.Equal(first, Now());
+        Assert.True(play.Pass(0.4));
+        Assert.NotEqual(first, Now());
+
+        // Somebody was in another tab for an hour. It goes on with the next moment.
+        PlaySession other = Playbook.Open("monitor");
+        Assert.Equal(first, other.ToText(100, 34));
+        Assert.True(other.Pass(3600));
+        Assert.Equal(Now(), other.ToText(100, 34));
+
+        play.Press("ArrowDown");
+        Assert.Contains("❯ database", Now());
+        play.Press("p");
+        Assert.Contains("● paused", Now());
+    }
+
+    [Fact]
+    public void The_list_of_components_has_no_dashboards()
+    {
+        foreach (string name in new[] { "monitor", "commits", "traffic", "uptime" })
+        {
+            Assert.NotEmpty(Playbook.Open(name).ToText(80, 30));
+            Assert.DoesNotContain(name, Playbook.Components);
+        }
+
+        Assert.Throws<ArgumentException>(() => Playbook.Open("nothing"));
+    }
+
+    /// <summary>A page asks thirty times in a second, and draws only when it hears "yes".</summary>
+    [Fact]
+    public void Time_that_passes_says_when_there_is_another_picture()
+    {
+        foreach (string component in Playbook.Components.Where(component => Playbook.Open(component).Moves))
+        {
+            PlaySession play = Playbook.Open(component);
+            string before = play.Html(60, 20);
+            int news = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                bool isNew = play.Pass(1 / 30.0);
+                string now = play.Html(60, 20);
+                if (!isNew) Assert.True(before == now, $"{component} has changed and did not say it");
+                if (isNew) news++;
+                before = now;
+            }
+
+            Assert.True(news > 0, $"{component} moves and never says it");
+        }
+
+        Assert.False(Playbook.Open("Table").Pass(10));
+    }
+
+    [Fact]
     public void Esc_leaves_a_question_without_an_answer()
     {
         PlaySession play = Typed("TextBox", "a", "Escape");

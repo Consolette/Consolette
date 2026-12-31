@@ -106,6 +106,7 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
         string html = site.Read("playground.html");
         Assert.Equal(Playable.Order(StringComparer.Ordinal), PlayText().Matches(html).Select(m => m.Groups[1].Value).Order(StringComparer.Ordinal));
         Assert.Contains("data-first=\"Table\"", html, StringComparison.Ordinal);
+        foreach (string component in SiteWriter.Starts) Assert.Contains($"<a class=\"thumb\" href=\"#{SiteGenerator.FileOf(component)[..^".html".Length]}\">", html, StringComparison.Ordinal);
         Assert.Contains("id=\"filter\"", html, StringComparison.Ordinal);
         foreach (string file in Directory.GetFiles(site.Folder, "*.html"))
             Assert.True(File.ReadAllText(file).Contains("href=\"playground.html#try\"", StringComparison.Ordinal), $"{Path.GetFileName(file)} has no link to the playground");
@@ -116,6 +117,7 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
     {
         Dictionary<string, string> pages = Directory.GetFiles(site.Folder, "*.html").ToDictionary(f => Path.GetFileName(f)!, File.ReadAllText);
         Dictionary<string, List<string>> ids = pages.ToDictionary(p => p.Key, p => IdText().Matches(p.Value).Select(m => m.Groups[1].Value).ToList());
+        HashSet<string> plays = [.. Playable.Select(component => Path.GetFileNameWithoutExtension(PageOf(component)))]; // the playground opens them: playground.html#table
         foreach (var (page, html) in pages)
         {
             Assert.True(ids[page].Count == ids[page].Distinct().Count(), $"{page} has an address twice");
@@ -125,7 +127,7 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
                 if (link.StartsWith("https:", StringComparison.Ordinal) || link.StartsWith("data:", StringComparison.Ordinal)) continue;
                 string file = link.Length == 0 ? page : link;
                 Assert.True(File.Exists(Path.Combine(site.Folder, file)), $"{page}: broken link {link}");
-                if (part.Length > 0) Assert.True(ids[file].Contains(part.Split('?')[0]), $"{page}: no part {part} in {file}");
+                if (part.Length > 0) Assert.True(ids[file].Contains(part.Split('?')[0]) || file == "playground.html" && plays.Contains(part), $"{page}: no part {part} in {file}");
             }
         }
     }
@@ -165,13 +167,15 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
         Assert.False(Directory.Exists(empty)); // nothing was written
     }
 
+    /// <summary>The start page shows the short way to ask, the playground the long one in which everything can be changed.</summary>
     [Fact]
     public void The_living_example_of_the_start_page_is_the_question_of_the_playground()
     {
         PlaySession play = Playbook.Open("Select");
         Example living = SiteWriter.Living;
         Assert.Equal(play.ToText(60).TrimEnd(), living.Build(ThemeNames.All[0].Theme).ToText(60).TrimEnd());
-        Assert.Equal(play.Code, living.Code);
+        Assert.Equal("var city = UI.Select(\"Which city?\", cities);", living.Code);
+        Assert.Contains($"(\"Which city?\")\n    .Items({string.Join(", ", SampleData.cities.Select(city => $"\"{city}\""))})", play.Code, StringComparison.Ordinal);
         Assert.Contains("data-living=\"Select\"", site.Read("index.html"), StringComparison.Ordinal);
     }
 
@@ -191,9 +195,10 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
 
     [Theory]
     [InlineData("<pre><span style=\"color:#fff;\">a &lt;b&gt; ✓</span>\n</pre>", "<pre><span style=\"color:#fff;\">a &lt;b&gt; <i>✓</i></span>\n</pre>")]
-    [InlineData("██▀x▄", "<b class=\"low\" style=\"--e:8\">██</b><b class=\"up\">▀</b>x<b class=\"low\" style=\"--e:4\">▄</b>")]
-    [InlineData("▁▇", "<b class=\"low\" style=\"--e:1\">▁</b><b class=\"low\" style=\"--e:7\">▇</b>")]
-    [InlineData("▉▌▏▐", "<b class=\"left\" style=\"--e:7\">▉</b><b class=\"left\" style=\"--e:4\">▌</b><b class=\"left\" style=\"--e:1\">▏</b><b class=\"right\">▐</b>")]
+    [InlineData("██▀x▄", "<b class=u8>██</b><b class=o4>▀</b>x<b class=u4>▄</b>")]
+    [InlineData("▁▇", "<b class=u1>▁</b><b class=u7>▇</b>")]
+    [InlineData("▉▌▏▐", "<b class=l7>▉</b><b class=l4>▌</b><b class=l1>▏</b><b class=r4>▐</b>")]
+    [InlineData("▔▕▖▟", "<b class=o1>▔</b><b class=r1>▕</b><b class=q6>▖</b><b class=qf>▟</b>")]
     [InlineData("", "")]
     public void Blocks_become_colors_and_tags_stay(string html, string expected) => Assert.Equal(expected, HtmlCells.Straight(html));
 

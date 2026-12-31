@@ -89,7 +89,7 @@ public static class ColumnChartExamples
         Example.Of("ColumnChart", "Two charts", "Charts stand beside each other like every component.",
             () => new Columns(
                 new ColumnChart().Title("Orders").Add("Q1", 12).Add("Q2", 18).Add("Q3", 9).Height(4),
-                new ColumnChart().Title("Returns").Add("Q1", 2).Add("Q2", 1).Add("Q3", 3).Height(4).Style(ColumnChartStyles.Lollipop))),
+                new ColumnChart().Title("Returns").Add("Q1", 2).Add("Q2", 1).Add("Q3", 3).Height(4).Style(ColumnChartStyles.Colorful))),
         .. Presets.Examples<ColumnChartStyle>("ColumnChart", typeof(ColumnChartStyles),
             style => ColumnChart.From(servers, s => s.Name, s => s.Cpu).Height(6).Style(style)),
     ];

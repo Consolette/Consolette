@@ -4,7 +4,7 @@ The search, the menu and the light of the pages are in page_check.py.
 
 The site is served below /Consolette/, as GitHub Pages does it, so an address that begins at the root would be found here.
 """
-import functools, http.server, os, tempfile, threading, time
+import functools, http.server, json, os, re, tempfile, threading, time
 import page_check
 from chrome import Chrome
 
@@ -12,6 +12,10 @@ LIVES = "!!document.querySelector('.living pre')"
 PICTURE = "document.querySelector('.living pre')?.innerText ?? ''"
 CODE = "document.querySelector('#try .codebox pre')?.innerText ?? ''"
 LINE = "document.querySelector('.said')?.innerText ?? ''"
+# The frame around the question is whole: nothing cuts it off, and it does not touch the text.
+FRAMED = """(() => { const box = document.querySelector('[data-living]'), text = [...box.children].find(e => e.offsetHeight), own = text.getBoundingClientRect(), room = box.getBoundingClientRect(), look = getComputedStyle(text);
+  const away = parseFloat(look.outlineOffset), out = away + parseFloat(look.outlineWidth);
+  return look.outlineStyle === 'solid' && away >= 6 && own.top - out >= room.top - .5 && own.left - out >= room.left && own.bottom + out <= room.bottom + .5 && own.right + out <= room.right; })()"""
 FOCUSED = "document.activeElement?.className + ' ' + document.activeElement?.innerText.slice(0, 20)"
 
 
@@ -82,7 +86,7 @@ class Checks:
         self.ok("the address opens the same knobs", shared.run("document.getElementById('knob-totals').checked && document.getElementById('knob-title').value") == "Load <b>")
         self.end(shared, "a shared address")
         page.run("(() => { const p = document.getElementById('themepick'); p.value = 'Paper'; p.dispatchEvent(new Event('change')); })()")
-        self.ok("the picture takes the theme", page.wait("getComputedStyle(document.querySelector('.living')).backgroundColor === getComputedStyle(document.querySelector('.example .screen')).backgroundColor", 5))
+        self.ok("the picture takes the theme", page.wait("getComputedStyle(document.querySelector('.living')).backgroundColor === getComputedStyle(document.querySelector('.intro')).backgroundColor", 5))
         rows = page.run("document.querySelector('#try .choice button:last-of-type').click(), document.getElementById('knob-style').value")
         self.ok("the button beside a list goes to the next one", rows != "Rounded", rows)
         page.click(".tools button:nth-child(1)")
@@ -202,12 +206,88 @@ class Checks:
         page = self.open("index.html", lives=False)
         self.ok("the start page loads no program", not [r for r in page.requests() if "/play" in r])
         page.run("document.querySelector('[data-living]').focus()")
+        self.ok("a frame stands around the question that has the keys", page.run(FRAMED))
         page.press("ArrowDown", "ArrowDown")
         self.ok("the first key makes the example alive", page.wait(LIVES, 30))
         self.has(page, "no key is lost", PICTURE, "❯ Durham")
         page.press("Enter")
-        self.has(page, "the start page shows the answer", LINE, '"Durham"')
+        self.has(page, "the start page shows the answer", "document.querySelector('#ask-a-question .said')?.innerText ?? ''", '"Durham"')
         self.end(page, "index.html")
+
+    def dashboard(self):
+        """The first key or click brings the library in the place of the film, at the same moment and with all keys."""
+        shown, hint = "(document.querySelector('#monitor .live pre')?.innerText ?? '')", "document.querySelector('#monitor .said').innerText"
+        marked = f"({shown}.split('\\n').find(row => row.includes('❯')) ?? '')"
+        place = "document.querySelector('#monitor .live').getBoundingClientRect().top + scrollY"
+        page = self.open("index.html", 1024, 900, lives=False)
+        self.has(page, "a line says that it takes keys", hint, "Click it and use the keys")
+        # In the first pictures it would not be seen that the library begins anew.
+        self.ok("the film goes on", page.wait(f"/14:32:(09|[1-4]\\d|5[0-3])/.test({shown})", 15), page.run(shown)[:120])
+        page.click("#monitor .playbtn")
+        moment, top = page.run(shown), page.run(place)
+        page.run("document.querySelector('#monitor .live').focus()")
+        first = page.run(marked)
+        page.press("ArrowDown", "ArrowDown")
+        self.ok("the first key brings the library", page.wait("!!document.querySelector('#monitor .living pre')", 30), page.run(hint))
+        self.ok("no key of the dashboard is lost", page.wait(f"{marked} !== {json.dumps(first)}", 5) and page.run(f"{shown}.split('\\n').findIndex(row => row.includes('❯'))") == moment.split("\n").index(next(r for r in moment.split("\n") if "❯" in r)) + 2, page.run(marked))
+        clock = lambda text: text.split("\n")[0].split()[-1]
+        numbers = lambda text: [clock(text), *re.findall(r"(?:Processor|Memory) ([\d.]+)", text), *re.findall(r"(\w+) +[━┄╺╸]+ +([\d.]+)", text)]
+        after = page.run(shown)
+        self.ok("it goes on from the moment of the film", len(numbers(moment)) > 8 and numbers(after) == numbers(moment), f"{numbers(after)} after {numbers(moment)}")
+        self.ok("the window stays where it is", page.run(place) == top, f"it was at {top} and is at {page.run(place)}")
+        page.click("#monitor .playbtn")
+        moved, coming = page.wait(f"!{shown}.includes({quoted(clock(moment))})", 5), clock(page.run(shown))
+        self.ok("Play lets it go on with the next seconds", moved and 0 < int(coming[-2:]) - int(clock(moment)[-2:]) < 5, f"{coming} after {clock(moment)}")
+
+        page.run("document.querySelector('#monitor .live').focus()")
+        page.press("/", *"wor")
+        self.has(page, "a list can be searched", shown, "/wor")
+        self.ok("the search shows what fits", page.run(f"{shown}.split('Name')[1].split('\\n').slice(1, 3).every(row => row.includes('worker'))"), page.run(shown)[-900:])
+        page.press("Escape")
+        self.ok("Esc ends the search", page.wait(f"!{shown}.includes('/wor')", 3))
+        page.press("p")
+        self.has(page, "the keys are still there, and p stops it", shown, "● paused")
+        page.press("p", "Escape")
+        self.ok("the next Esc gives the keys back", not page.run("document.activeElement.matches('.living')"), page.run(FOCUSED))
+
+        whole = len(page.run(shown).split("\n")[1])
+        page.drag("#monitor .edge", -200)
+        self.ok("the picture follows the edge", page.wait(f"{shown}.split('\\n')[1].length < {whole - 15}", 5), page.run(shown)[:300])
+        page.run("document.querySelector('#monitor input[value=uptime]').click()")
+        self.has(page, "another dashboard lives too", shown, "Time for an answer")
+        self.ok("it is the library that draws it", page.run("!!document.querySelector('#monitor .living')"))
+        page.run("consolette.setTheme('Paper', false)")
+        self.ok("it takes the theme", page.wait("getComputedStyle(document.querySelector('#monitor .living')).backgroundColor === getComputedStyle(document.querySelector('.hero')).backgroundColor", 5))
+        self.end(page, "the dashboard of the start page")
+
+        # Two of them on one page do not disturb each other.
+        page = self.open("dashboards.html", 1440, 900, lives=False)
+        for name, title in (("commits", "History"), ("traffic", "Last requests")):
+            page.click(f"#{name}-live .live")
+            self.ok(f"{name} lives", page.wait(f"!!document.querySelector('#{name}-live .living pre')", 30))
+            self.has(page, f"{name} shows its own numbers", f"document.querySelector('#{name}-live .living pre').innerText", title)
+        self.has(page, "the first one is still the first one", "document.querySelector('#commits-live .living pre').innerText", "History")
+        self.end(page, "two dashboards")
+
+        page = self.open("index.html", 390, 844, touch=True, lives=False)
+        self.has(page, "a phone says it in its words", hint, "Touch it")
+        top = page.run(place)
+        page.click("#monitor .live")
+        self.ok("a finger brings the library", page.wait("!!document.querySelector('#monitor .living pre')", 30), page.run(hint))
+        self.has(page, "the line says that it lives", hint, "Live in your browser")
+        self.ok("the window stays where it is on a phone too", page.run(place) == top, f"it was at {top} and is at {page.run(place)}")
+        first = page.run(marked)
+        page.click("#monitor .touch button[aria-label=Down]")
+        self.ok("a phone has keys for it", page.wait(f"{marked} !== {json.dumps(first)}", 5), page.run(marked))
+        small = page.run("[...document.querySelectorAll('#monitor .touch button')].filter(e => e.offsetHeight < 40).length")
+        self.ok("they are large enough for a finger", small == 0, f"{small} are smaller than 40 px")
+        place = "document.querySelector('[data-living]').getBoundingClientRect().top + scrollY"
+        top = page.run(place)
+        page.click("#ask-a-question .screen")
+        self.ok("a finger brings the question to life", page.wait("!!document.querySelector('#ask-a-question .living pre')", 30))
+        self.ok("the question stays under the finger", page.run(place) == top, f"it was at {top} and is at {page.run(place)}")
+        self.ok("a frame stands around it too", page.run(FRAMED))
+        self.end(page, "the start page on a phone")
 
     def calm(self):
         """Who asked for less motion sees pictures that stand still, and can start each of them."""
@@ -262,7 +342,7 @@ def run(chrome_path, site, program, tell=print):
                 checks = Checks(chrome, f"http://127.0.0.1:{server.server_port}/Consolette/", tell)
                 for check in page_check.ALL:
                     check(checks)
-                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.calm, checks.every) if program else ():
+                for check in (checks.still, checks.keys, checks.phone, checks.playground, checks.home, checks.dashboard, checks.calm, checks.every) if program else ():
                     check()
             if program:
                 with Chrome(chrome_path, NO_MOUSE) as checks.chrome:
