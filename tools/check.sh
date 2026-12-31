@@ -88,7 +88,7 @@ run() {
 stopped=
 trap 'stopped=1' HUP INT TERM # until every part stands in the list
 run format   tools/format.sh --check
-run tests    dotnet test Consolette.slnx -c Release --no-build --nologo
+run tests    dotnet test Consolette.slnx -c Release --no-build --nologo --blame-hang-timeout 5m --blame-hang-dump-type none
 run terminal python3 tests/terminal/check_terminal.py
 run code     sh -c 'dotnet publish samples/Consolette.Web -c Release -o "$1/program" /p:TreatWarningsAsErrors=true /p:BuildProjectReferences=false -v q --nologo \
   && dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$1/site" --program "$1/program" && python3 tests/docs/check_code.py "$1/site"' code "$WORK"
@@ -135,6 +135,7 @@ for name in format tests terminal screen code resize print fullscreen pause cras
     echo "check: $name RED"
     grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback|File .*/tests/|^ {6}" "$WORK/$name.log" | cut -c1-240 | head -30
     grep -A3 "Error Message:" "$WORK/$name.log" | cut -c1-240 | head -30 # what a unit test says, for example a number
+    grep -A1 "^The test running when" "$WORK/$name.log" | cut -c1-240 | head -9 # the name of a test that hangs
     echo "  ... last lines:"
     tail -8 "$WORK/$name.log" | cut -c1-240
   fi

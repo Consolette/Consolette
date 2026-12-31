@@ -33,6 +33,7 @@ jobs:
           - { rid: win-x64, os: windows-latest, try: --try }
           - { rid: win-arm64, os: windows-latest }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # a few minutes are enough, and without a limit a computer that hangs waits for 6 hours
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -53,6 +54,7 @@ jobs:
     needs: build
     continue-on-error: ${{ github.ref_name == 'try' }}
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -82,6 +84,7 @@ jobs:
     needs: checks
     continue-on-error: ${{ github.ref_name == 'try' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -102,6 +105,7 @@ jobs:
     needs: [build, mac]
     continue-on-error: ${{ github.ref_name == 'try' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -117,6 +121,7 @@ jobs:
     needs: packages
     continue-on-error: ${{ github.ref_name == 'try' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       id-token: write
     steps:
@@ -128,6 +133,7 @@ jobs:
     needs: [build, mac, packages, homebrew, sign-in]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -156,6 +162,7 @@ jobs:
     needs: publish
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       id-token: write
     steps:
@@ -184,6 +191,7 @@ jobs:
       !cancelled() && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')
       && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

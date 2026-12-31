@@ -151,6 +151,12 @@ def test_check():
     started = re.findall(r"^run (\w+)", text, re.M)
     looked = re.search(r"^for name in (.+); do$", text, re.M)[1].split()
     check("check.sh looks at the result of every part", len(started) > 20 and sorted(started) == sorted(looked), f"only on one side: {set(started) ^ set(looked)}")
+    github = {name: open(os.path.join(ROOT, ".github", "workflows", name)).read() for name in ("build.yml", "pages.yml", "release.yml")}
+    here, there = (re.findall(r"dotnet test (.*)", one) for one in (text, github["build.yml"]))
+    check("GitHub runs the tests like check.sh", len(there) == 1 and [one.replace(" --nologo", "") for one in here] == there, f"{here} {there}")
+    jobs = {f"{name}: {job}": body for name, one in github.items() for job, body in re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n)+)", one[one.index("\njobs:"):], re.M)}
+    endless = [job for job, body in jobs.items() if "\n    runs-on:" in "\n" + body and "\n    timeout-minutes:" not in body]
+    check("every job on GitHub has a time limit", len(jobs) > 10 and not endless, f"{len(jobs)} jobs, without a limit: {endless}")
 
 
 def test_page():
@@ -209,7 +215,10 @@ answer()
 """)
     run(folder, "git", "add", "-A")
     with open(os.path.join(WORK, "bin", "dotnet"), "w") as dotnet:
-        dotnet.write("#!/bin/sh\nexit 0\n")
+        # One of the unit tests hangs too. Only with this option dotnet ends it after a while, and then this is what it says.
+        dotnet.write("""#!/bin/sh
+case "$*" in "test "*" --blame-hang-timeout "*) printf 'The test running when the crash occurred: \\nShop.Tests.A_cart\\n1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n'; exit 1;; esac
+""")
     os.chmod(os.path.join(WORK, "bin", "dotnet"), 0o755)
     slow = os.path.join(WORK, "slow")
     os.makedirs(slow)
@@ -245,6 +254,7 @@ subprocess.Popen = Slow
     said = one.communicate(timeout=60)[0]
     check("a part that hangs is red", one.returncode == 1 and "check: mouse RED" in said and "it did not end in 8 seconds" in said, said)
     check("it says where it waited, and what it has said before", "FAIL the first case" in said and "in answer" in said and "KeyboardInterrupt" in said, said)
+    check("a unit test that hangs is red, with its name", "check: tests RED" in said and "Shop.Tests.A_cart" in said, said)
     check("nothing of it is left", is_over(), f"{open(begun).read()} {os.listdir(temp)}")
     for name, stop in (("somebody stops", lambda one: one.terminate()), ("ends with Ctrl+C", lambda one: os.killpg(one.pid, signal.SIGINT))):
         for moment, more in ("", {}), (" while its parts begin", {"PYTHONPATH": slow}):

@@ -13,6 +13,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60 # about 20 are enough, and without a limit a computer that hangs waits for 6 hours
     # Branch "try" is the rehearsal for main (tools/ship.sh). A red job there is read by
     # the script and stops the push to main, but it does not fail the run, so no e-mail.
     continue-on-error: ${{ github.ref_name == 'try' }}
@@ -27,7 +28,8 @@ jobs:
         if: runner.os == 'Linux'
         run: tools/format.sh --check
       - name: Test
-        run: dotnet test Consolette.slnx -c Release --no-build
+        # A test that hangs ends after five minutes, and its name is in the log.
+        run: dotnet test Consolette.slnx -c Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type none
       - name: Terminal checks (pty)
         if: runner.os == 'Linux'
         run: |
