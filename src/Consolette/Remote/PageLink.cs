@@ -40,6 +40,8 @@ internal sealed class PageLink(WebSocket socket) : IDisposable
     private static readonly TimeSpan Goodbye = TimeSpan.FromSeconds(3);
 
     private readonly CancellationTokenSource _stop = new();
+    private readonly Lock _gate = new();
+    private Task? _goodbye;
 
     /// <summary>True for the errors of a connection that is not there any more.</summary>
     public static bool IsLost(Exception error) =>
@@ -56,8 +58,16 @@ internal sealed class PageLink(WebSocket socket) : IDisposable
     /// <summary>Tells the page something that is not for its screen.</summary>
     public ValueTask Say(string text) => socket.SendAsync(Encoding.UTF8.GetBytes(text).AsMemory(), WebSocketMessageType.Text, endOfMessage: true, _stop.Token);
 
-    /// <summary>The last word. The page answers it, and whoever reads from the connection sees that. A page that does not is cut off.</summary>
-    public async Task Close(PageEnd why)
+    /// <summary>
+    /// The last word. The page answers it, and whoever reads from the connection sees that. A page that does not is cut off. It is said only once: a
+    /// quick answer can be here before the socket knows that the word is out, and a browser that hears it twice takes the connection for broken.
+    /// </summary>
+    public Task Close(PageEnd why)
+    {
+        lock (_gate) return _goodbye ??= SayGoodbye(why);
+    }
+
+    private async Task SayGoodbye(PageEnd why)
     {
         _stop.CancelAfter(Goodbye);
         await socket.CloseOutputAsync((WebSocketCloseStatus)why, null, _stop.Token).ConfigureAwait(false);

@@ -1243,4 +1243,61 @@ public sealed class ServeTests
 
         static PageLink Link(Stream stream) => new(WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true }));
     }
+
+    /// <summary>A browser that hears the last word twice says that the connection is lost, and not that the program has ended.</summary>
+    [Fact]
+    public async Task The_last_word_comes_once_also_when_the_page_answers_at_once()
+    {
+        using var page = new QuickPage();
+        using var link = new PageLink(WebSocket.CreateFromStream(page, new WebSocketCreationOptions { IsServer = true }));
+        Task ends = link.Close(PageEnd.Failed);
+        Assert.Equal(WebSocketMessageType.Close, (await link.Receive(new byte[10])).MessageType);
+        Task answers = link.Answer();
+        page.Went.SetResult();
+        await Task.WhenAll(ends, answers).WaitAsync(Limit);
+        Assert.Equal([0x88, 2, 4001 >> 8, 4001 & 255], page.Heard);
+    }
+
+    /// <summary>A page whose answer is here before the server hears that its own words are out, as it happens on a busy computer.</summary>
+    private sealed class QuickPage : Stream
+    {
+        public TaskCompletionSource Went { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public List<byte> Heard { get; } = [];
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Heard.AddRange(buffer.Span);
+            return new(Went.Task);
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            byte[] answer = [0x88, 0x82, 0, 0, 0, 0, 4001 >> 8, 4001 & 255];
+            answer.CopyTo(buffer);
+            return new(answer.Length);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+    }
 }
