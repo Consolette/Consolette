@@ -82,8 +82,9 @@ internal sealed class StateTeller(TimeProvider clock, bool isConsole = false)
         AppDomain.CurrentDomain.ProcessExit += (_, _) => made.EndHere(Environment.ExitCode);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            made.Failed((e.ExceptionObject as Exception)?.Message);
-            made.EndHere(code: 1); // .NET knows no code of its own yet
+            bool isCancelled = UI.IsCancelled(e.ExceptionObject);
+            if (!isCancelled) made.Failed((e.ExceptionObject as Exception)?.Message);
+            made.EndHere(isCancelled ? CommandRunner.Cancelled : 1); // .NET knows no code of its own yet
         };
         return made;
     }

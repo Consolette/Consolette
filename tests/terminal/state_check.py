@@ -19,7 +19,8 @@ int step = 0;
 void Wait() { string go = Environment.GetEnvironmentVariable("GO") + ++step; while (!File.Exists(go)) Thread.Sleep(10); }
 void Copy(int end = 6) => UI.Progress("Copy", 10, task => { task.Advance(4); Wait(); task.Advance(end); });
 if (args.Contains("off")) UI.TabProgress = false;
-if (args.Contains("calls") || Environment.GetEnvironmentVariable("CHECK_CALLS") is not null) UI.NotifyAfter = TimeSpan.FromSeconds(0.1);
+if (args.Contains("calls")) UI.NotifyAfter = TimeSpan.FromSeconds(0.1);
+if (Environment.GetEnvironmentVariable("CHECK_CALLS") is { } seconds) UI.NotifyAfter = TimeSpan.Parse($"0:0:{seconds}");
 if (args.Contains("colors")) UI.CatchErrors();
 if (args.Contains("theme")) UI.Theme = UiThemes.Aurora; // the terminal is asked for nothing else then
 switch (args[0])
@@ -527,7 +528,8 @@ def no_title(command, env=None):
 
 # ------------------------------------------------------------------ messages on the desktop
 
-SOON = {"TERM_PROGRAM": "ghostty", "CHECK_CALLS": "1"}  # the program calls after 0.1 seconds, so the person has gone away long ago
+SOON = {"TERM_PROGRAM": "ghostty", "CHECK_CALLS": "0.1"}  # the program calls after 0.1 seconds, so the person has gone away long ago
+AT_ONCE = {**SOON, "CHECK_CALLS": "0.001"}  # nothing is so fast, so also the last key is long ago
 COPIED = ["statecheck;✓ Copy · …"]
 
 
@@ -541,11 +543,12 @@ def called(command, env=SOON, focus=b"", wait=0.15):
     return t
 
 
-def case_call_question(app, env=SOON):
-    t = called([*app, "ask"], env)
+def case_call_question(app, env=SOON, key="\x03", more=()):
+    """Who cancels a question is there, so nobody is called because of that."""
+    t = called([*app, "ask", *more], env)
     if not t.until(lambda: calls(t.raw)):
         raise Broken("nobody is called")
-    t.keys("\x03")
+    t.keys(key)
     return t, 130, ["statecheck;Name?"], calls
 
 
@@ -570,6 +573,9 @@ CASES = {
     "call after a crash": lambda app, _: case_call([*app, "crash"], SOON, ["statecheck;✗ it broke · …"], code=None),
     "call at a question": lambda app, _: case_call_question(app),
     "call at a question in plain words": lambda app, _: case_call_question(app, {**SOON, "CONSOLETTE_PLAIN": "1"}),
+    "no call after ctrl+c at a question": lambda app, _: case_call_question(app, AT_ONCE),
+    "no call after esc at a question": lambda app, _: case_call_question(app, AT_ONCE, key="\x1b"),
+    "no call after ctrl+c at a question with CatchErrors": lambda app, _: case_call_question(app, AT_ONCE, more=["colors"]),
     "call from the program": lambda app, _: case_call([*app, "copy", "calls"], {"TERM_PROGRAM": "ghostty"}, COPIED),
     "call because the person wants it": lambda app, _: case_call([*app, "copy"], {"TERM_PROGRAM": "ghostty", "CONSOLETTE_NOTIFY": "1"}, COPIED, wait=1.1),
     "call without the tab": lambda app, _: case_call([*app, "copy", "off"], SOON, COPIED),

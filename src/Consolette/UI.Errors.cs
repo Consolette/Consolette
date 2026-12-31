@@ -34,6 +34,10 @@ public static partial class UI
         return view;
     }
 
+    /// <summary>Ctrl+C and a cancelled question are no errors, so the program ends without a word. A web request that takes too long is one.</summary>
+    internal static bool IsCancelled(object error) => error is OperationCanceledException { InnerException: not TimeoutException } cancelled
+        && (Volatile.Read(ref _catchesErrors) != 0 || PromptLoop.IsFromUser(cancelled));
+
     private static void Crash(object error)
     {
         if (Debugger.IsAttached) return;
@@ -41,8 +45,7 @@ public static partial class UI
         if (first == thread) return; // the end of the program fails too, that is for .NET
         if (first != 0) Thread.Sleep(Timeout.Infinite); // another thread already ends the program
 
-        // Ctrl+C and a cancelled question are no errors. A web request that takes too long is one.
-        if (error is OperationCanceledException { InnerException: not TimeoutException }) Environment.Exit(130);
+        if (IsCancelled(error)) Environment.Exit(130);
 
         if (error is Exception { Message: var why }) UiOutput.Error.Teller?.Failed(why);
 
