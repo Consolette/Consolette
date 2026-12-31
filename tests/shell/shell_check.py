@@ -484,6 +484,9 @@ def tables(name, words):
             key(name, shell, "Alt+T is only Enter where no word can follow", ["echo one;\x1bt"], "> echo one;\none\n>")
         if name == "zsh":
             key(name, shell, "Alt+T waits for the end of a text in quotes", ["echo 'one\x1bt", "two'\x1bt"], "> echo 'one\nquote> two' | cui show\none\ntwo\n>")
+        shell.run("bindkey -v" if name == "zsh" else "set -o vi")
+        shell.run(f"eval \"$(cui init {name} --keys)\"")
+        key(name, shell, "Alt+T works in the vi mode", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
     finally:
         shell.close()
         shutil.rmtree(home, ignore_errors=True)
@@ -597,6 +600,12 @@ def fish_tables():
         shell.send("\x03")
         shell.read("came back", 5)
         check("fish: after Ctrl+C the last words of a program are shown", "2 sent, 2 came back\n" in shell.shown(), shell.shown())
+        shell.ready()
+        shell.send("set -g fish_escape_delay_ms 30; fish_vi_key_bindings; function fish_mode_prompt; end; cui init fish --keys | source; echo v''i\r")
+        shell.read("vi\n> $", 10)
+        key("fish", shell, "Alt+T works in the vi mode", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        key("fish", shell, "Alt+T works in the vi mode after Esc, and the next line is typed again", ["command servers ps", "\x1b", "\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        key("fish", shell, "Alt+T on an empty line is only Enter", ["  \x1bt"], ">\n>")
     finally:
         shell.close()
         shutil.rmtree(home, ignore_errors=True)
@@ -711,6 +720,12 @@ def pwsh_tables(words, load):
             shell.send("Get-Item a.txt\r")
             shell.read("─\n[^\n]*a.txt", 8)
             check("pwsh: Enter shows objects as a table", re.search(r"> Get-Item a.txt \| Show-UI\n[^\n]*Name[^\n]*\n─+\n[^\n]*a.txt", shell.shown()), shell.shown())
+            shell.ready()
+            shell.send("Set-PSReadLineOption -EditMode Vi; cui init powershell --keys --show 'servers ps' | Out-String | Invoke-Expression; 'v' + 'i'\r")
+            shell.read(r"vi\n> $", 10)
+            key("pwsh", shell, "Enter shows the output in the vi mode", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
+            key("pwsh", shell, "Enter shows the output in the vi mode after Esc, and the next line is typed again", ["servers ps", "\x1b", "\r"], "> servers ps | cui show\n" + TABLE)
+            key("pwsh", shell, "Alt+T works in the vi mode", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
         finally:
             shell.close()
     finally:

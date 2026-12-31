@@ -99,6 +99,7 @@ A program that runs for a long time, such as `ping`, shows every line when it co
 
 - Name commands that print rows and end. `vim`, `top` and `less` need the terminal for themselves.
 - Put the line at the end of the file, below everything that changes `PATH`: only programs that are there get a function.
+  It also belongs below `bindkey -v`, `set -o vi` or `Set-PSReadLineOption -EditMode Vi`, which would take its keys away again.
 - The words stand right behind the program: `kubectl get` is for `kubectl get pods`, and not for `kubectl -n web get pods`.
 - `command df` runs the program alone. An alias such as `alias df='df -h'` still works. In fish an alias is a function too, and the later one counts.
 - When the window is too narrow for a table, the text stays as it is.

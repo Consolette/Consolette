@@ -94,6 +94,7 @@ if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then
   bind -x '"\C-x\C-t": _cui_show_key'
   bind '"\et": "\C-x\C-t\n"'
 else
-  bind '"\et": "\C-e | cui show\n"'
+  bind '"\C-x\C-t": end-of-line' # in the vi mode Ctrl+E is only a letter
+  bind '"\et": "\C-x\C-t | cui show\n"'
 fi
 bind '"\ec": "\C-uui_cd\n"'

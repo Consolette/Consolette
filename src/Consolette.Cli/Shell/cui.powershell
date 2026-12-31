@@ -255,6 +255,8 @@ function Get-CuiShow([string]$Line, [string[]]$Commands) {
 }
 
 function Add-CuiShow([string[]]$Commands) {
+  # After Esc in the vi mode nothing can stand behind the last letter. And as after Enter, the next line is typed again.
+  if ((Get-PSReadLineOption).EditMode -eq 'Vi') { [Microsoft.PowerShell.PSConsoleReadLine]::ViInsertMode() }
   try {
     $line = $null; $cursor = $null
     [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
@@ -271,6 +273,9 @@ function Add-CuiShow([string[]]$Commands) {
 # are: a function with its name would take the "--" out of "kubectl exec web -- sh" and make two words of "pods,nodes".
 if (Get-Module PSReadLine) {
   Set-PSReadLineKeyHandler -Key Enter -BriefDescription 'cui: show' -ScriptBlock { Add-CuiShow <commands> }
+  if ((Get-PSReadLineOption).EditMode -eq 'Vi') { # there Enter after Esc is another key
+    Set-PSReadLineKeyHandler -Key Enter -ViMode Command -BriefDescription 'cui: show' -ScriptBlock { Add-CuiShow <commands> }
+  }
 }
 # --keys
 # Ctrl+R finds an old command, Alt+C goes to a folder, Alt+T is Enter that shows the output.

@@ -62,8 +62,14 @@ function _cui_show_key
         # Only a line that is whole keeps the words: not "echo one;", and not a text without its second quote. A fish before 3.4 cannot say it.
         set -l unknown (commandline --is-valid 2>&1); or test -n "$unknown"; or commandline -r -- $line
     end
+    # As after Enter, the next line is typed again and not a row of commands of the vi mode.
+    string match -qr 'vi|hybrid' -- "$fish_key_bindings"; and set fish_bind_mode insert
     commandline -f execute
 end
 bind \cr _cui_history_key
 bind \ec _cui_folder_key
 bind \et _cui_show_key
+# The vi mode has keys of its own for the time when somebody types.
+bind -M insert \cr _cui_history_key
+bind -M insert \ec _cui_folder_key
+bind -M insert \et _cui_show_key
