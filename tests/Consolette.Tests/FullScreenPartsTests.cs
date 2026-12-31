@@ -270,8 +270,31 @@ public sealed class FullScreenPartsTests
             ("choose", new Select<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })),
             ("done", new MultiSelect<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })), // Space chooses
             ("done", new Arrange<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })),
+            ("done", new TextBox("Town").OnAnswer(_ => { })),
+            ("done", new PasswordBox("Password").OnAnswer(_ => { })),
+            ("done", new NumberBox("Port").OnAnswer(_ => { })),
+            ("send", new TextArea("Message").EnterSends().OnAnswer(_ => { })),
         ];
-        foreach ((string does, UiComponent part) in parts) Test(() => part, keys => keys.Look(w => Assert.Equal(does, Enter(w))).Type("q"), width: 60);
+        foreach ((string does, UiComponent part) in parts) Test(() => part, keys => keys.Look(w => Assert.Equal(does, Enter(w))).Escape(), width: 60);
+    }
+
+    /// <summary>A form does much with Enter before it sends its answers. Its button is named by the program.</summary>
+    [Theory]
+    [InlineData(null, "send")]
+    [InlineData("Save", "save")]
+    [InlineData("OK", "OK")]
+    public void The_last_line_says_what_Enter_does_in_a_form(string? button, string does)
+    {
+        foreach (bool answers in new[] { false, true })
+        {
+            Form form = new Form("Shop").Page("Shop").Text("name", "Name").Text("town", "Town").Page("Server").Question("note", new TextArea("Note"));
+            if (button is not null) form.Submit(button);
+            if (answers) form.OnAnswer(_ => { });
+            Test(() => form, keys => keys
+                .Look(w => Assert.Equal("next field", Enter(w))).Enter().Look(w => Assert.Equal("next page", Enter(w))).Enter()
+                .See("Note").Look(w => Assert.Equal("new line", Enter(w))).Tab().Look(w => Assert.Equal(answers ? does : "", Enter(w)))
+                .Escape(), width: 100);
+        }
     }
 
     /// <summary>What the last line says about Enter.</summary>

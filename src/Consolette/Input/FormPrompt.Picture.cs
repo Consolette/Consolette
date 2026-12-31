@@ -12,14 +12,19 @@ public abstract partial class FormPrompt<TSelf, TResult>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, room));
-        Field? here = Here;
-        string enter = OnButton && PageBeside(1) is null ? Said("send")
-            : here?.Question.EnterDoes ?? (_at + 1 < Stops.Count || PageBeside(1) is null ? Said("next field") : Said("next page"));
         // Only here the arrows do not go to the next field, and somebody who walks with them must know it.
-        (string, string)[] arrows = here?.Question.ArrowsDo is { } change ? [("↑↓", change)] : [];
+        (string, string)[] arrows = Here?.Question.ArrowsDo is { } change ? [("↑↓", change)] : [];
         return With(theme, body: (room, rows) => Body(theme, active, room, rows),
-            keys: room => PromptLook.Keys(room, string.Empty, theme, [("Tab", "next"), ("Enter", enter), .. arrows, ("Esc", "cancel"), ("Shift+Tab", "back")]));
+            keys: room => PromptLook.Keys(room, string.Empty, theme, [("Tab", "next"), ("Enter", WhatEnterDoes), .. arrows, ("Esc", "cancel"), ("Shift+Tab", "back")]));
     }
+
+    /// <summary>True at the last place of the last page, where Enter sends the form.</summary>
+    private bool Sends => PageBeside(1) is null && _at + 1 >= Places;
+
+    private string WhatEnterDoes => Here?.Question.EnterDoes ?? (Sends ? SendWord : _at + 1 < Stops.Count || PageBeside(1) is null ? Said("next field") : Said("next page"));
+
+    /// <summary>The word of the button as the name of a key: "Save" is "save", and "OK" stays as it is.</summary>
+    private string SendWord => _submit is not { Length: > 0 } word ? Said("send") : word.Length > 1 && char.IsUpper(word[1]) ? word : char.ToLowerInvariant(word[0]) + word[1..];
 
     /// <summary>One field with everything that belongs to it.</summary>
     private readonly record struct Block(List<Row> Rows, bool HasCursor);

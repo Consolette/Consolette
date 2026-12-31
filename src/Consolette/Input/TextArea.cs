@@ -269,12 +269,15 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         // The key that ends the text is the one that nobody can guess, so it stays also in a very narrow window.
         if (room < 11) return RowKit.Of(_enterSends ? "Enter" : "Ctrl+D", theme.TextStyle);
-        (string, string)[] keys = _enterSends ? [("Enter", "send"), (IsAsked && TerminalDetection.TellsShiftEnter() ? "Shift+Enter" : "Ctrl+J", "new line"), ("Esc", "cancel")]
+        (string, string)[] keys = _enterSends ? [("Enter", "send"), NewLineKey, ("Esc", "cancel")]
             : [("Ctrl+D", "done"), ("Enter", "new line"), ("Esc", "cancel")];
         // The editor of this computer is not in a picture: that looks the same everywhere.
         if (EditorCommand.Length > 0 && (IsAsked || _editor is not null)) keys = [.. keys, ("Ctrl+O", "editor")];
         return PromptLook.Keys(room, string.Empty, theme, keys);
     });
+
+    /// <summary>The key for a new line where Enter sends the text. Not every terminal tells Shift+Enter from Enter.</summary>
+    private (string Key, string Text) NewLineKey => (IsAsked && TerminalDetection.TellsShiftEnter() ? "Shift+Enter" : "Ctrl+J", "new line");
 
     /// <summary>The sign before the first row and the one before all others.</summary>
     private (string First, string Other) Edge(PromptStyle look, int room) =>

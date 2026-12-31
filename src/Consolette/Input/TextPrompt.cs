@@ -78,6 +78,8 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
 
     private protected override IMarking? Marking => Editor;
 
+    private protected override (string Key, string Text) AnswerKey => ("Enter", "done");
+
     /// <summary>What hangs below the field while the user types, for example suggestions, at most <paramref name="left"/> rows.</summary>
     private protected virtual List<Row> Below(UiTheme theme, bool active, int room, int left) => [];
 

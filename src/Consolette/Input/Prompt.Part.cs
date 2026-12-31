@@ -390,12 +390,16 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
     private protected override bool IsTyping => FocusedField is IKeyTaker { IsTyping: true };
 
-    private protected override IEnumerable<(string Key, string Text)> PartKeys => [("Tab", "next field")];
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => [("Tab", "next")];
 
-    private protected override (string Key, string Text) AnswerKey => ("Enter", OnButton ? "send" : FocusedField?.Inner.EnterDoes ?? "next");
+    private protected override bool EnterAnswers => Sends;
+
+    private protected override (string Key, string Text) AnswerKey => ("Enter", WhatEnterDoes);
 }
 
 public sealed partial class TextArea
 {
-    private protected override (string Key, string Text) AnswerKey => ("Ctrl+D", "done"); // Enter is a new line
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => _enterSends ? [AnswerKey, NewLineKey] : [];
+
+    private protected override (string Key, string Text) AnswerKey => _enterSends ? ("Enter", "send") : ("Ctrl+D", "done"); // there Enter is a new line
 }
