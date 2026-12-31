@@ -41,8 +41,9 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     public MultiDataGrid<T> Preselect(params IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        HashSet<T> chosen = [.. items];
-        return Preselect(chosen.Contains);
+        ValueTuple<T>[] rows = [.. items.Select(item => new ValueTuple<T>(item))];
+        HashSet<ValueTuple<T>>? chosen = null; // made at the first question, because Id can come after this
+        return Preselect(item => (chosen ??= new(rows, Ids)).Contains(new(item)));
     }
 
     /// <summary>Starts with the rows chosen for which the function returns true.</summary>

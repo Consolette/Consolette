@@ -85,7 +85,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         /// </summary>
         /// <param name="rows">The other rows.</param>
         /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
-        /// <param name="areNew">The program has replaced all of them. A row that has gone may only have another value, so the cursor stays at its place.</param>
+        /// <param name="areNew">
+        /// The program has replaced all of them, and nobody knows which one is which. A row that has gone may only have another value, so the cursor stays at
+        /// its place.
+        /// </param>
         public View In(GridRows<T> rows, int[]? places, bool areNew)
         {
             int place = PlaceIn(Place);
@@ -204,6 +207,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private int _setting; // another number after every setting: what somebody still makes with the old ones does not count
     private int _follow, _followed; // the call of Follow that counts, or 0, and how many there were
     private readonly List<int> _makers = []; // the threads that are making a view
+    private IEqualityComparer<ValueTuple<T>>? _ids; // null: a row is the same one when all of it is equal
 
     private Made? _made; // the last one that somebody has made; it says itself what it is good for
 
@@ -322,7 +326,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             int start = state.Seen is null ? made.Rows.PlaceOf(StartRow(made.Rows.Items)) : -1;
             bool isOther = state.Seen?.Follow != state.Follow; // the program has called Follow since the last picture
             View view = state.Seen is not { } seen ? new View(made.Rows, Math.Max(0, start))
-                : (isOther ? seen with { Sticks = false } : seen).In(made.Rows, made.Places, Has(state.Wishes, WishKind.Replace));
+                : (isOther ? seen with { Sticks = false } : seen).In(made.Rows, made.Places, areNew: _ids is null && Has(state.Wishes, WishKind.Replace));
             if (isOther) view = view with { Follow = state.Follow };
             if (isOther && view.Follow > 0) view = view.At(start < 0 ? view.End : start);
             bool isChosenAnew = state.Seen is null || Has(state.Wishes, WishKind.Choose);
@@ -349,7 +353,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (made is not null && wishes.Length == 0) return made;
         GridRows<T>? from = made is null ? before : made.Rows;
         Grown<T> items = from is not null ? from.Items : new(Has(wishes, WishKind.Replace) ? [] : [.. state.Items]);
-        Grown<T> now = Merge(items, wishes, out int[]? places);
+        Grown<T> now = Merge(items, wishes, _ids, out int[]? places);
         bool others = !ReferenceEquals(items, now), again = Has(wishes, WishKind.ReadAgain);
         bool onlyMore = !again && !Has(wishes, WishKind.Replace) && !Has(wishes, WishKind.Remove);
         GridRows<T> rows = from is null ? First(now) : others || again ? Next(from, now, onlyMore) : from;
@@ -367,18 +371,21 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>All rows with the changes of the program in them.</summary>
+    /// <param name="items">The rows of before.</param>
+    /// <param name="wishes">The changes.</param>
+    /// <param name="ids">Says which rows are the same.</param>
     /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
-    private static Grown<T> Merge(Grown<T> items, Wish[] wishes, out int[]? places)
+    private static Grown<T> Merge(Grown<T> items, Wish[] wishes, IEqualityComparer<ValueTuple<T>>? ids, out int[]? places)
     {
         places = null;
         for (int i = 0; i < wishes.Length; i++)
         {
             int[]? step = null;
-            if (wishes[i].Kind == WishKind.Replace) (items, step) = (wishes[i].Items, PlacesIn(items.Span, wishes[i].Items.Span));
+            if (wishes[i].Kind == WishKind.Replace) (items, step) = (wishes[i].Items, PlacesIn(items.Span, wishes[i].Items.Span, ids));
             else if (wishes[i].Kind == WishKind.Remove)
             {
                 // Many rows that go one after the other need only one way through all of them.
-                var gone = new Dictionary<ValueTuple<T>, int>();
+                var gone = new Dictionary<ValueTuple<T>, int>(ids);
                 for (; i < wishes.Length && wishes[i].Kind == WishKind.Remove; i++)
                     foreach (T item in wishes[i].Items.Span) gone[new(item)] = gone.GetValueOrDefault(new(item)) + 1;
                 i--;
@@ -397,10 +404,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         first is null ? second : second is null ? first : Array.ConvertAll(first, row => row < 0 ? -1 : second[row]);
 
     /// <summary>Where every row of before is now, or -1. The first one of some equal rows stays the first one.</summary>
-    private static int[] PlacesIn(ReadOnlySpan<T> before, ReadOnlySpan<T> now)
+    private static int[] PlacesIn(ReadOnlySpan<T> before, ReadOnlySpan<T> now, IEqualityComparer<ValueTuple<T>>? ids)
     {
         if (before.Length == 0) return [];
-        var first = new Dictionary<ValueTuple<T>, int>(now.Length);
+        var first = new Dictionary<ValueTuple<T>, int>(now.Length, ids);
         var next = new int[now.Length]; // the next row that is equal
         for (int i = now.Length - 1; i >= 0; i--)
         {
@@ -465,7 +472,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     /// <summary>
     /// Shows other rows instead, also while the grid is open and from every thread. The order, the filter, the chosen rows and the place of the cursor
-    /// stay.
+    /// stay. When the rows get new values, say with <see cref="Id"/> which one is which.
     /// </summary>
     public TSelf Replace(params IEnumerable<T> items)
     {
@@ -475,6 +482,25 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (Now() is { Seen: not null } state) Make(state with { Wishes = [wish] }, out _);
         Want(wish);
         return (TSelf)this;
+    }
+
+    /// <summary>
+    /// What a row is known by, such as a number or a name: <c>.Id(server => server.Name)</c>. After <see cref="Replace"/> the cursor and everything that the
+    /// user has chosen stay with the same row, also when its other values are new.
+    /// </summary>
+    public TSelf Id(Func<T, object?> id)
+    {
+        _ids = new SameId(id ?? throw new ArgumentNullException(nameof(id)));
+        return Changed();
+    }
+
+    private protected IEqualityComparer<ValueTuple<T>>? Ids => _ids;
+
+    private sealed class SameId(Func<T, object?> id) : IEqualityComparer<ValueTuple<T>>
+    {
+        public bool Equals(ValueTuple<T> x, ValueTuple<T> y) => Equals(id(x.Item1), id(y.Item1));
+
+        public int GetHashCode(ValueTuple<T> row) => id(row.Item1)?.GetHashCode() ?? 0;
     }
 
     /// <summary>The program may have changed the values of the rows.</summary>

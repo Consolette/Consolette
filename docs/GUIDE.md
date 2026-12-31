@@ -705,11 +705,11 @@ terminals. [In the browser](#in-the-browser) it marks such a text without these 
 
 For a board with live data, change the parts beside the window, on every thread: a chart, a table, a log, a grid, a progress bar, steps, or what
 an area shows. The picture follows by itself, and a thousand changes at once are one picture. A chart is as high as its area. In a grid the
-order, the filter and the cursor stay where they are:
+order and the filter stay, and `Id` says what a row is known by, so the cursor goes with its row when the values are new:
 
 ```csharp
 var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");
-var jobs = new DataGrid<Job>("Jobs", Job.All());
+var jobs = new DataGrid<Job>("Jobs", Job.All()).Id(job => job.Name).SortByDescending("Waiting");
 var log = new LogView();
 var board = new Split("load", "jobs", "log").Area("log", a => a.Size(5));
 board["load"].Show(load);

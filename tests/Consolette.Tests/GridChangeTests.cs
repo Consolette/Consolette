@@ -189,6 +189,44 @@ public sealed class GridChangeTests
     }
 
     [Fact]
+    public void With_an_id_the_cursor_goes_with_its_row_when_the_values_are_new()
+    {
+        DataGrid<Town> grid = new DataGrid<Town>(Towns).Id(town => town.Name).SortByDescending("People").Press(Down);
+        Assert.Same(Leeds, grid.CurrentItem); // London, Leeds, York, Durham
+        Assert.Equal(new Town("Leeds", 5), grid.Replace(London, Leeds with { People = 5 }, Durham, York).CurrentItem);
+        Assert.Contains("4 of 4", grid.ToText(60));
+        Assert.Equal(new Town("Leeds", 9999), grid.Replace(London, Leeds with { People = 9999 }, York).CurrentItem);
+        Assert.Contains("1 of 3", grid.ToText(60));
+        Assert.Null(grid.Replace().CurrentItem);
+
+        // It is gone, and everybody knows it: the next one that is left was York, and that is the first one now.
+        grid = new DataGrid<Town>(Towns).Id(town => town.Name).SortByDescending("People").Press(Down).Replace(Durham, York);
+        Assert.Equal("York", grid.CurrentItem!.Name);
+        Assert.Equal("Durham", grid.Remove(York with { People = 0 }).CurrentItem!.Name);
+    }
+
+    [Fact]
+    public void With_an_id_marks_and_check_marks_stay_on_their_rows()
+    {
+        MultiDataGrid<Town> many = new MultiDataGrid<Town>(Towns).Preselect(Leeds with { People = 1 }, York).Id(town => town.Name);
+        Assert.Equal("Leeds York", Names(many.SelectedItems));
+        Assert.Equal([new("York", 2), new("Leeds", 3)], many.Replace(Bath, York with { People = 2 }, Leeds with { People = 3 }).SelectedItems);
+
+        DataGrid<Town> grid = new DataGrid<Town>(Towns).Id(town => town.Name).Press(Down).Press(Down, ConsoleModifiers.Shift);
+        Assert.Equal("Leeds Durham", Names(grid.MarkedItems));
+        Assert.Equal([new("Leeds", 3), new("Durham", 4)], grid.Replace(Bath, London, York, Leeds with { People = 3 }, Durham with { People = 4 }).MarkedItems);
+
+        Assert.Same(Durham, new DataGrid<Town>(Towns).Default(new Town("Durham", 0)).Id(town => town.Name).CurrentItem);
+    }
+
+    [Fact]
+    public void Who_looks_at_a_row_goes_with_it_while_a_timer_reads_new_values() => UI.Test(() =>
+    {
+        var grid = new DataGrid<Town>(Towns).Id(town => town.Name).SortByDescending("People");
+        UI.FullScreen(grid, keys => keys.On("F5", "read", () => Elsewhere(() => grid.Replace([.. Towns.Select(town => town with { People = 9000 - town.People })]))));
+    }, keys => keys.Down().See("❯ Leeds").Press(ConsoleKey.F5).See("❯ Leeds       8210").See("3 of 4").Type("q"), width: 60, height: 10);
+
+    [Fact]
     public void Equal_rows_do_not_change_their_places()
     {
         string[] lines = ["start", "ready", "start", "ready"];

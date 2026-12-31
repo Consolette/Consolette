@@ -90,7 +90,8 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     private protected override int StartRow(Grown<T> items)
     {
         int row = HasDefault ? 0 : items.Length;
-        while (row < items.Length && !EqualityComparer<T>.Default.Equals(items[row], DefaultValue)) row++;
+        IEqualityComparer<ValueTuple<T>> ids = Ids ?? EqualityComparer<ValueTuple<T>>.Default;
+        while (row < items.Length && !ids.Equals(new(items[row]), new(DefaultValue!))) row++;
         return row < items.Length ? row : -1;
     }
 
