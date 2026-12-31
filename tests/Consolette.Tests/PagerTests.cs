@@ -202,6 +202,25 @@ public sealed class PagerTests
         Assert.False(pager.HandleKey(new ConsoleKeyInfo('q', ConsoleKey.Q, false, false, false)));
     }
 
+    /// <summary>The colors are made again for a new theme, and the reader must not notice more than this.</summary>
+    [Fact]
+    public void A_new_theme_leaves_the_text_where_it_is()
+    {
+        var pager = new Pager(new Stack([.. Enumerable.Range(1, 55).Select(i => (UiComponent)$"Row {i}")]));
+        for (int row = 1; row <= 40; row++)
+        {
+            foreach (UiTheme theme in new[] { UiThemes.Nord, UiThemes.Ember, UiThemes.Paper })
+            {
+                using IDisposable scope = ThemeManager.Use(theme);
+                var buffer = ScreenBuffer.Create(30, 10);
+                pager.RenderComponent(buffer, 0, 0, 30, 10);
+                Assert.StartsWith($"Row {row} ", ScreenText.Plain(buffer));
+            }
+
+            pager.HandleKey(new ConsoleKeyInfo('\0', ConsoleKey.DownArrow, false, false, false));
+        }
+    }
+
     [Fact]
     public void A_long_file_opens_and_moves_at_once()
     {

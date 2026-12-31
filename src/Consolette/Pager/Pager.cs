@@ -420,7 +420,7 @@ public sealed partial class Pager : UiBlock<Pager>
         _isOld = false;
         (_text, _madeFor) = (_lines is null ? PagerText.Of(_content, width, _wraps) : WithNewLines(PagerText.Growing(_wraps), width), (width, _wraps, theme));
         if (isNew) return _text;
-        _top = sameWidth ? _top : _lines is not null || _content is AnsiText || _content.AsText is not null ? _text.RowOf(line) : (int)(part * _text.Rows.Count);
+        _top = sameWidth ? _top : _lines is not null || _content is AnsiText || _content.AsText is not null ? _text.RowOf(line) : (int)Math.Round(part * _text.Rows.Count);
         int at = _at;
         _found = _text.Find(_word);
         _at = Math.Min(at, _found.Count - 1);
