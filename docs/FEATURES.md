@@ -35,7 +35,7 @@ string json = """{"id":7,"tags":["new","paid"]}""";
 | Links to click | `UI.Say($"<link=https://example.com>Manual</>")` | partly: a pipe or a file gets only the word, not the address |
 | Bold, dim, italic, underline, strike, reverse | `UI.Say("old", UiStyle.Plain.Strike().Dim())` | yes |
 | Double or wavy underline | – | no |
-| Any color, also as background | `UI.Say($"<#ff8800>hot</> <white on red> stop </>")` | yes, it takes the nearest color that the terminal has; with only 16 colors that is often gray |
+| Any color, also as background | `UI.Say($"<#ff8800>hot</> <white on red> stop </>")` | yes, it takes the nearest color that the terminal has, and with only 16 colors the one with the same hue |
 | Color that flows from one to another | `UI.Say($"<gradient=ocean>From sky to sea</>")` | yes |
 | A line built step by step | `UI.Line("Took ").Success("23 ms").Muted(" cached").Print()` | yes |
 | Long texts break between words | `new Pane("A long text finds its rows by itself").Width(20).Print()` | yes |
@@ -416,7 +416,7 @@ public sealed class Member
 | Plain text in a pipe or a file | `shop list \| less` | partly: tables keep 80 columns and long texts break into rows, set `COLUMNS=200` for more |
 | Moving parts become short lines | `CI=true shop deploy` | yes |
 | Colors on or off | `NO_COLOR=1 shop list` | partly: a build server gets no colors without `FORCE_COLOR=1` |
-| Colors of the terminal | `UI.Output = UiOutput.Console.WithColors(ColorMode.TrueColor)` | partly: Windows and some terminals over ssh get only 16 colors by themselves, and then most themes show errors in gray; `UiThemes.Classic` keeps them red |
+| Colors of the terminal | `UI.Output = UiOutput.Console.WithColors(ColorMode.TrueColor)` | partly: Windows and some terminals over ssh get only 16 colors by themselves; an error is red there too, but a theme is made of those 16 |
 | Only ASCII characters | `UI.Theme = UiThemes.Classic.WithAsciiGlyphs()` | yes, every component; you switch it on yourself |
 | Words and no drawings, for a screen reader | `UI.Plain = true` | yes, every component; `ACCESSIBLE=1` does it from outside |
 | The same for an AI agent in a terminal | `UI.Say(UI.Terminal.Agent ?? "a person")` | yes, by itself: a moving picture would be hundreds of lines for it; in a pipe, in tmux and in a test nothing changes |

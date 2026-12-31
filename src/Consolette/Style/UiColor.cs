@@ -135,8 +135,8 @@ public readonly struct UiColor : IEquatable<UiColor>
     public byte B => Kind == ColorKind.Rgb ? (byte)_packed : (byte)0;
 
     /// <summary>
-    /// Maps this color to <paramref name="mode"/>, returning a color usable in that mode.
-    /// Rgb maps to the closest Ansi256 or Ansi16 entry; Ansi256 maps to Ansi16; Ansi16 stays.
+    /// The color that says the same in a terminal with fewer colors. Of 256 it is the closest one. Of 16 it is the one with the same hue, so a
+    /// pale red is still a red.
     /// </summary>
     public UiColor Adapt(ColorMode mode)
     {
@@ -152,14 +152,10 @@ public readonly struct UiColor : IEquatable<UiColor>
 
     private UiColor ToAnsi16()
     {
-        return Kind switch
-        {
-            ColorKind.None => None,
-            ColorKind.Ansi16 => this,
-            ColorKind.Ansi256 => new UiColor(ColorKind.Ansi16, (byte)(Ansi256ToAnsi16[Index])),
-            ColorKind.Rgb => new UiColor(ColorKind.Ansi16, (byte)NearestAnsi16(R, G, B)),
-            _ => None,
-        };
+        if (Kind is ColorKind.None or ColorKind.Ansi16) return this;
+        if (Kind == ColorKind.Ansi256 && Index < 16) return Ansi16(Index);
+        var (r, g, b) = Kind == ColorKind.Rgb ? (R, G, B) : RgbOf(Index);
+        return Ansi16((byte)SameOf16(r, g, b));
     }
 
     private UiColor ToAnsi256()
@@ -330,8 +326,24 @@ public readonly struct UiColor : IEquatable<UiColor>
         return 36 * Level(r) + 6 * Level(g) + Level(b);
     }
 
-    // Nearest entry of the base palette, computed with squared Euclidean distance over
-    // approximate palette RGB values.
+    /// <summary>
+    /// The one of the 16 colors with the same hue. The closest one is a gray for most colors of a theme, because the 16 are far apart, and an
+    /// error in gray says nothing. The light one of two is for the pale colors of dark themes, the dark one for the strong colors of light themes.
+    /// </summary>
+    private static int SameOf16(int r, int g, int b)
+    {
+        int max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), range = max - min;
+        int light = (299 * r + 587 * g + 114 * b) / 1000; // as light as this gray
+        int hue = range == 0 ? 0 : max == r ? 60 * (g - b) / range : max == g ? 120 + 60 * (b - r) / range : 240 + 60 * (r - g) / range;
+        if (hue < 0) hue += 360;
+
+        // Nearly black, or a gray with a little color in it. A gray may have more blue than other colors before somebody calls it blue.
+        if (max < 96 || range < (hue is > 200 and < 280 ? 60 : 48) || 100 * range < 26 * max) return light < 64 ? 0 : light < 160 ? 8 : light < 224 ? 7 : 15;
+        int color = hue switch { < 16 or >= 338 => 1, < 64 => 3, < 157 => 2, < 203 => 6, < 256 => 4, _ => 5 }; // orange is a yellow here, not a red
+        return light >= 114 || max >= 245 ? color + 8 : color;
+    }
+
+    // What the terminals show for the first 16 is up to their owners. These are the usual ones.
     private static readonly (byte R, byte G, byte B)[] AnsiPalette =
     [
         (0, 0, 0), (128, 0, 0), (0, 128, 0), (128, 128, 0),
@@ -340,45 +352,7 @@ public readonly struct UiColor : IEquatable<UiColor>
         (0, 0, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255),
     ];
 
-    // Mapping of the 240 extended palette entries to the nearest base color (approximation:
-    // grays and darks -> black/gray, saturated colors -> matching base hue).
-    private static readonly byte[] Ansi256ToAnsi16 = BuildExtendedMapping();
-
-    private static byte[] BuildExtendedMapping()
-    {
-        var map = new byte[256];
-        for (int i = 0; i < 256; i++)
-        {
-            map[i] = i < 16 ? (byte)i : (byte)NearestAnsi16(Palette256R(i), Palette256G(i), Palette256B(i));
-        }
-
-        return map;
-    }
-
-    private static int NearestAnsi16(byte r, byte g, byte b)
-    {
-        int best = 0;
-        int bestDist = int.MaxValue;
-        for (int i = 0; i < 16; i++)
-        {
-            var (pr, pg, pb) = AnsiPalette[i];
-            int dr = r - pr, dg = g - pg, db = b - pb;
-            int dist = dr * dr + dg * dg + db * db;
-            if (dist < bestDist)
-            {
-                bestDist = dist;
-                best = i;
-            }
-        }
-
-        return best;
-    }
-
-    // Approximate RGB of xterm palette entries 0-255 (grayscale ramp + cube; close enough for mapping).
-    private static byte Palette256R(int i) => RgbOf(i).R;
-    private static byte Palette256G(int i) => RgbOf(i).G;
-    private static byte Palette256B(int i) => RgbOf(i).B;
-
+    // The colors 0 to 255 of a terminal: the 16, a cube of 6 x 6 x 6 colors and 24 grays.
     private static (byte R, byte G, byte B) RgbOf(int i)
     {
         if (i < 16) return AnsiPalette[i];

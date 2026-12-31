@@ -1141,7 +1141,7 @@ Release notes
 Version 2.0 is out.
 ```
 
-There are 34 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program. Without a word from you the library asks the terminal for its background and takes Aurora in a dark window or Daybreak in a light one. `UiThemes.Mocha.Auto()` does the same with another pair.
+There are 34 themes for dark and light terminals, among them well-known palettes such as Dracula, Nord and Catppuccin. `ThemeManager.Current = UiThemes.Paper;` sets one for the whole program. Without a word from you the library asks the terminal for its background and takes Aurora in a dark window or Daybreak in a light one. `UiThemes.Mocha.Auto()` does the same with another pair. On a build server or in an old console with only 16 colors every theme is made of those, so an error is red there too.
 
 ## Make your own
 

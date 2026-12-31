@@ -286,13 +286,13 @@ public sealed class DrawnGapTests : IDisposable
     {
         foreach (UiTheme theme in UiThemes.All)
         {
-            // With 16 colors only the theme that is made of them can promise it.
-            ColorMode[] modes = theme.Name == "Classic" ? [ColorMode.Ansi16, ColorMode.Ansi256, ColorMode.TrueColor] : [ColorMode.Ansi256, ColorMode.TrueColor];
-            foreach (ColorMode mode in modes)
+            using var scope = ThemeManager.Use(theme);
+            foreach (ColorMode mode in new[] { ColorMode.Ansi16, ColorMode.Ansi256, ColorMode.TrueColor })
             {
-                foreach (UiStyle style in new[] { theme.TextStyle, theme.AccentStyle, theme.SuccessStyle, theme.WarningStyle, theme.ErrorStyle, theme.InfoStyle, theme.MutedStyle })
+                UiTheme seen = PlainText.Draw(mode, () => ThemeManager.Current);
+                foreach (UiStyle style in new[] { seen.TextStyle, seen.AccentStyle, seen.SuccessStyle, seen.WarningStyle, seen.ErrorStyle, seen.InfoStyle, seen.MutedStyle })
                 {
-                    UiStyle selected = style.OnSelection(theme);
+                    UiStyle selected = style.OnSelection(seen);
                     if (selected.Foreground.Kind == ColorKind.None || selected.Background.Kind == ColorKind.None) continue;
                     double contrast = UiTheme.Contrast(selected.Foreground.Adapt(mode), selected.Background.Adapt(mode));
                     Assert.True(contrast >= (mode == ColorMode.Ansi256 ? 1.9 : 3), $"{theme.Name} in {mode}: {selected.Foreground} has {contrast:0.0}");

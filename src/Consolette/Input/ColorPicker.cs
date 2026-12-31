@@ -146,7 +146,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 
     private List<Page> Pages => _own.Count > 0 ? _own : Standard;
 
-    private List<(string Name, UiColor Color)> Colors => Pages[_page].Colors(ThemeManager.Current);
+    private List<(string Name, UiColor Color)> Colors => Pages[_page].Colors(ThemeManager.Whole);
 
     /// <summary>The color that is chosen now.</summary>
     public UiColor Color
@@ -172,7 +172,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         _placed = true;
         (_page, _at, _top, _left, _custom) = (0, 0, 0, -1, null);
         if (HasDefault) GoTo(DefaultValue);
-        else if (_own.Count == 0) _at = Nearest(ThemeManager.Current.Accent);
+        else if (_own.Count == 0) _at = Nearest(ThemeManager.Whole.Accent);
     }
 
     /// <summary>The cursor goes to this color. When no page has it, it goes to the most similar one, and the color stays as it is.</summary>
@@ -181,7 +181,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
         for (int i = 0; i < Pages.Count; i++)
         {
             int page = (_page + i) % Pages.Count;
-            int at = Pages[page].Colors(ThemeManager.Current).FindIndex(one => one.Color.ToRgb() == color.ToRgb());
+            int at = Pages[page].Colors(ThemeManager.Whole).FindIndex(one => one.Color.ToRgb() == color.ToRgb());
             if (at < 0) continue;
             (_page, _at, _custom) = (page, at, null);
             return;
@@ -294,7 +294,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
     }
 
     private IEnumerable<(string Name, UiColor Color)> AllNames =>
-        Pages.Where(page => !page.IsSmooth).SelectMany(page => page.Colors(ThemeManager.Current)).Concat(Named).Where(one => one.Name.Length > 0);
+        Pages.Where(page => !page.IsSmooth).SelectMany(page => page.Colors(ThemeManager.Whole)).Concat(Named).Where(one => one.Name.Length > 0);
 
     /// <summary>The first name that starts with the typed text. The exact one wins.</summary>
     private string? Suggested(string text) =>

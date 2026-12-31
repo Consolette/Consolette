@@ -16,11 +16,12 @@ public static class ThemeManager
 
     /// <summary>
     /// The theme used by all controls. Set once at startup, or anytime: it is for the whole program. A theme that fits itself to
-    /// the terminal, such as <see cref="UiThemes.Auto"/>, comes back as the one that it has become.
+    /// the terminal, such as <see cref="UiThemes.Auto"/>, comes back as the one that it has become. A component that is drawn for a terminal with only
+    /// 16 colors sees the theme in these colors.
     /// </summary>
     public static UiTheme Current
     {
-        get => _scopes == 0 && !RemoteTerminal.IsUsed ? _state.Theme : OfThisFlow().Theme;
+        get => Now.Theme;
         set
         {
             var state = new State(value ?? throw new ArgumentNullException(nameof(value)));
@@ -31,6 +32,11 @@ public static class ThemeManager
             person?.Terminal.ShowTheme(state.Theme);
         }
     }
+
+    /// <summary>The same with all its colors, also when the terminal has only a few. Somebody who chooses a color of the theme wants the real one.</summary>
+    internal static UiTheme Whole => Now.Whole;
+
+    private static State Now => _scopes == 0 && !RemoteTerminal.IsUsed ? _state : OfThisFlow();
 
     /// <summary>
     /// Another theme until the result is disposed: <c>using (ThemeManager.Use(UiThemes.Ember)) …</c> It is only for the code in it
@@ -97,17 +103,26 @@ public static class ThemeManager
     {
         private UiTheme? _theme = wanted.IsAuto ? null : wanted;
         private UiTheme? _dark, _light; // for people at the other end of a connection: each of them has a terminal of their own
-        private Tuple<UiTheme, UiTheme>? _plain; // a real one and the same without signs
+        private Tuple<UiTheme, UiTheme>? _plain, _few; // a real one and the same without signs, and one and the same in 16 colors
 
         public UiTheme Wanted => wanted;
 
-        public UiTheme Theme => UI.Plain ? PlainOf(Real) : Real;
+        public UiTheme Theme => PlainText.Colors == ColorMode.Ansi16 ? FewOf(Whole) : Whole;
+
+        public UiTheme Whole => UI.Plain ? PlainOf(Real) : Real;
 
         private UiTheme PlainOf(UiTheme real)
         {
             Tuple<UiTheme, UiTheme>? plain = _plain;
             if (plain is null || !ReferenceEquals(plain.Item1, real)) _plain = plain = Tuple.Create(real, real.WithAsciiGlyphs());
             return plain.Item2;
+        }
+
+        private UiTheme FewOf(UiTheme whole)
+        {
+            Tuple<UiTheme, UiTheme>? few = _few;
+            if (few is null || !ReferenceEquals(few.Item1, whole)) _few = few = Tuple.Create(whole, SixteenColors.Of(whole));
+            return few.Item2;
         }
 
         private UiTheme Real
