@@ -35,11 +35,15 @@ def check(name, ok, detail=""):
     results.append((name, bool(ok), detail))
 
 
+# On a busy Mac its own old bash writes this about once in 2,000 pipes, also between two programs of the system. The program is in the right group all the same.
+SAID_BY_BASH = re.compile(r"^bash: child setpgid \((\d+) to \1\): Operation not permitted\n?", re.M)
+
+
 def plain(text):
     text = re.sub(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "", text)
     text = re.sub(r"\x1b[P_^][^\x1b]*\x1b\\", "", text)
     text = re.sub(r"\x1b\[[0-9;?<>=]*[ -/]*[@-~]", "", text)
-    return re.sub(r"\x1b[()][A-Z0-9]|\x1b[=>78cM]", "", text).replace("\r", "")
+    return SAID_BY_BASH.sub("", re.sub(r"\x1b[()][A-Z0-9]|\x1b[=>78cM]", "", text).replace("\r", ""))
 
 
 class Shell:
@@ -97,7 +101,7 @@ class Shell:
 
     def shown(self):
         """The screen as a person sees it. A moving picture writes only what changed, so its output alone says little."""
-        return "\n".join(screen_check.text(self.screen))
+        return SAID_BY_BASH.sub("", "\n".join(screen_check.text(self.screen)))
 
     def send(self, text):
         os.write(self.master, text.encode())
