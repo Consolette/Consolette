@@ -175,7 +175,7 @@ function draw() {
   }
 
   for (const row of fresh) {
-    if (!row.node || (marked && row.node.parentNode && marked.intersectsNode(row.node))) continue; // marked text stays until the mark is gone
+    if (!row.node || row.node === pressed || (marked && row.node.parentNode && marked.intersectsNode(row.node))) continue; // marked text stays until the mark is gone
     paint(row);
     fresh.delete(row);
   }

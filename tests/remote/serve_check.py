@@ -81,6 +81,10 @@ void Run(string what)
             var notes = new TextArea("Notes").StartWith("Call Ann and Evan\nThey moved to Leeds\n\nCheck the order");
             UI.FullScreen(() => new Stack($"saved {saved}.", notes, UI.Line("The other text has no owner")), keys => keys.Mouse().On("F2", "save", () => saved = notes.Text.Replace("\n", "|")));
             break;
+        case "beats":
+            int beat = 0;
+            UI.FullScreen(() => new Stack($"<b>London</> {++beat}", $"beat {beat}"), every: TimeSpan.FromMilliseconds(20));
+            break;
         case "desk":
             string did = "nothing";
             var people = new DataGrid<(string Name, string Town)>("People", [("Ann", "London"), ("Bob", "Leeds"), ("Evan", "York"), ("Ian", "Bath")])
@@ -787,6 +791,28 @@ class Parts:
         visit.drag(at("other"), at("other", 4.4))
         visit.strike("Meta+c", "copy")
         same("the page marks everything else", visit.clipboard(), "other")
+        self.done(visit)
+
+        # A program can change a row at any time, also between the press and the first move of the mouse.
+        visit = self.visit("beats", system="Mac")
+        visit.sees("London")
+        start, end, away = visit.place(2, 0), visit.place(5.4, 0), visit.place(20, 5)
+        together = f"new Set({SHOWN}.slice(0, 2).map(row => row.split(' ')[1])).size === 1"
+        visit.mouse("mousePressed", *start, button="left", clickCount=1)
+        beat = visit.rows()[1]
+        visit.until(f"{SHOWN}[1] !== {json.dumps(beat)}")
+        for x, y in (end, start, end):
+            visit.mouse("mouseMoved", x, y, button="left", buttons=1)
+        visit.mouse("mouseReleased", *end, button="left", clickCount=1)
+        visit.strike("Meta+c", "copy")
+        same("a text can be marked in a row that changes all the time", visit.clipboard(), "ndon")
+        visit.click(*away)
+        test("without the mark the row goes on", visit.until(together), visit.text())
+        visit.click(*start)
+        test("and after a click on it too", visit.until(together), visit.text())
+        visit.mouse("mousePressed", *start, button="left", clickCount=1)
+        visit.mouse("mouseMoved", *away)
+        test("and when the page has not heard that the button is up again", visit.until(together), visit.text())
         self.done(visit)
 
         visit = self.visit("size", system="Mac")

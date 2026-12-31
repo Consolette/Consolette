@@ -184,7 +184,10 @@ function focusAgain() {
   isPointing = document.activeElement !== keys;
 }
 document.addEventListener('click', goBack);
-document.onmouseup = e => setTimeout(goBack, 0, e); // not every browser has a click when the mouse has marked several rows
+document.onmouseup = e => {
+  letGo();
+  setTimeout(goBack, 0, e); // not every browser has a click when the mouse has marked several rows
+};
 
 /** Nothing is marked any more, and the field gets what comes next, also without a key. */
 function unmark() {
@@ -232,6 +235,7 @@ let pointer = { kind: 'mouse', x: 0, y: 0 }, rolled = 0;
 let marks = null; // the place of the mouse while its button is down for the program
 let opens = false; // the program opens a menu, so the browser opens none
 let rests = 0, over = ''; // a finger that stays where it is, and the last place that the program has heard of
+let pressed = null; // the row where somebody begins to mark a text. With another content in it the browser would forget the beginning, so it waits
 const heldWith = e => 4 * e.shiftKey + 8 * e.altKey + 16 * e.ctrlKey;
 const report = (code, [column, line], last = 'M') => `\x1b[<${code};${column};${line}${last}`;
 function placeOf(e) {
@@ -268,6 +272,12 @@ function roll(amount, e) {
   rolled -= times * step;
   const code = reports ? report((times < 0 ? 64 : 65) + heldWith(e), placeOf(e)) : modes.has(1007) ? codeOf(times < 0 ? 'ArrowUp' : 'ArrowDown', false, false, false) : '';
   send(code.repeat(Math.min(20, Math.abs(times))));
+}
+
+function letGo() {
+  if (!pressed) return;
+  pressed = null;
+  plan();
 }
 
 view.addEventListener('wheel', e => {
@@ -308,8 +318,10 @@ view.onpointerup = view.onpointercancel = e => {
   view.classList.remove('waits');
   if (marks) send(report(heldWith(e), marks, 'm'));
   marks = null;
+  letGo();
 };
 view.onpointermove = e => {
+  if (!e.buttons) letGo(); // the button went up somewhere else
   if (marks) {
     const place = placeOf(e);
     if (`${place}` !== `${marks}`) send(report(32 + heldWith(e), place));
@@ -337,6 +349,7 @@ document.onmousedown = e => {
   if (isElsewhere) e.preventDefault();
   else if (e.shiftKey && !isMarked()) getSelection().removeAllRanges(); // Shift goes on with an old mark, and here that would be the cursor in the field
   isPointing = !isElsewhere;
+  pressed = isElsewhere || e.button ? null : e.target.closest('.row');
   if (e.button !== 2 || opens || isMarked() || !view.contains(e.target)) return;
   // The menu of the browser has "Paste" only for a field.
   const { left, top } = page.text.getBoundingClientRect();
