@@ -17,6 +17,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private int _together = 1, _room = int.MaxValue, _signRoom;
     private bool _keepsGoing, _live;
     private long _began;
+    private TaskList? _around; // the list in which this one is a group
 
     internal TimeProvider Clock { get; private set; } = clock ?? TimeProvider.System;
 
@@ -70,7 +71,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     public TaskList Group(StyledLine title, Action<TaskList> steps)
     {
         ArgumentNullException.ThrowIfNull(steps);
-        var parts = new TaskList(Clock);
+        var parts = new TaskList(Clock) { _around = this };
         steps(parts);
         return Add(new TaskStep(this, title, null, parts));
     }
@@ -79,7 +80,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     public TaskList Group(StyledLine title, WorkState state, double seconds, Action<TaskList> steps)
     {
         ArgumentNullException.ThrowIfNull(steps);
-        var parts = new TaskList(Clock);
+        var parts = new TaskList(Clock) { _around = this };
         steps(parts);
         return Add(new TaskStep(this, title, state, seconds, string.Empty, parts));
     }
@@ -87,7 +88,14 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private TaskList Add(TaskStep step)
     {
         _steps.Add(step);
-        return this;
+        return Redrawn();
+    }
+
+    /// <summary>A step looks different now. A window shows the outermost list, so that one has to hear of it.</summary>
+    internal void Changed()
+    {
+        Wake();
+        _around?.Changed();
     }
 
     /// <summary>Lets the steps of this list run at the same time, at most <paramref name="most"/> of them.</summary>
@@ -149,14 +157,14 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     public TaskList Style(TaskListStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="SpinnerStyles"/> to the steps that run.</summary>
     public TaskList Spinner(SpinnerStyle style)
     {
         _spinner = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -172,7 +180,7 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     public TaskList Signs(string? ok = null, string? warn = null, string? error = null)
     {
         _signs = new EndSigns(ok, warn, error);
-        return this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ running
@@ -339,11 +347,13 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
     private protected override List<Row> Layout(int width, UiTheme theme)
     {
         if (_steps.Count == 0) return RowKit.NoData(theme);
-        TimeSpan time = _live ? Clock.GetElapsedTime(_began) : LiveStage.Moment ?? default;
         int room = Math.Max(1, _room - (TitleText.Length > 0 ? 1 : 0));
 
         List<Line> lines = Collect(this, 0, string.Empty, foldsDone: false);
-        _signRoom = SignRoom(theme, _live || lines.Exists(l => l.Now.State == WorkState.Running));
+        bool runs = lines.Exists(l => l.Now.State == WorkState.Running);
+        TimeSpan? moment = runs ? Motion.Time((_spinner ?? _style.Spinner).Interval) : LiveStage.Moment; // a window is drawn again as long as a step runs
+        TimeSpan time = _live ? Clock.GetElapsedTime(_began) : moment ?? default;
+        _signRoom = SignRoom(theme, _live || runs);
         if (_style.Shape == TaskListShape.Chain) return Chain(lines, width, time, theme);
         List<Row> rows = Picture(lines, width, time, theme, int.MaxValue);
         if (rows.Count <= room) return rows;

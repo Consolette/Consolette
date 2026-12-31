@@ -704,9 +704,9 @@ rows in the same way.
 The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
 terminals. [In the browser](#in-the-browser) it marks such a text without these keys. The wheel scrolls in both cases.
 
-For a board with live data, change the parts beside the window, on every thread: a chart, a table, a log, a grid, a progress bar, steps, or what
-an area shows. The picture follows by itself, and a thousand changes at once are one picture. A chart is as high as its area. In a grid the
-order and the filter stay, and `Id` says what a row is known by, so the cursor goes with its row when the values are new:
+For a board with live data, change the parts beside the window, on every thread: a chart, a table, a log, a grid, a progress bar, the tasks of a
+`Progress`, steps, or what an area shows. The picture follows by itself, and a thousand changes at once are one picture. A chart is as high as its
+area. In a grid the order and the filter stay, and `Id` says what a row is known by, so the cursor goes with its row when the values are new:
 
 ```csharp
 var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");
@@ -745,7 +745,8 @@ await UI.FullScreen(async screen =>
 });
 ```
 
-`await UI.Pager(lines)` shows lines while they come.
+Work that shows itself can stand in the window too, alone or beside other parts: `screen.Show(steps.InPane("Deploy")); await steps.RunAsync();` runs
+a `TaskList` there. And `await UI.Pager(lines)` shows lines while they come.
 
 Another program can have the terminal for a while, for example an editor. The window goes away, the other program gets every key and Ctrl+C, and then everything is there as before:
 

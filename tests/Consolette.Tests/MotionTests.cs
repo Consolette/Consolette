@@ -110,6 +110,78 @@ public sealed class MotionTests
     }
 
     [Fact]
+    public void A_progress_shows_the_new_numbers_without_a_key()
+    {
+        var progress = new Progress();
+        ProgressTask copy = progress.Add("Copy", 100);
+        progress.Add("Scan");
+        UI.Test(() => UI.FullScreen(() => progress.InPane("Work")), keys => keys.Look(window => Shows("""
+            ╭─ Work ───────────────────────────────╮
+            │ ⠋ Copy  ───────────    0%            │
+            │ ⠋ Scan  ━━─────────        0:00      │
+            ╰──────────────────────────────────────╯
+            """, window)).Look(_ => Elsewhere(() => copy.Advance(50))).Wait(0.1).Look(window => Shows("""
+            ╭─ Work ───────────────────────────────╮
+            │ ⠙ Copy  ━━━━━──────   50%            │
+            │ ⠙ Scan  ━━─────────        0:00      │
+            ╰──────────────────────────────────────╯
+            """, window)).Type("q"), 40, 4);
+    }
+
+    [Fact]
+    public void A_progress_moves_only_while_something_runs()
+    {
+        var progress = new Progress();
+        ProgressTask copy = progress.Add("Copy", 100);
+        Assert.Equal(20, InASecond(() => progress));
+        copy.Pause();
+        Assert.Equal(0, InASecond(() => progress));
+        copy.Done();
+        Assert.Equal(0, InASecond(() => progress));
+    }
+
+    [Fact]
+    public async Task Steps_that_run_are_seen_in_a_window()
+    {
+        var gate = new TaskCompletionSource();
+        TaskList steps = new TaskList()
+            .Add("Build", step => step.Text("12 projects"))
+            .Add("Test", async _ => await gate.Task)
+            .Group("Ship", ship => ship.Add("Pack", () => { }).Add("Upload", () => { }));
+        await UI.Test(() => UI.FullScreen(async screen =>
+        {
+            screen.Show(steps.InPane("Deploy"));
+            Task<bool> all = steps.RunAsync();
+            await screen.ReadKeyAsync();
+            Assert.True(await all);
+            await screen.ReadKeyAsync();
+        }), keys => keys.Look(_ => Until(steps.Steps[1], WorkState.Running)).Wait(3.1).Look(window =>
+        {
+            Assert.Matches("✓ Build .* 12 projects", window.Text);
+            Assert.Matches("[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Test .* 3 s", window.Text);
+            Assert.Contains("  ○ Upload", window.Text);
+            gate.SetResult();
+            Until(steps.Steps[2], WorkState.Done);
+        }).Wait(0.1).See("✓ Test").See("  ✓ Upload").Type("x").Type("x"), 50, 9);
+    }
+
+    [Fact]
+    public void A_list_that_only_shows_how_something_went_turns_too()
+    {
+        TaskList steps = new TaskList().Add("Build", WorkState.Done, 4).Add("Test", WorkState.Running);
+        Assert.Equal(["✓ Build  4.0 s\n⠋ Test", "✓ Build  4.0 s\n⠙ Test"], Texts(steps, 0.1));
+        Assert.Equal(12, InASecond(() => steps));
+        Assert.Equal(0, InASecond(() => new TaskList().Add("Build", WorkState.Done, 4).Add("Test", WorkState.Waiting)));
+    }
+
+    private static void Shows(string expected, Recording window) => Assert.Equal(expected, window.Text.TrimEnd());
+
+    /// <summary>Does this on another thread and waits for its end.</summary>
+    private static void Elsewhere(Action work) => Task.Run(work).GetAwaiter().GetResult();
+
+    private static void Until(TaskStep step, WorkState state) => Assert.True(SpinWait.SpinUntil(() => step.State == state, TimeSpan.FromSeconds(20)));
+
+    [Fact]
     public void A_picture_that_takes_long_leaves_time_for_the_keys()
     {
         int pictures = 0;

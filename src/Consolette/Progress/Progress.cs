@@ -2,7 +2,7 @@ namespace Consolette;
 
 /// <summary>
 /// Several tasks below each other, each with its bar. <c>UI.Progress(p => { var copy = p.Add("Copy", 100); … })</c> draws
-/// it while the work runs. It is a component too: printed it is a still picture, and it can stand inside a pane.
+/// it while the work runs. It is a component too: printed it is a still picture, and in a window it follows its tasks, also inside a pane.
 /// </summary>
 /// <param name="clock">Another clock, for tests. Without it the real time counts.</param>
 #pragma warning disable CA1001 // Its tasks end with it, there is nothing that must be given back.
@@ -14,7 +14,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     private readonly Lock _lock = new();
     private readonly List<ProgressTask> _tasks = [];
     private readonly Dictionary<ProgressColumns.Column, int> _seen = []; // the widest cell so far, so that nothing jumps
-    private readonly long _began = (clock ?? TimeProvider.System).GetTimestamp();
+    private readonly long _began = (clock ?? UI.Output.Clock).GetTimestamp();
     private ProgressColumns _columns = ProgressColumns.Usual();
     private ProgressBarStyle _bar = ProgressBarStyles.Line;
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
@@ -28,7 +28,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     private ProgressLines? _lines;
     private ChildWatch _others;
 
-    internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;
+    internal TimeProvider Clock { get; } = clock ?? UI.Output.Clock;
 
     // ------------------------------------------------------------------ what is shown
 
@@ -65,7 +65,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         var columns = new ProgressColumns();
         choose(columns);
         lock (_lock) _columns = columns;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -75,21 +75,21 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     public Progress Bytes()
     {
         lock (_lock) _columns = ProgressColumns.Sizes();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="ProgressBarStyles"/> to the bars.</summary>
     public Progress Style(ProgressBarStyle style)
     {
         _bar = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="SpinnerStyles"/> to the tasks that run.</summary>
     public Progress Spinner(SpinnerStyle style)
     {
         _spinner = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     public Progress Signs(string? ok = null, string? warn = null, string? error = null)
     {
         _signs = new EndSigns(ok, warn, error);
-        return this;
+        return Redrawn();
     }
 
     internal string SignOf(WorkState state) => state.Sign(_signs);
@@ -114,14 +114,14 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     public Progress Total(StyledLine? label = null)
     {
         _total = new ProgressTask(this, label ?? Said("Total"), null);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Takes a task away as soon as it is done. Tasks that failed stay.</summary>
     public Progress HideDone(bool hide = true)
     {
         _hideDone = hide;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Removes everything at the end. Without this the last picture stays.</summary>
@@ -138,7 +138,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     public Progress MaxRows(int rows)
     {
         _most = Math.Max(1, rows);
-        return this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ while it runs
@@ -189,6 +189,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
 
     internal void Changed(ProgressTask task)
     {
+        Wake();
         _lines?.See(task, _columns);
         if (EndsWithTask && _part is { IsOver: true } part) _stage!.Over(part);
     }
@@ -334,6 +335,8 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         bool signsEnd = !shown.Exists(column => column.Kind == ProgressColumns.Kind.Sign);
         if (signsEnd && lines.Exists(line => line.Now.State.IsEnd() && line.Task != _total)) shown.Insert(0, ProgressColumns.EndSign);
 
+        // As long as something runs a window is drawn again. There the signs turn with its clock, and in a still picture they do not turn.
+        if (LiveStage.Moment is null) time = lines.Exists(l => l.Now.State == WorkState.Running) ? Motion.Time() ?? default : default;
         SpinnerStyle spinner = columns.SpinnerLook ?? _spinner;
         // In ASCII the full and the empty part of most looks would be the same sign.
         ProgressBarStyle look = theme.Glyphs == ThemeGlyphs.Ascii ? ProgressBarStyles.Ascii : columns.BarLook ?? _bar;

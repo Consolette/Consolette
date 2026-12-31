@@ -6,7 +6,8 @@ namespace Consolette.Tests;
 public class NestedTests
 {
     // Pictures for people: what stands in them is a note, a shape or a part of the picture. Questions are for people too.
-    private static readonly HashSet<string> Pictures = ["AllLines", "LogView", "Progress", "Recording", "Skeleton", "Steps", "Timeline", "Toast"];
+    // A list of steps holds no component at all, but a group knows the list around it.
+    private static readonly HashSet<string> Pictures = ["AllLines", "LogView", "Progress", "Recording", "Skeleton", "Steps", "TaskList", "Timeline", "Toast"];
 
     [Fact]
     public void Everything_that_holds_a_component_says_so()

@@ -41,6 +41,11 @@ public sealed class ChangeTests
         ["the title of a grid"] = () => new DataGrid<string>("Orders", ["London"]) is var grid ? (grid, () => grid.Title("Towns"), "Towns") : default,
         ["a progress bar"] = () => new ProgressBar("Copy") is var bar ? (bar, () => bar.Advance(40), "40") : default,
         ["the text of a progress bar"] = () => new ProgressBar("Copy") is var bar ? (bar, () => bar.Label("Check"), "Check") : default,
+        ["a progress"] = () => new Progress() is var progress && progress.Add("Copy", 10).Pause() is var copy ? (progress, () => copy.Label("Check"), "Check") : default,
+        ["the look of a progress"] = () => new Progress() is var progress && progress.Add("Copy", 10).Pause() is not null ? (progress, () => progress.Total("Everything"), "Everything") : default,
+        ["a list of steps"] = () => new TaskList().Add("Build", WorkState.Waiting) is var list ? (list, () => list.Add("Test", WorkState.Waiting), "Test") : default,
+        ["steps that run"] = () => new TaskList().Add("Build", step => step.Text("12 projects")) is var list ? (list, () => list.Run(), "12 projects") : default,
+        ["steps in a group that run"] = () => new TaskList().Group("Test", g => g.Add("Unit", step => step.Text("812 tests"))) is var list ? (list, () => list.Run(), "812 tests") : default,
         ["a status"] = () => new StatusIndicator("Load") is var status ? (status, () => status.Success("Saved"), "Saved") : default,
         ["a spinner"] = () => Standing() is var spinner ? (spinner, () => spinner.Label("Save"), "Save") : default,
         ["steps"] = () => new Steps("Build", "Test") is var steps ? (steps, () => steps.Add("Upload"), "Upload") : default,
@@ -226,6 +231,7 @@ public sealed class ChangeTests
         ["a pager"] = () => new Pager() is var pager ? (pager, _ => pager.Add("Leeds")) : default,
         ["a grid"] = () => new DataGrid<string>(["London"]) is var grid ? (grid, _ => grid.Add("Leeds")) : default,
         ["a progress bar"] = () => new ProgressBar("Copy").Max(4 * Times) is var bar ? (bar, _ => bar.Advance()) : default,
+        ["a progress"] = () => new Progress() is var progress && progress.Add("Copy", 10 * Times) is var copy ? (progress, _ => copy.Advance()) : default,
         ["steps"] = () => new Steps("Build") is var steps ? (steps, n => steps.Add("Test").Failed(1 + n % 3).Skipped(4 + n % 3)) : default,
     };
 

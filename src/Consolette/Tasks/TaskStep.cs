@@ -93,7 +93,7 @@ public sealed class TaskStep
             if (_state == WorkState.Running && !_warned) (_text, _isOwnText) = (line, false);
         }
 
-        return this;
+        return Changed();
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public sealed class TaskStep
     public TaskStep Log(StyledLine text)
     {
         _log.Add(text);
-        return this;
+        return Changed();
     }
 
     /// <summary>
@@ -124,7 +124,7 @@ public sealed class TaskStep
     public TaskStep Warn(StyledLine text)
     {
         lock (_lock) (_warned, _text, _isOwnText) = (true, text.Plain(), false);
-        return this;
+        return Changed();
     }
 
     /// <summary>Says that the step is not necessary. The next step begins when the work returns.</summary>
@@ -145,6 +145,13 @@ public sealed class TaskStep
             if (text is not null) (_text, _isOwnText) = (text, false);
         }
 
+        return Changed();
+    }
+
+    /// <summary>What every change returns: the step, and the windows that show its list draw it again.</summary>
+    private TaskStep Changed()
+    {
+        _list.Changed();
         return this;
     }
 
@@ -174,6 +181,7 @@ public sealed class TaskStep
         for (int attempt = 1; ; attempt++)
         {
             lock (_lock) (_state, _warned) = (WorkState.Running, false);
+            Changed();
             Error = null; // the one of the try before it does not count any more
             string? failure = null; // null: the work itself has said how it ended
             if (attempt == 1) lines?.Begin(this);
@@ -238,6 +246,7 @@ public sealed class TaskStep
     {
         _log.Clear();
         (_state, _text, _isOwnText, _nextTry) = (WorkState.Running, Try(number, reason), true, null);
+        Changed();
     }
 
     private string Try(int number, string reason) => Said($"try {number} of {Tries}") + (reason.Length > 0 ? ": " + reason : "");
@@ -281,6 +290,7 @@ public sealed class TaskStep
         if (Undo is null || State is not (WorkState.Done or WorkState.Warning)) return;
         Token = CancellationToken.None; // what is taken back does not stop
         lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, Said("taking back"), true, _list.Clock.GetTimestamp());
+        Changed();
         try
         {
             await OnPool(Undo).ConfigureAwait(false);
@@ -299,6 +309,7 @@ public sealed class TaskStep
         lock (_lock) (_state, _text, _warned, _isOwnText) = (WorkState.Waiting, string.Empty, false, false);
         _log.Clear();
         Error = null;
+        Changed();
         Parts?.Reset();
     }
 }
