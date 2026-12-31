@@ -20,7 +20,7 @@ internal static class TogetherCommand
         .Example("ls *.png | cui together Shrinking -- convert {} -resize 50% small/{}", "One bar for all, below it what runs now")
         .Example("cat hosts.txt | cui together Asking --most 20 -- ssh {} uptime > answers.txt", "The output comes in the order of the items")
         .About("Items that fail stay red, and the others go on. Their output comes at the end.")
-        .ExitCode(0, "all worked").ExitCode(1, "some failed"));
+        .ExitCode(0, "All worked").ExitCode(1, "Some failed"));
 
     private static async Task<int> Run(string text, string[] command, string? file, int? most, bool show, CancellationToken stop)
     {

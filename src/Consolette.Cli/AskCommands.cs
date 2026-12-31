@@ -49,7 +49,7 @@ internal static class AskCommands
             .Do(Confirm)
             .Example("cui confirm \"Deploy to production?\" && ./deploy.sh", "Go on only after a yes")
             .Example("cui confirm \"Delete the database?\" --type prod || exit", "Nobody says yes to this by accident")
-            .ExitCode(0, "yes").ExitCode(1, "no").ExitCode(Questions.CancelledCode, Questions.Cancelled));
+            .ExitCode(0, "Yes").ExitCode(1, "No").ExitCode(Questions.CancelledCode, Questions.Cancelled));
 
         cui.AddCommand("dialog", "Asks with a text and buttons", c => c
             .Argument<string>("title", "The question")
@@ -60,7 +60,7 @@ internal static class AskCommands
             .Do(Dialog)
             .Example("cui dialog \"Delete 3 files?\" \"This cannot be undone.\" --tone error && rm a b c", "Yes and No, as an exit code")
             .Example("answer=$(cui dialog \"Save the changes?\" -b Save -b Discard -b Cancel)", "Your own buttons")
-            .ExitCode(0, "yes, or a button of your own").ExitCode(1, "no").ExitCode(Questions.CancelledCode, "cancelled with Ctrl+C"));
+            .ExitCode(0, "Yes, or a button of your own").ExitCode(1, "No").ExitCode(Questions.CancelledCode, "Cancelled with Ctrl+C"));
     }
 
     private static void Ask(string question, string? standard, string? value, string? placeholder, string? suggest, bool password, AnswerCheck good, PromptStyle? style)

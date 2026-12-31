@@ -7,7 +7,7 @@ namespace Consolette.Cli;
 internal static class Questions
 {
     public const int CancelledCode = 130;
-    public const string Cancelled = "cancelled with Esc or Ctrl+C";
+    public const string Cancelled = "Cancelled with Esc or Ctrl+C";
 
     /// <summary>
     /// Asks on the terminal. Without one, for example in a scheduled job, the answer is a line of the input, the default or an error.

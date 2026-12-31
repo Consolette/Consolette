@@ -225,6 +225,7 @@ The answer "{0}" to {1} is not possible.
 The answer to {0} is not possible.
 The answers to {0} are not complete.
 The check was cancelled
+The command is wrong or incomplete
 The connection is lost. The page tries again.
 The connection was lost for too long, so the program has ended.
 The default of {0} is not possible.

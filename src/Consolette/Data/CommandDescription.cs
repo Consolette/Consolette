@@ -25,7 +25,7 @@ internal static class CommandDescription
             data.Pair("command", example.Code);
             Text(data, "description", example.What);
         }));
-        Several(data, "exitCodes", command.ExitCodes, code => data.Object(() =>
+        Several(data, "exitCodes", CommandHelp.ExitCodes(command), code => data.Object(() =>
         {
             data.Pair("code", code.Code);
             Text(data, "description", code.What);
@@ -128,19 +128,29 @@ internal static class CommandDescription
     /// <summary>What to write for a value that is more than any text or number: "a duration like 90s, 5m or 1h30m, from 1m to 5h".</summary>
     public static string? Expected(Parameter parameter)
     {
-        string? form = Form(parameter);
-        if (KindOf(parameter) != "string" || Limits(parameter) is not { } limits) return form;
-        string range = Said($"from {ValueText.Write(limits.Least)} to {ValueText.Write(limits.Most)}");
-        return form is null ? range : $"{form}, {range}";
+        string? form = Form(parameter) ?? (IsSwitch(parameter) || parameter.OnlyChoices || parameter.ValueName is "text" or "number" or "yes|no" ? null : parameter.ValueName); // "file", or what .Called("columns") says
+        return KindOf(parameter) != "string" || Range(parameter) is not { } range ? form : form is null ? range : $"{form}, {range}";
     }
 
+    /// <summary>What the help says about a value: from where to where, or how it is written when nothing else shows it.</summary>
+    public static string? Allowed(Parameter parameter) => Range(parameter) ?? (IsShown(parameter) ? null : Form(parameter));
+
+    /// <summary>True when the default or the name of the value tells how it is written: "&lt;08:30&gt;", but not "&lt;time&gt;". Everybody can write a letter.</summary>
+    private static bool IsShown(Parameter parameter) =>
+        parameter.FallbackText.Length > 0 || parameter.ValueName != ValueText.NameOf(parameter.ValueType) || parameter.ValueName == "letter";
+
+    private static string? Range(Parameter parameter) => Limits(parameter) is { } limits ? Said($"from {ValueText.Write(limits.Least)} to {ValueText.Write(limits.Most)}") : null;
+
+    /// <summary>"a date like 2027-03-31". Null for a value that everybody can write.</summary>
     private static string? Form(Parameter parameter) => parameter switch
     {
-        { Kind: ParameterKind.Flag or ParameterKind.Count } or { OnlyChoices: true } => null,
-        { IsReadByItself: false } when UI.Values.Find(parameter.ValueType)?.Expected is { } own => own,
-        { IsReadByItself: false } when ValueText.NameOf(parameter.ValueType) is "date" or "time" or "duration" or "address" or "letter" or "color" or "id" => ValueText.Expected(parameter.ValueType),
-        _ => parameter.ValueName is "text" or "number" or "yes|no" ? null : parameter.ValueName, // "file", or what .Called("columns") says
+        { IsReadByItself: true } or { OnlyChoices: true } => null,
+        _ when IsSwitch(parameter) => null,
+        _ when UI.Values.Find(parameter.ValueType)?.Expected is { } own => own,
+        _ => ValueText.NameOf(parameter.ValueType) is "date" or "time" or "duration" or "address" or "letter" or "color" or "id" ? ValueText.Expected(parameter.ValueType) : null,
     };
+
+    private static bool IsSwitch(Parameter parameter) => parameter.Kind is ParameterKind.Flag or ParameterKind.Count;
 
     private static void Value(DataWriter data, Parameter parameter, object? value)
     {

@@ -13,7 +13,7 @@ internal static class TerminalCommands
             .Do(Copy)
             .Example("git rev-parse HEAD | cui copy", "The last commit")
             .About("The terminal does it. In tmux it needs: set -g set-clipboard on")
-            .ExitCode(1, "the terminal cannot do it"));
+            .ExitCode(1, "The terminal cannot do it"));
 
         cui.AddCommand("notify", "Shows a message on the desktop", c => c
             .Arguments<string>("text", "The text", 1)
@@ -22,7 +22,7 @@ internal static class TerminalCommands
             .Example("make; cui notify \"The build is done\"", "After work that takes long")
             .Example("sleep 5; cui notify Hello", "Look at another window meanwhile")
             .About("It comes only when you look at another window. Terminals that cannot show messages ring their bell.")
-            .ExitCode(1, "there is no terminal"));
+            .ExitCode(1, "There is no terminal"));
 
         cui.AddCommand("terminal", "Shows what the terminal can do", c => c
             .Argument<string?>("fact", "Print only this, for a script", null).OneOf(() => Facts.Keys)

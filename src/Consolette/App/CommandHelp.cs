@@ -45,7 +45,7 @@ internal static class CommandHelp
             page.Add(Part(Said("Examples"), examples));
         }
 
-        if (command.ExitCodes.Count > 0) page.Add(Part(Said("Exit codes"), Two(command.ExitCodes.Select(e => ($"{e.Code}", UI.Line(e.What))))));
+        if (command.ExitCodes.Count > 0) page.Add(Part(Said("Exit codes"), Two(ExitCodes(command).Select(e => ($"{e.Code}", UI.Line(e.What))))));
         if (command.Parent is null)
         {
             var more = new Stack();
@@ -69,10 +69,20 @@ internal static class CommandHelp
             parts.Add(p.HasFallback ? $"[{name}]" : name);
         }
 
-        parts.AddRange(command.Options.Where(p => !p.HasFallback && !p.IsHidden).Select(p => $"{p.Label} <{p.ValueName}>"));
+        parts.AddRange(command.Options.Where(p => !p.HasFallback && !p.IsHidden).Select(p => $"{p.Label} <{Value(p)}>"));
         if (command.Options.Concat(command.SharedOptions).Any(p => p.HasFallback && !p.IsHidden)) parts.Add($"[{Said("options")}]");
         if (command.Rest is { } rest) parts.Add($"-- <{rest.Name}>...");
         return string.Join(' ', parts);
+    }
+
+    /// <summary>The exit codes of a command that has some of its own. A wrong call ends with 2, and a list without it would only be half of the truth.</summary>
+    public static List<(int Code, string What)> ExitCodes(CommandDefinition command)
+    {
+        List<(int Code, string What)> all = [.. command.ExitCodes];
+        if (all.Count == 0 || all.Exists(e => e.Code == 2)) return all;
+        int behind = all.FindIndex(e => e.Code > 2);
+        all.Insert(behind < 0 ? all.Count : behind, (2, Said("The command is wrong or incomplete")));
+        return all;
     }
 
     private static string Names(CommandDefinition command) => string.Join(", ", command.Names);
@@ -108,6 +118,7 @@ internal static class CommandHelp
             yield return all.Length <= 12 ? string.Join(", ", all) : string.Join(", ", all.Take(6)) + " " + Said($"and {all.Length - 6} more");
         }
 
+        if (CommandDescription.Allowed(p) is { } allowed) yield return allowed;
         if (p.IsMany && p.IsNamed) yield return Said("can be repeated");
         if (p.FallbackText.Length > 0 && !p.IsMany) yield return Said($"without it: {p.FallbackText}");
         if (p.Environment is { } name) yield return Said($"or the variable {name}");

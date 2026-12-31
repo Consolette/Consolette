@@ -117,13 +117,66 @@ public class AppTests
               <name>  Name of the item
 
             Options
-              -n, --count <number>         How many  (without it: 1)
+              -n, --count <number>         How many  (from 1 to 100)  (without it: 1)
                   --color <red|dark-blue>  The color  (without it: red)
               -f, --force                  Also when it exists
             """.ReplaceLineEndings("\n");
         Assert.Equal(add, Shop([]).Test("add --help").Output);
         Assert.Equal(add, Shop([]).Test("help add").Output);
         Assert.Equal(add, Shop([]).Test("add -h").Output);
+    }
+
+    /// <summary>Nobody has to try a value to learn from the error what it can be, and an AI agent has only this page.</summary>
+    [Fact]
+    public void The_help_says_what_a_value_can_be()
+    {
+        string help = UI.App("shop", "Manages a small shop")
+            .Argument<DateOnly>("day", "When it comes")
+            .Option<Color>("color|c", "Its color")
+            .Option<int>("count", "How many").Range(1, 100)
+            .Option<TimeSpan?>("wait", "How long", null).Range(TimeSpan.FromMinutes(1), TimeSpan.FromHours(5))
+            .Option<DateOnly?>("until", "The last day", null)
+            .Option<TimeOnly>("at", "The hour").Called("08:30") // the author shows it, so another example is too much
+            .Option<TimeOnly>("closes", "The hour", new TimeOnly(18, 0)) // and here the default does it
+            .Option<Uri?>("site", "Its page", null)
+            .Do((_, _, _, _, _, _, _, _) => { }).Test("--help").Output;
+        Assert.Equal("""
+            shop  Manages a small shop
+
+            Usage
+              shop <day> --color <red|dark-blue> --count <number> --at <08:30> [options]
+
+            Arguments
+              <day>  When it comes  (a date like 2027-03-31)
+
+            Options
+              -c, --color <red|dark-blue>  Its color  (needed)
+                  --count <number>         How many  (from 1 to 100)  (needed)
+                  --wait <duration>        How long  (from 1m to 5h)
+                  --until <date>           The last day  (a date like 2027-03-31)
+                  --at <08:30>             The hour  (needed)
+                  --closes <time>          The hour  (without it: 18:00)
+                  --site <address>         Its page  (an address like https://example.com)
+
+            Tab completion: shop --completion zsh (bash, fish, powershell)
+            """.ReplaceLineEndings("\n"), help);
+    }
+
+    /// <summary>A wrong call ends with 2, also in a command that names only its own codes.</summary>
+    [Fact]
+    public void The_exit_codes_of_a_command_are_complete()
+    {
+        static string Codes(Func<UiCommand, UiCommand> add) =>
+            UI.App("a", "A").Command("b", "B", c => add(c).Do(() => { })).Test("b --help").Output.Split("Exit codes\n") is [_, { } codes] ? codes : "";
+        Assert.Equal("""
+              0    All is well
+              1    Nothing was found
+              2    The command is wrong or incomplete
+              130  Cancelled
+            """.ReplaceLineEndings("\n"), Codes(c => c.ExitCode(0, "All is well").ExitCode(1, "Nothing was found").ExitCode(130, "Cancelled")));
+        Assert.Equal("  1  Nothing was found\n  2  The command is wrong or incomplete", Codes(c => c.ExitCode(1, "Nothing was found")));
+        Assert.Equal("  2  My own words\n  3  Closed", Codes(c => c.ExitCode(2, "My own words").ExitCode(3, "Closed")));
+        Assert.Equal("", Codes(c => c)); // who names none has nothing to explain
     }
 
     [Fact]
