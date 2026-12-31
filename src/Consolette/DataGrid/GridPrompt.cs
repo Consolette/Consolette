@@ -11,18 +11,16 @@ namespace Consolette;
 public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T, TResult>
     : Prompt<TSelf, TResult> where TSelf : GridPrompt<TSelf, T, TResult>
 {
-    private readonly IEnumerable<T> _items;
-    private readonly List<TableColumn<T>> _columns = [];
-    private readonly List<(Func<T, bool> When, Tone Tone)> _rowTones = [];
+    private List<TableColumn<T>> _columns = []; // a setting makes a new list, because another thread can be reading the old one
+    private List<(Func<T, bool> When, Tone Tone)> _rowTones = [];
     private readonly LineEditor _editor = new();
     private TableStyle _style = TableStyle.Standard;
     private SelectStyle? _look;
     private Func<T, UiComponent?>? _details;
-    private (string Header, bool Descending)? _firstSort;
+    private Tuple<string, bool>? _firstSort; // the head of the column, and whether the largest one comes first
     private string _firstFilter = string.Empty;
 
-    private GridRows<T>? _rows;
-    private int _place, _column, _nameColumn;
+    private int _column;
     private bool _inHead, _filtering, _help, _showsDetails, _typingFilters = true;
     private Func<T, string, bool>? _fits;
     private Func<T, string>? _searchBy;
@@ -57,14 +55,14 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     internal TSelf AddColumn(TableColumn<T> column)
     {
-        _columns.Add(column);
+        _columns = [.. _columns, column];
         return Changed();
     }
 
     /// <summary>Colors a whole row when the condition is true. The first rule that fits wins.</summary>
     public TSelf RowTone(Func<T, bool> condition, Tone tone)
     {
-        _rowTones.Add((condition ?? throw new ArgumentNullException(nameof(condition)), tone));
+        _rowTones = [.. _rowTones, (condition ?? throw new ArgumentNullException(nameof(condition)), tone)];
         return (TSelf)this;
     }
 
@@ -101,7 +99,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private TSelf FirstSort(string header, bool descending)
     {
-        _firstSort = (header ?? throw new ArgumentNullException(nameof(header)), descending);
+        _firstSort = new(header ?? throw new ArgumentNullException(nameof(header)), descending);
         return Changed();
     }
 
@@ -135,76 +133,69 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return Changed();
     }
 
-    private protected TSelf Changed()
-    {
-        _rows = null;
-        return (TSelf)this;
-    }
-
     // ------------------------------------------------------------------ the data
 
     /// <summary>The rows that are visible now, in their order.</summary>
-    public IReadOnlyList<T> VisibleItems
-    {
-        get
-        {
-            GridRows<T> rows = Data;
-            return Array.ConvertAll(rows.Visible, row => rows.Items[row]);
-        }
-    }
+    public IReadOnlyList<T> VisibleItems => Newest().ItemsOf(view => view.Rows.Visible);
 
     /// <summary>The row the user is on.</summary>
-    public T? CurrentItem => Current is >= 0 and var row ? Data.Items[row] : default;
+    public T? CurrentItem => Newest() is { Current: >= 0 and var row } view ? view.Rows.Items[row] : default;
 
     /// <summary>The number of the current row in the data, or -1.</summary>
-    private protected int Current => Data.Visible.Length == 0 ? -1 : Data.Visible[Math.Clamp(_place, 0, Data.Visible.Length - 1)];
+    private protected int Current => Seen.Current;
 
-    private protected GridRows<T> Data => _rows ??= Read();
+    /// <summary>Whether the user has chosen this row. Null: only one row can be taken, so there are no check marks.</summary>
+    private bool? IsChosen(int row) => Seen.Chosen?.Contains(row);
 
-    private GridRows<T> Read()
+    /// <summary>These rows with the first order and the first filter.</summary>
+    private GridRows<T> First(T[] items)
     {
-        T[] items = [.. _items];
         List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
-        GridRows<T> rows = RowsOf(items, columns);
-        // Many lists begin with a number that says nothing. The first text is the name of a row.
-        _nameColumn = rows.Items.Length == 0 ? 0 : Math.Max(0, columns.FindIndex(column => column.Value(rows.Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
-        _natural = null;
-        (_place, _top, _left, _inHead, _filtering, _help) = (0, 0, 1, false, false, false);
-        (_anchor, _far, _held, _switched, _note) = (-1, -1, -1, false, string.Empty);
-        _column = Math.Min(_column, columns.Count - 1);
-        if (_firstSort is { } sort)
+        var rows = new GridRows<T>(items, columns) { SearchBy = _searchBy, Fitting = _fits };
+        if (_firstSort is (string header, bool descending))
         {
-            int column = columns.FindIndex(c => c.Spec.Header.PlainText == sort.Header || c.Spec.Property == sort.Header);
-            if (column < 0) throw new InvalidOperationException($"The grid has no column \"{sort.Header}\". It has {string.Join(", ", columns.Select(c => $"\"{c.Spec.Header.PlainText}\""))}.");
-            rows.Sort(column, sort.Descending);
-            _column = column;
+            int column = columns.FindIndex(c => c.Spec.Header.PlainText == header || c.Spec.Property == header);
+            if (column < 0) throw new InvalidOperationException($"The grid has no column \"{header}\". It has {string.Join(", ", columns.Select(c => $"\"{c.Spec.Header.PlainText}\""))}.");
+            rows = rows.Sorted(column, descending);
         }
 
-        _editor.Set(_firstFilter);
-        if (_firstFilter.Length > 0) rows.Filter(_firstFilter);
-        _place = Math.Max(0, rows.PlaceOf(StartRow(rows.Items)));
-        return rows;
+        return _firstFilter is { Length: > 0 } words ? rows.Filtered(words) : rows;
     }
 
-    private GridRows<T> RowsOf(T[] items, List<TableColumn<T>> columns) => new(items, columns) { SearchBy = _searchBy, Fitting = _fits };
+    /// <summary>Everything that the user has done before is over.</summary>
+    private void Begin(View view)
+    {
+        (_top, _left, _inHead, _filtering, _help) = (0, 1, false, false, false);
+        (_switched, _note) = (false, string.Empty);
+        _column = view.Rows.SortedBy >= 0 ? view.Rows.SortedBy : Math.Min(_column, view.Rows.Columns.Count - 1);
+        _editor.Set(view.Rows.FilterText);
+    }
 
     /// <summary>The row where the cursor stands at first, or -1.</summary>
     private protected virtual int StartRow(T[] items) => -1;
 
+    /// <summary>The numbers of the rows that have a check mark at first. Null in a grid without check marks.</summary>
+    private protected virtual HashSet<int>? ChosenAtStart(T[] items) => null;
+
     /// <summary>A short text for a row: its first text.</summary>
-    private protected string NameOf(T item) => RowKit.Clean(GridRows<T>.TextOf(Data.Columns[_nameColumn], item)).ReplaceLineEndings(" ");
+    private protected string NameOf(T item)
+    {
+        GridRows<T> rows = Data;
+        return RowKit.Clean(GridRows<T>.TextOf(rows.Columns[rows.NameColumn], item)).ReplaceLineEndings(" ");
+    }
 
     /// <summary>The rows as a normal table, for a pipe or a file.</summary>
     private protected DataTable<T> ToTable()
     {
-        DataTable<T> table = new DataTable<T>(() => VisibleItems, Data.Columns, _rowTones).Style(_style);
+        View newest = Newest();
+        DataTable<T> table = new DataTable<T>(() => newest.ItemsOf(view => view.Rows.Visible), newest.Rows.Columns, _rowTones).Style(_style);
         return LabelText.Length > 0 ? table.Title(LabelText) : table;
     }
 
     // ------------------------------------------------------------------ keys
 
     /// <summary>What Space does. Here it goes on by one page.</summary>
-    private protected virtual void Space() => Go(_place + Math.Max(1, _page - 1));
+    private protected virtual void Space() => Go(Seen.Place + Math.Max(1, _page - 1));
 
     /// <summary>What Enter does on a row.</summary>
     private protected virtual void Take() => base.Enter();
@@ -257,20 +248,21 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         }
 
         if (MarksRows(key)) return true;
-        int count = Data.Visible.Length, page = Math.Max(1, _page - 1);
+        View view = Seen;
+        int page = Math.Max(1, _page - 1);
         switch (key.Key)
         {
             // In a form the arrows go on to the next field at the ends of the table.
-            case ConsoleKey.UpArrow when InForm && _place == 0: return false;
-            case ConsoleKey.DownArrow when InForm && _place >= count - 1: return false;
+            case ConsoleKey.UpArrow when InForm && view.Place == 0: return false;
+            case ConsoleKey.DownArrow when InForm && view.Place == view.Last: return false;
             case ConsoleKey.UpArrow: Up(); return true;
             case ConsoleKey.DownArrow: Down(); return true;
-            case ConsoleKey.PageUp: Go(_place - page); return true;
-            case ConsoleKey.PageDown: Go(_place + page); return true;
+            case ConsoleKey.PageUp: Go(view.Place - page); return true;
+            case ConsoleKey.PageDown: Go(view.Place + page); return true;
             case ConsoleKey.Home when !InText: Go(0); return true;
-            case ConsoleKey.End when !InText: Go(count - 1); return true;
+            case ConsoleKey.End when !InText: Go(view.Last); return true;
             case ConsoleKey.LeftArrow when !InText: _column = Math.Max(0, _column - 1); return true;
-            case ConsoleKey.RightArrow when !InText: _column = Math.Min(Data.Columns.Count - 1, _column + 1); return true;
+            case ConsoleKey.RightArrow when !InText: _column = Math.Min(view.Rows.Columns.Count - 1, _column + 1); return true;
         }
 
         if (Chord(key) || MarksAll(key)) return true;
@@ -281,7 +273,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private const int FirstHead = ClickMap.Nothing - 1; // a click on the first column; the second one has one less
 
-    private T[]? _clickable; // the data of the last picture: a program can load it again between a picture and a click
+    private T[]? _clickable; // the rows of the last picture that can be clicked
 
     /// <summary>
     /// A click goes to a row, and in a table with check marks it switches it. Two quick clicks are Enter; where Enter does nothing they are two
@@ -296,25 +288,25 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         }
 
         if (_editor.Click(click)) return true;
+        View view = Seen;
         if (click.Item <= FirstHead)
         {
-            if (FirstHead - click.Item >= Data.Columns.Count) return false;
+            if (FirstHead - click.Item >= view.Rows.Columns.Count) return false;
             _column = FirstHead - click.Item;
             Sort();
             return true;
         }
 
-        if (click.Item < 0 || !ReferenceEquals(Data.Items, _clickable) || Data.PlaceOf(click.Item) is not (>= 0 and var place)) return false;
+        if (PlaceOf(click.Item) is not (>= 0 and var place)) return false;
+        bool used = place != view.Place || _inHead || view.Anchor >= 0;
+        _inHead = false;
         if ((click.Modifiers & ConsoleModifiers.Shift) != 0)
         {
-            Mark(_anchor < 0 ? _place : _anchor, place);
-            _held = _anchor;
+            Move(now => now.Mark(now.Anchor < 0 ? now.Place : now.Anchor, place) is var marked ? marked with { Held = marked.Anchor } : now);
             return true;
         }
 
-        bool used = place != _place || _inHead || Unmark();
-        Go(place);
-        _held = place;
+        Move(now => now.At(place) with { Held = place });
         if (IsChosen(click.Item) is { } chosen)
         {
             Space();
@@ -323,16 +315,19 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         }
         else if (click.IsDouble)
         {
-            _held = -1;
+            LetGo();
             if (!TakesWhileFiltering) _filtering = false;
             if (TakeEnter()) return true;
         }
 
         if (_onClick is not { } action) return used;
-        T item = Data.Items[click.Item];
+        T item = view.Rows.Items[click.Item];
         Work(() => action(item));
         return true;
     }
+
+    /// <summary>The place of a row that was hit in the last picture, or -1.</summary>
+    private int PlaceOf(int item) => item >= 0 && Data is var rows && ReferenceEquals(rows.Items, _clickable) ? rows.PlaceOf(item) : -1;
 
     /// <summary>The user writes the filter, so the arrows to the sides and Home and End move in this text.</summary>
     private bool InText => _filtering && !_inHead;
@@ -403,7 +398,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
             case 'j': Down(); break;
             case 'k': Up(); break;
             case 'g': Go(0); break;
-            case 'G': Go(Data.Visible.Length - 1); break;
+            case 'G': Go(Seen.Last); break;
             case 'd' when !InForm: ToggleDetails(); break;
             default: return false;
         }
@@ -414,22 +409,22 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private void Up()
     {
         // The heads of the columns are above the first row.
-        bool toHead = _place == 0 && !InForm && (!_filtering || TypingFilters);
-        Go(_place - 1);
+        bool toHead = Seen.Place == 0 && !InForm && (!_filtering || TypingFilters);
+        Go(Seen.Place - 1);
         _inHead = toHead;
     }
 
     private void Down()
     {
         if (_inHead) _inHead = false;
-        else Go(_place + 1);
+        else Go(Seen.Place + 1);
     }
 
     /// <summary>The cursor goes there. Nothing is marked any more.</summary>
     private void Go(int place)
     {
-        (_place, _inHead) = (Math.Clamp(place, 0, Math.Max(0, Data.Visible.Length - 1)), false);
-        Unmark();
+        Move(view => view.At(place));
+        _inHead = false;
     }
 
     private void StartFilter()
@@ -441,22 +436,20 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// <summary>Once: smallest first. Twice: largest first. Again: the order of the data.</summary>
     private void Sort()
     {
-        GridRows<T> rows = Data;
-        bool again = rows.SortedBy == _column;
-        if (again && rows.IsDescending) rows.Sort(-1, false);
-        else rows.Sort(_column, again);
-        (_place, _top) = (0, 0);
-        Unmark();
+        Move(view =>
+        {
+            bool again = view.Rows.SortedBy == _column;
+            return view with { Rows = again && view.Rows.IsDescending ? view.Rows.Sorted(-1, false) : view.Rows.Sorted(_column, again), Place = 0, Anchor = -1, Far = -1 };
+        });
+        _top = 0;
     }
 
     /// <summary>The cursor stays on its row as long as the row is visible.</summary>
-    private void ChangeFilter()
+    private void ChangeFilter() => Move(view =>
     {
-        int row = Current;
-        Data.Filter(_editor.Text);
-        _place = row < 0 ? 0 : Math.Max(0, Data.PlaceOf(row));
-        Unmark();
-    }
+        GridRows<T> rows = view.Rows.Filtered(_editor.Text);
+        return view with { Rows = rows, Place = Math.Max(0, rows.PlaceOf(view.Current)), Anchor = -1, Far = -1 };
+    });
 
     private protected override void Clear() => Changed();
 
@@ -478,5 +471,5 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return found >= 0 ? null : Said($"Please use one of these: {string.Join(", ", names.Take(8)) + (names.Length > 8 ? ", …" : string.Empty)}.");
     }
 
-    private protected void GoToRow(int row) => _place = Math.Max(0, Data.PlaceOf(row));
+    private protected void GoToRow(int row) => Move(view => view with { Place = Math.Max(0, view.Rows.PlaceOf(row)) });
 }

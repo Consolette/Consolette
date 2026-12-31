@@ -26,21 +26,25 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override bool HasMenu => _menu is not null;
 
     private protected override bool Offers(UiClick click) =>
-        _menu is not null && !_help && click.Item >= 0 && ReferenceEquals(Data.Items, _clickable) && Data.PlaceOf(click.Item) >= 0;
+        _menu is not null && !_help && PlaceOf(click.Item) >= 0;
 
     private protected override bool MenuClicked(UiClick click)
     {
         if (!Offers(click)) return false;
-        int place = Data.PlaceOf(click.Item);
-        if (IsMarkedAt(place)) _place = place; // the menu can be for all marked rows
+        int place = PlaceOf(click.Item);
+        if (Seen.IsMarked(place)) Move(view => view with { Place = place }); // the menu can be for all marked rows
         else Go(place);
         return _menu!.Open(click.MenuAt);
     }
 
     private protected override Action? TakeMenu()
     {
-        if (_menu is null || Current is not (>= 0 and var row)) return null;
-        T item = Data.Items[row];
-        return _menu.Take(item, NameOf(item), Reader, () => UiScreen.PlaceOf(this, row), run => _work = () => UiScreen.Begin(run, ReadAgain));
+        if (_menu is null || Seen is not { Current: >= 0 and var row } view) return null;
+        T item = view.Rows.Items[row];
+        return _menu.Take(item, NameOf(item), Reader, () => UiScreen.PlaceOf(this, row), run => _work = () =>
+        {
+            UiScreen.Begin(run, ReadAgain);
+            TakeOver();
+        });
     }
 }

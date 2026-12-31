@@ -1,0 +1,363 @@
+namespace Consolette;
+
+// What the user sees, and how the program changes the rows while the grid is open, from every thread.
+public abstract partial class GridPrompt<TSelf, T, TResult>
+{
+    /// <summary>
+    /// The rows and where the user is in them. A view never changes, a new one takes its place. So a picture has the same rows from its start to its
+    /// end, whatever other threads do in the meantime.
+    /// </summary>
+    /// <param name="Rows">The data with its order and its filter.</param>
+    /// <param name="Place">The place of the cursor among the visible rows.</param>
+    private protected sealed record View(GridRows<T> Rows, int Place = 0)
+    {
+        /// <summary>The place where the marked rows begin, or -1.</summary>
+        public int Anchor { get; init; } = -1;
+
+        /// <summary>The place where they end.</summary>
+        public int Far { get; init; } = -1;
+
+        /// <summary>The place where the button of the mouse went down, or -1.</summary>
+        public int Held { get; init; } = -1;
+
+        /// <summary>The numbers of the rows with a check mark. Null in a grid without check marks.</summary>
+        public HashSet<int>? Chosen { get; init; }
+
+        /// <summary>The last place, or 0.</summary>
+        public int Last => Math.Max(0, Rows.Visible.Length - 1);
+
+        /// <summary>The number of the row with the cursor in the data, or -1.</summary>
+        public int Current => Rows.Visible.Length == 0 ? -1 : Rows.Visible[Place];
+
+        /// <summary>The numbers of the marked rows in the data.</summary>
+        public int[] Marked => Anchor < 0 ? [] : Rows.Visible[Math.Min(Anchor, Far)..(Math.Max(Anchor, Far) + 1)];
+
+        /// <summary>These rows of the data.</summary>
+        public T[] ItemsOf(Func<View, int[]> which) => Array.ConvertAll(which(this), row => Rows.Items[row]);
+
+        public bool IsMarked(int place) => Anchor >= 0 && place >= Math.Min(Anchor, Far) && place <= Math.Max(Anchor, Far);
+
+        /// <summary>The cursor goes there. Nothing is marked any more.</summary>
+        public View At(int place) => this with { Place = Math.Clamp(place, 0, Last), Anchor = -1, Far = -1 };
+
+        /// <summary>Everything between these two places is marked. The cursor goes to the second one.</summary>
+        public View Mark(int from, int to)
+        {
+            View view = At(to);
+            return view with { Anchor = Math.Clamp(from, 0, Last), Far = view.Place };
+        }
+
+        /// <summary>The user stays on the same row in other rows. When somebody has taken it out, the cursor goes to the next one.</summary>
+        /// <param name="rows">The other rows.</param>
+        /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
+        /// <param name="areNew">The program has replaced all of them. A row that has gone may only have another value, so the cursor stays at its place.</param>
+        public View In(GridRows<T> rows, int[]? places, bool areNew)
+        {
+            int place = PlaceIn(Place);
+            for (int next = Place + 1; place < 0 && !areNew && next <= Last; next++) place = PlaceIn(next);
+            if (place < 0) place = Math.Clamp(areNew ? Place : Last, 0, Math.Max(0, rows.Visible.Length - 1));
+            (int anchor, int far) = MarksIn(rows, places);
+            return new View(rows, place)
+            {
+                Anchor = anchor,
+                Far = far,
+                Held = PlaceIn(Held),
+                Chosen = places is null || Chosen is null ? Chosen : [.. Chosen.Select(row => places[row]).Where(row => row >= 0)],
+            };
+
+            int PlaceIn(int at)
+            {
+                if (at < 0 || Rows.Visible.Length == 0) return -1;
+                int row = places is null ? Rows.Visible[at] : places[Rows.Visible[at]];
+                return row < 0 ? -1 : rows.PlaceOf(row);
+            }
+        }
+
+        /// <summary>
+        /// The marks, when all marked rows are still there and stand together. With another one among them somebody would copy or remove a row that was
+        /// never marked.
+        /// </summary>
+        private (int Anchor, int Far) MarksIn(GridRows<T> rows, int[]? places)
+        {
+            if (Anchor < 0) return (-1, -1);
+            var visible = new int[rows.Items.Length]; // to look for every row among all others would take too long
+            Array.Fill(visible, -1);
+            for (int i = 0; i < rows.Visible.Length; i++) visible[rows.Visible[i]] = i;
+            int first = int.MaxValue, last = -1;
+            int[] marked = Marked;
+            foreach (int row in marked)
+            {
+                int now = places is null ? row : places[row];
+                if (now < 0 || visible[now] < 0) return (-1, -1);
+                (first, last) = (Math.Min(first, visible[now]), Math.Max(last, visible[now]));
+            }
+
+            if (last - first + 1 != marked.Length) return (-1, -1);
+            return Far < Anchor ? (last, first) : (first, last);
+        }
+    }
+
+    private enum WishKind
+    {
+        /// <summary>Other rows.</summary>
+        Replace,
+
+        /// <summary>One row less.</summary>
+        Remove,
+
+        /// <summary>The same rows with other values.</summary>
+        ReadAgain,
+
+        /// <summary>Other rows have a check mark.</summary>
+        Choose,
+    }
+
+    /// <summary>Something that the program has changed. It waits for the next picture.</summary>
+    private sealed class Wish(WishKind kind, params T[] items)
+    {
+        public WishKind Kind => kind;
+
+        public T[] Items => items;
+
+        /// <summary>Later ones have a larger number.</summary>
+        public long Number { get; set; }
+    }
+
+    /// <summary>Everything that a view is made of, read at the same moment. After that the code of the program can run without the lock.</summary>
+    private readonly record struct State(int Setting, View? Seen, IEnumerable<T> Items, Wish[] Wishes);
+
+    /// <summary>The rows after some changes, so that nobody sorts and filters them twice.</summary>
+    private sealed record Made(int Setting, GridRows<T>? Before, Wish? Last, GridRows<T> Rows, int[]? Places, bool AreOthers);
+
+    private readonly Lock _gate = new(); // for the next six; the code of the program never runs while somebody has it
+    private IEnumerable<T> _items;
+    private View? _view; // what the user sees; null before the first use and after a setting
+    private readonly List<Wish> _wishes = [];
+    private long _wished; // the number of the last one
+    private int _setting; // another number after every setting: what somebody still makes with the old ones does not count
+    private readonly List<int> _makers = []; // the threads that are making a view
+
+    private Made? _made; // the last one that somebody has made; it says itself what it is good for
+    private UiScreen? _screen; // the window of the last picture
+
+    /// <summary>
+    /// What the user has seen last. A key and a click mean this: Enter takes the row that was under the cursor, also when another thread has just
+    /// changed the rows.
+    /// </summary>
+    private protected View Seen => _view ?? TakeOver();
+
+    /// <summary>The rows that the user has seen last.</summary>
+    private protected GridRows<T> Data => Seen.Rows;
+
+    /// <summary>The view with everything that the program has changed until now. The user has not seen it yet, so nothing else becomes of it.</summary>
+    private protected View Newest()
+    {
+        State state = Now();
+        return state is { Seen: { } seen, Wishes.Length: 0 } ? seen : Make(state, out _);
+    }
+
+    /// <summary>Takes the changes of the program into the view: at the beginning of a picture, and wherever nobody has seen one yet.</summary>
+    private protected View TakeOver()
+    {
+        while (true)
+        {
+            State state = Now();
+            if (state is { Seen: { } seen, Wishes.Length: 0 }) return seen;
+            View view = Make(state, out Made made);
+            lock (_gate)
+            {
+                if (_setting != state.Setting || !ReferenceEquals(_view, state.Seen)) continue; // a key or a setting was faster
+                if (state.Wishes is [.., var last]) _wishes.RemoveAll(wish => wish.Number <= last.Number);
+                if (made.AreOthers) _items = made.Rows.Items; // from now on the grid has rows of its own
+                _view = view;
+            }
+
+            _made = null;
+            if (state.Seen is null) Begin(view);
+            return view;
+        }
+    }
+
+    private protected override void CatchUp() => TakeOver();
+
+    /// <summary>The user does something. When another thread was faster it is done once more, with what is there then.</summary>
+    private protected void Move(Func<View, View> change)
+    {
+        while (true)
+        {
+            View before = Seen, after = change(before);
+            lock (_gate)
+            {
+                if (!ReferenceEquals(_view, before)) continue;
+                _view = after;
+                return;
+            }
+        }
+    }
+
+    /// <summary>The grid begins anew after a setting: with the first order, the first filter and the first row.</summary>
+    private protected TSelf Changed()
+    {
+        lock (_gate) (_view, _setting) = (null, _setting + 1);
+        _screen?.Wake();
+        return (TSelf)this;
+    }
+
+    /// <summary>Keeps a change for the next picture, and lets the window draw it.</summary>
+    private void Want(Wish wish)
+    {
+        lock (_gate)
+        {
+            if (wish.Kind == WishKind.Replace) _wishes.RemoveAll(static one => one.Kind != WishKind.Choose); // these rows are not there any more
+            if (wish.Kind == WishKind.ReadAgain && _wishes is [.., { Kind: WishKind.ReadAgain }]) _wishes.RemoveAt(_wishes.Count - 1); // once is enough
+            wish.Number = ++_wished;
+            _wishes.Add(wish);
+        }
+
+        _screen?.Wake();
+    }
+
+    private State Now()
+    {
+        lock (_gate)
+        {
+            // The code of the program that is sorting or filtering for this thread may ask the grid something too. It gets the rows of before.
+            return _makers.Contains(Environment.CurrentManagedThreadId)
+                ? new State(_setting, _view ?? new View(new GridRows<T>([], _columns)), _items, [])
+                : new State(_setting, _view, _items, [.. _wishes]);
+        }
+    }
+
+    /// <summary>Makes a view. Here the code of the program runs, for example to sort.</summary>
+    private View Make(in State state, out Made made)
+    {
+        GridRows<T>? before = state.Seen?.Rows;
+        Wish? last = state.Wishes is [.., var one] ? one : null;
+        int thread = Environment.CurrentManagedThreadId;
+        lock (_gate) _makers.Add(thread);
+        try
+        {
+            if (_made is { } ready && ready.Setting == state.Setting && ReferenceEquals(ready.Before, before) && ReferenceEquals(ready.Last, last)) made = ready;
+            else
+            {
+                T[] items = before is not null ? before.Items : Has(state.Wishes, WishKind.Replace) ? [] : [.. state.Items];
+                T[] now = Merge(items, state.Wishes, out int[]? places);
+                bool others = !ReferenceEquals(items, now);
+                GridRows<T> rows = before is null ? First(now) : others || Has(state.Wishes, WishKind.ReadAgain) ? before.With(now) : before;
+                _made = made = new Made(state.Setting, before, last, rows, places, others);
+            }
+
+            View view = state.Seen?.In(made.Rows, made.Places, Has(state.Wishes, WishKind.Replace)) ?? new View(made.Rows, Math.Max(0, made.Rows.PlaceOf(StartRow(made.Rows.Items))));
+            bool isChosenAnew = state.Seen is null || Has(state.Wishes, WishKind.Choose);
+            return isChosenAnew ? view with { Chosen = ChosenAtStart(made.Rows.Items) } : view;
+        }
+        finally
+        {
+            lock (_gate) _makers.Remove(thread);
+        }
+    }
+
+    private static bool Has(Wish[] wishes, WishKind kind)
+    {
+        foreach (Wish wish in wishes)
+        {
+            if (wish.Kind == kind) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>All rows with the changes of the program in them.</summary>
+    /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
+    private static T[] Merge(T[] items, Wish[] wishes, out int[]? places)
+    {
+        places = null;
+        for (int i = 0; i < wishes.Length; i++)
+        {
+            int[] step;
+            if (wishes[i].Kind == WishKind.Replace) (items, step) = (wishes[i].Items, PlacesIn(items, wishes[i].Items));
+            else if (wishes[i].Kind == WishKind.Remove)
+            {
+                // Many rows that go one after the other need only one way through all of them.
+                var gone = new Dictionary<ValueTuple<T>, int>();
+                for (; i < wishes.Length && wishes[i].Kind == WishKind.Remove; i++)
+                    foreach (T item in wishes[i].Items) gone[new(item)] = gone.GetValueOrDefault(new(item)) + 1;
+                i--;
+                step = Without(ref items, gone);
+            }
+            else continue;
+
+            places = places is null ? step : Array.ConvertAll(places, row => row < 0 ? -1 : step[row]);
+        }
+
+        return items;
+    }
+
+    /// <summary>Where every row of before is now, or -1. The first one of some equal rows stays the first one.</summary>
+    private static int[] PlacesIn(T[] before, T[] now)
+    {
+        if (before.Length == 0) return [];
+        var first = new Dictionary<ValueTuple<T>, int>(now.Length);
+        var next = new int[now.Length]; // the next row that is equal
+        for (int i = now.Length - 1; i >= 0; i--)
+        {
+            next[i] = first.GetValueOrDefault(new(now[i]), -1);
+            first[new(now[i])] = i;
+        }
+
+        var places = new int[before.Length];
+        for (int i = 0; i < before.Length; i++)
+        {
+            places[i] = first.GetValueOrDefault(new(before[i]), -1);
+            if (places[i] >= 0) first[new(before[i])] = next[places[i]];
+        }
+
+        return places;
+    }
+
+    /// <summary>Takes rows out, the first one of some equal ones first, and says where the others are now.</summary>
+    private static int[] Without(ref T[] items, Dictionary<ValueTuple<T>, int> gone)
+    {
+        var left = new List<T>(items.Length);
+        var places = new int[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            int count = gone.GetValueOrDefault(new(items[i]));
+            places[i] = count > 0 ? -1 : left.Count;
+            if (count > 0) gone[new(items[i])] = count - 1;
+            else left.Add(items[i]);
+        }
+
+        if (left.Count < items.Length) items = [.. left];
+        return places;
+    }
+
+    // ------------------------------------------------------------------ changes by the program
+
+    /// <summary>Takes a row out, also while the grid is open and from every thread. The cursor goes to the next one.</summary>
+    public TSelf Remove(T item)
+    {
+        Want(new Wish(WishKind.Remove, item));
+        return (TSelf)this;
+    }
+
+    /// <summary>
+    /// Shows other rows instead, also while the grid is open and from every thread. The order, the filter, the chosen rows and the place of the cursor
+    /// stay.
+    /// </summary>
+    public TSelf Replace(params IEnumerable<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var wish = new Wish(WishKind.Replace, [.. items]);
+        // They are sorted and filtered here, so the window goes on in the meantime. After an error in the code of the program nothing has changed.
+        if (Now() is { Seen: not null } state) Make(state with { Wishes = [wish] }, out _);
+        Want(wish);
+        return (TSelf)this;
+    }
+
+    /// <summary>The program may have changed the values of the rows.</summary>
+    private void ReadAgain() => Want(new Wish(WishKind.ReadAgain));
+
+    /// <summary>Other rows have a check mark now.</summary>
+    private protected void ChooseAgain() => Want(new Wish(WishKind.Choose));
+}

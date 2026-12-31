@@ -4,12 +4,14 @@ using System.Text;
 namespace Consolette;
 
 /// <summary>
-/// The data of a grid: which rows are visible and in which order. The texts of all rows are read once, when the
-/// user begins to filter, so every further letter only compares texts.
+/// The data of a grid: which rows are visible and in which order. It never changes, so every thread can read it: another order, another filter and other
+/// rows make new ones. The texts of all rows are read once, when the user begins to filter, so every further letter only compares texts.
 /// </summary>
 internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T[] items, List<TableColumn<T>> columns)
 {
-    private string[]? _texts;
+    private string[]? _texts; // whoever needs them first reads them, and two threads at once would find the same
+    private int[]? _sorted;
+    private int _name = -1;
 
     /// <summary>The text that is searched. Null: the texts of all cells.</summary>
     public Func<T, string>? SearchBy { get; init; }
@@ -17,14 +19,15 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     /// <summary>The program decides itself which rows fit the typed text.</summary>
     public Func<T, string, bool>? Fitting { get; init; }
 
-    private int[]? _sorted;
-
     /// <summary>The numbers of the rows that are visible, in their order.</summary>
     public int[] Visible { get; private set; } = Numbers(items.Length);
 
-    public T[] Items => items;
+    public T[] Items { get; private set; } = items;
 
     public List<TableColumn<T>> Columns => columns;
+
+    /// <summary>What the columns need. All rows that are made of these ones share it.</summary>
+    public GridNeeds Needs { get; } = new(columns.Count);
 
     /// <summary>The column that decides the order, or -1 for the order of the data.</summary>
     public int SortedBy { get; private set; } = -1;
@@ -36,32 +39,53 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     /// <summary>The words of the filter without upper case and accents.</summary>
     public string[] Words { get; private set; } = [];
 
-    public void Sort(int column, bool descending)
+    /// <summary>The column with the names of the rows. Many lists begin with a number that says nothing, so it is the first one with a text.</summary>
+    public int NameColumn
     {
-        if (column < 0 || column >= columns.Count) column = -1;
-        (SortedBy, IsDescending) = (column, descending);
-        if (column < 0)
+        get
         {
-            _sorted = null;
+            if (Items.Length == 0) return 0;
+            if (_name < 0) _name = Math.Max(0, columns.FindIndex(column => column.Value(Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
+            return _name;
         }
-        else
-        {
-            Func<T, object?> value = columns[column].Value;
-            _sorted = GridOrder.Sort(Array.ConvertAll(items, item => value(item)), descending);
-        }
-
-        Choose(_sorted ?? Numbers(items.Length));
     }
 
-    public void Filter(string text)
+    /// <summary>The same rows in the order of a column, or in the order of the data for -1.</summary>
+    public GridRows<T> Sorted(int column, bool descending)
+    {
+        GridRows<T> rows = Copy();
+        (rows.SortedBy, rows.IsDescending) = (column < columns.Count ? column : -1, descending);
+        rows.Sort();
+        return rows.Choose(rows.All());
+    }
+
+    /// <summary>Only the rows that fit this text.</summary>
+    public GridRows<T> Filtered(string text)
     {
         string before = Fuzzy.Fold(FilterText), now = Fuzzy.Fold(text);
-        FilterText = text;
-        Words = now.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        GridRows<T> rows = Copy();
+        rows.FilterText = text;
+        rows.Words = now.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // One more letter can only take rows away, so the others are not looked at again.
         bool narrower = Fitting is null && before.Length > 0 && now.StartsWith(before, StringComparison.Ordinal);
-        Choose(narrower ? Visible : _sorted ?? Numbers(items.Length));
+        return rows.Choose(narrower ? Visible : rows.All());
     }
+
+    /// <summary>Other rows, or the same ones with other values. The order and the filter stay.</summary>
+    public GridRows<T> With(T[] items)
+    {
+        GridRows<T> rows = Copy();
+        (rows.Items, rows._texts) = (items, null);
+        rows.Sort();
+        return rows.Choose(rows.All());
+    }
+
+    private GridRows<T> Copy() => (GridRows<T>)MemberwiseClone();
+
+    /// <summary>The numbers of all rows in their order.</summary>
+    private int[] All() => _sorted ?? Numbers(Items.Length);
+
+    private void Sort() => _sorted = SortedBy < 0 ? null : GridOrder.Sort(Array.ConvertAll(Items, item => columns[SortedBy].Value(item)), IsDescending);
 
     /// <summary>Reads the texts of all rows, so that the first letter of the filter is as fast as the others.</summary>
     public void ReadTexts()
@@ -72,12 +96,12 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     /// <summary>The place of a row among the visible ones, or -1.</summary>
     public int PlaceOf(int row) => Array.IndexOf(Visible, row);
 
-    private void Choose(int[] from)
+    private GridRows<T> Choose(int[] from)
     {
         if (Words.Length == 0)
         {
             Visible = from;
-            return;
+            return this;
         }
 
         string[] texts = Fitting is null ? Texts() : [];
@@ -86,10 +110,11 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         int count = 0;
         foreach (int row in from)
         {
-            if (Fitting is null ? Fits(texts[row]) : Fitting(items[row], typed)) found[count++] = row;
+            if (Fitting is null ? Fits(texts[row]) : Fitting(Items[row], typed)) found[count++] = row;
         }
 
         Visible = found[..count];
+        return this;
     }
 
     private bool Fits(string text)
@@ -105,19 +130,19 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     private string[] Texts()
     {
         if (_texts is not null) return _texts;
-        var texts = new string[items.Length];
+        var texts = new string[Items.Length];
         var text = new StringBuilder();
         for (int i = 0; i < texts.Length; i++)
         {
             if (SearchBy is not null)
             {
-                texts[i] = Fuzzy.Fold(SearchBy(items[i]) ?? string.Empty);
+                texts[i] = Fuzzy.Fold(SearchBy(Items[i]) ?? string.Empty);
                 continue;
             }
 
             text.Clear();
             // The sign between the cells is never typed, so a word is only found inside one cell.
-            foreach (TableColumn<T> column in columns) text.Append(TextOf(column, items[i])).Append('\n');
+            foreach (TableColumn<T> column in columns) text.Append(TextOf(column, Items[i])).Append('\n');
             texts[i] = Fuzzy.Fold(text.ToString());
         }
 
@@ -158,4 +183,18 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         for (int i = 0; i < count; i++) all[i] = i;
         return all;
     }
+}
+
+/// <summary>What the columns of a grid need. It only grows, so nothing jumps while the rows move.</summary>
+internal sealed class GridNeeds(int columns)
+{
+    /// <summary>The widest cell of every column that was seen so far.</summary>
+    public int[] Widths { get; } = new int[columns];
+
+    public TextAlignment[] Sides { get; } = new TextAlignment[columns];
+
+    /// <summary>The columns with texts. They can be shortened.</summary>
+    public bool[] AreTexts { get; } = new bool[columns];
+
+    public bool IsKnown { get; set; }
 }

@@ -91,9 +91,10 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
 
     private protected override bool TryRead([MaybeNullWhen(false)] out T answer, out string problem)
     {
-        int row = Current;
-        answer = row < 0 ? default : Data.Items[row];
-        problem = row >= 0 ? string.Empty : Data.Items.Length == 0 ? NoData : Said("Press Esc to see all rows");
+        View view = Seen;
+        int row = view.Current;
+        answer = row < 0 ? default : view.Rows.Items[row];
+        problem = row >= 0 ? string.Empty : view.Rows.Items.Length == 0 ? NoData : Said("Press Esc to see all rows");
         return row >= 0;
     }
 

@@ -190,6 +190,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>One key without a loop that asks, so the code of the program for this key runs at once.</summary>
     private void StepNow(ConsoleKeyInfo key)
     {
+        CatchUp();
         ((IQuestion)this).Step(key);
         DoOwn();
     }
@@ -242,7 +243,14 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public bool IsFocused => _focused == true;
 
     /// <summary>True when the answer that is typed or chosen now is good.</summary>
-    public bool IsValid => Check(out _) is null;
+    public bool IsValid
+    {
+        get
+        {
+            CatchUp();
+            return Check(out _) is null;
+        }
+    }
 
     /// <summary>Shows the cursor: the keys go to this question now.</summary>
     public void Focus() => _focused = true;
@@ -257,6 +265,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>Gives one key only to the field: Enter and Esc do not end the question here. See also <see cref="Press(ConsoleKeyInfo)"/>.</summary>
     public void HandleKey(ConsoleKeyInfo key)
     {
+        CatchUp();
         UiScreen.Give(key, () => ((IQuestion)this).Handle(key));
         DoOwn();
     }
@@ -302,6 +311,11 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected bool IsRefused => _refused;
 
     private protected string LabelText => _label?.PlainText ?? string.Empty;
+
+    /// <summary>The program presses the next key itself, or looks at the answer. What it has changed before counts then, also when nobody has seen it.</summary>
+    private protected virtual void CatchUp()
+    {
+    }
 
     /// <summary>Uses one key. Returns false when it means nothing here.</summary>
     private protected abstract bool Use(ConsoleKeyInfo key);
@@ -589,7 +603,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.InForm { get => InForm; set => InForm = value; }
 
-    bool IQuestion.IsGood => IsValid;
+    bool IQuestion.IsGood => Check(out _) is null;
 
     bool IQuestion.ByLine { get => _byLine; set => _byLine = value; }
 

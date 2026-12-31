@@ -158,25 +158,26 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 {
     private const int MostPlainRows = 40;
 
-    private protected override string HowTo => IsChosen(0) is null ? Said("Type a name or a number.") : Said("Type names or numbers with commas between them.");
+    private protected override string HowTo => Seen.Chosen is null ? Said("Type a name or a number.") : Said("Type names or numbers with commas between them.");
 
     /// <summary>"1. api-1, Region: London, Load: 41.5" for every row.</summary>
-    private List<Row> PlainRowsOf(UiTheme theme, int room)
+    private List<Row> PlainRowsOf(View view, UiTheme theme, int room)
     {
         var rows = new List<Row>();
-        int[] visible = Data.Visible;
+        GridRows<T> data = view.Rows;
+        int[] visible = data.Visible;
         for (int i = 0; i < Math.Min(visible.Length, MostPlainRows); i++)
         {
             int at = visible[i];
             Row row = RowKit.Of((at + 1).ToString(CultureInfo.InvariantCulture) + ". ", theme.MutedStyle);
-            for (int c = 0; c < Data.Columns.Count; c++)
+            for (int c = 0; c < data.Columns.Count; c++)
             {
-                string text = GridRows<T>.TextOf(Data.Columns[c], Data.Items[at]);
+                string text = GridRows<T>.TextOf(data.Columns[c], data.Items[at]);
                 if (c == 0) row.Put(text, theme.TextStyle);
-                else row.Put(", ", theme.MutedStyle).Put(PlainLooks.Pair(Data.Columns[c].Spec.Header.PlainText, RowKit.Of(text, theme.TextStyle), theme));
+                else row.Put(", ", theme.MutedStyle).Put(PlainLooks.Pair(data.Columns[c].Spec.Header.PlainText, RowKit.Of(text, theme.TextStyle), theme));
             }
 
-            if (IsChosen(at) == true) row.Put(", " + Said("chosen"), theme.SuccessStyle.Bold(false));
+            if (view.Chosen?.Contains(at) == true) row.Put(", " + Said("chosen"), theme.SuccessStyle.Bold(false));
             rows.AddRange(TextLayout.Wrap(row, room));
         }
 

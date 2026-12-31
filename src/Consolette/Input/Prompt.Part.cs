@@ -343,7 +343,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override bool IsTyping => _filtering || Data.FilterText.Length > 0;
 
     private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        LineKeys.Where(key => key.Key is not ("q" or "Enter" or "?") && (key.Key != "Esc" || IsTyping)).Append(("Shift+↑↓", "mark"));
+        LineKeysIn(Seen).Where(key => key.Key is not ("q" or "Enter" or "?") && (key.Key != "Esc" || IsTyping)).Append(("Shift+↑↓", "mark"));
 }
 
 public abstract partial class CustomPrompt<T>

@@ -57,26 +57,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         return OnClick(item => action(item).GetAwaiter().GetResult());
     }
 
-    /// <summary>Takes a row out, also while the grid is open. The cursor goes to the next one.</summary>
-    public TSelf Remove(T item)
-    {
-        T[] now = Data.Items;
-        int gone = Array.FindIndex(now, one => EqualityComparer<T>.Default.Equals(one, item));
-        if (gone >= 0) Show([.. now[..gone], .. now[(gone + 1)..]], row => row == gone ? -1 : row > gone ? row - 1 : row);
-        return (TSelf)this;
-    }
-
-    /// <summary>Shows other rows instead, also while the grid is open. The order, the filter, the chosen rows and the place of the cursor stay.</summary>
-    public TSelf Replace(params IEnumerable<T> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        T[] before = Data.Items, now = [.. items];
-        var places = new Dictionary<ValueTuple<T>, int>(now.Length);
-        for (int i = 0; i < now.Length; i++) places.TryAdd(new ValueTuple<T>(now[i]), i);
-        Show(now, row => places.GetValueOrDefault(new ValueTuple<T>(before[row]), -1));
-        return (TSelf)this;
-    }
-
     /// <summary>
     /// What a grid without any rows says: <c>.WhenEmpty("No servers yet.")</c>. Nobody is asked then: <c>TryAsk</c> shows the text and returns
     /// false, and <c>Ask</c> throws an <see cref="InvalidOperationException"/> with it.
@@ -86,30 +66,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         ArgumentNullException.ThrowIfNull(text);
         _whenEmpty = text.PlainText;
         return (TSelf)this;
-    }
-
-    /// <summary>Shows these rows with the same order and the same filter.</summary>
-    /// <param name="items">All rows.</param>
-    /// <param name="placeOf">Where a row of before is now, or -1.</param>
-    private void Show(T[] items, Func<int, int> placeOf)
-    {
-        GridRows<T> before = Data, now = RowsOf(items, before.Columns);
-        int current = Current, place = _place, held = _held < 0 ? -1 : before.Visible[_held];
-        (int[] marked, bool isUp) = (MarkedRows, _far < _anchor);
-        if (before.SortedBy >= 0) now.Sort(before.SortedBy, before.IsDescending);
-        if (before.FilterText.Length > 0) now.Filter(before.FilterText);
-        Renumber(placeOf);
-        _rows = now;
-        int row = current < 0 ? -1 : placeOf(current);
-        int found = row < 0 ? -1 : now.PlaceOf(row);
-        Go(found >= 0 ? found : place);
-        _held = held >= 0 && placeOf(held) is >= 0 and var pressed ? now.PlaceOf(pressed) : -1;
-        MarkAgain(Array.ConvertAll(marked, one => placeOf(one)), isUp);
-    }
-
-    /// <summary>The rows have other numbers now.</summary>
-    private protected virtual void Renumber(Func<int, int> placeOf)
-    {
     }
 
     /// <summary>The user writes the filter now.</summary>
@@ -126,8 +82,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     {
         if ((!_own.Any && _menu is null) || _help) return false;
         _own.Check(TypingFilters);
-        int row = Current;
-        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : Data.Items[row], _filtering) is { } run)
+        View view = Seen;
+        int row = view.Current;
+        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : view.Rows.Items[row], _filtering) is { } run)
         {
             Work(run);
             return true;
@@ -136,15 +93,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         return _menu is not null && row >= 0 && KeyText.IsMenu(key) && _menu.Open();
     }
 
-    /// <summary>Does this as soon as the key or the click is used.</summary>
+    /// <summary>Does this as soon as the key or the click is used. The user waits for it, so the next key means the rows as they are then.</summary>
     private void Work(Action run) => _work = () =>
     {
         run();
         ReadAgain();
+        TakeOver();
     };
-
-    /// <summary>The program may have changed the values of the rows.</summary>
-    private void ReadAgain() => Show(Data.Items, static same => same);
 
     private protected override Action? TakeWork()
     {
@@ -157,5 +112,5 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected string NoData => _whenEmpty ?? Said("There is nothing to choose from");
 
     private protected override string? NothingToAsk() =>
-        _own.Any || Data.Items.Length > 0 ? null : _whenEmpty ?? (LabelText.Length > 0 ? Said($"\"{LabelText}\" has no rows to choose from.") : Said("There is nothing to choose from."));
+        TakeOver().Rows.Items.Length > 0 || _own.Any ? null : _whenEmpty ?? (LabelText.Length > 0 ? Said($"\"{LabelText}\" has no rows to choose from.") : Said("There is nothing to choose from."));
 }

@@ -4,7 +4,7 @@ using Consolette.Rendering;
 namespace Consolette;
 
 // The picture of a grid: a small table made of the rows that are visible now, drawn by the table itself, with the marks
-// of the user on top of it.
+// of the user on top of it. Everything here works with the one view that the picture got at its beginning.
 public abstract partial class GridPrompt<TSelf, T, TResult>
 {
     private const int RowsOfAPicture = 10, WidestColumn = 80, WidestPicture = 20, LeastDetails = 28;
@@ -17,9 +17,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private readonly record struct Costs(int First, int Step, int Edge, int Between);
 
     private readonly Dictionary<(TableStyle, bool), Costs> _costs = [];
-    private int[]? _natural; // the widest cell of every column that was seen so far; it only grows, so nothing jumps
-    private TextAlignment[] _align = [];
-    private bool[] _isText = [];
     private int _top, _left = 1, _page = RowsOfAPicture, _detailsHigh, _shownColumns;
 
     /// <summary>The keys that nobody can guess, for the last line. The most important ones come first.</summary>
@@ -28,11 +25,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// <summary>More keys for the list that ? shows.</summary>
     private protected virtual (string Key, string What)[] MoreKeys => [("Ctrl+A", "mark all rows")];
 
-    /// <summary>Whether the user has chosen this row. Null: only one row can be taken, so there are no check marks.</summary>
-    private protected virtual bool? IsChosen(int row) => null;
-
     /// <summary>What stands at the start of the last line, for example "3 chosen".</summary>
-    private protected virtual string Count => string.Empty;
+    private protected virtual string CountIn(View view) => string.Empty;
 
     private SelectStyle Marks => _look ?? (_style.Ascii ? SelectStyles.Ascii : UI.Prompts.ListStyle);
 
@@ -55,12 +49,14 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         _own.Check(TypingFilters);
+        _screen = UiScreen.Drawing;
+        View view = TakeOver();
         return With(theme,
             field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,
-            body: (room, left) => UI.Plain ? PlainRowsOf(theme, room) : Body(theme, active, room, left));
+            body: (room, left) => UI.Plain ? PlainRowsOf(view, theme, room) : Body(view, theme, active, room, left));
     }
 
-    private List<Row> Body(UiTheme theme, bool active, int room, int left)
+    private List<Row> Body(View view, UiTheme theme, bool active, int room, int left)
     {
         bool still = left == int.MaxValue, fills = !still && !InForm;
         int free = still ? int.MaxValue : left;
@@ -72,27 +68,27 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         List<Row> below = [];
         if (_help && fills) below = Titled(Said("Keys"), KeyHelp.Own([.. AllKeys]).ShowAll().RowsFor(room), room, theme);
         List<Row> rows;
-        if (_showsDetails && !InForm && !_help && Current >= 0)
+        if (_showsDetails && !InForm && !_help && view.Current >= 0)
         {
-            int table = TableWidth(room), beside = room - table - 3;
-            if (beside >= LeastDetails) rows = Beside(Sheet(theme, active, table, free), DetailsOf(Current).RowsFor(beside), table, free, still, theme);
+            int table = TableWidth(view, room), beside = room - table - 3;
+            if (beside >= LeastDetails) rows = Beside(Sheet(view, theme, active, table, free), DetailsOf(view).RowsFor(beside), table, free, still, theme);
             else
             {
-                if (still || free >= 12) below = DetailsBelow(theme, room, still ? int.MaxValue : free / 2);
-                rows = Sheet(theme, active, room, still ? free : free - below.Count);
+                if (still || free >= 12) below = DetailsBelow(view, theme, room, still ? int.MaxValue : free / 2);
+                rows = Sheet(view, theme, active, room, still ? free : free - below.Count);
             }
         }
         else
         {
             if (below.Count > 0 && free - below.Count < 4) below = [.. below.Take(free)];
-            rows = below.Count >= free ? [] : Sheet(theme, active, room, still ? free : free - below.Count);
+            rows = below.Count >= free ? [] : Sheet(view, theme, active, room, still ? free : free - below.Count);
         }
 
         while (fills && rows.Count + below.Count < free) rows.Add([]);
         rows.AddRange(below);
         if (airy) rows.Insert(0, []);
-        if (status) rows.Add(!fills || room < 12 ? Status(theme, active, room)
-            : RowKit.Of(" ", default).Put(Status(theme, active, room - 2)).Pad(room).On(theme.Surface));
+        if (status) rows.Add(!fills || room < 12 ? Status(view, theme, active, room)
+            : RowKit.Of(" ", default).Put(Status(view, theme, active, room - 2)).Pad(room).On(theme.Surface));
         else if (InForm && active && _note.Length > 0) rows.Add(RowKit.Of(RowKit.Shorten(_note, room), theme.MutedStyle));
         return rows;
     }
@@ -115,9 +111,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// The details below the table. Their place grows with the highest ones but never gets smaller again, or the table would jump
     /// with every row.
     /// </summary>
-    private List<Row> DetailsBelow(UiTheme theme, int room, int most)
+    private List<Row> DetailsBelow(View view, UiTheme theme, int room, int most)
     {
-        List<Row> rows = Titled(NameOf(Data.Items[Current]), DetailsOf(Current).RowsFor(room), room, theme);
+        List<Row> rows = Titled(NameOf(view.Rows.Items[view.Current]), DetailsOf(view).RowsFor(room), room, theme);
         _detailsHigh = Math.Max(_detailsHigh, rows.Count);
         int high = most == int.MaxValue ? rows.Count : Math.Min(_detailsHigh, most);
         if (rows.Count > high)
@@ -137,37 +133,37 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         return [line.Put(RowKit.Repeat('─', room - line.Columns()), theme.BorderStyle), .. rows];
     }
 
-    /// <summary>What the program shows about a row, or the full texts of all columns.</summary>
-    private UiComponent DetailsOf(int row)
+    /// <summary>What the program shows about the current row, or the full texts of all columns.</summary>
+    private UiComponent DetailsOf(View view)
     {
-        T item = Data.Items[row];
+        T item = view.Rows.Items[view.Current];
         if (_details is not null) return _details(item) ?? string.Empty;
         var all = new KeyValueList();
-        foreach (TableColumn<T> column in Data.Columns) all.Add(column.Spec.Header.PlainText, GridRows<T>.TextOf(column, item));
+        foreach (TableColumn<T> column in view.Rows.Columns) all.Add(column.Spec.Header.PlainText, GridRows<T>.TextOf(column, item));
         return all;
     }
 
     // ------------------------------------------------------------------ the table
 
     /// <summary>The rows of the table with everything beside them, at most <paramref name="free"/> of them.</summary>
-    private List<Row> Sheet(UiTheme theme, bool active, int room, int free)
+    private List<Row> Sheet(View view, UiTheme theme, bool active, int room, int free)
     {
-        GridRows<T> data = Data;
+        GridRows<T> data = view.Rows;
         int count = data.Visible.Length;
-        (TableStyle style, bool header, Costs costs) = LookFor(room, free);
+        (TableStyle style, bool header, Costs costs) = LookFor(count, room, free);
         _page = Math.Max(1, free == int.MaxValue ? RowsOfAPicture : 1 + (free - costs.First) / costs.Step);
         int shown = Math.Min(_page, count);
-        if (_place < _top) _top = _place;
-        if (_place >= _top + shown) _top = _place - shown + 1;
+        if (view.Place < _top) _top = view.Place;
+        if (view.Place >= _top + shown) _top = view.Place - shown + 1;
         _top = Math.Clamp(_top, 0, count - shown);
 
-        TableCell[][] cells = [.. data.Visible.AsSpan(_top, shown).ToArray().Select(row => Cells(data.Items[row]))];
-        int gutter = Gutter(room), bar = count > shown && room >= 12 ? 2 : 0;
-        (List<int> columns, int[] widths) = Choose(Math.Max(1, room - gutter - bar), costs);
+        TableCell[][] cells = [.. data.Visible.AsSpan(_top, shown).ToArray().Select(row => Cells(data, data.Items[row]))];
+        int gutter = Gutter(view, room), bar = count > shown && room >= 12 ? 2 : 0;
+        (List<int> columns, int[] widths) = Choose(data, Math.Max(1, room - gutter - bar), costs);
         _shownColumns = columns.Count;
 
         var table = new Table().Style(style).ShowHeader(header);
-        for (int i = 0; i < columns.Count; i++) table.AddColumn(Fixed(columns[i], widths[i]));
+        for (int i = 0; i < columns.Count; i++) table.AddColumn(Fixed(data, columns[i], widths[i]));
         for (int i = 0; i < shown; i++)
         {
             TableCell[] row = cells[i];
@@ -177,7 +173,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         }
 
         (List<Row> lines, int width, Table.Places places) = table.DrawPart(Math.Max(1, room - gutter - bar), _top);
-        if (header && active && !InForm && places.Head >= 0 && Data.Columns.Count > 1) MarkHead(lines, places, columns.IndexOf(_column), theme);
+        if (header && active && !InForm && places.Head >= 0 && data.Columns.Count > 1) MarkHead(lines, places, columns.IndexOf(_column), theme);
         bool clicks = UiScreen.TakesClicks(this) || ((_onClick is not null || _menu is not null) && UiScreen.IsForMouse && UiScreen.Asked is null);
         if (clicks && header && places.Head >= 0) lines[places.Head] = ClickableHead(lines[places.Head], places, columns);
         UiStyle hit = RowMarks.Hit(theme);
@@ -185,14 +181,14 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             int y = places.Rows[i];
             lines[y] = RowMarks.Find(lines[y], data.Words, hit);
-            bool current = _top + i == _place && !_inHead;
-            if (IsMarkedAt(_top + i) && !(current && Marks.Filled)) lines[y] = MarkedRow(lines[y].Pad(width), places.Side, width, theme);
+            bool current = _top + i == view.Place && !_inHead;
+            if (view.IsMarked(_top + i) && !(current && Marks.Filled)) lines[y] = MarkedRow(lines[y].Pad(width), places.Side, width, theme);
             else if (current) lines[y] = CurrentRow(lines[y].Pad(width), places.Side, width, active, theme);
         }
 
         if (gutter > 0)
         {
-            for (int y = 0; y < lines.Count; y++) lines[y] = SignsAt(places.Rows.IndexOf(y), gutter, active, theme).Put(lines[y]);
+            for (int y = 0; y < lines.Count; y++) lines[y] = SignsAt(view, places.Rows.IndexOf(y), gutter, active, theme).Put(lines[y]);
         }
 
         if (clicks)
@@ -227,8 +223,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         for (int i = 0; i < inside.Count; i++) inside[i] = inside[i] with { Style = inside[i].Style.AsMarked(theme) };
         return line.Take(0, side).Put(inside).Put(line.Take(width - side, width));
     }
-
-    private bool IsMarkedAt(int place) => _anchor >= 0 && place >= Math.Min(_anchor, _far) && place <= Math.Max(_anchor, _far);
 
     /// <summary>The column that s sorts has a line below its name. When the user is in the header it is filled.</summary>
     private void MarkHead(List<Row> lines, Table.Places places, int column, UiTheme theme)
@@ -286,22 +280,22 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>The arrow and the check mark beside a row of the table; blanks beside its lines.</summary>
-    private Row SignsAt(int index, int gutter, bool active, UiTheme theme)
+    private Row SignsAt(View view, int index, int gutter, bool active, UiTheme theme)
     {
         if (index < 0) return RowKit.Of(RowKit.Space(gutter), default);
         SelectStyle look = Marks;
-        bool current = _top + index == _place && !_inHead;
+        bool current = _top + index == view.Place && !_inHead;
         UiStyle color = active ? look.Tone.Style(theme).Bold(false) : theme.TextStyle;
         Row row = RowKit.Of(current ? look.Pointer : look.Rest, current ? color.Bold() : theme.BorderStyle).Pad(PointerWidth);
-        if (IsChosen(Data.Visible[_top + index]) is { } chosen)
+        if (view.Chosen?.Contains(view.Rows.Visible[_top + index]) is { } chosen)
             row.Put(chosen ? look.Checks.On : look.Checks.Off, chosen ? theme.SuccessStyle.Bold(false) : theme.MutedStyle);
         return row.Pad(gutter).Take(0, gutter);
     }
 
     private int PointerWidth => Math.Max(CharacterWidth.Width(Marks.Pointer), CharacterWidth.Width(Marks.Rest));
 
-    private int Gutter(int room) => room < 8 ? 0
-        : PointerWidth + (Data.Items.Length > 0 && IsChosen(0) is not null ? CharacterWidth.Width(Marks.Checks.On) + 1 : 0);
+    private int Gutter(View view, int room) => room < 8 ? 0
+        : PointerWidth + (view.Rows.Items.Length > 0 && view.Chosen is not null ? CharacterWidth.Width(Marks.Checks.On) + 1 : 0);
 
     // ------------------------------------------------------------------ which look fits
 
@@ -309,9 +303,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// The look the program chose. In a low or narrow window a simple one takes its place, first without a frame, then
     /// without the line below the header, then without a header, because the rows are more important.
     /// </summary>
-    private (TableStyle Style, bool Header, Costs Costs) LookFor(int room, int free)
+    private (TableStyle Style, bool Header, Costs Costs) LookFor(int count, int room, int free)
     {
-        int count = Math.Max(1, Data.Visible.Length);
+        count = Math.Max(1, count);
         Costs own = CostsOf(_style, true);
         bool narrow = room < 24 && own.Edge > 0;
         if (free == int.MaxValue ? !narrow : !narrow && RowsIn(own) >= Math.Min(4, count)) return (_style, true, own);
@@ -346,10 +340,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     // ------------------------------------------------------------------ columns
 
     /// <summary>The cells of a row. A component in a cell shows its first line.</summary>
-    private TableCell[] Cells(T item)
+    private static TableCell[] Cells(GridRows<T> data, T item)
     {
-        List<TableColumn<T>> columns = Data.Columns;
-        int[] natural = Natural();
+        List<TableColumn<T>> columns = data.Columns;
+        int[] natural = NeedsOf(data).Widths;
         var cells = new TableCell[columns.Count];
         for (int c = 0; c < cells.Length; c++)
         {
@@ -365,16 +359,14 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private static int WidthOf(TableCell cell) => cell.Natural(cell.Block is null or StyledLine ? WidestColumn : WidestPicture);
 
-    /// <summary>The widths that the columns want. Some hundred rows from everywhere in the data are enough to know them.</summary>
-    private int[] Natural()
+    /// <summary>What the columns want. Some hundred rows from everywhere in the data are enough to know it.</summary>
+    private static GridNeeds NeedsOf(GridRows<T> data)
     {
-        if (_natural is not null) return _natural;
-        GridRows<T> data = Data;
+        GridNeeds needs = data.Needs;
+        if (needs.IsKnown) return needs;
         List<TableColumn<T>> columns = data.Columns;
-        var widths = new int[columns.Count];
-        (_align, _isText) = (new TextAlignment[columns.Count], new bool[columns.Count]);
         int step = Math.Max(1, data.Items.Length / 400);
-        for (int c = 0; c < widths.Length; c++)
+        for (int c = 0; c < columns.Count; c++)
         {
             bool numbers = false, others = false, open = false;
             int decimals = columns[c].Spec.Decimals ?? 0;
@@ -399,32 +391,33 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             {
                 TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
                 cell.Settle(decimals, columns[c].Spec.Format);
-                widths[c] = Math.Max(widths[c], WidthOf(cell));
+                needs.Widths[c] = Math.Max(needs.Widths[c], WidthOf(cell));
                 if (cell.IsNumber) numbers = true;
                 else if (cell.Block is not null || cell.Text != "–") others = true;
-                _isText[c] |= columns[c].Value(data.Items[row]) is string or StyledLine or TableCell { IsNumber: false };
+                needs.AreTexts[c] |= columns[c].Value(data.Items[row]) is string or StyledLine or TableCell { IsNumber: false };
             }
 
-            _align[c] = columns[c].Spec.Alignment ?? (numbers && !others ? TextAlignment.Right : TextAlignment.Left);
-            widths[c] = Math.Max(widths[c], CharacterWidth.Width(columns[c].Spec.Header.PlainText) + 2); // two for the arrow of the order
+            needs.Sides[c] = columns[c].Spec.Alignment ?? (numbers && !others ? TextAlignment.Right : TextAlignment.Left);
+            needs.Widths[c] = Math.Max(needs.Widths[c], CharacterWidth.Width(columns[c].Spec.Header.PlainText) + 2); // two for the arrow of the order
         }
 
-        return _natural = widths;
+        needs.IsKnown = true;
+        return needs;
     }
 
-    private int[] Wanted()
+    private static int[] Wanted(GridRows<T> data)
     {
-        List<TableColumn<T>> columns = Data.Columns;
-        return [.. Natural().Select((width, c) => columns[c].Spec is { Width: > 0 } spec ? spec.Width
+        List<TableColumn<T>> columns = data.Columns;
+        return [.. NeedsOf(data).Widths.Select((width, c) => columns[c].Spec is { Width: > 0 } spec ? spec.Width
             : Math.Clamp(width, Math.Min(columns[c].Spec.Least, columns[c].Spec.Most), Math.Min(columns[c].Spec.Most, Math.Max(WidestColumn, columns[c].Spec.Least))))];
     }
 
     /// <summary>The columns that the table takes with everything beside it.</summary>
-    private int TableWidth(int room)
+    private int TableWidth(View view, int room)
     {
-        Costs costs = LookFor(room, int.MaxValue).Costs;
-        int others = Gutter(room) + 2;
-        (_, int[] widths) = Choose(Math.Max(1, room - others), costs, keep: true);
+        Costs costs = LookFor(view.Rows.Visible.Length, room, int.MaxValue).Costs;
+        int others = Gutter(view, room) + 2;
+        (_, int[] widths) = Choose(view.Rows, Math.Max(1, room - others), costs, keep: true);
         return Math.Min(room, others + costs.Edge + widths.Sum() + (widths.Length - 1) * costs.Between);
     }
 
@@ -432,9 +425,10 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// The columns that are visible and their widths. When there is not enough room, long texts give some of theirs first. When
     /// that is not enough the first column stays and the others move, so that the column of the user is always visible.
     /// </summary>
-    private (List<int> Columns, int[] Widths) Choose(int room, Costs costs, bool keep = false)
+    private (List<int> Columns, int[] Widths) Choose(GridRows<T> data, int room, Costs costs, bool keep = false)
     {
-        int[] widths = Wanted();
+        int[] widths = Wanted(data);
+        bool[] areTexts = data.Needs.AreTexts;
         int count = widths.Length;
         List<int> all = [.. Enumerable.Range(0, count)];
         int Total(IEnumerable<int> columns) => costs.Edge - costs.Between + columns.Sum(c => widths[c] + costs.Between);
@@ -442,7 +436,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         int missing = Total(all) - room;
         if (missing <= 0)
         {
-            if (!keep) Share(widths, -missing);
+            if (!keep) Share(data.Columns, widths, -missing);
             return (all, widths);
         }
 
@@ -451,7 +445,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             int widest = -1;
             foreach (int c in all)
-                if (widths[c] > 18 && _isText[c] && Data.Columns[c].Spec.Width == 0 && (widest < 0 || widths[c] > widths[widest])) widest = c;
+                if (widths[c] > 18 && areTexts[c] && data.Columns[c].Spec.Width == 0 && (widest < 0 || widths[c] > widths[widest])) widest = c;
             if (widest < 0) break;
             widths[widest]--;
             missing--;
@@ -476,7 +470,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         // The next column shows its beginning when that says something. Half a number or half a date does not.
         int next = shown[^1] + 1, over = room - Total(shown) - costs.Between;
-        if (next < count && over >= 8 && _isText[next])
+        if (next < count && over >= 8 && areTexts[next])
         {
             shown.Add(next);
             widths[next] = Math.Min(widths[next], over);
@@ -493,13 +487,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>Columns with a share take the width that is left.</summary>
-    private void Share(int[] widths, int free)
+    private static void Share(List<TableColumn<T>> columns, int[] widths, int free)
     {
-        double shares = Data.Columns.Sum(column => column.Spec.Share), sum = 0;
+        double shares = columns.Sum(column => column.Spec.Share), sum = 0;
         if (shares <= 0) return;
         for (int c = 0, given = 0; c < widths.Length; c++)
         {
-            sum += Data.Columns[c].Spec.Share;
+            sum += columns[c].Spec.Share;
             int until = (int)Math.Round(free * sum / shares);
             widths[c] += until - given;
             given = until;
@@ -507,18 +501,19 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>The settings of a column for one picture: this width, one line for every cell, and the arrow of the order.</summary>
-    private ColumnSpec Fixed(int column, int width)
+    private static ColumnSpec Fixed(GridRows<T> data, int column, int width)
     {
-        ColumnSpec spec = Data.Columns[column].Spec;
-        bool right = _align[column] == TextAlignment.Right;
-        string arrow = Data.SortedBy != column || width < 4 ? string.Empty : Data.IsDescending ? "▼" : "▲";
+        ColumnSpec spec = data.Columns[column].Spec;
+        TextAlignment side = data.Needs.Sides[column];
+        bool right = side == TextAlignment.Right;
+        string arrow = data.SortedBy != column || width < 4 ? string.Empty : data.IsDescending ? "▼" : "▲";
         StyledLine name = spec.Header;
         int free = width - (arrow.Length > 0 ? 2 : 0);
         if (CharacterWidth.Width(name.PlainText) > free) name = RowKit.Shorten(name.PlainText, free);
         return new ColumnSpec
         {
             Header = (arrow.Length == 0 ? name.Copy() : right ? name.With(arrow + " ", string.Empty) : name.With(string.Empty, " " + arrow)).Shorten(),
-            Alignment = _align[column],
+            Alignment = side,
             Decimals = spec.Decimals,
             Width = width,
             Overflow = spec.Overflow == Overflow.Crop ? Overflow.Crop : Overflow.Shorten,
@@ -531,26 +526,27 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     // ------------------------------------------------------------------ the last line
 
     /// <summary>"12 of 4,310  sorted by Load ▼  filter: lon" and the keys, as far as there is room.</summary>
-    private Row Status(UiTheme theme, bool active, int room)
+    private Row Status(View view, UiTheme theme, bool active, int room)
     {
-        GridRows<T> data = Data;
+        GridRows<T> data = view.Rows;
         int count = data.Visible.Length, all = data.Items.Length;
         var row = new Row();
         int most = KeysWanted && !InForm && room >= 28 ? room - 14 : room; // everybody has to see how to go on
-        string marked = _note.Length > 0 ? _note : _anchor >= 0 ? Said($"{Math.Abs(_far - _anchor) + 1:N0} marked") : string.Empty;
+        string marked = _note.Length > 0 ? _note : view.Anchor >= 0 ? Said($"{Math.Abs(view.Far - view.Anchor) + 1:N0} marked") : string.Empty;
+        string chosen = CountIn(view);
         if (_filtering)
         {
             row.Put(FilterLine(theme, active, Math.Max(1, Math.Min(room, Math.Max(12, room / 3)))));
             if (marked.Length > 0) Add(marked, string.Empty);
-            if (Count.Length > 0) Add(Count, string.Empty);
+            if (chosen.Length > 0) Add(chosen, string.Empty);
             Add(Said($"{count:N0} of {all:N0}"), string.Empty);
         }
         else
         {
             if (marked.Length > 0) Add(marked, string.Empty);
-            if (Count.Length > 0) Add(Count, string.Empty);
+            if (chosen.Length > 0) Add(chosen, string.Empty);
             if (count == 0 && all > 0) Add(Said($"{0} of {all:N0}"), string.Empty);
-            else if (all > 0) AddWhole(Said($"{_place + 1:N0} of {count:N0}"), count == all ? string.Empty : Said($"{_place + 1:N0} of {count:N0} from {all:N0}"));
+            else if (all > 0) AddWhole(Said($"{view.Place + 1:N0} of {count:N0}"), count == all ? string.Empty : Said($"{view.Place + 1:N0} of {count:N0} from {all:N0}"));
             if (_shownColumns < data.Columns.Count) AddWhole(Said($"{_shownColumns} of {data.Columns.Count}"), Said($"{_shownColumns} of {data.Columns.Count} columns"));
             // The arrow in the header says it too, and nobody can guess the keys of the program.
             if (data.SortedBy >= 0 && (!_own.Any || room >= 110)) Add(string.Empty, Said("sorted by") + " ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
@@ -559,7 +555,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         if (!KeysWanted || InForm) return row.Cut(room);
         int used = row.Columns(), left = room - used - (used > 0 ? 4 : 0);
-        Row keys = left < 8 ? [] : PromptLook.Keys(left, string.Empty, theme, [.. LineKeys]);
+        Row keys = left < 8 ? [] : PromptLook.Keys(left, string.Empty, theme, LineKeysIn(view));
         if (keys.Count == 0) return row.Cut(room);
         return row.Pad(used + (used > 0 ? 4 : 0)).Put(keys);
 
@@ -583,23 +579,21 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             _editor.Text.Length == 0 ? Said("words to look for") : string.Empty));
     }
 
-    private IEnumerable<(string Key, string What)> LineKeys
+    private (string Key, string What)[] LineKeysIn(View view)
     {
-        get
-        {
-            string column = Data.Columns[_column].Spec.Header.PlainText;
-            if (_anchor >= 0) return MarkKeys;
-            if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
-            if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
-            bool filtered = _filtering || Data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
-            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. OwnNames];
-            if (filtered) keys.Add(("Esc", "show all"));
-            else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
-            if (_filtering) return [.. keys, ("↑↓", "move")];
-            if (_shownColumns < Data.Columns.Count) keys.Add(("←→", "columns"));
-            return TypingFilters ? [.. keys, FilterKey, ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
-                : [.. keys, ("/", "filter"), ("s", Said($"sort by {column}")), ("?", "all keys")];
-        }
+        GridRows<T> data = view.Rows;
+        string column = data.Columns[Math.Clamp(_column, 0, data.Columns.Count - 1)].Spec.Header.PlainText;
+        if (view.Anchor >= 0) return MarkKeys;
+        if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
+        if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
+        bool filtered = _filtering || data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
+        List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. OwnNames];
+        if (filtered) keys.Add(("Esc", "show all"));
+        else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
+        if (_filtering) return [.. keys, ("↑↓", "move")];
+        if (_shownColumns < data.Columns.Count) keys.Add(("←→", "columns"));
+        return TypingFilters ? [.. keys, FilterKey, ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
+            : [.. keys, ("/", "filter"), ("s", Said($"sort by {column}")), ("?", "all keys")];
     }
 
     private (string Key, string What)[] OwnNames => _menu is null ? _own.Names : [.. _own.Names, .. ItemMenu<T>.Names];
