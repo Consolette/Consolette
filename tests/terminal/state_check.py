@@ -369,7 +369,6 @@ def case_questions(app, folder):
     t.hears("blocked auth Token")
     t.keys("secret\r")
     t.hears("blocked permission Delete all?")
-    time.sleep(0.4)  # keys that come before the question is seen do not count here
     t.keys("y")
     t.until(lambda: b"Ann 6 True" in t.raw or heard(t.raw)[-1] == "blocked permission Delete all?" and not t.keys("\r"), 5)
     t.shows("Ann 6 True")

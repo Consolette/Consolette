@@ -1,4 +1,5 @@
 using System.Text;
+using Consolette.Rendering;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -151,6 +152,43 @@ public sealed class PasteTests
             Assert.Equal("Ann", new TextBox("Name", keys).ValidateAsync(Slow(null)).Ask());
             Assert.ThrowsAny<OperationCanceledException>(() => new Confirm("Delete?", keys).Style(ConfirmStyles.Danger).Ask());
         }, closesAfter: 1500);
+    }
+
+    /// <summary>A program at the other end. It answers in the same moment in which the screen shows a text.</summary>
+    private sealed class QuickPerson(params (string Sees, string Types)[] steps) : MemoryStream
+    {
+        private readonly TestTerminal _screen = new(40, 10);
+        private int _step;
+
+        public StreamKeys Keys { get; } = new();
+
+        public override void Write(ReadOnlySpan<byte> bytes)
+        {
+            _screen.Write(Encoding.UTF8.GetString(bytes));
+            if (_step == steps.Length || !_screen.GetScreenText().Contains(steps[_step].Sees)) return;
+            Keys.Take(Encoding.UTF8.GetBytes(steps[_step++].Types), whole: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_dangerous_question_hears_an_answer_that_comes_at_once()
+    {
+        var person = new QuickPerson(("Go on", "x"), ("Delete all?", "y"), ("Page", "\e[15~"), ("Delete this?", "y"), ("The end", "\e[17~"), ("Bye", "x"));
+        bool went = false, all = false, one = false, bye = false;
+        await Task.Run(() => UI.WriteTo(new RemoteTerminal(person, person.Keys, () => (40, 10), ColorMode.None), () =>
+        {
+            went = UI.WaitForKey("Go on");
+            all = new Confirm("Delete all?").Style(ConfirmStyles.Danger).Ask();
+            string page = "Page";
+            UI.FullScreen(() => page, keys => keys.On("F6", "close", keys.Close).On("F5", "delete", () =>
+            {
+                one = new Confirm("Delete this?").Style(ConfirmStyles.Danger).Ask();
+                page = "The end";
+            }));
+            UI.Plain = true;
+            bye = UI.WaitForKey("Bye");
+        })).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal((true, true, true, true), (went, all, one, bye));
     }
 
     private static Func<string, Task<string?>> Slow(string? problem) => async _ =>

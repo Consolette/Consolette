@@ -140,9 +140,9 @@ internal static class PromptLoop
 
                 if (live) Draw();
                 else pulse?.GoOn(16);
+                if (!live && drops) DropEarlyKeys();
                 Tell();
                 if (!seen) (seen, lastKey) = (true, clock.GetTimestamp()); // nobody can answer a question that is not there yet
-                if (drops) DropEarlyKeys();
                 if (keys is null)
                 {
                     // A reader without a keyboard behind it: no more keys means that nobody will answer.
@@ -220,7 +220,8 @@ internal static class PromptLoop
             return true;
         }
 
-        // An Enter that was meant for something else must not delete a database.
+        // An Enter that was meant for something else must not delete a database. This comes right before the first picture: what is pressed as soon as
+        // the picture is there is an answer, and without it the question would wait for ever.
         void DropEarlyKeys()
         {
             drops = false;
@@ -400,6 +401,7 @@ internal static class PromptLoop
             {
                 if (sleeps || aside || (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown))) return;
                 shown = rows;
+                if (drops) DropEarlyKeys();
                 try
                 {
                     region.Show(rows);
@@ -413,6 +415,7 @@ internal static class PromptLoop
 
         void DrawInWindow(string busy, int seconds)
         {
+            if (drops) DropEarlyKeys();
             try
             {
                 screen!.Show(rows => screen.Ask(question, () => question.Picture(output.Width, rows, busy, seconds)));
