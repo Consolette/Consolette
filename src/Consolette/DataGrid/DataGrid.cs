@@ -8,7 +8,7 @@ namespace Consolette;
 /// <code>
 /// Server server = new DataGrid&lt;Server&gt;(servers)
 ///     .Column("Name", s => s.Name)
-///     .Column("Load", s => s.Load, c => c.Format("0.0 '%'").ToneWhen(s => s.Load > 90, Tone.Error))
+///     .Column("CPU", s => s.Cpu, c => c.Format("0.0 '%'").ToneWhen(s => s.Cpu > 90, Tone.Error))
 ///     .Style(TableStyles.Rounded)
 ///     .Ask();
 /// </code>

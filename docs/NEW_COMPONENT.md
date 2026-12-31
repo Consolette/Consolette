@@ -43,7 +43,7 @@ Read these files first, they are short and show everything: `src/Consolette/Comp
 
 `CatalogSweepTests` then checks by itself: no two looks are the same, the ASCII look is ASCII, every example fits 1 to 200 columns, the measured size is the drawn size. `tests/docs/check_code.py` compiles and runs the code of every example and compares it with the picture.
 
-Every public member has a `/// <summary>`: one or two short sentences, and an example when it helps. Editors show it while somebody types, the website and the pages for an AI show it too, and the library does not build without it.
+Every public member has a `/// <summary>`: one or two short sentences, and an example when it helps. Editors show it while somebody types, the website and the pages for an AI show it too, and the library does not build without it. `check_code.py` compiles these examples. A name that they do not explain, such as `tasks`, stands in `tests/docs/stand_ins.cs`.
 
 ## Plain mode
 

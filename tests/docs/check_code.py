@@ -12,6 +12,9 @@ A snippet passes when
   5. it prints the same words as the picture above it, so the picture is what a reader gets;
   6. a ```text block below it in one of these files is exactly what it prints.
 
+The lists of options show the examples in the comments of the library. They use names of the program around them, so
+they are only compiled, together with stand_ins.cs.
+
 README.md, GUIDE.md, EXTENDING.md, llms.txt and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
@@ -68,6 +71,18 @@ def collect():
                 yield page, text(name.group(1)) if name else "?", text(code.group(1)), False, pictures
             elif page != "components.html":
                 yield page, text(name.group(1)) if name else "?", "", False, pictures
+
+
+def comments():
+    """Yields (page, address, code) for every example in a comment of the library. What several pages show counts once."""
+    seen = set()
+    for path in sorted(glob.glob(os.path.join(SITE, "*.html"))):
+        page, source = os.path.basename(path), open(path, encoding="utf-8").read()
+        for part in re.split(r'(?=<(?:section|details|div)[^>]* id="(?:type|option|shared)-)', source)[1:]:
+            for code in re.findall(r'<pre class="source"(?![^>]* data-language=)[^>]*>(.*?)</pre>', part.split('<div class="example')[0], re.S):
+                if code not in seen:
+                    seen.add(code)
+                    yield page, re.search(r'id="([^"]+)"', part).group(1), text(code)
 
 
 def is_for_a_shell(part):
@@ -131,6 +146,8 @@ def main():
     if not os.path.exists(LIBRARY):
         sys.exit("check_code: build the solution first (dotnet build Consolette.slnx -c Release)")
     snippets, failures, seen, usings_of = list(collect()), [], {}, {}
+    first_comment = len(snippets)  # only compiled, and it may use what is in stand_ins.cs
+    snippets += [(page, name, code, False, []) for page, name, code in comments()]
     work = os.path.realpath(tempfile.mkdtemp(prefix="consolette-code-"))
 
     def fail(k, why):
@@ -150,19 +167,21 @@ def main():
     sample = os.path.exists(SAMPLE)
     if sample:
         shutil.copy(SAMPLE, work)
+    shutil.copy(os.path.join(ROOT, "tests", "docs", "stand_ins.cs"), work)
 
     calls, compiled = [], []
     for k, (page, name, code, alone, _) in enumerate(snippets):
         if not code.strip():
             fail(k, "no code")
             continue
-        found = INTERNAL.search(code) if not alone else re.search(r"</?example:", code)
+        found = INTERNAL.search(code) if not alone and k < first_comment else re.search(r"</?example:", code)
         if found:
             fail(k, f"internal code, contains '{found.group(0)}'")
             continue
-        if (page, code.strip()) in seen:
-            fail(k, f"same code as '{seen[(page, code.strip())]}'")
-        seen.setdefault((page, code.strip()), name)
+        if k < first_comment:
+            if (page, code.strip()) in seen:
+                fail(k, f"same code as '{seen[(page, code.strip())]}'")
+            seen.setdefault((page, code.strip()), name)
         lines = code.rstrip().split("\n")
         own = [l for l in lines if USING.match(l)]
         lines = ["" if USING.match(l) else l for l in lines]
@@ -178,11 +197,11 @@ def main():
         # A whole program has the words of its command line, and may end with an exit code.
         result = "Task<int>" if alone and re.search(r"^return\b(?!;)", code, re.M) else "Task"
         with open(os.path.join(work, f"S{k}.cs"), "w", encoding="utf-8") as f:
-            f.write("\n".join(dict.fromkeys(usings)) + f"\nnamespace Snippet{k};\npublic static class Snippet {{ public static async {result} Run(string[] args) {{\n"
+            f.write("\n".join(dict.fromkeys(usings)) + f"\nnamespace Snippet{k};\npublic class Snippet{' : StandIns' if k >= first_comment else ''} {{ public static async {result} Run(string[] args) {{\n"
                     f"#line 1 \"snippet-{k}\"\n" + "\n".join(body) + "\n#line default\n} }\n" + "\n".join(types) + "\n")
         compiled.append(k)
         # A question in UI.Test has its keys with it.
-        if not NOT_RUN.search(code) or (page in PAGES and "UI.Test(" in code):
+        if k < first_comment and (not NOT_RUN.search(code) or (page in PAGES and "UI.Test(" in code)):
             calls.append(k)
 
     def write_program():
@@ -246,7 +265,7 @@ def main():
     for line in [line for _, line in sorted(failures)] + wrong:
         print("[FAIL]", line)
     bad = len({k for k, _ in failures}) + len(wrong)
-    print(f"check_code: {len(snippets)} snippets, {len(compiled)} compiled, {len(calls)} run, {lines} lines for a shell, {bad} FAILED", flush=True)
+    print(f"check_code: {first_comment} snippets and {len(snippets) - first_comment} in comments, {len(compiled)} compiled, {len(calls)} run, {lines} lines for a shell, {bad} FAILED", flush=True)
     bad += subprocess.run([sys.executable, os.path.join(ROOT, "tests", "docs", "check_dashboards.py"), SITE]).returncode
     if "--keep" in sys.argv:
         print("kept:", work)

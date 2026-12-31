@@ -8,7 +8,7 @@ namespace Consolette;
 /// Its clock stands still until <see cref="Wait"/>, so a test never depends on the speed of the computer.
 /// <code>
 /// var screen = new MemoryScreen(60, 10);
-/// screen.Run(() => UI.Progress("Copy", 4, task => { task.Advance(); screen.Wait(1); … }));
+/// screen.Run(() => UI.Progress("Copy", 4, task => { task.Advance(); screen.Wait(1); }));
 /// </code>
 /// </summary>
 public sealed class MemoryScreen : UiOutput
