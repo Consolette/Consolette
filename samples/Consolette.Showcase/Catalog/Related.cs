@@ -182,6 +182,8 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
         ["App"] = new(["cli", "command line", "arguments", "args", "options", "subcommands", "parser", "tab completion"],
             ("Guide", "ask instead of arguments"), ("Palette", "commands to search in"), ("KeyHelp", "which keys work"), ("Recipes", "short answers"))
         { Cover = "Commands" },
+        ["Browser"] = new(["web", "web page", "web terminal", "remote", "server", "share", "localhost"],
+            ("FullScreen", "the whole window of a terminal"), ("Export", "save the output as a page"), ("App", "commands and options"), ("Terminal", "what the terminal of a person can do")),
         ["Themes"] = new(["color scheme", "dark mode", "light mode", "colors", "skin", "palette"],
             ("Your own", "make a theme from one color"), ("Terminal", "light or dark, how many colors"), ("ColorPicker", "the user chooses a color")),
         ["Your own"] = new(["custom component", "extend", "plugin", "create component", "own style", "inherit"],

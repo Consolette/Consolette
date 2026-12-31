@@ -109,6 +109,14 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     }
 
     [Fact]
+    public void An_address_in_a_network_of_somebody_else_is_only_a_text()
+    {
+        string html = site.Read("browser.html");
+        Assert.Contains("http://192.168.1.20:8080/#", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"http:", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void All_internal_links_resolve_and_are_relative()
     {
         foreach (string folder in new[] { site.Plain, site.Online })

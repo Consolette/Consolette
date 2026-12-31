@@ -51,7 +51,7 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
     [GeneratedRegex("new RegExp\\((\".*\"), 'gs'\\)")] private static partial Regex WordsText();
     [GeneratedRegex("data-play=\"([^\"]+)\"")] private static partial Regex PlayText();
 
-    /// <summary>The components with a knob or a key, the same ones as in the showcase. "Recipes" is a page of examples.</summary>
+    /// <summary>The components with a knob or a key, the same ones as in the showcase. "Recipes" is a page of examples, and "Browser" needs a computer of its own.</summary>
     private static IEnumerable<string> Playable => Playbook.Components.Where(PlayPanel.Has);
 
     private static string PageOf(string component) => SiteGenerator.FileOf(component);
@@ -78,8 +78,9 @@ public sealed partial class TryingOutTests(GeneratedSite still, PlayableSite sit
             Assert.Contains("<button type=\"button\" class=\"button\" data-start>Try it</button>", html, StringComparison.Ordinal);
         }
 
-        Assert.Equal(["Recipes"], Playbook.Components.Except(Playable));
-        Assert.DoesNotContain("data-start", site.Read(PageOf("Recipes")), StringComparison.Ordinal);
+        string[] without = ["Browser", "Recipes"];
+        Assert.Equal(without, Playbook.Components.Except(Playable).Order(StringComparer.Ordinal));
+        foreach (string component in without) Assert.DoesNotContain("data-start", site.Read(PageOf(component)), StringComparison.Ordinal);
     }
 
     [Fact]

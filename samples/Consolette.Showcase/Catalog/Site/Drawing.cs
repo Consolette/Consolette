@@ -83,7 +83,7 @@ internal sealed record Drawing(int Theme, string Page, string Front, List<Run> R
             {
                 int end = html.IndexOf('>', at) + 1;
                 string tag = html[at..end];
-                if (tag.StartsWith("<a ", StringComparison.Ordinal)) link = Attribute(tag, "href");
+                if (tag.StartsWith("<a ", StringComparison.Ordinal)) link = Attribute(tag, "href") is var to && IsForEverybody(to) ? to : "";
                 else if (tag == "</a>") link = "";
                 else if (tag.StartsWith("<span", StringComparison.Ordinal)) style = Attribute(tag, "style");
                 else if (tag == "</span>") style = "";
@@ -105,6 +105,9 @@ internal sealed record Drawing(int Theme, string Page, string Front, List<Run> R
 
         return new Drawing(theme, page, front, !isExact && styles.Values.Select(r => r.Front).Concat(styles.Values.Select(r => r.Back)).Distinct().Count() > ManyColors ? Fewer(runs) : runs);
     }
+
+    /// <summary>False for a program that is a page on a computer of its own, as in the examples of <c>UI.Serve</c>. Nobody who reads the site can open that.</summary>
+    private static bool IsForEverybody(string address) => !address.StartsWith("http:", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// A photo has hundreds of colors that differ by one step, and each would be a rule that every page loads.

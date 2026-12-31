@@ -109,6 +109,7 @@ public static class Catalog
 
         // More
         new(More, "App", "Programs with commands, options, help and Tab completion.", AppExamples.All),
+        new(More, "Browser", "Your program as a page, for one person or for many at the same time.", BrowserExamples.All),
         new(More, "Themes", $"{ThemeNames.All.Count} sets of colors, for dark and for light terminals.", ThemeExamples.All),
         new(More, "Your own", "Components, questions, looks, themes and methods that you add in your program.", OwnExamples.All),
         new(More, "Languages", "The texts of the library itself in your own words or in another language.", LanguageExamples.All),

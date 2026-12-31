@@ -101,10 +101,11 @@ internal static class OptionPlaces
         ("QrCode", "", "QrCode QrStyle QrStyles QrShape QrLevel"),
 
         ("App", "App WantsJson", "UiCommand UiOptions UiAppResult UiAppException"),
+        ("Browser", "Serve", "UiServer"),
         ("Themes", "Theme", "ThemeManager UiThemes ThemeNames UiTheme ThemeGlyphs UiColor Gradient Tone ColorKind"),
         ("Your own", "Print Values", "UiPart UiDrawing Pen CustomPrompt ValueKinds ValueKind ScreenBuffer Cell CharacterWidth StyleSequence ScreenText FrameDiff"),
         ("Languages", "Language Words Culture", "UiWords"),
-        ("Terminal", "Terminal Output Plain Highlight Copy Notify NotifyAfter WindowTitle Serve", "TerminalInfo ColorMode TerminalDetection TerminalSession LibraryInfo UiServer"),
+        ("Terminal", "Terminal Output Plain Highlight Copy Notify NotifyAfter WindowTitle", "TerminalInfo ColorMode TerminalDetection TerminalSession LibraryInfo"),
         ("Export", "Record Film Test Capture WriteTo", "Recording Film UiKeys MemoryScreen UiRecorder UiOutput TestInputReader IInputReader ConsoleInputReader ITerminalOutput StreamTerminalOutput RecordingTerminalOutput TestTerminal"),
 
         (EveryQuestion, "Prompts", "Prompt PromptSettings PromptInput"),

@@ -53,6 +53,8 @@ public static partial class Playbook
                 .RunHere(k.Words("Command line")))
             .Text("Command line", "add pear -n 3"),
 
+        Play.Nothing("Browser", "A program that is a page needs a computer of its own, so there is nothing to change here. Copy an example and start it: the first line that it shows is the address."),
+
         Play.Program("Themes", k =>
             {
                 using (ThemeManager.Use(k.Pick<UiTheme>("Theme")))

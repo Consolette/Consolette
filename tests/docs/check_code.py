@@ -32,7 +32,7 @@ SAMPLE = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "Sample
 SHELL_LINES = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "Site", "ShellLines.cs")
 CUI = os.path.join(ROOT, "src", "Consolette.Cli", "bin", "Release", "net10.0")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
-NOT_RUN = re.compile(r"\bUI\.(Ask|Arrange|Select|Search|Confirm|Pick|Slide|Toggle|Rate|Dialog|Palette|Guide|Fill|WaitForKey)|\.(Ask|AskAsync|TryAsk)\(|\.Start\((?!new )|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track|Time|Countdown)\(|\.Down\(TimeSpan|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bUI\.(Terminal|Copy|Notify)\b|\bPicture\.Load\(|\bUI\.(Together|Download|Browse|Pager)|\bIAsyncEnumerable\b|\.Browse\(|\bnew Pager\(|\bkeys => keys\b|\bUI\.CatchErrors\(")
+NOT_RUN = re.compile(r"\bUI\.(Ask|Arrange|Select|Search|Confirm|Pick|Slide|Toggle|Rate|Dialog|Palette|Guide|Fill|WaitForKey)|\.(Ask|AskAsync|TryAsk)\(|\.Start\((?!new )|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track|Time|Countdown)\(|\.Down\(TimeSpan|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bUI\.(Terminal|Copy|Notify)\b|\bPicture\.Load\(|\bUI\.(Together|Download|Browse|Pager|Serve)|\bIAsyncEnumerable\b|\.Browse\(|\bnew Pager\(|\bkeys => keys\b|\bUI\.CatchErrors\(")
 PAGES = {"README.md": "README.md", "GUIDE.md": os.path.join("docs", "GUIDE.md"), "EXTENDING.md": os.path.join("docs", "EXTENDING.md")}
 INTERNAL = re.compile(r"ScreenBuffer|\bprivate\b|</?example:|\.Render\(")
 TYPE_DECL = re.compile(r"^(public |internal )?(sealed |static |readonly )*(record|class|struct|enum|interface)\b")
