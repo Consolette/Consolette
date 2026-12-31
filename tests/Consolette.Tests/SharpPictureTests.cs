@@ -131,6 +131,66 @@ public sealed class SharpPictureTests : IDisposable
         }
     }
 
+    /// <summary>A sky has many colors that differ only a little. When some of them are counted together, it has stripes.</summary>
+    [Fact]
+    public void A_soft_sky_has_no_stripes()
+    {
+        var pixels = new byte[10 * 198 * 4];
+        for (int i = 0; i < 10 * 198; i++) (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2], pixels[i * 4 + 3]) = ((byte)(90 + i / 30), (byte)(130 + i / 40), 230, 255);
+        using var to = new MemoryStream();
+        SixelPicture.Write(to, pixels, 10, 198);
+        (_, _, byte[] shown) = Sixel(Encoding.Latin1.GetString(to.ToArray()));
+        for (int i = 0; i < shown.Length; i++) Assert.InRange(shown[i], pixels[i] - 2, pixels[i] + 2); // a color is said in percent
+    }
+
+    /// <summary>The light around the sun has thousands of colors, and there is room for 255. From some distance they still flow: a few pixels together have the right color.</summary>
+    [Fact]
+    public void The_light_around_the_sun_has_no_rings()
+    {
+        const int width = 300, height = 198;
+        (int, int, int)[] sky = [(28, 28, 80), (90, 48, 130), (228, 88, 90), (255, 176, 92)];
+        var pixels = new byte[width * height * 4];
+        for (int i = 0; i < width * height; i++)
+        {
+            (double x, double y) = (i % width - 190, i / width - 150);
+            double light = Math.Pow(Math.Max(0, 1 - Math.Sqrt(x * x + y * y) / 160), 2), down = i / width * 3.0 / height;
+            ((int R, int G, int B) one, (int R, int G, int B) two) = (sky[(int)down], sky[(int)down + 1]);
+            (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2], pixels[i * 4 + 3]) = (Lit(one.R, two.R, 255), Lit(one.G, two.G, 244), Lit(one.B, two.B, 214), 255);
+
+            byte Lit(int from, int to, int sun) => (byte)Math.Round((from + (to - from) * (down % 1)) * (1 - light) + sun * light);
+        }
+
+        using var to = new MemoryStream();
+        SixelPicture.Write(to, pixels, width, height);
+        (_, _, byte[] shown) = Sixel(Encoding.Latin1.GetString(to.ToArray()));
+        var wrong = new double[width / 6 * (height / 6) * 4]; // 6 times 6 pixels together
+        for (int i = 0; i < pixels.Length; i++) wrong[(i / 4 / width / 6 * (width / 6) + i / 4 % width / 6) * 4 + i % 4] += (shown[i] - pixels[i]) / 36.0;
+        Assert.InRange(Math.Sqrt(wrong.Average(one => one * one)), 0, 0.9);
+        Assert.InRange(to.Length, 0, 50_000);
+    }
+
+    /// <summary>More colors than anybody can count: some are left out, but every pixel has one that is near.</summary>
+    [Fact]
+    public void Any_number_of_colors_becomes_a_few()
+    {
+        var random = new Random(1);
+        var pixels = new byte[400 * 400 * 4];
+        random.NextBytes(pixels);
+        for (int i = 3; i < pixels.Length; i += 4) pixels[i] = (byte)(i % 28 == 3 ? 0 : 255);
+        byte[] numbers = FewColors.Of(pixels, 400, out List<(byte R, byte G, byte B)> colors);
+        Assert.Equal(255, colors.Count);
+        for (int i = 0; i < numbers.Length; i++)
+        {
+            Assert.Equal(pixels[i * 4 + 3] == 0, numbers[i] == FewColors.None);
+            if (numbers[i] == FewColors.None) continue;
+            (byte r, byte g, byte b) = colors[numbers[i]];
+            Assert.InRange(Math.Abs(r - pixels[i * 4]) + Math.Abs(g - pixels[i * 4 + 1]) + Math.Abs(b - pixels[i * 4 + 2]), 0, 110);
+        }
+
+        Assert.Equal([FewColors.None, FewColors.None], FewColors.Of(new byte[8], 2, out colors));
+        Assert.Empty(colors);
+    }
+
     [Fact]
     public void A_photo_with_many_colors_keeps_its_look()
     {
