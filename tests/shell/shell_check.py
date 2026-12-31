@@ -24,6 +24,9 @@ CUI = os.path.realpath(os.path.join(options.folder, "cui"))
 if not os.path.exists(CUI):
     sys.exit(f"{CUI} does not exist, build src/Consolette.Cli first")
 NEED = [s for s in options.need.split(",") if s]
+# The folder of the .NET that this check runs with, or nothing.
+DOTNET = next((place for place in (os.environ.get("DOTNET_ROOT", ""), os.path.dirname(os.path.realpath(shutil.which("dotnet") or "/")))
+               if os.path.isdir(f"{place}/shared/Microsoft.NETCore.App")), "")
 
 results = []
 
@@ -105,8 +108,11 @@ class Shell:
         # The mark is written in two parts, so the line that was typed does not match.
         self.send(f"{line}; echo \"MARK\"\"{self.marks}:$?.\"\r")
         got = ""
+        # A question can have the same words as the line that asks it, so the first one is looked for behind the line. A shell can break a long line anywhere.
+        behind = r"\s*".join(map(re.escape, f'"MARK""{self.marks}:$?."')) + r"[\s\S]*?"
         for pattern, press in keys:
-            got += self.read(pattern, limit)
+            got += self.read(f"{behind}(?:{pattern})", limit)
+            behind = ""
             self.wait_for_keys()
             self.send(press)
         got += self.read(rf"MARK{self.marks}:-?\w+\.{self.prompt}", limit)
@@ -156,7 +162,13 @@ class Terminal(Shell):
 def new_home(name):
     home = os.path.realpath(tempfile.mkdtemp(prefix=f"cui-{name}-"))
     os.makedirs(home + "/bin")
-    os.symlink(CUI, home + "/bin/cui")
+    if DOTNET and name == "pwsh":
+        # A PowerShell that brings its own .NET tells all programs below it to take that one, and cui from "dotnet build" needs the one of the project.
+        with open(home + "/bin/cui", "w") as file:
+            file.write(f'#!/bin/sh\nDOTNET_ROOT="{DOTNET}" exec "{CUI}" "$@"\n')
+        os.chmod(home + "/bin/cui", 0o755)
+    else:
+        os.symlink(CUI, home + "/bin/cui")
     os.makedirs(home + "/projects/alpha")
     os.makedirs(home + "/projects/beta")
     os.makedirs(home + "/my pictures")
@@ -633,22 +645,24 @@ def pwsh_tables(words, load):
         check("pwsh: Show-UI leaves a text as it is", got == "one   two\n\nthree é\n", repr(got[-300:]))
         # The list, and what comes behind the line. Without a list it is the key Alt+T, which works for every command.
         both, names = "'sh -c', 'Get-Item'", {" | cui show": "cui show", " | Show-UI": "Show-UI", "": "nothing"}
-        for line, commands, more in (("sh -c ''echo a''", both, " | cui show"), ("Get-Item a.txt", both, " | Show-UI"), ("get-item -Path a.txt", both, " | Show-UI"),
-                                     ("Get-ItemProperty a.txt", both, ""), ("sh a.txt", both, ""), ("Get-Item a.txt; ls", both, ""), ("Get-Item a.txt | Out-Null", both, ""),
-                                     ("Get-Item a.txt > b.txt", both, ""), ("$x = Get-Item a.txt", both, ""), ("if (1) { Get-Item a.txt }", both, ""), ("Get-Item a.txt &", both, ""),
-                                     ("Get-Item (", both, ""), ("", both, ""), ("", "$null", ""), ("1 + 2", "$null", ""), ("cui show a.csv", "$null", ""), ("Get-Item a.txt | Show-UI", "$null", ""),
-                                     ("Get-Item a.txt | Sort-Object Name", "$null", " | Show-UI"), ("Get-Item a.txt | sh -c cat", "$null", " | cui show")):
-            got = script(words, load + f"\"<$(Get-CuiShow '{line}' {commands})>\"", home)
-            check(f"pwsh: {names[more]} comes behind \"{line}\"{'' if commands == both else ' for Alt+T'}", got == f"<{more}>\n", got[-300:])
+        cases = (("sh -c ''echo a''", both, " | cui show"), ("Get-Item a.txt", both, " | Show-UI"), ("get-item -Path a.txt", both, " | Show-UI"),
+                 ("Get-ItemProperty a.txt", both, ""), ("sh a.txt", both, ""), ("Get-Item a.txt; ls", both, ""), ("Get-Item a.txt | Out-Null", both, ""),
+                 ("Get-Item a.txt > b.txt", both, ""), ("$x = Get-Item a.txt", both, ""), ("if (1) { Get-Item a.txt }", both, ""), ("Get-Item a.txt &", both, ""),
+                 ("Get-Item (", both, ""), ("", both, ""), ("", "$null", ""), ("1 + 2", "$null", ""), ("cui show a.csv", "$null", ""), ("Get-Item a.txt | Show-UI", "$null", ""),
+                 ("Get-Item a.txt | Sort-Object Name", "$null", " | Show-UI"), ("Get-Item a.txt | sh -c cat", "$null", " | cui show"))
+        got = script(words, load + "".join(f"$more = Get-CuiShow '{line}' {commands}; \"<$more>\"; " for line, commands, _ in cases), home).splitlines()
+        for (line, commands, more), found in zip(cases, got + ["nothing at all"] * (len(cases) - len(got))):
+            check(f"pwsh: {names[more]} comes behind \"{line}\"{'' if commands == both else ' for Alt+T'}", found == f"<{more}>", found[-300:])
         shell = Terminal(["pwsh", "-NoProfile", "-NoLogo"], home)
         try:
+            shell.read(r"PS [^\n]*> $", 40)  # PowerShell does not take over what is typed before its prompt
             shell.send("function prompt { '> ' }; function pods { servers ps }; cui init powershell --keys --show 'servers ps,servers up,Get-Item,pods' | Out-String | Invoke-Expression; 'rea' + 'dy'\r")
             shell.read("ready\n", 40)
             key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
             key("pwsh", shell, "Enter shows the text of a function too", ["pods\r"], "> pods | Show-UI\n" + TABLE)
             key("pwsh", shell, "Alt+T shows the output of every command", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
             shell.send("servers up -- a,b\r")
-            shell.read("<a,b>\n", 8)
+            shell.read(r"<a,b>\n> $", 8)  # what is typed before the prompt is lost
             check("pwsh: a program gets its words as they are", "pipe: <up> <--> <a,b>\n" in shell.shown(), shell.shown())
             shell.send("Get-Item a.txt\r")
             shell.read("─\n[^\n]*a.txt", 8)
