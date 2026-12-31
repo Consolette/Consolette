@@ -19,6 +19,9 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
     /// <summary>The number of the paste that the last key belongs to, or 0.</summary>
     public int Paste { get; private set; }
 
+    /// <summary>The last key was the end of a paste: now all of it is known.</summary>
+    public bool EndsPaste { get; private set; }
+
     public bool PeekKey() => _ready.Count > 0 || keys.PeekKey();
 
     public void Wait(int milliseconds) => keys.Wait(milliseconds);
@@ -34,6 +37,7 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
     /// </summary>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
+        int before = Paste;
         // An Esc among these keys is always the last one, and a mark can begin with it.
         if (!_ready.TryDequeue(out key))
         {
@@ -46,6 +50,7 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
         // A terminal sends Esc and "[" together, so they can arrive as one key with Alt.
         bool both = key is { KeyChar: '[', Modifiers: ConsoleModifiers.Alt };
         key = (key.Key == ConsoleKey.Escape || both) && ReadMark(key, both ? 1 : 0, cancellationToken) ? default : Clean(key);
+        EndsPaste = before != 0 && Paste == 0;
         return true;
     }
 

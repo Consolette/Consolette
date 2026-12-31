@@ -13,8 +13,11 @@ public sealed partial class UiScreen
     /// <summary>More letters of a pasted text are there already. Nobody needs a picture before the last one.</summary>
     private bool IsInPaste => _burst.Paste != 0 && _pastes!.PeekKey();
 
-    /// <summary>The mark before a pasted text, or a sign in it that means nothing.</summary>
-    private bool IsNoKey => _pressed && _key == default && _burst.Paste != 0;
+    /// <summary>
+    /// An answer of the terminal, the mark before a pasted text, or a code that means nothing. Who waits for a key goes on waiting. Only the mark behind a pasted
+    /// text goes to everybody, because now all of it is known.
+    /// </summary>
+    private bool IsNoKey => _pressed && _key == default && _pastes is not { EndsPaste: true };
 
     /// <summary>From now on the window reads the keys of this terminal. A window that never does it leaves the terminal as it is.</summary>
     private PasteReader ReadPastes(IKeySource keys)

@@ -35,7 +35,8 @@ switch (args[0])
             while (pressed.LastOrDefault() != "q")
             {
                 s.Show("Press q");
-                if (s.ReadKey() is { } key && key != default) pressed.Add(key.KeyChar < ' ' ? $"{key.Key}" : $"{key.KeyChar}");
+                ConsoleKeyInfo key = s.ReadKey();
+                pressed.Add(key.KeyChar < ' ' ? $"{key.Key}" : $"{key.KeyChar}");
             }
         });
         Console.WriteLine($"pressed [{string.Join(" ", pressed)}]");

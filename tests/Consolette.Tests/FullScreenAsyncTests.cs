@@ -141,6 +141,46 @@ public sealed class FullScreenAsyncTests
         await drawing.WaitAsync(TimeSpan.FromSeconds(20));
     }
 
+    /// <summary>The keys of a console, all of them typed at once. A code that is no key, for example a late answer of the terminal, comes as nothing: '\0'.</summary>
+    private sealed class Typed(string keys) : IKeySource
+    {
+        private int _next;
+
+        public bool PeekKey() => _next < keys.Length;
+
+        public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
+        {
+            char letter = keys[_next++];
+            key = letter == '\0' ? default : new ConsoleKeyInfo(letter, ConsoleKey.None, false, false, false);
+            return true;
+        }
+
+        public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early) => throw new InvalidOperationException();
+    }
+
+    /// <summary>Such a code ended "press any key", so the window closed by itself.</summary>
+    [Fact]
+    public async Task Who_waits_for_a_key_goes_on_waiting_when_a_code_is_none()
+    {
+        var got = new List<ConsoleKeyInfo?>();
+        Task<ConsoleKeyInfo> last = Task.FromResult<ConsoleKeyInfo>(default);
+        var screen = new MemoryScreen(40, 5);
+        screen.Run(() =>
+        {
+            using var window = new UiScreen(screen, new Typed("\0x\0\0"));
+            window.Show("press a key");
+            got.Add(window.ReadKey());
+            got.Add(window.ReadKey(TimeSpan.FromMilliseconds(50)));
+        });
+        screen.Run(() =>
+        {
+            using var window = new UiScreen(screen, new Typed("\0y"));
+            last = window.ReadKeyAsync();
+        });
+        got.Add(await last);
+        Assert.Equal(['x', null, 'y'], got.Select(key => key?.KeyChar));
+    }
+
     [Fact]
     public async Task After_an_await_messages_still_go_to_the_window()
     {
