@@ -89,10 +89,15 @@ switch (args[0])
         Line();
         break;
     case "fullscreen-console": char pressedHere = ' '; UI.FullScreen(s => { s.Show(C()); pressedHere = Console.ReadKey(true).KeyChar; }); Console.WriteLine($"after [{pressedHere}]"); break;
-    case "fullscreen-thread":
-        Task<char> key9 = WaitForKey();
-        UI.FullScreen(s => { while (!key9.IsCompleted) { s.Show(C()); s.Wait(TimeSpan.FromMilliseconds(20)); } });
-        Console.WriteLine($"after [{key9.Result}]");
+    case "fullscreen-thread": // a thread that has got its key waits no longer, and then the window may ask: so this one keeps the reader until the window is closed
+        bool isPressed = false;
+        using (ManualResetEventSlim closed = new())
+        {
+            Task<char> key9 = WaitForKey(() => { Volatile.Write(ref isPressed, true); closed.Wait(); });
+            UI.FullScreen(s => { while (!Volatile.Read(ref isPressed)) { s.Show(C()); s.Wait(TimeSpan.FromMilliseconds(20)); } });
+            closed.Set();
+            Console.WriteLine($"after [{key9.Result}]");
+        }
         break;
     case "fullscreen-thread-later": // it begins to wait before the terminal has answered
         UI.Theme = UiThemes.Paper;
@@ -135,9 +140,17 @@ switch (args[0])
 }
 
 // A busy computer starts a thread late. .NET locks its reader as long as somebody waits for a key.
-Task<char> WaitForKey()
+Task<char> WaitForKey(Action? then = null)
 {
-    Task<char> key = Task.Run(() => Console.ReadKey(true).KeyChar);
+    Task<char> key = Task.Run(() =>
+    {
+        lock (Console.In)
+        {
+            char pressed = Console.ReadKey(true).KeyChar;
+            then?.Invoke();
+            return pressed;
+        }
+    });
     for (int i = 0; i < 2000 && Monitor.TryEnter(Console.In); i++)
     {
         Monitor.Exit(Console.In);
