@@ -24,7 +24,7 @@ Chrome starts once, because on a Mac every start shows an icon in the Dock. Its 
 Before a commit the file of --changed has the names of what it changes, and Chrome does not start when a page has nothing to do with them. GitHub
 always looks at everything.
 """
-import json, os, re, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, signal, socket, struct, subprocess, sys, tempfile, textwrap, threading, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tests", "site"))
@@ -218,7 +218,7 @@ def test(name, good, detail=""):
         passed += 1
     else:
         failures.append(name)
-        print(f"FAIL {name}" + (f"\n      {str(detail)[:1500]}" if detail != "" else ""), flush=True)
+        print(f"FAIL {name}" + ("\n" + textwrap.indent(str(detail)[:1500], " " * 6, lambda line: True) if detail != "" else ""), flush=True)  # tools/check.sh looks for the blanks
     return good
 
 
@@ -915,9 +915,13 @@ class Parts:
         visit.strike("Meta+c", "copy")
         same("a click with Shift marks the rows up to there", visit.clipboard(rows), rows)
 
-        x, y = at("way")
-        visit.drag((x, y), visit.place(line + 12, 12))
-        test("a part of the program hears where the mouse is while its button is down", visit.until(f"/way 0(-\\d+){{2,3}}\\. /.test({SHOWN}.join())"), visit.text())
+        way = "way 0"
+        visit.mouse("mousePressed", *at("way"), button="left", clickCount=1)
+        for column in (3, 7, 10):  # each one waits for the one before, because of all that a busy program has not read yet only the last place counts
+            visit.sees(way + " ").mouse("mouseMoved", *visit.place(line + 2 + column, 12), button="left", buttons=1)
+            way += f"-{column}"
+        visit.sees(way + " ").mouse("mouseReleased", *visit.place(line + 12, 12), button="left", clickCount=1)
+        test("a part of the program hears where the mouse is while its button is down", visit.until(f"{SHOWN}.join().includes('{way}. ')"), visit.text())
         way = next(row for row in visit.rows() if "way 0-" in row).split("│")[1]
         visit.mouse("mousePressed", *at("help"), button="left", clickCount=1)
         visit.mouse("mouseReleased", *at("sizes"), button="left", clickCount=1)

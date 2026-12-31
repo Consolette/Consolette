@@ -6,7 +6,7 @@ usage: python3 tests/remote/people_check.py [people]     build the solution firs
 
 The limits leave room for a computer that has other work too. What it prints is for a quiet one.
 """
-import asyncio, base64, os, random, re, signal, struct, subprocess, sys, tempfile, shutil, time
+import asyncio, base64, os, random, re, signal, struct, subprocess, sys, tempfile, textwrap, shutil, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve_check import SHOWCASE, Server, build
@@ -20,7 +20,7 @@ problems = []
 def test(name, good, detail=""):
     if not good:
         problems.append(name)
-        print(f"FAIL {name}" + (f"\n      {str(detail)[:600]}" if detail != "" else ""), flush=True)
+        print(f"FAIL {name}" + ("\n" + textwrap.indent(str(detail)[:600], " " * 6, lambda line: True) if detail != "" else ""), flush=True)
 
 
 class Page:
