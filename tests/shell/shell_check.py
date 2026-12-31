@@ -126,6 +126,21 @@ class Shell:
             time.sleep(0.01)
         time.sleep(0.05)
 
+    def ready(self, prompt=">", limit=20.0):
+        """Waits until the shell itself reads a line: its prompt is the last row, and the terminal shows no keys. PowerShell loses an Enter that comes before that."""
+        end = time.time() + limit
+        while time.time() < end and (not re.fullmatch(prompt, self.shown().rstrip().split("\n")[-1]) or termios.tcgetattr(self.master)[3] & termios.ECHO):
+            self.pause(0.05)
+
+    def clear(self):
+        """Empties the screen and waits for the prompt."""
+        self.ready()
+        before, end = len(self.text), time.time() + 10
+        self.send("clear\r")
+        while "\x1b[2J" not in self.text[before:] and time.time() < end:
+            self.pause(0.05)
+        self.ready()
+
     def tab(self, typed, expect, limit=6.0):
         """Types a text and Tab, gives back what is on the line, and empties the line."""
         self.send(typed + "\t")
@@ -423,8 +438,7 @@ def outputs(name, shell):
 
 def key(name, shell, what, typed, wanted):
     """Types a line and a key, and waits until the screen shows what is wanted."""
-    shell.send("clear\r")
-    shell.pause(0.3)
+    shell.clear()
     for part in typed:
         shell.send(part)
         shell.pause(0.3)
@@ -565,6 +579,7 @@ def fish_tables():
         shell.read("ready\n", 20)
         key("fish", shell, "Alt+T runs the line and shows its output", ["command servers ps\x1bt"], "> command servers ps | cui show\n" + TABLE)
         key("fish", shell, "Alt+T does not add the words again", ["command servers ps | cui show\x1bt"], "> command servers ps | cui show\n" + TABLE)
+        shell.ready()
         shell.send("clear; servers ask\r")
         shell.read("asking web\n", 10)
         shell.send("\x03")
@@ -655,15 +670,17 @@ def pwsh_tables(words, load):
             check(f"pwsh: {names[more]} comes behind \"{line}\"{'' if commands == both else ' for Alt+T'}", found == f"<{more}>", found[-300:])
         shell = Terminal(["pwsh", "-NoProfile", "-NoLogo"], home)
         try:
-            shell.read(r"PS [^\n]*> $", 40)  # PowerShell does not take over what is typed before its prompt
+            shell.ready("PS .*>", 40)
             shell.send("function prompt { '> ' }; function pods { servers ps }; cui init powershell --keys --show 'servers ps,servers up,Get-Item,pods' | Out-String | Invoke-Expression; 'rea' + 'dy'\r")
             shell.read("ready\n", 40)
             key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
             key("pwsh", shell, "Enter shows the text of a function too", ["pods\r"], "> pods | Show-UI\n" + TABLE)
             key("pwsh", shell, "Alt+T shows the output of every command", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
+            shell.ready()
             shell.send("servers up -- a,b\r")
-            shell.read(r"<a,b>\n> $", 8)  # what is typed before the prompt is lost
+            shell.read("<a,b>\n", 8)
             check("pwsh: a program gets its words as they are", "pipe: <up> <--> <a,b>\n" in shell.shown(), shell.shown())
+            shell.ready()
             shell.send("Get-Item a.txt\r")
             shell.read("─\n[^\n]*a.txt", 8)
             check("pwsh: Enter shows objects as a table", re.search(r"> Get-Item a.txt \| Show-UI\n[^\n]*Name[^\n]*\n─+\n[^\n]*a.txt", shell.shown()), shell.shown())
