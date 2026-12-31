@@ -53,6 +53,33 @@ public sealed class RatingTests
     }
 
     [Fact]
+    public void The_most_points_can_come_after_the_default()
+    {
+        Rating points = new Rating("Points").Default(8);
+        Assert.Equal(5, points.Value);
+        Assert.Equal(3, points.Max(3).Value);
+        Assert.Equal(8, points.Max(10).Value); // nothing is taken away for good
+        Assert.Equal(9, points.Press(ConsoleKey.RightArrow).Value);
+        Assert.Equal(8, points.Reset().Value);
+    }
+
+    /// <summary>A form takes the value of the object first, and what the program sets comes after it.</summary>
+    [Fact]
+    public void A_form_does_not_take_points_away()
+    {
+        var visit = new Visit { Town = "Leeds", Points = 8 };
+        UI.Test(() => new Form<Visit>(visit).Text(v => v.Town).Rating(v => v.Points, x => x.Max(10)).Ask(), keys => keys.See("★ ★ ★ ★ ★ ★ ★ ★ ☆ ☆").Enter().Enter());
+        Assert.Equal(8, visit.Points);
+    }
+
+    private sealed class Visit
+    {
+        public string Town { get; set; } = string.Empty;
+
+        public int Points { get; set; }
+    }
+
+    [Fact]
     public void There_are_different_looks_and_every_size_works()
     {
         Shown.Presets<RatingStyle>(typeof(RatingStyles), style => Stars().Default(4).Style(style));

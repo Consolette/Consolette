@@ -9,7 +9,8 @@ namespace Consolette;
 /// </summary>
 public sealed partial class Rating : Prompt<Rating, int>
 {
-    private int _low = 1, _high = 5, _value, _typed;
+    private int _low = 1, _high = 5, _typed;
+    private int _value; // what somebody said. It can be more than the most points, because Max can come later.
     private string[] _words = [];
     private RatingStyle? _look;
 
@@ -27,7 +28,6 @@ public sealed partial class Rating : Prompt<Rating, int>
     public Rating Max(int points)
     {
         _high = Math.Clamp(points, 1, 20);
-        _value = Math.Min(_value, _high);
         return this;
     }
 
@@ -62,7 +62,7 @@ public sealed partial class Rating : Prompt<Rating, int>
     }
 
     /// <summary>The points that are chosen now. 0: nothing yet.</summary>
-    public int Value => _value;
+    public int Value => Math.Min(_value, _high);
 
     private RatingStyle StarLook => _look ?? RatingStyles.Stars;
 
@@ -72,9 +72,9 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override string Aside => string.Empty;
 
-    private protected override void DefaultChanged(int value) => _value = Math.Clamp(value, 0, _high);
+    private protected override void DefaultChanged(int value) => _value = Math.Max(value, 0);
 
-    private protected override void Clear() => (_value, _typed) = (HasDefault ? Math.Clamp(DefaultValue, 0, _high) : 0, 0);
+    private protected override void Clear() => (_value, _typed) = (HasDefault ? Math.Max(DefaultValue, 0) : 0, 0);
 
     // ------------------------------------------------------------------ keys
 
@@ -90,11 +90,11 @@ public sealed partial class Rating : Prompt<Rating, int>
         _typed = 0;
         switch (key.Key)
         {
-            case ConsoleKey.LeftArrow: return Set(_value - 1);
-            case ConsoleKey.RightArrow: return Set(_value + 1);
+            case ConsoleKey.LeftArrow: return Set(Value - 1);
+            case ConsoleKey.RightArrow: return Set(Value + 1);
             // In the list the most points stand at the top.
-            case ConsoleKey.UpArrow when IsList || !InForm: return Set(_value + 1);
-            case ConsoleKey.DownArrow when IsList || !InForm: return Set(_value == 0 && IsList ? _high : _value - 1);
+            case ConsoleKey.UpArrow when IsList || !InForm: return Set(Value + 1);
+            case ConsoleKey.DownArrow when IsList || !InForm: return Set(Value == 0 && IsList ? _high : Value - 1);
             case ConsoleKey.Home: return Set(1);
             case ConsoleKey.End: return Set(_high);
             case ConsoleKey.Backspace or ConsoleKey.Delete when _low == 0:
@@ -104,8 +104,8 @@ public sealed partial class Rating : Prompt<Rating, int>
 
         char c = key.KeyChar;
         if ((key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0) return false;
-        if (c == '+') return Set(_value + 1);
-        if (c == '-') return Set(_value - 1);
+        if (c == '+') return Set(Value + 1);
+        if (c == '-') return Set(Value - 1);
         if (!char.IsAsciiDigit(c)) return false;
         int digit = c - '0', both = typed * 10 + digit;
         // With 10 points "10" is typed with two keys.
@@ -134,7 +134,7 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override bool TryRead(out int answer, out string problem)
     {
-        answer = _value;
+        answer = Value;
         problem = answer >= _low ? string.Empty : Said($"Please choose 1 to {_high}");
         return problem.Length == 0;
     }
@@ -196,7 +196,7 @@ public sealed partial class Rating : Prompt<Rating, int>
             var numbers = new Row();
             for (int i = 1; i <= _high; i++)
             {
-                Row button = PromptLook.Button(i.ToString(CultureInfo.InvariantCulture), i == _value, theme, StarLook.Tone);
+                Row button = PromptLook.Button(i.ToString(CultureInfo.InvariantCulture), i == Value, theme, StarLook.Tone);
                 numbers.Put(clicks ? ClickMap.Mark(button, this, i) : button);
             }
 
@@ -205,17 +205,17 @@ public sealed partial class Rating : Prompt<Rating, int>
         else
         {
             int wide = _high * SignWidth;
-            if (wide + (_high - 1) <= room) return WithWord(Signs(_value, theme, active, 1, clicks));
-            if (wide <= room) return Signs(_value, theme, active, 0, clicks);
+            if (wide + (_high - 1) <= room) return WithWord(Signs(Value, theme, active, 1, clicks));
+            if (wide <= room) return Signs(Value, theme, active, 0, clicks);
         }
 
         // Too narrow for the signs: the number says it too.
-        string text = _value == 0 ? Said($"– of {_high}") : Of(_value);
-        return RowKit.Of(RowKit.Shorten(text, room), _value == 0 ? theme.MutedStyle : ColorOf(_value, theme));
+        string text = Value == 0 ? Said($"– of {_high}") : Of(Value);
+        return RowKit.Of(RowKit.Shorten(text, room), Value == 0 ? theme.MutedStyle : ColorOf(Value, theme));
 
         Row WithWord(Row row)
         {
-            string text = WordOf(_value);
+            string text = WordOf(Value);
             return word == 0 || row.Columns() + 2 + word > room ? row : row.Put("  ", default).Put(new Row().Put(text, theme.TextStyle).Pad(word));
         }
     }
@@ -228,7 +228,7 @@ public sealed partial class Rating : Prompt<Rating, int>
         int gap = 2 + _high * SignWidth + (_high - 1) <= room ? 1 : 0;
         for (int i = _high; i >= Math.Max(1, _low); i--)
         {
-            bool here = i == _value;
+            bool here = i == Value;
             Row row = RowKit.Of(here ? "❯ " : "  ", active ? theme.AccentStyle : theme.MutedStyle);
             Row signs = 2 + _high * SignWidth <= room ? Signs(i, theme, here, gap) : RowKit.Of(Of(i), here ? ColorOf(i, theme) : theme.MutedStyle);
             if (WordOf(i) is { Length: > 0 } word) signs.Put("  " + word, here ? theme.TextStyle.Bold() : theme.MutedStyle);
@@ -237,7 +237,7 @@ public sealed partial class Rating : Prompt<Rating, int>
         }
 
         if (list.Count <= rows) return list;
-        int first = Math.Clamp(_high - Math.Max(1, _value) - rows / 2, 0, list.Count - rows);
+        int first = Math.Clamp(_high - Math.Max(1, Value) - rows / 2, 0, list.Count - rows);
         return list.GetRange(first, rows);
     }
 

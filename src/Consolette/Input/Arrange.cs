@@ -10,6 +10,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
     private Node? _held;
     private List<Node> _before = []; // the order when the item was taken
     private List<Node>? _first;      // the order of the program
+    private bool _placed;
     private SelectStyle? _look, _resting, _moving;
 
     /// <summary>Creates the question.</summary>
@@ -28,7 +29,28 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
     private List<Node> Places()
     {
         if (All.Any(node => node.IsGroup || node.Depth > 0)) throw new InvalidOperationException("A list to arrange has no groups and no items below other items.");
+        Place();
         return [.. All];
+    }
+
+    /// <summary>The items get the places of the default when somebody looks, because the settings can come in any order.</summary>
+    private void Place()
+    {
+        if (_placed) return;
+        _placed = true;
+        if (!HasDefault) return;
+        List<Node> rest = Places(), order = [];
+        foreach (T item in DefaultValue)
+        {
+            int at = rest.FindIndex(node => EqualityComparer<T>.Default.Equals(node.Value, item));
+            if (at < 0) continue;
+            order.Add(rest[at]);
+            rest.RemoveAt(at);
+        }
+
+        Reorder([.. order, .. rest]);
+        GoTo(All.FirstOrDefault(node => node.IsOpen));
+        _first = null;
     }
 
     // ------------------------------------------------------------------ the picture
@@ -67,6 +89,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
+        Place();
         if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow && (_held is not null || key.Modifiers != 0))
         {
             Shift(key.Key == ConsoleKey.UpArrow ? -1 : 1);
@@ -96,6 +119,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
     /// <summary>Two quick clicks take an item, and the next click puts it down there.</summary>
     private protected override bool Clicked(UiClick click)
     {
+        Place();
         if (_held is { } held)
         {
             if (HitBy(click) is not { } place) return false;
@@ -158,21 +182,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
         return true;
     }
 
-    private protected override void DefaultChanged(IReadOnlyList<T> value)
-    {
-        List<Node> rest = Places(), order = [];
-        foreach (T item in value)
-        {
-            int at = rest.FindIndex(node => EqualityComparer<T>.Default.Equals(node.Value, item));
-            if (at < 0) continue;
-            order.Add(rest[at]);
-            rest.RemoveAt(at);
-        }
-
-        Reorder([.. order, .. rest]);
-        GoTo(All.FirstOrDefault(node => node.IsOpen));
-        _first = null;
-    }
+    private protected override void DefaultChanged(IReadOnlyList<T> value) => _placed = false;
 
     private protected override Row Describe(IReadOnlyList<T> answer, UiTheme theme) => Answers.Names(answer.Select(NameOf), answer.Count, theme);
 

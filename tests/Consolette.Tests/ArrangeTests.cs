@@ -83,6 +83,15 @@ public sealed class ArrangeTests
     }
 
     [Fact]
+    public void The_order_of_before_waits_for_all_items()
+    {
+        Arrange<string> list = new Arrange<string>("Most important first").Default(["price", "speed"]).Items("speed", "looks").Items("size", "price");
+        Assert.Equal("speed price looks size", Order(list.Press(ConsoleKey.DownArrow, ConsoleModifiers.Control))); // the first key moves the first item
+        Assert.Equal("price speed looks size", Order(list.Reset()));
+        Assert.Equal("size price speed looks", Order(list.Default(["size", "price"])));
+    }
+
+    [Fact]
     public void In_a_pipe_the_line_has_the_first_places() => PipeTests.With("size, 1\n\nmars\n", () =>
     {
         Assert.Equal(["size", "speed", "looks", "price"], List().Ask());
