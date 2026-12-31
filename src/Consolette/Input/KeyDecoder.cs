@@ -11,12 +11,12 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     /// <summary>Asks the terminal to tell Shift+Enter from Enter, and takes it back.</summary>
     public const string TellAll = "\e[>1u", TellLess = "\e[<u";
 
+    private const int Longest = 100; // no code has more bytes, so one without an end does not take the whole memory
     private const int Part = 4096; // every key moves the bytes behind it, so there are never many of them
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly Queue<ConsoleKeyInfo> _keys = new();
+    private readonly KeyQueue _keys = new();
     private readonly List<byte> _bytes = [];
-    private ConsoleKeyInfo _newest; // the last one in the queue, when there is one
     private long _last;
 
     public bool HasKey => _keys.Count > 0;
@@ -27,53 +27,33 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     /// <summary>True while a window wants clicks. Without it a message about the mouse is no key, like every other message of the terminal.</summary>
     public bool TellsMouse { get; set; }
 
-    public ConsoleKeyInfo Next() => _keys.Dequeue();
+    public ConsoleKeyInfo Next() => _keys.Next();
 
     /// <summary>True when the next key is this letter with Ctrl.</summary>
-    public bool NextIsCtrl(ConsoleKey letter) => _keys.TryPeek(out ConsoleKeyInfo key) && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
+    public bool NextIsCtrl(ConsoleKey letter) => _keys.First is { } key && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
 
-    public bool NextIs(char character) => _keys.TryPeek(out ConsoleKeyInfo key) && key.KeyChar == character;
+    public bool NextIs(char character) => _keys.First is { } key && key.KeyChar == character;
 
     /// <summary>How often somebody has pressed Ctrl+C and nobody has read it yet.</summary>
-    public int CtrlC
-    {
-        get
-        {
-            int count = 0;
-            foreach (ConsoleKeyInfo key in _keys) count += PromptLoop.IsCtrlC(key) ? 1 : 0;
-            return count;
-        }
-    }
+    public int CtrlC => _keys.CtrlC;
 
     /// <summary>Ctrl+C has ended something already, so it and what was typed before it is not for the next one.</summary>
     public void DropCtrlC()
     {
-        while (CtrlC > 0) _keys.Dequeue();
+        while (_keys.CtrlC > 0) _keys.Next();
     }
 
     /// <summary>Puts a key behind the others that is a key already.</summary>
-    public void Add(ConsoleKeyInfo key)
-    {
-        _keys.Enqueue(key);
-        _newest = key;
-    }
+    public void Add(ConsoleKeyInfo key) => _keys.Add(key);
 
     /// <summary>Puts keys in front of the others.</summary>
-    public void PutBack(IReadOnlyList<ConsoleKeyInfo> early)
-    {
-        ConsoleKeyInfo[] later = [.. _keys];
-        _keys.Clear();
-        foreach (ConsoleKeyInfo key in early) Add(key);
-        foreach (ConsoleKeyInfo key in later) Add(key);
-    }
+    public void PutBack(IReadOnlyList<ConsoleKeyInfo> early) => _keys.PutBack(early);
 
     /// <summary>Takes everything that nobody has read.</summary>
     public List<ConsoleKeyInfo> TakeRest()
     {
         Finish();
-        List<ConsoleKeyInfo> rest = [.. _keys];
-        _keys.Clear();
-        return rest;
+        return _keys.TakeAll();
     }
 
     public void Add(ReadOnlySpan<byte> bytes)
@@ -196,7 +176,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     private int Sequence(int start, bool more)
     {
         int end = EndOf(_bytes, start);
-        if (end >= _bytes.Count) return more ? 0 : _bytes.Count;
+        if (end >= _bytes.Count) return more && end - start < Longest ? 0 : _bytes.Count;
 
         bool bracket = _bytes[start + 1] == '[', isCut = _bytes[end] < ' ';
         char last = (char)_bytes[end];
@@ -212,7 +192,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         if (isCut) return end; // its rest is lost, and something else begins there
         if (isMessage)
         {
-            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report && !(_keys.Count > 0 && report.Replaces(_newest))) Add(report.ToKey());
+            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report && !(_keys.Last is { } newest && report.Replaces(newest))) Add(report.ToKey());
             return end + 1;
         }
 

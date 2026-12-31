@@ -9,6 +9,9 @@ namespace Consolette;
 /// </summary>
 internal static class RemoteLine
 {
+    /// <summary>A line ends somewhere on every system, on most of them after 4,096 signs. What comes behind that is not shown and does not count.</summary>
+    private const int Longest = 65_536;
+
     /// <summary>The next line, or null at the end of the input. The keys of a secret one do not appear, not even as stars.</summary>
     /// <param name="output">Shows what is typed.</param>
     /// <param name="keys">Has the keys of this person.</param>
@@ -50,12 +53,9 @@ internal static class RemoteLine
             {
                 if (line.Length == 0) return null;
             }
-            else if (control && key.Key == ConsoleKey.U)
-            {
-                while (line.Length > 0) TakeBack();
-            }
-            else if (key.Key == ConsoleKey.Backspace) TakeBack();
-            else if (!char.IsControl(key.KeyChar)) line.Append(key.KeyChar);
+            else if (control && key.Key == ConsoleKey.U) TakeBack(0);
+            else if (key.Key == ConsoleKey.Backspace) TakeBack(LastSign());
+            else if (!char.IsControl(key.KeyChar) && line.Length < Longest) line.Append(key.KeyChar);
 
             // A pasted text comes at once, so it is shown at once. An emoji arrives as two halves, and half of it is nothing.
             if (!keys.PeekKey() && !(line.Length > 0 && char.IsHighSurrogate(line[^1]))) Show();
@@ -70,21 +70,22 @@ internal static class RemoteLine
             shown = line.Length;
         }
 
-        void TakeBack()
+        // Where the last sign begins. A long line is not read from its start for every Backspace: a letter of Europe always begins a sign.
+        int LastSign()
         {
-            if (line.Length == 0) return;
-            Show();
-            string text = line.ToString();
-            int at = 0, last = 0, width = 0;
-            while (at < text.Length)
-            {
-                last = at;
-                at += CharacterWidth.NextCluster(text.AsSpan(at), out width);
-            }
+            int from = line.Length, last = 0;
+            while (from > 0 && line.Length - from < 64 && (from == line.Length || line[from] >= 0x300)) from--;
+            string end = line.ToString(from, line.Length - from);
+            for (int at = 0; at < end.Length; at += CharacterWidth.NextCluster(end.AsSpan(at), out _)) last = at;
+            return from + last;
+        }
 
-            shown = line.Length = last;
-            if (secret) return;
-            for (; width > 0; width--) output.WriteText("\b \b");
+        void TakeBack(int from)
+        {
+            Show();
+            int width = secret ? 0 : CharacterWidth.Width(line.ToString(from, line.Length - from));
+            shown = line.Length = from;
+            if (width > 0) output.WriteText(new string('\b', width) + new string(' ', width) + new string('\b', width));
         }
     }
 }
