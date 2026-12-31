@@ -74,6 +74,7 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         ArgumentNullException.ThrowIfNull(question);
         if (HasField(name)) throw new ArgumentException($"The form already has a field \"{name}\".", nameof(name));
         question.Inner.InForm = true;
+        question.Inner.Reopen(); // it can have been asked before
         question.Blur();
         _depends |= refill is not null;
         return Put(new Field(name, question, null) { Refill = refill });
@@ -332,6 +333,18 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         foreach (Field field in fields) field.Question.Accept(finish: false);
         var answers = fields.ConvertAll(field => KeyValuePair.Create(field.Name, field.Question.Answer));
         return TryMake(new FormAnswers(answers, [.. All.Where(field => field.IsHidden).Select(field => field.Name)]), out answer, out problem);
+    }
+
+    // The fields are answered together with their form. So they keep their older answers, and the program can ask each of them.
+    private protected override void Finished(TResult answer)
+    {
+        foreach (Field field in Asked()) field.Question.Finish();
+    }
+
+    private protected override void Reopen()
+    {
+        base.Reopen();
+        foreach (Field field in All) field.Question.Reopen();
     }
 
     private protected override bool HasSlowCheck => base.HasSlowCheck || Asked().Exists(one => one.Question.IsSlow);

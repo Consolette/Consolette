@@ -176,4 +176,53 @@ public sealed class FormTests
             }
         }
     }
+
+    // ---------- the questions are answered together with the form ----------
+
+    [Fact]
+    public void A_field_keeps_its_older_answers()
+    {
+        List<string> names = ["Ann"], notes = [], hidden = [];
+        Form Person() => new Form("Person").Text("name", "Name", box => box.History(names)).Question("note", new TextArea("Note").History(notes))
+            .Text("other", "Other", box => box.History(hidden).Default("nobody")).When(answers => answers.Text("name") == "x");
+        UI.Test(() => Person().Ask(), keys => keys.Up().See("Ann").Press(ConsoleKey.Backspace, 3).Type("Evan").Tab().Type("one").Tab().Enter());
+        Assert.Equal(["Ann", "Evan"], names);
+        Assert.Equal(["one"], notes);
+        Assert.Empty(hidden); // nobody has asked it
+
+        UI.Test(() => new Dialog("Person").Show(Person()).Button("Save").Ask(), keys => keys.Type("Mary").Tab(2).Enter());
+        UI.Test(() => new Dialog("Name").Show(new TextBox("Name").History(names)).Button("Save").Ask(), keys => keys.Type("Lucy").Enter().Enter());
+        Assert.Equal(["Ann", "Evan", "Mary", "Lucy"], names);
+
+        Assert.Throws<OperationCanceledException>(() => UI.Test(() => Person().Ask(), keys => keys.Type("Kate").Escape()));
+        Assert.Equal(["Ann", "Evan", "Mary", "Lucy"], names);
+    }
+
+    [Fact]
+    public void Every_question_knows_its_own_answer()
+    {
+        var name = new TextBox("Name");
+        var sure = new Confirm("Sure?");
+        Form form = new Form("Person").Question(name).Question(sure);
+        UI.Test(() => form.Ask(), keys => keys.Type("Ann").Enter().Type("y").Enter().Enter());
+        Assert.Equal("Ann", name.Answer);
+        Assert.True(sure.Result);
+
+        // The same questions in a new form begin with what is in them.
+        UI.Test(() => new Form("Person").Question(name).Question(sure).Ask(), keys => keys.See("Ann").Type("e").Enter().Enter().Enter());
+        Assert.Equal("Anne", name.Answer);
+    }
+
+    [Fact]
+    public void A_form_that_stays_in_a_window_takes_one_answer_after_the_other()
+    {
+        var answers = new List<string>();
+        Form form = new Form("Person").Text("name", "Name").OnAnswer(person => answers.Add(person.Text("name")));
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            screen.Run(() => form, (ScreenKeys own) => own.On("F12", "leave", own.Close));
+        }), keys => keys.Type("Ann").Click("Submit").Click("Ann").Press(ConsoleKey.End).Type("e").Click("Submit").Press(ConsoleKey.F12));
+        Assert.Equal(["Ann", "Anne"], answers);
+    }
 }

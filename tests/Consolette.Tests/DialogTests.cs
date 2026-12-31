@@ -336,4 +336,51 @@ public sealed class DialogTests
             Assert.Equal("02 branch", dialog.Ask());
         }, keys => keys.See("Name").Type("a").Enter().Type("b").Enter().See("Mail").Type("c").Enter().See("❯ 01 branch").Down().See("❯ 02 branch").Enter(), 40, 10);
     }
+
+    // ---------- the answers of its form ----------
+
+    [Fact]
+    public void One_button_takes_the_answers_and_Esc_cancels()
+    {
+        TextBox name = new TextBox("Name").Required();
+        Dialog Rename() => new Dialog("Rename").Show(name).Button("Save");
+        Assert.Equal("Save", Answer(Rename, keys => keys.See("Esc cancel").Enter().See("✗").Type("web").Enter().See("Enter save   Esc cancel").Enter()));
+        Assert.Equal("web", name.Answer);
+        Assert.Throws<OperationCanceledException>(() => Answer(Rename, keys => keys.Escape()));
+        Assert.Null(name.Answer);
+
+        // Without a form there is nothing to lose, so Esc presses the only button. A button that says that it is the way out stays one.
+        Assert.Equal("OK", Answer(() => new Dialog("Saved"), keys => keys.Escape()));
+        Assert.Equal("Close", Answer(() => new Dialog("Rename").Show(new TextBox("Name").Required()).Button("Close").Cancel("Close"), keys => keys.Escape()));
+        Assert.Equal("Delete", Answer(() => new Dialog("Delete").Show(new TextBox("Why")).Button("Delete", Tone.Error), keys => keys.Enter().Enter()));
+    }
+
+    [Fact]
+    public void A_form_can_be_asked_in_the_next_dialog_too()
+    {
+        Form form = new Form().Text("name", "Name").Confirm("mail", "Mail?");
+        var answers = new List<string>();
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            screen.Show(() => UI.Line("page"));
+            for (int i = 0; i < 2; i++) answers.Add(new Dialog("Person").Show(form).Button("Save").Button("Cancel").Ask() + " " + form.Answer!.Text("name") + " " + form.Answer.Yes("mail"));
+        }), keys => keys.Type("Ann").Click("Save").See("Ann").Type("e").Click("Yes").Click("Save"));
+        Assert.Equal(["Save Ann False", "Save Anne True"], answers);
+    }
+
+    [Fact]
+    public void A_dialog_that_stays_in_a_window_takes_one_answer_after_the_other()
+    {
+        var name = new TextBox("Name");
+        var answers = new List<string>();
+        Dialog dialog = new Dialog("Person").Show(name).Button("Save").Button("Leave");
+        dialog.OnAnswer(button => answers.Add($"{button} {name.Text}"));
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            screen.Run(() => dialog, (ScreenKeys own) => own.On("F12", "leave", own.Close));
+        }), keys => keys.Type("Ann").Click("Save").Click("Ann").Press(ConsoleKey.End).Type("e").Click("Save").Press(ConsoleKey.F12));
+        Assert.Equal(["Save Ann", "Save Anne"], answers);
+    }
 }

@@ -109,6 +109,12 @@ internal interface IQuestion
     /// <summary>Checks the answer and remembers it. When it is not good the question shows why.</summary>
     bool Accept(bool finish);
 
+    /// <summary>The form or the dialog around it is answered, so this question is too, with what it has accepted last.</summary>
+    void Finish();
+
+    /// <summary>An answered question takes keys and clicks again and keeps what is in it.</summary>
+    void Reopen();
+
     /// <summary>Runs the slow check of the answer. Null when there is none.</summary>
     Task<string?>? CheckSlowly(CancellationToken cancellationToken);
 

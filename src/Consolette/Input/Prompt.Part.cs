@@ -165,7 +165,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         Enter();
         if (_stage == PromptStage.Checking) ((IQuestion)this).EndCheck(CheckSlowly(_answer!, CancellationToken.None)?.GetAwaiter().GetResult());
         if (_stage != PromptStage.Done) return true; // a form goes to its next field, a wrong answer gets a message
-        _stage = PromptStage.Open;
+        Reopen();
         _onAnswer?.Invoke(_answer!);
         return _onAnswer is not null;
     }

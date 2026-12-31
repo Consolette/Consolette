@@ -25,7 +25,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     {
     }
 
-    /// <summary>Puts something into the dialog: a text, a table, a whole <see cref="Form"/> or one question.</summary>
+    /// <summary>Puts something into the dialog: a text, a table, a whole <see cref="Form"/>, or one question that has its answer afterwards.</summary>
     public Dialog Show(UiComponent content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -34,6 +34,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             if (_form is not null) throw new ArgumentException("A dialog can have one form. Put all questions into it.", nameof(content));
             _form = question as IInnerForm ?? new Form().Question(question);
             _form.IsInDialog = true;
+            _form.Inner.Reopen(); // another dialog can have asked it before
             _inForm = true;
         }
 
@@ -52,7 +53,9 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         return this;
     }
 
-    /// <summary>Sets the button that Esc presses. Without this it is the last one. A form is not checked for it.</summary>
+    /// <summary>
+    /// Sets the button that Esc presses, normally the last one. A form is not checked for it; when it has only one button, Esc cancels the dialog.
+    /// </summary>
     public Dialog Cancel(string button)
     {
         _way = button;
@@ -72,13 +75,13 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private List<Choice> Buttons => _buttons.Count == 0 ? [Ok] : _buttons;
 
-    /// <summary>The button of Esc.</summary>
-    private int Way => Find(_way) is >= 0 and var at ? at : Buttons.Count - 1;
+    /// <summary>The button of Esc, or -1: the only button of a form takes its answers, so it is no way out.</summary>
+    private int Way => Find(_way) is >= 0 and var at ? at : _form is not null && Buttons.Count == 1 ? -1 : Buttons.Count - 1;
 
     private int Find(string? text) => Buttons.ToList().FindIndex(button => string.Equals(button.Text, text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The button of Enter.</summary>
-    private int Start => HasDefault && Find(DefaultValue) is >= 0 and var at ? at : Buttons[0].Tone == Tone.Error ? Way : 0;
+    private int Start => HasDefault && Find(DefaultValue) is >= 0 and var at ? at : Buttons[0].Tone == Tone.Error ? Math.Max(0, Way) : 0;
 
     private int At => _moved ? Math.Clamp(_at, 0, Buttons.Count - 1) : Start;
 
@@ -223,6 +226,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private protected override bool Escaped()
     {
+        if (Way < 0) return false;
         Go(Way);
         ((IQuestion)this).Accept(finish: true);
         return true;
@@ -242,10 +246,13 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     // The program reads the answers from its form, so the form is answered together with the dialog.
     private protected override void Finished(string answer)
     {
-        if (_form is null || Find(answer) == Way) return;
-        IQuestion form = _form.Inner;
-        form.Accept(finish: true);
-        if (form.IsSlow) form.EndCheck(null); // the dialog has done this check already
+        if (_form is not null && Find(answer) != Way) _form.Inner.Finish();
+    }
+
+    private protected override void Reopen()
+    {
+        base.Reopen();
+        _form?.Inner.Reopen();
     }
 
     private protected override bool ChecksWhileTyping => false;
@@ -408,10 +415,10 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private Row KeyRow(int room, UiTheme theme)
     {
         if (Edited?.MarkKeys is { Length: > 0 } marked) return PromptLook.Keys(room, string.Empty, theme, marked);
-        if (_inForm) return PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", "next"), ("Esc", Buttons[Way].Text.ToLowerInvariant()));
-        (string, string) enter = ("Enter", Buttons[At].Text.ToLowerInvariant()), escape = ("Esc", Buttons[Way].Text.ToLowerInvariant());
+        (string, string) enter = ("Enter", Buttons[At].Text.ToLowerInvariant()), escape = ("Esc", Way < 0 ? "cancel" : Buttons[Way].Text.ToLowerInvariant());
+        if (_inForm) return PromptLook.Keys(room, string.Empty, theme, ("Tab", "next"), ("Enter", "next"), escape);
         (string, string) move = (Lined && _hidden == 0 ? "↑↓" : "←→", "move"); // a long text needs the others for itself
-        return Buttons.Count == 1 ? PromptLook.Keys(room, string.Empty, theme, enter)
+        return Buttons.Count == 1 ? Way < 0 ? PromptLook.Keys(room, string.Empty, theme, enter, escape) : PromptLook.Keys(room, string.Empty, theme, enter)
             : At == Way ? PromptLook.Keys(room, string.Empty, theme, move, enter) : PromptLook.Keys(room, string.Empty, theme, move, enter, escape);
     }
 

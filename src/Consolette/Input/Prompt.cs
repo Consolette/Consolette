@@ -601,7 +601,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     {
         if (_stage != PromptStage.Open) Clear();
         (_badPaste, _inPaste) = (string.Empty, false);
-        (_stage, _refused, _problem, AnswersNow) = (PromptStage.Open, false, string.Empty, false);
+        (_refused, _problem, AnswersNow) = (false, string.Empty, false);
+        Reopen();
         _focused ??= true;
     }
 
@@ -729,6 +730,19 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         if (_stage == PromptStage.Done) Finished(answer!);
         return true;
     }
+
+    void IQuestion.Finish()
+    {
+        if (_stage != PromptStage.Open) return; // a line of a pipe has answered it already
+        Edited?.Unmark();
+        _stage = PromptStage.Done;
+        Finished(_answer!);
+    }
+
+    void IQuestion.Reopen() => Reopen();
+
+    /// <summary>See <see cref="IQuestion.Reopen"/>. A form opens its fields too.</summary>
+    private protected virtual void Reopen() => _stage = PromptStage.Open;
 
     Task<string?>? IQuestion.CheckSlowly(CancellationToken cancellationToken) => CheckSlowly(_answer!, cancellationToken);
 

@@ -237,5 +237,9 @@ public sealed class Form<[DynamicallyAccessedMembers(ObjectMaker<object>.Members
         }
     }
 
-    private protected override void Finished(T answer) => Becomes(_object.Keep(answer, AnsweredNames));
+    private protected override void Finished(T answer)
+    {
+        base.Finished(answer);
+        Becomes(_object.Keep(answer, AnsweredNames));
+    }
 }
