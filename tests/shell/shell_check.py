@@ -882,7 +882,7 @@ def spins():
         """The screen after Ctrl+C, how long it took, and whether the command goes on. found: the folder is a real one a moment later, so the command begins."""
         os.symlink("./" * 500 + "l", home + "/l")
         # The shell stays at the end, or the system would end a command that goes on alone.
-        shell = Shell(["sh", "-c", f"trap : INT; PATH={'l:' * 50000}$PATH; $HOME/bin/cui spin Deploy -- work; echo it ended; sleep 2"], home)
+        shell = Shell(["sh", "-c", f"trap : INT; PATH={'l:' * 50000}$PATH; $HOME/bin/cui spin Deploy -- work; echo it ended; sleep 4"], home)
         try:
             shell.read(" {100}", 20)  # cui begins with a line of its own, and then it looks for the command
             shell.read("no such text", 0.5)
@@ -896,6 +896,8 @@ def spins():
                 shell.read("no such text", 0.05)
             took = time.time() - began
             shell.read("no such text", 0.3)
+            while lives(home + "/number") and time.time() - began < took + 1.5:
+                shell.read("no such text", 0.05)
             return shell.shown().strip(), took, lives(home + "/number")
         finally:
             shell.close()

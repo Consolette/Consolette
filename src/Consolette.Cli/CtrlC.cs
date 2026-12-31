@@ -17,15 +17,19 @@ internal sealed class CtrlC : IDisposable
     private long _began;
 
     /// <param name="say">Says that the work was cancelled.</param>
+    /// <summary>Gives Ctrl+C to a program.</summary>
+    internal Action<int> GiveTo { get; init; } = process => _ = Send(process, 2); // SIGINT
+
     public CtrlC(Action say) => _signals = [.. new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP }.Select(one => PosixSignalRegistration.Create(one, _ => Came(one, say)))];
 
-    private void Came(PosixSignal signal, Action say)
+    internal void Came(PosixSignal signal, Action say)
     {
+        long when = Environment.TickCount64; // on a busy computer it can take long until it is its turn
         _came.Set();
         if (!_gate.TryEnter(2000)) return; // the start of the command hangs, and this program ends all the same
         try
         {
-            if (signal == PosixSignal.SIGINT) PassOn();
+            if (signal == PosixSignal.SIGINT) PassOn(when);
             Once(say);
         }
         finally
@@ -38,9 +42,9 @@ internal sealed class CtrlC : IDisposable
     /// The terminal sends Ctrl+C to the programs that are there. A command that began only a moment ago may have missed it, and then it would go
     /// on alone.
     /// </summary>
-    private void PassOn()
+    private void PassOn(long when)
     {
-        if (_command != 0 && Environment.TickCount64 - _began < 500 && !OperatingSystem.IsWindows()) _ = Send(_command, 2); // SIGINT
+        if (_command != 0 && when - _began < 500 && !OperatingSystem.IsWindows()) GiveTo(_command);
     }
 
     /// <summary>
