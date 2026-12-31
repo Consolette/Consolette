@@ -243,7 +243,7 @@ public static class ExportExamples
                 report.InPane("report.svg").Print();
                 """),
         Example.Of("Export", "A program as a film", "The file plays by itself, for example in the README of your project: .svg without a script, or .cast for a player. Keys are typed like a person types them.",
-            () => Scenes(UI.Film(Hello, keys => keys.Type("Ann").Wait(2).Enter().Wait(2).Down().Enter(), width: 24)),
+            () => Scenes(UI.Film(Hello, keys => keys.Type("Ann").Enter().Down().Enter(), width: 24)),
             code: """
                 void Hello()
                 {
@@ -252,13 +252,13 @@ public static class ExportExamples
                     UI.Ok($"{name} lives in {city}");
                 }
 
-                Film film = UI.Film(Hello, keys => keys.Type("Ann").Wait(2).Enter().Wait(2).Down().Enter(), width: 24);
+                Film film = UI.Film(Hello, keys => keys.Type("Ann").Enter().Down().Enter(), width: 24);
                 film.Save("hello.svg");
                 film.Save("hello.cast");
                 new Columns(
-                    film.At(2).InPane("2 s"),
-                    film.At(4.5).InPane("4.5 s"),
-                    film.At(9).InPane("9 s")).Print();
+                    film.At(1.2).InPane("1.2 s"),
+                    film.At(1.6).InPane("1.6 s"),
+                    film.At(3).InPane("3 s")).Print();
                 """),
         Example.Of("Export", "One component", "The ending of the file says how: .svg, .html, .md, .txt or .ansi.",
             () => new Stack(Table.From(servers.Take(3)), UI.Markup("<success>✓</> servers.svg, servers.html, servers.md")),
@@ -320,7 +320,7 @@ public static class ExportExamples
         UI.Ok($"{name} lives in {city}");
     }
 
-    private static Columns Scenes(Film film) => new(film.At(2).InPane("2 s"), film.At(4.5).InPane("4.5 s"), film.At(9).InPane("9 s"));
+    private static Columns Scenes(Film film) => new(film.At(1.2).InPane("1.2 s"), film.At(1.6).InPane("1.6 s"), film.At(3).InPane("3 s"));
 
     private static void Sure()
     {

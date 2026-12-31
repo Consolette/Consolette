@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -31,18 +32,62 @@ public sealed class FilmTests
     }
 
     [Fact]
-    public void Wait_gives_the_viewer_time_and_nobody_waits_for_it()
+    public void Wait_takes_its_time_as_long_as_the_program_runs()
     {
-        long start = Environment.TickCount64;
-        var film = UI.Film(Greet, keys => keys.Type("A").Wait(60).Enter(), width: 30);
-        Assert.InRange(film.Length.TotalSeconds, 60, 90);
-        Assert.Equal("? Name  A", film.At(40).Text);
-        Assert.InRange(Environment.TickCount64 - start, 0, 30_000);
+        long began = Stopwatch.GetTimestamp();
+        var film = UI.Film(Greet, keys => keys.Type("A").Wait(1).Enter().Wait(60), width: 30);
+        Assert.InRange(Stopwatch.GetElapsedTime(began).TotalSeconds, 0.9, 30); // nothing can change after the end, so nobody waits for that
+        Assert.InRange(film.Length.TotalSeconds, 61, 90);
+        Assert.Equal("? Name  A", film.At(1.6).Text);
+        Assert.Equal("✓ Name  A\n✓ Hello A", film.At(50).Text);
         double length = film.Length.TotalSeconds;
         Assert.Equal(length / 2, film.Speed(2).Length.TotalSeconds, precision: 3);
-        Assert.Equal("? Name  A", film.At(20).Text);
+        Assert.Equal("? Name  A", film.At(0.8).Text);
         // A test has the same keys and does not wait at all.
         Assert.True(UI.Test(Greet, keys => keys.Type("A").Wait(60).Enter()).Contains("Hello A"));
+    }
+
+    [Fact]
+    public void What_other_threads_do_meanwhile_is_in_the_film()
+    {
+        var orders = new DataGrid<string>("Orders", []).Column("Name", order => order).Follow();
+        int drawn = 0;
+        var work = new Thread(() =>
+        {
+            for (int i = 1; i <= 5; i++)
+            {
+                orders.Add($"order {i}");
+                SpinWait.SpinUntil(() => Volatile.Read(ref drawn) == i, 20_000);
+                Thread.Sleep(100); // a picture that stands this long is in the film, however busy the computer is
+            }
+        });
+        var film = UI.Film(() => UI.FullScreen(screen =>
+        {
+            screen.Show(() =>
+            {
+                Volatile.Write(ref drawn, orders.VisibleItems.Count);
+                return orders;
+            });
+            work.Start();
+            while (work.IsAlive) screen.ReadKey(TimeSpan.FromMilliseconds(20));
+        }), keys => keys.Wait(60), width: 40, height: 10);
+        var seen = Enumerable.Range(0, (int)(film.Length.TotalSeconds * 100)).Select(i => Regex.Count(film.At(i * 0.01).Text, @"order \d")).Distinct();
+        Assert.Equal([1, 2, 3, 4, 5], seen.Where(count => count > 0)); // the window is empty at the start and at the end
+    }
+
+    [Fact]
+    public async Task Who_stops_the_program_does_not_wait_for_the_film()
+    {
+        long began = Stopwatch.GetTimestamp();
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(0.3));
+        Assert.ThrowsAny<OperationCanceledException>(() => UI.Film(() => new TextBox("Name").Ask(cancel.Token), keys => keys.Wait(60).Enter()));
+        using var again = new CancellationTokenSource(TimeSpan.FromSeconds(0.3));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UI.Film(() => UI.FullScreen(async screen =>
+        {
+            screen.Show("Page");
+            await screen.ReadKeyAsync(again.Token);
+        }), keys => keys.Wait(60).Enter()));
+        Assert.InRange(Stopwatch.GetElapsedTime(began).TotalSeconds, 0.6, 30);
     }
 
     [Fact]

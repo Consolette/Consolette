@@ -210,7 +210,7 @@ public sealed partial class UiScreen : IDisposable
     /// <summary>Waits for a key, but not longer than this. Returns null when no key was pressed.</summary>
     public ConsoleKeyInfo? ReadKey(TimeSpan timeout) => Next(timeout);
 
-    private ConsoleKeyInfo? Next(TimeSpan? timeout)
+    private ConsoleKeyInfo? Next(TimeSpan? timeout, CancellationToken cancellationToken = default)
     {
         if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
         _turn?.WaitForOthers();
@@ -218,7 +218,7 @@ public sealed partial class UiScreen : IDisposable
         do
         {
             DrawOld();
-            if (_reader is UiKeys keys && !WaitsFor(keys, timeout, began)) return null;
+            if (_reader is UiKeys keys && !WaitsFor(keys, timeout, began, cancellationToken)) return null;
         }
         while (!TakesNext());
         return Taken();

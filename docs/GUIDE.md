@@ -849,6 +849,8 @@ UI.Film(
     keys => keys.Type("Ann").Enter()).Save("hello.svg");
 ```
 
+Keys are typed as a person types them. `keys.Wait(4)` gives the viewer four seconds, and the program works on meanwhile, so a dashboard moves.
+
 `UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions. What the program sets there, for example `UI.Theme` or `UI.Language`, is for that person alone. For a browser there is a shorter way, see [In the browser](#in-the-browser).
 
 ## Test your program

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Consolette.Tests;
 
-/// <summary>The time in a test and in a film. It passes at once, and in a test only where the test waits.</summary>
+/// <summary>The time in a test and in a film. In a test it only passes where the test waits, and at once.</summary>
 public sealed class PassingTimeTests
 {
     private static TimeSpan Seconds(double seconds) => TimeSpan.FromSeconds(seconds);
@@ -265,10 +265,11 @@ public sealed class PassingTimeTests
         {
             var clock = new TimeCounter("Work");
             UI.FullScreen(() => clock);
-        }, keys => keys.Wait(4).Type("q"), width: 30, height: 4);
-        Assert.InRange(film.Length.TotalSeconds, 4, 8);
-        Assert.Matches(@"1\.[4-6] s", film.At(1.6).Text);
-        Assert.Matches(@"3\.[4-6] s", film.At(3.6).Text);
+        }, keys => keys.Wait(2).Type("q"), width: 30, height: 4);
+        Assert.InRange(film.Length.TotalSeconds, 2, 25);
+        double[] shown = [.. Enumerable.Range(0, 40).Select(i => film.At(i * 0.05).Text.Split(' ').Select(word => double.TryParse(word, out double time) ? time : 0).Max())];
+        Assert.InRange(shown.Distinct().Count(), 6, 25); // the clock has tenths of a second
+        Assert.All(shown.Select((time, i) => i * 0.05 - time), late => Assert.InRange(late, -0.1, 1.5));
     }
 
     [Fact]

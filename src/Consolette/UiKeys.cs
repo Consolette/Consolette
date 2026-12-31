@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using System.Text;
@@ -20,6 +21,7 @@ public sealed class UiKeys : IInputReader
     private readonly MemoryOutput _screen;
     private readonly UiOutput? _outside;
     private TimeSpan _waited; // so much of the next step has passed
+    private bool _hasEnded; // the program
     private ExceptionDispatchInfo? _failed;
 
     internal UiKeys(MemoryOutput screen, UiOutput? outside) => (_screen, _outside) = (screen, outside);
@@ -175,8 +177,8 @@ public sealed class UiKeys : IInputReader
     }
 
     /// <summary>
-    /// Waits before the next key, as a person does: clocks go on, short messages go away, and a time limit can end. In a test this time passes at once, and
-    /// no other time passes there.
+    /// Waits before the next key, as a person does: clocks go on, short messages go away, and a time limit can end. In a test this time passes at once, in a
+    /// film it takes as long as it says, so the work of other threads is in it too.
     /// </summary>
     public UiKeys Wait(double seconds)
     {
@@ -203,11 +205,8 @@ public sealed class UiKeys : IInputReader
     /// <summary>The next key for the program.</summary>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        while (LetTimePass())
-        {
-            // Who asks for a key does not look at the time.
-        }
+        do cancellationToken.ThrowIfCancellationRequested();
+        while (LetTimePass()); // who asks for a key does not look at the time
 
         if (_steps.Count == 0) Fail(new InvalidOperationException($"The program waits for a key, but {Name} has no more keys.{Shown(_screen.Window())}"));
         Step step = _steps.Dequeue();
@@ -226,7 +225,7 @@ public sealed class UiKeys : IInputReader
         if (!_steps.TryPeek(out Step step) || step.Wait == default) return false;
         long rest = (step.Wait - _waited).Ticks;
         if (most is { } limit) rest = Math.Min(rest, Math.Max(limit.Ticks, step.Wait.Ticks / 1000)); // nobody looks at more than a thousand pictures
-        _waited += Pass(TimeSpan.FromTicks(rest));
+        _waited += _screen.IsTest || _hasEnded ? Pass(TimeSpan.FromTicks(rest)) : Work(TimeSpan.FromTicks(rest));
         if (_waited < step.Wait) return true;
         _waited = default;
         _steps.Dequeue();
@@ -245,7 +244,18 @@ public sealed class UiKeys : IInputReader
         return true;
     }
 
-    /// <summary>A film shows what moves meanwhile, so there only a part of the time passes. The result is how much it was.</summary>
+    /// <summary>
+    /// Nobody knows what the threads of a program do and how long that takes, so a film really waits for them. It shows what moves meanwhile, so only a part of
+    /// the time passes here. The result is how much it was.
+    /// </summary>
+    private static TimeSpan Work(TimeSpan time)
+    {
+        long began = Stopwatch.GetTimestamp();
+        Thread.Sleep(time > Frame ? Frame : TimeSpan.FromMilliseconds(Math.Ceiling(time.TotalMilliseconds)));
+        return Stopwatch.GetElapsedTime(began);
+    }
+
+    /// <summary>Lets the time pass at once. In a film only a part of it, as above.</summary>
     private TimeSpan Pass(TimeSpan time)
     {
         if (!_screen.IsTest && time > Frame) time = Frame;
@@ -293,6 +303,7 @@ public sealed class UiKeys : IInputReader
     internal void End()
     {
         _screen.Stop();
+        _hasEnded = true;
         while (LetTimePass())
         {
             // The program does not see it any more, but a film goes on.

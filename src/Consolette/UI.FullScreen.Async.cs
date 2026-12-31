@@ -137,7 +137,7 @@ public sealed partial class UiScreen
     private async Task<ConsoleKeyInfo?> NextAsync(TimeSpan? timeout, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (ReaderFor(timeout) is not IKeySource keys) return Next(timeout);
+        if (ReaderFor(timeout) is not IKeySource keys) return Next(timeout, cancellationToken);
         var wait = new Waiting(timeout);
         Interlocked.Increment(ref _waits);
         Interlocked.Increment(ref _reads);
@@ -223,7 +223,7 @@ public sealed partial class UiScreen
     /// <summary>True when the time of <see cref="ChangesIn"/> is over.</summary>
     private bool HasChanged => Volatile.Read(ref _changesAt) is < long.MaxValue and var at && _output.Clock.GetTimestamp() >= at;
 
-    // ------------------------------------------------------------------ tests and films, where the time passes at once
+    // ------------------------------------------------------------------ tests and films, where the keys say how much time passes
 
     /// <summary>The time until the picture changes by itself, but not more than <paramref name="most"/>.</summary>
     internal TimeSpan? UntilChange(TimeSpan? most)
@@ -256,13 +256,14 @@ public sealed partial class UiScreen
     }
 
     /// <summary>Lets the time pass that the test waits before its next key. False when the time of the program, which <paramref name="began"/> then, is over first.</summary>
-    private bool WaitsFor(UiKeys keys, TimeSpan? timeout, long began)
+    private bool WaitsFor(UiKeys keys, TimeSpan? timeout, long began, CancellationToken cancellationToken)
     {
         TimeProvider clock = _output.Clock;
         // Who only looks whether there is a key does something else meanwhile, and that takes some time too.
         TimeSpan? limit = timeout is not { } time || time == Timeout.InfiniteTimeSpan ? null : time.TotalMilliseconds < Beat ? TimeSpan.FromMilliseconds(Beat) : time;
         while (limit - clock.GetElapsedTime(began) is not { Ticks: <= 0 })
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!keys.LetTimePass(UntilChange(limit - clock.GetElapsedTime(began)))) return true;
             Passed();
         }

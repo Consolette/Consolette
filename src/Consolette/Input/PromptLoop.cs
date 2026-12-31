@@ -148,7 +148,7 @@ internal static class PromptLoop
                 {
                     // A reader without a keyboard behind it: no more keys means that nobody will answer.
                     if (check is not null || works) Thread.Sleep(5);
-                    else if (reader is UiKeys test && Passes(test, left)) continue;
+                    else if (reader is UiKeys test && Passes(test, left)) cancellationToken.ThrowIfCancellationRequested(); // in a film that takes time
                     else if (reader.TryReadKey(out ConsoleKeyInfo own, cancellationToken)) Step(own);
                     else if (left is null) throw new OperationCanceledException("There are no more keys.", cancellationToken);
                     else Thread.Sleep(5);
