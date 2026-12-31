@@ -357,7 +357,7 @@ class Visit:
         end = time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0:
             try:
-                return self.run(f"new Promise(done => {{ const end = performance.now() + {left * 1000}, look = () => {{ let found = false; try {{ found = {script}; }} catch {{ }}"
+                return self.run(f"new Promise(done => {{ const end = performance.now() + {left * 1000}, look = async () => {{ let found = false; try {{ found = await ({script}); }} catch {{ }}"
                                 " if (found || performance.now() > end) done(found); else setTimeout(look, 4); }; look(); })")
             except RuntimeError:
                 time.sleep(.02)
@@ -467,6 +467,12 @@ class Visit:
     def tap(self, x, y):
         self.order("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
         self.order("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
+
+    def begins(self, x, y):
+        """A finger on the text opens the keyboard of a phone, but only when the program shows that somebody can type."""
+        self.until("!document.querySelector('#caret').hidden")
+        self.tap(x, y)
+        return self.until("document.activeElement.id === 'keys'")
 
     def swipe(self, x, y, down):
         self.order("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
@@ -685,8 +691,8 @@ class Parts:
 
         # The keyboard of a phone sends no keys but words, and it corrects them later.
         visit = self.visit("words", 390, 844, dark=False, touch=True, system="Android")
-        visit.sees("? Word").tap(120, 300)
-        test("a tap on the text opens the keyboard", visit.until("document.activeElement.id === 'keys'"), visit.run("document.activeElement.outerHTML.slice(0, 80)"))
+        visit.sees("? Word")
+        test("a tap on the text opens the keyboard", visit.begins(120, 300), visit.run("document.activeElement.outerHTML.slice(0, 80)"))
         for part in ("L", "Lo", "Lon", "Lond", "Londn"):
             visit.order("Input.imeSetComposition", text=part, selectionStart=len(part), selectionEnd=len(part))
         visit.sees("Londn")
@@ -725,8 +731,7 @@ class Parts:
         self.done(visit)
 
         visit = self.visit("words", 390, 844, dark=False, touch=True, system="Android")
-        visit.sees("? Word").tap(120, 300)
-        visit.until("document.activeElement.id === 'keys'")
+        visit.sees("? Word").begins(120, 300)
         def composes(*parts):
             for part in parts:
                 visit.order("Input.imeSetComposition", text=part, selectionStart=len(part), selectionEnd=len(part))
@@ -771,7 +776,7 @@ class Parts:
         visit = self.visit("notes", system="Mac")
         visit.sees("saved -.")
         def at(text, letter=0):
-            row = next(i for i, row in enumerate(visit.rows()) if text in row)
+            row = next(i for i, row in enumerate(visit.sees(text).rows()) if text in row)
             return visit.place(visit.rows()[row].index(text) + letter, row)
         same("the pointer shows where a text can be typed", [visit.run(f"getComputedStyle(document.elementFromPoint({x}, {y})).cursor") for x, y in (at("Evan"), at("other"))], ["text", "default"])
         visit.drag(at("Evan"), at("Evan", 3))
@@ -842,7 +847,7 @@ class Parts:
     def menus(self):
         visit = self.visit("desk", system="Mac")
         def at(text, letter=0):
-            row = next(i for i, row in enumerate(visit.rows()) if text in row)
+            row = next(i for i, row in enumerate(visit.sees(text).rows()) if text in row)
             return visit.place(visit.rows()[row].index(text) + letter, row)
         def gone(text):
             return visit.until(f"!{SHOWN}.join().includes({json.dumps(text)})")
@@ -946,9 +951,9 @@ class Parts:
 
     def size(self):
         visit = self.visit("size", width=1000, height=640, system="Mac")
-        visit.sees("right below").types("Enter")
+        visit.sees("? Go").types("Enter")
         columns, lines = visit.size()
-        visit.sees(f"{columns} columns")
+        visit.sees(f"{columns} columns\n? Go")
         rows = visit.rows()
         at = rows.index("right below")
         same("a full row makes no empty one below it", rows[at - 1], "x" * columns)
@@ -958,7 +963,7 @@ class Parts:
         visit.page.size(520, 420)
         test("the page takes the new size", visit.until(f"{SHOWN}.filter(row => row.startsWith('x')).length > 1"), visit.text())
         smaller = visit.size()
-        visit.types("Enter").sees(f"{smaller[0]} columns")
+        visit.types("Enter").sees(f"{smaller[0]} columns\n? Go")
         test("nothing stands beside the window", visit.run("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view').scrollWidth <= document.querySelector('#view').clientWidth"))
         rows = visit.rows()
         first = next(i for i, row in enumerate(rows) if row.startswith("word1 "))
@@ -1190,7 +1195,7 @@ class Parts:
         test("a password is not shown", visit.until("document.querySelector('#answer').type === 'password'"))
         visit.types("secret", "Enter").sees("got 6 signs")
         test("the next answer is shown again", visit.until("document.querySelector('#answer').type === 'text'"))
-        visit.sees("Color").types("2", "Enter").sees("got Green")
+        visit.sees("Color").types("2", "Enter").sees("got Green\nGo:\n>")
         text = visit.text()
         test("nothing is there twice and no sign is a drawing", text.count("got <Ann>") == 1 and not re.search(r"[─-╿⠀-⣿✓❯]", text), text)
         names = [(node["role"]["value"], node["name"]["value"]) for node in visit.order("Accessibility.getFullAXTree")["nodes"] if node.get("name", {}).get("value") and not node["ignored"]]
