@@ -20,6 +20,7 @@ PROGRAMS = {  # name: the program, more for the project file, how many KB it can
     "time": ('UI.Time("Work", () => { });', "", 1300),
     "table": (TABLE, "", 1400),
     "table_small": (TABLE, SMALL, 850),
+    "grid": ('new DataGrid<string>(["api", "db"]).Browse();', "", 2700),
     "serve": ('await UI.Serve(() => UI.Ok("Saved"), server => server.Port(0), new CancellationTokenSource(500).Token);', "", 3900),
 }
 ROOM = 1 if platform.system() == "Darwin" else 1.1  # the limits are from a Mac, other systems have a little larger files

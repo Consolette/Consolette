@@ -165,7 +165,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     {
         var rows = new List<Row>();
         GridRows<T> data = view.Rows;
-        int[] visible = data.Visible;
+        Grown<int> visible = data.Visible;
         for (int i = 0; i < Math.Min(visible.Length, MostPlainRows); i++)
         {
             int at = visible[i];

@@ -162,7 +162,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (view.Place >= _top + shown) _top = view.Place - shown + 1;
         _top = Math.Clamp(_top, 0, count - shown);
 
-        TableCell[][] cells = data.Needs.Cells(data.Items, data.Visible.AsSpan(_top, shown));
+        TableCell[][] cells = data.Needs.Cells(data.Items, data.Visible.Span.Slice(_top, shown));
         int gutter = Gutter(view, room), bar = count > shown && room >= 12 ? 2 : 0;
         (List<int> columns, int[] widths) = Choose(data, Math.Max(1, room - gutter - bar), costs);
         _shownColumns = columns.Count;
@@ -471,6 +471,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             if (marked.Length > 0) Add(marked, string.Empty);
             if (chosen.Length > 0) Add(chosen, string.Empty);
             Add(Said($"{count:N0} of {all:N0}"), string.Empty);
+            AddNews();
         }
         else
         {
@@ -478,6 +479,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             if (chosen.Length > 0) Add(chosen, string.Empty);
             if (count == 0 && all > 0) Add(Said($"{0} of {all:N0}"), string.Empty);
             else if (all > 0) AddWhole(Said($"{view.Place + 1:N0} of {count:N0}"), count == all ? string.Empty : Said($"{view.Place + 1:N0} of {count:N0} from {all:N0}"));
+            AddNews();
             if (_shownColumns < data.Columns.Count) AddWhole(Said($"{_shownColumns} of {data.Columns.Count}"), Said($"{_shownColumns} of {data.Columns.Count} columns"));
             // The arrow in the header says it too, and nobody can guess the keys of the program.
             if (data.SortedBy >= 0 && (!_own.Any || room >= 110)) Add(string.Empty, Said("sorted by") + " ", data.Columns[data.SortedBy].Spec.Header.PlainText + (data.IsDescending ? " ▼" : " ▲"));
@@ -494,12 +496,18 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         void AddWhole(string strong, string whole) =>
             Add(strong, whole.StartsWith(strong, StringComparison.Ordinal) ? whole[strong.Length..] : whole.Length == 0 ? whole : " " + whole);
 
-        void Add(string strong, string quiet, string last = "")
+        void AddNews()
+        {
+            if (view.News is > 0 and var news) Add(news == 1 ? Said("1 new row") : Said($"{news:N0} new rows"), string.Empty, style: theme.AccentStyle);
+            else if (view.Sticks) Add(string.Empty, Said("following"));
+        }
+
+        void Add(string strong, string quiet, string last = "", UiStyle? style = null)
         {
             int columns = CharacterWidth.Width(strong) + CharacterWidth.Width(quiet) + CharacterWidth.Width(last);
             if (row.Count > 0 && row.Columns() + 2 + columns > most) return;
             if (row.Count > 0) row.Put("  ", default);
-            row.Put(strong, theme.TextStyle).Put(quiet, theme.MutedStyle).Put(last, theme.AccentStyle.Bold(false));
+            row.Put(strong, style ?? theme.TextStyle).Put(quiet, theme.MutedStyle).Put(last, theme.AccentStyle.Bold(false));
         }
     }
 
@@ -521,6 +529,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. OwnNames];
         if (filtered) keys.Add(("Esc", "show all"));
         else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
+        if (view.Follow > 0 && !view.Sticks && !InText) keys.Insert(0, data is { SortedBy: >= 0, IsDescending: true } ? ("Home", "follow") : ("End", "follow"));
         if (_filtering) return [.. keys, ("↑↓", "move")];
         if (_shownColumns < data.Columns.Count) keys.Add(("←→", "columns"));
         return TypingFilters ? [.. keys, FilterKey, ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]

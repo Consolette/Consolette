@@ -52,7 +52,7 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     // Two more columns for the arrow of the order.
     private readonly Need[] _needs = [.. columns.Select((column, c) => before?[c] ?? new Need(CharacterWidth.Width(column.Spec.Header.PlainText) + 2))];
-    private T[]? _known; // the rows of the last look
+    private Grown<T>? _known; // the rows of the last look
 
     public Need this[int column] => _needs[column];
 
@@ -61,7 +61,7 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
         columns[column].Spec.Alignment ?? (_needs[column] is { HasNumbers: true, HasOthers: false } ? TextAlignment.Right : TextAlignment.Left);
 
     /// <summary>The widths that the columns want for these rows.</summary>
-    public int[] Widths(T[] items)
+    public int[] Widths(Grown<T> items)
     {
         Learn(items);
         var widths = new int[columns.Count];
@@ -75,7 +75,7 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
     }
 
     /// <summary>The cells of some rows. A component in a cell shows its first line.</summary>
-    public TableCell[][] Cells(T[] items, ReadOnlySpan<int> rows)
+    public TableCell[][] Cells(Grown<T> items, ReadOnlySpan<int> rows)
     {
         Learn(items);
         var cells = new TableCell[rows.Length][];
@@ -106,18 +106,19 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
         return cells;
     }
 
-    /// <summary>Looks at some hundred of these rows, when they are other ones than before.</summary>
-    private void Learn(T[] items)
+    /// <summary>Looks at some hundred of these rows, when they are other ones than before. When only some have been added it looks at them.</summary>
+    private void Learn(Grown<T> items)
     {
-        if (ReferenceEquals(items, _known)) return;
+        int from = items.SharedWith(_known), count = items.Length - from;
         _known = items;
-        int step = Math.Max(1, items.Length / Enough);
+        if (count == 0) return;
+        int step = Math.Max(1, count / Enough);
         for (int c = 0; c < columns.Count; c++)
         {
             Need need = _needs[c];
-            var some = new List<TableCell>(items.Length / step + 1);
+            var some = new List<TableCell>(count / step + 1);
             bool open = false;
-            for (int row = 0; row < items.Length; row += step)
+            for (int row = from; row < items.Length; row += step)
             {
                 TableCell cell = DataTable<T>.Cell(columns[c], items[row]);
                 some.Add(cell);
@@ -127,7 +128,7 @@ internal sealed class GridNeeds<[DynamicallyAccessedMembers(DynamicallyAccessedM
             }
 
             // Every row counts here: one price among whole numbers keeps its cents, and nothing jumps when it comes into the window.
-            for (int row = 0; open && step > 1 && columns[c].Spec.Format is null && row < items.Length; row++)
+            for (int row = from; open && step > 1 && columns[c].Spec.Format is null && row < items.Length; row++)
             {
                 object? value = columns[c].Value(items[row]);
                 need.Count(ValueFormat.DecimalsOf(value), ValueFormat.SizeOf(value));

@@ -7,10 +7,10 @@ namespace Consolette;
 /// The data of a grid: which rows are visible and in which order. It never changes, so every thread can read it: another order, another filter and other
 /// rows make new ones. The texts of all rows are read once, when the user begins to filter, so every further letter only compares texts.
 /// </summary>
-internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T[] items, List<TableColumn<T>> columns)
+internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(Grown<T> items, List<TableColumn<T>> columns)
 {
-    private string[]? _texts; // whoever needs them first reads them, and two threads at once would find the same
-    private int[]? _sorted;
+    private Grown<string>? _texts; // whoever needs them first reads them, and two threads at once would find the same
+    private GridOrder? _order; // null: the order of the data
     private int _name = -1;
 
     /// <summary>The text that is searched. Null: the texts of all cells.</summary>
@@ -20,9 +20,9 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     public Func<T, string, bool>? Fitting { get; init; }
 
     /// <summary>The numbers of the rows that are visible, in their order.</summary>
-    public int[] Visible { get; private set; } = Numbers(items.Length);
+    public Grown<int> Visible { get; private set; } = new(Numbers(0, items.Length));
 
-    public T[] Items { get; private set; } = items;
+    public Grown<T> Items { get; private set; } = items;
 
     public List<TableColumn<T>> Columns { get; private set; } = columns;
 
@@ -77,7 +77,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     /// <summary>Other rows, or the same ones with other values. The order and the filter stay.</summary>
     /// <param name="items">The rows.</param>
     /// <param name="columns">Their columns, when they say themselves which ones they have. Null: the same ones.</param>
-    public GridRows<T> With(T[] items, List<TableColumn<T>>? columns = null)
+    public GridRows<T> With(Grown<T> items, List<TableColumn<T>>? columns = null)
     {
         GridRows<T> rows = Copy();
         (rows.Items, rows._texts) = (items, null);
@@ -89,6 +89,46 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
 
         rows.Sort();
         return rows.Choose(rows.All());
+    }
+
+    /// <summary>The same rows, and more behind them. Only the new ones are looked at.</summary>
+    public GridRows<T> Longer(Grown<T> items)
+    {
+        GridRows<T> rows = Copy();
+        rows.Items = items;
+        int[] more = Numbers(Items.Length, items.Length), fitting = Words.Length == 0 ? more : rows.Fit(more);
+        if (_order is null)
+        {
+            rows.Visible = Visible.With(fitting);
+            return rows;
+        }
+
+        if (_order.With(more, rows.SortedValue) is not { } order)
+        {
+            rows.Sort();
+            return rows.Choose(rows.All());
+        }
+
+        rows._order = order;
+        if (Words.Length == 0) rows.Visible = order.Rows;
+        else if (order.Put(Visible.Span, fitting, rows.SortedValue) is { } visible) rows.Visible = new(visible);
+        else rows.Choose(order.Rows);
+        return rows;
+    }
+
+    /// <summary>So many visible rows have this number or a larger one.</summary>
+    public int CountFrom(int row)
+    {
+        if (row >= Items.Length) return 0;
+        ReadOnlySpan<int> visible = Visible.Span;
+        int count = 0, at = _order is null ? visible.BinarySearch(row) : 0;
+        if (_order is null) return visible.Length - (at < 0 ? ~at : at);
+        foreach (int one in visible)
+        {
+            if (one >= row) count++;
+        }
+
+        return count;
     }
 
     /// <summary>Where a column is among other ones, or -1. It is known by its name, or by its place, because the parts of a tuple have no names.</summary>
@@ -103,9 +143,19 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     private GridRows<T> Copy() => (GridRows<T>)MemberwiseClone();
 
     /// <summary>The numbers of all rows in their order.</summary>
-    private int[] All() => _sorted ?? Numbers(Items.Length);
+    private Grown<int> All() => _order?.Rows ?? new(Numbers(0, Items.Length));
 
-    private void Sort() => _sorted = SortedBy < 0 ? null : GridOrder.Sort(Array.ConvertAll(Items, item => Columns[SortedBy].Value(item)), IsDescending);
+    private void Sort()
+    {
+        _order = null;
+        if (SortedBy < 0) return;
+        var values = new object?[Items.Length];
+        for (int row = 0; row < values.Length; row++) values[row] = SortedValue(row);
+        _order = GridOrder.Of(values, IsDescending);
+    }
+
+    /// <summary>The value of a row in the column that decides the order.</summary>
+    private object? SortedValue(int row) => Columns[SortedBy].Value(Items[row]);
 
     /// <summary>Reads the texts of all rows, so that the first letter of the filter is as fast as the others.</summary>
     public void ReadTexts()
@@ -114,27 +164,27 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     }
 
     /// <summary>The place of a row among the visible ones, or -1.</summary>
-    public int PlaceOf(int row) => Array.IndexOf(Visible, row);
+    public int PlaceOf(int row) => SortedBy < 0 ? Math.Max(-1, Visible.Span.BinarySearch(row)) : Visible.Span.IndexOf(row);
 
-    private GridRows<T> Choose(int[] from)
+    private GridRows<T> Choose(Grown<int> from)
     {
-        if (Words.Length == 0)
-        {
-            Visible = from;
-            return this;
-        }
-
-        string[] texts = Fitting is null ? Texts() : [];
-        string typed = FilterText.Trim();
-        var found = new int[from.Length];
-        int count = 0;
-        foreach (int row in from)
-        {
-            if (Fitting is null ? Fits(texts[row]) : Fitting(Items[row], typed)) found[count++] = row;
-        }
-
-        Visible = found[..count];
+        Visible = Words.Length == 0 ? from : new(Fit(from.Span));
         return this;
+    }
+
+    /// <summary>The ones of these rows that fit the filter.</summary>
+    private int[] Fit(ReadOnlySpan<int> rows)
+    {
+        Grown<string>? texts = Fitting is null ? Texts() : null;
+        string typed = FilterText.Trim();
+        var found = new int[rows.Length];
+        int count = 0;
+        foreach (int row in rows)
+        {
+            if (texts is null ? Fitting!(Items[row], typed) : Fits(texts[row])) found[count++] = row;
+        }
+
+        return found[..count];
     }
 
     private bool Fits(string text)
@@ -147,26 +197,30 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         return true;
     }
 
-    private string[] Texts()
+    /// <summary>The texts of all rows. Every one is read only once.</summary>
+    private Grown<string> Texts()
     {
-        if (_texts is not null) return _texts;
-        var texts = new string[Items.Length];
+        Grown<string>? known = _texts;
+        int from = known?.Length ?? 0;
+        if (known is not null && from == Items.Length) return known;
+        var texts = new string[Items.Length - from];
         var text = new StringBuilder();
         for (int i = 0; i < texts.Length; i++)
         {
+            T item = Items[from + i];
             if (SearchBy is not null)
             {
-                texts[i] = Fuzzy.Fold(SearchBy(Items[i]) ?? string.Empty);
+                texts[i] = Fuzzy.Fold(SearchBy(item) ?? string.Empty);
                 continue;
             }
 
             text.Clear();
             // The sign between the cells is never typed, so a word is only found inside one cell.
-            foreach (TableColumn<T> column in Columns) text.Append(TextOf(column, Items[i])).Append('\n');
+            foreach (TableColumn<T> column in Columns) text.Append(TextOf(column, item)).Append('\n');
             texts[i] = Fuzzy.Fold(text.ToString());
         }
 
-        return _texts = texts;
+        return _texts = known is null ? new(texts) : known.With(texts);
     }
 
     /// <summary>The text of a cell as it is shown. A chart or another component is found by its value.</summary>
@@ -188,8 +242,8 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     public bool GoesOn(string start)
     {
         if (Fitting is not null) return false;
-        string[] texts = Texts();
-        foreach (int row in Visible)
+        Grown<string> texts = Texts();
+        foreach (int row in Visible.Span)
         {
             if (texts[row].Contains(start, StringComparison.Ordinal)) return true;
         }
@@ -197,10 +251,10 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         return false;
     }
 
-    private static int[] Numbers(int count)
+    private static int[] Numbers(int from, int to)
     {
-        var all = new int[count];
-        for (int i = 0; i < count; i++) all[i] = i;
+        var all = new int[to - from];
+        for (int i = 0; i < all.Length; i++) all[i] = from + i;
         return all;
     }
 }

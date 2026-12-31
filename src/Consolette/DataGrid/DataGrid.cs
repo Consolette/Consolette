@@ -85,7 +85,12 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
     private protected override (string Key, string What)[] MainKeys =>
         IsLooking ? [("Enter", "details"), ("q", "close")] : [("Enter", "take"), ("Esc", "cancel")];
 
-    private protected override int StartRow(T[] items) => HasDefault ? Array.IndexOf(items, DefaultValue) : -1;
+    private protected override int StartRow(Grown<T> items)
+    {
+        int row = HasDefault ? 0 : items.Length;
+        while (row < items.Length && !EqualityComparer<T>.Default.Equals(items[row], DefaultValue)) row++;
+        return row < items.Length ? row : -1;
+    }
 
     private protected override void DefaultChanged(T value) => Changed();
 

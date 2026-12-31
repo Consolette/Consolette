@@ -136,7 +136,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     // ------------------------------------------------------------------ the data
 
     /// <summary>The rows that are visible now, in their order.</summary>
-    public IReadOnlyList<T> VisibleItems => Newest().ItemsOf(view => view.Rows.Visible);
+    public IReadOnlyList<T> VisibleItems => VisibleIn(Newest());
+
+    private static T[] VisibleIn(View view) => view.ItemsOf(view.Rows.Visible.Span);
 
     /// <summary>The row the user is on.</summary>
     public T? CurrentItem => Newest() is { Current: >= 0 and var row } view ? view.Rows.Items[row] : default;
@@ -148,9 +150,9 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private bool? IsChosen(int row) => Seen.Chosen?.Contains(row);
 
     /// <summary>These rows with the first order and the first filter.</summary>
-    private GridRows<T> First(T[] items)
+    private GridRows<T> First(Grown<T> items)
     {
-        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
+        List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items.Segment);
         var rows = new GridRows<T>(items, columns) { SearchBy = _searchBy, Fitting = _fits, WaitsForColumns = items.Length == 0 && ColumnsComeWithRows };
         if (_firstSort is (string header, bool descending) && !rows.WaitsForColumns)
         {
@@ -163,10 +165,32 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     }
 
     /// <summary>Other rows, or the same ones with other values, in the order and with the filter of before.</summary>
-    private GridRows<T> Next(GridRows<T> before, T[] items) =>
-        items.Length == 0 || !ColumnsComeWithRows ? before.With(items)
-        : before.WaitsForColumns ? First(items).Filtered(before.FilterText)
-        : before.With(items, TableDefaults.Columns(items));
+    /// <param name="before">The rows of before.</param>
+    /// <param name="items">All rows now.</param>
+    /// <param name="onlyMore">The first ones are the ones of before.</param>
+    private GridRows<T> Next(GridRows<T> before, Grown<T> items, bool onlyMore)
+    {
+        if (items.Length > 0 && ColumnsComeWithRows)
+        {
+            if (before.WaitsForColumns) return First(items).Filtered(before.FilterText);
+            if (!onlyMore || !HasColumnsOf(before, items.Segment[before.Items.Length..])) return before.With(items, TableDefaults.Columns(items.Segment));
+        }
+
+        return onlyMore ? before.Longer(items) : before.With(items);
+    }
+
+    /// <summary>Whether these rows bring no new column. What is only an <c>object</c> can be anything, so there nobody knows it before all are looked at.</summary>
+    private static bool HasColumnsOf(GridRows<T> rows, ArraySegment<T> more)
+    {
+        if (typeof(T) == typeof(object)) return false;
+        List<TableColumn<T>> columns = TableDefaults.Columns(more);
+        for (int c = 0; c < columns.Count; c++)
+        {
+            if (GridRows<T>.Same(columns, c, rows.Columns) < 0) return false;
+        }
+
+        return true;
+    }
 
     private bool ColumnsComeWithRows => _columns.Count == 0 && TableDefaults.ComeWithRows<T>();
 
@@ -180,10 +204,10 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     }
 
     /// <summary>The row where the cursor stands at first, or -1.</summary>
-    private protected virtual int StartRow(T[] items) => -1;
+    private protected virtual int StartRow(Grown<T> items) => -1;
 
     /// <summary>The numbers of the rows that have a check mark at first. Null in a grid without check marks.</summary>
-    private protected virtual HashSet<int>? ChosenAtStart(T[] items) => null;
+    private protected virtual HashSet<int>? ChosenAtStart(Grown<T> items) => null;
 
     /// <summary>A short text for a row: its first text.</summary>
     private protected string NameOf(T item)
@@ -196,7 +220,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private protected DataTable<T> ToTable()
     {
         View newest = Newest();
-        DataTable<T> table = new DataTable<T>(() => newest.ItemsOf(view => view.Rows.Visible), newest.Rows.Columns, _rowTones).Style(_style);
+        DataTable<T> table = new DataTable<T>(() => VisibleIn(newest), newest.Rows.Columns, _rowTones).Style(_style);
         return LabelText.Length > 0 ? table.Title(LabelText) : table;
     }
 
@@ -281,7 +305,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private const int FirstHead = ClickMap.Nothing - 1; // a click on the first column; the second one has one less
 
-    private T[]? _clickable; // the rows of the last picture that can be clicked
+    private Grown<T>? _clickable; // the rows of the last picture that can be clicked
 
     /// <summary>
     /// A click goes to a row, and in a table with check marks it switches it. Two quick clicks are Enter; where Enter does nothing they are two
@@ -447,17 +471,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         Move(view =>
         {
             bool again = view.Rows.SortedBy == _column;
-            return view with { Rows = again && view.Rows.IsDescending ? view.Rows.Sorted(-1, false) : view.Rows.Sorted(_column, again), Place = 0, Anchor = -1, Far = -1 };
+            return (view with { Rows = again && view.Rows.IsDescending ? view.Rows.Sorted(-1, false) : view.Rows.Sorted(_column, again) }).At(0);
         });
         _top = 0;
     }
 
-    /// <summary>The cursor stays on its row as long as the row is visible.</summary>
-    private void ChangeFilter() => Move(view =>
-    {
-        GridRows<T> rows = view.Rows.Filtered(_editor.Text);
-        return view with { Rows = rows, Place = Math.Max(0, rows.PlaceOf(view.Current)), Anchor = -1, Far = -1 };
-    });
+    private void ChangeFilter() => Move(view => view.Filtered(_editor.Text));
 
     private protected override void Clear() => Changed();
 
@@ -466,16 +485,15 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// <summary>Finds a row by its name, by the start of it when only one fits, or by its number.</summary>
     private protected string? Find(string text, out int found)
     {
-        T[] items = Data.Items;
-        string[] names = Array.ConvertAll(items, NameOf);
+        string[] names = [.. Data.Items.Segment.Select(NameOf)];
         string name = text.Trim();
         found = Array.IndexOf(names, name);
         if (found < 0) found = Array.FindIndex(names, other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase));
         if (found >= 0 || name.Length == 0) return found >= 0 ? null : Said("Please use the name of a row.");
         string start = Fuzzy.Fold(name);
-        int[] some = [.. Enumerable.Range(0, items.Length).Where(row => Fuzzy.Fold(names[row]).StartsWith(start, StringComparison.Ordinal)).Take(2)];
+        int[] some = [.. Enumerable.Range(0, names.Length).Where(row => Fuzzy.Fold(names[row]).StartsWith(start, StringComparison.Ordinal)).Take(2)];
         if (some.Length == 1) found = some[0];
-        else if (int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= items.Length) found = number - 1;
+        else if (int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= names.Length) found = number - 1;
         return found >= 0 ? null : Said($"Please use one of these: {string.Join(", ", names.Take(8)) + (names.Length > 8 ? ", …" : string.Empty)}.");
     }
 

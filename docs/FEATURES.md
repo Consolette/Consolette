@@ -367,6 +367,7 @@ public sealed class Member
 | Fold from the program | `JsonView.From(json).Fold("tags").Print()` | yes; `tree.Find("src")?.Fold()`, `FoldAll()`, and `OnToggle` and `OnChoose` say what the user does |
 | Read a long text | `UI.Pager("Manual", new Markdown("# Manual"))` | yes, with search, and `o` shows the headings of a Markdown text |
 | Read a text that grows | `new Pager().Follow().Add("Started").Show()` | yes, it says how many new lines there are; `await UI.Pager(lines)` takes an `IAsyncEnumerable<string>` |
+| A table that grows | `new DataGrid<string>([]).Follow().Add("Started").Browse()` | yes, from every thread; it stays at the newest row until the user goes up, then it counts the new ones |
 | Ask from a key or from another thread | `UI.FullScreen(() => "Hello", keys => keys.On("n", "new", () => UI.Ask("Name")))` | yes, in the last rows of the picture; Esc goes back to it. What others print comes after the window |
 | A question on top of the picture | `UI.Dialog("Delete it?", "This cannot be undone.", tone: Tone.Error)` | yes, dialogs on dialogs too |
 | A short message in the corner | `UI.Toast("Saved")` | yes |

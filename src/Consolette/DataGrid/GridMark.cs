@@ -12,7 +12,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult> : IMarking
     /// The rows that the user has marked with Shift and the arrows, with Ctrl+A or with the mouse, for example for a key of the program. Empty when nothing
     /// is marked.
     /// </summary>
-    public IReadOnlyList<T> MarkedItems => Newest().ItemsOf(view => view.Marked);
+    public IReadOnlyList<T> MarkedItems => MarkedIn(Newest());
+
+    private static T[] MarkedIn(View view) => view.ItemsOf(view.Marked);
 
     private protected override IMarking? Marking => this;
 
@@ -113,7 +115,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult> : IMarking
     private bool Copies()
     {
         View view = Seen;
-        int[] rows = view.Marked;
+        ReadOnlySpan<int> rows = view.Marked;
         if (rows.Length == 0) return false;
         var text = new StringBuilder();
         for (int i = 0; i < rows.Length; i++)

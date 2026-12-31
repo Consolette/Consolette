@@ -531,6 +531,18 @@ UI.FullScreen(table, keys => keys.Mouse());
 record Server(string Name, string Region);
 ```
 
+Rows can come while somebody looks, from every thread. With `Follow()` the table stays at the newest one. Who goes up reads in peace: the last line
+counts the new rows, and `End` follows again. The filter and the order stay, and in an order with the latest time first the new rows stand above.
+
+```csharp
+var orders = new DataGrid<Order>("Orders", [new(1041, "Ann")]).Follow();
+using var shop = new Timer(_ => orders.Add(new Order(1042, "Evan")), null, dueTime: 500, period: 500);
+
+orders.Browse();
+
+record Order(int Number, string Customer);
+```
+
 `UI.Pager` does the same as `UI.Browse` for a long text or any other component. `/` searches and `n` goes to the next match:
 
 ```csharp

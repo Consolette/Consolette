@@ -17,6 +17,7 @@ internal sealed class Unreleased
         ("JsonView", "From an object", "M:Consolette.UI.Json``1(``0,System.Text.Json.JsonSerializerOptions)"),
         ("TextBox", "Mark and copy", "M:Consolette.UiKeys.Drag(System.String,System.String)"),
         ("DataGrid", "Mark and copy rows", "P:Consolette.GridPrompt`3.MarkedItems"),
+        ("DataGrid", "Rows that come live", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
     ];
 
     /// <summary>

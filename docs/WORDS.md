@@ -54,6 +54,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 1 item
 1 line
 1 new line
+1 new row
 1 value
 1 value: {0}
 A new name is possible too.
@@ -523,6 +524,7 @@ yesterday
 {0} needs {1}, not "{2}".
 {0} needs {1}.
 {0} new lines
+{0} new rows
 {0} of {1}
 {0} of {1} chosen
 {0} of {1} columns

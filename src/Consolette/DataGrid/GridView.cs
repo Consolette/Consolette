@@ -23,22 +23,47 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         /// <summary>The numbers of the rows with a check mark. Null in a grid without check marks.</summary>
         public HashSet<int>? Chosen { get; init; }
 
+        /// <summary>Which call of <c>Follow</c> this view knows. 0: the grid does not follow.</summary>
+        public int Follow { get; init; }
+
+        /// <summary>The user is where new rows come, and stays there with every new one.</summary>
+        public bool Sticks { get; init; }
+
+        /// <summary>So many rows were there when the user was where new ones come. The ones behind them are new.</summary>
+        public int Known { get; init; } = Rows.Items.Length;
+
         /// <summary>The last place, or 0.</summary>
         public int Last => Math.Max(0, Rows.Visible.Length - 1);
+
+        /// <summary>The place where new rows come: the last one, and the first one in an order that begins with the largest value, such as the latest time.</summary>
+        public int End => Rows.SortedBy >= 0 && Rows.IsDescending ? 0 : Last;
+
+        /// <summary>So many visible rows have come while the user reads somewhere else.</summary>
+        public int News => Follow == 0 ? 0 : Rows.CountFrom(Known);
 
         /// <summary>The number of the row with the cursor in the data, or -1.</summary>
         public int Current => Rows.Visible.Length == 0 ? -1 : Rows.Visible[Place];
 
         /// <summary>The numbers of the marked rows in the data.</summary>
-        public int[] Marked => Anchor < 0 ? [] : Rows.Visible[Math.Min(Anchor, Far)..(Math.Max(Anchor, Far) + 1)];
+        public ReadOnlySpan<int> Marked => Anchor < 0 ? [] : Rows.Visible.Span[Math.Min(Anchor, Far)..(Math.Max(Anchor, Far) + 1)];
 
         /// <summary>These rows of the data.</summary>
-        public T[] ItemsOf(Func<View, int[]> which) => Array.ConvertAll(which(this), row => Rows.Items[row]);
+        public T[] ItemsOf(ReadOnlySpan<int> rows)
+        {
+            var items = new T[rows.Length];
+            for (int i = 0; i < items.Length; i++) items[i] = Rows.Items[rows[i]];
+            return items;
+        }
 
         public bool IsMarked(int place) => Anchor >= 0 && place >= Math.Min(Anchor, Far) && place <= Math.Max(Anchor, Far);
 
         /// <summary>The cursor goes there. Nothing is marked any more.</summary>
-        public View At(int place) => this with { Place = Math.Clamp(place, 0, Last), Anchor = -1, Far = -1 };
+        public View At(int place)
+        {
+            place = Math.Clamp(place, 0, Last);
+            bool sticks = Follow > 0 && place == End;
+            return this with { Place = place, Anchor = -1, Far = -1, Sticks = sticks, Known = sticks ? Rows.Items.Length : Known };
+        }
 
         /// <summary>Everything between these two places is marked. The cursor goes to the second one.</summary>
         public View Mark(int from, int to)
@@ -47,7 +72,17 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             return view with { Anchor = Math.Clamp(from, 0, Last), Far = view.Place };
         }
 
-        /// <summary>The user stays on the same row in other rows. When somebody has taken it out, the cursor goes to the next one.</summary>
+        /// <summary>Another filter. The cursor stays on its row as long as the row is visible, and where new rows come it stays there.</summary>
+        public View Filtered(string words)
+        {
+            GridRows<T> rows = Rows.Filtered(words);
+            View view = this with { Rows = rows, Place = Math.Max(0, rows.PlaceOf(Current)), Anchor = -1, Far = -1 };
+            return Sticks || rows.Visible.Length == 0 ? view.At(view.End) : view;
+        }
+
+        /// <summary>
+        /// The user stays on the same row in other rows, or where new rows come. When somebody has taken the row out, the cursor goes to the next one.
+        /// </summary>
         /// <param name="rows">The other rows.</param>
         /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
         /// <param name="areNew">The program has replaced all of them. A row that has gone may only have another value, so the cursor stays at its place.</param>
@@ -57,13 +92,18 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             for (int next = Place + 1; place < 0 && !areNew && next <= Last; next++) place = PlaceIn(next);
             if (place < 0) place = Math.Clamp(areNew ? Place : Last, 0, Math.Max(0, rows.Visible.Length - 1));
             (int anchor, int far) = MarksIn(rows, places);
-            return new View(rows, place)
+            View view = this with
             {
+                Rows = rows,
+                Place = place,
                 Anchor = anchor,
                 Far = far,
                 Held = PlaceIn(Held),
                 Chosen = places is null || Chosen is null ? Chosen : [.. Chosen.Select(row => places[row]).Where(row => row >= 0)],
+                Known = Follow == 0 || areNew || places is null ? Math.Min(Known, rows.Items.Length) : places.AsSpan(0, Known).Length - places.AsSpan(0, Known).Count(-1),
             };
+            // Who marks something, or has the button of the mouse down, needs rows that stand still.
+            return Sticks && view is { Anchor: < 0, Held: < 0 } && !ReferenceEquals(rows.Items, Rows.Items) ? view.At(view.End) : view;
 
             int PlaceIn(int at)
             {
@@ -80,25 +120,42 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         private (int Anchor, int Far) MarksIn(GridRows<T> rows, int[]? places)
         {
             if (Anchor < 0) return (-1, -1);
-            var visible = new int[rows.Items.Length]; // to look for every row among all others would take too long
-            Array.Fill(visible, -1);
-            for (int i = 0; i < rows.Visible.Length; i++) visible[rows.Visible[i]] = i;
-            int first = int.MaxValue, last = -1;
-            int[] marked = Marked;
-            foreach (int row in marked)
+            ReadOnlySpan<int> marked = Marked;
+            if (places is not null)
             {
-                int now = places is null ? row : places[row];
-                if (now < 0 || visible[now] < 0) return (-1, -1);
-                (first, last) = (Math.Min(first, visible[now]), Math.Max(last, visible[now]));
+                var now = new int[marked.Length];
+                for (int i = 0; i < now.Length; i++) now[i] = places[marked[i]];
+                if (now.AsSpan().Contains(-1)) return (-1, -1);
+                marked = now;
             }
 
-            if (last - first + 1 != marked.Length) return (-1, -1);
+            int first = rows.PlaceOf(marked[0]), last = first + marked.Length - 1;
+            if (first < 0) return (-1, -1);
+            // Nearly always they stand as they did. In another order all of them have to be looked for.
+            if (last >= rows.Visible.Length || !rows.Visible.Span[first..(last + 1)].SequenceEqual(marked))
+            {
+                var visible = new int[rows.Items.Length]; // to look for every row among all others would take too long
+                Array.Fill(visible, -1);
+                for (int i = 0; i < rows.Visible.Length; i++) visible[rows.Visible[i]] = i;
+                (first, last) = (int.MaxValue, -1);
+                foreach (int row in marked)
+                {
+                    if (visible[row] < 0) return (-1, -1);
+                    (first, last) = (Math.Min(first, visible[row]), Math.Max(last, visible[row]));
+                }
+
+                if (last - first + 1 != marked.Length) return (-1, -1);
+            }
+
             return Far < Anchor ? (last, first) : (first, last);
         }
     }
 
     private enum WishKind
     {
+        /// <summary>More rows behind the others.</summary>
+        Add,
+
         /// <summary>Other rows.</summary>
         Replace,
 
@@ -117,24 +174,35 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     {
         public WishKind Kind => kind;
 
-        public T[] Items => items;
+        public Grown<T> Items { get; private set; } = new(items);
 
         /// <summary>Later ones have a larger number.</summary>
         public long Number { get; set; }
+
+        /// <summary>Somebody works with it already, so it does not change any more.</summary>
+        public bool IsRead { get; set; }
+
+        /// <summary>Takes the rows of another one, so that a million new rows are one change and not a million.</summary>
+        public void Take(Wish next) => Items = Items.With(next.Items.Span);
     }
 
     /// <summary>Everything that a view is made of, read at the same moment. After that the code of the program can run without the lock.</summary>
-    private readonly record struct State(int Setting, View? Seen, IEnumerable<T> Items, Wish[] Wishes);
+    private readonly record struct State(int Setting, int Follow, View? Seen, IEnumerable<T> Items, Wish[] Wishes)
+    {
+        /// <summary>Nothing has changed since the user has seen the view.</summary>
+        public bool IsSeen => Seen is not null && Seen.Follow == Follow && Wishes.Length == 0;
+    }
 
-    /// <summary>The rows after some changes, so that nobody sorts and filters them twice.</summary>
+    /// <summary>The rows after the changes up to the last one of these, so that nobody sorts and filters them twice.</summary>
     private sealed record Made(int Setting, GridRows<T>? Before, Wish? Last, GridRows<T> Rows, int[]? Places, bool AreOthers);
 
-    private readonly Lock _gate = new(); // for the next six; the code of the program never runs while somebody has it
+    private readonly Lock _gate = new(); // for the next eight; the code of the program never runs while somebody has it
     private IEnumerable<T> _items;
     private View? _view; // what the user sees; null before the first use and after a setting
     private readonly List<Wish> _wishes = [];
     private long _wished; // the number of the last one
     private int _setting; // another number after every setting: what somebody still makes with the old ones does not count
+    private int _follow, _followed; // the call of Follow that counts, or 0, and how many there were
     private readonly List<int> _makers = []; // the threads that are making a view
 
     private Made? _made; // the last one that somebody has made; it says itself what it is good for
@@ -153,7 +221,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected View Newest()
     {
         State state = Now();
-        return state is { Seen: { } seen, Wishes.Length: 0 } ? seen : Make(state, out _);
+        return state.IsSeen ? state.Seen! : Make(state, out _);
     }
 
     /// <summary>Takes the changes of the program into the view: at the beginning of a picture, and wherever nobody has seen one yet.</summary>
@@ -162,19 +230,27 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         while (true)
         {
             State state = Now();
-            if (state is { Seen: { } seen, Wishes.Length: 0 }) return seen;
+            if (state.IsSeen) return state.Seen!;
             View view = Make(state, out Made made);
             lock (_gate)
             {
                 if (_setting != state.Setting || !ReferenceEquals(_view, state.Seen)) continue; // a key or a setting was faster
                 if (state.Wishes is [.., var last]) _wishes.RemoveAll(wish => wish.Number <= last.Number);
-                if (made.AreOthers) _items = made.Rows.Items; // from now on the grid has rows of its own
+                if (made.AreOthers) _items = made.Rows.Items.Segment; // from now on the grid has rows of its own
                 _view = view;
             }
 
             _made = null;
-            if (state.Seen is not { Rows.Columns: var columns }) Begin(view);
-            else if (!ReferenceEquals(columns, view.Rows.Columns)) _column = Math.Max(0, GridRows<T>.Same(columns, _column, view.Rows.Columns));
+            if (state.Seen is not { } before)
+            {
+                Begin(view);
+                return view;
+            }
+
+            List<TableColumn<T>> columns = before.Rows.Columns;
+            if (!ReferenceEquals(columns, view.Rows.Columns)) _column = Math.Max(0, GridRows<T>.Same(columns, _column, view.Rows.Columns));
+            // Rows that come or go above the window do not move the ones in it. Who looks at the first rows sees the new first ones.
+            if (_top > 0 && !Has(state.Wishes, WishKind.Replace) && !Has(state.Wishes, WishKind.ReadAgain)) _top = Math.Max(0, _top + view.Place - before.Place);
             return view;
         }
     }
@@ -210,9 +286,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         lock (_gate)
         {
             if (wish.Kind == WishKind.Replace) _wishes.RemoveAll(static one => one.Kind != WishKind.Choose); // these rows are not there any more
-            if (wish.Kind == WishKind.ReadAgain && _wishes is [.., { Kind: WishKind.ReadAgain }]) _wishes.RemoveAt(_wishes.Count - 1); // once is enough
-            wish.Number = ++_wished;
-            _wishes.Add(wish);
+            if (wish.Kind == WishKind.Add && _wishes is [.., { Kind: WishKind.Add, IsRead: false } last]) last.Take(wish);
+            else
+            {
+                wish.Number = ++_wished;
+                _wishes.Add(wish);
+            }
         }
 
         _screen?.Wake();
@@ -223,32 +302,31 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         lock (_gate)
         {
             // The code of the program that is sorting or filtering for this thread may ask the grid something too. It gets the rows of before.
-            return _makers.Contains(Environment.CurrentManagedThreadId)
-                ? new State(_setting, _view ?? new View(new GridRows<T>([], _columns)), _items, [])
-                : new State(_setting, _view, _items, [.. _wishes]);
+            if (_makers.Contains(Environment.CurrentManagedThreadId))
+            {
+                View before = _view ?? new View(new GridRows<T>(new([]), _columns));
+                return new State(_setting, before.Follow, before, _items, []);
+            }
+
+            if (_wishes is [.., var last]) last.IsRead = true;
+            return new State(_setting, _follow, _view, _items, [.. _wishes]);
         }
     }
 
     /// <summary>Makes a view. Here the code of the program runs, for example to sort.</summary>
     private View Make(in State state, out Made made)
     {
-        GridRows<T>? before = state.Seen?.Rows;
-        Wish? last = state.Wishes is [.., var one] ? one : null;
         int thread = Environment.CurrentManagedThreadId;
         lock (_gate) _makers.Add(thread);
         try
         {
-            if (_made is { } ready && ready.Setting == state.Setting && ReferenceEquals(ready.Before, before) && ReferenceEquals(ready.Last, last)) made = ready;
-            else
-            {
-                T[] items = before is not null ? before.Items : Has(state.Wishes, WishKind.Replace) ? [] : [.. state.Items];
-                T[] now = Merge(items, state.Wishes, out int[]? places);
-                bool others = !ReferenceEquals(items, now);
-                GridRows<T> rows = before is null ? First(now) : others || Has(state.Wishes, WishKind.ReadAgain) ? Next(before, now) : before;
-                _made = made = new Made(state.Setting, before, last, rows, places, others);
-            }
-
-            View view = state.Seen?.In(made.Rows, made.Places, Has(state.Wishes, WishKind.Replace)) ?? new View(made.Rows, Math.Max(0, made.Rows.PlaceOf(StartRow(made.Rows.Items))));
+            made = RowsOf(state);
+            int start = state.Seen is null ? made.Rows.PlaceOf(StartRow(made.Rows.Items)) : -1;
+            bool isOther = state.Seen?.Follow != state.Follow; // the program has called Follow since the last picture
+            View view = state.Seen is not { } seen ? new View(made.Rows, Math.Max(0, start))
+                : (isOther ? seen with { Sticks = false } : seen).In(made.Rows, made.Places, Has(state.Wishes, WishKind.Replace));
+            if (isOther) view = view with { Follow = state.Follow };
+            if (isOther && view.Follow > 0) view = view.At(start < 0 ? view.End : start);
             bool isChosenAnew = state.Seen is null || Has(state.Wishes, WishKind.Choose);
             return isChosenAnew ? view with { Chosen = ChosenAtStart(made.Rows.Items) } : view;
         }
@@ -256,6 +334,28 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             lock (_gate) _makers.Remove(thread);
         }
+    }
+
+    /// <summary>The rows with all changes. What somebody has made already is not made twice, only what has changed since.</summary>
+    private Made RowsOf(in State state)
+    {
+        GridRows<T>? before = state.Seen?.Rows;
+        Wish[] wishes = state.Wishes;
+        Made? made = _made is { } ready && ready.Setting == state.Setting && ReferenceEquals(ready.Before, before) ? ready : null;
+        if (made?.Last is { } last)
+        {
+            wishes = wishes[(Array.LastIndexOf(wishes, last) + 1)..];
+            if (Has(wishes, WishKind.Replace)) (made, wishes) = (null, state.Wishes); // nothing of it is there any more
+        }
+
+        if (made is not null && wishes.Length == 0) return made;
+        GridRows<T>? from = made is null ? before : made.Rows;
+        Grown<T> items = from is not null ? from.Items : new(Has(wishes, WishKind.Replace) ? [] : [.. state.Items]);
+        Grown<T> now = Merge(items, wishes, out int[]? places);
+        bool others = !ReferenceEquals(items, now), again = Has(wishes, WishKind.ReadAgain);
+        bool onlyMore = !again && !Has(wishes, WishKind.Replace) && !Has(wishes, WishKind.Remove);
+        GridRows<T> rows = from is null ? First(now) : others || again ? Next(from, now, onlyMore) : from;
+        return _made = new Made(state.Setting, before, state.Wishes is [.., var newest] ? newest : null, rows, Then(made?.Places, places), others || made is { AreOthers: true });
     }
 
     private static bool Has(Wish[] wishes, WishKind kind)
@@ -270,32 +370,36 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     /// <summary>All rows with the changes of the program in them.</summary>
     /// <param name="places">Where every row of before is now, or -1. Null: all of them are where they were.</param>
-    private static T[] Merge(T[] items, Wish[] wishes, out int[]? places)
+    private static Grown<T> Merge(Grown<T> items, Wish[] wishes, out int[]? places)
     {
         places = null;
         for (int i = 0; i < wishes.Length; i++)
         {
-            int[] step;
-            if (wishes[i].Kind == WishKind.Replace) (items, step) = (wishes[i].Items, PlacesIn(items, wishes[i].Items));
+            int[]? step = null;
+            if (wishes[i].Kind == WishKind.Replace) (items, step) = (wishes[i].Items, PlacesIn(items.Span, wishes[i].Items.Span));
             else if (wishes[i].Kind == WishKind.Remove)
             {
                 // Many rows that go one after the other need only one way through all of them.
                 var gone = new Dictionary<ValueTuple<T>, int>();
                 for (; i < wishes.Length && wishes[i].Kind == WishKind.Remove; i++)
-                    foreach (T item in wishes[i].Items) gone[new(item)] = gone.GetValueOrDefault(new(item)) + 1;
+                    foreach (T item in wishes[i].Items.Span) gone[new(item)] = gone.GetValueOrDefault(new(item)) + 1;
                 i--;
                 step = Without(ref items, gone);
             }
-            else continue;
+            else if (wishes[i].Kind == WishKind.Add) items = items.With(wishes[i].Items.Span); // the others stay where they are
 
-            places = places is null ? step : Array.ConvertAll(places, row => row < 0 ? -1 : step[row]);
+            places = Then(places, step);
         }
 
         return items;
     }
 
+    /// <summary>Where every row is after two changes, or null when both have moved nothing.</summary>
+    private static int[]? Then(int[]? first, int[]? second) =>
+        first is null ? second : second is null ? first : Array.ConvertAll(first, row => row < 0 ? -1 : second[row]);
+
     /// <summary>Where every row of before is now, or -1. The first one of some equal rows stays the first one.</summary>
-    private static int[] PlacesIn(T[] before, T[] now)
+    private static int[] PlacesIn(ReadOnlySpan<T> before, ReadOnlySpan<T> now)
     {
         if (before.Length == 0) return [];
         var first = new Dictionary<ValueTuple<T>, int>(now.Length);
@@ -317,7 +421,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     }
 
     /// <summary>Takes rows out, the first one of some equal ones first, and says where the others are now.</summary>
-    private static int[] Without(ref T[] items, Dictionary<ValueTuple<T>, int> gone)
+    private static int[] Without(ref Grown<T> items, Dictionary<ValueTuple<T>, int> gone)
     {
         var left = new List<T>(items.Length);
         var places = new int[items.Length];
@@ -329,11 +433,31 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             else left.Add(items[i]);
         }
 
-        if (left.Count < items.Length) items = [.. left];
+        if (left.Count < items.Length) items = new([.. left]);
         return places;
     }
 
     // ------------------------------------------------------------------ changes by the program
+
+    /// <summary>Adds rows behind the others, also while the grid is open and from every thread. The window shows them in a moment.</summary>
+    public TSelf Add(params IEnumerable<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        T[] more = [.. items];
+        if (more.Length > 0) Want(new Wish(WishKind.Add, more));
+        return (TSelf)this;
+    }
+
+    /// <summary>
+    /// Stays where new rows come, for example at the end of a log. When the user goes somewhere else the table stands still, and the last line says how many
+    /// new rows there are; End follows again.
+    /// </summary>
+    public TSelf Follow(bool follow = true)
+    {
+        lock (_gate) _follow = follow ? ++_followed : 0;
+        _screen?.Wake();
+        return (TSelf)this;
+    }
 
     /// <summary>Takes a row out, also while the grid is open and from every thread. The cursor goes to the next one.</summary>
     public TSelf Remove(T item)

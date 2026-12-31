@@ -56,9 +56,9 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     /// <summary>The chosen rows in the order of the data.</summary>
     public IReadOnlyList<T> SelectedItems => ChosenIn(Newest());
 
-    private static T[] ChosenIn(View view) => view.ItemsOf(one => [.. one.Chosen!.Order()]);
+    private static T[] ChosenIn(View view) => view.ItemsOf([.. view.Chosen!.Order()]);
 
-    private protected override HashSet<int> ChosenAtStart(T[] items) => _chosenAtStart is not { } isChosen ? []
+    private protected override HashSet<int> ChosenAtStart(Grown<T> items) => _chosenAtStart is not { } isChosen ? []
         : [.. Enumerable.Range(0, items.Length).Where(row => isChosen(items[row]))];
 
     private protected override void DefaultChanged(IReadOnlyList<T> value) => Preselect(value);
@@ -91,7 +91,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     {
         if (key.Key == ConsoleKey.A && key.Modifiers == ConsoleModifiers.Control)
         {
-            Set(view => view.Rows.Visible); // only what is visible: filter first, then take all of it
+            Set(view => view.Rows.Visible.Span.ToArray()); // only what is visible: filter first, then take all of it
             return true;
         }
 
@@ -104,7 +104,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     /// <summary>Marked rows are all chosen at once.</summary>
     private protected override void Space()
     {
-        Set(view => view.Marked is { Length: > 0 } marked ? marked : view.Current >= 0 ? [view.Current] : []);
+        Set(view => view.Anchor >= 0 ? view.Marked.ToArray() : view.Current >= 0 ? [view.Current] : []);
         Unmark();
     }
 
@@ -145,7 +145,7 @@ public sealed class MultiDataGrid<[DynamicallyAccessedMembers(DynamicallyAccesse
     {
         if (line.Trim().Length == 0) return null;
         var chosen = new HashSet<int>();
-        foreach (string name in NamesInLine.Split(line, Data.Items.Select(NameOf)))
+        foreach (string name in NamesInLine.Split(line, Data.Items.Segment.Select(NameOf)))
         {
             if (Find(name, out int row) is { } problem) return problem;
             chosen.Add(row);
