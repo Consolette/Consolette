@@ -174,6 +174,55 @@ public sealed class MouseTests
         Assert.Equal(["Durham", "London"], taken);
     }
 
+    public static TheoryData<string> SideBySide => ["split", "split without lines", "split with air", "split with boxes", "split in cards", "columns", "columns with a line", "grid", "grid with lines", "details"];
+
+    /// <summary>A row ends with its text, and a click behind it still means the row. But only as far as its component goes.</summary>
+    [Theory]
+    [MemberData(nameof(SideBySide))]
+    public void A_click_beside_a_list_is_no_click_on_it(string way)
+    {
+        Select<string> towns = new Select<string>("Town").Items(Towns).ShowKeys(false);
+        DataGrid<string> grid = new DataGrid<string>("Town", Towns).Column("Name", town => town).Details(_ => new Stack("one", "two"));
+        Split Areas(SplitStyle style) => Split.Columns("towns", "text").Style(style).Area("towns", a => a.Size(20)).Show("towns", towns).Show("text", "only one row");
+        UiComponent page = way switch
+        {
+            "split" => Areas(SplitStyles.Lines),
+            "split without lines" => Areas(SplitStyles.None),
+            "split with air" => Areas(SplitStyles.Air),
+            "split with boxes" => Areas(SplitStyles.Boxes),
+            "split in cards" => Areas(SplitStyles.Cards),
+            "columns" => new Columns(new Pane(towns), "only one row"),
+            "columns with a line" => new Columns(new Pane(towns), "only one row").Style(ColumnsStyles.Divided),
+            "grid" => new Grid().Row(new Pane(towns), "only one row"),
+            "grid with lines" => new Grid().Row(new Pane(towns), "only one row").Style(GridStyles.Divided),
+            _ => grid,
+        };
+        int clicked = 0;
+        Try(() => page, keys => Behind(keys.Click("Durham"), "London", 25, 35, 45).Look(_ => Assert.Equal("Durham", Now())), 60, 11);
+        Try(() => page, keys => Behind(keys.Click("Durham"), "London", 0).Look(_ => Assert.Equal("London", Now())), 60, 11);
+        // What is clicked as a whole takes every place in it.
+        Try(() => new Pane(page).OnClick(() => clicked++), keys => Behind(keys, "London", 25, 35, 45).Look(_ => Assert.Equal(3, clicked)), 60, 13);
+
+        string? Now() => way == "details" ? grid.CurrentItem : towns.SelectedItem;
+
+        static UiKeys Behind(UiKeys keys, string town, params int[] columns)
+        {
+            foreach (int more in columns)
+                keys.Point(1, window => keys.Find(window, town) is var (column, row) ? new MouseReport(MouseAction.Press, column + town.Length + more, row) : default);
+            return keys;
+        }
+
+        static void Try(Func<UiComponent> draw, Action<UiKeys> keys, int width, int height) => UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            screen.Run(draw, own => own.On("F12", "leave", own.Close));
+        }), all =>
+        {
+            keys(all);
+            all.Press(ConsoleKey.F12);
+        }, width, height);
+    }
+
     /// <summary>Keys that come at their time by the clock of the screen. A look that finds none takes 16 milliseconds.</summary>
     private sealed class KeysByClock(MemoryScreen screen, params (double At, ConsoleKeyInfo Key)[] keys) : IKeySource
     {

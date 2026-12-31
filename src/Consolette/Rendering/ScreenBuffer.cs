@@ -131,6 +131,14 @@ public sealed class ScreenBuffer
         Keep(style.Target);
     }
 
+    /// <summary>Gives a cell another style, for example a link. Its character stays.</summary>
+    internal void SetStyle(int column, int row, UiStyle style)
+    {
+        if ((uint)column >= (uint)_width || (uint)row >= (uint)_height) return;
+        _cells[row * _width + column].Style = style;
+        Keep(style.Target);
+    }
+
     /// <summary>
     /// The cells from one column to another, to be written over. A wide character that would keep only one half outside of
     /// them becomes blank.

@@ -239,7 +239,7 @@ public sealed partial class Grid : UiBlock<Grid>
     private Row Gap(int gap, char line, UiColor fill, UiTheme theme)
     {
         // A filled row goes on between the cells, separate cards do not.
-        UiStyle style = _style.EveryOther ? UiStyle.Plain.On(fill) : default;
+        UiStyle style = ClickMap.Begins(_style.EveryOther ? UiStyle.Plain.On(fill) : default);
         if (_style.Lines == LineKind.None || !_style.Sides) return RowKit.Of(RowKit.Space(gap), style);
         return new Row().Put(RowKit.Space(gap / 2), style).Put(line.ToString(), LineColor(theme)).Put(RowKit.Space(gap / 2), style);
     }

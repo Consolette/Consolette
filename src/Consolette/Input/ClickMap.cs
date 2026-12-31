@@ -45,7 +45,9 @@ internal sealed class ClickMap
         int start = row * _width + column;
         for (int i = start; i >= row * _width; i--)
         {
-            if (_places[i] is not { Part: { } part } mark || (i < start && part is ClickSpot)) continue;
+            if (_places[i] is not { Part: { } part } mark) continue;
+            if (part is Beginning) return null; // what stands at the left of it is something else
+            if (i < start && part is ClickSpot) continue;
             // Behind a typed text stand blanks or a quiet word of the same question. A click there is one behind the text.
             for (int text = i; mark.Item == Nothing && text >= row * _width && ReferenceEquals(_places[text]?.Part, part); text--)
             {
@@ -124,6 +126,15 @@ internal sealed class ClickMap
         return marked;
     }
 
+    /// <summary>
+    /// The style of the first cell of a component that stands beside another one. A click behind it does not belong to what is at the left side any more.
+    /// </summary>
+    public static UiStyle Begins(UiStyle style) =>
+        !UiScreen.IsForMouse || style.Target is { Part: not null } ? style : style.WithTarget(LinkTarget.To(Beginning.Here, Nothing, style.Target));
+
+    /// <summary>What else this style is besides the beginning of a component: a link, a place to click, or nothing.</summary>
+    public static LinkTarget? LinkOf(UiStyle style) => style.Target is { Part: Beginning } begins ? begins.Below : style.Target;
+
     /// <summary>Marks what was put into the row after its first <paramref name="from"/> pieces.</summary>
     public static void MarkFrom(Row row, int from, IKeyTaker part, int item)
     {
@@ -146,7 +157,7 @@ internal sealed class ClickMap
         LinkTarget? plain = null;
         foreach (TextSegment piece in row)
         {
-            LinkTarget? link = piece.Style.Target;
+            LinkTarget? link = LinkOf(piece.Style);
             if (link is { Part: not null })
             {
                 marked.Add(piece);
@@ -158,6 +169,12 @@ internal sealed class ClickMap
         }
 
         return marked;
+    }
+
+    /// <summary>Nothing to click. It only says that another component begins there.</summary>
+    private sealed class Beginning : ClickSpot
+    {
+        public static readonly Beginning Here = new();
     }
 }
 

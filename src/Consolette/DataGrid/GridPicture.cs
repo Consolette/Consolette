@@ -100,7 +100,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     {
         int height = still ? Math.Max(rows.Count, details.Count) : free;
         while (rows.Count < height) rows.Add([]);
-        for (int i = 0; i < height; i++) rows[i].Pad(width).Put(" │ ", theme.BorderStyle).Put(i < details.Count ? details[i] : []);
+        for (int i = 0; i < height; i++)
+        {
+            // A click behind the texts of a row means the row, up to the line.
+            UiStyle blank = UiStyle.Plain.WithTarget(rows[i].Count > 0 ? rows[i][0].Style.Target : null);
+            rows[i].Pad(width, blank).Put(" │ ", theme.BorderStyle).Put(i < details.Count ? details[i] : []);
+        }
+
         return rows;
     }
 

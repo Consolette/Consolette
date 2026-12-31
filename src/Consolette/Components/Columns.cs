@@ -189,7 +189,7 @@ public sealed class Columns : UiBlock<Columns>
                 {
                     row.Pad(end);
                     if (_style.Divider is { } line) row.Put(RowKit.Space(gap), default).Put(line.ToString(), theme.MutedStyle);
-                    row.Put(RowKit.Space(gap), default);
+                    row.Put(RowKit.Space(gap), ClickMap.Begins(default));
                 }
 
                 end = row.Columns() + widths[i];

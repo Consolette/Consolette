@@ -222,6 +222,14 @@ public sealed partial class Split : UiBlock<Split>
             if (TitleInLine(place)) DrawTitle(buffer, place, theme, TitleStyle(place.Area == active, theme));
         }
 
+        if (UiScreen.IsForMouse)
+        {
+            foreach (Place place in places)
+            {
+                for (int y = place.Y; place.X > 0 && y < place.Y + place.Height; y++) buffer.SetStyle(place.X, y, ClickMap.Begins(buffer.ReadCell(place.X, y).Style));
+            }
+        }
+
         // When every area has a fixed size, the rest of the height stays empty.
         return Areas.Down(RowKit.FromBuffer(buffer), height, TextAlignment.Left);
     }
