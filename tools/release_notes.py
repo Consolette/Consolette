@@ -13,6 +13,8 @@ REPOSITORY = "https://github.com/Consolette/Consolette"
 SECTIONS = [("breaking", "💥 You have to change something"), ("feat", "⭐ New"), ("fix", "🐛 Fixed"), ("perf", "⚡ Faster and smaller"),
             ("docs", "📚 Documents"), ("revert", "⏪ Taken back")]
 INSIDE = ("refactor", "test", "build", "ci", "style", "chore")
+OPEN = ("breaking", "feat")  # everybody has to see these
+LONG = 15  # another list with more lines is folded, a click opens it
 TYPES = tuple(kind for kind, _ in SECTIONS[1:]) + INSIDE
 TITLE = re.compile(r"(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<breaking>!)?: (?P<text>\S.*)")
 BREAKING = re.compile(r"^BREAKING[ -]CHANGE: (.+(?:\n(?!\n|[\w-]+: ).+)*)", re.M)
@@ -43,6 +45,14 @@ def commits(since, until):
             yield short, None, None, title, breaks if says else None
 
 
+def part(kind, head, lines):
+    """One list. The same parts of the project stand together, and there the newest line comes first."""
+    text = "\n".join(line for _, line in sorted(lines, key=lambda one: one[0]))
+    if kind not in OPEN and len(lines) > LONG:
+        text = f"<details>\n<summary>Show all {len(lines)}</summary>\n\n{text}\n\n</details>"
+    return f"### {head}\n\n{text}"
+
+
 def notes(since, until, name):
     """The text of a release in Markdown."""
     found, inside = {kind: [] for kind, _ in SECTIONS}, 0
@@ -51,12 +61,12 @@ def notes(since, until, name):
             breaks = None  # nobody has an older version, so nobody has to change something
         line = f"- {f'**{scope}**: ' if scope else ''}{text} ([{short}]({REPOSITORY}/commit/{short}))"
         if breaks is not None:
-            found["breaking"].append(line + (f"\n  {breaks}" if breaks else ""))
+            found["breaking"].append((scope or "", line + (f"\n  {breaks}" if breaks else "")))
         if kind in found:
-            found[kind].append(line)
+            found[kind].append((scope or "", line))
         elif breaks is None:
             inside += 1
-    parts = [f"### {head}\n\n" + "\n".join(found[kind]) for kind, head in SECTIONS if found[kind]]
+    parts = [part(kind, head, found[kind]) for kind, head in SECTIONS if found[kind]]
     if inside:
         parts.append(f"🔧 And {inside} {'change' if inside == 1 else 'changes'} inside of the project: tests, builds and tidying up.")
     if not parts:

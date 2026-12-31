@@ -127,6 +127,19 @@ def test_notes():
     check("the notes of the first tag", notes(folder, "v0.1.0") == first)
     commit(folder, "fix(cli)!: end with 2\n\n- change the code\n\nBREAKING CHANGE: a wrong option ends with 2")
     check("after 1.0 a break makes a big step", notes(folder, "--next") == "2.0.0")
+    run(folder, "git", "tag", "v2.0.0")
+    for number in range(16):
+        commit(folder, f"feat({'table' if number % 2 else 'chart'}): add part {number}\n\n- add it")
+    for number in range(15):
+        commit(folder, f"fix(input): repair part {number}\n\n- repair it")
+    shown = notes(folder)
+    check("what is new is always in sight, one part of the project after the other, the newest first", shown.startswith("### ⭐ New\n\n- **chart**: add part 14 (link)\n- **chart**: add part 12 (link)\n")
+          and "- **chart**: add part 0 (link)\n- **table**: add part 15 (link)\n" in shown, shown)
+    check("a short list is open", "### 🐛 Fixed\n\n- **input**: repair part 14 (link)\n" in shown and "<details>" not in shown, shown)
+    commit(folder, "fix: repair one more\n\n- repair it")
+    shown = notes(folder)
+    check("a long list of repairs is folded", "### 🐛 Fixed\n\n<details>\n<summary>Show all 16</summary>\n\n- repair one more (link)\n- **input**: repair part 14 (link)\n" in shown
+          and "- **input**: repair part 0 (link)\n\n</details>\n\n[All changes" in shown and shown.count("<details>") == 1, shown)
 
 
 def test_messages():
