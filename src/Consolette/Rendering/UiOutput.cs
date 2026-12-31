@@ -124,6 +124,9 @@ public abstract class UiOutput
     /// <summary>True when a printed picture can have real pixels here: in a terminal, and when nothing moves below it.</summary>
     internal virtual bool ShowsPixels => false;
 
+    /// <summary>The same for a picture in a window.</summary>
+    internal virtual bool HasPixels => false;
+
     /// <summary>False for a terminal that is known to ignore a text for the clipboard. Nobody knows that of the other end of a connection.</summary>
     internal virtual bool CanCopy => true;
 
@@ -274,7 +277,9 @@ public abstract class UiOutput
 
         internal override StateTeller? Teller => Theirs is { } theirs ? theirs.Teller : IsInteractive ? StateTeller.OfConsole : null;
 
-        internal override bool ShowsPixels => Theirs is null && IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
+        internal override bool ShowsPixels => HasPixels && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
+
+        internal override bool HasPixels => Theirs is null && IsInteractive && TerminalDetection.CanMove;
 
         // A program that catches its text with Console.SetOut gets it as plain lines, like a pipe.
         public override bool IsInteractive => Theirs?.IsInteractive ?? !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);

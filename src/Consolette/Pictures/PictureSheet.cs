@@ -34,11 +34,12 @@ internal sealed class PictureSheet
     private const int MostPixels = 4_000_000;
 
     [ThreadStatic] private static PictureSheet? _current;
+    [ThreadStatic] private static bool _isOff;
 
-    private static (PictureMode Mode, (int Width, int Height) Cell)? _found;
+    private static (PictureMode Mode, (double Width, double Height) Cell)? _found, _foundInWindow;
 
     private readonly List<Entry> _entries = [];
-    private (PictureMode Mode, (int Width, int Height) Cell)? _way;
+    private (PictureMode Mode, (double Width, double Height) Cell)? _way;
     private int _mostRows;
 
     // Only a picture sets this, so a native program without pictures carries nothing of the pixels.
@@ -49,55 +50,90 @@ internal sealed class PictureSheet
     /// <summary>One picture: its size in cells, where its first mark is and how many marks it has.</summary>
     private sealed record Entry(int Columns, int Rows, int X, int Y, int Marks, Func<int, int, byte[]> Pixels);
 
-    internal PictureSheet(PictureMode mode, (int Width, int Height) cell) => _way = mode == PictureMode.Auto ? null : (mode, cell);
+    internal PictureSheet(PictureMode mode, (double Width, double Height) cell) => _way = mode == PictureMode.Auto ? null : (mode, cell);
 
     /// <summary>The way pictures are drawn in the terminal of the program. The answer is found once and kept.</summary>
-    public static (PictureMode Mode, (int Width, int Height) Cell) Found
+    public static (PictureMode Mode, (double Width, double Height) Cell) Found
     {
         get
         {
             if (_found is { } known) return known;
-            (PictureMode, (int, int)) found = Find(out bool sure);
+            (PictureMode, (double, double)) found = Find(out bool sure);
             if (sure) _found = found;
             return found;
         }
     }
 
-    internal static void Forget() => _found = null;
+    internal static void Forget() => _found = _foundInWindow = null;
 
-    private static (PictureMode Mode, (int Width, int Height) Cell) Find(out bool sure)
+    /// <summary>For tests: the size of a character that the terminal of the program has.</summary>
+    internal static (double Width, double Height)? TestCell { get; set; }
+
+    private static (double Width, double Height) CellSize => TestCell ?? NativeTerminal.CellSize();
+
+    /// <summary>So many whole pixels fit into some characters. One more would already stand in the next character.</summary>
+    public static int PixelsIn(int characters, double size) => (int)Math.Floor(characters * size + 0.000_001);
+
+    /// <summary>What the program or the user has chosen.</summary>
+    private static PictureMode Wanted => UI.Pictures != PictureMode.Auto ? UI.Pictures : TerminalDetection.Env("CONSOLETTE_PICTURES")?.Trim().ToLowerInvariant() switch
     {
-        sure = true;
-        (int Width, int Height) cell = NativeTerminal.CellSize();
-        PictureMode wanted = UI.Pictures;
-        if (wanted == PictureMode.Auto)
+        "blocks" => PictureMode.Blocks,
+        "kitty" => PictureMode.Kitty,
+        "sixel" => PictureMode.Sixel,
+        _ => PictureMode.Auto,
+    };
+
+    /// <summary>
+    /// The same for a window, or null when nobody has asked the terminal yet. <see cref="UiScreen.AskPictures"/> does it, and gives the answer to
+    /// <see cref="Answered"/>.
+    /// </summary>
+    public static (PictureMode Mode, (double Width, double Height) Cell)? InWindow
+    {
+        get
         {
-            wanted = TerminalDetection.Env("CONSOLETTE_PICTURES")?.Trim().ToLowerInvariant() switch
-            {
-                "blocks" => PictureMode.Blocks,
-                "kitty" => PictureMode.Kitty,
-                "sixel" => PictureMode.Sixel,
-                _ => PictureMode.Auto,
-            };
+            (double Width, double Height) cell = CellSize; // somebody can make the letters larger
+            if (Wanted is not PictureMode.Auto and var wanted) return (wanted, cell);
+            // tmux draws its windows by itself, and between two of them the pixels would stay. Through SSH a photo would hold up the keys.
+            if (HasNone() || TerminalQuestion.IsFar || TerminalDetection.Env("TMUX") is not null) return (PictureMode.Blocks, cell);
+            // For a printed picture nobody has asked whether the terminal keeps it.
+            return (_foundInWindow ?? (_found is { Mode: not PictureMode.Kitty } ? _found : null)) is { } known ? (known.Mode, cell is { Width: > 0, Height: > 0 } ? cell : known.Cell) : null;
         }
+    }
 
-        if (wanted != PictureMode.Auto) return (wanted, cell);
-        if (HasNone()) return (PictureMode.Blocks, cell);
+    /// <summary>The terminal has said to a window what it can draw. Null: nobody could ask it.</summary>
+    public static void Answered(TerminalAnswers? answers)
+    {
+        (double Width, double Height) cell = CellSize;
+        _found ??= answers is null ? Named(cell) : WayOf(answers, cell);
+        _foundInWindow ??= answers is null ? Named(cell) : WayOf(answers with { Kitty = answers.Kitty && !answers.Forgets }, cell);
+    }
 
-        // Through SSH nobody can be asked, but these terminals say with their name what they can do.
-        if (!TerminalQuestion.IsPossible())
-        {
-            sure = !TerminalSession.IsActive && !PromptTerminal.IsBusy;
-            bool known = TerminalDetection.Env("TERM") is "xterm-kitty" or "xterm-ghostty" && TerminalDetection.Env("TMUX") is null;
-            return (known ? PictureMode.Kitty : PictureMode.Blocks, cell);
-        }
+    /// <summary>Through SSH nobody can be asked, but these terminals say with their name what they can do.</summary>
+    private static (PictureMode Mode, (double Width, double Height) Cell) Named((double Width, double Height) cell) =>
+        (TerminalDetection.Env("TERM") is "xterm-kitty" or "xterm-ghostty" && TerminalDetection.Env("TMUX") is null ? PictureMode.Kitty : PictureMode.Blocks, cell);
 
-        if (TerminalQuestion.AskPictures() is not { } answers) return (PictureMode.Blocks, cell);
+    private static (PictureMode Mode, (double Width, double Height) Cell) WayOf(TerminalAnswers answers, (double Width, double Height) cell)
+    {
         if (cell.Width < 1 || cell.Height < 1) cell = answers.Cell;
         if (answers.Kitty) return (PictureMode.Kitty, cell);
         // The size of a sixel picture is given in pixels, so without the size of a character it would not fit its place.
         bool sixel = answers.Sixel && cell is { Width: > 0, Height: > 0 } && (TerminalDetection.Env("TMUX") is null || PassesSixels(AskTmux()));
         return (sixel ? PictureMode.Sixel : PictureMode.Blocks, cell);
+    }
+
+    private static (PictureMode Mode, (double Width, double Height) Cell) Find(out bool sure)
+    {
+        sure = true;
+        (double Width, double Height) cell = CellSize;
+        if (Wanted is not PictureMode.Auto and var wanted) return (wanted, cell);
+        if (HasNone()) return (PictureMode.Blocks, cell);
+        if (!TerminalQuestion.IsPossible())
+        {
+            sure = !TerminalSession.IsActive && !PromptTerminal.IsBusy;
+            return Named(cell);
+        }
+
+        return TerminalQuestion.AskPictures() is { } answers ? WayOf(answers, cell) : (PictureMode.Blocks, cell);
     }
 
     /// <summary>For tests: what tmux says about the terminal around it.</summary>
@@ -178,18 +214,21 @@ internal sealed class PictureSheet
         }
     }
 
+    /// <summary>True while something is drawn that can have characters only.</summary>
+    public static bool IsOff => _isOff;
+
     /// <summary>Draws something with characters only, for example a text that is made inside a component.</summary>
     public static T Without<T>(Func<T> draw)
     {
-        PictureSheet? before = _current;
-        _current = null;
+        (PictureSheet? before, bool wasOff) = (_current, _isOff);
+        (_current, _isOff) = (null, true);
         try
         {
             return draw();
         }
         finally
         {
-            _current = before;
+            (_current, _isOff) = (before, wasOff);
         }
     }
 
@@ -204,8 +243,8 @@ internal sealed class PictureSheet
     public static List<Row>? Place(int columns, int rows, Func<int, int, byte[]> pixels, Action<ScreenBuffer>? over = null)
     {
         if (_current is not { } sheet || PlainText.IsActive || sheet._entries.Count >= MostPictures) return null;
-        (PictureMode mode, (int Width, int Height) cell) = sheet.Way;
-        if (mode is PictureMode.Auto or PictureMode.Blocks || (mode == PictureMode.Sixel && (long)columns * cell.Width * rows * cell.Height > MostPixels)) return null;
+        (PictureMode mode, (double Width, double Height) cell) = sheet.Way;
+        if (mode is PictureMode.Auto or PictureMode.Blocks || (mode == PictureMode.Sixel && columns * cell.Width * rows * cell.Height > MostPixels)) return null;
         var mark = new Rune(FirstMark + sheet._entries.Count);
         var buffer = ScreenBuffer.Create(columns, rows);
         buffer.Fill(0, 0, columns, rows, mark, UiStyle.Plain);
@@ -223,7 +262,7 @@ internal sealed class PictureSheet
         return RowKit.FromBuffer(buffer);
     }
 
-    private (PictureMode Mode, (int Width, int Height) Cell) Way => _way ??= Found;
+    private (PictureMode Mode, (double Width, double Height) Cell) Way => _way ??= Found;
 
     /// <summary>
     /// Replaces the marks and makes the codes. Null: a picture is not whole or too high for the window. When it is only a bit too high,
@@ -232,7 +271,7 @@ internal sealed class PictureSheet
     private ScreenBuffer? Finish(ScreenBuffer frame, int window, ColorMode colors, out byte[]? pixels)
     {
         pixels = null;
-        (PictureMode mode, (int Width, int Height) cell) = Way;
+        (PictureMode mode, (double Width, double Height) cell) = Way;
         if (cell.Width < 1 || cell.Height < 1) cell = (10, 20);
         var found = new Dictionary<int, (int X, int Y, int Count)>();
         for (int y = 0; y < frame.Height; y++)
@@ -292,7 +331,7 @@ internal sealed class PictureSheet
                 }
             }
 
-            (int width, int height) = (entry.Columns * cell.Width, entry.Rows * cell.Height);
+            (int width, int height) = (PixelsIn(entry.Columns, cell.Width), PixelsIn(entry.Rows, cell.Height));
             // This terminal makes a picture larger by itself, so a very large window does not need all of its pixels.
             if (mode == PictureMode.Kitty && (long)width * height is > MostPixels and var many)
             {

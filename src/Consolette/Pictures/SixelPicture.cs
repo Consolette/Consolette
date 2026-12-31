@@ -13,11 +13,20 @@ internal static class SixelPicture
         // A last stripe that is not full can cover the text below the picture in some terminals.
         if (height > 6) height -= height % 6;
         byte[] numbers = FewColors.Of(pixels.AsSpan(0, width * height * 4), width, out List<(byte R, byte G, byte B)> colors);
+        Write(to, numbers, colors, width, height);
+    }
+
+    /// <summary>The same for a picture that has the number of a color for every pixel, see <see cref="FewColors"/>.</summary>
+    public static void Write(Stream to, byte[] numbers, List<(byte R, byte G, byte B)> colors, int width, int height)
+    {
         var text = new StringBuilder(width * height / 8 + 1000);
         // 0;1: pixels without a color stay as they are.
         text.Append("\eP0;1q\"1;1;").Append(width).Append(';').Append(height);
+        var isUsed = new bool[FewColors.None + 1]; // a small part of a photo has only a few of them
+        foreach (byte number in numbers) isUsed[number] = true;
         for (int i = 0; i < colors.Count; i++)
         {
+            if (!isUsed[i]) continue;
             (byte r, byte g, byte b) = colors[i];
             text.Append('#').Append(i).Append(";2;").Append((r * 100 + 127) / 255).Append(';').Append((g * 100 + 127) / 255).Append(';').Append((b * 100 + 127) / 255);
         }

@@ -46,39 +46,16 @@ public sealed class SharpPictureTests : IDisposable
         return (width, height, all.ToArray());
     }
 
-    /// <summary>Reads sixels like a terminal: four bytes for each pixel.</summary>
-    private static (int Width, int Height, byte[] Pixels) Sixel(string codes)
-    {
-        Match found = Regex.Match(codes, "\x1bP0;1q\"1;1;(\\d+);(\\d+)([^\x1b]*)\x1b\\\\");
-        Assert.True(found.Success);
-        (int width, int height) = (int.Parse(found.Groups[1].Value), int.Parse(found.Groups[2].Value));
-        var pixels = new byte[width * height * 4];
-        var colors = new Dictionary<int, (byte, byte, byte)>();
-        (int x, int top, int color) = (0, 0, 0);
-        foreach (Match m in Regex.Matches(found.Groups[3].Value, @"#(\d+);2;(\d+);(\d+);(\d+)|#(\d+)|!(\d+)([?-~])|([?-~])|(\$)|(-)"))
-        {
-            static byte Of(Group percent) => (byte)Math.Round(int.Parse(percent.Value) * 2.55);
-            if (m.Groups[1].Success) colors[int.Parse(m.Groups[1].Value)] = (Of(m.Groups[2]), Of(m.Groups[3]), Of(m.Groups[4]));
-            else if (m.Groups[5].Success) color = int.Parse(m.Groups[5].Value);
-            else if (m.Groups[9].Success) x = 0;
-            else if (m.Groups[10].Success) (x, top) = (0, top + 6);
-            else
-            {
-                (int count, char bits) = m.Groups[6].Success ? (int.Parse(m.Groups[6].Value), m.Groups[7].Value[0]) : (1, m.Groups[8].Value[0]);
-                for (int i = 0; i < count; i++, x++)
-                {
-                    for (int bit = 0; bit < 6; bit++)
-                    {
-                        if (((bits - 63) >> bit & 1) == 0) continue;
-                        int at = ((top + bit) * width + x) * 4;
-                        (pixels[at], pixels[at + 1], pixels[at + 2]) = colors[color];
-                        pixels[at + 3] = 255;
-                    }
-                }
-            }
-        }
+    private static (int Width, int Height, byte[] Pixels) Sixel(string codes) => PixelTerminal.Unpack(codes);
 
-        return (width, height, pixels);
+    /// <summary>In an editor 27 characters can have 227.6 pixels. With 8 for each of them a picture would end two characters before its place does.</summary>
+    [Fact]
+    public void A_picture_fills_characters_that_have_no_whole_number_of_pixels()
+    {
+        Picture photo = Picture.From(54, 18, (x, y) => UiColor.Rgb(204, 51, 0)).Cover(27, 9);
+        ScreenBuffer frame = new PictureSheet(PictureMode.Sixel, (8.43, 17.5)).Draw(() => photo.Draw(40), 24, ColorMode.TrueColor, out byte[]? pixels);
+        (int width, int height, _) = Sixel(Encoding.Latin1.GetString(pixels!));
+        Assert.Equal((9, 227, 156), (frame.Height, width, height)); // 157.5 pixels, and the last stripe of six has to be full
     }
 
     [Fact]

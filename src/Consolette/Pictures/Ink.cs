@@ -31,6 +31,13 @@ public readonly struct Ink
     /// <summary>A color of the theme for the parts of a chart, counted from 0.</summary>
     public static Ink Series(int index) => new(Kind.Series, number: Math.Max(0, index));
 
+    /// <summary>Notes what decides how it looks.</summary>
+    internal void AddTo(ref PicturePrint print, UiTheme theme)
+    {
+        const int Steps = 8;
+        for (int i = 0; i <= (_kind == Kind.Gradient ? Steps : 0); i++) print.Add(At(i / (double)Steps, theme));
+    }
+
     /// <summary>The color at a place of the shape, from 0 to 1.</summary>
     internal UiColor At(double place, UiTheme theme)
     {

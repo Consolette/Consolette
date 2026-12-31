@@ -72,6 +72,27 @@ public sealed class ConsoleInputReader : IInputReader, IKeySource
         if (_stdin is null) TypedAhead.PutBack(early);
     }
 
+    /// <summary>
+    /// Takes the answers of the terminal that .NET has read together with the last key, because it reads all that waits at once. Else they would be in the next
+    /// line that somebody reads. The keys behind them are for the next question.
+    /// </summary>
+    internal static void TakeAnswers()
+    {
+        if (!Rendering.TerminalQuestion.IsMissing || QuietKeys.TakeReader(waits: false) is not { } reader) return;
+        try
+        {
+            while (Rendering.TerminalQuestion.IsMissing && IsWaiting() && Read() is var key && !IsEnd(key))
+            {
+                key = KeyCodes.Whole(key, IsWaiting, Read);
+                if (key != default) TypedAhead.Add(key);
+            }
+        }
+        finally
+        {
+            QuietKeys.GiveReader(reader);
+        }
+    }
+
     private static bool IsWaiting() => OperatingSystem.IsWindows() && WindowsKeys.Console is { } keys ? keys.Any() : Console.KeyAvailable;
 
     private static ConsoleKeyInfo Read() => OperatingSystem.IsWindows() && WindowsKeys.Console is { } keys ? keys.Next() : Console.ReadKey(intercept: true);

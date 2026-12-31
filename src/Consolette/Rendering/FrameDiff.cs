@@ -91,7 +91,7 @@ public sealed class FrameDiff
     }
 
     /// <summary>True when the cells are the same byte for byte. A cell has only numbers and no gaps between them.</summary>
-    private static bool SameBytes(ReadOnlySpan<Cell> first, ReadOnlySpan<Cell> second) =>
+    internal static bool SameBytes(ReadOnlySpan<Cell> first, ReadOnlySpan<Cell> second) =>
         System.Runtime.InteropServices.MemoryMarshal.AsBytes(first).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(second));
 
     private void ComputeCells(ScreenBuffer previous, ScreenBuffer current, ColorMode mode)

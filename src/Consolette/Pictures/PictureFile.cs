@@ -19,6 +19,22 @@ internal sealed record PixelData(int Width, int Height, byte[] Rgba)
     /// <summary>The other pictures of a file that moves, or null. It changes these pixels when it is their time.</summary>
     public GifFile? Movie { get; init; }
 
+    private readonly ulong[] _print = new ulong[1]; // turned and cut pictures have the same one, because they have the same pixels
+
+    /// <summary>Everything that decides how these pixels look. All of them are read once, and that takes some milliseconds for a photo.</summary>
+    public void AddTo(ref PicturePrint print)
+    {
+        if (_print[0] == 0)
+        {
+            var own = new PicturePrint();
+            own.Add(Rgba);
+            _print[0] = own.Value | 1;
+        }
+
+        print.Add(_print[0]);
+        foreach (int number in (ReadOnlySpan<int>)[Width, Height, First, Right, Down]) print.Add((ulong)number);
+    }
+
     /// <summary>The place of a pixel in <see cref="Rgba"/>.</summary>
     public int At(int x, int y) => First + x * Right + y * Down;
 

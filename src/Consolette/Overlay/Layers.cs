@@ -103,7 +103,11 @@ internal static class Layers
     {
         public UiColor Of(UiColor color) => color.Kind == ColorKind.None ? color : color.Mix(Page, Amount);
 
-        public UiStyle Of(UiStyle style) => style.Bold(false).Color(Of(style.Foreground.Kind == ColorKind.None ? Text : style.Foreground)).On(Of(style.Background));
+        public UiStyle Of(UiStyle style)
+        {
+            UiStyle quiet = style.Bold(false).Color(Of(style.Foreground.Kind == ColorKind.None ? Text : style.Foreground)).On(Of(style.Background));
+            return style.Target is { Picture: { } picture } mark ? quiet.WithTarget(picture.Behind(this).MarkOf(mark.Item, mark.Below)) : quiet;
+        }
     }
 
     private static void Dim(ScreenBuffer page, Glass glass) => Recolor(page, 0, 0, page.Width, page.Height, glass.Of);

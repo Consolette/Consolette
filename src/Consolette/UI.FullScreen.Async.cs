@@ -102,7 +102,7 @@ public sealed partial class UiScreen
     private const int Beat = 16; // milliseconds between two looks
 
     private readonly Lock _drawing = new();
-    private int _waits, _questions;
+    private int _waits, _questions, _reads; // reads: those who wait for a key, and not only for some time
     private volatile int _keysThread; // the one that looked for a key last
     private volatile bool _asked; // the same as _stale, but it cannot wait until somebody waits for a key
     private long _drawnAt;
@@ -140,6 +140,7 @@ public sealed partial class UiScreen
         if (ReaderFor(timeout) is not IKeySource keys) return Next(timeout);
         var wait = new Waiting(timeout);
         Interlocked.Increment(ref _waits);
+        Interlocked.Increment(ref _reads);
         try
         {
             while (!Looks(keys, wait))
@@ -151,6 +152,7 @@ public sealed partial class UiScreen
         finally
         {
             Interlocked.Decrement(ref _waits);
+            Interlocked.Decrement(ref _reads);
             CopyKey.Release(this);
         }
 
@@ -340,6 +342,12 @@ public sealed partial class UiScreen
             _watch?.Dispose();
             _late?.Dispose();
             (_watch, _late) = (null, null);
+        }
+
+        lock (_looking)
+        {
+            _looks?.Dispose();
+            _looks = null;
         }
     }
 }

@@ -102,12 +102,12 @@ public sealed partial class UiScreen
     internal List<Row> Ask(IQuestion question, Func<List<Row>> draw)
     {
         bool mouse = HasMouse;
-        if (!mouse && !question.HasMenu) return draw();
+        if (!mouse && !question.HasMenu) return OnTop(draw);
         (IQuestion? before, bool pointed) = (_question, _isPointed);
         (_question, _isPointed, _marked) = (question, mouse, true);
         try
         {
-            return draw();
+            return OnTop(draw);
         }
         finally
         {

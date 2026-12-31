@@ -23,6 +23,7 @@ public sealed partial class Picture : UiBlock<Picture>
     // of its pictures, so only the first round takes time.
     private (Look Look, ScreenBuffer?[] Drawn)? _last;
     private TimeSpan? _began;
+    private PictureMark? _mark; // the same in a window with real pixels
 
     /// <summary>Everything that decides how it looks.</summary>
     private readonly record struct Look(int Width, int Height, int Columns, bool Gray, object? Palette, ColorMode Colors, UiTheme Theme, PixelStyle Style, bool IsPlain, int Only, Area Area, UiColor Page);
@@ -222,7 +223,9 @@ public sealed partial class Picture : UiBlock<Picture>
         int rows = height > 0 && _rows > 0 ? Math.Min(height, _rows) : Math.Max(height, _rows);
         int most = height == 0 && _data.Movie is not null ? LiveArea.MostRows : 0;
         if (most > 0) rows = rows > 0 ? Math.Min(rows, most) : most;
-        if (_style is null && style.Shape == PixelShape.Fine && index == 0 && Sharp(width, rows, height > 0, theme) is { } sharp) return sharp;
+        bool isReal = _style is null && style.Shape == PixelShape.Fine;
+        if (isReal && index == 0 && Sharp(width, rows, height > 0, theme) is { } sharp) return sharp;
+        int highest = rows;
         // The nearest of a few colors would make wide stripes of a sky, so they are mixed from dots. A logo has no stripes, only a few flat colors.
         ColorMode few = PlainText.Colors is ColorMode.Ansi256 or ColorMode.Ansi16 && _palette is null && !_exact && !IsFlat ? PlainText.Colors : ColorMode.TrueColor;
         // A dot has one color, and the finest blocks would mix it with others.
@@ -255,6 +258,13 @@ public sealed partial class Picture : UiBlock<Picture>
         }
 
         ScreenBuffer drawn = last.Drawn[keepsAll ? index : 0] ??= Drawn();
+        // A film shows its first picture in a window that stands still. A moving one would need too many pixels.
+        if (isReal && (_data.Movie is null || LiveStage.Moment is null) && WindowPictures.IsPossible)
+        {
+            if (!ReferenceEquals(_mark?.Blocks, drawn)) _mark = MarkOf(drawn, highest, theme);
+            drawn = _mark!.Marked;
+        }
+
         List<Row> all = RowKit.FromBuffer(drawn);
         if (all.Count > 0 && all[^1].Columns() < columns) all[^1].Pad(columns);
         return all;
@@ -299,6 +309,25 @@ public sealed partial class Picture : UiBlock<Picture>
         if (!fixedHeight) rows = rows > 0 ? Math.Min(rows, most) : most;
         (int columns, rows, double across, _) = PixelMap.Fit(_data.Width, _data.Height, width, rows, _expand, PixelStyles.HalfBlocks);
         return PictureSheet.Place(columns, rows, (w, h) => RealPixels(w, h, columns, rows, across, theme));
+    }
+
+    /// <summary>The picture for a window with real pixels. <paramref name="blocks"/> have been drawn for at most <paramref name="most"/> rows, 0 for any number.</summary>
+    private PictureMark MarkOf(ScreenBuffer blocks, int most, UiTheme theme)
+    {
+        (int columns, int rows) = (blocks.Width, blocks.Height);
+        var print = new PicturePrint();
+        lock (_data.Movie ?? (object)_data)
+        {
+            _data.Movie?.Show(0);
+            _data.AddTo(ref print);
+        }
+
+        foreach (int number in (ReadOnlySpan<int>)[columns, rows, _box?.Columns ?? 0, _box?.Rows ?? 0, _gray ? 1 : 0, _expand ? 1 : 0, _palette?.Count ?? -1]) print.Add((ulong)number);
+        foreach (UiColor color in _palette ?? []) print.Add(color);
+        print.Add(_page);
+        print.Add(theme);
+        double scale = PixelMap.Fit(_data.Width, _data.Height, columns, most, _expand, PixelStyles.HalfBlocks).Across;
+        return new PictureMark(blocks, null, print.Value, (w, h) => _box is null ? RealPixels(w, h, columns, rows, scale, theme) : Bytes(Middle(w, h), w, h, w, h, theme));
     }
 
     /// <summary>

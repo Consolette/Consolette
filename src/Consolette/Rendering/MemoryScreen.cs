@@ -91,6 +91,11 @@ public sealed class MemoryScreen : UiOutput
 
     internal override bool CanCopy => TerminalDetection.CanCopy();
 
+    /// <summary>For tests that read the codes of real pixels. Nobody else could see them here.</summary>
+    internal bool TakesPixels { get; init; }
+
+    internal override bool HasPixels => TakesPixels;
+
     internal override WindowTitle? Title => IsInteractive && !UI.Plain ? _title : null;
 
     /// <summary>

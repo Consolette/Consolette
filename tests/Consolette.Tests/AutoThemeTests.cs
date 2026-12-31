@@ -57,6 +57,18 @@ public sealed class AutoThemeTests : IDisposable
     }
 
     [Theory]
+    [InlineData("\e_Gi=31;OK\e\\", true, false)]
+    [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096,p=1;ENOENT:image not found\e\\", true, true)]
+    [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096;ENOENT:No such image\e\\", true, true)]
+    [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096,p=1;OK\e\\", true, false)] // nobody has asked for that one
+    [InlineData("\e_Gi=31;EINVAL:no\e\\", false, false)]
+    public void A_terminal_says_whether_it_keeps_a_picture(string bytes, bool kitty, bool forgets)
+    {
+        TerminalAnswers answers = Read(bytes + "\e[?62c", out string typed);
+        Assert.Equal((kitty, forgets, true, ""), (answers.Kitty, answers.Forgets, answers.Complete, typed));
+    }
+
+    [Theory]
     [InlineData("\e[?1;2c", false, true)]
     [InlineData("\e[?4c", false, true)] // here 4 is the kind of the terminal
     [InlineData("\e[?64;1;4c", true, true)]

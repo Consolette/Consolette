@@ -79,6 +79,17 @@ public struct Cell : IEquatable<Cell>
     /// <summary>Takes the link away. The text and its colors stay.</summary>
     internal void Unlink() => _marks &= (1 << EffectBits) - 1;
 
+    /// <summary>
+    /// True when this cell of a page looks as that one was drawn. Where a drawing had no color or no background, it can have got the one of the page.
+    /// </summary>
+    internal readonly bool ShowsSameAs(in Cell drawn)
+    {
+        bool isBlank = (Rune.Value | drawn.Rune.Value | ' ') == ' ';
+        return (isBlank || Rune.Value == drawn.Rune.Value) && Cluster == drawn.Cluster && IsContinuation == drawn.IsContinuation &&
+            (isBlank || _front == drawn._front || drawn._front.Kind == ColorKind.None) && (_back == drawn._back || drawn._back.Kind == ColorKind.None) &&
+            ((_marks ^ drawn._marks) & ((1 << EffectBits) - 1)) == 0;
+    }
+
     /// <summary>True when both cells look the same.</summary>
     public readonly bool Equals(Cell other) =>
         Rune.Value == other.Rune.Value &&

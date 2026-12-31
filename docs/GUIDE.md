@@ -1130,7 +1130,7 @@ UI.Notify("Backup", "1,204 files are safe");                                   /
 UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
 ```
 
-A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A photo with real pixels is at most as high as the window. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
+A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. In a full window too: they stay sharp while the page scrolls and below a dialog. While a picture changes it has blocks, and its pixels come as soon as it rests. A printed photo with real pixels is at most as high as the window. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
 
 ### What the tab says
 

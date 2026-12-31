@@ -11,7 +11,7 @@ namespace Consolette;
 public sealed partial class Canvas : UiBlock<Canvas>
 {
     private readonly int _width, _height;
-    private readonly List<Action<Raster>> _shapes = [];
+    private readonly List<Action<Shapes>> _shapes = [];
     private readonly List<(int X, int Y, StyledLine Text)> _texts = [];
     private PixelStyle? _style;
     private bool _expand;
@@ -120,7 +120,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
         return this;
     }
 
-    private Canvas Draw(Action<Raster> shape)
+    private Canvas Draw(Action<Shapes> shape)
     {
         _shapes.Add(shape);
         return this;
@@ -137,19 +137,33 @@ public sealed partial class Canvas : UiBlock<Canvas>
         (int columns, rows, double across, double down) = PixelMap.Fit(_width, _height, width, rows, _expand, style);
         var map = new PixelMap((int)Math.Ceiling(Math.Round(_width * across, 6)), (int)Math.Ceiling(Math.Round(_height * down, 6)));
         var raster = new Raster(map, _width, _height, across, down, theme);
-        foreach (Action<Raster> shape in _shapes) shape(raster);
+        foreach (Action<Shapes> shape in _shapes) shape(raster);
         ScreenBuffer buffer = map.Draw(style, theme, columns);
-        void WriteTexts(ScreenBuffer to)
+        void WriteTexts(ScreenBuffer to, ScreenBuffer below)
         {
-            foreach ((int x, int y, StyledLine text) in _texts) Write(to, buffer, (int)(x * across * style.Columns / style.Group.Across), (int)(y * down / style.Group.Down), text, theme);
+            foreach ((int x, int y, StyledLine text) in _texts) Write(to, below, (int)(x * across * style.Columns / style.Group.Across), (int)(y * down / style.Group.Down), text, theme);
         }
 
-        if (_style is null && style.Shape == PixelShape.Half && PictureSheet.Place(columns, rows, (w, h) => RealPixels(w, h, columns, rows, across, theme), WriteTexts) is { } sharp) return sharp;
-        WriteTexts(buffer);
+        bool isReal = _style is null && style.Shape == PixelShape.Half;
+        byte[] Pixels(int w, int h) => RealPixels(w, h, columns, rows, across, theme);
+        if (isReal && PictureSheet.Place(columns, rows, Pixels, to => WriteTexts(to, buffer)) is { } sharp) return sharp;
+        WriteTexts(buffer, buffer);
+        if (isReal && WindowPictures.IsPossible) buffer = Marked();
         List<Row> all = RowKit.FromBuffer(buffer);
         // An empty canvas keeps its size, so what stands beside it does not jump.
         if (all.Count > 0 && all[^1].Columns() < columns) all[^1].Pad(columns);
         return all;
+
+        ScreenBuffer Marked()
+        {
+            var notes = new Notes(_width, _height, theme);
+            notes.Add(columns);
+            notes.Add(rows);
+            foreach (Action<Shapes> shape in _shapes) shape(notes);
+            ScreenBuffer? texts = null;
+            if (_texts.Count > 0) WriteTexts(texts = ScreenBuffer.Create(columns, rows), ScreenBuffer.Create(columns, rows));
+            return new PictureMark(buffer, texts, notes.Value, Pixels).Marked;
+        }
     }
 
     /// <summary>
@@ -163,7 +177,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
         var map = new PixelMap((int)Math.Ceiling(Math.Round(_width * size, 6)), (int)Math.Ceiling(Math.Round(_height * size, 6)));
         // A line is not as thick as a pixel of the canvas, but it must be easy to see.
         var raster = new Raster(map, _width, _height, size, size, theme, pen: Math.Max(3, (int)Math.Round(size * 0.35)));
-        foreach (Action<Raster> shape in _shapes) shape(raster);
+        foreach (Action<Shapes> shape in _shapes) shape(raster);
         return map.Pixels(width, height, Fine);
     }
 
@@ -187,7 +201,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
     }
 
     /// <summary>Turns shapes into the pixels of a map, which can be smaller or finer than the canvas.</summary>
-    private sealed class Raster(PixelMap map, int width, int height, double across, double down, UiTheme theme, int pen = 1)
+    private sealed class Raster(PixelMap map, int width, int height, double across, double down, UiTheme theme, int pen = 1) : Shapes
     {
         // The first and the last pixel of the canvas are the first and the last pixel of the map.
         // A thick pen draws through the middle of the pixels instead, so that nothing of it is outside.
@@ -204,7 +218,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
         private double _start, _way = 1;
 
         /// <summary>Says how large the next shape is, for gradients.</summary>
-        public void Within(double left, double top, double right, double bottom) =>
+        public override void Within(double left, double top, double right, double bottom) =>
             (_start, _way) = (left * _stretchX + top * _stretchY, Math.Max(1, (right - left) * _stretchX + (bottom - top) * _stretchY));
 
         private void Put(int x, int y, Ink? ink) =>
@@ -231,7 +245,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
             }
         }
 
-        public void Area(int x, int y, int wide, int high, Ink? ink)
+        public override void Area(int x, int y, int wide, int high, Ink? ink)
         {
             if (wide < 1 || high < 1) return;
             Within(x, y, x + wide - 1.0, y + high - 1.0);
@@ -243,7 +257,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
             }
         }
 
-        public void Line(double x1, double y1, double x2, double y2, Ink ink)
+        public override void Line(double x1, double y1, double x2, double y2, Ink ink)
         {
             double x = X(x1), y = Y(y1), wide = X(x2) - x, high = Y(y2) - y, steps = Math.Max(Math.Abs(wide), Math.Abs(high));
             double first = 0, last = steps;
@@ -265,7 +279,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
             }
         }
 
-        public void Ellipse(double x, double y, double radius, Ink ink, bool filled)
+        public override void Ellipse(double x, double y, double radius, Ink ink, bool filled)
         {
             double cx = X(x), cy = Y(y), rx = radius * _stretchX, ry = radius * _stretchY;
             Within(x - radius * 0.7, y - radius * 0.7, x + radius * 0.7, y + radius * 0.7); // the corners of a circle are not there
@@ -303,7 +317,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
 
         private const double Endless = 100_000;
 
-        public void Curve(Func<double, double> curve, Ink ink)
+        public override void Curve(Func<double, double> curve, Ink ink)
         {
             Within(0, 0, width - 1, 0);
             double before = double.NaN;
@@ -327,7 +341,7 @@ public sealed partial class Canvas : UiBlock<Canvas>
             }
         }
 
-        public void Paint(Func<int, int, UiColor> color)
+        public override void Paint(Func<int, int, UiColor> color)
         {
             if (pen > 1)
             {

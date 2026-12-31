@@ -214,6 +214,7 @@ public static class MyUi
 | Part, turn, tile and background of a picture | `Picture.Load("logo.png").Turn(90).Cover(20, 6).On("#ffffff").Print()` | yes; `Cut(x, y, width, height)` in pixels |
 | A GIF that moves | `UI.Live(Picture.Load("boat.gif"), () => Thread.Sleep(300))` | yes, and all of it is in the window; a pipe gets its first picture |
 | Looks of a picture | `Picture.Load("logo.png").Style(PixelStyles.Quarter).Print()` | yes; without a look every character gets the block that fits best |
+| Pictures in a full window | `UI.FullScreen(() => new Pane(Picture.Load("logo.png")).Title("Logo"))` | yes: with real pixels where the terminal knows them, also while the page scrolls and below a dialog; blocks in tmux, through SSH, in a browser and while a picture changes |
 | QR code | `new QrCode("https://example.com").Print()` | yes |
 
 ## While your program works

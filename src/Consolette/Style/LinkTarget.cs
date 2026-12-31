@@ -26,6 +26,8 @@ internal sealed class LinkTarget
 
     private LinkTarget(IKeyTaker part, int item, LinkTarget? below, int row, int number) : this(string.Empty, number) => (Part, Item, Below, Row) = (part, item, below, row);
 
+    private LinkTarget(PictureMark picture, int item, LinkTarget? below, int number) : this(string.Empty, number) => (Picture, Item, Below) = (picture, item, below);
+
     ~LinkTarget()
     {
         lock (Gate)
@@ -45,7 +47,12 @@ internal sealed class LinkTarget
     /// </summary>
     public IKeyTaker? Part { get; }
 
-    /// <summary>What was clicked in the part, for example the number of a row, or -1 for the part itself.</summary>
+    /// <summary>
+    /// Not null for a cell of a picture in a window that can show real pixels. The window takes this mark out of the frame too, before anything is written.
+    /// </summary>
+    public PictureMark? Picture { get; }
+
+    /// <summary>What was clicked in the part, for example the number of a row, or -1 for the part itself. In a picture it is the place of the cell.</summary>
     public int Item { get; }
 
     /// <summary>The row of the part, counted from its top, or -1 when nobody has said it.</summary>
@@ -66,6 +73,7 @@ internal sealed class LinkTarget
         get
         {
             if (_code is not null) return _code;
+            if (Address.Length == 0) return Below?.Code ?? End;
             uint hash = 2166136261;
             foreach (char c in Address) hash = (hash ^ c) * 16777619;
             return _code = $"\x1b]8;id={hash:x8};{Address}\x1b\\";
@@ -96,11 +104,24 @@ internal sealed class LinkTarget
         lock (Gate)
         {
             int number = NextNumber();
-            if (number == 0) return below; // nobody can click here, but everything else works
-            var made = new LinkTarget(part, item, below, row, number);
-            _all[number] = new WeakReference<LinkTarget>(made);
-            return made;
+            return number == 0 ? below : Listed(new LinkTarget(part, item, below, row, number)); // 0: nobody can click here, but everything else works
         }
+    }
+
+    /// <summary>A cell of a picture. <paramref name="below"/> is the link of a text that stands on it.</summary>
+    public static LinkTarget? To(PictureMark picture, int item, LinkTarget? below = null)
+    {
+        lock (Gate)
+        {
+            int number = NextNumber();
+            return number == 0 ? below : Listed(new LinkTarget(picture, item, below, number)); // 0: this cell stays a block
+        }
+    }
+
+    private static LinkTarget Listed(LinkTarget made)
+    {
+        _all[made.Number] = new WeakReference<LinkTarget>(made);
+        return made;
     }
 
     /// <summary>The link of a cell, or null for 0.</summary>

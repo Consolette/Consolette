@@ -20,6 +20,7 @@ using Consolette;
 Canvas C() => new Canvas(16, 8).Rect(0, 0, 16, 8).Disc(8, 4, 2, Tone.Error);
 Picture Photo() => Picture.From(400, 300, (x, y) => UiColor.Rgb((byte)(x / 2), (byte)(y / 2), 90));
 var clock = System.Diagnostics.Stopwatch.StartNew();
+char pressedLater = ' ';
 switch (args[0])
 {
     case "theme": string name = UI.Theme.Name; Console.WriteLine($"theme {name} after {clock.ElapsedMilliseconds} ms"); break;
@@ -65,6 +66,45 @@ switch (args[0])
     case "photos": Photo().Print(); Console.WriteLine("then"); UI.Live(l => l.Show(Photo())); Console.WriteLine("then"); UI.FullScreen(s => s.Show(Photo())); Console.WriteLine("after"); break;
     case "panes": new Columns(C().InPane("One"), C().InPane("Two")).Print(); Console.WriteLine("after"); break;
     case "fullscreen": UI.FullScreen(s => s.Show(C())); Console.WriteLine("after"); break;
+    case "fullscreen-key": UI.FullScreen(s => { s.Show(C()); s.ReadKey(); }); Console.WriteLine("after"); break;
+    case "fullscreen-line": UI.FullScreen(s => { s.Show(C()); s.ReadKey(); }); Line(); break;
+    case "fullscreen-later":
+        UI.FullScreen(s =>
+        {
+            bool shows = false;
+            s.Show(() => shows ? C() : new Pane("Wait"));
+            _ = Task.Run(async () => { await Task.Delay(100); shows = true; s.Refresh(); });
+            s.ReadKey();
+        });
+        Line();
+        break;
+    case "fullscreen-rows": // only the picture is new, and the rows below it stay
+        UI.FullScreen(s =>
+        {
+            bool shows = false;
+            s.Show(() => new Stack([shows ? C() : new Stack("Wait", "", "", ""), .. Enumerable.Range(1, 20).Select(i => (StyledLine)$"row {i}")]));
+            _ = Task.Run(async () => { await Task.Delay(100); shows = true; s.Refresh(); });
+            s.ReadKey();
+        });
+        Line();
+        break;
+    case "fullscreen-console": char pressedHere = ' '; UI.FullScreen(s => { s.Show(C()); pressedHere = Console.ReadKey(true).KeyChar; }); Console.WriteLine($"after [{pressedHere}]"); break;
+    case "fullscreen-thread":
+        Task<char> key9 = WaitForKey();
+        UI.FullScreen(s => { while (!key9.IsCompleted) { s.Show(C()); s.Wait(TimeSpan.FromMilliseconds(20)); } });
+        Console.WriteLine($"after [{key9.Result}]");
+        break;
+    case "fullscreen-thread-later": // it begins to wait before the terminal has answered
+        UI.Theme = UiThemes.Paper;
+        UI.FullScreen(s =>
+        {
+            Task<char> key = Task.Run(() => { WaitForQuestion(); return Console.ReadKey(true).KeyChar; });
+            while (!key.IsCompleted) { s.Show(C()); s.Wait(TimeSpan.FromMilliseconds(20)); }
+            pressedLater = key.Result;
+        });
+        Console.WriteLine($"after [{pressedLater}]");
+        break;
+    case "fullscreen-busy": UI.FullScreen(s => { for (int i = 0; i < 20; i++) { s.Show(C()); Thread.Sleep(50); } }); Console.WriteLine($"after [{Console.ReadLine()}]"); break;
     case "live": UI.Live(l => l.Show(C())); Console.WriteLine("after"); break;
     case "copy": Console.WriteLine($"copied {UI.Copy("Hello")} told {UI.Notify("Backup", "Done")}"); break;
     case "work":
@@ -112,15 +152,22 @@ void WaitForQuestion()
 {
     while (!File.Exists(Environment.GetEnvironmentVariable("ASKED"))) Thread.Sleep(5);
 }
+
+void Line()
+{
+    Console.Write("after ");
+    Console.WriteLine($"[{Console.ReadLine()}]");
+}
 '''
 
 
-def answer(background=None, kitty=False, sixel=False):
-    """What a terminal says when it is asked. Every one answers the last question."""
+def answer(background=None, kitty=False, sixel=False, forgets=False):
+    """What a terminal says when it is asked. Every one answers the last question. forgets: it loses a picture together with one of its places."""
     def say(question):
         text = b""
         if b"\x1b]11;?" in question and background: text += b"\x1b]11;rgb:" + background + b"\x1b\\"
         if b"a=q" in question and kitty: text += b"\x1b_Gi=31;OK\x1b\\"
+        if forgets and (trial := re.search(rb"\x1b_G(i=\d+,p=1),a=p", question)): text += b"\x1b_G" + trial[1] + b";ENOENT:image not found\x1b\\"
         if b"\x1b[16t" in question and (kitty or sixel): text += b"\x1b[6;20;10t"
         return text + (b"\x1b[?62;4;22c" if sixel else b"\x1b[?62;22c")
     return say
@@ -129,6 +176,12 @@ def answer(background=None, kitty=False, sixel=False):
 LIGHT, DARK, SILENT = answer(b"ffff/ffff/ffff"), answer(b"1e1e/1e1e/2e2e"), lambda question: b""
 LATE = b"\x1b]11;rgb:1e1e/dede/2e2e\x1b\\\x1b[?62;22c"
 KITTY, SIXEL = answer(b"1e1e/1e1e/2e2e", kitty=True), answer(b"1e1e/1e1e/2e2e", sixel=True)
+BOTH, FORGETS = answer(b"1e1e/1e1e/2e2e", kitty=True, sixel=True, forgets=True), answer(b"1e1e/1e1e/2e2e", kitty=True, forgets=True)
+
+
+def EARLY(question):
+    """Somebody presses a key in the moment in which the terminal is asked for pictures."""
+    return (b"x" if b"a=q" in question else b"") + KITTY(question)
 
 
 # The terminal belongs to the program, as after a start from a shell: so Ctrl+C and the background work. This one stands
@@ -143,18 +196,24 @@ def settings():  # without PENDIN, a sign of the system that there is something 
 before = settings()
 signal.signal(signal.SIGINT, signal.SIG_IGN)
 code = subprocess.Popen(sys.argv[2:], preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)).wait()
-os.write(int(sys.argv[1]), f"{code} {int(settings() == before)}".encode())
+same = int(settings() == before)
+raw = termios.tcgetattr(0)
+raw[3] &= ~(termios.ICANON | termios.ECHO)
+raw[6][termios.VMIN], raw[6][termios.VTIME] = 0, 1
+termios.tcsetattr(0, termios.TCSANOW, raw)
+os.write(int(sys.argv[1]), f"{code} {same} {len(os.read(0, 1000))}".encode())  # the rest is what the next program would get
 time.sleep(60)
 """
 
 
 class Asked:
     """Runs a program in a terminal that answers. typed: texts for the program, each after the text that it waits for.
-    press: a key for the program that asks for one, as soon as it has written so many bytes. On a busy computer it draws less often."""
-    def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25, press=None):
+    press: a key for the program that asks for one, as soon as it has written so many bytes. On a busy computer it draws less often.
+    pixels: the width and the height of the window, else a character has 10 and 20."""
+    def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25, press=None, pixels=None):
         sc.ROWS, sc.COLS = size
         master, slave = open_terminal()
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, size[1] * 10, size[0] * 20))
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, *(pixels or (size[1] * 10, size[0] * 20))))
         clean = {k: v for k, v in sc.ENV.items() if not re.match(r"SSH_|TERM_PROGRAM|COLORFGBG|NO_COLOR|FORCE_COLOR|CLICOLOR|KITTY_|WT_|VTE_|TMUX|STY$|CONSOLETTE_|ACCESSIBLE|TERMINAL_EMULATOR", k)}
         folder = tempfile.mkdtemp(prefix="consolette-asked-")
         asked = os.path.join(folder, "asked")  # is there as soon as the terminal has got a question
@@ -191,7 +250,7 @@ class Asked:
                 if termios.tcgetattr(master)[3] & termios.ECHO: self.shows.append(typed[0][0])
                 late.append((time.time() + 0.1, typed.pop(0)[1]))
         said = os.read(result, 100).split() if gone else []
-        self.ended, self.code, self.same = len(said) == 2, int(said[0]) if said else None, said[-1:] == [b"1"]
+        self.ended, self.code, self.same, self.rest = len(said) == 3, int(said[0]) if said else None, said[1:2] == [b"1"], int(said[2]) if len(said) == 3 else None
         for end in (signal.SIGTERM, signal.SIGKILL):  # this session holds only what was started here
             try:
                 os.killpg(process.pid, end)
@@ -204,6 +263,12 @@ class Asked:
         shutil.rmtree(folder)
         self.text = re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
 
+    def window(self):
+        """The last picture of a full window, in a terminal that shows the codes of kitty as text."""
+        screen = sc.Screen()
+        screen.feed(self.raw.split(b"\x1b[?1049l")[0])
+        return sc.text(screen)
+
     def pictures(self):
         """Where every picture with real pixels stands: row, column, width and height in pixels, and the text around it."""
         screen, found = sc.Screen(), []
@@ -215,6 +280,7 @@ class Asked:
 
 
 FEW = {"TERM": "xterm-256color", "COLORTERM": ""}
+EDITOR = {"pixels": (674, 420), "env": {"TERM_PROGRAM": "vscode"}}
 TMUX = {"TMUX": "/tmp/tmux-0/default,1,0", "TERM": "tmux-256color"}
 
 
@@ -238,6 +304,7 @@ BOAT = os.path.join(rc.ROOT, "samples", "Consolette.Showcase", "Catalog", "boat.
 KEY = "Press any key"
 ASKS = b"\x1b]11;?"
 BLOCKS = re.compile("[█▀▄]")
+KEPT = re.compile(rb"\x1b_Ga=t,f=32.*\x1b_Ga=p,i=(\d+),.*\x1b_Ga=d,d=I,i=\1,q=2\x1b\\.*\x1b\[\?1049l", re.S)  # sent, shown and taken away before the window goes
 
 
 def theme(run):
@@ -279,6 +346,8 @@ CASES = [
     ("In the background", "bash:set -m; {app} theme & wait; echo end", LIGHT, {}, lambda r: ASKS not in r.raw and theme(r) == "Aurora" and "end" in r.text, "a question would stop the program"),
     ("A drawing in kitty", "canvas", KITTY, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 80)] and r.pictures()[1][:6] == ["before", "", "", "", "", "after"], "it stands below 'before', with empty rows behind it"),
     ("A drawing with sixels", "canvas", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 78)] and r.pictures()[1][:6] == ["before", "", "", "", "", "after"], "the same place"),
+    ("A drawing in an editor", "canvas", SIXEL, EDITOR, lambda r: r.pictures()[0] == [(1, 0, 134, 66)], "its characters have 8.425 and 17.5 pixels, so 16 of them have 134"),
+    ("A window with a border around its text", "canvas", SIXEL, {"pixels": (834, 510)}, lambda r: r.pictures()[0] == [(1, 0, 160, 84)], "the border does not make the characters larger"),
     ("At the end of a small window", "canvas", KITTY, {"size": (5, 40)}, lambda r: r.pictures()[0] == [(0, 0, 160, 80)] and r.pictures()[1][3] == "after", "the picture moves up with the text"),
     ("A window that is too small", "canvas", KITTY, {"size": (4, 40)}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks, because it would leave the window"),
     ("A photo that is higher than the window", "photo", KITTY, {}, lambda r: r.pictures()[0] == [(0, 0, 620, 460)] and r.pictures()[1][-2:] == ["after", ""] and not BLOCKS.search(r.text), "23 rows with real pixels, and all of it is seen"),
@@ -296,7 +365,23 @@ CASES = [
     ("Drawings in panes", "panes", SIXEL, {}, lambda r: r.pictures()[0] == [(1, 2, 160, 78), (1, 24, 160, 78)] and all(l[0] == "│" and l[-1] == "│" and len(l) == 42 for l in r.pictures()[1][1:5]), "inside of the frames"),
     ("A terminal without pictures", "canvas", DARK, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text), "blocks"),
     ("Pictures switched off", "canvas", KITTY, {"env": {"CONSOLETTE_PICTURES": "blocks"}}, lambda r: b"a=q" not in r.raw and BLOCKS.search(r.text), "CONSOLETTE_PICTURES=blocks"),
-    ("A full screen", "fullscreen", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks, they can be drawn again and again"),
+    ("A drawing in a window", "fullscreen-key", KITTY, {"typed": [("\x1b_Ga=p", b"x")]}, lambda r: KEPT.search(r.raw) and r.raw.count(b"\x1b_Ga=t") == 1 and "after" in r.text and r.same and r.rest == 0, "the terminal keeps its pixels, and at the end they are taken away"),
+    ("A drawing in a window with sixels", "fullscreen-key", SIXEL, {"typed": [("\x1bP0;1q", b"x")]}, lambda r: b'"1;1;160;80' in r.raw and "after" in r.text and r.same and r.rest == 0, "all of it: another row is below it"),
+    ("A drawing in a window of an editor", "fullscreen-key", SIXEL, {**EDITOR, "typed": [("\x1bP0;1q", b"x")]}, lambda r: b'"1;1;134;70' in r.raw and "after" in r.text and r.same and r.rest == 0, "no pixel reaches into the next character"),
+    ("A window in a terminal that forgets pictures", "fullscreen-key", BOTH, {"typed": [("\x1bP0;1q", b"x")]}, lambda r: b"\x1b_Ga=" not in r.raw and b'"1;1;160;80' in r.raw and "after" in r.text and r.same and r.rest == 0, "sixels: with the codes of kitty it could not move a picture"),
+    ("The same without sixels", "fullscreen-later", FORGETS, {"typed": [("█", b"x"), ("after", b"Ann\r")]}, lambda r: b"\x1b_Ga=" not in r.raw and BLOCKS.search(r.text) and "[Ann]" in r.text and r.same and r.rest == 0, "blocks, and its answer is no key"),
+    ("A drawing in a terminal that forgets pictures", "canvas", BOTH, {}, lambda r: r.pictures()[0] == [(1, 0, 160, 80)] and b"p=1" not in r.raw, "what is printed stays where it is, so nobody asks"),
+    ("A window that ends at once", "fullscreen", KITTY, {}, lambda r: KEPT.search(r.raw) and "after" in r.text and r.same and r.rest == 0, "nothing is left for the next program"),
+    ("A window in a terminal that never answers", "fullscreen", SILENT, {"env": {"CONSOLETTE_ASK": ""}}, lambda r: BLOCKS.search(r.text) and "after" in r.text and r.same, "blocks"),
+    ("A window in a terminal that shows the question as text", "fullscreen-rows", DARK, {"typed": [("█", b"x"), ("after", b"Ann\r")]}, lambda r: b"a=q" in r.raw and BLOCKS.search(r.window()[0]) and r.window()[4:] == [f"row {i}" for i in range(1, 21)], "everything is drawn again at once"),
+    ("A window that never looks for a key", "fullscreen-busy", KITTY, {"env": {"CONSOLETTE_ASK": "100"}, "typed": [("\x1b_Ga=p", b"Ann\r")]}, lambda r: KEPT.search(r.raw) and "after [Ann]" in r.text and r.rest == 0, "it finds the answer all the same, and what was typed goes to the program"),
+    ("A key right before the answer in a window", "fullscreen-line", EARLY, {"typed": [("after", b"Ann\r")]}, lambda r: "[Ann]" in r.text and r.same and r.rest == 0, "the window gets the key, and nobody the answer"),
+    ("A picture that comes while a window waits for a key", "fullscreen-later", KITTY, {"typed": [("\x1b_Ga=p", b"x"), ("after", b"Ann\r")]}, lambda r: KEPT.search(r.raw) and "[Ann]" in r.text and r.same and r.rest == 0, "the answer comes between the keys and is none"),
+    ("The same with a key right before the answer", "fullscreen-later", EARLY, {"typed": [("after", b"Ann\r")]}, lambda r: "[Ann]" in r.text and r.same and r.rest == 0, ".NET reads both at once, and the answer must not be in the next line"),
+    ("A program that reads the keys of its window from .NET", "fullscreen-console", KITTY, {"typed": [("\x1b_Ga=p", b"x")]}, lambda r: KEPT.search(r.raw) and "after [x]" in r.text and r.same and r.rest == 0, "it never sees the answer"),
+    ("A thread that waits for a key of .NET all the time", "fullscreen-thread", KITTY, {"typed": [("█", b"x")]}, lambda r: ASKS not in r.raw and b"a=q" not in r.raw and "after [x]" in r.text and r.same and r.rest == 0, "it would get the answer, so nobody asks"),
+    ("A thread that begins to wait while a window asks", "fullscreen-thread-later", KITTY, {"delay": 0.6, "typed": [("\x1b_Ga=p", b"x")]}, lambda r: KEPT.search(r.raw) and "after [x]" in r.text and r.same and r.rest == 0, "it gets the key and not the answer"),
+    ("A window that is stopped with Ctrl+C", "fullscreen-key", KITTY, {"typed": [("\x1b_Ga=p", b"\x03")]}, lambda r: KEPT.search(r.raw) and "after" in r.text and r.same and r.rest == 0, "no pixels are left"),
     ("A live picture", "live", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks"),
     ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: re.search(rb"\x1b\]52;c;SGVsbG8=\x1b\\\x1b\]99;i=([^:;]+):o=unfocused:d=0;Backup\x1b\\\x1b\]99;i=\1:o=unfocused:p=body;Done\x1b\\", r.raw) and "copied True told True" in r.text, "clipboard and message"),
     ("An unknown terminal", "copy", DARK, {}, lambda r: b"\x1b]52;c;" in r.raw and b"777" not in r.raw and "copied True told False" in r.text, "no message, it could be shown as text"),

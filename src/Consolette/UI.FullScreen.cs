@@ -298,6 +298,7 @@ public sealed partial class UiScreen : IDisposable
     {
         var wait = new Waiting(timeout);
         Interlocked.Increment(ref _waits);
+        if (keys is not null) Interlocked.Increment(ref _reads);
         try
         {
             while (true)
@@ -311,6 +312,7 @@ public sealed partial class UiScreen : IDisposable
         finally
         {
             Interlocked.Decrement(ref _waits);
+            if (keys is not null) Interlocked.Decrement(ref _reads);
             CopyKey.Release(this);
         }
     }
@@ -366,8 +368,11 @@ public sealed partial class UiScreen : IDisposable
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
         _clicks = HasMouse || _marked || _layers.Length > 0 ? ClickMap.Take(frame, RemoteTerminal.Of(_output) is { Info.IsPage: true } ? HasMenu : null) : null;
         SettleHint();
+        Pictures?.Prepare(frame, IsUnknown || IsOther(frame), isLater: false);
         Write(frame, used);
     }
+
+    private bool IsOther(ScreenBuffer frame) => _shown is not { } shown || shown.Width != frame.Width || shown.Height != frame.Height;
 
     /// <summary>Puts the short messages on the picture and writes what is different. Also called by their clock, so it must not ask the program.</summary>
     private void Write(ScreenBuffer page, int used)
@@ -379,14 +384,16 @@ public sealed partial class UiScreen : IDisposable
             ScreenBuffer frame = WithToasts(page);
             (int Column, int Row)? cursor = _output.HasCursor ? Caret.Take(frame) : null;
             // After another size or after foreign text everything is drawn again. All of it is one write, so nothing flickers.
-            bool all = IsUnknown || _shown!.Width != frame.Width || _shown.Height != frame.Height;
-            _diff.Compute(all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!, frame, _output.Colors);
-            (_shown, _dirty, _seen) = (frame, false, _outer?._opened ?? 0);
-            if (_diff.Length == 0 && !all) return;
+            bool all = IsUnknown || IsOther(frame);
+            ScreenBuffer shown = all ? ScreenBuffer.Create(frame.Width, frame.Height) : _shown!;
+            PictureCodes pixels = Pictures?.Take(frame, shown, all, _output.Colors) ?? new PictureCodes(frame, shown, [], []);
+            _diff.Compute(pixels.Shown, pixels.Frame, _output.Colors);
+            (_shown, _dirty, _seen) = (pixels.Frame, false, _outer?._opened ?? 0);
+            if (_diff.Length + pixels.Before.Length + pixels.After.Length == 0 && !all) return;
             byte[] start = System.Text.Encoding.ASCII.GetBytes((_typing ? Caret.Hide : string.Empty) + (all ? "\x1b[0m\x1b[2J\x1b[H" : "\x1b[H"));
             byte[] end = System.Text.Encoding.ASCII.GetBytes(cursor is { } at ? $"\e[{at.Row + 1};{at.Column + 1}H{Caret.Show}" : Below(frame));
             _typing = cursor is not null;
-            byte[] picture = [.. start, .. _diff.Bytes, .. end];
+            byte[] picture = [.. pixels.Before, .. start, .. _diff.Bytes, .. pixels.After, .. end];
             try
             {
                 _output.WriteRaw(picture);
@@ -446,6 +453,7 @@ public sealed partial class UiScreen : IDisposable
             _opened++;
             _toasts?.GoOn();
             KeepQuiet();
+            if (_outer?.Pictures?.Leave() is { Length: > 0 } pixels) WriteCodes(pixels);
             if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
             else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
             if (!_plain && _follows) WriteCodes(MouseReport.Follow);
@@ -455,6 +463,7 @@ public sealed partial class UiScreen : IDisposable
 
     private void Close()
     {
+        if (_open && _outer is null && Pictures is not null) TakeLastAnswer();
         lock (_gate)
         {
             if (!_open) return;
@@ -464,6 +473,7 @@ public sealed partial class UiScreen : IDisposable
             _toasts?.Hold();
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
+            if (Pictures?.Leave() is { Length: > 0 } pixels) WriteCodes(pixels);
             if (_marks) WriteCodes(PasteReader.Off);
             if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : _follows && !OthersFollow ? MouseReport.Unfollow : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
             if (_hidesKeys && _outer is null) QuietKeys.End();
@@ -586,6 +596,8 @@ public sealed partial class UiScreen : IDisposable
         public override (int Width, int Height) Size => below.Size;
 
         internal override bool HasCursor => below.HasCursor;
+
+        internal override bool HasPixels => below.HasPixels;
 
         internal override UiOutput Here => screen.IsLentHere ? Front(this) : this;
 
