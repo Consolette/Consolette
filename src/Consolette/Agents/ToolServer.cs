@@ -32,7 +32,7 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
     /// <summary>The same when the server was stopped. Whoever did it ends it by force two seconds later, and then nobody could end the commands.</summary>
     private static readonly TimeSpan LastMoment = TimeSpan.FromSeconds(1.5);
 
-    private readonly Dictionary<string, CancellationTokenSource> _calls = [];
+    private readonly List<(string Id, CancellationTokenSource Cancel)> _calls = []; // an agent can use an id twice, and both calls have to end
     private readonly HashSet<Task> _running = [];
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _places = new(Math.Max(4, Environment.ProcessorCount)); // so many commands run at the same time
@@ -56,7 +56,7 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
 
         bool isStopped = stop.IsCancellationRequested;
         CancellationTokenSource[] left;
-        lock (_gate) left = [.. _calls.Values];
+        lock (_gate) left = [.. _calls.Select(call => call.Cancel)];
         foreach (CancellationTokenSource one in left) one.Cancel();
         await Task.WhenAny(Running(), isStopped ? Task.Delay(LastMoment, CancellationToken.None) : Task.Delay(Patience, stop)).ConfigureAwait(false);
         _over.TrySetResult();
@@ -181,7 +181,7 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
         }
 
         var cancel = new CancellationTokenSource();
-        lock (_gate) _calls[id] = cancel;
+        lock (_gate) _calls.Add((id, cancel));
         Task work = Task.Run(() => RunAsync(id, isNew, tool, call, cancel));
         lock (_gate) _running.Add(work);
         _ = work.ContinueWith(
@@ -216,10 +216,7 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
             output = new ToolOutput(string.Empty, [error.Message], IsError: true);
         }
 
-        lock (_gate)
-        {
-            if (_calls.TryGetValue(id, out CancellationTokenSource? last) && last == cancel) _calls.Remove(id);
-        }
+        lock (_gate) _calls.Remove((id, cancel));
 
         if (output is not null && !cancel.IsCancellationRequested) Answer(id, isNew, data => Write(data, tool, output, isNew));
     }
@@ -227,9 +224,10 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
     private void Cancel(JsonElement id)
     {
         if (id.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) return;
-        CancellationTokenSource? call;
-        lock (_gate) _calls.TryGetValue(id.GetRawText(), out call);
-        call?.Cancel();
+        string wanted = id.GetRawText();
+        CancellationTokenSource[] calls;
+        lock (_gate) calls = [.. _calls.Where(call => call.Id == wanted).Select(call => call.Cancel)];
+        foreach (CancellationTokenSource call in calls) call.Cancel();
     }
 
     /// <summary>What the command has written, as text and, when it is JSON, as data too.</summary>

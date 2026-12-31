@@ -268,6 +268,42 @@ public class McpTests
         Assert.Empty(await agent.Rest());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_calls_with_the_same_id_can_both_be_ended(bool byAgent)
+    {
+        int running = 0;
+        var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var agent = new Agent(Shop(), async (tool, _, _, cancel) =>
+        {
+            if (tool.Name == "clean") return new ToolOutput("clean", []);
+            if (Interlocked.Increment(ref running) == 2) began.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancel);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref running);
+            }
+
+            return new ToolOutput("never", []);
+        });
+        for (int i = 0; i < 2; i++) agent.Say("""{"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"list"}}""");
+        await began.Task.WaitAsync(Longest);
+        if (byAgent)
+        {
+            agent.Say("""{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"x"}}""");
+            for (long start = Environment.TickCount64; Volatile.Read(ref running) > 0 && Environment.TickCount64 - start < Longest.TotalMilliseconds;) await Task.Delay(5);
+            Assert.Equal(0, Volatile.Read(ref running));
+        }
+
+        agent.Say(null); // the server ends, so nobody is left
+        Assert.Empty(await agent.Rest());
+        Assert.Equal(0, Volatile.Read(ref running));
+    }
+
     [Fact]
     public async Task Only_so_many_commands_run_at_the_same_time()
     {
