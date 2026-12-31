@@ -823,6 +823,8 @@ def shows():
         check("sh: together says what failed", code == "1" and re.search(r"✗ +b +no luck", shell.shown()), shell.shown())
         got, code = shell.run("echo x | cui terminal width | cat")
         check("sh: the width is right when only the error stream is a terminal", "\n100\n" in got, got[-300:])
+        got, code = shell.run("COLUMNS=200 cui terminal width | cat; COLUMNS=200 cui terminal width")
+        check("sh: COLUMNS says how wide a pipe is, and a window has its own width", "\n200\n100\n" in got, got[-300:])
         got, code = shell.run("echo from the pipe | cui spin Work --plain -- cat | cat")
         check("sh: the command behind a spinner reads the pipe, also with --plain", "\nfrom the pipe\n" in got, got[-300:])
         shell.run("clear")

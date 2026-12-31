@@ -55,6 +55,14 @@ public static partial class TerminalDetection
     /// </summary>
     public static (int Width, int Height) GetSize()
     {
+        (int width, int height) = FindSize();
+        // A pipe belongs to no window, so there it counts what somebody asks for. "less" and "grep" have no use for the 80 columns either.
+        if ((width <= 0 || Console.IsOutputRedirected) && int.TryParse(Environment.GetEnvironmentVariable("COLUMNS"), out int columns) && columns > 0) width = columns;
+        return (width > 0 ? width : 80, height > 0 ? height : 24);
+    }
+
+    private static (int Width, int Height) FindSize()
+    {
         // When the output is a pipe, the console only knows what is usual for this terminal: 80 columns. The error stream knows the real size.
         (int width, int height) = Console.IsOutputRedirected && !OperatingSystem.IsWindows() ? TryIoctlSize() : (0, 0);
         if (width > 0 && height > 0) return (width, height);
@@ -76,9 +84,7 @@ public static partial class TerminalDetection
             (width, height) = TryIoctlSize();
         }
 
-        if (width <= 0 && int.TryParse(Environment.GetEnvironmentVariable("COLUMNS"), out int columns)) width = columns;
-
-        return (width > 0 ? width : 80, height > 0 ? height : 24);
+        return (width, height);
     }
 
     private static (int Width, int Height) TryIoctlSize()
