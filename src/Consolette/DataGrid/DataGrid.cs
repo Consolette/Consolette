@@ -82,6 +82,8 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
         else base.Take();
     }
 
+    private protected override bool EnterAnswers => !IsLooking && base.EnterAnswers;
+
     private protected override (string Key, string What)[] MainKeys =>
         IsLooking ? [("Enter", "details"), ("q", "close")] : [("Enter", "take"), ("Esc", "cancel")];
 

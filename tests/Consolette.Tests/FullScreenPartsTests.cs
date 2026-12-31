@@ -223,6 +223,49 @@ public sealed class FullScreenPartsTests
         Assert.Equal(["beta", "gamma"], chosen); // Enter takes the first match
     }
 
+    /// <summary>In a window as everywhere else, the last line says what Enter does at this moment, and it says it once.</summary>
+    [Theory]
+    [InlineData(false, false, "", "")]
+    [InlineData(false, true, "choose", "choose")]
+    [InlineData(true, false, "details", "details")]
+    [InlineData(true, true, "details", "details")] // nothing is chosen in a table that is only looked at
+    [InlineData(true, false, "details", "done", false)]
+    [InlineData(false, true, "choose", "choose", false)]
+    public void The_last_line_says_what_Enter_does_in_a_table(bool looks, bool answers, string onRow, string inFilter, bool typing = true)
+    {
+        int taken = 0;
+        DataGrid<(string Name, int Size)> grid = new DataGrid<(string Name, int Size)>([("alpha", 1), ("beta", 2)])
+            .Column("Name", x => x.Name).Column("Size", x => x.Size).ViewOnly(looks).Filter(typing);
+        if (answers) grid.OnAnswer(_ => taken++);
+        Test(() => grid, keys => keys
+            .Look(w => Assert.Equal(onRow, Enter(w)))
+            .Up().Look(w => Assert.Equal("sort by Name", Enter(w))).Right().Look(w => Assert.Equal("sort by Size", Enter(w)))
+            .Enter().Enter().Look(_ => Assert.Equal("beta", grid.VisibleItems[0].Name)).Down()
+            .Type("/al").Look(w => Assert.Equal(inFilter, Enter(w))).Escape()
+            .Look(w => Assert.Equal(onRow, Enter(w)))
+            .Enter().Type("q"), width: 160);
+        Assert.Equal(!looks && answers ? 1 : 0, taken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_last_line_says_that_Enter_opens_a_branch(bool answers)
+    {
+        var list = new Select<string>("Towns").Group("Yorkshire", ["Leeds", "York"]).Group("Lancashire", ["Bolton", "Bury"]).Folded();
+        if (answers) list.OnAnswer(_ => { });
+        Test(() => list, keys => keys
+            .Look(w => Assert.Equal("open", Enter(w))).Enter().See("York").Look(w => Assert.Equal("close", Enter(w)))
+            .Down().Look(w => Assert.Equal(answers ? "choose" : "", Enter(w))).Type("q"), width: 120);
+    }
+
+    /// <summary>What the last line says about Enter.</summary>
+    private static string Enter(Recording window)
+    {
+        Assert.InRange(Regex.Count(Last(window), "Enter"), 0, 1);
+        return Regex.Match(Last(window), "Enter (.+?)(  |$)").Groups[1].Value;
+    }
+
     // ------------------------------------------------------------------ typing where letters are keys of the program
 
     [Theory]
