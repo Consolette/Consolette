@@ -337,7 +337,60 @@ public sealed class DialogTests
         }, keys => keys.See("Name").Type("a").Enter().Type("b").Enter().See("Mail").Type("c").Enter().See("❯ 01 branch").Down().See("❯ 02 branch").Enter(), 40, 10);
     }
 
-    // ---------- the answers of its form ----------
+    // ---------- a question in it works as if it was asked alone ----------
+
+    [Fact]
+    public void The_keys_that_a_program_has_added_to_a_list_work_in_it()
+    {
+        Select<string> towns = new Select<string>("Town").Items("Leeds", "London", "York").On("Ctrl+D", "delete", (list, town) => list.Remove(town));
+        Assert.Equal("Save", Answer(() => new Dialog("Move").Show(towns).Button("Save").Button("Cancel"),
+            keys => keys.See("Leeds").Press(ConsoleKey.D, with: ConsoleModifiers.Control).Look(window => Assert.DoesNotContain("Leeds", window.Text)).See("London").Enter().Enter()));
+        Assert.Equal("London", towns.Answer);
+    }
+
+    [Fact]
+    public void Enter_begins_a_new_line_in_a_text_in_it()
+    {
+        var note = new TextArea("Note");
+        Assert.Equal("Save", Answer(() => new Dialog("New note").Show(note).Button("Save").Button("Cancel"), keys => keys.Type("one").Enter().Type("two").Tab().Enter()));
+        Assert.Equal("one\ntwo", note.Answer);
+    }
+
+    [Fact]
+    public void The_editor_of_the_user_opens_for_a_text_in_it()
+    {
+        TextArea note = new TextArea("Note").EditIn("no-such-editor-here");
+        Answer(() => new Dialog("New note").Show(note).Button("Save").Button("Cancel"),
+            keys => keys.Type("one").Press(ConsoleKey.O, with: ConsoleModifiers.Control).See("no-such-editor-here").Escape());
+    }
+
+    [Fact]
+    public void A_search_in_it_goes_on_beside_the_keys()
+    {
+        SearchBox<string> search = new SearchBox<string>("Town").Source(async (text, stop) =>
+        {
+            await Task.Delay(20, stop);
+            return new[] { "Leeds", "London", "York" }.Where(town => town.Contains(text, StringComparison.OrdinalIgnoreCase));
+        });
+        Assert.Equal("Save", Answer(() => new Dialog("Move").Show(search).Button("Save").Button("Cancel"), keys => keys.Type("lon").Enter().Enter()));
+        Assert.Equal("London", search.Answer);
+    }
+
+    [Fact]
+    public void Enter_opens_a_folder_in_it()
+    {
+        FilePicker picker = new FilePicker("Which?").From([new FileItem("photos/2026/beach.jpg", 3_100_000), new FileItem("photos/cat.png", 840_000)]);
+        Assert.Equal("Open", Answer(() => new Dialog("Open a picture").Show(picker).Button("Open").Button("Cancel"), keys => keys.See("2026/").Enter().See("beach.jpg").Enter().Enter()));
+        Assert.Equal("photos/2026/beach.jpg", picker.Answer);
+    }
+
+    [Fact]
+    public void Folded_branches_open_in_it()
+    {
+        Select<string> places = new Select<string>("Place").Items("Kent").Children(place => place == "Kent" ? ["Dover", "Deal"] : []).OnlyLeaves().Folded();
+        Assert.Equal("Save", Answer(() => new Dialog("Move").Show(places).Button("Save").Button("Cancel"), keys => keys.See("Kent").Right().See("Dover").Down().Enter().Enter()));
+        Assert.Equal("Dover", places.Answer);
+    }
 
     [Fact]
     public void One_button_takes_the_answers_and_Esc_cancels()

@@ -158,6 +158,19 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         return true;
     }
 
+    // What a question needs besides its keys, it gets in a dialog too: Enter in a long text, items that load, the editor of the user, work of the program.
+    private protected override bool Ends(ConsoleKeyInfo key) => _inForm ? _form!.Inner.Ends(key) : base.Ends(key);
+
+    private protected override bool TakesLines => _form?.Inner.TakesLines == true;
+
+    private protected override bool Proceed(bool now) => _form?.Inner.Proceed(now) == true;
+
+    private protected override void StopWork() => _form?.Inner.StopWork();
+
+    private protected override Action? TakeOutside() => _form?.Inner.TakeOutside();
+
+    private protected override Action? TakeWork() => _form?.Inner.TakeWork();
+
     private protected override LineEditor? Edited => _inForm ? _form?.Inner.Edited : null;
 
     private protected override bool Holds(IKeyTaker part) => _form is not null && (ReferenceEquals(_form.Inner, part) || _form.Inner.Holds(part));
