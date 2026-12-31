@@ -213,7 +213,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private protected string NameOf(T item)
     {
         GridRows<T> rows = Data;
-        return RowKit.Clean(GridRows<T>.TextOf(rows.Columns[rows.NameColumn], item)).ReplaceLineEndings(" ");
+        return RowKit.OneRow(GridRows<T>.TextOf(rows.Columns[rows.NameColumn], item));
     }
 
     /// <summary>The rows as a normal table, for a pipe or a file.</summary>

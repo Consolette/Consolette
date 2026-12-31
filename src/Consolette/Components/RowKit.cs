@@ -1,5 +1,6 @@
 global using Row = System.Collections.Generic.List<Consolette.TextSegment>;
 
+using System.Text;
 using Consolette.Rendering;
 
 namespace Consolette;
@@ -256,8 +257,22 @@ internal static class RowKit
         return all.ToString();
     }
 
-    /// <summary>A name or a label: no codes, no tabs, and a blank for every line break.</summary>
-    public static string OneRow(string? text) => string.IsNullOrEmpty(text) ? string.Empty : Expand(text).ReplaceLineEndings(" ");
+    /// <summary>A name or a label: no codes, no tabs, and one blank for a line break with everything empty around it.</summary>
+    public static string OneRow(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        text = Expand(text).ReplaceLineEndings("\n");
+        if (!text.Contains('\n')) return text;
+        string[] lines = text.Split('\n');
+        var row = new StringBuilder(lines[0].TrimEnd(' '));
+        for (int i = 1; i < lines.Length; i++)
+        {
+            string line = i < lines.Length - 1 ? lines[i].Trim(' ') : lines[i].TrimStart(' ');
+            if (line.Length > 0 || i == lines.Length - 1) row.Append(' ').Append(line);
+        }
+
+        return row.ToString();
+    }
 
     /// <summary>What a component without data shows.</summary>
     public static List<Row> NoData(UiTheme theme) => [Of(Said("(no data)"), theme.MutedStyle)];

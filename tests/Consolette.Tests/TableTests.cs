@@ -134,6 +134,20 @@ public sealed class TableTests
         }
     }
 
+    [Theory]
+    [InlineData("Pay failed\nno answer\n   at Pay.cs:41\n   at Cart.cs:88", "Pay failed no answer at Pay.cs:41 at Cart.cs:88")]
+    [InlineData("first  \r\n\r\n\t second", "first second")]
+    [InlineData("two  blanks\nstay", "two  blanks stay")]
+    [InlineData("\n\n", "")]
+    public void The_empty_space_around_a_line_break_is_one_blank(string text, string shown)
+    {
+        foreach (object one in (object[])[text, UI.Line().Accent(text)])
+        {
+            string table = new Table().Column("Text", c => c.Shorten()).Row(one).ToText(80);
+            Assert.Equal(shown, table.Split('\n')[^1].Trim());
+        }
+    }
+
     [Fact]
     public void A_column_of_one_row_is_as_wide_as_all_lines_of_its_text_together()
     {
