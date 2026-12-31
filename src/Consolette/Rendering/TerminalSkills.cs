@@ -26,7 +26,7 @@ public static partial class TerminalDetection
     internal static string NameOfTerminal()
     {
         string term = Env("TERM") ?? "";
-        string name = Env("TERM_PROGRAM") switch
+        string name = ProgramName switch
         {
             "Apple_Terminal" => "Terminal",
             "iTerm.app" => "iTerm2",
@@ -47,9 +47,8 @@ public static partial class TerminalDetection
             _ when WindowsBuild > 0 => "Windows Console",
             _ => term.Length > 0 ? term : "Unknown",
         };
-        string? version = Env("TERM_PROGRAM_VERSION");
-        if (Env("TERM_PROGRAM") is not null && version is not null) name += " " + version;
-        if (Env("TMUX") is not null && Env("TERM_PROGRAM") != "tmux") name += " in tmux";
+        if (ProgramVersion is { } version) name += " " + version;
+        if (Env("TMUX") is not null && ProgramName != "tmux") name += " in tmux";
         return Env("SSH_CONNECTION") is not null || Env("SSH_TTY") is not null ? name + " through SSH" : name;
     }
 
@@ -66,7 +65,7 @@ public static partial class TerminalDetection
 
     /// <summary>Whether a click on a text can open an address.</summary>
     internal static bool HasLinks() => Theirs is { } theirs ? theirs.HasLinks :
-        Env("TERM_PROGRAM") is "iTerm.app" or "WezTerm" or "ghostty" or "vscode" or "WarpTerminal" or "Hyper" or "Tabby" or "mintty" or "rio" or "zed" ||
+        ProgramName is "iTerm.app" or "WezTerm" or "ghostty" or "vscode" or "WarpTerminal" or "Hyper" or "Tabby" or "mintty" or "rio" or "zed" ||
         Env("WT_SESSION") is not null || Env("KITTY_WINDOW_ID") is not null || Env("KONSOLE_VERSION") is not null ||
         IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("alacritty") || IsTerm("contour") ||
         (int.TryParse(Env("VTE_VERSION"), out int vte) && vte >= 5000);
@@ -76,7 +75,7 @@ public static partial class TerminalDetection
     /// shows the key. The other ones could take the code for it as text.
     /// </summary>
     internal static bool TellsShiftEnter() => Theirs is { } theirs ? theirs.TellsShiftEnter :
-        Env("TMUX") is null && Env("STY") is null && (Env("TERM_PROGRAM") is "iTerm.app" or "ghostty" || Env("KITTY_WINDOW_ID") is not null ||
+        Env("TMUX") is null && Env("STY") is null && (ProgramName is "iTerm.app" or "ghostty" || Env("KITTY_WINDOW_ID") is not null ||
         IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("alacritty"));
 
     /// <summary>
@@ -85,7 +84,7 @@ public static partial class TerminalDetection
     /// </summary>
     internal static bool CanCopy() =>
         Theirs is { } theirs ? theirs.CanCopy : Env("TERM") is not (null or "dumb" or "linux") || WindowsBuild > 0 && Env("WT_SESSION") is not null
-            ? Env("TERM_PROGRAM") != "Apple_Terminal" && Env("VTE_VERSION") is null && Env("TERMINAL_EMULATOR") is null && BuildServer() is null
+            ? ProgramName != "Apple_Terminal" && Env("VTE_VERSION") is null && Env("TERMINAL_EMULATOR") is null && BuildServer() is null
             : false;
 
     /// <summary>
@@ -94,7 +93,7 @@ public static partial class TerminalDetection
     /// </summary>
     internal static bool WantsState() =>
         Env("TMUX") is null && Env("STY") is null && BuildServer() is null &&
-        (Env("TERM_PROGRAM") is "iTerm.app" or "ghostty" || Env("LC_TERMINAL") == "iTerm2" || Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty"));
+        (ProgramName is "iTerm.app" or "ghostty" || Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty"));
 
     /// <summary>Whether the window has a title that the program can change. The ones that are known to show the code as text get none.</summary>
     internal static bool HasTitle() => CanMove && (WindowsBuild > 0 || (Env("TERM") is { Length: > 0 } term && term is not ("linux" or "vt100" or "vt102" or "vt220") && !term.StartsWith("eterm", StringComparison.Ordinal)));
@@ -106,7 +105,7 @@ public static partial class TerminalDetection
     {
         if (Theirs is { } theirs) return theirs.CanNotify ? MessageCode.TitleAndText : MessageCode.None;
         if (Env("TMUX") is not null || Env("STY") is not null || BuildServer() is not null || Agent() is not null) return MessageCode.None;
-        return Env("TERM_PROGRAM") switch
+        return ProgramName switch
         {
             "iTerm.app" => MessageCode.Text,
             "ghostty" or "WezTerm" or "WarpTerminal" or "rex" => MessageCode.TitleAndText,
@@ -118,5 +117,5 @@ public static partial class TerminalDetection
     }
 
     /// <summary>The terminals that show a message also to somebody who looks at the window. The others look for themselves.</summary>
-    internal static bool ShowsEveryMessage() => Theirs is null && (Env("TERM_PROGRAM") is "WezTerm" or "WarpTerminal" || IsTerm("rxvt-unicode"));
+    internal static bool ShowsEveryMessage() => Theirs is null && (ProgramName is "WezTerm" or "WarpTerminal" || IsTerm("rxvt-unicode"));
 }

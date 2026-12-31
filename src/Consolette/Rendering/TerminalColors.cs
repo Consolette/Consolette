@@ -33,6 +33,16 @@ public static partial class TerminalDetection
 
     internal static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : null;
 
+    /// <summary>
+    /// The program that shows the terminal, or null when it does not say its name. SSH does not pass TERM_PROGRAM on. iTerm2 has a second variable for
+    /// that, and most servers let the ones that begin with LC_ in.
+    /// </summary>
+    internal static string? ProgramName => Env("TERM_PROGRAM") ?? (IsSentByITerm ? "iTerm.app" : null);
+
+    private static string? ProgramVersion => Env("TERM_PROGRAM") is not null ? Env("TERM_PROGRAM_VERSION") : IsSentByITerm ? Env("LC_TERMINAL_VERSION") : null;
+
+    private static bool IsSentByITerm => Env("LC_TERMINAL") == "iTerm2";
+
     internal static bool IsOn(string? value) => value is not (null or "0" or "false" or "False" or "no" or "off");
 
     /// <summary>
@@ -75,7 +85,7 @@ public static partial class TerminalDetection
 
     private static ColorMode Found(int windowsBuild)
     {
-        string term = Env("TERM") ?? "", program = Env("TERM_PROGRAM") ?? "";
+        string term = Env("TERM") ?? "", program = ProgramName ?? "";
 
         // A build server shows the log on a web page, which has more colors than its terminal says.
         if (BuildServer()?.Colors is { } log) return log;

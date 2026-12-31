@@ -94,6 +94,24 @@ public class TerminalDetectionTests
     public void Terminals_that_do_not_say_it_in_term_are_known(string name, string value, ColorMode expected) =>
         Assert.Equal(expected, Detect(true, (name, value)));
 
+    /// <summary>SSH passes on TERM, and most servers take what begins with LC_. A terminal that was started out of iTerm2 has a name of its own.</summary>
+    [Fact]
+    public void ITerm2_says_its_name_through_ssh_too()
+    {
+        using var _ = new Variables(("TERM", "xterm-256color"), ("SSH_TTY", "/dev/x"), ("LC_TERMINAL", "iTerm2"), ("LC_TERMINAL_VERSION", "3.7.11"));
+        Assert.Equal((ColorMode.TrueColor, true, true, true, MessageCode.Text), Known());
+        Assert.Equal("iTerm2 3.7.11 through SSH", TerminalDetection.NameOfTerminal());
+        Environment.SetEnvironmentVariable("TERM_PROGRAM", "Apple_Terminal");
+        Assert.Equal((ColorMode.Ansi256, false, false, false, MessageCode.None), Known());
+        Assert.Equal("Terminal through SSH", TerminalDetection.NameOfTerminal());
+        Environment.SetEnvironmentVariable("TERM_PROGRAM", null);
+        Environment.SetEnvironmentVariable("LC_TERMINAL", "something else");
+        Assert.Equal((ColorMode.Ansi256, false, false, false, MessageCode.None), Known());
+
+        static (ColorMode, bool, bool, bool, MessageCode) Known() => (TerminalDetection.ColorsOf(terminal: true, windowsBuild: 0), TerminalDetection.HasLinks(),
+            TerminalDetection.HasTabProgress(), TerminalDetection.TellsShiftEnter(), TerminalDetection.Messages());
+    }
+
     [Fact]
     public void Screen_gets_only_the_colors_it_understands_and_tmux_gets_all()
     {
@@ -164,7 +182,7 @@ internal sealed class Variables : IDisposable
 {
     private static readonly string[] Names =
     [
-        "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERMINAL_EMULATOR", "LC_TERMINAL",
+        "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERMINAL_EMULATOR", "LC_TERMINAL", "LC_TERMINAL_VERSION",
         "WT_SESSION", "ConEmuANSI", "KONSOLE_VERSION", "VTE_VERSION", "KITTY_WINDOW_ID", "TMUX", "STY", "SSH_CONNECTION", "SSH_TTY", "INSIDE_EMACS",
         "COLORFGBG", "CONSOLETTE_BACKGROUND", "CONSOLETTE_PICTURES",
         "CI", "GITHUB_ACTIONS", "GITEA_ACTIONS", "FORGEJO_ACTIONS", "GITLAB_CI", "CIRCLECI", "BUILDKITE", "TRAVIS", "DRONE", "WOODPECKER",

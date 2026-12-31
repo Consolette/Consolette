@@ -31,10 +31,10 @@ public static partial class TerminalDetection
     internal static bool HasTabProgress()
     {
         if (Env("WT_SESSION") is not null || Env("ConEmuANSI") == "ON") return true;
-        return Env("TERM_PROGRAM") switch
+        return ProgramName switch
         {
             "ghostty" or "WezTerm" or "vscode" => true,
-            "iTerm.app" => System.Version.TryParse(Env("TERM_PROGRAM_VERSION")?.Split('b', 'd', '-')[0], out Version? version)
+            "iTerm.app" => System.Version.TryParse(ProgramVersion?.Split('b', 'd', '-')[0], out Version? version)
                            && version >= new Version(3, 6, 6),
             _ => false,
         };
