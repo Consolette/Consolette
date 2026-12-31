@@ -54,9 +54,9 @@ switch (args[0])
     case "status": UI.Status("Working", () => Thread.Sleep(1200)); break;
     case "icons":
         string[] icons = ["🌍", "+", "->"];
-        UI.Status("Status", status => { status.Spinner(icons).Signs("🎉"); Thread.Sleep(900); });
-        UI.Progress(p => { ProgressTask task = p.Spinner(icons).Signs("🎉").Add("Progress", 30); Slowly(task, 30); });
-        new TaskList().Spinner(icons).Signs("🎉").Add("Tasks", () => Thread.Sleep(900)).Run();
+        UI.Status("Status", status => { status.Spinner(icons).Signs("🎉"); WaitFor("Status"); });
+        UI.Progress(p => { ProgressTask task = p.Spinner(icons).Signs("🎉").Add("Progress", 30); WaitFor("Progress"); Slowly(task, 10); });
+        new TaskList().Spinner(icons).Signs("🎉").Add("Tasks", () => WaitFor("Tasks")).Run();
         break;
     case "child":
         int code = 0;
@@ -236,6 +236,12 @@ static async IAsyncEnumerable<string> Answer()
     }
 }
 
+// The check has seen enough of this.
+void WaitFor(string name)
+{
+    while (!File.Exists(Path.Combine(args[1], name))) Thread.Sleep(20);
+}
+
 static void Slowly(ProgressTask task, int pause)
 {
     while (task.State == WorkState.Running)
@@ -322,19 +328,22 @@ def cases(app):
         return t.problems((len(lines) == 1 and re.fullmatch(r"✓ Working  [\d.]+ s", lines[0]), f"not one whole line: {lines}"),)
 
     def icons_of_different_widths_do_not_move_the_text():
-        t = LiveTool(app, "icons", need="Status")
-        seen = {}  # the word -> all signs in front of it, and its columns
-        until = time.time() + 15
-        while t.process.poll() is None and time.time() < until:
-            for row in t.screen.g:
-                for word in ("Status", "Progress", "Tasks"):
-                    at = next((x for x in range(len(row)) if "".join(row[x : x + len(word)]) == word), None)
-                    if at is not None:
-                        seen.setdefault(word, set()).add(("".join(row[:at]).strip(), at))
-            pump_a_little(t)
-        t.end()
-        want = {word: {("🌍", 3), ("+", 3), ("->", 3), ("🎉", 3)} for word in ("Status", "Progress", "Tasks")}
-        return t.problems((all(len(seen.get(word, ())) >= 3 and seen[word] <= want[word] for word in want), f"not all icons, or the text moved: {seen}"),
+        want = {("🌍", 3), ("+", 3), ("->", 3)}
+        seen = {word: set() for word in ("Status", "Progress", "Tasks")}  # all signs in front of the word, and its columns
+        until = time.time() + 60
+        with tempfile.TemporaryDirectory(prefix="consolette-icons-") as folder:
+            t = LiveTool(app, "icons", folder, need="Status")
+            while t.process.poll() is None and time.time() < until:
+                for row in t.screen.g:
+                    for word in seen:
+                        at = next((x for x in range(len(row)) if "".join(row[x : x + len(word)]) == word), None)
+                        if at is not None:
+                            seen[word].add(("".join(row[:at]).strip(), at))
+                        if seen[word] >= want:
+                            open(os.path.join(folder, word), "w").close()  # it goes on. On a busy computer a picture can come late
+                pump_a_little(t)
+            t.end()
+        return t.problems((all(want <= signs <= want | {("🎉", 3)} for signs in seen.values()), f"not all icons, or the text moved: {seen}"),
                           (all(line.startswith("🎉 ") for line in t.lines()) and len(t.lines()) == 3, f"not its own signs at the end: {t.lines()}"))
 
     def pump_a_little(t):

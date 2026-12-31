@@ -266,8 +266,10 @@ def check(job):
         expect(lambda: names() and count("row 1.") == 1, "the parts are not there after the work")
         expect(marks, "the terminal does not mark a pasted text")
         r.keys("\x1b[200~qrx\r\x1b\x1b[201~")
-        r.keys("\x1b")  # the list has looked for the text, and shows all again
-        r.keys("<Down>")
+        expect(lambda: count('"qrx"') == 1, "the list does not look for the pasted text")
+        r.keys("\x1b")
+        expect(lambda: count("❯ first") == 1 and count("third") == 1, "Esc does not show all pages again")
+        r.keys("<Down>")  # not earlier: a program that is late reads both at once, and Esc with an arrow is Alt and the arrow
         expect(lambda: count("❯ second") == 1 and count("row 1.") == 1, "the list does not get the arrows")
         r.keys("<Tab>")
         r.keys("<Down><Down><Down>")

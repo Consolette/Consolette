@@ -14,7 +14,7 @@ PROGRAM = r'''
 using System.Diagnostics;
 using Consolette;
 string mode = args[0], editor = args[1], said = "-";
-int rounds = 0, pictures = 0, texts = 0;
+int rounds = 0, pictures = 0, texts = 0, written = 0;
 bool away = false;
 Console.WriteLine("line before");
 var notes = new TextArea("Notes").EditIn(editor);
@@ -30,6 +30,7 @@ new Thread(() =>
         texts++;
         if (texts == 2) UI.Ok($"thread {texts}.");
         else Console.WriteLine($"thread {texts}.");
+        Volatile.Write(ref written, texts);
     }
 }) { IsBackground = true }.Start();
 
@@ -46,7 +47,7 @@ object? ok = mode switch
     "moves" => Status(() => Pause(Edit)),
     "plain" => Plain(),
     "key" => UI.FullScreen(() => Page(), keys => keys.On("e", "edit", () => Pause(Edit)).On("f", "forget", Forget).On("x", "error", () => Pause(() => throw new InvalidOperationException("boom in the pause")))),
-    "sleep" => UI.FullScreen(() => Page(), keys => keys.On("s", "sleep", () => Pause(() => { Console.WriteLine("asleep"); said = $"code {Run("sleep", "20")}"; }))),
+    "sleep" => UI.FullScreen(() => Page(), keys => keys.On("s", "sleep", () => Pause(() => said = $"code {Asleep()}"))),
     "await" => await Await(),
     "left" => await Left(),
     "task" => UI.FullScreen(screen =>
@@ -110,12 +111,16 @@ int Run(string file, params string[] arguments)
     return other.ExitCode;
 }
 
+// It says so itself. On a busy computer a key that comes before it has begun is not for it.
+int Asleep() => Run("/bin/sh", "-c", "echo asleep; exec sleep 20");
+
 void Edit()
 {
     string file = Path.GetTempFileName();
     Run(editor, file);
     said = File.ReadAllText(file).Trim();
     File.Delete(file);
+    while (Volatile.Read(ref away) && Volatile.Read(ref written) < 3) Thread.Sleep(10); // the other thread writes in the pause, and it can be late
 }
 
 // Everybody works at the same time: a clock wants new pictures, another thread shows messages, and the window waits for a key.
@@ -214,19 +219,21 @@ bool Begins()
 // Ctrl+C ends the other program, and this one has something to say about it.
 bool Handler()
 {
+    var heard = new ManualResetEvent(false);
     Console.CancelKeyPress += (_, e) =>
     {
         e.Cancel = true;
         Console.WriteLine("the program got ctrl+c");
+        heard.Set();
     };
     using LiveStatus status = UI.Status("Working");
     Thread.Sleep(300);
     using (status.Pause())
     {
-        Console.WriteLine("asleep");
-        said = $"code {Run("sleep", "20")}";
+        said = $"code {Asleep()}";
     }
 
+    heard.WaitOne(8000); // .NET calls it from the pool, and on a busy computer the other program ends earlier
     Thread.Sleep(300);
     status.Ok("Worked");
     return true;
