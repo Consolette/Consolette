@@ -25,11 +25,25 @@ public sealed partial class LineChart : PlotChart<LineChart>
 
         public List<double> Values => Sorted()._values;
 
+        /// <summary>How many values have come, also those that are not kept any more.</summary>
+        public long Count { get; private set; }
+
         public void Put(double at, double value)
         {
             _mixed |= _at.Count > 0 && at < _at[^1];
             _at.Add(at);
             _values.Add(double.IsFinite(value) ? ChartAxis.Tame(value) : double.NaN);
+            Count++;
+        }
+
+        /// <summary>Forgets the oldest values when there are clearly more than so many. One at a time would move all others for every new value.</summary>
+        public void Keep(int most)
+        {
+            int over = _at.Count - most;
+            if (over <= most / 10) return;
+            Sorted();
+            _at.RemoveRange(0, over);
+            _values.RemoveRange(0, over);
         }
 
         /// <summary>Values can come in any order. They are sorted together when somebody looks at them, and equal places keep their order.</summary>
@@ -42,6 +56,8 @@ public sealed partial class LineChart : PlotChart<LineChart>
             return this;
         }
     }
+
+    private const int Kept = 10_000; // of a line that shows only its last values
 
     private readonly List<Series> _series = [];
     private readonly List<double> _at = [];
@@ -87,6 +103,7 @@ public sealed partial class LineChart : PlotChart<LineChart>
         {
             Series series = Find(name);
             foreach (double value in more) series.Put(NextPlace(series), value);
+            KeepLast(series);
         }
 
         return Redrawn();
@@ -112,7 +129,9 @@ public sealed partial class LineChart : PlotChart<LineChart>
         lock (Gate)
         {
             _kind = ChartPositions.Time;
-            Find(name).Put(time.Ticks, value);
+            Series series = Find(name);
+            series.Put(time.Ticks, value);
+            KeepLast(series);
         }
 
         return Redrawn();
@@ -140,10 +159,18 @@ public sealed partial class LineChart : PlotChart<LineChart>
         return Redrawn();
     }
 
-    /// <summary>Shows only the last values. The newest one is at the right side, so a live chart moves to the left.</summary>
+    /// <summary>
+    /// Shows only the last values, the newest one at the right side, so a live chart moves to the left. Older ones are forgotten after some time, so it can
+    /// run for months.
+    /// </summary>
     public LineChart Last(int points)
     {
-        _last = Math.Max(1, points);
+        lock (Gate)
+        {
+            _last = Math.Max(1, points);
+            foreach (Series series in _series) KeepLast(series);
+        }
+
         return Redrawn();
     }
 
@@ -166,12 +193,19 @@ public sealed partial class LineChart : PlotChart<LineChart>
         return series;
     }
 
+    /// <summary>Without <see cref="Last"/> all values are shown, so all of them stay.</summary>
+    private void KeepLast(Series series)
+    {
+        if (_last > 0) series.Keep(Math.Max(_last, Kept));
+    }
+
     /// <summary>The place of the next value: the one of the item, or one step after the last one.</summary>
     private double NextPlace(Series series)
     {
-        int index = series.At.Count;
-        if (_at.Count == 0) return index == 0 ? 0 : _kind == ChartPositions.Time ? 2 * series.At[^1] - series.At[Math.Max(0, index - 2)] : series.At[^1] + 1;
-        if (index < _at.Count) return _at[index];
+        long index = series.Count;
+        List<double> at = series.At;
+        if (_at.Count == 0) return index == 0 ? 0 : _kind == ChartPositions.Time ? 2 * at[^1] - at[Math.Max(0, at.Count - 2)] : at[^1] + 1;
+        if (index < _at.Count) return _at[(int)index];
         double step = _at.Count > 1 ? (_at[^1] - _at[0]) / (_at.Count - 1) : 1;
         return _at[^1] + step * (index - _at.Count + 1);
     }

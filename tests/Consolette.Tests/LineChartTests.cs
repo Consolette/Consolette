@@ -233,6 +233,64 @@ public sealed class LineChartTests
     }
 
     [Fact]
+    public void A_chart_that_shows_only_the_last_values_forgets_the_old_ones()
+    {
+        // The peak is the very first value. Whoever wants to see everything later gets the last 10,000 values and not what has come in months.
+        LineChart live = new LineChart().Add("a", 500).Last(10);
+        for (int i = 0; i < 100_000; i++) live.Add("a", i % 7);
+        Assert.DoesNotContain("500", Shown.Text(live.Last(1_000_000)));
+
+        live = new LineChart().Add("a", 500).Last(10);
+        for (int i = 0; i < 9_999; i++) live.Add("a", i % 7);
+        Assert.Contains("500", Shown.Text(live.Last(1_000_000)));
+
+        LineChart all = new LineChart().Add("a", 500);
+        for (int i = 0; i < 100_000; i++) all.Add("a", i % 7);
+        Assert.Contains("500", Shown.Text(all)); // without Last all values are shown
+
+        LineChart many = new LineChart().Add("a", 500).Last(50_000);
+        for (int i = 0; i < 49_999; i++) many.Add("a", i % 7);
+        Assert.Contains("500", Shown.Text(many)); // what is shown is never forgotten
+    }
+
+    [Fact]
+    public void Forgotten_values_do_not_move_the_others()
+    {
+        DateTime start = new(2026, 3, 2, 8, 0, 0);
+        double[] more = [.. Enumerable.Range(0, 25_000).Select(i => (double)(i * 37 % 101))];
+        var hours = Enumerable.Range(0, 3).Select(i => (Time: start.AddHours(i), Load: 10.0 * i)).ToArray();
+        string[] labels = [.. Enumerable.Range(0, more.Length).Select(i => $"n{i}")];
+        Func<LineChart>[] kinds =
+        [
+            () => new LineChart(),
+            () => new LineChart().Labels(labels),
+            () => LineChart.From(hours, hour => hour.Time, ("Load", hour => hour.Load)),
+            () => new LineChart().Add("Load", start, 1).Add("Load", start.AddSeconds(5), 2),
+        ];
+        foreach (Func<LineChart> chart in kinds)
+        {
+            LineChart live = chart().Last(12); // forgets values again and again
+            foreach (double value in more) live.Add("Load", value);
+            Assert.Equal(Shown.Text(chart().Add("Load", more).Last(12)), Shown.Text(live));
+        }
+    }
+
+    [Fact]
+    public void The_oldest_times_are_forgotten_and_not_those_that_came_first()
+    {
+        DateTime start = new(2026, 3, 2, 8, 0, 0);
+        LineChart live = new LineChart().Last(20), late = new();
+        for (int i = 0; i < 25_000; i++)
+        {
+            int second = i * 7_919 % 25_000; // every second once, in a wild order
+            live.Add("Load", start.AddSeconds(second), second % 13);
+            late.Add("Load", start.AddSeconds(second), second % 13);
+        }
+
+        Assert.Equal(Shown.Text(late.Last(20)), Shown.Text(live));
+    }
+
+    [Fact]
     public void Several_series_from_objects_have_their_own_colors()
     {
         var items = new[] { (At: 1, A: 1.0, B: 9.0), (At: 2, A: 4.0, B: 2.0) };
