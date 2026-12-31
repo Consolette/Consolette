@@ -24,10 +24,13 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
 
     public T[] Items { get; private set; } = items;
 
-    public List<TableColumn<T>> Columns => columns;
+    public List<TableColumn<T>> Columns { get; private set; } = columns;
 
     /// <summary>What the columns need. All rows that are made of these ones share it.</summary>
-    public GridNeeds Needs { get; } = new(columns.Count);
+    public GridNeeds<T> Needs { get; private set; } = new(columns);
+
+    /// <summary>No row has been there yet that says which columns there are.</summary>
+    public bool WaitsForColumns { get; init; }
 
     /// <summary>The column that decides the order, or -1 for the order of the data.</summary>
     public int SortedBy { get; private set; } = -1;
@@ -45,7 +48,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         get
         {
             if (Items.Length == 0) return 0;
-            if (_name < 0) _name = Math.Max(0, columns.FindIndex(column => column.Value(Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
+            if (_name < 0) _name = Math.Max(0, Columns.FindIndex(column => column.Value(Items[0]) is string or StyledLine or TableCell { IsNumber: false }));
             return _name;
         }
     }
@@ -54,7 +57,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     public GridRows<T> Sorted(int column, bool descending)
     {
         GridRows<T> rows = Copy();
-        (rows.SortedBy, rows.IsDescending) = (column < columns.Count ? column : -1, descending);
+        (rows.SortedBy, rows.IsDescending) = (column < Columns.Count ? column : -1, descending);
         rows.Sort();
         return rows.Choose(rows.All());
     }
@@ -72,12 +75,29 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     }
 
     /// <summary>Other rows, or the same ones with other values. The order and the filter stay.</summary>
-    public GridRows<T> With(T[] items)
+    /// <param name="items">The rows.</param>
+    /// <param name="columns">Their columns, when they say themselves which ones they have. Null: the same ones.</param>
+    public GridRows<T> With(T[] items, List<TableColumn<T>>? columns = null)
     {
         GridRows<T> rows = Copy();
         (rows.Items, rows._texts) = (items, null);
+        if (columns is not null)
+        {
+            rows.Needs = new(columns, [.. Enumerable.Range(0, columns.Count).Select(c => Same(columns, c, Columns) is >= 0 and var at ? Needs[at] : null)]);
+            (rows.Columns, rows._name, rows.SortedBy) = (columns, -1, Same(Columns, SortedBy, columns));
+        }
+
         rows.Sort();
         return rows.Choose(rows.All());
+    }
+
+    /// <summary>Where a column is among other ones, or -1. It is known by its name, or by its place, because the parts of a tuple have no names.</summary>
+    public static int Same(List<TableColumn<T>> columns, int column, List<TableColumn<T>> others)
+    {
+        if (column < 0) return -1;
+        string name = columns[column].Spec.Header.PlainText;
+        return column < others.Count && others[column].Spec.Header.PlainText == name ? column
+            : name.Length == 0 ? -1 : others.FindIndex(other => other.Spec.Header.PlainText == name);
     }
 
     private GridRows<T> Copy() => (GridRows<T>)MemberwiseClone();
@@ -85,7 +105,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     /// <summary>The numbers of all rows in their order.</summary>
     private int[] All() => _sorted ?? Numbers(Items.Length);
 
-    private void Sort() => _sorted = SortedBy < 0 ? null : GridOrder.Sort(Array.ConvertAll(Items, item => columns[SortedBy].Value(item)), IsDescending);
+    private void Sort() => _sorted = SortedBy < 0 ? null : GridOrder.Sort(Array.ConvertAll(Items, item => Columns[SortedBy].Value(item)), IsDescending);
 
     /// <summary>Reads the texts of all rows, so that the first letter of the filter is as fast as the others.</summary>
     public void ReadTexts()
@@ -142,7 +162,7 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
 
             text.Clear();
             // The sign between the cells is never typed, so a word is only found inside one cell.
-            foreach (TableColumn<T> column in columns) text.Append(TextOf(column, Items[i])).Append('\n');
+            foreach (TableColumn<T> column in Columns) text.Append(TextOf(column, Items[i])).Append('\n');
             texts[i] = Fuzzy.Fold(text.ToString());
         }
 
@@ -183,18 +203,4 @@ internal sealed class GridRows<[DynamicallyAccessedMembers(DynamicallyAccessedMe
         for (int i = 0; i < count; i++) all[i] = i;
         return all;
     }
-}
-
-/// <summary>What the columns of a grid need. It only grows, so nothing jumps while the rows move.</summary>
-internal sealed class GridNeeds(int columns)
-{
-    /// <summary>The widest cell of every column that was seen so far.</summary>
-    public int[] Widths { get; } = new int[columns];
-
-    public TextAlignment[] Sides { get; } = new TextAlignment[columns];
-
-    /// <summary>The columns with texts. They can be shortened.</summary>
-    public bool[] AreTexts { get; } = new bool[columns];
-
-    public bool IsKnown { get; set; }
 }

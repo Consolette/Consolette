@@ -23,6 +23,9 @@ internal static class TableDefaults
         return columns.Count > 0 ? columns : [new TableColumn<T>("Value", item => item)];
     }
 
+    /// <summary>True when only the rows say which columns there are: tuples, lists, dictionaries, and what is only an <c>object</c>.</summary>
+    public static bool ComeWithRows<T>() => typeof(T) == typeof(object) || ObjectParts.KindOf(typeof(T)) is ObjectKind.Tuple or ObjectKind.List or ObjectKind.Dictionary;
+
     private static TableColumn<T> Column<T>(ObjectProperty property, Func<object, object?> value)
     {
         var column = new TableColumn<T>(property.Label, item => item is null ? null : value(item));

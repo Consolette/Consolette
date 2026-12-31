@@ -151,8 +151,8 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private GridRows<T> First(T[] items)
     {
         List<TableColumn<T>> columns = _columns.Count > 0 ? _columns : TableDefaults.Columns(items);
-        var rows = new GridRows<T>(items, columns) { SearchBy = _searchBy, Fitting = _fits };
-        if (_firstSort is (string header, bool descending))
+        var rows = new GridRows<T>(items, columns) { SearchBy = _searchBy, Fitting = _fits, WaitsForColumns = items.Length == 0 && ColumnsComeWithRows };
+        if (_firstSort is (string header, bool descending) && !rows.WaitsForColumns)
         {
             int column = columns.FindIndex(c => c.Spec.Header.PlainText == header || c.Spec.Property == header);
             if (column < 0) throw new InvalidOperationException($"The grid has no column \"{header}\". It has {string.Join(", ", columns.Select(c => $"\"{c.Spec.Header.PlainText}\""))}.");
@@ -161,6 +161,14 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
         return _firstFilter is { Length: > 0 } words ? rows.Filtered(words) : rows;
     }
+
+    /// <summary>Other rows, or the same ones with other values, in the order and with the filter of before.</summary>
+    private GridRows<T> Next(GridRows<T> before, T[] items) =>
+        items.Length == 0 || !ColumnsComeWithRows ? before.With(items)
+        : before.WaitsForColumns ? First(items).Filtered(before.FilterText)
+        : before.With(items, TableDefaults.Columns(items));
+
+    private bool ColumnsComeWithRows => _columns.Count == 0 && TableDefaults.ComeWithRows<T>();
 
     /// <summary>Everything that the user has done before is over.</summary>
     private void Begin(View view)

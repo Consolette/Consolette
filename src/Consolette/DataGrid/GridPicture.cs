@@ -7,7 +7,7 @@ namespace Consolette;
 // of the user on top of it. Everything here works with the one view that the picture got at its beginning.
 public abstract partial class GridPrompt<TSelf, T, TResult>
 {
-    private const int RowsOfAPicture = 10, WidestColumn = 80, WidestPicture = 20, LeastDetails = 28;
+    private const int RowsOfAPicture = 10, LeastDetails = 28;
 
     /// <summary>What a table needs besides its cells.</summary>
     /// <param name="First">The rows of a table with one row of data.</param>
@@ -71,7 +71,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (_showsDetails && !InForm && !_help && view.Current >= 0)
         {
             int table = TableWidth(view, room), beside = room - table - 3;
-            if (beside >= LeastDetails) rows = Beside(Sheet(view, theme, active, table, free), DetailsOf(view).RowsFor(beside), table, free, still, theme);
+            if (beside >= LeastDetails)
+            {
+                rows = Sheet(view, theme, active, table, free);
+                if (TableWidth(view, room) != table) return Body(view, theme, active, room, left); // a row that is seen for the first time was wider than all others
+                rows = Beside(rows, DetailsOf(view).RowsFor(beside), table, free, still, theme);
+            }
             else
             {
                 if (still || free >= 12) below = DetailsBelow(view, theme, room, still ? int.MaxValue : free / 2);
@@ -157,7 +162,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (view.Place >= _top + shown) _top = view.Place - shown + 1;
         _top = Math.Clamp(_top, 0, count - shown);
 
-        TableCell[][] cells = [.. data.Visible.AsSpan(_top, shown).ToArray().Select(row => Cells(data, data.Items[row]))];
+        TableCell[][] cells = data.Needs.Cells(data.Items, data.Visible.AsSpan(_top, shown));
         int gutter = Gutter(view, room), bar = count > shown && room >= 12 ? 2 : 0;
         (List<int> columns, int[] widths) = Choose(data, Math.Max(1, room - gutter - bar), costs);
         _shownColumns = columns.Count;
@@ -339,79 +344,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     // ------------------------------------------------------------------ columns
 
-    /// <summary>The cells of a row. A component in a cell shows its first line.</summary>
-    private static TableCell[] Cells(GridRows<T> data, T item)
-    {
-        List<TableColumn<T>> columns = data.Columns;
-        int[] natural = NeedsOf(data).Widths;
-        var cells = new TableCell[columns.Count];
-        for (int c = 0; c < cells.Length; c++)
-        {
-            cells[c] = DataTable<T>.Cell(columns[c], item);
-            cells[c].Settle(columns[c].Spec.Decimals ?? 0, columns[c].Spec.Format);
-            natural[c] = Math.Max(natural[c], WidthOf(cells[c]));
-            if (cells[c].Block is { } block and not StyledLine)
-                cells[c] = new TableCell(new FirstLine(block)) { Alignment = cells[c].Alignment, Own = cells[c].Own, Meaning = cells[c].Meaning };
-        }
-
-        return cells;
-    }
-
-    private static int WidthOf(TableCell cell) => cell.Natural(cell.Block is null or StyledLine ? WidestColumn : WidestPicture);
-
-    /// <summary>What the columns want. Some hundred rows from everywhere in the data are enough to know it.</summary>
-    private static GridNeeds NeedsOf(GridRows<T> data)
-    {
-        GridNeeds needs = data.Needs;
-        if (needs.IsKnown) return needs;
-        List<TableColumn<T>> columns = data.Columns;
-        int step = Math.Max(1, data.Items.Length / 400);
-        for (int c = 0; c < columns.Count; c++)
-        {
-            bool numbers = false, others = false, open = false;
-            int decimals = columns[c].Spec.Decimals ?? 0;
-            double largest = 0;
-            for (int row = 0; row < data.Items.Length; row += step) // the decimals must not change while the rows move
-            {
-                TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
-                (decimals, largest) = (Math.Max(decimals, cell.Decimals), Math.Max(largest, cell.Size));
-                open |= cell.IsOpen;
-            }
-
-            // Every row counts here: one price among whole numbers keeps its cents.
-            foreach (T item in step > 1 && open && columns[c].Spec.Format is null ? data.Items : [])
-            {
-                object? value = columns[c].Value(item);
-                (decimals, largest) = (Math.Max(decimals, ValueFormat.DecimalsOf(value)), Math.Max(largest, ValueFormat.SizeOf(value)));
-            }
-
-            decimals = ValueFormat.Together(decimals, largest);
-            columns[c].Spec.Decimals = decimals;
-            for (int row = 0; row < data.Items.Length; row += step)
-            {
-                TableCell cell = DataTable<T>.Cell(columns[c], data.Items[row]);
-                cell.Settle(decimals, columns[c].Spec.Format);
-                needs.Widths[c] = Math.Max(needs.Widths[c], WidthOf(cell));
-                if (cell.IsNumber) numbers = true;
-                else if (cell.Block is not null || cell.Text != "–") others = true;
-                needs.AreTexts[c] |= columns[c].Value(data.Items[row]) is string or StyledLine or TableCell { IsNumber: false };
-            }
-
-            needs.Sides[c] = columns[c].Spec.Alignment ?? (numbers && !others ? TextAlignment.Right : TextAlignment.Left);
-            needs.Widths[c] = Math.Max(needs.Widths[c], CharacterWidth.Width(columns[c].Spec.Header.PlainText) + 2); // two for the arrow of the order
-        }
-
-        needs.IsKnown = true;
-        return needs;
-    }
-
-    private static int[] Wanted(GridRows<T> data)
-    {
-        List<TableColumn<T>> columns = data.Columns;
-        return [.. NeedsOf(data).Widths.Select((width, c) => columns[c].Spec is { Width: > 0 } spec ? spec.Width
-            : Math.Clamp(width, Math.Min(columns[c].Spec.Least, columns[c].Spec.Most), Math.Min(columns[c].Spec.Most, Math.Max(WidestColumn, columns[c].Spec.Least))))];
-    }
-
     /// <summary>The columns that the table takes with everything beside it.</summary>
     private int TableWidth(View view, int room)
     {
@@ -427,8 +359,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// </summary>
     private (List<int> Columns, int[] Widths) Choose(GridRows<T> data, int room, Costs costs, bool keep = false)
     {
-        int[] widths = Wanted(data);
-        bool[] areTexts = data.Needs.AreTexts;
+        int[] widths = data.Needs.Widths(data.Items);
         int count = widths.Length;
         List<int> all = [.. Enumerable.Range(0, count)];
         int Total(IEnumerable<int> columns) => costs.Edge - costs.Between + columns.Sum(c => widths[c] + costs.Between);
@@ -445,7 +376,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             int widest = -1;
             foreach (int c in all)
-                if (widths[c] > 18 && areTexts[c] && data.Columns[c].Spec.Width == 0 && (widest < 0 || widths[c] > widths[widest])) widest = c;
+                if (widths[c] > 18 && data.Needs[c].IsText && data.Columns[c].Spec.Width == 0 && (widest < 0 || widths[c] > widths[widest])) widest = c;
             if (widest < 0) break;
             widths[widest]--;
             missing--;
@@ -470,7 +401,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         // The next column shows its beginning when that says something. Half a number or half a date does not.
         int next = shown[^1] + 1, over = room - Total(shown) - costs.Between;
-        if (next < count && over >= 8 && areTexts[next])
+        if (next < count && over >= 8 && data.Needs[next].IsText)
         {
             shown.Add(next);
             widths[next] = Math.Min(widths[next], over);
@@ -504,7 +435,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private static ColumnSpec Fixed(GridRows<T> data, int column, int width)
     {
         ColumnSpec spec = data.Columns[column].Spec;
-        TextAlignment side = data.Needs.Sides[column];
+        TextAlignment side = data.Needs.SideOf(column);
         bool right = side == TextAlignment.Right;
         string arrow = data.SortedBy != column || width < 4 ? string.Empty : data.IsDescending ? "▼" : "▲";
         StyledLine name = spec.Header;
@@ -514,7 +445,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             Header = (arrow.Length == 0 ? name.Copy() : right ? name.With(arrow + " ", string.Empty) : name.With(string.Empty, " " + arrow)).Shorten(),
             Alignment = side,
-            Decimals = spec.Decimals,
+            Decimals = data.Needs[column].Decimals,
             Width = width,
             Overflow = spec.Overflow == Overflow.Crop ? Overflow.Crop : Overflow.Shorten,
             Style = spec.Style,

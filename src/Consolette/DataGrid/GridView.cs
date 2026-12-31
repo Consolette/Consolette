@@ -173,7 +173,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             }
 
             _made = null;
-            if (state.Seen is null) Begin(view);
+            if (state.Seen is not { Rows.Columns: var columns }) Begin(view);
+            else if (!ReferenceEquals(columns, view.Rows.Columns)) _column = Math.Max(0, GridRows<T>.Same(columns, _column, view.Rows.Columns));
             return view;
         }
     }
@@ -243,7 +244,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
                 T[] items = before is not null ? before.Items : Has(state.Wishes, WishKind.Replace) ? [] : [.. state.Items];
                 T[] now = Merge(items, state.Wishes, out int[]? places);
                 bool others = !ReferenceEquals(items, now);
-                GridRows<T> rows = before is null ? First(now) : others || Has(state.Wishes, WishKind.ReadAgain) ? before.With(now) : before;
+                GridRows<T> rows = before is null ? First(now) : others || Has(state.Wishes, WishKind.ReadAgain) ? Next(before, now) : before;
                 _made = made = new Made(state.Setting, before, last, rows, places, others);
             }
 
