@@ -69,6 +69,9 @@ public sealed partial class UiScreen
     private bool HasMenu(MouseReport report) =>
         _sleeps || (Hit(report) is var (seen, _, _) && (MenuAround(seen) is not null || Taker(seen) is IQuestion { HasMenu: true }));
 
+    /// <summary>The same for a part of the picture, whatever its item is. In a menu that is open the right button works like the other one.</summary>
+    private bool HasMenu(IKeyTaker part) => part is IQuestion { HasMenu: true } or IQuestion { IsMenu: true } || MenuAround(part) is not null;
+
     /// <summary>Opens the menu of what was hit: the one of an item, or of the nearest component around it. False when there is none.</summary>
     private bool OpenMenu(IKeyTaker seen, int item, MouseReport report)
     {

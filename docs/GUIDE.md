@@ -686,7 +686,7 @@ the line, Shift and a click takes everything up to there. A long text scrolls wh
 rows in the same way.
 
 The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
-terminals. [In the browser](#in-the-browser) nobody needs these keys. The wheel scrolls in both cases.
+terminals. [In the browser](#in-the-browser) it marks such a text without these keys. The wheel scrolls in both cases.
 
 For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
 the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
@@ -994,7 +994,9 @@ static class Shop
 }
 ```
 
-Start it and open the address that it shows, for example `http://127.0.0.1:8080`. Keys, clicks, the wheel, marking, copying, pasting and links work as in a terminal, and the picture always fits the window. On a phone there are keys for a finger below the text. Ctrl+C in the terminal ends it. Nothing else is needed: no web server, no package and no file beside the program.
+Start it and open the address that it shows, for example `http://127.0.0.1:8080`. Keys, clicks, the wheel, menus, hints, marking, copying, pasting and links work as in a terminal, and the picture always fits the window. Ctrl+C in the terminal ends it. Nothing else is needed: no web server, no package and no file beside the program.
+
+The mouse marks every text, as on a website. In a table it marks whole rows, and with Shift the text there. The right button opens a menu of your program where there is one, everywhere else and with Shift the one of the browser. On a phone a finger that stays on something is the right button, and below the text there are the keys that a phone does not have.
 
 Only this computer can open the page. This lets phones and other computers in too, and the other settings can stay as they are:
 

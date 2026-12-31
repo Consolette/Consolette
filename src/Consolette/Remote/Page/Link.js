@@ -70,7 +70,12 @@ function end(reason) {
   lostAt ||= Date.now();
   plan();
   isOver = !!reason || Date.now() - lostAt > ComesBack;
-  if (isOver) return show(said[reason ?? (id ? 'gone' : 'silent')], said.again);
+  if (isOver) {
+    title.progress = '';
+    message('0;'); // the title of the program goes with it
+    return show(said[reason ?? (id ? 'gone' : 'silent')], said.again);
+  }
+
   show(said.lost);
   waits = setTimeout(connect, [500, 1000, 2000, 4000][tries++] ?? 5000);
 }

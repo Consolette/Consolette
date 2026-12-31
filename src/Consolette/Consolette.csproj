@@ -37,9 +37,11 @@
     <Task>
       <Using Namespace="System.IO" />
       <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text.RegularExpressions" />
       <Code Type="Fragment" Language="cs"><![CDATA[
+        var notes = new Regex(@"^[ \t]*/\*((?!\*/).)*\*/[ \t\r]*$", RegexOptions.Multiline | RegexOptions.Singleline); // also over several lines
         Func<string, IEnumerable<string>> read = null;
-        read = file => File.ReadAllLines(file).Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("// ") && !line.StartsWith("/*"))
+        read = file => notes.Replace(File.ReadAllText(file), "").Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("// "))
             .SelectMany(line => line.StartsWith("{{") && line.EndsWith(".js}}") ? read(Path.Combine(Path.GetDirectoryName(Page), line.Trim('{', '}'))) : new[] { line });
         string quotes = new string('"', 6);
         File.WriteAllText(Code, "namespace Consolette;\n\ninternal static class PageFile\n{\n    public static System.ReadOnlySpan<byte> Html => "

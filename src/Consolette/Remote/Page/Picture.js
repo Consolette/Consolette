@@ -9,7 +9,7 @@ function dress(codes) {
   const numbers = codes.split(/[;:]/).map(Number);
   for (let i = 0; i < numbers.length; i++) {
     const code = numbers[i], tens = Math.floor(code / 10);
-    if (code === 0) style = { link: style.link, typed: style.typed };
+    if (code === 0) style = { link: style.link, place: style.place };
     else if (code === 38 || code === 48) {
       const isWhole = numbers[i + 1] === 2;
       style[code === 38 ? 'front' : 'back'] = isWhole ? `rgb(${numbers.slice(i + 2, i + 5)})` : colorOf(numbers[i + 2]);
@@ -35,14 +35,14 @@ function follow(name, color) {
 
 /** The same object for the same style, so parts of a row that look the same are found quickly. Null: only text. */
 function lookOf(style) {
-  const { bold, dim, italic, under, blink, reverse, strike, over, link, typed } = style, key = [style.front, style.back, bold, dim, italic, under, blink, reverse, strike, over, link, typed].join('|');
+  const { bold, dim, italic, under, blink, reverse, strike, over, link, place } = style, key = [style.front, style.back, bold, dim, italic, under, blink, reverse, strike, over, link, place].join('|');
   if (key === '|||||||||||') return null;
   let found = looks.get(key), { front, back } = style;
   if (found) return found;
   if (!back || follows(back)) [front, back] = [front && follows(front) || front, back && follows(back)];
   const behind = reverse ? front || 'var(--text)' : back || '', color = reverse ? back || 'var(--page)' : front || 'var(--text)';
   const drawn = [under && 'underline', over && 'overline', strike && 'line-through'].filter(Boolean).join(' ');
-  found = { back: behind, link, typed, name: ['run', blink && 'blink', typed && 'typed'].filter(Boolean).join(' '), css: `color:${dim ? `color-mix(in srgb, ${color} 62%, ${behind || 'var(--page)'})` : color};${behind ? `background:${behind};` : ''}${bold ? 'font-weight:700;' : ''}${italic ? 'font-style:italic;' : ''}${drawn ? `text-decoration-line:${drawn};` : ''}` };
+  found = { back: behind, link, place, name: ['run', blink && 'blink', place && `at-${place[0]}`].filter(Boolean).join(' '), css: `color:${dim ? `color-mix(in srgb, ${color} 62%, ${behind || 'var(--page)'})` : color};${behind ? `background:${behind};` : ''}${bold ? 'font-weight:700;' : ''}${italic ? 'font-style:italic;' : ''}${drawn ? `text-decoration-line:${drawn};` : ''}` };
   if (looks.size > 4999) looks.clear();
   looks.set(key, found);
   return found;
@@ -55,17 +55,17 @@ function paletteFor(page) {
 }
 
 // ---------------------------------------------------------------- messages of the program
-const title = { name: document.title, progress: '' };
+const title = { own: document.title, name: document.title, progress: '' };
 function message(text) {
   const [kind, ...parts] = text.split(';'), all = parts.join(';');
   const color = /^#[\da-f]{6}$/i.test(all) ? all : null;
   switch (kind) {
     case '0': case '2':
-      title.name = all.slice(0, 200);
+      title.name = all.slice(0, 200) || title.own; // a program gives the title back with an empty one
       break;
     case '8': {
       const address = parts.slice(1).join(';');
-      style = { ...style, link: /^(https?|mailto):/i.test(address) ? address : undefined, typed: address === 'typed:' || undefined };
+      style = { ...style, link: /^(https?|mailto):/i.test(address) ? address : undefined, place: address.startsWith('at:') ? address.slice(3) : undefined };
       look = lookOf(style);
       break;
     }

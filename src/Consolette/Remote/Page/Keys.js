@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------- keys
 const Arrows = { ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
-const Numbers = { Home: 1, Insert: 2, Delete: 3, End: 4, PageUp: 5, PageDown: 6, F1: 11, F2: 12, F3: 13, F4: 14, F5: 15, F6: 17, F7: 18, F8: 19, F9: 20, F10: 21, F11: 23, F12: 24 };
+const Numbers = { Home: 1, Insert: 2, Delete: 3, End: 4, PageUp: 5, PageDown: 6, F1: 11, F2: 12, F3: 13, F4: 14, F5: 15, F6: 17, F7: 18, F8: 19, F9: 20, F10: 21, F11: 23, F12: 24, ContextMenu: 29 };
 const held = { Ctrl: false, Alt: false }; // by a finger, until the next key
 const isMarked = () => !getSelection().isCollapsed;
 
@@ -45,6 +45,10 @@ function press(e) {
     return;
   }
 
+  // The key with a small menu on it opens the menu of the browser when the program has none.
+  const isMenu = key === 'ContextMenu';
+  opens = isMenu ? now.rows.slice(now.top).some(row => row.looks.some(look => look?.place?.includes('m'))) : key === 'F10';
+  if (isMenu && !opens) return;
   const code = codeOf(key, e.shiftKey, alt || held.Alt, ctrl || held.Ctrl);
   if (!code) return;
   e.preventDefault();
@@ -67,17 +71,23 @@ function sendAgain(taken) {
   else if (lost > 0) newest.slice(-lost).forEach(bytes => socket.send(bytes));
 }
 
-function type(text) {
+/** Sends something that is no key, such as the place of the mouse. */
+function give(text) {
   if (!runs || socket.readyState !== 1 || !text) return false;
-  wasUsed = true;
-  if (isMarked()) unmark();
-  hold('Ctrl', false);
-  hold('Alt', false);
   const bytes = new TextEncoder().encode(text);
   newest.push(bytes);
   for (weight += bytes.length; weight > 4e6 || newest.length > 5000;) weight -= newest.shift().length;
   typed++;
   socket.send(bytes);
+  return true;
+}
+
+function type(text) {
+  if (!give(text)) return false;
+  wasUsed = true;
+  if (isMarked()) unmark();
+  hold('Ctrl', false);
+  hold('Alt', false);
   // Chrome gives the answer of the program to the page only after the next picture. So there is none before it, unless somebody has scrolled.
   if (!isAtEnd) plan();
   isAtEnd = true;
@@ -218,7 +228,10 @@ document.oncut = document.oncopy = e => {
 document.onselectionchange = () => { if (!isMarked()) plan(); };
 
 // ---------------------------------------------------------------- mouse and finger
-let pointer = { kind: 'mouse', x: 0, y: 0 }, rolled = 0, marks = null; // the place of the mouse while the program marks a text with it
+let pointer = { kind: 'mouse', x: 0, y: 0 }, rolled = 0;
+let marks = null; // the place of the mouse while its button is down for the program
+let opens = false; // the program opens a menu, so the browser opens none
+let rests = 0, over = ''; // a finger that stays where it is, and the last place that the program has heard of
 const heldWith = e => 4 * e.shiftKey + 8 * e.altKey + 16 * e.ctrlKey;
 const report = (code, [column, line], last = 'M') => `\x1b[<${code};${column};${line}${last}`;
 function placeOf(e) {
@@ -226,13 +239,26 @@ function placeOf(e) {
   return [within((e.clientX - left) / wide, columns), within((e.clientY - top) / high - now.top, lines)];
 }
 
-/** What somebody types is marked by the program, so that a key can replace it. Behind its last letter it is still this text. */
-function isTyped([column, line]) {
-  const { signs, looks } = now.rows[now.top + line - 1];
+/**
+ * What the program does with the mouse in a place, see ClickMap.cs: it marks a typed text ("t"), so that a key can replace it, or the rows of a table
+ * ("w"), it moves a line ("c", "r"), or the place is a part that it has made itself ("p"). With "m" it has a menu. Behind the last letter of a row it is
+ * still what stands at the left of it.
+ */
+function kindOf([column, line]) {
+  const { signs, looks } = now.rows[now.top + line - 1], here = looks[column - 1]?.place;
   let x = Math.min(column, signs.length) - 1;
-  while (x > 0 && !looks[x]?.typed && !signs[x].trim()) x--;
-  return Boolean(looks[x]?.typed);
+  while (x > 0 && !looks[x]?.place && !signs[x].trim()) x--;
+  return here ?? (looks[x]?.place ?? '').replace(/[crp]/, '-');
 }
+
+const rightAt = place => report(2, place) + report(2, place, 'm');
+function openMenu(place) {
+  pointer.isTold = opens = true;
+  send(rightAt(place));
+}
+
+const isOnMarked = e => isMarked() && [...getSelection().getRangeAt(0).getClientRects()]
+  .some(({ left, right, top, bottom }) => e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom);
 
 function roll(amount, e) {
   const reports = modes.has(1000), step = high * (reports ? 3 : 1);
@@ -250,14 +276,36 @@ view.addEventListener('wheel', e => {
   roll(e.deltaY * (e.deltaMode === 1 ? high : e.deltaMode === 2 ? high * lines : 1), e);
 }, { passive: false });
 view.onpointerdown = e => {
+  const isFinger = e.pointerType === 'touch', [column, line] = placeOf(e);
   pointer = { kind: e.pointerType, x: e.clientX, y: e.clientY, last: e.clientY };
-  if (e.button || e.pointerType === 'touch' || !modes.has(1002) || !isTyped(placeOf(e))) return;
+  opens = false;
+  clearTimeout(rests);
+  if (!modes.has(1002) || !e.isPrimary) return;
+  // A finger hits a thin line also beside it.
+  const place = isFinger && [column, column - 1, column + 1].map(one => [one, line]).find(one => one[0] && kindOf(one).includes('c')) || [column, line];
+  // A link is opened by the browser, and with its menu somebody copies the address or what is marked.
+  const kind = kindOf(place), isLink = e.target.closest('a'), hasMenu = kind.includes('m'), opensIt = hasMenu && !e.shiftKey && !isLink && !isOnMarked(e);
+  if (e.button === 2 || (isMac && !e.button && e.ctrlKey)) {
+    if (opensIt) openMenu(place);
+    else if (!hasMenu) give(rightAt(place)); // a menu that is open closes
+    return;
+  }
+
+  if (isFinger && opensIt) {
+    opens = true;
+    rests = setTimeout(openMenu, 450, place); // a browser says it a little later, or never
+    view.classList.add('waits');
+  }
+
+  if (e.button || isLink || !(isFinger ? /[cr]/ : e.shiftKey ? /[tcr]/ : /[twcrp]/).test(kind)) return;
   view.setPointerCapture(e.pointerId);
   pointer.isTold = true;
-  marks = placeOf(e);
+  marks = place;
   send(report(heldWith(e), marks));
 };
 view.onpointerup = view.onpointercancel = e => {
+  clearTimeout(rests);
+  view.classList.remove('waits');
   if (marks) send(report(heldWith(e), marks, 'm'));
   marks = null;
 };
@@ -269,16 +317,27 @@ view.onpointermove = e => {
     return;
   }
 
-  if (e.pointerType !== 'touch' || !e.isPrimary || now !== whole) return;
+  if (e.pointerType !== 'touch') {
+    // The program shows what is below the pointer: an entry of a menu, or a hint.
+    const place = e.buttons || !modes.has(1003) ? '' : placeOf(e);
+    if (place && `${place}` !== over) give(report(35 + heldWith(e), place));
+    over = `${place}`;
+    return;
+  }
+
+  if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 8) clearTimeout(rests);
+  if (!e.isPrimary || now !== whole || (pointer.isTold && opens)) return;
   roll(pointer.last - e.clientY, e);
   pointer.last = e.clientY;
 };
+document.oncontextmenu = e => { if (opens) e.preventDefault(); };
 document.onmousedown = e => {
   // It is for the program or opens the menu of the browser. Then the page marks nothing, and the field keeps the focus.
-  const isElsewhere = marks || (e.detail > 1 && modes.has(1000)) || (e.button === 2 && e.target !== page.answer);
+  const isElsewhere = marks || opens || (e.detail > 1 && modes.has(1000)) || (e.button === 2 && e.target !== page.answer);
   if (isElsewhere) e.preventDefault();
+  else if (e.shiftKey && !isMarked()) getSelection().removeAllRanges(); // Shift goes on with an old mark, and here that would be the cursor in the field
   isPointing = !isElsewhere;
-  if (e.button !== 2 || isMarked() || !view.contains(e.target)) return;
+  if (e.button !== 2 || opens || isMarked() || !view.contains(e.target)) return;
   // The menu of the browser has "Paste" only for a field.
   const { left, top } = page.text.getBoundingClientRect();
   Object.assign(keys.style, { transform: `translate(${e.clientX - left - 10}px, ${e.clientY - top - 10}px)`, width: '20px', height: '20px', pointerEvents: 'auto' });

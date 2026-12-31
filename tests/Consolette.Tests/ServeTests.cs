@@ -186,7 +186,7 @@ public sealed class ServeTests
         await using PageHost host = await PageHost.Start(Program);
         using PageClient ann = await host.Open();
         await ann.Sees("help");
-        Assert.Equal("Ann, Evan ", LinkedTo("typed:", ann.Codes)); // the place behind the last letter too
+        Assert.Equal("Ann, Evan ", LinkedTo("at:t", ann.Codes)); // the place behind the last letter too
         Assert.Equal("help", LinkedTo("https://example.com", ann.Codes));
         string[] rows = ann.Text.Split('\n');
         int row = Array.FindIndex(rows, text => text.Contains("Evan")), first = rows[row].IndexOf("Evan", StringComparison.Ordinal);
@@ -200,9 +200,57 @@ public sealed class ServeTests
         Task run = ian.Runs(Program);
         ian.Sees("help").Types("\e[15~").Sees("got <");
         await run.WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.DoesNotContain("typed:", ian.Codes);
+        Assert.DoesNotContain("at:", ian.Codes);
 
         string Mouse(int code, int letter, char last = 'M') => $"\e[<{code};{first + letter + 1};{row + 1}{last}";
+    }
+
+    /// <summary>The page marks a text and opens the menu of the browser by itself. So it has to know where both belong to the program.</summary>
+    [Fact]
+    public async Task The_page_knows_what_the_mouse_does_in_every_place()
+    {
+        await using PageHost host = await PageHost.Start(() =>
+        {
+            var split = Split.Columns("left", "right").Movable();
+            split["left"].Show(new Stack(UI.Line("nothing"), new Pane("orders").OnMenu(menu => menu.Add("Export", () => { })), new Select<string>("Town").Items(["Leeds"])));
+            split["right"].Show(Split.Rows("above", "below").Movable());
+            ((Split)split["right"].Content!)["above"].Show(new Stack(new TextBox("Name").StartWith("Ann"), new Board()));
+            ((Split)split["right"].Content!)["below"].Show(new DataGrid<string>("People", ["Evan", "Bob"]).Column("Who", who => who).OnMenu((menu, _, who) => menu.Add($"Call {who}", () => { })));
+            UI.FullScreen(split, keys => keys.Mouse());
+        });
+        using PageClient ann = await host.Open();
+        await ann.Sees("Evan");
+        Assert.Equal("""
+            -m: ╭────────╮ / │ orders │ / ╰────────╯ / ? People / Who / 1 of 2
+            c: │ / ┋
+            p: own board
+            r: ────────────┉┉┉─────────────
+            t: Ann
+            wm: ❯ Evan / Bob
+            """, Places(ann.Codes));
+
+        // In the menu itself the right button is for the program too.
+        int before = ann.Codes.Length;
+        string[] rows = ann.Text.Split('\n');
+        int row = Array.FindIndex(rows, text => text.Contains("Bob"));
+        await ann.Types($"\e[<2;{rows[row].IndexOf("Bob", StringComparison.Ordinal) + 1};{row + 1}M");
+        await ann.Sees("Call Bob");
+        Assert.Contains("Call Bob", Places(ann.Codes[before..]).Split('\n').Single(line => line.StartsWith("-m: ", StringComparison.Ordinal)));
+    }
+
+    /// <summary>What the page hears about the places of a picture: the texts for every kind.</summary>
+    private static string Places(string codes) => string.Join('\n', Regex.Matches(codes, "8;id=[0-9a-f]+;at:([^\e]+)\e\\\\(.*?)(?=\e\\]8;)", RegexOptions.Singleline)
+        .Select(run => (Kind: run.Groups[1].Value, Text: Regex.Replace(run.Groups[2].Value, "\e\\[[0-9;]*[A-Za-z]", "").Trim()))
+        .Where(run => run.Text.Length > 0).Distinct().GroupBy(run => run.Kind, run => run.Text)
+        .OrderBy(kind => kind.Key, StringComparer.Ordinal).Select(kind => $"{kind.Key}: {string.Join(" / ", kind)}"));
+
+    private sealed class Board : UiPart, IKeyTaker
+    {
+        public bool HasFocus { get; set; }
+
+        public bool TakeKey(ConsoleKeyInfo key) => false;
+
+        protected override UiComponent Build() => UI.Line("own board");
     }
 
     /// <summary>The text of the first link to this address.</summary>

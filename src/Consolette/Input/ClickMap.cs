@@ -14,7 +14,10 @@ internal sealed class ClickMap
     private const int Text = -1_000_000; // from here down an item is a place in a typed text
     private const int Keys = -1000; // from here down an item is a key
 
-    private static LinkTarget? _typed; // a picture has only its number, so somebody has to hold it
+    // What a page of UI.Serve has to know of a place: "t" for a typed text, "w" for the row of a table, "c" and "r" for a line that moves to the side or up
+    // and down, "p" for a part that a program has made itself, and "-" for the rest.
+    private const string Kinds = "-twcrp";
+    private static readonly LinkTarget?[] ForPage = new LinkTarget?[2 * 6]; // a picture has only their numbers, so somebody has to hold them
 
     private readonly LinkTarget?[] _places;
     private readonly int _width;
@@ -23,25 +26,40 @@ internal sealed class ClickMap
 
     /// <summary>Takes all marks out of the picture and gives the real links back.</summary>
     /// <param name="frame">The finished picture.</param>
-    /// <param name="forPage">
-    /// It goes to a page of <c>UI.Serve</c>, where the mouse marks every text without the program. Only a typed text is marked by the program, so that
-    /// a key can replace it, and the page has to know where it is.
+    /// <param name="hasMenu">
+    /// The picture goes to a page of <c>UI.Serve</c>. There the mouse marks every text without the program, and the right button opens the menu of the
+    /// browser. So the page has to know where both belong to the program, and this says whether a part has a menu. Null for every other terminal.
     /// </param>
-    public static ClickMap Take(ScreenBuffer frame, bool forPage = false)
+    public static ClickMap Take(ScreenBuffer frame, Func<IKeyTaker, bool>? hasMenu = null)
     {
         Span<Cell> cells = frame.Cells.AsSpan(0, frame.Width * frame.Height);
         var places = new LinkTarget?[cells.Length];
-        LinkTarget? typed = forPage ? _typed ??= LinkTarget.To("typed:") : null;
+        (IKeyTaker? Part, bool HasMenu) last = default; // mostly the same part stands in many cells
         for (int i = 0; i < cells.Length; i++)
         {
             UiStyle style = cells[i].Style;
-            if (style.Target is not { Part: not null } mark) continue;
+            if (style.Target is not { Part: { } part } mark) continue;
             places[i] = mark;
-            cells[i].Style = style.WithTarget(IndexOf(mark.Item) is null ? mark.Below : mark.Below ?? typed);
+            if (hasMenu is not null && !ReferenceEquals(part, last.Part)) last = (part, hasMenu(part));
+            cells[i].Style = style.WithTarget(mark.Below ?? (hasMenu is null ? null : TargetOf(KindOf(mark), last.HasMenu)));
         }
 
         return new ClickMap(places, frame.Width);
     }
+
+    /// <summary>Its place in <see cref="Kinds"/>.</summary>
+    private static int KindOf(LinkTarget mark) => mark.Part switch
+    {
+        _ when IndexOf(mark.Item) is not null => 1,
+        IMarking rows when rows.IsPlace(mark.Item) => 2,
+        SplitBorder { IsUpright: true } => 3,
+        SplitBorder => 4,
+        _ => mark.Row >= 0 ? 5 : 0,
+    };
+
+    /// <summary>The same as an address, with "m" behind it for a menu: <c>at:tm</c>. Null when the page needs to know nothing.</summary>
+    private static LinkTarget? TargetOf(int kind, bool hasMenu) =>
+        kind == 0 && !hasMenu ? null : ForPage[(2 * kind) + (hasMenu ? 1 : 0)] ??= LinkTarget.To($"at:{Kinds[kind]}{(hasMenu ? "m" : "")}");
 
     /// <summary>
     /// The part at this place and what was hit in it. A row ends with its text, so a click behind the text belongs to what stands at the left of it.

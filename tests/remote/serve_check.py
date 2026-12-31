@@ -8,6 +8,7 @@ usage: python3 tests/remote/serve_check.py [part ...] [--pictures <folder>] [--c
   text      marking, copying, cutting and pasting in a field of the program, input methods, the keyboard of a phone
   languages keyboards with other letters, and signs that change while somebody writes them
   mouse     clicks, the wheel, text that is marked in the page, links
+  menus     what the program does with the mouse: menus, hints, lines that move, rows and parts of its own, also with a finger
   size      the program has the size of the page, long lines wrap and come back, older text can be read again
   look      light, dark, a theme of the program, its title, its messages and its texts for the clipboard
   end       what the page says at the end, and a new start
@@ -79,6 +80,21 @@ void Run(string what)
             string saved = "-";
             var notes = new TextArea("Notes").StartWith("Call Ann and Evan\nThey moved to Leeds\n\nCheck the order");
             UI.FullScreen(() => new Stack($"saved {saved}.", notes, UI.Line("The other text has no owner")), keys => keys.Mouse().On("F2", "save", () => saved = notes.Text.Replace("\n", "|")));
+            break;
+        case "desk":
+            string did = "nothing";
+            var people = new DataGrid<(string Name, string Town)>("People", [("Ann", "London"), ("Bob", "Leeds"), ("Evan", "York"), ("Ian", "Bath")])
+                .Column("Name", p => p.Name).Column("Town", p => p.Town)
+                .OnMenu((menu, _, p) => menu.Add("Call", () => did = $"called {p.Name}").Add("Write", () => did = $"wrote to {p.Name}"));
+            var board = new Board();
+            var sides = Split.Columns("left", "right").Area("left", a => a.Size(20).Min(10)).Movable();
+            sides["left"].Show(people);
+            UI.WindowTitle = "Orders";
+            UI.FullScreen(() =>
+            {
+                sides["right"].Show(new Stack($"did {did}.", $"sizes {string.Join(" ", sides.Sizes)}.", new Pane("Load").Hint("Reads it again"), board));
+                return sides;
+            }, keys => keys.Mouse().On("F5", "close", keys.Close));
             break;
         case "size":
             for (int i = 1; i <= 120; i++) UI.Say($"line {i}");
@@ -160,6 +176,30 @@ void Run(string what)
 
             break;
     }
+}
+
+/// <summary>Shows the way of the mouse while its button is down.</summary>
+internal sealed class Board : UiPart, IKeyTaker
+{
+    private string _way = "none";
+
+    public bool HasFocus { get; set; }
+
+    public bool TakeKey(ConsoleKeyInfo key) => false;
+
+    public bool TakeClick(UiClick click)
+    {
+        _way = $"{click.Column}";
+        return true;
+    }
+
+    public bool TakeDrag(UiDrag drag)
+    {
+        _way += drag.IsOver ? "." : $"-{drag.Column}";
+        return true;
+    }
+
+    protected override UiComponent Build() => UI.Line($"way {_way,-10} <link=https://example.com>help</>");
 }
 '''
 PROJECT = f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable>
@@ -262,7 +302,7 @@ class Wire:
         self.cut()
 
 
-NUMBERS = {"Enter": 13, "Tab": 9, "Escape": 27, "Backspace": 8, " ": 32, "Home": 36, "End": 35, "PageUp": 33, "PageDown": 34, "Insert": 45, "Delete": 46,
+NUMBERS = {"Enter": 13, "Tab": 9, "Escape": 27, "Backspace": 8, " ": 32, "Home": 36, "End": 35, "PageUp": 33, "PageDown": 34, "Insert": 45, "Delete": 46, "ContextMenu": 93,
            "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, **{f"F{i}": 111 + i for i in range(1, 13)}}
 HELD = {"Alt": 1, "Control": 2, "Meta": 4, "Shift": 8}
 SYSTEMS = {"Mac": ("MacIntel", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"),
@@ -407,17 +447,18 @@ class Visit:
         # Whole points, as a mouse sends them: Chrome marks nothing on any page when a press between two points is just behind the middle of a letter.
         self.order("Input.dispatchMouseEvent", type=kind, x=round(x), y=round(y), **more)
 
-    def click(self, x, y, count=1, button="left"):
+    def click(self, x, y, count=1, button="left", held=()):
         for number in range(1, count + 1):
             for kind in ("mousePressed", "mouseReleased"):
-                self.mouse(kind, x, y, button=button, clickCount=number)
+                self.mouse(kind, x, y, button=button, clickCount=number, modifiers=sum(HELD[one] for one in held))
 
-    def drag(self, start, end):
-        """Marks text with the mouse."""
-        self.mouse("mousePressed", *start, button="left", clickCount=1)
+    def drag(self, start, end, held=()):
+        """Moves the mouse with its button down, for example to mark text."""
+        modifiers = sum(HELD[one] for one in held)
+        self.mouse("mousePressed", *start, button="left", clickCount=1, modifiers=modifiers)
         for part in (.3, .7, 1):
-            self.mouse("mouseMoved", *[a + (b - a) * part for a, b in zip(start, end)], button="left", buttons=1)
-        self.mouse("mouseReleased", *end, button="left", clickCount=1)
+            self.mouse("mouseMoved", *[a + (b - a) * part for a, b in zip(start, end)], button="left", buttons=1, modifiers=modifiers)
+        self.mouse("mouseReleased", *end, button="left", clickCount=1, modifiers=modifiers)
 
     def tap(self, x, y):
         self.order("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
@@ -768,6 +809,111 @@ class Parts:
         visit.mouse("mousePressed", x, y, button="right", clickCount=1)
         same("the menu of the browser can paste", visit.run(f"document.elementFromPoint({x}, {y}).id"), "keys")
         visit.mouse("mouseReleased", x, y, button="right", clickCount=1)
+        self.done(visit)
+
+    # -------------------------------------------------------------- menus
+
+    def menus(self):
+        visit = self.visit("desk", system="Mac")
+        def at(text, letter=0):
+            row = next(i for i, row in enumerate(visit.rows()) if text in row)
+            return visit.place(visit.rows()[row].index(text) + letter, row)
+        def gone(text):
+            return visit.until(f"!{SHOWN}.join().includes({json.dumps(text)})")
+        visit.sees("did nothing.")
+        same("the program gives the tab its title", visit.run("document.title"), "Orders")
+        visit.run("void (window.own = 0, addEventListener('contextmenu', e => { own += !e.defaultPrevented; }))")  # the menus of the browser that open
+
+        visit.click(*at("Leeds"), button="right")
+        visit.sees("Write").picture("menu")
+        x, y = at("Write")
+        color = f"getComputedStyle(document.elementFromPoint({x}, {y})).backgroundColor"
+        before = visit.run(color)
+        visit.mouse("mouseMoved", x, y)
+        test("the entry below the pointer is the chosen one", visit.until(f"{color} !== {json.dumps(before)}"), before)
+        visit.click(x, y)
+        visit.sees("did wrote to Bob.")
+        visit.click(*at("York"), held=["Control"])
+        visit.sees("Write").types("Escape")
+        test("Esc closes the menu", gone("Write"), visit.text())
+        for key in ("ContextMenu", "Shift+F10"):
+            visit.types(key).sees("Write").types("Escape")
+            test(f"{key} opens it at the cursor", gone("Write"), visit.text())
+        same("where the program has a menu the browser opens none", visit.run("own"), 0)
+
+        visit.click(*at("sizes"), button="right")
+        same("everywhere else it opens the one of the browser", visit.run("own"), 1)
+        visit.click(*at("York"), button="right")
+        visit.sees("Write").click(*at("sizes"), button="right")
+        test("then the one of the program goes", gone("Write") and visit.run("own") == 2, (visit.run("own"), visit.text()))
+        visit.click(*at("help"), button="right")
+        same("so it does on a link", visit.run("own"), 3)
+        visit.drag(at("London"), at("London", 5.4), held=["Shift"])
+        visit.click(*at("London", 2), button="right")
+        same("and for a marked text, which can be copied with it", visit.run("[own, getSelection().toString()]"), [4, "London"])
+        visit.click(*at("York"), button="right", held=["Shift"])
+        same("with Shift it always does", visit.run("own"), 5)
+        visit.types("ArrowUp").sees("❯ Bob")
+        test("and none of them opens the one of the program", "Write" not in visit.text(), visit.text())
+
+        visit.mouse("mouseMoved", *at("Load"))
+        visit.sees("Reads it again").picture("hint")
+        visit.mouse("mouseMoved", *at("sizes"))
+        test("a hint comes to the pointer that rests, and goes with it", gone("Reads it again"), visit.text())
+
+        line = visit.rows()[1].index("│")
+        x, y = visit.place(line, 6)
+        same("the pointer shows that a line can be moved", visit.run(f"getComputedStyle(document.elementFromPoint({x}, {y})).cursor"), "col-resize")
+        visit.drag((x, y), visit.place(line + 10, 9))
+        visit.sees("sizes [left, 30].")
+        visit.click(*visit.place(line + 10, 6), count=2)
+        visit.sees("sizes .")
+        test("nothing is marked by that", visit.run("getSelection().isCollapsed"))
+
+        people = {"Ann": "London", "Bob": "Leeds", "Evan": "York"}
+        rows = "\n".join("\t".join(row) for row in people.items())
+        visit.drag(at("London"), at("York"))
+        visit.strike("Meta+c", "copy")
+        same("the mouse marks the rows of a table, and a spreadsheet gets their cells", visit.clipboard(rows), rows)
+        visit.drag(at("London"), at("London", 5.4), held=["Shift"])
+        visit.strike("Meta+c", "copy")
+        same("with Shift it marks the text itself", visit.clipboard(), "London")
+        visit.types("ArrowDown", "ArrowUp")
+        visit.click(*at("London"))
+        visit.click(*at("York"), held=["Shift"])
+        visit.strike("Meta+c", "copy")
+        same("a click with Shift marks the rows up to there", visit.clipboard(rows), rows)
+
+        x, y = at("way")
+        visit.drag((x, y), visit.place(line + 12, 12))
+        test("a part of the program hears where the mouse is while its button is down", visit.until(f"/way 0(-\\d+){{2,3}}\\. /.test({SHOWN}.join())"), visit.text())
+        way = next(row for row in visit.rows() if "way 0-" in row).split("│")[1]
+        visit.mouse("mousePressed", *at("help"), button="left", clickCount=1)
+        visit.mouse("mouseReleased", *at("sizes"), button="left", clickCount=1)
+        visit.types("ArrowDown")
+        test("but a link in it belongs to the browser", way in visit.text(), visit.text())
+
+        visit.types("F5").says("The program has ended.")
+        same("at the end the tab has its own title again", visit.run("document.title"), "Check & <i>co</i>")
+        self.done(visit)
+
+        visit = self.visit("desk", width=390, height=844, touch=True, system="Android")
+        visit.sees("did nothing.")
+        def finger(kind, *place):
+            visit.order("Input.dispatchTouchEvent", type=kind, touchPoints=[dict(zip("xy", place))] if place else [])
+        finger("touchStart", *at("Leeds"))
+        visit.sees("Write")
+        finger("touchEnd")
+        test("a finger that stays on a row opens its menu and marks nothing", visit.run("getSelection().isCollapsed"))
+        visit.picture("menu-phone")
+        visit.tap(*at("Write"))
+        visit.sees("did wrote to Bob.")
+        line = visit.rows()[1].index("│")
+        finger("touchStart", *visit.place(line + 1, 6))  # a line is thinner than a finger
+        for column in (line - 2, line - 6):
+            finger("touchMove", *visit.place(column, 7))
+        finger("touchEnd")
+        visit.sees(f"sizes [left, {line - 6}].")
         self.done(visit)
 
     # -------------------------------------------------------------- size

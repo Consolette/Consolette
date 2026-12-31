@@ -17,9 +17,17 @@ public sealed partial class PageTextTests
         string folder = Path.Combine(SaidTexts.Folder, "Remote", "Page");
         Assert.Equal(Lines("Page.html"), Page.Split('\n'));
 
-        IEnumerable<string> Lines(string file) => File.ReadAllLines(Path.Combine(folder, file)).Select(line => line.Trim())
-            .Where(line => line.Length > 0 && !line.StartsWith("// ") && !line.StartsWith("/*"))
-            .SelectMany(line => OtherFile().Match(line) is { Success: true } other ? Lines(other.Groups[1].Value) : [line]);
+        IEnumerable<string> Lines(string file)
+        {
+            bool isNote = false; // a note can have several lines
+            foreach (string line in File.ReadAllLines(Path.Combine(folder, file)).Select(line => line.Trim()))
+            {
+                isNote |= line.StartsWith("/*");
+                if (isNote) isNote = !line.EndsWith("*/");
+                else if (OtherFile().Match(line) is { Success: true } other) foreach (string part in Lines(other.Groups[1].Value)) yield return part;
+                else if (line.Length > 0 && !line.StartsWith("// ")) yield return line;
+            }
+        }
     }
 
     [GeneratedRegex(@"^\{\{(\w+\.js)\}\}$")]
