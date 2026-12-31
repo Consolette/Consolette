@@ -31,6 +31,15 @@ internal static unsafe partial class QuietKeys
         look.Join(TimeSpan.FromSeconds(10));
     }
 
+    /// <summary>
+    /// After a stop. When it has begun already, <see cref="Keep"/> does all that is needed: another program can wait for a line now, and a look would take
+    /// its Enter key away.
+    /// </summary>
+    public static void GoOn()
+    {
+        if (!_looked) Begin();
+    }
+
     /// <summary>.NET locks this object as long as it waits for a key or a line.</summary>
     private static bool SomebodyReads()
     {

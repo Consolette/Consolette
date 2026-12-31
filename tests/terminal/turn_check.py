@@ -252,7 +252,7 @@ def check(job):
         return name, dumb(app)
     mode, there = {"two questions": ("two", "? First"), "a wait for a key in words and a question": ("words", "Press a key"), "text behind a table": ("browse", "Letters"), "text behind a window": ("text", "Hello"), "a pager without an end": ("pager", "line 3"),
                    "a question after an await": ("async", "d deploy"), "a question of a key of a table": ("grid", "Ctrl+D delete"), "a question of a key of a window": ("window", "a add"),
-                   "a program behind a spinner reads a line": ("behind", "type now"), "a program behind a spinner and a slow terminal": ("slow", "type now"), "a spinner while the program reads a line": ("reader", "type now"), "a progress with keys while the program reads a line": ("keys", "type now"), "esc in a question of a list": ("list", "? Todo")}[name]
+                   "a program behind a spinner reads a line": ("behind", "type now"), "a program behind a spinner and a slow terminal": ("slow", "type now"), "a program behind a spinner reads a line after a stop": ("slow", "type now"), "a spinner while the program reads a line": ("reader", "type now"), "a progress with keys while the program reads a line": ("keys", "type now"), "esc in a question of a list": ("list", "? Todo")}[name]
     r = rc.Run([*(IN_FRONT if mode in ("words", "behind", "slow", "reader", "keys") else []), *(["env", "CONSOLETTE_ASK=1000"] if mode == "slow" else []), *app, mode], 12, 60, there, limit=1 if mode in ("behind", "slow", "reader", "keys") else 20)
     count = lambda t: sum(t in l for l in r.lines())
     problems = []
@@ -281,6 +281,11 @@ def check(job):
         r.keys("sabc<Enter>")
         expect(lambda: count("got sabc") == 1 and count("skipped") == 0, "the line is not whole, or a key of it has pressed something")
     elif mode in ("behind", "slow", "reader"):
+        if name.endswith("after a stop"):
+            os.kill(r.process.pid, signal.SIGSTOP)
+            time.sleep(1.5)
+            os.kill(r.process.pid, signal.SIGCONT)
+            r.wait(quiet=0.5, limit=1.5)
         r.keys("abc<Enter>")
         # .NET itself shows the line of Console.ReadLine, so there the picture is not whole.
         expect(lambda: count("got abc") == 1 and (mode == "reader" or count("✓ Work") == 1), "the line does not arrive")
@@ -356,7 +361,7 @@ def main():
         sys.exit("turn_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "turn.dll")]
     names = ["two questions", "a wait for a key in words and a question", "text behind a table", "text behind a window", "a pager without an end", "a question after an await", "a question of a key of a table",
-             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a spinner while the program reads a line", "a progress with keys while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", "a whole picture after fg", *STOPPED]
+             "a question of a key of a window", "a program behind a spinner reads a line", "a program behind a spinner and a slow terminal", "a program behind a spinner reads a line after a stop", "a spinner while the program reads a line", "a progress with keys while the program reads a line", "esc in a question of a list", "a simple terminal gets no codes", "a whole picture after fg", *STOPPED]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems in pool.imap(safe, [(n, app) for n in names]):

@@ -792,7 +792,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             else _leftOut = 6;
             _silent = _stopped = false;
             Teller?.Wake();
-            if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
+            if (_parts.Count > 0 && HasKeys) QuietKeys.GoOn(); // it may have been in the background until now
         }
 
         _pulse?.Heard();
