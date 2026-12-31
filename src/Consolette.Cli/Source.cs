@@ -65,8 +65,8 @@ internal sealed record Source(string? File, string From, string? Columns, string
     /// <summary>The message when there is neither a word nor a file nor a pipe.</summary>
     public static UiAppException Missing(string what = "a file") => new($"Nothing to show. Give {what}, or send it through a pipe.", 2);
 
-    /// <summary>A line of another program without its colors.</summary>
-    public static string WithoutColors(string line) => line.Contains('\x1b') ? UI.Ansi(line).ToText(short.MaxValue) : line;
+    /// <summary>The text of another program without its colors. The blanks and tabs between its columns stay.</summary>
+    public static string WithoutColors(string text) => text.Contains('\x1b') ? UI.Ansi(text).PlainText : text;
 
     /// <summary>The words of an option like "a,b".</summary>
     public static string[] Parts(string? list) => list?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];

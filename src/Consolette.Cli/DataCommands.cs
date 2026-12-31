@@ -108,7 +108,7 @@ internal static class DataCommands
         var table = new Table([.. data.Headers]);
         for (int c = 0; c < data.Headers.Count; c++)
         {
-            if (data.IsNumeric(c)) table.Column(data.Headers[c], column => column.Right());
+            if (data.StandsRight(c)) table.Column(data.Headers[c], column => column.Right());
             else if (shorten) table.Column(data.Headers[c], column => column.Shorten());
         }
 

@@ -108,6 +108,44 @@ public class DataTests
     [InlineData(null, 0)]
     public void Numbers_in_cells(string? cell, double number) => Assert.Equal(number, Data.ToNumber(cell));
 
+    [Theory]
+    [InlineData("\e[1mNAME\e[0m   SIZE\n\e[44;1mdocs\e[0m    320\nb\e[31m.\e[0mmd      5\n", "NAME|SIZE\ndocs|320\nb.md|5")]
+    [InlineData("NAME\tTOWN\n\e[31mapi\e[0m\t\e[32mLondon\e[0m\n", "NAME|TOWN\napi|London")]
+    [InlineData("\e[1;39m[{\e[0;34m\"name\"\e[0m:\e[0;32m\"api\"\e[0m}]", "name\napi")]
+    [InlineData("""[{"name":"\u001b[44;1mdocs\u001b[0m"}]""", "name\ndocs")] // PowerShell writes the names of folders like this
+    public void Colors_do_not_move_the_columns(string text, string shown) => Assert.Equal(shown, Show(Data.Parse(text)));
+
+    [Theory]
+    [InlineData("1,234.50", true)]
+    [InlineData("1.234,50", true)]
+    [InlineData("1 234 567", true)]
+    [InlineData("1'234.5", true)]
+    [InlineData("1,234", true)]
+    [InlineData("-0,5", true)]
+    [InlineData("41%", true)]
+    [InlineData("12:30", false)]
+    [InlineData("24.12.2026", false)]
+    [InlineData("2026-12-24", false)]
+    [InlineData("10.0.0.1", false)]
+    [InlineData("1,2,3", false)]
+    [InlineData("1,23.4", false)]
+    [InlineData("1234,567.8", false)]
+    [InlineData("v1.2", false)]
+    public void Numbers_of_every_country_stand_on_the_right(string cell, bool right) => Assert.Equal(right, Data.Parse($$"""[{"x":"{{cell}}"}]""").StandsRight(0));
+
+    [Fact]
+    public void Numbers_with_groups_of_digits_stand_below_each_other() => Cui.File("name,price\nweb,\"1,234.50\"\ndb,12.00\ncache,\n", file =>
+    {
+        Assert.Equal("""
+            name      price
+            ───────────────
+            web    1,234.50
+            db        12.00
+            cache
+            """, Cui.Run("table", "--file", file));
+        return 0;
+    });
+
     [Fact]
     public void Sums_have_the_decimals_of_the_numbers()
     {

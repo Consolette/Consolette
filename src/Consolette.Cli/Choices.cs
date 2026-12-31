@@ -56,7 +56,7 @@ internal sealed record Choices(string? File, string From, string? Columns, strin
         int take = Take is null ? 0 : data.Column(Take), group = Group is null ? -1 : data.Column(Group), hint = Hint is null ? -1 : data.Column(Hint);
         Data shown = Columns is not null ? data.Pick(Columns) : data.Without(group, hint);
         int count = shown.Headers.Count;
-        bool[] numeric = [.. Enumerable.Range(0, count).Select(shown.IsNumeric)];
+        bool[] numeric = [.. Enumerable.Range(0, count).Select(shown.StandsRight)];
         int[] widths = [.. Enumerable.Range(0, count).Select(c => shown.Rows.Max(row => Width(row[c])))];
         // The columns stand below each other: the first one is the name, the others are muted.
         return [.. shown.Rows.Select((row, i) => new Choice(i + 1, count > 1 ? Pad(row, 0) : row[0] ?? "",
@@ -70,8 +70,8 @@ internal sealed record Choices(string? File, string From, string? Columns, strin
         }
     }
 
-    // Letters such as 語 need two places.
-    private static int Width(string? text) => text is null ? 0 : Ascii.IsValid(text) ? text.Length : UI.Line(text).Measure(int.MaxValue).Width;
+    // Letters such as 語 need two places, and a tab has its own width.
+    private static int Width(string? text) => text is null ? 0 : text.AsSpan().ContainsAnyExceptInRange(' ', '~') ? UI.Line(text).Measure(int.MaxValue).Width : text.Length;
 
     /// <summary>Puts the items into a list.</summary>
     public TList Fill<TList, TResult>(ListPrompt<TList, Choice, TResult> list, List<Choice> items) where TList : ListPrompt<TList, Choice, TResult>

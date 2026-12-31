@@ -29,7 +29,7 @@ internal sealed class Data
     /// <summary>Reads a text in one of the <see cref="Formats"/>. "auto" looks at the text.</summary>
     public static Data Parse(string text, string format = "auto")
     {
-        text = Source.Lines(text.TrimStart('\ufeff'));
+        text = Source.WithoutColors(Source.Lines(text.TrimStart('\ufeff')));
         if (format == "auto") format = Guess(text);
         Data data = format switch
         {
@@ -135,13 +135,22 @@ internal sealed class Data
     }
 
     /// <summary>True when the column has numbers and nothing else.</summary>
-    public bool IsNumeric(int column)
+    public bool IsNumeric(int column) => All(column, IsNumber);
+
+    /// <summary>
+    /// True for a column that stands on the right: one with numbers, also "1,234.50" or "1.234,50". Which number such a text is depends on the
+    /// country, so nothing is calculated with it.
+    /// </summary>
+    public bool StandsRight(int column) => All(column, cell => IsNumber(cell) || LooksLikeNumber(Bare(cell)));
+
+    // Empty cells do not count, but one cell has to be there.
+    private bool All(int column, Predicate<string> fits)
     {
         bool any = false;
         foreach (string?[] row in Rows)
         {
             if (IsMissing(row[column])) continue;
-            if (!IsNumber(row[column]!)) return false;
+            if (!fits(row[column]!)) return false;
             any = true;
         }
 
@@ -181,6 +190,19 @@ internal sealed class Data
         string[] cells = [.. Rows.Where(row => row[column] is not null).Select(row => row[column]!.Trim())];
         int decimals = cells.Select(c => c.IndexOf('.') is >= 0 and int dot ? c[(dot + 1)..].TakeWhile(char.IsAsciiDigit).Count() : 0).DefaultIfEmpty(0).Max();
         return cells.Sum(ToNumber).ToString("F" + Math.Min(decimals, 6), CultureInfo.InvariantCulture);
+    }
+
+    // "1,234,567", "1.234,50", "1 234" and "0,5": groups of three digits with the same sign between them, and at the end maybe a fraction.
+    private static bool LooksLikeNumber(string text)
+    {
+        string digits = text.TrimStart('-', '+');
+        int first = digits.AsSpan().IndexOfAnyExceptInRange('0', '9'), last = digits.AsSpan().LastIndexOfAnyExceptInRange('0', '9');
+        if (first < 1 || last == digits.Length - 1) return false;
+        char between = digits[first];
+        bool hasFraction = digits[last] is '.' or ',' && (first == last || digits[last] != between);
+        string[] groups = (hasFraction ? digits[..last] : digits).Split(between);
+        return groups.Length == 1 || (between is '.' or ',' or ' ' or '\'' or '’' or '\u00a0' or '\u202f' && first <= 3
+            && groups.Skip(1).All(group => group.Length == 3 && group.All(char.IsAsciiDigit)));
     }
 
     // "41%" and "12G" stand right like numbers.
@@ -394,7 +416,7 @@ internal sealed class Data
     private static string? Cell(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Null or JsonValueKind.Undefined => null,
-        JsonValueKind.String => value.GetString(),
+        JsonValueKind.String => Source.WithoutColors(value.GetString()!),
         JsonValueKind.Array when value.EnumerateArray().All(v => v.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object)) =>
             string.Join(", ", value.EnumerateArray().Select(Cell)),
         _ => value.GetRawText(),
