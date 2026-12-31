@@ -13,7 +13,7 @@ public sealed class UiWords
     private readonly Lock _lock = new();
     private readonly Dictionary<string, string> _own = [];
     private readonly Dictionary<string, Known> _languages = [];
-    private Dictionary<string, Phrases?>? _others; // the words of the people who have a language of their own
+    private Dictionary<string, Phrases?>? _others; // the words of the people who have a language of their own, only of languages that were added
     private int _changes; // of the words for everybody
 
     private string _language = "en";
@@ -48,7 +48,7 @@ public sealed class UiWords
                 lock (_lock)
                 {
                     Put(person.Words ??= []);
-                    person.Phrases = null;
+                    person.Change = Visitor.Changed;
                 }
 
                 if (PageText.Words() != page) TellPage(person);
@@ -101,7 +101,7 @@ public sealed class UiWords
             string name = NameOf(value);
             if (Visitor.Now is { } person)
             {
-                lock (_lock) (person.Language, person.Phrases) = (name, null);
+                lock (_lock) (person.Language, person.Change) = (name, Visitor.Changed);
                 TellPage(person);
                 return;
             }
@@ -138,15 +138,24 @@ public sealed class UiWords
     {
         lock (_lock)
         {
+            if (person.Change == _changes) return person.Phrases;
             string language = person.Language ?? _language;
-            if (person.Words is { Count: > 0 } theirs)
-            {
-                if (person.Phrases is not { } all || all.Change != _changes) person.Phrases = all = Make(language, theirs);
-                return all;
-            }
+            Phrases? words;
+            // A browser can name any language. What nobody has added is kept with the person and leaves with them.
+            if (person.Words is { Count: > 0 } theirs) words = Make(language, theirs);
+            else if (Find(language) is null) words = Make(language);
+            else if (!(_others ??= []).TryGetValue(language, out words)) _others[language] = words = Make(language);
+            (person.Phrases, person.Change) = (words, _changes);
+            return words;
+        }
+    }
 
-            _others ??= [];
-            return _others.TryGetValue(language, out Phrases? words) ? words : _others[language] = Make(language);
+    /// <summary>So many languages are kept for the people at the other end of a connection.</summary>
+    internal int Kept
+    {
+        get
+        {
+            lock (_lock) return _others?.Count ?? 0;
         }
     }
 
@@ -170,7 +179,7 @@ public sealed class UiWords
         if (_own.Count > 0 || theirs is not null) words = new(words); // other threads read it while the next word comes
         foreach ((string text, string said) in _own) words[text] = said;
         if (theirs is not null) foreach ((string text, string said) in theirs) words[text] = said;
-        return new Phrases(language, words, known?.Form ?? PluralForms.Of(language)) { Change = _changes };
+        return new Phrases(language, words, known?.Form ?? PluralForms.Of(language));
     }
 
     /// <summary>The words of "de-AT" are the ones of "de", with its own ones above them.</summary>

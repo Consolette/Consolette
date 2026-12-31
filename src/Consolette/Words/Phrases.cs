@@ -17,9 +17,6 @@ internal sealed class Phrases(string language, Dictionary<string, string> words,
         set => _now = value;
     }
 
-    /// <summary>The number of the last change that is in here.</summary>
-    public int Change { get; init; }
-
     /// <summary>True when only some words of the English texts are other ones.</summary>
     public bool IsEnglish { get; } = language.Split('-')[0] == "en";
 

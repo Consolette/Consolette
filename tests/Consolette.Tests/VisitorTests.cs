@@ -301,6 +301,31 @@ public sealed class VisitorTests
     }
 
     [Fact]
+    public void A_language_that_nobody_has_added_leaves_with_the_person()
+    {
+        string small = Move(TestLanguage.Small);
+        string? Hears(string speaks)
+        {
+            using var person = new RemotePerson(speaks: speaks);
+            return In(person, () => { UI.Language = "auto"; return UI.Words["move"]; });
+        }
+
+        try
+        {
+            UI.Words["choose"] = "take it"; // so every language has words
+            Assert.Equal(small, Hears(TestLanguage.Small));
+            int before = UI.Words.Kept;
+            for (int i = 0; i < 40; i++) Assert.Equal("move", Hears($"xx-{i}"));
+            for (int i = 0; i < 40; i++) Assert.Equal(small, Hears($"{TestLanguage.Small}-{i}")); // it has the words of the wide one
+            Assert.Equal(before, UI.Words.Kept);
+        }
+        finally
+        {
+            UI.Words["choose"] = null;
+        }
+    }
+
+    [Fact]
     public async Task A_word_can_change_while_others_read_it()
     {
         using var end = new CancellationTokenSource();

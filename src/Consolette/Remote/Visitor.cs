@@ -9,6 +9,9 @@ namespace Consolette;
 /// </summary>
 internal sealed class Visitor(RemoteTerminal terminal)
 {
+    /// <summary>The words have to be made again.</summary>
+    public const int Changed = -1;
+
     private readonly Lock _gate = new();
     private Dictionary<string, List<string>>? _histories;
     private PromptSettings? _prompts;
@@ -36,8 +39,11 @@ internal sealed class Visitor(RemoteTerminal terminal)
     /// <summary>The words of <c>UI.Words["move"] = "go"</c>.</summary>
     public Dictionary<string, string>? Words { get; set; }
 
-    /// <summary>All texts of the library with these words, as long as nothing has changed.</summary>
+    /// <summary>All texts of the library for this person, as they were at <see cref="Change"/>. Null: English as it stands in the source.</summary>
     public Phrases? Phrases { get; set; }
+
+    /// <summary>The number of the last change of the words that <see cref="Phrases"/> knows, or <see cref="Changed"/>.</summary>
+    public int Change { get; set; } = Changed;
 
     /// <summary>True when this person does not have the same texts as the whole program.</summary>
     public bool HasWords => Language is not null || Words is not null;
