@@ -464,6 +464,32 @@ public sealed class DataGridTests
     }
 
     [Fact]
+    public void Escape_closes_the_details_that_the_user_has_opened_and_then_the_table()
+    {
+        UI.Test(() => UI.Browse(Servers), keys => keys.Down(2).Enter().See("Name ····· srv-2").See("Esc back")
+            .Escape().Look(window => Assert.DoesNotContain("····", window.Text)).Escape(), 100, 12);
+        // The last step goes back first, so the filter is still there when it was typed before, and goes when it was typed later.
+        UI.Test(() => UI.Browse(Servers), keys => keys.Type("/srv").Enter().See("Name ····· srv-1").See("Esc back")
+            .Escape().See("3 of 4").See("Esc show all").Escape().See("1 of 4").Escape(), 100, 12);
+        UI.Test(() => UI.Browse(Servers), keys => keys.Enter().See("Esc back").Type("/srv").See("Name ····· srv-1").See("Esc show all")
+            .Escape().See("1 of 4").See("Name ····· srv-1").See("Esc back").Escape().Escape(), 100, 12);
+        bool answered = true;
+        UI.Test(() => answered = Grid().TryAsk(out _), keys => keys.Press(ConsoleKey.D, with: ConsoleModifiers.Control).See("Esc back")
+            .Escape().See("Esc cancel").Escape(), 100, 12);
+        Assert.False(answered);
+    }
+
+    [Fact]
+    public void Escape_closes_the_table_when_no_details_were_opened_or_seen()
+    {
+        // The program shows these, so they are a part of the picture.
+        UI.Test(() => new DataGrid<Server>(Servers).Details(s => $"about {s.Name}").Browse(), keys => keys.See("about srv-1").Escape(), 100, 12);
+        // This window has no room for them, and here is no row that could have some.
+        UI.Test(() => UI.Browse(Servers), keys => keys.Enter().Look(window => Assert.DoesNotContain("····", window.Text)).Escape(), 40, 8);
+        UI.Test(() => UI.Browse(Array.Empty<Server>()), keys => keys.Enter().Escape(), 100, 12);
+    }
+
+    [Fact]
     public void The_cursor_starts_at_the_default_and_a_check_can_refuse()
     {
         Server? chosen = null;
@@ -484,6 +510,8 @@ public sealed class DataGridTests
         Assert.False(grid.IsAnswered);
         Assert.Contains("srv-10 ─", Text(grid)); // Enter shows the details
         grid.Type("/lon").Press(ConsoleKey.Escape);
+        Assert.Contains("── srv-", Text(grid)); // Esc takes back the last step: the filter, then the details
+        Assert.DoesNotContain("── srv-", Text(grid.Press(ConsoleKey.Escape)));
         Assert.False(grid.IsCancelled);
         Assert.True(grid.Press(ConsoleKey.Escape).IsCancelled);
         Assert.False(grid.Reset().IsCancelled);

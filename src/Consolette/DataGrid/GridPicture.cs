@@ -18,6 +18,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private readonly Dictionary<(TableStyle, bool), Costs> _costs = [];
     private int _top, _left = 1, _page = RowsOfAPicture, _detailsHigh, _shownColumns;
+    private bool _seesDetails; // they had room in the last picture
 
     /// <summary>The keys that nobody can guess, for the last line. The most important ones come first.</summary>
     private protected abstract (string Key, string What)[] MainKeys { get; }
@@ -68,6 +69,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         List<Row> below = [];
         if (_help && fills) below = Titled(Said("Keys"), KeyHelp.Own([.. AllKeys]).ShowAll().RowsFor(room), room, theme);
         List<Row> rows;
+        _seesDetails = false;
         if (_showsDetails && !InForm && !_help && view.Current >= 0)
         {
             int table = TableWidth(view, room), beside = room - table - 3;
@@ -76,10 +78,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
                 rows = Sheet(view, theme, active, table, free);
                 if (TableWidth(view, room) != table) return Body(view, theme, active, room, left); // a row that is seen for the first time was wider than all others
                 rows = Beside(rows, DetailsOf(view).RowsFor(beside), table, free, still, theme);
+                _seesDetails = true;
             }
             else
             {
-                if (still || free >= 12) below = DetailsBelow(view, theme, room, still ? int.MaxValue : free / 2);
+                _seesDetails = still || free >= 12;
+                if (_seesDetails) below = DetailsBelow(view, theme, room, still ? int.MaxValue : free / 2);
                 rows = Sheet(view, theme, active, room, still ? free : free - below.Count);
             }
         }
@@ -527,7 +531,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
         bool filtered = _filtering || data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
         List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. OwnNames];
-        if (filtered) keys.Add(("Esc", "show all"));
+        if (ClosesDetails) keys.Add(("Esc", "back"));
+        else if (filtered) keys.Add(("Esc", "show all"));
         else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
         if (view.Follow > 0 && !view.Sticks && !InText) keys.Insert(0, data is { SortedBy: >= 0, IsDescending: true } ? ("Home", "follow") : ("End", "follow"));
         if (_filtering) return [.. keys, ("↑↓", "move")];

@@ -21,7 +21,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private string _firstFilter = string.Empty;
 
     private int _column;
-    private bool _inHead, _filtering, _help, _showsDetails, _typingFilters = true;
+    private bool _inHead, _filtering, _help, _showsDetails, _openedDetails, _filteredLater, _typingFilters = true;
     private Func<T, string, bool>? _fits;
     private Func<T, string>? _searchBy;
 
@@ -241,7 +241,14 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// <summary>True when Enter also takes the row while the user still types the filter.</summary>
     private protected virtual bool TakesWhileFiltering => TypingFilters;
 
-    private protected void ToggleDetails() => _showsDetails = !_showsDetails;
+    private protected void ToggleDetails()
+    {
+        _showsDetails = _openedDetails = !_showsDetails;
+        _filteredLater = false;
+    }
+
+    /// <summary>True when Esc closes the details: they are on the screen, and opening them was the last step.</summary>
+    private bool ClosesDetails => _openedDetails && _seesDetails && !(_filteredLater && (_filtering || Data.FilterText.Length > 0));
 
     private protected override bool UsesWindow => true;
 
@@ -258,6 +265,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         if (_help || _inHead)
         {
             (_help, _inHead) = (false, false);
+            return true;
+        }
+
+        if (ClosesDetails)
+        {
+            ToggleDetails();
             return true;
         }
 
@@ -461,7 +474,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private void StartFilter()
     {
-        (_filtering, _inHead) = (true, false);
+        (_filtering, _filteredLater, _inHead) = (true, true, false);
         Data.ReadTexts();
     }
 
@@ -476,7 +489,11 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         _top = 0;
     }
 
-    private void ChangeFilter() => Move(view => view.Filtered(_editor.Text));
+    private void ChangeFilter()
+    {
+        _filteredLater = true;
+        Move(view => view.Filtered(_editor.Text));
+    }
 
     private protected override void Clear() => Changed();
 

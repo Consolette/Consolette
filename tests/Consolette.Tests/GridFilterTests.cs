@@ -31,7 +31,8 @@ public sealed class GridFilterTests
     [Fact]
     public void Typing_filters_a_table_that_is_only_shown_too()
     {
-        UI.Test(() => UI.Browse(Cities), keys => keys.See("type to filter").Type("oxf").See("1 of 4").Enter().See("Name ······ Oxford").Escape().See("4 of 4").Type("q"));
+        UI.Test(() => UI.Browse(Cities), keys => keys.See("type to filter").Type("oxf").See("1 of 4").Enter().See("Name ······ Oxford")
+            .Escape().See("1 of 4").Escape().See("4 of 4").Type("q")); // the details close before the filter goes
         UI.Test(() => UI.Browse(Cities), keys => keys.Type("aq").See("0 of 4").Escape().Type("/q").See("/q").Escape().Escape());
     }
 
