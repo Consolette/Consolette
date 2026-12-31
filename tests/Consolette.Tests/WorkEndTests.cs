@@ -127,6 +127,203 @@ public sealed class WorkEndTests
     }
 
     [Fact]
+    public void Every_new_bar_has_a_moment_of_its_own()
+    {
+        MemoryScreen pipe = Play(screen => UI.Progress(p =>
+        {
+            ProgressTask copy = p.Add("Copy", 10);
+            screen.Wait(0.05);
+            ProgressTask pack = p.Add("Pack", 10), sign = p.Add("Sign", 5);
+            Assert.Empty(screen.Text);
+            screen.Wait(0.05);
+            Assert.Equal("▸ Copy", screen.Text); // the other two can still say that they begin later
+            sign.Later();
+            screen.Wait(0.05);
+            Assert.Equal("▸ Copy\n▸ Pack", screen.Text);
+            screen.Wait(0.87);
+            copy.Done();
+            pack.Done();
+            sign.Advance(5);
+        }), MemoryScreen.Pipe());
+        Film.Shows("""
+            ▸ Copy
+            ▸ Pack
+            ✓ Copy in 1.0 s
+            ✓ Pack in 1.0 s
+            ▸ Sign
+            ✓ Sign in 0 ms
+            """, pipe);
+    }
+
+    [Fact]
+    public void Bars_can_be_added_first_and_set_after_that() => Film.Shows("""
+        ▸ Build
+        – Sign: skipped, no key
+        ✓ Build: shop.csproj in 0 ms
+        – Test: stopped at 0% in 0 ms
+        – Upload: stopped at 0% in 0 ms
+        """, Play(_ => UI.Progress(p =>
+    {
+        ProgressTask build = p.Add("Build", 2), test = p.Add("Test", 8), sign = p.Add("Sign"), upload = p.Add("Upload").Note("needs Test").Max(3).Later();
+        build.Note("shop.csproj");
+        sign.Skip("no key");
+        test.Later();
+        build.Advance(2);
+    }), MemoryScreen.Pipe()));
+
+    [Fact]
+    public void More_work_on_a_bar_says_nothing_about_a_new_one() => Film.Shows("""
+        ▸ Copy
+        ▸ Copy: 30%, 0:03 left
+        ✓ Copy in 1.0 s
+        – Sign: stopped at 0% in 0 ms
+        """, Play(screen => UI.Progress(p =>
+    {
+        ProgressTask copy = p.Add("Copy", 10).Advance();
+        screen.Wait(1);
+        ProgressTask sign = p.Add("Sign", 5);
+        copy.Advance(2);
+        sign.Later();
+        copy.Done();
+    }), MemoryScreen.Pipe()));
+
+    [Fact]
+    public void New_bars_come_before_the_next_begin_and_the_next_end() => Film.Shows("""
+        ▸ Copy
+        ▸ Pack
+        ▸ Test
+        ✓ Copy in 0 ms
+        ▸ Sign
+        ▸ Upload
+        ✓ Pack in 0 ms
+        ✓ Test in 0 ms
+        ✓ Sign in 0 ms
+        ✓ Upload in 0 ms
+        """, Play(_ => UI.Progress(p =>
+    {
+        ProgressTask upload = p.Add("Upload", 2).Later(), copy = p.Add("Copy", 10), pack = p.Add("Pack");
+        copy.Advance();
+        ProgressTask test = p.Add("Test");
+        copy.Done();
+        ProgressTask sign = p.Add("Sign");
+        upload.Start();
+        pack.Done();
+        test.Done();
+        sign.Done();
+        upload.Done();
+    }), MemoryScreen.Pipe()));
+
+    [Fact]
+    public void A_whole_begins_before_its_parts_and_ends_after_them() => Film.Shows("""
+        ▸ Publish
+        – Sign: skipped, no key
+        ▸ Upload
+        ✓ Upload in 0 ms
+        ✓ Publish in 0 ms
+        ▸ Report
+        ▸ Text
+        ✓ Text in 0 ms
+        ✓ Report in 0 ms
+        """, Play(_ => UI.Progress(p =>
+    {
+        ProgressTask publish = p.Add("Publish");
+        publish.Add("Sign").Skip("no key");
+        publish.Add("Upload", 3).Advance(3);
+        p.Add("Report").Add("Text", 1).Done();
+    }), MemoryScreen.Pipe()));
+
+    [Theory]
+    [InlineData(10, "▸ Copy, ▸ Pack, ✓ Copy in 0 ms")] // another thread ends a bar
+    [InlineData(1, "▸ Copy, ▸ Pack")] // and here it begins one, which comes after Copy
+    public void Another_thread_says_nothing_about_a_bar_that_it_does_not_know(double work, string expected)
+    {
+        string seen = string.Empty;
+        MemoryScreen pipe = Play(screen => UI.Progress(p =>
+        {
+            ProgressTask copy = p.Add("Copy", 10), pack = p.Add("Pack", 10);
+            if (work == 10) copy.Advance();
+            using var added = new ManualResetEventSlim();
+            var other = new Thread(() =>
+            {
+                added.Wait();
+                (work == 10 ? copy : pack).Advance(work);
+            });
+            other.Start();
+            ProgressTask sign = p.Add("Sign", 5); // it has no time to say that it begins later
+            added.Set();
+            other.Join();
+            sign.Later();
+            seen = screen.Text;
+            screen.Wait(1);
+            sign.Start();
+        }), MemoryScreen.Pipe());
+        Assert.Equal(expected, seen.Replace("\n", ", "));
+        Assert.EndsWith("▸ Sign", pipe.Text.Split("\n–")[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Another_thread_knows_the_bars_from_before_its_start() => Film.Shows("""
+        ▸ Copy
+        ▸ Pack
+        ▸ Test
+        ✓ Pack in 0 ms
+        ✓ Copy in 0 ms
+        ✓ Test in 0 ms
+        """, Play(_ => UI.Progress(p =>
+    {
+        ProgressTask copy = p.Add("Copy", 10), pack = p.Add("Pack", 10), test = p.Add("Test", 10);
+        var other = new Thread(() => pack.Done());
+        other.Start();
+        other.Join();
+        copy.Done();
+        test.Done();
+    }), MemoryScreen.Pipe()));
+
+    [Fact]
+    public async Task Work_with_await_has_the_same_lines()
+    {
+        MemoryScreen pipe = MemoryScreen.Pipe();
+        await pipe.Run(() => UI.Progress(async p =>
+        {
+            ProgressTask copy = p.Add("Copy", 10);
+            p.Add("Pack", 10);
+            await Task.Run(() => { });
+            copy.Done();
+            p.Add("Test", 10);
+            p.Add("Sign", 5);
+        }));
+        Film.Shows("""
+            ▸ Copy
+            ▸ Pack
+            ✓ Copy in 0 ms
+            ▸ Test
+            ▸ Sign
+            – Pack: stopped at 0% in 0 ms
+            – Test: stopped at 0% in 0 ms
+            – Sign: stopped at 0% in 0 ms
+            """, pipe);
+    }
+
+    [Fact]
+    public void A_new_bar_does_not_need_its_timer_when_others_work()
+    {
+        // On a busy computer a timer rings late. Here another one rings first, and its work sees that the moment of the new bar is over.
+        string seen = string.Empty;
+        Play(screen => UI.Progress(p =>
+        {
+            ProgressTask copy = p.Add("Copy", 10).Advance();
+            using ITimer other = screen.Clock.CreateTimer(_ =>
+            {
+                copy.Advance();
+                seen = screen.Text;
+            }, null, TimeSpan.FromSeconds(0.1), Timeout.InfiniteTimeSpan);
+            p.Add("Pack", 10);
+            screen.Wait(0.1);
+        }), MemoryScreen.Pipe());
+        Assert.Equal("▸ Copy\n▸ Pack", seen);
+    }
+
+    [Fact]
     public void A_pipe_says_every_try_and_the_text_of_a_step()
     {
         int tries = 0;

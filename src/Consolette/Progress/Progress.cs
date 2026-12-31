@@ -200,6 +200,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
             _ended = true;
         }
 
+        _lines?.SayAll(_columns);
         IReadOnlyList<ProgressTask> tasks = Tasks;
         // With one task it is clear what failed. With several the error speaks for itself, later.
         foreach (ProgressTask task in tasks) task.Close(error, only: tasks.Count == 1);
