@@ -268,18 +268,35 @@ HELD = {"Alt": 1, "Control": 2, "Meta": 4, "Shift": 8}
 SYSTEMS = {"Mac": ("MacIntel", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"),
            "Windows": ("Win32", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"),
            "Android": ("Linux armv81", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")}
+# An extension with commands on the keyboard. It hears every key before the page does. Letters and digits are its commands, unless somebody writes in a
+# field, and Esc leaves the field. What it has taken stands in "taken".
+EXTENSION = """(() => {
+  window.taken = '';
+  const writes = one => one && (one.matches('input, textarea') || one.isContentEditable);
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const field = document.activeElement;
+    if (writes(field) ? e.key !== 'Escape' : !/^[a-z\\d]$/i.test(e.key)) return;
+    if (writes(field)) field.blur();
+    else window.taken += e.key;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+})();"""
 SHOWN = "[...document.querySelectorAll('#view .row')].filter(row => row.offsetParent).map(row => row.textContent.replaceAll('\\ufe0e', '').trimEnd())"
 
 
 class Visit:
     """Somebody with a browser who has opened the page."""
 
-    def __init__(self, chrome, address, what=None, width=1000, height=640, dark=True, touch=False, system="Windows", language=None):
+    def __init__(self, chrome, address, what=None, width=1000, height=640, dark=True, touch=False, system="Windows", language=None, extension=None):
         self.page = chrome.page("about:blank", width, height, dark, touch)
         self.order, self.run = self.page.order, self.page.run
         self.order("Log.enable")
         platform, agent = SYSTEMS[system]
         self.order("Emulation.setUserAgentOverride", userAgent=agent, platform=platform, **({"acceptLanguage": language} if language else {}))
+        if extension:
+            self.order("Page.addScriptToEvaluateOnNewDocument", source=extension)
         self.page.go(address)
         if what:
             self.sees("What")
@@ -390,10 +407,10 @@ class Visit:
         # Whole points, as a mouse sends them: Chrome marks nothing on any page when a press between two points is just behind the middle of a letter.
         self.order("Input.dispatchMouseEvent", type=kind, x=round(x), y=round(y), **more)
 
-    def click(self, x, y, count=1):
+    def click(self, x, y, count=1, button="left"):
         for number in range(1, count + 1):
             for kind in ("mousePressed", "mouseReleased"):
-                self.mouse(kind, x, y, button="left", clickCount=number)
+                self.mouse(kind, x, y, button=button, clickCount=number)
 
     def drag(self, start, end):
         """Marks text with the mouse."""
@@ -492,6 +509,92 @@ class Parts:
             test(f"Ctrl and a letter works on every keyboard, {system}", visit.until(f"{SHOWN}[0] === 'Key: Control Z 26.'", 3), visit.rows()[0])
             visit.types("q")
             test("the program ends as it does in a terminal", visit.says("The program has ended."), visit.text())
+            self.done(visit)
+
+    # -------------------------------------------------------------- extension
+
+    def extension(self):
+        def comes(name, visit, wanted):
+            test(name, visit.until(f"{SHOWN}[0] === 'Key: {wanted}.'", 3), f"{visit.rows()[0]} and not {wanted}, the extension has taken {visit.run('window.taken')!r}")
+
+        visit = self.visit("keys", system="Mac", extension=EXTENSION)
+        visit.sees("Key: none.")
+        time.sleep(.3)  # nobody is quicker after a page has opened
+        for key, wanted in (("5", "None D5 53"), ("i", "None I 105"), ("Escape", "None Escape 27"), ("7", "None D7 55")):
+            visit.strike(key)
+            comes(f"{key} is for the program and not for an extension", visit, wanted)
+        for key, wanted in (("Escape", "None Escape 27"), ("a", "None A 97"), ("Escape", "None Escape 27"), ("Escape", "None Escape 27"), ("8", "None D8 56")):
+            visit.strike(key)  # one after the other, without a pause
+        comes("Esc twice at once does not lose the field", visit, "None D8 56")
+        x, y = visit.place(3, 0)
+        visit.click(x, y)
+        visit.strike("1")
+        comes("a click on the text does not lose the field", visit, "None D1 49")
+        visit.click(3, 3)
+        visit.strike("2")
+        comes("a click beside the text does not lose it either", visit, "None D2 50")
+        visit.drag(visit.place(0, 0), visit.place(3, 0))
+        visit.strike("Escape")
+        comes("Esc with a marked text is for the program too", visit, "None Escape 27")
+        visit.strike("3")
+        comes("and the keys come after it", visit, "None D3 51")
+        for name, at in (("the text", visit.place(1, 0)), ("the edge", (3, 3))):
+            visit.click(*at, button="right")
+            visit.strike("4")
+            comes(f"the menu of the browser does not lose the field, on {name}", visit, "None D4 52")
+            visit.strike("Escape")
+            comes(f"and Esc is still for the program, on {name}", visit, "None Escape 27")
+        same("the extension has taken nothing", visit.run("taken"), "")
+        self.done(visit)
+
+        for name, press in (("a double click", {"button": "left", "count": 2}), ("the menu of the browser", {"button": "right"})):
+            visit = self.visit("list", system="Mac", extension=EXTENSION)
+            visit.sees("at 1, took")
+            time.sleep(.3)
+            visit.click(*visit.place(4, 3), **press)
+            visit.strike("Escape")
+            test(f"in a program with the mouse Esc arrives after {name}", visit.says("The program has ended.", 3), visit.run("document.activeElement.id"))
+            self.done(visit)
+
+        visit = self.visit("size", system="Mac", extension=EXTENSION)
+        visit.sees("? Go")
+        row = next(i for i, text in enumerate(visit.rows()[-visit.size()[1]:]) if text == "right below")
+        visit.drag(visit.place(0, row), visit.place(4.3, row))
+        same("a text can be marked", visit.run("getSelection().toString()"), "right")
+        visit.strike("Meta+c", "copy")
+        same("and copied", visit.clipboard("right"), "right")
+        same("it stays marked", visit.run("getSelection().toString()"), "right")
+        visit.types("4", "2").sees("? Go  42")
+        same("and the next key is for the program", visit.run("[taken, getSelection().isCollapsed]"), ["", True])
+        visit.drag(visit.place(0, row - 1), visit.place(3, row - 1))
+        visit.types("Backspace").sees("? Go  4")
+        visit.order("Input.insertText", text="é 東")
+        visit.sees("? Go  4é 東")
+        self.done(visit)
+
+        visit = self.visit("look", system="Mac", extension=EXTENSION)
+        visit.sees("? Go")
+        visit.run("void document.addEventListener('click', e => e.preventDefault(), true)")  # nobody has to open the other page
+        visit.click(*visit.run("(box => [box.left + 5, box.top + 5])(document.querySelector('#view a').getBoundingClientRect())"))
+        visit.types("6").sees("? Go  6")
+        same("a link that somebody has followed does not keep the keys", visit.run("taken"), "")
+        self.done(visit)
+
+        # Some take the focus away as long as nobody has done anything, at once or a moment later. A page that always takes it back would never come to
+        # an end with them, and the program would get one Esc after the other.
+        for name, act, wanted in (("at once", "e.target.blur()", 2), ("a moment later", "setTimeout(() => e.target.blur())", 4)):
+            visit = self.visit("keys", system="Mac", extension="(() => { window.times = 0; window.isUsed = true; const uses = () => { window.isUsed = true; };"
+                                                               " addEventListener('mousedown', uses, true); addEventListener('keydown', uses, true);"
+                                                               f" addEventListener('focus', e => {{ if (e.target.id !== 'keys' || window.isUsed) return; window.times++; {act}; }}, true); }})();")
+            visit.sees("Key: none.")
+            time.sleep(.4)  # the page takes the first moment for the time in which it is loaded
+            visit.run("void (window.isUsed = false, document.querySelector('#keys').blur(), document.querySelector('#keys').focus())")
+            time.sleep(.3)
+            times = visit.run("times")
+            test(f"an extension that takes the focus away {name} gets no answer without an end", times <= wanted, f"{times} times and not {wanted}")
+            visit.click(*visit.place(3, 0))
+            visit.strike("9")
+            comes(f"after a click the keys come, {name}", visit, "None D9 57")
             self.done(visit)
 
     # -------------------------------------------------------------- text

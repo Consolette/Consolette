@@ -32,6 +32,7 @@ function isOfTheBrowser(e) {
 }
 
 function press(e) {
+  if (e.keyCode === 229 && isMarked()) unmark(); // an input method begins
   if (e.isComposing || e.keyCode === 229 || isOfTheBrowser(e)) return;
   let { key, altKey: alt, ctrlKey: ctrl } = e;
   if (e.getModifierState('AltGraph') || (isMac && alt && !ctrl && [...key].length === 1)) alt = ctrl = false; // they type signs such as @
@@ -69,7 +70,7 @@ function sendAgain(taken) {
 function type(text) {
   if (!runs || socket.readyState !== 1 || !text) return false;
   wasUsed = true;
-  if (isMarked()) getSelection().removeAllRanges();
+  if (isMarked()) unmark();
   hold('Ctrl', false);
   hold('Alt', false);
   const bytes = new TextEncoder().encode(text);
@@ -90,7 +91,11 @@ function paste(text) {
   else send(modes.has(2004) ? `\x1b[200~${clean}\x1b[201~` : clean);
 }
 
-const focusKeys = () => (isSimple ? page.answer : keys).focus({ preventScroll: true });
+function focusKeys() {
+  isFocusing = true;
+  (isSimple ? page.answer : keys).focus({ preventScroll: true });
+  isFocusing = false;
+}
 const hold = (name, yes) => { held[name] = yes; page.bar.querySelector(`[data-hold=${name}]`)?.setAttribute('aria-pressed', yes); };
 
 // What does not come as a key: an input method, dictation, the list of emoji, the keyboard of a phone. It stays in the field until the next key,
@@ -132,14 +137,50 @@ keys.addEventListener('compositionend', () => {
   if (!isAndroid) forget();
 });
 
-// Some extensions of a browser use Esc to leave a field. Here it is a key of the program.
-let focusedAt = 0, isPointing = false;
-keys.onfocus = () => { focusedAt = performance.now(); isPointing = false; };
-keys.onblur = () => setTimeout(() => {
-  if (isTouch || !runs || isPointing || !document.hasFocus() || document.activeElement !== document.body || performance.now() - focusedAt < 300) return;
-  send('\x1b');
+// Some extensions of a browser have commands on the keyboard. They take letters and digits as soon as nobody writes in a field, and they use Esc to
+// leave one. Here Esc is a key of the program, and the field has the focus all the time. It gets it back at once, because the next key can come before
+// any timer. Others take the focus away when a page is loaded or whenever a field gets it, some of them before the page hears that it has it. Nobody
+// has pressed Esc then, and an answer to that would go on without an end. No finger is as quick as that four times.
+let focusedAt = 0, openedAt = 0, quick = 0, hasFocus = false, isFocusing = false, isPointing = false;
+keys.onfocus = () => {
+  hasFocus = document.activeElement === keys;
+  focusedAt = performance.now();
+  openedAt ||= focusedAt;
+  isPointing = false;
+};
+keys.onblur = () => {
+  const time = performance.now(), wasTaken = !hasFocus || isFocusing;
+  hasFocus = false;
+  quick = time - focusedAt < 20 ? quick + 1 : 0;
+  if (isTouch || wasTaken || quick > 3 || time - openedAt < 300) return;
+  queueMicrotask(() => {
+    if (!runs || isPointing || !document.hasFocus() || document.activeElement !== document.body) return;
+    send('\x1b');
+    focusKeys();
+  });
+};
+
+/** After a click the keys go on coming. A text that is marked stays marked, so that it can be copied. */
+function goBack(e) {
+  if (document.activeElement === keys) isPointing = false; // the program or a menu has got the click, and nothing has left the field
+  else if (!e.button && !isTouch && !isSimple && runs && document.activeElement.tagName !== 'BUTTON') focusAgain();
+}
+function focusAgain() {
+  const { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed } = getSelection();
   focusKeys();
-});
+  if (isCollapsed) return;
+  isPointing = true; // a browser can leave the field with the next line, and that is no Esc
+  getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  isPointing = document.activeElement !== keys;
+}
+document.addEventListener('click', goBack);
+document.onmouseup = e => setTimeout(goBack, 0, e); // not every browser has a click when the mouse has marked several rows
+
+/** Nothing is marked any more, and the field gets what comes next, also without a key. */
+function unmark() {
+  getSelection().removeAllRanges();
+  if (document.activeElement === keys) keys.setSelectionRange(keys.value.length, keys.value.length);
+}
 
 document.onkeydown = e => {
   if (!runs) {
@@ -233,8 +274,10 @@ view.onpointermove = e => {
   pointer.last = e.clientY;
 };
 document.onmousedown = e => {
-  isPointing = true;
-  if (marks || (e.detail > 1 && modes.has(1000))) e.preventDefault(); // it is for the program, and the page marks nothing
+  // It is for the program or opens the menu of the browser. Then the page marks nothing, and the field keeps the focus.
+  const isElsewhere = marks || (e.detail > 1 && modes.has(1000)) || (e.button === 2 && e.target !== page.answer);
+  if (isElsewhere) e.preventDefault();
+  isPointing = !isElsewhere;
   if (e.button !== 2 || isMarked() || !view.contains(e.target)) return;
   // The menu of the browser has "Paste" only for a field.
   const { left, top } = page.text.getBoundingClientRect();
