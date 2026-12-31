@@ -465,6 +465,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     {
         LivePart[] parts;
         lock (_gate) parts = [.. _parts];
+        Teller?.IsHere();
         foreach (LivePart part in parts) part.Press(key); // outside of the lock: it can take its time, and it can write
     }
 

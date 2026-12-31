@@ -257,6 +257,7 @@ public sealed partial class UiScreen : IDisposable
 
     private ConsoleKeyInfo Taken()
     {
+        if (_pressed) _output.Teller?.IsHere();
         if (_pressed && MouseReport.Of(_key) is null) Typed();
         if (_pressed && PromptLoop.IsCtrlC(_key) && (_isClicked || CopyKey.Ends(_reader)))
         {

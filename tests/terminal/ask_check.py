@@ -231,7 +231,7 @@ CASES = [
     ("Pictures switched off", "canvas", KITTY, {"env": {"CONSOLETTE_PICTURES": "blocks"}}, lambda r: b"a=q" not in r.raw and BLOCKS.search(r.text), "CONSOLETTE_PICTURES=blocks"),
     ("A full screen", "fullscreen", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks, they can be drawn again and again"),
     ("A live picture", "live", KITTY, {}, lambda r: not r.pictures()[0] and BLOCKS.search(r.text) and "after" in r.text, "blocks"),
-    ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: b"\x1b]52;c;SGVsbG8=\x1b\\\x1b]777;notify;Backup;Done\x1b\\" in r.raw and "copied True told True" in r.text, "clipboard and message"),
+    ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: re.search(rb"\x1b\]52;c;SGVsbG8=\x1b\\\x1b\]99;i=([^:;]+):o=unfocused:d=0;Backup\x1b\\\x1b\]99;i=\1:o=unfocused:p=body;Done\x1b\\", r.raw) and "copied True told True" in r.text, "clipboard and message"),
     ("An unknown terminal", "copy", DARK, {}, lambda r: b"\x1b]52;c;" in r.raw and b"777" not in r.raw and "copied True told False" in r.text, "no message, it could be shown as text"),
     ("Clipboard and message into a pipe", "sh:{app} copy | cat; {app} copy > /dev/null", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: "copied False told False" not in r.text or b"\x1b]52" not in r.raw, "nothing into a pipe"),
     ("The language of the user", "language", DARK, {"env": {"LC_ALL": "es_ES.UTF-8"}, "typed": [("Todo?", b"s"), ("cancelar", b"\x1b[B\r"), ("Nombre", b"\r"), ("Escribe algo", b"Ann\r"), ("Fecha", b"28.12.2026\r")]},

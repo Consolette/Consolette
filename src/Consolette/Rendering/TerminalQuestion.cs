@@ -22,6 +22,9 @@ internal sealed record TerminalAnswers
     /// <summary>It wants to know what the program does, see <see cref="StateTeller"/>.</summary>
     public bool State { get; init; }
 
+    /// <summary>True: the person looks at the window. Null: it did not say it.</summary>
+    public bool? Focus { get; init; }
+
     /// <summary>The last answer is there. Every terminal gives this one.</summary>
     public bool Complete { get; init; }
 
@@ -95,6 +98,12 @@ internal sealed record TerminalAnswers
             return true;
         }
 
+        if (text is "\x1b[I" or "\x1b[O")
+        {
+            answers = answers with { Focus = text[^1] == 'I' };
+            return true;
+        }
+
         if (text.StartsWith("\x1b_G", StringComparison.Ordinal))
         {
             answers = answers with { Kitty = text.Contains(";OK", StringComparison.Ordinal) };
@@ -152,6 +161,7 @@ internal static class TerminalQuestion
     private const string Background = "\x1b]11;?\a";
     private const string Pictures = "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[16t";
     private const string State = "\x1b]7501;?\x1b\\";
+    private const string FocusOn = "\x1b[?1004h", FocusOff = "\x1b[?1004l"; // the first word comes at once, and no other one is wanted
     private const string Last = "\x1b[c";
 
     private static bool _late, _hooked;
@@ -180,19 +190,25 @@ internal static class TerminalQuestion
     public static TerminalAnswers? AskPictures() => Ask(Pictures + Last);
 
     /// <summary>
+    /// Whether the person looks at the window. Null: the terminal does not say it, or it cannot be asked. <paramref name="hasKeys"/>: the one who asks
+    /// reads the keys now.
+    /// </summary>
+    public static bool? AskFocus(bool hasKeys = false) => Ask(FocusOn + Last + FocusOff, hasKeys)?.Focus;
+
+    /// <summary>
     /// Whether somebody may ask. Through SSH the answer can need longer than the time limit, and then it would stand
     /// in the window like something that the user has typed.
     /// </summary>
-    public static bool IsPossible() =>
+    public static bool IsPossible(bool hasKeys = false) =>
         Test is not null ||
         Wanted != 0 && (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD()) &&
-        !Console.IsOutputRedirected && !Console.IsInputRedirected && !UI.Plain && !TerminalSession.IsActive && !PromptTerminal.IsBusy &&
+        !Console.IsOutputRedirected && !Console.IsInputRedirected && !UI.Plain && !TerminalSession.IsActive && (hasKeys || !PromptTerminal.IsBusy) &&
         TerminalDetection.Env("TERM") is not (null or "dumb" or "linux" or "unknown") && TerminalDetection.BuildServer() is null &&
         (Wanted is not null || (TerminalDetection.Env("SSH_CONNECTION") is null && TerminalDetection.Env("SSH_TTY") is null)) && TerminalDetection.Env("INSIDE_EMACS") is null;
 
-    private static TerminalAnswers? Ask(string question)
+    private static TerminalAnswers? Ask(string question, bool hasKeys = false)
     {
-        if (!IsPossible()) return null;
+        if (!IsPossible(hasKeys)) return null;
         byte[]? bytes;
         if (Test is { } test)
         {

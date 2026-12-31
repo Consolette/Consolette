@@ -68,7 +68,7 @@ internal static class PromptLoop
         Task<string?>? check = null;
         bool stopped = false, gone = false, seen = false, drops = question.IsCareful && keys is not null;
         var drawing = new Lock();
-        bool aside = false, sleeps = false, wakes = false; // another question has the terminal, or the shell after Ctrl+Z
+        bool aside = false, sleeps = false, wakes = false, calls = true; // another question has the terminal, or the shell after Ctrl+Z
         Pulse? pulse = null;
 
         void Stop(object? sender, ConsoleCancelEventArgs e)
@@ -194,6 +194,8 @@ internal static class PromptLoop
                 if (sleeps || aside) return;
                 StateReport report = question.WaitsFor is { Length: > 0 } kind ? new StateReport(ProgramState.Blocked, Text: question.Name, Kind: kind) : teller.Rest;
                 output.WriteCodes(teller.Say(question, report), unseen: true);
+                if (calls && teller.Call(report) is { } call) DesktopMessage.Send(output, StateTeller.App, call, hasKeys: true);
+                calls = false; // whoever comes sees it
             }
         }
 
@@ -228,6 +230,7 @@ internal static class PromptLoop
             if (report is { } hit && below?.KeyAt(hit, question) is { } named) (key, report) = (named, null);
             if (report is not null && below is null) return;
             lastKey = clock.GetTimestamp();
+            teller?.IsHere();
             if (report is null) below?.Typed();
             if (report is { } click) turn.Work(() => OneStepBack(() => below!.Give(click, question)));
             else if (IsCtrlC(key))
@@ -532,6 +535,7 @@ internal static class PromptLoop
         // In a chat Enter answers, so there every line is one text.
         bool all = question.TakesLines && question.EnterDoes is not null && (last || person);
         bool drawn = person && !UI.Plain;
+        StateTeller? teller = person ? output.Teller : null;
         question.ByLine = drawn;
         while (true)
         {
@@ -546,9 +550,12 @@ internal static class PromptLoop
                 }
 
                 output.WriteText("> ");
+                if (teller?.Call(new StateReport(ProgramState.Blocked, Text: question.Name)) is { } call) DesktopMessage.Send(output, StateTeller.App, call);
             }
 
-            if ((all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine()) is not { } line)
+            string? line = all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine();
+            teller?.IsHere();
+            if (line is null)
             {
                 ended = true;
                 return question.TakeDefault(orCurrent: false);

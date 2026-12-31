@@ -250,7 +250,17 @@ public abstract class UiOutput
 
         internal override bool HasSigns => ConsoleCharset.HasSigns(System.Console.OutputEncoding);
 
-        internal override LiveStage? OwnStage => IsInteractive && TerminalDetection.CanMove ? Moving() : null;
+        internal override LiveStage? OwnStage
+        {
+            get
+            {
+                if (IsInteractive && TerminalDetection.CanMove) return Moving();
+                _ = Teller; // somebody can wait for the work also when nothing moves
+                return null;
+            }
+        }
+
+        internal override StateTeller? Teller => IsInteractive ? StateTeller.OfConsole : null;
 
         internal override bool ShowsPixels => IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
 

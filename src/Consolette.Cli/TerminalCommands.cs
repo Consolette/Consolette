@@ -20,7 +20,8 @@ internal static class TerminalCommands
             .Option<string?>("title|t", "A title", null)
             .Do(Notify)
             .Example("make; cui notify \"The build is done\"", "After work that takes long")
-            .About("Terminals that cannot show messages ring their bell.")
+            .Example("sleep 5; cui notify Hello", "Look at another window meanwhile")
+            .About("It comes only when you look at another window. Terminals that cannot show messages ring their bell.")
             .ExitCode(1, "there is no terminal"));
 
         cui.AddCommand("terminal", "Shows what the terminal can do", c => c

@@ -336,7 +336,7 @@ cui guide end "Ready"
 
 ```sh
 git rev-parse HEAD | cui copy
-make; cui notify "The build is done"
+make; cui notify "The build is done"                # only when you look at another window
 [ "$(cui terminal background)" = light ] && export CUI_THEME=Paper
 ```
 

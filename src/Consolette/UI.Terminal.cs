@@ -85,9 +85,9 @@ public static partial class UI
     }
 
     /// <summary>
-    /// Shows a message on the desktop, for work that takes so long that the user looks at another window:
-    /// <c>UI.Notify("The backup is done")</c>. Only known terminals get it: kitty, Ghostty, WezTerm, iTerm2, foot, Warp and
-    /// urxvt. Everywhere else nothing happens and the result is false.
+    /// Shows a message on the desktop when the user looks at another window: <c>UI.Notify("The backup is done")</c>. Only known terminals get it:
+    /// kitty, Ghostty, WezTerm, iTerm2, foot, Rex, Warp and urxvt, and Windows Terminal when it is allowed there. The result is false when nobody can
+    /// see it.
     /// </summary>
     public static bool Notify(StyledLine text) => Notify(AppDomain.CurrentDomain.FriendlyName, text);
 
@@ -96,12 +96,22 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(text);
-        MessageCode code = TerminalDetection.Messages();
-        if (Person() is not { } output || code == MessageCode.None) return false;
-        static string Clean(string part) => string.Concat(part.Select(c => char.IsControl(c) ? ' ' : c)).Trim();
-        string head = Clean(title.Plain()).Replace(';', ','), body = Clean(text.Plain());
-        output.WriteCodes(code == MessageCode.Text ? $"\e]9;{head}: {body}\a" : $"\e]777;notify;{head};{body}\e\\", unseen: true);
-        return true;
+        return Person() is { } output && DesktopMessage.Send(output, title.Plain(), text.Plain());
+    }
+
+    /// <summary>
+    /// Calls the user with a message on the desktop when they have waited longer than this, and the program is done, went wrong or asks something:
+    /// <c>UI.NotifyAfter = TimeSpan.FromSeconds(30);</c>. Null never does it. The variable CONSOLETTE_NOTIFY has the last word, with seconds or 0.
+    /// </summary>
+    public static TimeSpan? NotifyAfter
+    {
+        get => DesktopMessage.After;
+        set
+        {
+            if (value is { } time) ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero, nameof(value));
+            DesktopMessage.After = value;
+            _ = Person()?.Teller; // it has to know when the program ends
+        }
     }
 
     /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>

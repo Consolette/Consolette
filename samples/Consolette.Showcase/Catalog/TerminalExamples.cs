@@ -53,11 +53,14 @@ public static class TerminalExamples
                 UI.Line("Your key: ").Accent("7F3A-22-KLM").Print();
                 if (UI.Copy("7F3A-22-KLM")) UI.Muted("It is in the clipboard.");
                 """),
-        Example.Of("Terminal", "A message on the desktop", "For work that takes long. Only terminals that are known to show it get it, everywhere else nothing happens.",
-            () => Lines.Ok("The backup is done, 1,204 files"),
+        Example.Of("Terminal", "A message on the desktop", "Calls somebody who looks at another window: the program is done, went wrong or asks something. Only terminals that are known to show it get it.",
+            () => new Pane(new Stack(UI.Line().Muted("shop"), UI.Line("Delete the old ones?"))).Style(PaneStyles.Rounded),
             code: """
-                UI.Ok("The backup is done, 1,204 files");
-                UI.Notify("Backup", "1,204 files are safe");
+                UI.NotifyAfter = TimeSpan.FromSeconds(30); // from now on after everything that takes longer
+                UI.Status("Backup", () => Thread.Sleep(40_000));
+                if (UI.Confirm("Delete the old ones?")) UI.Ok("Deleted");
+
+                UI.Notify("Backup", "1,204 files are safe"); // or by yourself, in the middle of the work
                 """),
         Example.Of("Terminal", "What the tab says", "A person with many tabs sees which program works, which one waits for an answer and which one is done. You write nothing for it.",
             () => new KeyValueList().Add("backup", UI.Line().Accent("● ").Text("works, 33%")).Add("deploy", UI.Line().Warning("? ").Text("waits: Delete the old ones?"))

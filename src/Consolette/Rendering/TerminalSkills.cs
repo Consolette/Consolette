@@ -11,6 +11,12 @@ internal enum MessageCode : byte
 
     /// <summary>OSC 777: a title and a text.</summary>
     TitleAndText,
+
+    /// <summary>The same, but the user has to allow it first, and nobody hears whether they have.</summary>
+    Allowed,
+
+    /// <summary>OSC 99: a title and a text, and only for somebody who does not look at the window.</summary>
+    Kitty,
 }
 
 /// <summary>What the known terminals can do besides text. A terminal with an unknown name gets nothing that it could show wrongly.</summary>
@@ -27,6 +33,7 @@ public static partial class TerminalDetection
             "vscode" => "Visual Studio Code",
             "WarpTerminal" => "Warp",
             "ghostty" => "Ghostty",
+            "rex" => "Rex",
             { } other => other,
             _ when Env("KITTY_WINDOW_ID") is not null || term.Contains("kitty", StringComparison.Ordinal) => "kitty",
             _ when term.Contains("ghostty", StringComparison.Ordinal) => "Ghostty",
@@ -84,17 +91,22 @@ public static partial class TerminalDetection
     internal static bool HasTitle() => CanMove && (WindowsBuild > 0 || (Env("TERM") is { Length: > 0 } term && term is not ("linux" or "vt100" or "vt102" or "vt220") && !term.StartsWith("eterm", StringComparison.Ordinal)));
 
     /// <summary>
-    /// How this terminal shows a message on the desktop. Inside tmux and screen the code does not reach the terminal.
+    /// How this terminal shows a message on the desktop. Inside tmux and screen the code does not reach the terminal, and an AI agent has no desktop.
     /// </summary>
     internal static MessageCode Messages()
     {
-        if (Env("TMUX") is not null || Env("STY") is not null || BuildServer() is not null) return MessageCode.None;
+        if (Env("TMUX") is not null || Env("STY") is not null || BuildServer() is not null || Agent() is not null) return MessageCode.None;
         return Env("TERM_PROGRAM") switch
         {
             "iTerm.app" => MessageCode.Text,
-            "ghostty" or "WezTerm" or "WarpTerminal" => MessageCode.TitleAndText,
-            _ when Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty") || IsTerm("foot") || IsTerm("rxvt-unicode") => MessageCode.TitleAndText,
+            "ghostty" or "WezTerm" or "WarpTerminal" or "rex" => MessageCode.TitleAndText,
+            _ when Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") => MessageCode.Kitty,
+            _ when IsTerm("ghostty") || IsTerm("foot") || IsTerm("rxvt-unicode") => MessageCode.TitleAndText,
+            _ when Env("WT_SESSION") is not null => MessageCode.Allowed,
             _ => MessageCode.None,
         };
     }
+
+    /// <summary>The terminals that show a message also to somebody who looks at the window. The others look for themselves.</summary>
+    internal static bool ShowsEveryMessage() => Env("TERM_PROGRAM") is "WezTerm" or "WarpTerminal" || IsTerm("rxvt-unicode");
 }

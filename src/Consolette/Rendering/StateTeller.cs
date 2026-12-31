@@ -38,7 +38,7 @@ internal readonly record struct StateReport(ProgramState State, int? Percent = n
 /// (Program Status Protocol, OSC 7501). Whoever shows something says it here. The last one who has come is right, and only what is new goes out. When a
 /// program is killed, the terminal forgets by itself what it has said.
 /// </summary>
-internal sealed class StateTeller(TimeProvider clock)
+internal sealed class StateTeller(TimeProvider clock, bool isConsole = false)
 {
     /// <summary>A terminal throws a message away whose text has more bytes.</summary>
     private const int MostBytes = 2048;
@@ -54,6 +54,7 @@ internal sealed class StateTeller(TimeProvider clock)
     private string? _work, _end, _why; // the text of the last work, of its good end, and of the last thing that went wrong
     private bool _hasSpoken, _hasWorked, _hasFailed; // worked and failed: since the last answer of the person
     private bool _isQuiet, _isAsleep, _isOver; // quiet: after Ctrl+C, until the program goes on. Asleep: after Ctrl+Z, until "fg"
+    private long _hereAt = isConsole ? DesktopMessage.Began : clock.GetTimestamp(); // since then nobody has pressed a key
 
     // ------------------------------------------------------------------ the terminal of the program
 
@@ -61,9 +62,11 @@ internal sealed class StateTeller(TimeProvider clock)
     private static StateTeller? _console;
     private static string? _app;
 
-    /// <summary>The one for the terminal of this program. Null: it does not want to know anything.</summary>
-    public static StateTeller? OfConsole =>
-        UI.TellsState && TerminalDetection.CanMove && (TerminalQuestion.WantsState ?? IsKnown) ? Volatile.Read(ref _console) ?? Make() : null;
+    /// <summary>The one for the terminal of this program. Null: neither the terminal nor the person wants to know anything.</summary>
+    public static StateTeller? OfConsole => Speaks || DesktopMessage.After is not null ? Volatile.Read(ref _console) ?? Make() : null;
+
+    /// <summary>The terminal of this program wants to know it. Without that only a message can come, see <see cref="Call"/>.</summary>
+    private static bool Speaks => UI.TellsState && TerminalDetection.CanMove && (TerminalQuestion.WantsState ?? IsKnown);
 
     /// <summary>The name of the program.</summary>
     public static string App
@@ -74,7 +77,7 @@ internal sealed class StateTeller(TimeProvider clock)
 
     private static StateTeller Make()
     {
-        var made = new StateTeller(TimeProvider.System);
+        var made = new StateTeller(TimeProvider.System, isConsole: true);
         if (Interlocked.CompareExchange(ref _console, made, null) is { } there) return there;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => made.EndHere(Environment.ExitCode);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -88,7 +91,10 @@ internal sealed class StateTeller(TimeProvider clock)
     private void EndHere(int code)
     {
         UiOutput output = UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error;
-        if (output.IsInteractive) output.WriteCodes(End(code, ProgramGroup.IsTyped()), unseen: true);
+        if (!output.IsInteractive) return;
+        bool isTyped = ProgramGroup.IsTyped();
+        output.WriteCodes(End(code, isTyped), unseen: true);
+        if (isTyped && code is not (CommandRunner.Cancelled or Killed) && Call(Result(code != 0 || _hasFailed)) is { } call) DesktopMessage.Send(output, App, call);
     }
 
     /// <summary>A terminal takes only these signs in a name, and not more than 32 of them.</summary>
@@ -181,7 +187,10 @@ internal sealed class StateTeller(TimeProvider clock)
         }
     }
 
-    private StateReport Result(bool failed) => failed ? new StateReport(ProgramState.Error, Text: _why ?? _work) : new StateReport(ProgramState.Done, Text: _end ?? _work);
+    /// <summary>How the work went. Without one that somebody has seen only the reason of an error is known.</summary>
+    private StateReport Result(bool failed) => failed
+        ? new StateReport(ProgramState.Error, Text: _why ?? (_hasWorked ? _work : null))
+        : new StateReport(ProgramState.Done, Text: _hasWorked ? _end ?? _work : null);
 
     /// <summary>Ctrl+C has stopped the work. Most programs end now, so nothing else is said until <see cref="GoOn"/>.</summary>
     public string Interrupt()
@@ -190,6 +199,7 @@ internal sealed class StateTeller(TimeProvider clock)
         {
             string codes = _said.State == ProgramState.None ? string.Empty : Put(new StateReport(ProgramState.Idle));
             (_isQuiet, _hasWorked, _hasFailed, _why) = (true, false, false, null);
+            IsHere();
             return codes;
         }
     }
@@ -215,6 +225,29 @@ internal sealed class StateTeller(TimeProvider clock)
     public void Wake()
     {
         lock (_gate) _isAsleep = _isQuiet = false;
+        IsHere();
+    }
+
+    /// <summary>Somebody has pressed a key, so they are at the window.</summary>
+    public void IsHere() => Volatile.Write(ref _hereAt, clock.GetTimestamp());
+
+    /// <summary>
+    /// The program needs the person again: it is done, or it asks something. When they have waited longer than <see cref="UI.NotifyAfter"/>, this returns the
+    /// text of a message that calls them.
+    /// </summary>
+    public string? Call(StateReport report)
+    {
+        TimeSpan waited = clock.GetElapsedTime(Volatile.Read(ref _hereAt));
+        if (DesktopMessage.After is not { } after || waited < after || report.State is ProgramState.None or ProgramState.Working) return null;
+        IsHere(); // from now on they know it
+        if (report.State == ProgramState.Idle) // ready for the next command, and the last one has shown nothing
+        {
+            lock (_gate) report = Result(_hasFailed);
+        }
+
+        if (report.State == ProgramState.Blocked) return report.Text;
+        string sign = (report.State == ProgramState.Done ? WorkState.Done : WorkState.Failed).Sign();
+        return $"{sign} {(string.IsNullOrWhiteSpace(report.Text) ? string.Empty : $"{report.Text} · ")}{WorkText.Took(waited)}";
     }
 
     private bool IsMuted => _isQuiet || _isAsleep;
@@ -248,6 +281,7 @@ internal sealed class StateTeller(TimeProvider clock)
 
     private string Put(StateReport report)
     {
+        if (isConsole && !Speaks) report = default;
         if (_isOver || report == _said) return string.Empty;
         (_said, _saidAt, _hasSpoken) = (report, clock.GetTimestamp(), true);
         return CodesOf(report);

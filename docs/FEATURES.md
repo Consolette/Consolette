@@ -412,7 +412,8 @@ public sealed class Member
 | Light or dark by itself | `UI.Theme = UiThemes.Auto` | yes, it asks the terminal; not over ssh |
 | What the terminal can do | `UI.Terminal.Print()` | yes |
 | Copy to the clipboard | `if (UI.Copy("abc")) UI.Muted("Copied")` | yes, in terminals that can do it, over ssh too |
-| A message of the system | `UI.Notify("Backup", "1,204 files are safe")` | yes, in terminals that can do it |
+| A message on the desktop | `UI.Notify("Backup", "1,204 files are safe")` | yes, in terminals that can do it, and only when nobody looks at the window |
+| Call somebody who has waited long | `UI.NotifyAfter = TimeSpan.FromSeconds(30)` | yes, when the program is done, goes wrong or asks something; `CONSOLETTE_NOTIFY=30` does it for every program |
 | From a script without C# | `cui ask "Name"` | yes, `cui` works in zsh, bash, fish and PowerShell, with questions, forms, tables, charts, logs and a pager. `cui examples` shows each with a picture |
 | The output of another program | `cui show servers.csv` | yes, also `docker ps \| cui show`: columns, CSV and lists in JSON become a table, patches and other JSON get colors, and every other text stays |
 | Tables for the commands you use every day | `cui init zsh --keys --show df,ps` | yes, in zsh, bash, fish and PowerShell; in a pipe and in a file nothing changes |

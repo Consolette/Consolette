@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A program tells its terminal whether it works, waits for an answer or is done (OSC 7501), so a person with many tabs sees it without looking
-into each of them. It can give the window a title too, and the old one comes back however it ends. This check is the terminal. It reads every
-message as strictly as the protocol says, and compares what it has heard.
+into each of them. It can give the window a title too, and the old one comes back however it ends. And who has waited long gets a message on the
+desktop. This check is the terminal. It reads everything as strictly as the protocol says, and compares what it has heard.
 
   python3 tests/terminal/state_check.py [--show] [name …]     build the solution first (Release)
 """
@@ -19,6 +19,7 @@ int step = 0;
 void Wait() { string go = Environment.GetEnvironmentVariable("GO") + ++step; while (!File.Exists(go)) Thread.Sleep(10); }
 void Copy(int end = 6) => UI.Progress("Copy", 10, task => { task.Advance(4); Wait(); task.Advance(end); });
 if (args.Contains("off")) UI.TabProgress = false;
+if (args.Contains("calls") || Environment.GetEnvironmentVariable("CHECK_CALLS") is not null) UI.NotifyAfter = TimeSpan.FromSeconds(0.1);
 if (args.Contains("colors")) UI.CatchErrors();
 if (args.Contains("theme")) UI.Theme = UiThemes.Aurora; // the terminal is asked for nothing else then
 switch (args[0])
@@ -121,6 +122,11 @@ def titles(raw):
     return ["keep" if keep else "back" if back else title.decode() for keep, back, title in re.findall(rb"(\x1b\[22;0t)|(\x1b\[23;0t)|\x1b\]0;(.*?)\x07", raw)]
 
 
+def calls(raw):
+    """The messages on the desktop. How long the work has taken is another number every time."""
+    return [re.sub(r"[\d.:]+ (ms|s|min)$", "…", one.decode()) for one in re.findall(rb"\x1b\]777;notify;(.*?)\x1b\\", raw)]
+
+
 def names(raw):
     """The names that the program has given to itself."""
     return set(re.findall(rb"\x1b\]7501;[^\x07\x1b]*:app=([^:\x07\x1b]*)", raw))
@@ -136,7 +142,7 @@ class Terminal:
 
     def __init__(self, command, answer=WANTS, env=None):
         Terminal.last = self
-        self.answer, self.raw, self.seen, self.steps = answer, b"", 0, 0
+        self.answer, self.raw, self.seen, self.steps, self.focus = answer, b"", 0, 0, b""
         self.home = tempfile.mkdtemp(prefix="consolette-state-home-")  # the lines that are typed into a shell are kept there, and not at the user
         self.go = os.path.join(self.home, "go")
         self.master, slave = open_terminal()
@@ -161,6 +167,8 @@ class Terminal:
         while (at := self.raw.find(b"\x1b[c", self.seen)) >= 0:
             question, self.seen = self.raw[self.seen:at], at + 3
             text = self.answer if ASKED in question else self.answer and KNOWS_NOTHING
+            if b"\x1b[?1004h" in question:
+                text = self.focus + text
             if text:
                 os.write(self.master, text)
         return True
@@ -517,7 +525,64 @@ def no_title(command, env=None):
     return t, 0, [], titles
 
 
+# ------------------------------------------------------------------ messages on the desktop
+
+SOON = {"TERM_PROGRAM": "ghostty", "CHECK_CALLS": "1"}  # the program calls after 0.1 seconds, so the person has gone away long ago
+COPIED = ["statecheck;✓ Copy · …"]
+
+
+def called(command, env=SOON, focus=b"", wait=0.15):
+    """The work has taken longer than the person wants to wait."""
+    t = Terminal(command, KNOWS_NOTHING, env)
+    t.focus = focus
+    t.shows("Copy")
+    time.sleep(wait)
+    t.step()
+    return t
+
+
+def case_call_question(app, env=SOON):
+    t = called([*app, "ask"], env)
+    if not t.until(lambda: calls(t.raw)):
+        raise Broken("nobody is called")
+    t.keys("\x03")
+    return t, 130, ["statecheck;Name?"], calls
+
+
+def case_call_ctrl_c(app, folder):
+    """Who presses Ctrl+C is there."""
+    t = Terminal([*app, "copy"], KNOWS_NOTHING, SOON)
+    t.shows("Copy")
+    time.sleep(0.15)
+    t.keys("\x03")
+    return t, 130, [], calls
+
+
+def case_call(app, env, expected, focus=b"", code=0, wait=0.15):
+    return called(app, env, focus, wait), code, expected, calls
+
+
+WEZTERM = {**SOON, "TERM_PROGRAM": "WezTerm"}
+
 CASES = {
+    "call at the end": lambda app, _: case_call([*app, "copy"], SOON, COPIED),
+    "call with an error": lambda app, _: case_call([*app, "full"], SOON, ["statecheck;✗ The disk is full · …"], code=3),
+    "call after a crash": lambda app, _: case_call([*app, "crash"], SOON, ["statecheck;✗ it broke · …"], code=None),
+    "call at a question": lambda app, _: case_call_question(app),
+    "call at a question in plain words": lambda app, _: case_call_question(app, {**SOON, "CONSOLETTE_PLAIN": "1"}),
+    "call from the program": lambda app, _: case_call([*app, "copy", "calls"], {"TERM_PROGRAM": "ghostty"}, COPIED),
+    "call because the person wants it": lambda app, _: case_call([*app, "copy"], {"TERM_PROGRAM": "ghostty", "CONSOLETTE_NOTIFY": "1"}, COPIED, wait=1.1),
+    "call without the tab": lambda app, _: case_call([*app, "copy", "off"], SOON, COPIED),
+    "call in plain words": lambda app, _: case_call([*app, "copy"], {**SOON, "CONSOLETTE_PLAIN": "1"}, ["statecheck;done: …"]),
+    "call and the person looks": lambda app, _: case_call([*app, "copy"], WEZTERM, [], focus=b"\x1b[I"),
+    "call and the person looks away": lambda app, _: case_call([*app, "copy"], WEZTERM, COPIED, focus=b"\x1b[O"),
+    "call and nobody knows it": lambda app, _: case_call([*app, "copy"], WEZTERM, COPIED),
+    "no call after a short time": lambda app, _: case_call([*app, "copy"], {**SOON, "CONSOLETTE_NOTIFY": "600"}, []),
+    "no call when nobody wants it": lambda app, _: case_call([*app, "copy"], {"TERM_PROGRAM": "ghostty"}, []),
+    "no call when the person says so": lambda app, _: case_call([*app, "copy", "calls"], {**SOON, "CONSOLETTE_NOTIFY": "0"}, []),
+    "no call in a script": lambda app, _: case_call(in_script([*app, "copy"]), SOON, []),
+    "no call for an AI agent": lambda app, _: case_call([*app, "copy"], {**SOON, "AI_AGENT": "robot"}, []),
+    "no call after ctrl+c": case_call_ctrl_c,
     "title": case_title,
     "title in a script": case_title_in_a_script,
     "title and exit": case_title_exit,

@@ -1018,7 +1018,7 @@ The English text is the key, and a text without a translation stays English. `{0
 ```csharp
 UI.Highlight("GET https://shop.example.com/cart took 23.5 ms from 10.0.0.7");  // numbers, addresses, paths and dates get a color
 UI.Copy("7F3A-22-KLM");                                                        // into the clipboard, also through SSH
-UI.Notify("Backup", "1,204 files are safe");                                   // a message on the desktop
+UI.Notify("Backup", "1,204 files are safe");                                   // on the desktop, when nobody looks at the window
 UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
 ```
 
@@ -1052,6 +1052,20 @@ UI.Progress("Backup", 100, task =>
 });
 ```
 
+### When nobody looks
+
+Who has to wait looks at another window. One line calls them back:
+
+```csharp
+UI.NotifyAfter = TimeSpan.FromSeconds(30);
+UI.Status("Backup", () => Thread.Sleep(40_000));
+if (UI.Confirm("Delete the old ones?")) UI.Ok("Deleted");
+```
+
+When somebody has waited longer than that, and now the program is done, goes wrong or asks something, a message comes on the desktop: "Delete the old ones?" or "✓ Backup · 1:32 min". The time counts from the last key. In the middle of the work you call with `UI.Notify("The server runs")`. Who looks at the window gets no message.
+
+It works in kitty, Ghostty, WezTerm, iTerm2, foot, Rex, Warp and urxvt. Windows Terminal can do it from version 1.26, and the user has to allow it: `"compatibility.allowOSC777": true`. The user can also want it from every program: `CONSOLETTE_NOTIFY=30`.
+
 ### What the user decides
 
 The user decides with variables, for every program:
@@ -1062,4 +1076,5 @@ The user decides with variables, for every program:
 | `CONSOLETTE_PLAIN=1` | for screen readers: words instead of signs, lists instead of charts, no movement, questions line by line. `UI.Plain = true` does it in the code. An AI agent that runs the program in a terminal gets it by itself, `0` switches it off |
 | `CONSOLETTE_BACKGROUND=light` or `dark` | the background, when the terminal does not say it |
 | `CONSOLETTE_PICTURES=blocks`, `kitty` or `sixel` | how pictures are drawn |
+| `CONSOLETTE_NOTIFY=30` | a message on the desktop, when somebody has waited longer than these seconds and the program is done, goes wrong or asks something. `0` never |
 | `CONSOLETTE_ASK=0` | never asks the terminal. A number is the longest time to wait in milliseconds, normally 100 |

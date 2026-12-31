@@ -48,7 +48,7 @@ public sealed class TerminalTests
     [Theory]
     [InlineData("TERM_PROGRAM", "iTerm.app", "\e]9;Backup: Done, 3 files\a")]
     [InlineData("TERM_PROGRAM", "WezTerm", "\e]777;notify;Backup;Done, 3 files\e\\")]
-    [InlineData("TERM", "xterm-kitty", "\e]777;notify;Backup;Done, 3 files\e\\")]
+    [InlineData("TERM_PROGRAM", "rex", "\e]777;notify;Backup;Done, 3 files\e\\")]
     [InlineData("TERM", "foot", "\e]777;notify;Backup;Done, 3 files\e\\")]
     [InlineData("TERM", "xterm-256color", "")]
     [InlineData("TERM_PROGRAM", "vscode", "")]
@@ -58,7 +58,7 @@ public sealed class TerminalTests
     [Fact]
     public void A_message_cannot_break_out_of_its_code()
     {
-        string codes = In(() => UI.Notify("x;\ay", "a\e\\\nb;c"), variables: ("TERM", "xterm-kitty")).Codes;
+        string codes = In(() => UI.Notify("x;\ay", "a\e\\\nb;c"), variables: ("TERM", "foot")).Codes;
         Assert.Equal("\e]777;notify;x, y;a b;c\e\\", codes);
         Assert.Equal((false, ""), In(() => UI.Notify("a"), terminal: false, ("TERM", "xterm-kitty")));
         Assert.Equal((false, ""), In(() => UI.Notify("a"), variables: [("TERM", "xterm-kitty"), ("TMUX", "x")]));
@@ -110,6 +110,7 @@ public sealed class TerminalTests
     [Theory]
     [InlineData("TERM_PROGRAM", "iTerm.app", "iTerm2")]
     [InlineData("TERM", "xterm-ghostty", "Ghostty")]
+    [InlineData("TERM_PROGRAM", "rex", "Rex")]
     [InlineData("TERM", "xterm-kitty", "kitty")]
     [InlineData("WT_SESSION", "1", "Windows Terminal")]
     [InlineData("SSH_TTY", "/dev/x", "xterm-256color through SSH")]
