@@ -5,7 +5,7 @@ usage: python3 tests/tools/release_check.py
 
 Nothing leaves this computer: "GitHub" is a folder, and tools/ship.sh is replaced by a plain push.
 """
-import glob, os, re, shutil, subprocess, sys, tempfile, time
+import glob, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = os.path.realpath(tempfile.mkdtemp(prefix="consolette-release-"))
@@ -193,15 +193,16 @@ def test_one_check_at_a_time():
 
 
 def test_part_that_hangs():
-    """A part that hangs ends after its time together with all that it has started, and says where it waited. So it does when somebody stops the check."""
+    """A part that hangs ends after its time together with all that it has started, and says where it waited. So it does when somebody stops the check,
+    also in the moment in which a part begins. The computer is so slow here that this moment is long."""
     folder, begun = repository("hangs"), os.path.join(WORK, "begun")
     shutil.copy(os.path.join(ROOT, "tools", "check.sh"), os.path.join(folder, "tools", "check.sh"))
     os.makedirs(os.path.join(folder, "tests", "terminal"))
     with open(os.path.join(folder, "tests", "terminal", "mouse_check.py"), "w") as file:
-        file.write(f"""import os, subprocess, time
-child = subprocess.Popen(["sleep", "300"])
+        file.write(f"""import os, time
+child = os.spawnlp(os.P_NOWAIT, "sleep", "sleep", "300")
 print("FAIL the first case")
-with open({begun + ".new"!r}, "w") as file: file.write(f"{{os.getpid()}} {{child.pid}}")
+with open({begun + ".new"!r}, "w") as file: file.write(f"{{os.getpid()}} {{child}}")
 os.rename({begun + ".new"!r}, {begun!r})
 def answer(): time.sleep(300)
 answer()
@@ -210,10 +211,20 @@ answer()
     with open(os.path.join(WORK, "bin", "dotnet"), "w") as dotnet:
         dotnet.write("#!/bin/sh\nexit 0\n")
     os.chmod(os.path.join(WORK, "bin", "dotnet"), 0o755)
+    slow = os.path.join(WORK, "slow")
+    os.makedirs(slow)
+    with open(os.path.join(slow, "sitecustomize.py"), "w") as file:
+        file.write("""import subprocess, time
+class Slow(subprocess.Popen):
+    def __init__(self, *command, **more):
+        super().__init__(*command, **more)
+        time.sleep(1.5)
+subprocess.Popen = Slow
+""")
 
-    def start(limit):
-        env = {**ENV, "TMPDIR": temp, "CONSOLETTE_CHECK_LOCKED": "1", "CONSOLETTE_CHECK_LIMIT": str(limit)}
-        return subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def start(limit, **more):
+        env = {**ENV, "TMPDIR": temp, "CONSOLETTE_CHECK_LOCKED": "1", "CONSOLETTE_CHECK_LIMIT": str(limit), **more}
+        return subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
     def is_over():
         """Nothing of the part is left. A program that nobody waits for any more needs a moment to go."""
@@ -235,13 +246,17 @@ answer()
     check("a part that hangs is red", one.returncode == 1 and "check: mouse RED" in said and "it did not end in 8 seconds" in said, said)
     check("it says where it waited, and what it has said before", "FAIL the first case" in said and "in answer" in said and "KeyboardInterrupt" in said, said)
     check("nothing of it is left", is_over(), f"{open(begun).read()} {os.listdir(temp)}")
-    os.remove(begun)
-    one = start(300)
-    until = time.time() + 30
-    while not os.path.exists(begun) and time.time() < until: time.sleep(0.05)
-    one.terminate()
-    said = one.communicate(timeout=60)[0]
-    check("a check that somebody stops leaves nothing", one.returncode == 1 and "check: mouse" not in said and is_over(), f"{one.returncode} {said}")
+    for name, stop in (("somebody stops", lambda one: one.terminate()), ("ends with Ctrl+C", lambda one: os.killpg(one.pid, signal.SIGINT))):
+        for moment, more in ("", {}), (" while its parts begin", {"PYTHONPATH": slow}):
+            os.remove(begun)
+            one = start(300, **more)
+            until = time.time() + 30
+            while not os.path.exists(begun) and time.time() < until: time.sleep(0.02)
+            if not more: time.sleep(0.5)
+            stop(one)
+            said = one.communicate(timeout=60)[0]
+            check(f"a check that {name}{moment} leaves nothing", one.returncode == 1 and "check: mouse" not in said and is_over(),
+                  f"{one.returncode} {open(begun).read()} {os.listdir(temp)} {said}")
     os.remove(os.path.join(WORK, "bin", "dotnet"))
 
 

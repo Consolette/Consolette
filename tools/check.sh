@@ -20,7 +20,7 @@ cd "$ROOT" || exit 1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/consolette-check.XXXXXX") || exit 1
 WORK=$(cd "$WORK" && pwd -P)
 parts= # the parts that run now
-trap 'kill $parts 2> /dev/null; wait; rm -rf "$WORK"' EXIT
+trap 'trap "" HUP INT TERM; kill $parts 2> /dev/null; wait; rm -rf "$WORK"' EXIT
 trap 'exit 1' HUP INT TERM
 SRC="$WORK/src"
 mkdir -p "$SRC" "$WORK/tmp"
@@ -48,11 +48,16 @@ fi
 
 echo "check: tests, terminal checks, screen checks, code of README and website (in parallel)"
 # A part that hangs must not hold up everybody for ever, so each one has a time limit. After it Ctrl+C lets Python say where it waits, and then all that
-# the part has started ends. The same happens when somebody stops this script.
+# the part has started ends. The same happens when somebody stops this script, also with Ctrl+C.
 PART='
 import os, signal, subprocess, sys, time
 
+part = stopped = None
+
 def end(sign, _):
+    global stopped
+    stopped = sign
+    if part is None: return  # it begins in this moment and ends as soon as its number is known
     try:
         if sign == signal.SIGALRM:
             os.killpg(part.pid, signal.SIGINT)
@@ -65,9 +70,10 @@ def end(sign, _):
     os._exit(1)
 
 result, limit, command = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
-signal.signal(signal.SIGINT, signal.SIG_DFL)  # a job in the background starts with Ctrl+C switched off
+# Before the part begins. A job in the background starts with Ctrl+C switched off, and with this line the part gets it back.
+for sign in (signal.SIGALRM, signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(sign, end)
 part = subprocess.Popen(command, start_new_session=True)
-for sign in (signal.SIGALRM, signal.SIGTERM, signal.SIGHUP): signal.signal(sign, end)
+if stopped: end(stopped, None)
 signal.alarm(limit)
 code = part.wait()
 with open(result, "w") as file: file.write(str(code))
@@ -79,6 +85,8 @@ run() {
   python3 -c "$PART" "$WORK/$name.code" "${CONSOLETTE_CHECK_LIMIT:-1200}" "$@" > "$WORK/$name.log" 2>&1 &
   parts="$parts $!"
 }
+stopped=
+trap 'stopped=1' HUP INT TERM # until every part stands in the list
 run format   tools/format.sh --check
 run tests    dotnet test Consolette.slnx -c Release --no-build --nologo
 run terminal python3 tests/terminal/check_terminal.py
@@ -113,6 +121,8 @@ run release  python3 tests/tools/release_check.py
 run package  python3 tests/package/package_check.py
 run homebrew python3 tests/tools/homebrew_check.py
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
+trap 'exit 1' HUP INT TERM
+[ -z "$stopped" ] || exit 1
 wait
 parts=
 
