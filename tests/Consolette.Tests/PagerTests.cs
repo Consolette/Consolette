@@ -289,6 +289,25 @@ public sealed class PagerTests
         return marked.ToString();
     }
 
+    [Fact]
+    public void In_a_loop_of_the_program_the_wheel_scrolls_and_a_click_does_nothing()
+    {
+        Pager pager = new Pager(string.Join('\n', Enumerable.Range(1, 60).Select(i => $"line {i}"))).Style(PagerStyles.Bare);
+        var open = new List<bool>();
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            do
+            {
+                screen.Show(() => pager);
+                open.Add(pager.HandleKey(screen.ReadKey()));
+            }
+            while (open[^1]);
+        }), keys => keys.See("line 1").Wheel(2, 3).Look(window => Assert.StartsWith("line 4 ", window.Text)).Wheel(2, 3, 2).Look(window => Assert.StartsWith("line 10 ", window.Text))
+            .Click(2, 3).Look(window => Assert.StartsWith("line 10 ", window.Text)).Wheel(2, 3, -3).Look(window => Assert.StartsWith("line 1 ", window.Text)).Type("q"), 40, 8);
+        Assert.Equal([.. Enumerable.Repeat(true, 7), false], open);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

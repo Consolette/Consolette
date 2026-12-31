@@ -157,10 +157,15 @@ public sealed partial class Pager : UiBlock<Pager>
     }
 
     /// <summary>
-    /// Gives a key of the user to a pager on your own screen. Returns false when the user wants to close it. Ctrl+C throws
-    /// <see cref="OperationCanceledException"/>.
+    /// Gives a key of the user to a pager on your own screen, also what a window with <see cref="UiScreen.Mouse"/> says about the wheel. Returns false
+    /// when the user wants to close it. Ctrl+C throws <see cref="OperationCanceledException"/>.
     /// </summary>
-    public bool HandleKey(ConsoleKeyInfo key) => UiScreen.Give(key, () => Press(key)) ?? true;
+    public bool HandleKey(ConsoleKeyInfo key)
+    {
+        if (MouseReport.Of(key) is not { } report) return UiScreen.Give(key, () => Press(key)) ?? true;
+        for (int i = 0; report.Action != MouseAction.Press && i < UiScreen.RowsOfTheWheel; i++) Press(UiScreen.Arrow(report));
+        return true;
+    }
 
     /// <summary>True for a key that did something, false for one that closes the pager, null for one that means nothing here.</summary>
     private bool? Press(ConsoleKeyInfo key)

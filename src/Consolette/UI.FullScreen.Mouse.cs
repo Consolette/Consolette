@@ -21,7 +21,7 @@ public sealed partial class UiScreen
 {
     private const int Quick = 400; // milliseconds between two clicks that belong together
     private const int Longest = 2000; // the same with the work of the program after the first one
-    private const int RowsOfTheWheel = 3;
+    internal const int RowsOfTheWheel = 3;
 
     [ThreadStatic] private static IQuestion? _question; // a question that lies on a window with a mouse and is drawn now
 
@@ -116,7 +116,8 @@ public sealed partial class UiScreen
         Hold(part, report);
     }
 
-    private static ConsoleKeyInfo Arrow(MouseReport report) =>
+    /// <summary>The arrow that a turn of the wheel stands for.</summary>
+    internal static ConsoleKeyInfo Arrow(MouseReport report) =>
         new('\0', report.Action == MouseAction.WheelUp ? ConsoleKey.UpArrow : ConsoleKey.DownArrow, false, false, false);
 
     /// <summary>A click, and how many quick ones there were in the same place. Every second one is a double click.</summary>
