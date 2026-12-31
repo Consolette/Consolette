@@ -19,8 +19,9 @@ ROOT=$(git rev-parse --show-toplevel) || exit 1
 cd "$ROOT" || exit 1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/consolette-check.XXXXXX") || exit 1
 WORK=$(cd "$WORK" && pwd -P)
-trap 'rm -rf "$WORK"' EXIT
-trap 'exit 1' INT TERM
+parts= # the parts that run now
+trap 'kill $parts 2> /dev/null; wait; rm -rf "$WORK"' EXIT
+trap 'exit 1' HUP INT TERM
 SRC="$WORK/src"
 mkdir -p "$SRC" "$WORK/tmp"
 
@@ -46,42 +47,74 @@ if ! dotnet build Consolette.slnx -c Release /p:TreatWarningsAsErrors=true -v q 
 fi
 
 echo "check: tests, terminal checks, screen checks, code of README and website (in parallel)"
-run() { name=$1; shift; "$@" > "$WORK/$name.log" 2>&1; echo $? > "$WORK/$name.code"; }
-run format   tools/format.sh --check &
-run tests    dotnet test Consolette.slnx -c Release --no-build --nologo &
-run terminal python3 tests/terminal/check_terminal.py &
+# A part that hangs must not hold up everybody for ever, so each one has a time limit. After it Ctrl+C lets Python say where it waits, and then all that
+# the part has started ends. The same happens when somebody stops this script.
+PART='
+import os, signal, subprocess, sys, time
+
+def end(sign, _):
+    try:
+        if sign == signal.SIGALRM:
+            os.killpg(part.pid, signal.SIGINT)
+            for _ in range(30):
+                if part.poll() is None: time.sleep(0.1)
+            print(f"FAIL: it did not end in {limit} seconds. CONSOLETTE_CHECK_LIMIT gives it more time on a slow computer.", flush=True)
+        os.killpg(part.pid, signal.SIGKILL)
+    except OSError:
+        pass  # it has ended in this moment
+    os._exit(1)
+
+result, limit, command = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+signal.signal(signal.SIGINT, signal.SIG_DFL)  # a job in the background starts with Ctrl+C switched off
+part = subprocess.Popen(command, start_new_session=True)
+for sign in (signal.SIGALRM, signal.SIGTERM, signal.SIGHUP): signal.signal(sign, end)
+signal.alarm(limit)
+code = part.wait()
+with open(result, "w") as file: file.write(str(code))
+'
+export PYTHONUNBUFFERED=1 # else the last lines of a part that is stopped are lost
+run() {
+  name=$1
+  shift
+  python3 -c "$PART" "$WORK/$name.code" "${CONSOLETTE_CHECK_LIMIT:-1200}" "$@" > "$WORK/$name.log" 2>&1 &
+  parts="$parts $!"
+}
+run format   tools/format.sh --check
+run tests    dotnet test Consolette.slnx -c Release --no-build --nologo
+run terminal python3 tests/terminal/check_terminal.py
 run code     sh -c 'dotnet publish samples/Consolette.Web -c Release -o "$1/program" /p:TreatWarningsAsErrors=true /p:BuildProjectReferences=false -v q --nologo \
-  && dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$1/site" --program "$1/program" && python3 tests/docs/check_code.py "$1/site"' code "$WORK" &
-run resize   python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
-run print    python3 tests/terminal/print_check.py &
-run fullscreen python3 tests/terminal/fullscreen_check.py &
-run pause    python3 tests/terminal/pause_check.py &
-run crash    python3 tests/terminal/crash_check.py &
-run mouse    python3 tests/terminal/mouse_check.py &
-run input    python3 tests/terminal/input_check.py &
-run mark     python3 tests/terminal/mark_check.py &
-run typing   python3 tests/terminal/typing_check.py &
-run files    python3 tests/terminal/files_check.py &
-run ask      python3 tests/terminal/ask_check.py &
-run agent    python3 tests/terminal/agent_check.py &
-run state    python3 tests/terminal/state_check.py &
-run layer    python3 tests/terminal/layer_check.py &
-run turn     python3 tests/terminal/turn_check.py &
-run grid     python3 tests/terminal/grid_check.py &
-run list     python3 tests/terminal/list_check.py &
-run live     python3 tests/terminal/live_check.py &
-run serve    python3 tests/remote/serve_check.py --changed "$WORK/changed.txt" &
-run people   python3 tests/remote/people_check.py &
-run features python3 tests/docs/check_features.py &
-run plays    python3 tests/docs/check_play.py &
-run play     python3 tests/terminal/play_check.py &
-run shells   python3 tests/shell/shell_check.py src/Consolette.Cli/bin/Release/net10.0 &
-run size     python3 tests/size/size_check.py &
-run release  python3 tests/tools/release_check.py &
-run package  python3 tests/package/package_check.py &
-run homebrew python3 tests/tools/homebrew_check.py &
-run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll &
+  && dotnet samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll --site "$1/site" --program "$1/program" && python3 tests/docs/check_code.py "$1/site"' code "$WORK"
+run resize   python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
+run print    python3 tests/terminal/print_check.py
+run fullscreen python3 tests/terminal/fullscreen_check.py
+run pause    python3 tests/terminal/pause_check.py
+run crash    python3 tests/terminal/crash_check.py
+run mouse    python3 tests/terminal/mouse_check.py
+run input    python3 tests/terminal/input_check.py
+run mark     python3 tests/terminal/mark_check.py
+run typing   python3 tests/terminal/typing_check.py
+run files    python3 tests/terminal/files_check.py
+run ask      python3 tests/terminal/ask_check.py
+run agent    python3 tests/terminal/agent_check.py
+run state    python3 tests/terminal/state_check.py
+run layer    python3 tests/terminal/layer_check.py
+run turn     python3 tests/terminal/turn_check.py
+run grid     python3 tests/terminal/grid_check.py
+run list     python3 tests/terminal/list_check.py
+run live     python3 tests/terminal/live_check.py
+run serve    python3 tests/remote/serve_check.py --changed "$WORK/changed.txt"
+run people   python3 tests/remote/people_check.py
+run features python3 tests/docs/check_features.py
+run plays    python3 tests/docs/check_play.py
+run play     python3 tests/terminal/play_check.py
+run shells   python3 tests/shell/shell_check.py src/Consolette.Cli/bin/Release/net10.0
+run size     python3 tests/size/size_check.py
+run release  python3 tests/tools/release_check.py
+run package  python3 tests/package/package_check.py
+run homebrew python3 tests/tools/homebrew_check.py
+run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
 wait
+parts=
 
 red=0
 for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people features plays play shells release homebrew package size; do
@@ -90,7 +123,7 @@ for name in format tests terminal screen code resize print fullscreen pause cras
   else
     red=1
     echo "check: $name RED"
-    grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback|^ {6}" "$WORK/$name.log" | cut -c1-240 | head -30
+    grep -E "FAIL|Failed |error|Error|Assert|Expected|Actual|Traceback|File .*/tests/|^ {6}" "$WORK/$name.log" | cut -c1-240 | head -30
     grep -A3 "Error Message:" "$WORK/$name.log" | cut -c1-240 | head -30 # what a unit test says, for example a number
     echo "  ... last lines:"
     tail -8 "$WORK/$name.log" | cut -c1-240

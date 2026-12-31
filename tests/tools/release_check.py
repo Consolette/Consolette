@@ -5,7 +5,7 @@ usage: python3 tests/tools/release_check.py
 
 Nothing leaves this computer: "GitHub" is a folder, and tools/ship.sh is replaced by a plain push.
 """
-import glob, os, re, shutil, subprocess, sys, tempfile
+import glob, os, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = os.path.realpath(tempfile.mkdtemp(prefix="consolette-release-"))
@@ -192,6 +192,59 @@ def test_one_check_at_a_time():
     check("both say what is wrong", all(one.returncode == 1 for one in checks) and all("RED, the build failed" in text for text in said), str(said))
 
 
+def test_part_that_hangs():
+    """A part that hangs ends after its time together with all that it has started, and says where it waited. So it does when somebody stops the check."""
+    folder, begun = repository("hangs"), os.path.join(WORK, "begun")
+    shutil.copy(os.path.join(ROOT, "tools", "check.sh"), os.path.join(folder, "tools", "check.sh"))
+    os.makedirs(os.path.join(folder, "tests", "terminal"))
+    with open(os.path.join(folder, "tests", "terminal", "mouse_check.py"), "w") as file:
+        file.write(f"""import os, subprocess, time
+child = subprocess.Popen(["sleep", "300"])
+print("FAIL the first case")
+with open({begun + ".new"!r}, "w") as file: file.write(f"{{os.getpid()}} {{child.pid}}")
+os.rename({begun + ".new"!r}, {begun!r})
+def answer(): time.sleep(300)
+answer()
+""")
+    run(folder, "git", "add", "-A")
+    with open(os.path.join(WORK, "bin", "dotnet"), "w") as dotnet:
+        dotnet.write("#!/bin/sh\nexit 0\n")
+    os.chmod(os.path.join(WORK, "bin", "dotnet"), 0o755)
+
+    def start(limit):
+        env = {**ENV, "TMPDIR": temp, "CONSOLETTE_CHECK_LOCKED": "1", "CONSOLETTE_CHECK_LIMIT": str(limit)}
+        return subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def is_over():
+        """Nothing of the part is left. A program that nobody waits for any more needs a moment to go."""
+        for process in map(int, open(begun).read().split()):
+            for attempt in range(100):
+                try:
+                    os.kill(process, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                return False
+        return not os.listdir(temp)
+
+    temp = os.path.join(WORK, "parts")
+    os.makedirs(temp)
+    one = start(8)  # a busy computer needs some time until the part really waits
+    said = one.communicate(timeout=60)[0]
+    check("a part that hangs is red", one.returncode == 1 and "check: mouse RED" in said and "it did not end in 8 seconds" in said, said)
+    check("it says where it waited, and what it has said before", "FAIL the first case" in said and "in answer" in said and "KeyboardInterrupt" in said, said)
+    check("nothing of it is left", is_over(), f"{open(begun).read()} {os.listdir(temp)}")
+    os.remove(begun)
+    one = start(300)
+    until = time.time() + 30
+    while not os.path.exists(begun) and time.time() < until: time.sleep(0.05)
+    one.terminate()
+    said = one.communicate(timeout=60)[0]
+    check("a check that somebody stops leaves nothing", one.returncode == 1 and "check: mouse" not in said and is_over(), f"{one.returncode} {said}")
+    os.remove(os.path.join(WORK, "bin", "dotnet"))
+
+
 def test_release():
     folder = repository("release")
     commit(folder, "feat: draw a table\n\n- add Table")
@@ -235,7 +288,7 @@ def test_workflows():
 
 
 try:
-    test_check(), test_page(), test_one_check_at_a_time(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
+    test_check(), test_page(), test_one_check_at_a_time(), test_part_that_hangs(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")
