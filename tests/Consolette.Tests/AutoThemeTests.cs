@@ -60,8 +60,11 @@ public sealed class AutoThemeTests : IDisposable
     [InlineData("\e_Gi=31;OK\e\\", true, false)]
     [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096,p=1;ENOENT:image not found\e\\", true, true)]
     [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096;ENOENT:No such image\e\\", true, true)]
+    [InlineData("\e_Gi=31;OK\e\\\e_Gi=3194880,p=1;ENOENT:image not found\e\\", true, true)] // process 3120
+    [InlineData("\e_Gi=31;OK\e\\\e_Gi=31744,p=1;ENOENT:image not found\e\\", true, true)] // process 31
     [InlineData("\e_Gi=31;OK\e\\\e_Gi=4096,p=1;OK\e\\", true, false)] // nobody has asked for that one
     [InlineData("\e_Gi=31;EINVAL:no\e\\", false, false)]
+    [InlineData("\e_Gi=31,I=7;EINVAL:no\e\\", false, false)]
     public void A_terminal_says_whether_it_keeps_a_picture(string bytes, bool kitty, bool forgets)
     {
         TerminalAnswers answers = Read(bytes + "\e[?62c", out string typed);

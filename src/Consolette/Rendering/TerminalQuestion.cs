@@ -122,8 +122,10 @@ internal sealed record TerminalAnswers
 
         if (text.StartsWith("\x1b_G", StringComparison.Ordinal))
         {
+            // The number of the trial comes from the number of the process, so it can begin with 31 too.
+            bool isFirst = text.StartsWith("\x1b_Gi=31;", StringComparison.Ordinal) || text.StartsWith("\x1b_Gi=31,", StringComparison.Ordinal);
             if (text.Contains(";OK", StringComparison.Ordinal)) answers = answers with { Kitty = true };
-            else if (!text.StartsWith("\x1b_Gi=31", StringComparison.Ordinal)) answers = answers with { Forgets = true }; // the picture of the trial is gone
+            else if (!isFirst) answers = answers with { Forgets = true }; // the picture of the trial is gone
             return true;
         }
 
