@@ -142,6 +142,21 @@ public class PlaySessionTests
         Assert.False(play.IsDone);
     }
 
+    /// <summary>"Ctrl+D" is the usual way to write it. It means no Shift, as in every menu.</summary>
+    [Theory]
+    [InlineData("Ctrl+D", ConsoleModifiers.Control, '\u0004')]
+    [InlineData("Ctrl+d", ConsoleModifiers.Control, '\u0004')]
+    [InlineData("Ctrl+Shift+D", ConsoleModifiers.Control | ConsoleModifiers.Shift, '\u0004')]
+    [InlineData("Alt+D", ConsoleModifiers.Alt, 'd')]
+    [InlineData("Alt+Shift+d", ConsoleModifiers.Alt | ConsoleModifiers.Shift, 'D')]
+    [InlineData("D", ConsoleModifiers.Shift, 'D')]
+    [InlineData("d", ConsoleModifiers.None, 'd')]
+    public void The_name_of_a_key_says_which_keys_are_held(string name, ConsoleModifiers with, char typed)
+    {
+        ConsoleKeyInfo key = KeyNames.Parse(name);
+        Assert.Equal((ConsoleKey.D, with, typed), (key.Key, key.Modifiers, key.KeyChar));
+    }
+
     [Fact]
     public void What_was_copied_can_be_put_in()
     {

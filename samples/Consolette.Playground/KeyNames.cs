@@ -61,9 +61,12 @@ internal static class KeyNames
             >= '0' and <= '9' and var digit => ConsoleKey.D0 + (digit - '0'),
             _ => ConsoleKey.None,
         };
-        if (char.IsAsciiLetterUpper(c)) with |= ConsoleModifiers.Shift;
+        // "D" is typed with Shift. "Ctrl+D" is only the usual way to write it, and with Shift it is "Ctrl+Shift+D".
+        bool isLetter = key is >= ConsoleKey.A and <= ConsoleKey.Z;
+        if (isLetter && (with & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0) c = (with & ConsoleModifiers.Shift) != 0 ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c);
+        else if (char.IsAsciiLetterUpper(c)) with |= ConsoleModifiers.Shift;
         // With Ctrl a letter is one of the first signs of the alphabet of computers.
-        bool isCode = (with & ConsoleModifiers.Control) != 0 && key is >= ConsoleKey.A and <= ConsoleKey.Z;
+        bool isCode = isLetter && (with & ConsoleModifiers.Control) != 0;
         return Info(isCode ? (char)(key - ConsoleKey.A + 1) : c, key, with);
     }
 
