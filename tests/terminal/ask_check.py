@@ -25,8 +25,7 @@ switch (args[0])
     case "theme": string name = UI.Theme.Name; Console.WriteLine($"theme {name} after {clock.ElapsedMilliseconds} ms"); break;
     case "error": Console.Error.WriteLine($"theme {UI.Theme.Name}"); UI.Ok("said"); break;
     case "thread":
-        Task<char> waits = Task.Run(() => Console.ReadKey(true).KeyChar);
-        Thread.Sleep(200);
+        Task<char> waits = WaitForKey();
         Console.WriteLine("theme " + UI.Theme.Name);
         Console.WriteLine($"key [{waits.Result}]");
         break;
@@ -80,6 +79,19 @@ switch (args[0])
         Console.WriteLine("city " + UI.Select("City", ["London", "Durham", "Leeds"]));
         Console.WriteLine("sure " + UI.Confirm("Go on?"));
         break;
+}
+
+// A busy computer starts a thread late. .NET locks its reader as long as somebody waits for a key.
+Task<char> WaitForKey()
+{
+    Task<char> key = Task.Run(() => Console.ReadKey(true).KeyChar);
+    for (int i = 0; i < 2000 && Monitor.TryEnter(Console.In); i++)
+    {
+        Monitor.Exit(Console.In);
+        Thread.Sleep(5);
+    }
+
+    return key;
 }
 '''
 

@@ -17,7 +17,7 @@ Rules for every page in the menu:
   9. on the page "input" the user can really type;
   10. q in the menu ends the program and gives the old screen back without extra lines.
 """
-import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time, unicodedata
+import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, threading, time, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import person
 
@@ -154,6 +154,24 @@ class Screen:
         for i, r in enumerate(rows[: last + 1]):
             print(f"  {i + 1:2}|{r}")
         print(f"  cursor: row {self.y + 1}, column {self.x + 1}, visible={self.visible}")
+
+
+def send(master, data, read, limit=20):
+    """Writes keys and reads at the same time, like a terminal. Else a long piece and the pictures that it makes wait for each other for ever."""
+    def write():
+        left = data
+        while left:
+            left = left[os.write(master, left):]
+
+    writer = threading.Thread(target=write, daemon=True)
+    writer.start()
+    writer.join(0.02)
+    until = time.time() + limit
+    while writer.is_alive() and time.time() < until:
+        read()
+        writer.join(0.01)
+    if writer.is_alive():
+        raise TimeoutError(f"the program does not read its keys, {len(data)} bytes were sent")
 
 
 def open_terminal():

@@ -84,7 +84,7 @@ def check(job):
 
     def send(codes):
         """The bytes as they are: keys() of the other checks reads "<" as the beginning of the name of a key."""
-        os.write(r.master, codes.encode())
+        r.send(codes.encode())
         r.wait(quiet=0.2 * r.slow, limit=0.8 * r.slow)
 
     def mouse(text, codes):

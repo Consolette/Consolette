@@ -73,9 +73,12 @@ class Run:
                 break
             self.screen.feed(rest)
 
+    def send(self, data):
+        sc.send(self.master, data, lambda: self.wait(quiet=0.02, limit=0.1))
+
     def keys(self, text):
         for part in re.findall(r"<\w+>|[^<]+", text):
-            os.write(self.master, KEYS.get(part, part.encode()))
+            self.send(KEYS.get(part, part.encode()))
             self.wait(quiet=0.2 * self.slow, limit=0.8 * self.slow)
 
     def resize(self, rows, cols):

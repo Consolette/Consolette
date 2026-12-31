@@ -16,7 +16,7 @@ usage: python3 tests/terminal/input_check.py [--show]
   10. pages of a form with the way back, a password that is shown, a careful yes, and the wait for a key.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
-import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
+import fcntl, multiprocessing, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 
 sys.argv = [sys.argv[0], "-"] + sys.argv[1:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -149,21 +149,7 @@ class Tool:
             self.wait(quiet=0.15 * self.slow, limit=0.8 * self.slow)
 
     def send(self, data):
-        """Writes and reads at the same time, like a terminal. Else a long paste and a long answer wait for each other."""
-        def write():
-            left = data
-            while left:
-                left = left[os.write(self.master, left):]
-
-        writer = threading.Thread(target=write, daemon=True)
-        writer.start()
-        writer.join(0.02)
-        until = time.time() + 20
-        while writer.is_alive() and time.time() < until:
-            self.wait(quiet=0.02, limit=0.1)
-            writer.join(0.01)
-        if writer.is_alive():
-            raise TimeoutError(f"the program does not read its keys, {len(data)} bytes were sent")
+        sc.send(self.master, data, lambda: self.wait(quiet=0.02, limit=0.1))
 
     def lines(self):
         return [line for line in ("".join(row).rstrip() for row in self.screen.g) if line]
