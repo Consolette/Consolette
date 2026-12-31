@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Consolette/Consolette.csproj" />
+    <Compile Include="../Consolette/Tasks/ProgramFile.cs" Link="ProgramFile.cs" />
     <InternalsVisibleTo Include="Consolette.Cli.Tests" />
     <EmbeddedResource Include="Shell/*" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

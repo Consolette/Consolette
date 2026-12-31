@@ -60,7 +60,6 @@ public sealed partial class ProgramRun
         cancellationToken.ThrowIfCancellationRequested();
         var run = new ProgramRun(Path.GetFileName(start.FileName), line) { _most = most };
         if (start.WorkingDirectory is { Length: > 0 } folder && !Directory.Exists(folder)) return run.Fails(126, Said($"There is no folder \"{folder}\""));
-        start.FileName = Find(start.FileName);
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         Encoding? usual = OperatingSystem.IsWindows() ? null : Encoding.UTF8;
@@ -70,7 +69,11 @@ public sealed partial class ProgramRun
         process.Exited += (_, _) => exit.TrySetResult();
         try
         {
-            process.Start();
+            if (!ProgramFile.Start(process))
+            {
+                process.Dispose();
+                return run.Fails(126, Said($"\"{run.Name}\" is a batch file, and it cannot get a text with several lines"));
+            }
         }
         catch (Win32Exception error)
         {
@@ -158,15 +161,5 @@ public sealed partial class ProgramRun
         }
 
         _line(text);
-    }
-
-    /// <summary>On Windows npm is "npm.cmd", and only a shell knows that. Elsewhere the name is enough.</summary>
-    private static string Find(string name)
-    {
-        if (!OperatingSystem.IsWindows() || Path.HasExtension(name)) return name;
-        string[] endings = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries);
-        IEnumerable<string> folders = name.Contains('\\') || name.Contains('/') ? [""]
-            : (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
-        return folders.SelectMany(folder => endings.Select(ending => Path.Combine(folder, name + ending))).FirstOrDefault(File.Exists) ?? name;
     }
 }

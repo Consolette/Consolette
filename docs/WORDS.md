@@ -24,6 +24,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 "{0}" has no items to choose from.
 "{0}" has no option {1}.
 "{0}" has no rows to choose from.
+"{0}" is a batch file, and it cannot get a text with several lines
 "{0}" is a file, not a folder.
 "{0}" is a folder, not a file.
 "{0}" is a link that leads nowhere
