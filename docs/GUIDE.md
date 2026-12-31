@@ -1013,7 +1013,7 @@ await UI.Serve(() => UI.Ok($"Hello {UI.Ask("Your name?")}"), server => server
 - **A lost connection is not the end.** A phone that comes out of a pocket within ten minutes finds the program as it was.
 - **Who closes the page ends their program.** The next question or the next text does it. A program that only works has half a minute to finish, then its next `Thread.Sleep` or other wait ends it. Work after an `await`, in a timer or in a thread of its own has to ask a token: `UI.Serve(token => Shop.RunAsync(token))`.
 - **An error ends only the program of this person.** The page says that there was one, and the terminal of the server shows it.
-- **It is small and fast.** A key and its new picture take a few milliseconds. 100 people who read or think need about 95 MB of memory and less than a fifth of one processor core.
+- **It is small and fast.** A key and its new picture take a few milliseconds. 100 people who read or think need about 95 MB of memory and a fifth of one processor core.
 
 ## Small programs
 

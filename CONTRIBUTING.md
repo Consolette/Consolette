@@ -20,7 +20,7 @@ dotnet build Consolette.slnx -c Release
 dotnet run --project samples/Consolette.Showcase -c Release
 ```
 
-The first line turns on the checks before every commit: formatting, unit tests, real terminals in several sizes, and every example in the README and on the website. They need two or three minutes. `tools/check.sh` runs them without a commit, `tools/format.sh` formats the code.
+The first line turns on the checks before every commit: formatting, unit tests, real terminals in several sizes, a program in the browser when there is a Chrome and the commit can have changed it, and every example in the README and on the website. They need two or three minutes. `tools/check.sh` runs them without a commit, `tools/format.sh` formats the code.
 
 Tests do not see if a picture flickers. `dotnet run --project samples/Consolette.TryOut -c Release` leads you through eight short tries in your own terminal and writes the result into a file. That file helps a lot in a report about a terminal that we do not have.
 

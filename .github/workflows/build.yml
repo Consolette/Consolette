@@ -111,6 +111,12 @@ jobs:
       - name: Work that moves (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/live_check.py
+      - name: Programs in the browser (Chrome)
+        if: runner.os == 'Linux'
+        run: python3 tests/remote/serve_check.py
+      - name: A hundred people use a program in the browser
+        if: runner.os == 'Linux'
+        run: python3 tests/remote/people_check.py
       - name: The feature list (every line of code)
         if: runner.os == 'Linux'
         run: python3 tests/docs/check_features.py

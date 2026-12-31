@@ -20,6 +20,7 @@ PROGRAMS = {  # name: the program, more for the project file, how many KB it can
     "time": ('UI.Time("Work", () => { });', "", 1300),
     "table": (TABLE, "", 1400),
     "table_small": (TABLE, SMALL, 850),
+    "serve": ('await UI.Serve(() => UI.Ok("Saved"), server => server.Port(0), new CancellationTokenSource(500).Token);', "", 3900),
 }
 ROOM = 1 if platform.system() == "Darwin" else 1.1  # the limits are from a Mac, other systems have a little larger files
 RID = {"Darwin": "osx", "Linux": "linux"}[platform.system()] + ("-arm64" if platform.machine() in ("arm64", "aarch64") else "-x64")
@@ -66,7 +67,7 @@ def main():
                 continue
             size, limit, (code, memory, text) = os.path.getsize(path), int(PROGRAMS[name][2] * ROOM), run(path)
             more = (size - empty) / 1024
-            good = more <= limit and code == 0 and {"empty": "Hello", "line": "Saved", "spinner": "Done", "time": "Work"}.get(name, "api") in text
+            good = more <= limit and code == 0 and {"empty": "Hello", "line": "Saved", "spinner": "Done", "time": "Work", "serve": "http://127.0.0.1:"}.get(name, "api") in text
             failed += not good
             print(f"{'PASS' if good else 'FAIL'} {name:<12} {size / 1048576:5.2f} MB, {more:5.0f} KB more than an empty program (at most {limit}), {memory:4.1f} MB of memory" + ("" if good else f"\n     code {code}: {text[:300]}"))
     finally:

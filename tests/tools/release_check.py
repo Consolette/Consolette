@@ -153,6 +153,21 @@ def test_check():
     check("check.sh looks at the result of every part", len(started) > 20 and sorted(started) == sorted(looked), f"only on one side: {set(started) ^ set(looked)}")
 
 
+def test_page():
+    """On a Mac every start of Chrome shows an icon in the Dock, so a commit that has nothing to do with a page does not start it."""
+    sys.path.insert(0, os.path.join(ROOT, "tests", "remote"))
+    from serve_check import matters
+    for name in ("src/Consolette/Remote/Page/Keys.js", "src/Consolette/Table/Table.cs", "tests/remote/serve_check.py", "global.json"):
+        check(f"Chrome looks at a page after a change of {name}", matters(["README.md", name]))
+    for name in ("README.md", "src/Consolette.Cli/Program.cs", "tests/Consolette.Tests/TableTests.cs", "samples/Consolette.Showcase/Program.cs", ""):
+        check(f"Chrome does not start after a change of {name or 'nothing'}", not matters([name]))
+    changed = os.path.join(WORK, "changed.txt")
+    with open(changed, "w") as file:
+        file.write("README.md\ndocs/GUIDE.md\n")
+    code, said = run(ROOT, sys.executable, "tests/remote/serve_check.py", "--changed", changed)
+    check("nothing to do is green", code == 0 and "Chrome does not start" in said, said)
+
+
 def test_one_check_at_a_time():
     """A second check waits for the first one, also in another working folder. Here the build only takes its time and fails."""
     if not (shutil.which("lockf") or shutil.which("flock")):
@@ -160,18 +175,20 @@ def test_one_check_at_a_time():
     log, temp = os.path.join(WORK, "builds"), os.path.join(WORK, "temp")
     os.makedirs(temp)
     with open(os.path.join(WORK, "bin", "dotnet"), "w") as dotnet:
-        dotnet.write(f'#!/bin/sh\necho begin >> "{log}"; sleep 0.7; echo end >> "{log}"; exit 1\n')
+        dotnet.write(f'#!/bin/sh\necho begin >> "{log}"; cat ../changed.txt >> "{log}.changed"; sleep 0.7; echo end >> "{log}"; exit 1\n')
     os.chmod(os.path.join(WORK, "bin", "dotnet"), 0o755)
     env = {**{name: value for name, value in ENV.items() if name != "CONSOLETTE_CHECK_LOCKED"}, "TMPDIR": temp}
     checks = []
     for name in ("one", "two"):
         folder = repository(name)
         shutil.copy(os.path.join(ROOT, "tools", "check.sh"), os.path.join(folder, "tools", "check.sh"))
+        run(folder, "git", "add", "-A")
         checks.append(subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
     said = [one.communicate(timeout=60)[0] for one in checks]
     os.remove(os.path.join(WORK, "bin", "dotnet"))
     builds = open(log).read().split()
     check("a check waits for another one", builds == ["begin", "end"] * 2, f"{builds}\n{said}")
+    check("a check knows what the commit changes", open(log + ".changed").read() == "tools/check.sh\n" * 2, open(log + ".changed").read())
     check("both say what is wrong", all(one.returncode == 1 for one in checks) and all("RED, the build failed" in text for text in said), str(said))
 
 
@@ -218,7 +235,7 @@ def test_workflows():
 
 
 try:
-    test_check(), test_one_check_at_a_time(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
+    test_check(), test_page(), test_one_check_at_a_time(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")

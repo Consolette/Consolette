@@ -27,8 +27,10 @@ mkdir -p "$SRC" "$WORK/tmp"
 if [ $# -gt 0 ]; then
   git archive --format=tar "$1" > "$WORK/src.tar" || exit 1
   tar -xf "$WORK/src.tar" -C "$SRC" || exit 1
+  git diff-tree -r -m --root --name-only --no-commit-id "$1" > "$WORK/changed.txt" || exit 1
 else
   git checkout-index --all --prefix="$SRC/" || exit 1
+  git diff --cached --name-only > "$WORK/changed.txt" || exit 1
 fi
 
 # Git sets these for hooks. The checks must not see them.
@@ -68,6 +70,8 @@ run turn     python3 tests/terminal/turn_check.py &
 run grid     python3 tests/terminal/grid_check.py &
 run list     python3 tests/terminal/list_check.py &
 run live     python3 tests/terminal/live_check.py &
+run serve    python3 tests/remote/serve_check.py --changed "$WORK/changed.txt" &
+run people   python3 tests/remote/people_check.py &
 run features python3 tests/docs/check_features.py &
 run plays    python3 tests/docs/check_play.py &
 run play     python3 tests/terminal/play_check.py &
@@ -80,7 +84,7 @@ run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state features plays play shells release homebrew package size; do
+for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people features plays play shells release homebrew package size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else
