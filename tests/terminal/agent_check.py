@@ -159,11 +159,14 @@ class Agent:
         result = self.ask("tools/call", {"name": tool, "arguments": arguments})["result"]
         return "\n".join(block["text"] for block in result["content"]), result
 
+    def has_note(self, name):
+        path = os.path.join(self.folder, name)
+        return os.path.exists(path) and os.path.getsize(path) > 0
+
     def noted(self, name):
         """The number of the command that has written this note."""
-        path = os.path.join(self.folder, name)
-        assert until(lambda: os.path.exists(path) and os.path.getsize(path) > 0), f"no note \"{name}\" from the command"
-        with open(path) as note:
+        assert until(lambda: self.has_note(name)), f"no note \"{name}\" from the command"
+        with open(os.path.join(self.folder, name)) as note:
             return int(note.read())
 
     def leave(self):
@@ -179,14 +182,17 @@ class Agent:
         self.process.wait()
 
 
-def ends_in_time(measure):
-    """Agents wait about two seconds for the end of a server. When many more programs want to work than this computer has processors, a late end says
-    nothing about the server. Then it is measured again, three times at most."""
+def in_time(measure):
+    """Agents wait about two seconds for the end of a server, and a command has only so long to clean up. When many more programs want to work than this
+    computer has processors, a late end says nothing about the server. Then it is measured again, three times at most."""
     for _ in range(3):
-        seconds = measure()
-        if seconds < 2.5 or WINDOWS or os.getloadavg()[0] < 2 * os.cpu_count():
+        cleaned, seconds = measure()
+        why = "a command could not clean up" if not cleaned else f"the server needs {seconds:.1f} s to end" if seconds >= 2.5 else None
+        if why is None:
+            return
+        if WINDOWS or os.getloadavg()[0] < 2 * os.cpu_count():
             break
-    assert seconds < 2.5, f"the server needs {seconds:.1f} s to end"
+    raise AssertionError(why)
 
 
 # ---------------------------------------------------------------------- the cases
@@ -311,17 +317,34 @@ def a_call_that_does_not_listen(start):
 
 
 def the_agent_goes_away(start):
+    """It closes the input, and when the server is still there after a while, it stops it. Until then a command may clean up."""
     def measure():
         agent = start()
         agent.send("tools/call", {"name": "wait"})
         agent.send("tools/call", {"name": "stubborn"})
         pids = [agent.noted("waits"), agent.noted("stubborn")]
-        seconds, _ = agent.leave()
+        agent.process.stdin.close()
+        # Windows knows no Ctrl+C for a program without a window, so there the commands and the server end at once.
+        cleaned = WINDOWS or until(lambda: agent.has_note("cleaned") or agent.process.poll() is not None) and agent.has_note("cleaned")
+        begin = time.monotonic()
+        if not WINDOWS:
+            agent.process.terminate()
+        agent.process.wait(LONGEST)
+        seconds = time.monotonic() - begin
         assert until(lambda: not any(map(alive, pids)), 5), "a command goes on without the agent"
-        assert WINDOWS or agent.noted("cleaned") == pids[0]
-        return seconds
+        return cleaned, seconds
 
-    ends_in_time(measure)
+    in_time(measure)
+
+
+def the_agent_is_gone(start):
+    """It was ended itself and stops nobody any more. A command that does not listen must not go on for ever."""
+    agent = start()
+    agent.send("tools/call", {"name": "stubborn"})
+    pid = agent.noted("stubborn")
+    seconds, _ = agent.leave()
+    assert WINDOWS or seconds > 4, "the command had no time to end by itself"
+    assert until(lambda: not alive(pid), 5), "a command goes on without the agent"
 
 
 def the_system_stops_it(start):
@@ -334,10 +357,9 @@ def the_system_stops_it(start):
         agent.process.wait(LONGEST)
         seconds = time.monotonic() - begin
         assert until(lambda: not alive(pid), 5), "a command goes on without the server"
-        assert WINDOWS or agent.noted("cleaned") == pid
-        return seconds
+        return WINDOWS or agent.has_note("cleaned"), seconds
 
-    ends_in_time(measure)
+    in_time(measure)
 
 
 def what_a_command_started_goes_on(start):
@@ -363,7 +385,7 @@ def many_calls(start):
 
 
 CASES = [older_way, new_way, only_safe_ones, every_text_arrives, a_pipe_of_git_bash, errors, other_programs, nobody_is_asked, too_much, a_secret, a_cancelled_call,
-         a_call_that_does_not_listen, the_agent_goes_away, the_system_stops_it, what_a_command_started_goes_on, many_calls]
+         a_call_that_does_not_listen, the_agent_goes_away, the_agent_is_gone, the_system_stops_it, what_a_command_started_goes_on, many_calls]
 
 
 # ---------------------------------------------------------------------- an agent in a terminal

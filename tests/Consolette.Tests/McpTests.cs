@@ -311,9 +311,38 @@ public class McpTests
     }
 
     [Theory]
-    [InlineData(false)] // the agent goes away
+    [InlineData(false)] // the agent goes away, and later it stops the server
     [InlineData(true)] // Ctrl+C, or a stop from the system
     public async Task A_command_that_does_not_end_is_ended_with_the_server(bool byForce)
+    {
+        var steps = new List<string>();
+        TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously), asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var agent = new Agent(Shop(), async (_, _, over, cancel) =>
+        {
+            began.SetResult();
+            await Task.WhenAny(Task.Delay(Timeout.Infinite, cancel));
+            steps.Add("asked to end");
+            asked.SetResult();
+            await over; // it does not listen
+            steps.Add("ended");
+            throw new OperationCanceledException(cancel);
+        });
+        agent.Say("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list"}}""");
+        await began.Task.WaitAsync(Longest);
+        if (!byForce)
+        {
+            agent.Say(null);
+            await asked.Task.WaitAsync(Longest);
+        }
+
+        agent.Stop();
+        Assert.Empty(await agent.Rest());
+        Assert.Equal(["asked to end", "ended"], steps);
+    }
+
+    /// <summary>A command that takes something back needs its time, also on a busy computer. The server waits for it as long as the agent does.</summary>
+    [Fact]
+    public async Task A_command_may_clean_up_when_the_agent_goes_away()
     {
         var steps = new List<string>();
         var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -321,16 +350,13 @@ public class McpTests
         {
             began.SetResult();
             await Task.WhenAny(Task.Delay(Timeout.Infinite, cancel));
-            steps.Add("asked to end");
-            await over; // it does not listen
-            steps.Add("ended");
+            steps.Add(await Task.WhenAny(over, Task.Delay(1000, CancellationToken.None)) == over ? "ended" : "cleaned up");
             throw new OperationCanceledException(cancel);
         });
         agent.Say("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list"}}""");
         await began.Task.WaitAsync(Longest);
-        if (byForce) agent.Stop();
-        else agent.Say(null);
+        agent.Say(null);
         Assert.Empty(await agent.Rest());
-        Assert.Equal(["asked to end", "ended"], steps);
+        Assert.Equal(["cleaned up"], steps);
     }
 }

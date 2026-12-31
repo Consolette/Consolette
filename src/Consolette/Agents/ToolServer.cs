@@ -23,11 +23,14 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
 
     private static readonly string[] Older = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-    /// <summary>
-    /// When the agent goes away, the commands get a moment to end by themselves, then Ctrl+C, and after another moment they are ended. Together it is
-    /// half of the two seconds that agents wait for the server, because a computer can be busy.
-    /// </summary>
-    private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(500), LastMoment = TimeSpan.FromMilliseconds(500);
+    /// <summary>When the agent goes away, the commands get a moment to end by themselves, and then Ctrl+C.</summary>
+    private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>So long a command may clean up after Ctrl+C. An agent that does not want to wait for it stops the server, most do after two seconds.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+
+    /// <summary>The same when the server was stopped. Whoever did it ends it by force two seconds later, and then nobody could end the commands.</summary>
+    private static readonly TimeSpan LastMoment = TimeSpan.FromSeconds(1.5);
 
     private readonly Dictionary<string, CancellationTokenSource> _calls = [];
     private readonly HashSet<Task> _running = [];
@@ -51,10 +54,11 @@ internal sealed class ToolServer(CommandDefinition program, IReadOnlyList<Tool> 
             // Ctrl+C or a stop from the system.
         }
 
+        bool isStopped = stop.IsCancellationRequested;
         CancellationTokenSource[] left;
         lock (_gate) left = [.. _calls.Values];
         foreach (CancellationTokenSource one in left) one.Cancel();
-        await Task.WhenAny(Running(), Task.Delay(LastMoment, CancellationToken.None)).ConfigureAwait(false);
+        await Task.WhenAny(Running(), isStopped ? Task.Delay(LastMoment, CancellationToken.None) : Task.Delay(Patience, stop)).ConfigureAwait(false);
         _over.TrySetResult();
         await Running().ConfigureAwait(false);
     }
