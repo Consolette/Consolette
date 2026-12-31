@@ -39,6 +39,13 @@ switch (args[0])
         UI.Status("Reading", s => { Thread.Sleep(150); s.Text("Writing"); Thread.Sleep(150); });
         UI.Progress("Copy", 100, t => { for (int i = 0; i < 10; i++) { t.Advance(10); Thread.Sleep(20); } });
         UI.Live(l => { for (int i = 1; i < 4; i++) { l.Show(new Pane($"step {i}").Title("Job")); Thread.Sleep(50); } });
+        UI.Table(["Name", "Count"], [["Apples", 3]]);
+        break;
+    case "agent":
+        Console.WriteLine($"agent {UI.Terminal.Agent}, plain {UI.Plain}");
+        UI.Ok("Saved");
+        Console.WriteLine($"in a test {UI.Test(() => UI.Ok("Saved")).Text}, in a text {UI.Capture(() => UI.Ok("Saved"))}");
+        UI.Guide("Setup", _ => Console.WriteLine($"in a guide {UI.Plain}"));
         break;
     case "language":
         UI.Words.Add("es", new() { ["Yes"] = "Sí", ["yes"] = "sí", ["move"] = "mover", ["cancel"] = "cancelar", ["Please type something"] = "Escribe algo" });
@@ -230,9 +237,16 @@ CASES = [
     ("The language of the user", "language", DARK, {"env": {"LC_ALL": "es_ES.UTF-8"}, "typed": [("Todo?", b"s"), ("cancelar", b"\x1b[B\r"), ("Nombre", b"\r"), ("Escribe algo", b"Ann\r"), ("Fecha", b"28.12.2026\r")]},
      lambda r: "Todo? Sí" in re.sub(r"\s+", " ", r.text) and "↑↓ mover" in r.text and "es-es True Durham Ann 2026-12-28" in r.text, "LC_ALL chooses the language, and the answers are typed in it"),
     ("The language of the messages", "language", DARK, {"env": {"LC_ALL": "", "LC_MESSAGES": "es_MX", "LANG": "fr_FR"}, "typed": [("Todo?", b"\x03")]}, lambda r: r.ended and r.code in (-2, 130) and r.same, "LC_MESSAGES comes before LANG, and Ctrl+C ends it as always"),
-    ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "Job\nstep 3")) and "step 1" not in r.text, "one line for every change"),
+    ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "Job\nstep 3", "\nApples      3\n")) and "step 1" not in r.text, "one line for every change, and blanks between two columns"),
     ("Plain: questions", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"Bolton\r"), ("error:", b"2\r"), ("Go on?", b"yes\r")]},
      lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text, "line by line, and the password is never seen"),
+    ("An AI agent: work", "work", LIGHT, {"env": {"AI_AGENT": "robot"}}, lambda r: is_plain(r) and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "\nApples      3\n")), "one line for every change, as in plain mode"),
+    ("An AI agent: questions", "questions", LIGHT, {"env": {"AI_AGENT": "robot"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"2\r"), ("Go on?", b"yes\r")]},
+     lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True")), "it can answer with lines of text"),
+    ("An AI agent: only the console", "agent", LIGHT, {"env": {"CLAUDECODE": "1"}}, lambda r: "agent claude-code, plain True" in r.text and "done: Saved" in r.text and r.text.count("✓ Saved") == 2 and "in a guide True" in r.text, "a test of the program shows the same to everybody"),
+    ("An AI agent in a pipe", "sh:{app} agent | cat", LIGHT, {"env": {"AI_AGENT": "robot"}}, lambda r: "agent robot, plain False" in r.text and "done: Saved" not in r.text, "nothing is different there"),
+    ("An AI agent in tmux", "agent", LIGHT, {"env": {"AI_AGENT": "robot", "TMUX": "/tmp/nobody,1,0", "CONSOLETTE_ASK": "0"}}, lambda r: "plain False" in r.text, "it reads the finished picture there"),
+    ("An AI agent that wants drawings", "agent", LIGHT, {"env": {"AI_AGENT": "robot", "CONSOLETTE_PLAIN": "0"}}, lambda r: "agent robot, plain False" in r.text, "CONSOLETTE_PLAIN=0"),
     ("Plain: Ctrl+C at a question", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"\x03")]}, lambda r: r.ended and "secret" not in r.text and r.same, "the program ends"),
 ]
 

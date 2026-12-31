@@ -205,9 +205,10 @@ public abstract class UiOutput
     /// </summary>
     internal virtual void WriteFrame(ScreenBuffer frame, string before = "", byte[]? after = null)
     {
-        if (!TakesCodes)
+        if (!TakesCodes || (UI.Plain && before.Length == 0 && after is null))
         {
-            // One write for all rows, so nothing of another thread comes between them.
+            // One write for all rows, so nothing of another thread comes between them. In the plain look without codes that move the cursor: who
+            // reads the bytes and not the screen would find no gap between two columns.
             WriteLine(ScreenText.Ansi(frame, Colors).Replace("\n", Environment.NewLine));
             return;
         }

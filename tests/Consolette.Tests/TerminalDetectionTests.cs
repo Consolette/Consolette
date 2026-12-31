@@ -130,6 +130,24 @@ public class TerminalDetectionTests
         Assert.Null(TerminalDetection.BuildServer());
     }
 
+    /// <summary>All agents agree on AI_AGENT more and more, so it has the last word.</summary>
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("robot_2-1", null, "robot_2-1")]
+    [InlineData("robot", "CLAUDECODE", "robot")]
+    [InlineData("1", null, "an AI agent")]
+    [InlineData("true", "CODEX_CI", "an AI agent")]
+    [InlineData("0", "CLAUDECODE", null)]
+    [InlineData("", "CLAUDECODE", "claude-code")]
+    [InlineData(null, "GEMINI_CLI", "gemini-cli")]
+    [InlineData(null, "CODEX_THREAD_ID", "codex")]
+    public void An_agent_says_that_it_has_started_the_program(string? common, string? own, string? expected)
+    {
+        using var _ = new Variables(("AI_AGENT", common), (own ?? "OPENCODE", own is null ? null : "1"));
+        Assert.Equal(expected, TerminalDetection.Agent());
+        Assert.Equal(expected, UI.Terminal.Agent);
+    }
+
     [Fact]
     public void Windows_shows_what_its_build_number_can()
     {
@@ -151,6 +169,7 @@ internal sealed class Variables : IDisposable
         "COLORFGBG", "CONSOLETTE_BACKGROUND", "CONSOLETTE_PICTURES",
         "CI", "GITHUB_ACTIONS", "GITEA_ACTIONS", "FORGEJO_ACTIONS", "GITLAB_CI", "CIRCLECI", "BUILDKITE", "TRAVIS", "DRONE", "WOODPECKER",
         "BITBUCKET_BUILD_NUMBER", "APPVEYOR", "TF_BUILD", "TEAMCITY_VERSION", "JENKINS_URL", "CODEBUILD_BUILD_ID",
+        "AI_AGENT", "CLAUDECODE", "GEMINI_CLI", "CURSOR_AGENT", "CODEX_SANDBOX", "CODEX_CI", "CODEX_THREAD_ID", "COPILOT_CLI", "AUGMENT_AGENT", "OPENCODE",
     ];
 
     private readonly Dictionary<string, string?> _before = Names.ToDictionary(name => name, Environment.GetEnvironmentVariable);

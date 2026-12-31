@@ -17,10 +17,11 @@ Rules for every page in the menu:
   9. q in the menu ends the program and gives the old screen back without extra lines.
 """
 import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time, unicodedata
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import person
 
 DLL = os.path.abspath(sys.argv[1])
 SHOW = "--show" in sys.argv
-os.environ.pop("CI", None)  # on a build server nothing moves, but here a user sits in front of a terminal
 ENV = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor", DOTNET_NOLOGO="1")
 COLS, ROWS = 100, 30
 

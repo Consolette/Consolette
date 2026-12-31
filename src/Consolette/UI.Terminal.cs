@@ -8,9 +8,19 @@ public static partial class UI
     /// <summary>
     /// Everything without frames, signs and movement, for screen readers and very simple terminals: words instead of signs,
     /// a list instead of a drawing, one line for every change, and questions that are answered with a line of text.
-    /// It is on when the variable CONSOLETTE_PLAIN or ACCESSIBLE is set, so a user can choose it for every program.
+    /// It is on when the variable CONSOLETTE_PLAIN or ACCESSIBLE is set, so a user can choose it for every program, and for an AI
+    /// agent that runs the program in a terminal. CONSOLETTE_PLAIN=0 switches it off.
     /// </summary>
-    public static bool Plain { get; set; } = TerminalDetection.IsOn(TerminalDetection.Env("CONSOLETTE_PLAIN") ?? TerminalDetection.Env("ACCESSIBLE"));
+    public static bool Plain
+    {
+        // An agent reads only the console. A test, a file and a person at a remote terminal see the same as without it.
+        get => _plain ?? (IsReadByAgent && TestKeys is null && Output.IsConsole);
+        set => _plain = value;
+    }
+
+    private static bool? _plain = (TerminalDetection.Env("CONSOLETTE_PLAIN") ?? TerminalDetection.Env("ACCESSIBLE")) is { } said ? TerminalDetection.IsOn(said) : null;
+
+    private static readonly bool IsReadByAgent = _plain is null && TerminalDetection.IsReadByAgent();
 
     /// <summary>
     /// What the terminal can do: colors, a light or a dark background, pictures, links and more. <c>UI.Terminal.Print()</c>

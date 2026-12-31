@@ -97,6 +97,12 @@ public sealed class TerminalTests
             Window     80 × 24
             Colors     none
             """, new TerminalInfo { IsInteractive = false });
+        Shown.Is("""
+            Terminal   none, a pipe or a file
+            Agent      robot
+            Window     80 × 24
+            Colors     none
+            """, new TerminalInfo { IsInteractive = false, Agent = "robot" });
         for (int width = 1; width < 40; width++) Assert.InRange(info.Measure(width).Width, 1, width);
     }
 

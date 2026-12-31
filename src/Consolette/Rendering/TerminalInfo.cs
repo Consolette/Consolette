@@ -47,6 +47,9 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     /// <summary>The build server that runs the program, or null.</summary>
     public string? BuildServer { get; init; }
 
+    /// <summary>The AI agent that has started the program, as it calls itself, or null. In a terminal it gets words and no drawings, see <see cref="UI.Plain"/>.</summary>
+    public string? Agent { get; init; }
+
     /// <summary>The terminal of this program.</summary>
     internal static TerminalInfo Here()
     {
@@ -68,6 +71,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
             HasTabProgress = terminal && TerminalDetection.HasTabProgress(),
             CanMove = terminal && TerminalDetection.CanMove,
             BuildServer = TerminalDetection.BuildServer()?.Name,
+            Agent = TerminalDetection.Agent(),
         };
     }
 
@@ -78,6 +82,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
 
         var lines = new List<(string Name, Row Value)> { ("Terminal", RowKit.Of(IsInteractive ? Name : "none, a pipe or a file", text)) };
         if (BuildServer is { } server) lines.Add(("Build server", RowKit.Of(server, theme.InfoStyle)));
+        if (Agent is { } agent) lines.Add(("Agent", RowKit.Of(agent, theme.InfoStyle)));
         lines.Add(("Window", RowKit.Of($"{Size.Width} × {Size.Height}", text)));
         lines.Add(("Colors", Colors switch
         {
