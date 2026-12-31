@@ -15,9 +15,9 @@ Rules for every page in the menu:
   7. keys named in that line work: with arrows in it, Right changes the page;
   8. Esc goes back to the menu with the same entry selected, and a page can be opened again;
   9. on the page "input" the user can really type;
-  10. q in the menu ends the program and gives the old screen back without extra lines.
+  10. q in the menu ends the program and gives the old screen back without extra lines, also when the computer is busy.
 """
-import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, threading, time, unicodedata
+import fcntl, multiprocessing, os, pty, re, select, signal, struct, subprocess, sys, termios, threading, time, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import person
 
@@ -227,6 +227,18 @@ def text(screen):
     return ["".join(r).rstrip() for r in screen.g]
 
 
+def ends(process, master, screen, limit):
+    """Reads until the program has ended, and says whether it has. As long as nobody reads its last output, no program can end."""
+    end = time.time() + limit
+    pump(master, screen, quiet=0, limit=limit, until=lambda: process.poll() is not None)
+    try:
+        process.wait(max(0.01, end - time.time()))  # it can close the terminal a moment before
+    except subprocess.TimeoutExpired:
+        return False
+    pump(master, screen, quiet=0, limit=2)
+    return True
+
+
 def check(rows, cols):
     global ROWS, COLS
     ROWS, COLS = rows, cols
@@ -280,8 +292,7 @@ def check(rows, cols):
     if p.poll() is None:
         try: os.write(master, b"q")
         except OSError: pass
-        try: p.wait(5)
-        except subprocess.TimeoutExpired: problems.append("q did not quit"); p.kill()
+        if not ends(p, master, screen, 15): problems.append("q did not quit"); p.kill()
     os.close(master)
     print(f"{'FAIL' if problems else 'PASS'} {rows} rows x {cols} columns", *problems, sep="  ")
     return not problems
@@ -300,8 +311,8 @@ def start(rows, cols, before=""):
 
 
 def check_page(job):
-    """Opens one page of the menu, uses it, goes back, opens it again and quits."""
-    index, (name, title) = job
+    """Opens one page of the menu, uses it, goes back, opens it again and quits. busy: the computer finds no time for the program after q."""
+    index, (name, title), *busy = job
     p, master, screen = start(30, 100, "shell line 1\r\nshell line 2\r\n")
     shell = text(screen)
     problems = []
@@ -323,9 +334,7 @@ def check_page(job):
 
     def on_page(): return not in_menu() and "Esc" in last_line()
 
-    def ended(limit=0.3):
-        try: p.wait(limit); return True
-        except subprocess.TimeoutExpired: return False
+    def ended(limit=0.3): return ends(p, master, screen, limit)
 
     def last_words():
         pump(master, screen, quiet=0.2, limit=1)
@@ -373,6 +382,9 @@ def check_page(job):
                 return name, problems
             if selected() != menu: problems.append(f"another entry is selected after going back: {selected()!r}")
             if attempt == "first": press([b"\r"], until=on_page)
+        if busy:
+            os.killpg(p.pid, signal.SIGSTOP)
+            threading.Timer(1.5, os.killpg, [p.pid, signal.SIGCONT]).start()
         press([b"q"])
         if not ended(15): problems.append("q did not quit")
         after = text(screen)
@@ -397,8 +409,10 @@ if __name__ == "__main__":
     # Several at a time, each in its own process with its own terminal. They mostly wait.
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:
         sizes = pool.map_async(size_job, [(24, 80), (30, 100), (40, 120), (50, 160), (60, 200)], 1)
-        for name, problems in pool.imap(check_page, list(enumerate((n, t.strip()) for n, t in pages)), 1):
-            print(f"{'FAIL' if problems else 'PASS'} page {name}", *problems, sep="  ")
+        jobs = list(enumerate((n, t.strip()) for n, t in pages))
+        jobs.insert(1, (*jobs[0], "busy"))  # the first page moves, so there the program still writes a lot
+        for (*_, last), (name, problems) in zip(jobs, pool.imap(check_page, jobs, 1)):
+            print(f"{'FAIL' if problems else 'PASS'} page {name}{' on a busy computer' if last == 'busy' else ''}", *problems, sep="  ")
             ok = ok and not problems
         ok = all(sizes.get()) and ok
     sys.exit(0 if ok else 1)
