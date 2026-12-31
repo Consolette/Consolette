@@ -20,7 +20,7 @@ internal sealed unsafe partial class ShellStop : IDisposable
     private static int _stopped; // a program that was stopped at the last look
     private static bool _isWatched;
     private static volatile bool _isDeaf, _asks;
-    private static volatile int _turn; // a signal that has waited since an older one comes too late
+    private static volatile int _turn; // the system stops the program meanwhile, so a signal that has waited since an older one comes too late
 
     private readonly Action _leave, _back;
     private readonly bool _isReady, _isGuest;
@@ -90,6 +90,7 @@ internal sealed unsafe partial class ShellStop : IDisposable
         }
         else
         {
+            if (_isDeaf) _turn++;
             _stop?.Dispose();
             _stop = null;
         }
@@ -107,7 +108,6 @@ internal sealed unsafe partial class ShellStop : IDisposable
             _goOn = null;
         }
     }
-
 
     /// <summary>Looks again and again whether signals can come, as long as somebody listens. This is a thread of its own, because a timer waits for the pool too.</summary>
     private static void Watch()
@@ -128,7 +128,6 @@ internal sealed unsafe partial class ShellStop : IDisposable
 
                 if ((_isDeaf ? quick : late) == Looks)
                 {
-                    if (!_isDeaf) _turn++;
                     _isDeaf = !_isDeaf;
                     Listen();
                 }

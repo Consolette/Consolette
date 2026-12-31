@@ -70,6 +70,17 @@ bool normal = args[0] == "every"
                 case ConsoleKey.E: Environment.Exit(3); break;
                 case ConsoleKey.A: last = "asked " + UI.Ask("Your name?"); break;
                 case ConsoleKey.B: while (true) Thread.Sleep(50);
+                case ConsoleKey.F: // the work takes all threads of the pool for a moment
+                    using (var free = new ManualResetEvent(false))
+                    using (var over = new CountdownEvent(200))
+                    {
+                        for (int i = 0; i < 200; i++) ThreadPool.UnsafeQueueUserWorkItem(_ => { free.WaitOne(); over.Signal(); }, null);
+                        Thread.Sleep(900);
+                        free.Set();
+                        over.Wait();
+                    }
+
+                    break;
                 case ConsoleKey.P:
                     Console.WriteLine("from the console"); Console.Error.WriteLine("from the error stream"); Console.Write("half a line");
                     UI.Ok("from the library"); UI.Log.Info("from the log");
@@ -364,7 +375,10 @@ def check(job):
     elif name == "kill":
         r.process.send_signal(signal.SIGTERM)
         code = None
-    elif name == "ctrl+z and back":
+    elif name in ("ctrl+z and back", "ctrl+z after a busy moment"):
+        if "busy" in name:
+            r.keys("f")
+            expect(lambda: count("key 1 F") == 1, "the work does not end")
         r.process.send_signal(signal.SIGTSTP)
         expect(lambda: r.screen.alt is None and r.screen.visible, "the normal screen is not back while the program is stopped")
         expect(lambda: not marks(), "while the program is stopped the shell gets the marks of a pasted text")
@@ -388,7 +402,7 @@ def check(job):
     r.wait(quiet=0.3, limit=1)
     if code is not None and r.process.returncode not in (code, 128 - code if code < 0 else code):
         problems.append(f"exit code {r.process.returncode} instead of {code}")
-    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True", "ctrl+z while a program blocks": "line after True",
+    ends = {"ctrl+c": "line after False", "keys and sizes": "line after True", "every": "line after True", "question": "line after True", "printed text": "line after True", "ctrl+z and back": "line after True", "ctrl+z after a busy moment": "line after True", "ctrl+z while a program blocks": "line after True",
             "parts": "line after True, 1 loads, second", "parts, ctrl+c": "line after False, 0 loads, first", "parts, ctrl+c in a list": "line after False, 0 loads, first", "log": "line after True", "view": "line after True", "typed while parts load": "line after True, 0 loads, third", "typed while a program begins": "line after True York",
             "typed while a program runs": "line after True", "typed while a program blocks": "line after True", "no keys": "line after True"}
     expect(lambda: r.screen.alt is None, "still on the other screen", 1)
@@ -443,7 +457,7 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "ctrl+z while a program blocks", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "ctrl+z after a busy moment", "ctrl+z while a program blocks", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
              "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
     names = ONLY or names
     with multiprocessing.get_context("fork").Pool(4) as pool:
