@@ -48,17 +48,25 @@ public sealed class FilmTests
     [Fact]
     public void What_moves_moves_in_the_film()
     {
-        var film = UI.Film(() => UI.Progress("Copying", 4, task =>
+        // The work goes on when two pictures show how far it is. So a busy computer makes a longer film, and none without a step.
+        int pictures = 0;
+        var film = UI.Film(() => UI.Progress(p =>
         {
+            ProgressTask task = p.Columns(c => c.Name().Bar().Percent().Text(_ =>
+            {
+                Interlocked.Increment(ref pictures);
+                return "";
+            })).Add("Copying", 4);
             for (int i = 0; i < 4; i++)
             {
-                Thread.Sleep(200);
+                int before = Volatile.Read(ref pictures);
+                Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref pictures) > before + 1, 20_000), "no picture comes any more");
                 task.Advance();
             }
         }), width: 50);
-        Assert.Contains("0%", film.At(0.05).Text);
-        Assert.True(Enumerable.Range(0, 200).Select(i => film.At(i * 0.005).Text).Distinct().Count() > 3, film.ToString());
-        Assert.Contains("✓ Copying", film.ToString());
+        var steps = Enumerable.Range(0, (int)(film.Length.TotalSeconds * 200) + 2).Select(i => Regex.Match(film.At(i * 0.005).Text, @"\d+%").Value);
+        Assert.Equal(["0%", "25%", "50%", "75%", "100%"], steps.Distinct());
+        Assert.StartsWith("✓ Copying", film.ToString());
     }
 
     [Fact]
