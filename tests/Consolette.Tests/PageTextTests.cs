@@ -236,6 +236,7 @@ public sealed partial class PageTextTests
         });
         using PageClient ann = await host.Open(look: "plain");
         await ann.Sees("Password:");
+        await ServeTests.Until(() => ann.Codes.Contains("777;secret;1"), "the page does not hear that it is a password");
         Assert.EndsWith("\e]777;secret;1\e\\", ann.Codes[..(ann.Codes.LastIndexOf('\\') + 1)]);
         await ann.Types("1234\r");
         await ann.Sees("Name:");

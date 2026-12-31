@@ -19,7 +19,7 @@ public sealed class ServeTests
     }
 
     /// <summary>Waits until something is true.</summary>
-    private static async Task Until(Func<bool> done, string what)
+    internal static async Task Until(Func<bool> done, string what)
     {
         for (long end = Environment.TickCount64 + 20_000; !done(); await Task.Delay(5)) Assert.True(Environment.TickCount64 < end, what);
     }
@@ -388,11 +388,16 @@ public sealed class ServeTests
         int people = 0;
         var ended = new TaskCompletionSource();
         var taken = new Lock();
-        using var goes = new ManualResetEventSlim();
+        using ManualResetEventSlim isTaken = new(), goes = new();
         Task busy = Task.Factory.StartNew(() =>
         {
-            lock (taken) goes.Wait();
+            lock (taken)
+            {
+                isTaken.Set();
+                goes.Wait();
+            }
         }, TaskCreationOptions.LongRunning);
+        await Until(() => isTaken.IsSet, "nobody holds the lock");
 
         void Waits()
         {
