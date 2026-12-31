@@ -4,7 +4,6 @@ namespace Consolette;
 public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
 {
     private string _mask = "•";
-    private string? _required;
 
     /// <summary>Creates the question.</summary>
     public PasswordBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader) => (Editor.OneWord, Editor.IsSecret) = (true, true);
@@ -33,7 +32,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     /// <summary>The user has to type something.</summary>
     public PasswordBox Required(StyledLine? message = null)
     {
-        _required = message.Or(Said("Please type the password"));
+        Needed = message.Or(Said("Please type the password"));
         return this;
     }
 
@@ -46,7 +45,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
     private protected override bool TryRead(out string answer, out string problem)
     {
         answer = Text.Length == 0 && _first is null && HasDefault ? DefaultValue : Text;
-        problem = answer.Length == 0 && _required is not null ? Said(_required) : string.Empty;
+        problem = answer.Length == 0 && Needed is not null ? Said(Needed) : string.Empty;
         if (problem.Length == 0) problem = NotTwice();
         return problem.Length == 0;
     }

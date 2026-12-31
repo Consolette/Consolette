@@ -226,6 +226,7 @@ The answers to {0} are not complete.
 The check was cancelled
 The connection is lost. The page tries again.
 The connection was lost for too long, so the program has ended.
+The default of {0} is not possible.
 The drives
 The editor "{0}" does not start
 The editor "{0}" ended with an error, so the text is as before

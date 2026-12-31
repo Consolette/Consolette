@@ -139,7 +139,7 @@ internal interface IQuestion
     /// <summary>The time without a key after which the question answers itself, or null.</summary>
     TimeSpan? Patience { get; }
 
-    /// <summary>Takes the default. False when there is none.</summary>
+    /// <summary>Takes the default. False when there is none, or when it is not possible: then <see cref="Problem"/> says why.</summary>
     bool TakeDefault(bool orCurrent);
 
     /// <summary>What is wrong with the answer, or an empty text.</summary>

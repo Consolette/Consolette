@@ -562,7 +562,12 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private string? Check([MaybeNull] out TResult answer)
     {
         if (!TryRead(out answer, out string problem)) return problem;
-        if (_badPaste.Length > 0) return _badPaste;
+        return _badPaste.Length > 0 ? _badPaste : Against(answer);
+    }
+
+    /// <summary>What the checks of the program say against this answer, or null.</summary>
+    private string? Against(TResult answer)
+    {
         foreach (Func<TResult, string?> check in _checks)
         {
             if (check(answer) is { Length: > 0 } message) return message;
@@ -777,13 +782,16 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.TakeDefault(bool orCurrent)
     {
-        if (HasDefault)
+        _problem = string.Empty;
+        if (!HasDefault) return orCurrent && ((IQuestion)this).Accept(finish: true);
+        if (Against(_default!) is { } problem)
         {
-            (_answer, _stage) = (_default, PromptStage.Done);
-            return true;
+            Refuse(problem); // the program does not want it, also when nobody is there to type another one
+            return false;
         }
 
-        return orCurrent && ((IQuestion)this).Accept(finish: true);
+        (_answer, _stage) = (_default, PromptStage.Done);
+        return true;
     }
 
     string? IQuestion.TakeLine(string line)

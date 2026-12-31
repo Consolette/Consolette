@@ -80,6 +80,17 @@ public sealed class PipeTests
     }
 
     [Fact]
+    public void A_default_that_the_program_does_not_want_is_no_answer()
+    {
+        static string? Uses80(long port) => port == 80 ? "Another program uses 80" : null;
+        const string no = "The default of \"Port\" is not possible. Another program uses 80";
+        Assert.Equal(no, Fails("", () => new NumberBox("Port").Default(80).Validate(Uses80).Ask()).Message);
+        Assert.Equal(no, Fails("Ann\n", () => new Form("Data").Text("name", "Name").Number("port", "Port", x => x.Default(80).Validate(Uses80)).Ask()).Message);
+        With("8080\n", () => Assert.Equal(8080, new NumberBox("Port").Default(80).Validate(Uses80).Ask()));
+        Assert.StartsWith("\"Name\" needs an answer, but there is no terminal.", Fails("", () => new TextBox("Name").Default("").Required().Ask()).Message);
+    }
+
+    [Fact]
     public void A_wrong_line_is_an_error_at_once_because_the_next_line_belongs_to_the_next_question()
     {
         Assert.Contains("\"abc\" to \"Age\" is not possible. Please type a whole number", Fails("abc\n34\n", () => UI.Ask<int>("Age")).Message);

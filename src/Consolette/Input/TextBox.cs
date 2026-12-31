@@ -5,8 +5,6 @@ namespace Consolette;
 /// <summary>Asks for a text: <c>new TextBox("Name").Placeholder("Ann").Ask()</c>. The short way is <c>UI.Ask("Name")</c>.</summary>
 public sealed class TextBox : WordPrompt<TextBox, string>
 {
-    private string? _required;
-
     /// <summary>Creates the question.</summary>
     public TextBox(StyledLine? label = null, IInputReader? reader = null) : base(label, reader)
     {
@@ -20,7 +18,7 @@ public sealed class TextBox : WordPrompt<TextBox, string>
     /// <summary>The user has to type something.</summary>
     public TextBox Required(StyledLine? message = null)
     {
-        _required = message.Or(Said("Please type something"));
+        Needed = message.Or(Said("Please type something"));
         return this;
     }
 
@@ -49,7 +47,7 @@ public sealed class TextBox : WordPrompt<TextBox, string>
     private protected override bool TryParse(string text, out string answer, out string problem)
     {
         answer = text;
-        problem = _required is not null && string.IsNullOrWhiteSpace(text) ? Said(_required)
+        problem = Needed is not null && string.IsNullOrWhiteSpace(text) ? Said(Needed)
             : text.Length > 0 && Shape is { } shape && !shape.IsWhole(Editor.Text) ? Said($"Please type all of it, like {shape.Example}") : string.Empty;
         return problem.Length == 0;
     }

@@ -127,6 +127,8 @@ public sealed class PromptTests
             Assert.Equal("app", new TextBox("Name", new TestInputReader()).Default("app").Timeout(soon).Ask());
             Assert.True(new Confirm("Go on?", new TestInputReader()).Default(true).Timeout(soon).Ask());
             Assert.Throws<TimeoutException>(() => new NumberBox("Number", new TestInputReader()).Timeout(soon).Ask());
+            string late = Assert.Throws<TimeoutException>(() => new NumberBox("Port", new TestInputReader()).Default(80).Validate(x => x == 80 ? "It is taken" : null).Timeout(soon).Ask()).Message;
+            Assert.Equal("No answer to \"Port\" in time: It is taken", late);
         });
     }
 
@@ -269,6 +271,21 @@ public sealed class PromptTests
         Shown.Is("✓ Name  app", new TextBox("Name").Default("app").Required().Press(ConsoleKey.Enter));
         Shown.Is("✓ Name  (empty)", new TextBox("Name").Press(ConsoleKey.Enter));
         Assert.Equal("app-1", new TextBox("Name").StartWith("app").Type("-1").Text);
+    }
+
+    /// <summary>At the first start there is no old value: <c>.Default(settings.Name).Required()</c>.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void An_empty_default_is_none_where_a_text_is_needed(string nothing)
+    {
+        Shown.Is("""
+            ? Name
+            ✗ Please type something
+            """, new TextBox("Name").Default(nothing).Required().Press(ConsoleKey.Enter));
+        Assert.Contains("✗ Please type something", new TextArea("Notes").Required().Default(nothing).Press(ConsoleKey.D, ConsoleModifiers.Control).ToText());
+        Assert.Contains("✗ Please type the password", new PasswordBox("Password").Required().Default(nothing).Press(ConsoleKey.Enter).ToText());
+        Shown.Is("✓ Name  (empty)", new TextBox("Name").Default("").Press(ConsoleKey.Enter)); // here it may stay empty
     }
 
     // ---------- values ----------

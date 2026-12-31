@@ -58,6 +58,12 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
     /// <summary>The quiet rest of the best suggestion.</summary>
     private protected virtual string Ghost => string.Empty;
 
+    /// <summary>What to say when nothing is typed, or null when the field may stay empty.</summary>
+    private protected string? Needed { get; set; }
+
+    /// <summary>An empty default is none where something has to be typed.</summary>
+    private protected override bool HasDefault => base.HasDefault && !(Needed is not null && DefaultValue is string text && string.IsNullOrWhiteSpace(text));
+
     private protected override bool ShowsAnswer => HasDefault && !TakesLines;
 
     /// <summary>The quiet text of an empty field.</summary>

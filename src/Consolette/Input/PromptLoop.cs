@@ -27,6 +27,7 @@ internal static class PromptLoop
         // The pipe has no answer, but there can be a person at the terminal.
         using PromptTerminal? late = PromptTerminal.OpenAfterPipe(question.Name, cancellationToken);
         if (late is not null) return Ask(question, late, cancellationToken);
+        if (missing.Problem.Length > 0) throw WrongAnswer(Said($"The default of {NameOf(missing)} is not possible.") + " " + missing.Problem);
         throw WrongAnswer(TerminalDetection.IsInputInteractive() ? Said($"{NameOf(missing)} needs an answer, but the input has ended.")
             : Said($"{NameOf(missing)} needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question."));
     }
@@ -132,7 +133,7 @@ internal static class PromptLoop
                     if (!question.TakeDefault(orCurrent: true))
                     {
                         end = Said("no answer in time");
-                        throw new TimeoutException($"No answer to \"{question.Name}\" in time, and the question has no default.");
+                        throw new TimeoutException($"No answer to \"{question.Name}\" in time" + (question.Problem.Length > 0 ? $": {question.Problem}" : ", and the question has no default."));
                     }
 
                     continue;

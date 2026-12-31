@@ -14,7 +14,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     private const int WidestLine = 80, WidthOfAPicture = 40;
 
     private string _note = string.Empty;
-    private string? _required, _editor;
+    private string? _editor;
     private bool _numbers, _wantsEditor, _asksBack, _enterSends;
     private AnswerHistory? _history;
     private int _top, _page = 5, _goal = -1;
@@ -32,7 +32,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     /// <summary>The user has to type something.</summary>
     public TextArea Required(StyledLine? message = null)
     {
-        _required = message.Or(Said("Please type something"));
+        Needed = message.Or(Said("Please type something"));
         return this;
     }
 
@@ -235,7 +235,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
     {
         answer = Text.Length == 0 && HasDefault ? DefaultValue : Text;
         int over = answer.Length - Editor.MaxLength;
-        problem = _required is not null && string.IsNullOrWhiteSpace(answer) ? Said(_required)
+        problem = Needed is not null && string.IsNullOrWhiteSpace(answer) ? Said(Needed)
             : over > 0 ? over == 1 ? Said("The text is 1 character too long") : Said($"The text is {over} characters too long") : string.Empty;
         return problem.Length == 0;
     }
