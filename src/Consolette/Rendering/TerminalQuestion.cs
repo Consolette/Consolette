@@ -300,7 +300,8 @@ internal sealed unsafe partial class UnixTerminal
 
     /// <summary>
     /// Sends a question to the terminal and collects what comes back, until <paramref name="done"/> or until the time is
-    /// over. An answer that has begun is read to its end. Returns null without asking when a key already waits: it would get lost.
+    /// over. An answer that has begun is read to its end. Returns null without asking when a key already waits, which would get lost, and when another thread
+    /// of the program waits for one, which would get the answer.
     /// </summary>
     public static byte[]? Ask(string question, TimeSpan limit, Func<byte[], bool> done)
     {
@@ -309,7 +310,7 @@ internal sealed unsafe partial class UnixTerminal
         using (terminal)
         {
             // Changing the settings of the terminal stops a program that runs in the background.
-            if (tcgetpgrp(terminal._in) != getpgrp()) return null;
+            if (tcgetpgrp(terminal._in) != getpgrp() || (question.Length > 0 && terminal.IsRead())) return null;
             terminal.MakeRaw();
             if (!terminal._raw || (question.Length > 0 && NativeTerminal.WaitingBytes(terminal._in) != 0)) return null;
             terminal.Write(Encoding.ASCII.GetBytes(question));

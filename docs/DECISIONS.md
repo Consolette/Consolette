@@ -81,6 +81,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **While a question uses the whole window, the picture below it does not write**, also not with its short messages.
 - **Auto is the default theme.** A theme that the program chose never asks the terminal. Known pairs of dark and light are used, others get a partner with the same accent.
 - **Nobody is asked through ssh**, because a late answer would look like typed text.
+- **The terminal is not asked while a thread waits for a key of .NET** (`Console.ReadKey`), because that thread would get the answer as a key.
 - **NO_COLOR is stronger than FORCE_COLOR.** A pipe on a build server stays without colors unless they are forced.
 - **A pipe on Windows keeps the character set of the console,** because PowerShell and cmd read it that way. Git Bash says in `LANG` that it wants UTF-8, and gets it.
 - **Real pixels only for a direct print.** A picture marks its cells first. If marks are missing, the whole frame is drawn with blocks.

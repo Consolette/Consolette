@@ -24,6 +24,12 @@ switch (args[0])
 {
     case "theme": string name = UI.Theme.Name; Console.WriteLine($"theme {name} after {clock.ElapsedMilliseconds} ms"); break;
     case "error": Console.Error.WriteLine($"theme {UI.Theme.Name}"); UI.Ok("said"); break;
+    case "thread":
+        Task<char> waits = Task.Run(() => Console.ReadKey(true).KeyChar);
+        Thread.Sleep(200);
+        Console.WriteLine("theme " + UI.Theme.Name);
+        Console.WriteLine($"key [{waits.Result}]");
+        break;
     case "own": UI.Theme = UiThemes.Paper; UI.Ok("said"); C().Style(PixelStyles.Braille).Print(); break;
     case "readline": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"line [{Console.ReadLine()}]"); break;
     case "ask": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
@@ -227,6 +233,7 @@ CASES = [
     ("Keys that were typed before the start", "readline", LIGHT, {"before": b"hello\n"}, lambda r: ASKS not in r.raw and "line [hello]" in r.text, "nothing is asked, so nothing gets lost"),
     ("Keys that were typed while the terminal answers", "ask", lambda q: b"An" + LIGHT(q) + b"n\r" if b"11;?" in q else LIGHT(q), {}, lambda r: theme(r) == "Daybreak" and "name [Ann]" in r.text, "they are the start of the answer"),
     ("Ctrl+C while the terminal is asked", "theme", lambda q: b"\x03", {}, lambda r: r.ended and r.code in (-2, 130) and "theme" not in r.text and r.same, "the program ends as always"),
+    ("A thread that waits for a key", "thread", LIGHT, {"typed": [("theme", b"x")]}, lambda r: ASKS not in r.raw and theme(r) == "Aurora" and "key [x]" in r.text and r.same, "it would get the answer, so nobody asks"),
     ("Through SSH", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "", "SSH_TTY": "/dev/x"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "the answer could come too late, so nobody asks"),
     ("Switched off", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "0"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "CONSOLETTE_ASK=0"),
     ("The user says it", "theme", DARK, {"env": {"CONSOLETTE_BACKGROUND": "light"}}, lambda r: ASKS not in r.raw and theme(r) == "Daybreak", "CONSOLETTE_BACKGROUND=light"),

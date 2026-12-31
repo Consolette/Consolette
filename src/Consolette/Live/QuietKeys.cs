@@ -40,8 +40,8 @@ internal static unsafe partial class QuietKeys
         if (!_looked) Begin();
     }
 
-    /// <summary>.NET locks this object as long as it waits for a key or a line.</summary>
-    private static bool SomebodyReads()
+    /// <summary>True while a thread of the program waits for a key or a line of .NET, which locks this object for so long.</summary>
+    public static bool SomebodyReads()
     {
         TextReader keyboard = Console.In;
         if (!Monitor.TryEnter(keyboard)) return true;
