@@ -504,6 +504,8 @@ th { font-weight: 600; color: var(--soft); font-size: .9375rem; }
 .lines.own > h2 > span { color: var(--ink); text-transform: none; }
 .lines.own > h2 > span::after { content: none; }
 .own .line .source { font-size: calc(var(--grid) / var(--ratio, .6022)); }
+.film { display: block; width: 100%; height: auto; margin-top: 27px; }
+.board p:has(+ .film) { max-width: none; }
 .file { margin-top: 27px; }
 .file p { max-width: none; }
 .get { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 27px; align-items: center; margin: 0 0 18px; color: var(--soft); }

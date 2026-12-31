@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Consolette.Showcase.Catalog.Site;
 
 namespace Consolette.Showcase.Catalog.Reference;
 
@@ -8,9 +9,12 @@ namespace Consolette.Showcase.Catalog.Reference;
 /// </summary>
 internal sealed class Unreleased
 {
+    /// <summary>The page of the programs to copy, in <see cref="OldNames"/>.</summary>
+    internal const string Programs = "Programs";
+
     /// <summary>
-    /// Examples whose code looks as before and that show something new: another way to call it, or another behaviour. Each stands with something
-    /// that came in the same version, by the name that the compiler gives, so its mark goes away by itself.
+    /// Examples and programs whose code looks as before and that show something new: another way to call it, or another behaviour. Each stands with
+    /// something that came in the same version, by the name that the compiler gives, so its mark goes away by itself.
     /// </summary>
     internal static readonly (string Page, string Example, string With)[] OldNames =
     [
@@ -18,6 +22,7 @@ internal sealed class Unreleased
         ("TextBox", "Mark and copy", "M:Consolette.UiKeys.Drag(System.String,System.String)"),
         ("DataGrid", "Mark and copy rows", "P:Consolette.GridPrompt`3.MarkedItems"),
         ("DataGrid", "Rows that come live", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
+        (Programs, "logs", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
     ];
 
     /// <summary>
@@ -54,8 +59,13 @@ internal sealed class Unreleased
     public bool Has(Option option) => _ids.Contains(option.Id);
 
     /// <summary>True for an example that needs something new.</summary>
-    public bool IsIn(Example example) =>
-        IsIn(example.Code) || OldNames.Any(old => old.Page == example.Component && old.Example == example.Name && _ids.Contains(old.With));
+    public bool IsIn(Example example) => IsIn(example.Component, example.Name, example.Code);
+
+    /// <summary>True for a program that needs something new.</summary>
+    public bool IsIn(ProgramToCopy program) => IsIn(Programs, program.Name, program.Code.Code);
+
+    private bool IsIn(string page, string name, string? code) =>
+        IsIn(code) || OldNames.Any(old => old.Page == page && old.Example == name && _ids.Contains(old.With));
 
     /// <summary>True for code that needs something with a new name.</summary>
     public bool IsIn(string? code) => code is not null && _names?.IsMatch(code) == true;

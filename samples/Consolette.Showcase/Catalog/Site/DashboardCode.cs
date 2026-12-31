@@ -1,17 +1,19 @@
 namespace Consolette.Showcase.Catalog.Site;
 
-/// <summary>
-/// A dashboard as one file that a reader can take. It is made from the files of this repository: the program, the dashboard and the class that
-/// reads the real numbers.
-/// </summary>
+/// <summary>A program in one file that a reader can take.</summary>
 /// <param name="File">The name of the file.</param>
 /// <param name="Run">The command that runs it.</param>
-/// <param name="About">Where its numbers come from.</param>
+/// <param name="About">What a reader has to know who takes it, as Markdown.</param>
 /// <param name="Code">All of it.</param>
-internal sealed record DashboardCode(string File, string Run, string About, string Code)
+internal sealed record CodeFile(string File, string Run, string About, string Code);
+
+/// <summary>
+/// A dashboard as one file. It is made from the files of this repository: the program, the dashboard and the class that reads the real numbers.
+/// </summary>
+internal static class DashboardCode
 {
     /// <summary>The file for a dashboard of <see cref="Playground.Dashboards.LiveDashboard.All"/>.</summary>
-    public static DashboardCode Of(string dashboard) => dashboard switch
+    public static CodeFile Of(string dashboard) => dashboard switch
     {
         "monitor" => Together("monitor.cs", "", "It reads the numbers of your own computer, on Windows, macOS and Linux.",
             """
@@ -78,12 +80,12 @@ internal sealed record DashboardCode(string File, string Run, string About, stri
         _ => throw new ArgumentException($"There is no program for the dashboard '{dashboard}'.", nameof(dashboard)),
     };
 
-    private static DashboardCode Together(string file, string words, string about, string program, params string[] sources)
+    private static CodeFile Together(string file, string words, string about, string program, params string[] sources)
     {
         string[][] files = [.. sources.Select(source => SiteGenerator.ReadEmbedded("code:" + source).ReplaceLineEndings("\n").Trim().Split('\n'))];
         IEnumerable<string> usings = files.SelectMany(lines => lines.Where(line => IsHead(line) && line.StartsWith("using System", StringComparison.Ordinal))).Distinct().Order(StringComparer.Ordinal);
         string types = string.Join("\n\n", files.Select(lines => string.Join('\n', lines.Where(line => !IsHead(line))).Trim()));
-        return new DashboardCode(file, $"dotnet run {file}{words}", about,
+        return new CodeFile(file, $"dotnet run {file}{words}", about,
             $"#:package Consolette@*\n\n{string.Join('\n', usings.Append("using Consolette;"))}\n\n{program.ReplaceLineEndings("\n")}\n\n{types}");
 
         static bool IsHead(string line) => line.StartsWith("using ", StringComparison.Ordinal) || line.StartsWith("namespace ", StringComparison.Ordinal);

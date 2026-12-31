@@ -33,7 +33,7 @@ public sealed partial class SiteGeneratorTests
             Assert.Contains($"data-live=\"{info.Name}\"", html);
             Assert.Contains($"\"dashboards.html#{info.Name}\"", search);
 
-            DashboardCode code = DashboardCode.Of(info.Name);
+            CodeFile code = DashboardCode.Of(info.Name);
             Assert.Equal(($"{info.Name}-code", code.File, code.Code), (file.Groups[1].Value, file.Groups[2].Value, TextOf(file.Groups[3].Value)));
             Assert.Contains($"data-copy=\"{info.Name}-code\"", html);
             Assert.Contains($"<code>{code.File}</code> and start it with <code>{code.Run}</code>", html);
@@ -46,7 +46,7 @@ public sealed partial class SiteGeneratorTests
     [MemberData(nameof(Dashboards))]
     public void The_program_of_a_dashboard_is_one_file(string name)
     {
-        DashboardCode file = DashboardCode.Of(name);
+        CodeFile file = DashboardCode.Of(name);
         string[] lines = file.Code.Split('\n');
         Assert.Equal($"{name}.cs", file.File);
         Assert.StartsWith($"dotnet run {name}.cs", file.Run);

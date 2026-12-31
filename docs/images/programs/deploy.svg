@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="232" viewBox="0 0 864 232" role="img">
+<title>A program goes online, step by step</title>
+<style>
+.f-88c7{animation:0s step-end infinite;animation-duration:9.36s}
+.l1-88c7{animation-name:l1-88c7}@keyframes l1-88c7{0%{visibility:visible}0.8547%{visibility:hidden}}
+.l2-88c7{animation-name:l2-88c7}@keyframes l2-88c7{0%{visibility:visible}1.7094%{visibility:hidden}}
+.l15-88c7{animation-name:l15-88c7}@keyframes l15-88c7{0%{visibility:visible}12.8205%{visibility:hidden}}
+.l19-88c7{animation-name:l19-88c7}@keyframes l19-88c7{0%{visibility:visible}16.2393%{visibility:hidden}}
+.l30-88c7{animation-name:l30-88c7}@keyframes l30-88c7{0%{visibility:visible}25.641%{visibility:hidden}}
+.l38-88c7{animation-name:l38-88c7}@keyframes l38-88c7{0%{visibility:visible}32.4786%{visibility:hidden}}
+.l53-88c7{animation-name:l53-88c7}@keyframes l53-88c7{0%{visibility:visible}45.2991%{visibility:hidden}}
+.l68-88c7{animation-name:l68-88c7}@keyframes l68-88c7{0%{visibility:visible}58.1197%{visibility:hidden}}
+.l83-88c7{animation-name:l83-88c7}@keyframes l83-88c7{0%{visibility:visible}70.9402%{visibility:hidden}}
+.l98-88c7{animation-name:l98-88c7}@keyframes l98-88c7{0%{visibility:visible}83.7607%{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.f-88c7{animation:none}}
+</style>
+<rect x=".5" y=".5" width="863" height="231" rx="9" fill="#0f1220" stroke="#465077" stroke-opacity=".6"/>
+<path d="M1 33.5H863" stroke="#465077" stroke-opacity=".6"/>
+<circle cx="22" cy="17" r="4" fill="#9d8cff"/><circle cx="38" cy="17" r="4" fill="#5eead4"/><circle cx="54" cy="17" r="4" fill="#4ade80"/>
+<text x="432" y="22" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="13" fill="#8f98ba">A program goes online, step by step</text>
+<g transform="translate(18 52)">
+<g font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="15" fill="#e3e7f5" xml:space="preserve">
+<g class="f-88c7 l19-88c7" visibility="hidden" style="animation-delay:-9.36s"><text x="0" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">?</text>
+<text x="18" y="13" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="700">Where to?</text></g>
+<g class="f-88c7 l98-88c7" style="animation-delay:-7.84s"><text x="0" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="13" textLength="81" lengthAdjust="spacingAndGlyphs">Where to?</text>
+<text x="117" y="13" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">staging</text></g>
+<g class="f-88c7 l19-88c7" visibility="hidden" style="animation-delay:-9.36s"><text x="0" y="31" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ staging</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.84s"><g id="r0-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M6.75 20.25h0M2.25 24.75h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.76s"><g id="r1-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M6.75 20.25h0M6.75 24.75h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M6.75 20.25h0M6.75 24.75h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 20.25h0M6.75 24.75h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 20.25h0M6.75 24.75h0M2.25 29.25h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 24.75h0M2.25 29.25h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 24.75h0M2.25 29.25h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M2.25 24.75h0M2.25 29.25h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M2.25 24.75h0M2.25 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M6.75 20.25h0M2.25 24.75h0M2.25 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.04s"><use href="#r0-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.96s"><use href="#r1-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 20.25h0M6.75 20.25h0M6.75 24.75h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text>
+<text x="279" y="31" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 20.25h0M6.75 24.75h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text>
+<text x="279" y="31" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.72s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 20.25h0M6.75 24.75h0M2.25 29.25h0M6.75 29.25h0"/>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Check</text>
+<text x="279" y="31" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l83-88c7" style="animation-delay:-6.64s"><text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="31" textLength="45" lengthAdjust="spacingAndGlyphs">Check</text>
+<text x="261" y="31" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l19-88c7" visibility="hidden" style="animation-delay:-9.36s"><text x="18" y="49" textLength="90" lengthAdjust="spacingAndGlyphs">production</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.84s"><g id="r2-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M24.75 38.25h0M20.25 42.75h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.76s"><g id="r3-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M24.75 38.25h0M24.75 42.75h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M24.75 38.25h0M24.75 42.75h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 38.25h0M24.75 42.75h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 38.25h0M24.75 42.75h0M20.25 47.25h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 42.75h0M20.25 47.25h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 42.75h0M20.25 47.25h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M20.25 42.75h0M20.25 47.25h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M20.25 42.75h0M20.25 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M24.75 38.25h0M20.25 42.75h0M20.25 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.04s"><use href="#r2-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.96s"><use href="#r3-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 38.25h0M24.75 38.25h0M24.75 42.75h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text>
+<text x="279" y="49" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 38.25h0M24.75 42.75h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text>
+<text x="279" y="49" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.72s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 38.25h0M24.75 42.75h0M20.25 47.25h0M24.75 47.25h0"/>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="700">Everything is committed</text>
+<text x="279" y="49" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l83-88c7" style="animation-delay:-6.64s"><text x="18" y="49" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="36" y="49" textLength="207" lengthAdjust="spacingAndGlyphs">Everything is committed</text>
+<text x="261" y="49" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l19-88c7" visibility="hidden" style="animation-delay:-9.36s"><text x="18" y="67" textLength="18" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="45" y="67" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">move</text>
+<text x="108" y="67" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="162" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">choose</text>
+<text x="243" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="279" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="360" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">type</text>
+<text x="405" y="67" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">to filter</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-7.84s"><text x="36" y="67" textLength="198" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">git status --porcelain</text></g>
+<g class="f-88c7 l83-88c7" style="animation-delay:-6.64s"><text x="18" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="36" y="67" textLength="45" lengthAdjust="spacingAndGlyphs">Tests</text>
+<text x="261" y="67" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.84s"><g id="r4-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M24.75 74.25h0M20.25 78.75h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.76s"><g id="r5-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M24.75 74.25h0M24.75 78.75h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M24.75 74.25h0M24.75 78.75h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 74.25h0M24.75 78.75h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.52s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 74.25h0M24.75 78.75h0M20.25 83.25h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.44s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 78.75h0M20.25 83.25h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.36s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 78.75h0M20.25 83.25h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.28s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M20.25 78.75h0M20.25 83.25h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M20.25 78.75h0M20.25 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.12s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M24.75 74.25h0M20.25 78.75h0M20.25 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-7.04s"><use href="#r4-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.96s"><use href="#r5-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.88s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M20.25 74.25h0M24.75 74.25h0M24.75 78.75h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.8s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 74.25h0M24.75 78.75h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.72s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M24.75 74.25h0M24.75 78.75h0M20.25 83.25h0M24.75 83.25h0"/>
+<text x="36" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Tests</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.64s"><g id="r6-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.56s"><g id="r7-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.48s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.4s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.32s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.24s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.16s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-6.08s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M6.75 78.75h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l2-88c7" visibility="hidden" style="animation-delay:-6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 74.25h0M6.75 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.84s"><use href="#r6-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.76s"><use href="#r7-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.68s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0M6.75 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.52s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 74.25h0M6.75 74.25h0M2.25 78.75h0M2.25 83.25h0"/>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="700">Build</text>
+<text x="279" y="85" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l68-88c7" style="animation-delay:-5.44s"><text x="0" y="85" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="85" textLength="45" lengthAdjust="spacingAndGlyphs">Build</text>
+<text x="261" y="85" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-7.84s"><text x="36" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">dotnet test</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-6.64s"><text x="18" y="103" textLength="468" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">dotnet publish src/Shop --output online/staging.next</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.44s"><g id="r8-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.36s"><g id="r9-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.28s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.2s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.12s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-5.04s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l2-88c7" visibility="hidden" style="animation-delay:-4.96s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.8s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.72s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M2.25 96.75h0M2.25 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.64s"><use href="#r8-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.56s"><use href="#r9-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.48s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 92.25h0M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text>
+<text x="279" y="103" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.4s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text>
+<text x="279" y="103" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.32s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 92.25h0M6.75 96.75h0M2.25 101.25h0M6.75 101.25h0"/>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="700">Switch over</text>
+<text x="279" y="103" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l53-88c7" style="animation-delay:-4.24s"><text x="0" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="103" textLength="99" lengthAdjust="spacingAndGlyphs">Switch over</text>
+<text x="261" y="103" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-7.84s"><text x="0" y="121" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
+<text x="18" y="121" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Build</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-6.64s"><text x="0" y="121" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
+<text x="18" y="121" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Switch over</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-5.44s"><text x="18" y="121" textLength="378" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">online/staging.next becomes online/staging</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.24s"><g id="r10-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.16s"><g id="r11-88c7"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4.08s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-4s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l2-88c7" visibility="hidden" style="animation-delay:-3.92s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M2.25 114.75h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.76s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.68s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.6s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.52s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M6.75 110.25h0M6.75 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.44s"><use href="#r10-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.36s"><use href="#r11-88c7"/></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.28s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0M6.75 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text>
+<text x="279" y="121" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.2s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M2.25 114.75h0M2.25 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text>
+<text x="279" y="121" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l1-88c7" visibility="hidden" style="animation-delay:-3.12s"><path fill="none" stroke="#9d8cff" stroke-width="2.7" stroke-linecap="round" d="M2.25 110.25h0M6.75 110.25h0M2.25 114.75h0M2.25 119.25h0"/>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="700">The page answers</text>
+<text x="279" y="121" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1 s</text></g>
+<g class="f-88c7 l38-88c7" style="animation-delay:-3.04s"><text x="0" y="121" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="121" textLength="144" lengthAdjust="spacingAndGlyphs">The page answers</text>
+<text x="261" y="121" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">1.2 s</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-7.84s"><text x="0" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
+<text x="18" y="139" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Switch over</text></g>
+<g class="f-88c7 l30-88c7" visibility="hidden" style="animation-delay:-6.64s"><text x="0" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
+<text x="18" y="139" textLength="144" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">The page answers</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-4.24s"><text x="18" y="139" textLength="171" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">https://example.com</text></g>
+<g class="f-88c7 l38-88c7" style="animation-delay:-3.04s"><text x="0" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<text x="18" y="139" textLength="243" lengthAdjust="spacingAndGlyphs" fill="#4ade80">staging has the new version</text></g>
+<g class="f-88c7 l15-88c7" visibility="hidden" style="animation-delay:-7.84s"><text x="0" y="157" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
+<text x="18" y="157" textLength="144" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">The page answers</text></g>
+</g>
+</g>
+</svg>
+<!-- deploy.cs A86F7E785E0B1AD4 -->

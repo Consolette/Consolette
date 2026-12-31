@@ -88,7 +88,7 @@ internal sealed partial class SiteWriter
         var html = new StringBuilder($"<section class=\"sheet cells ground\"><div class=\"full\"><h2 id=\"components\"><a href=\"#components\">{_topics.Count} components</a></h2><div class=\"poster\">");
         foreach (Topic topic in Chosen.Select(name => _topics.Find(t => t.Name == name)).OfType<Topic>())
             if (CoverOf(topic) is { } example) html.Append(Thumb(example, topic, topic.Name));
-        return html.Append($"</div><p><a class=\"button\" href=\"{ComponentsFile}\">See all {_topics.Count}</a></p></div></section>\n").ToString();
+        return html.Append($"</div><p><a class=\"button\" href=\"{ComponentsFile}\">See all {_topics.Count}</a> <a href=\"{ProgramsFile}\">Whole programs to copy</a></p></div></section>\n").ToString();
     }
 
     /// <summary>The command "cui": four lines for a shell with what they print, side by side like the parts of one terminal.</summary>

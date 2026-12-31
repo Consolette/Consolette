@@ -341,7 +341,7 @@ def bar(self):
 def room(self):
     """Every kind of page in windows between the two sizes in which site_check.py opens all pages: nothing lies on something else."""
     page = self.open("index.html", lives=False)
-    for name in ("index", "dashboards", "components", "table", "spinner", "toast", "themes", "recipes", "shells", "getting-started", "playground", "emoji", "reference"):
+    for name in ("index", "dashboards", "programs", "components", "table", "spinner", "toast", "themes", "recipes", "shells", "getting-started", "playground", "emoji", "reference"):
         page.go(self.base + name + ".html")
         for wide in (320, 480, 640, 799, 800, 860, 916, 1024, 1100, 1920):
             page.size(wide, 900, touch=wide < 700)

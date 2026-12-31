@@ -376,8 +376,10 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
         long pages = sizes[false].Sum(), markdown = sizes[true].Sum();
         int examples = Catalog.Catalog.All.Count;
         int dashboards = LiveDashboard.All.Count; // each has a film for three widths, a picture and its whole program
+        int programs = ProgramToCopy.All().Count; // each has a film and its whole file
         int options = Catalog.Catalog.Components.Sum(component => OptionLists.Of(component).Sum(list => list.Options.Count)); // each is one row on its page
-        Assert.True(pages < 1_000_000 + examples * 6_000 + dashboards * 150_000 + options * 350, $"the pages have {pages:N0} bytes for {examples} examples, {dashboards} dashboards and {options} options");
+        Assert.True(pages < 1_000_000 + examples * 6_000 + (dashboards + programs) * 150_000 + options * 350,
+            $"the pages have {pages:N0} bytes for {examples} examples, {dashboards} dashboards, {programs} programs and {options} options");
         Assert.True(markdown < 2 * (examples * 700 + options * 120), $"the Markdown has {markdown:N0} bytes"); // once alone and once in llms-full.txt
     }
 

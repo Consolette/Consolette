@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Consolette.Showcase.Catalog.Reference;
+using Consolette.Showcase.Catalog.Site;
 using Xunit;
 
 namespace Consolette.Showcase.Tests;
@@ -183,23 +184,24 @@ public sealed class ReferenceTests
         }
     }
 
-    /// <summary>The code of these examples has only names that are not new. What came in the same version says that they are.</summary>
+    /// <summary>The code of these examples and programs has only names that are not new. What came in the same version says that they are.</summary>
     [Fact]
     public void An_example_can_be_new_without_a_new_name()
     {
         foreach ((string page, string name, string with) in Unreleased.OldNames)
         {
-            Catalog.Example example = Catalog.Catalog.Entries.Single(entry => entry.Name == page).Examples.Single(example => example.Name == name);
+            ProgramToCopy? program = page == Unreleased.Programs ? ProgramToCopy.All().Single(program => program.Name == name) : null;
+            Catalog.Example? example = program is null ? Catalog.Catalog.Entries.Single(entry => entry.Name == page).Examples.Single(example => example.Name == name) : null;
             string file = Path.Combine(Path.GetTempPath(), $"consolette-older-{Guid.NewGuid():N}.xml");
             WriteOlder(file, with);
             try
             {
                 var unreleased = new Unreleased(file);
-                Assert.True(unreleased.IsIn(example));
-                Assert.False(unreleased.IsIn(example.Code)); // it would not need to be in this table
-                Assert.False(unreleased.IsIn(example with { Name = "Another one" }));
-                Assert.False(unreleased.IsIn(example with { Component = "Rule" }));
-                Assert.False(new Unreleased(null).IsIn(example));
+                Assert.True(program is null ? unreleased.IsIn(example!) : unreleased.IsIn(program));
+                Assert.False(unreleased.IsIn(program?.Code.Code ?? example!.Code)); // it would not need to be in this table
+                Assert.False(program is null ? unreleased.IsIn(example! with { Name = "Another one" }) : unreleased.IsIn(program with { Name = "another" }));
+                Assert.False(program is null ? unreleased.IsIn(example! with { Component = "Rule" }) : unreleased.IsIn(program.Code.Code));
+                Assert.False(program is null ? new Unreleased(null).IsIn(example!) : new Unreleased(null).IsIn(program));
             }
             finally
             {

@@ -147,6 +147,22 @@ UI.FullScreen(window, keys => keys.On("r", "reload", () => UI.Toast("Loaded")));
 
 With `keys.Mouse()` people can click, too: buttons, rows, tabs and days (from version 0.2). Live data, dialogs and a list of all commands: [screens](docs/GUIDE.md#a-screen-of-several-parts), [on top of the screen](docs/GUIDE.md#on-top-of-the-screen).
 
+## Programs to copy
+
+![A film of a chat in the terminal: somebody types a question, and the answer comes word by word, with a table and code](docs/images/programs/chat.svg)
+
+This chat with an AI model is a single file with fewer than 100 lines. There are five such programs. Take the file you like, start it with one line, for example `dotnet run chat.cs`, and change what you need:
+
+| | |
+|---|---|
+| [chat.cs](samples/Programs/chat.cs) | talks to an AI model, and the answer comes word by word |
+| [dashboard.cs](samples/Programs/dashboard.cs) | shows numbers that move in the whole window: cards, a chart and a table |
+| [setup.cs](samples/Programs/setup.cs) | asks for settings page by page and writes them into a JSON file |
+| [deploy.cs](samples/Programs/deploy.cs) | puts a program online, and takes everything back when a step fails |
+| [logs.cs](samples/Programs/logs.cs) | reads a log while it grows, and filters while you type |
+
+[A film of every program, and a button to copy it](https://consolette.github.io/Consolette/programs.html). `dashboard.cs` and `logs.cs` need version 0.2.
+
 ## Art from text
 
 ![Five words in large letters: Ship it leans to the right in flowing colors, Ready has a shadow, 2.0 has depth, Good morning is drawn with thin lines, 98.7 percent in small letters](docs/images/art.svg)

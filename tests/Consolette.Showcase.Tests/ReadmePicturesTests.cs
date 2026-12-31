@@ -98,7 +98,7 @@ public class ReadmePicturesTests
     /// <summary>A link to a heading or a file that does not exist helps nobody.</summary>
     [Theory]
     [InlineData("README.md"), InlineData("CONTRIBUTING.md"), InlineData("AGENTS.md"), InlineData("CHANGELOG.md"), InlineData("docs/GUIDE.md"), InlineData("docs/FEATURES.md"), InlineData("docs/EXTENDING.md")]
-    [InlineData("docs/NEW_COMPONENT.md"), InlineData("docs/SHELLS.md"), InlineData("docs/WORDS.md"), InlineData("docs/DECISIONS.md")]
+    [InlineData("docs/NEW_COMPONENT.md"), InlineData("docs/SHELLS.md"), InlineData("docs/WORDS.md"), InlineData("docs/DECISIONS.md"), InlineData("samples/Programs/README.md")]
     public void EveryLink_LeadsSomewhere(string page)
     {
         string file = Path.Combine(Root, page);

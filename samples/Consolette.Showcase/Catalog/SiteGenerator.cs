@@ -70,7 +70,7 @@ internal sealed partial class SiteWriter
                 : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
         }
 
-        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, DashboardsFile, PlaygroundFile, ReferenceFile, "404.html" };
+        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, DashboardsFile, ProgramsFile, PlaygroundFile, ReferenceFile, "404.html" };
         string Free(string name)
         {
             string file = name + ".html";
@@ -98,6 +98,7 @@ internal sealed partial class SiteWriter
         ReferencePage();
         ComponentsPage();
         DashboardsPage();
+        ProgramsPage();
         if (HasProgram)
         {
             PlaygroundPage();
@@ -218,6 +219,7 @@ internal sealed partial class SiteWriter
         yield return ("getting-started.html", "Getting started");
         yield return (ComponentsFile, "Components");
         yield return (DashboardsFile, "Dashboards");
+        yield return (ProgramsFile, "Programs");
         // "#try" says that somebody wants to play: the page begins at once.
         if (HasProgram) yield return (PlaygroundFile + "#try", "Playground");
         foreach (Topic topic in _topics.Where(t => t.Name is "Themes" or "Recipes")) yield return (topic.File, topic.Name);
@@ -419,6 +421,7 @@ internal sealed partial class SiteWriter
         foreach (var (name, why) in new[] { ("Recipes", "short answers to “how do I do that?”"), ("Table", "all looks and options of tables"), ("Themes", "every set of colors with the same picture") })
             if (_topics.FirstOrDefault(t => t.Name == name) is { } topic) body.Append($"<li><a href=\"{topic.File}\">{name}</a>: {why}</li>");
         foreach (TextPage text in _texts) body.Append($"<li><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a></li>");
+        body.Append($"<li><a href=\"{ProgramsFile}\">Programs to copy</a>: a chat with an AI model, a setup, a deployment and more, each in one file</li>");
         body.Append($"<li><a href=\"{ComponentsFile}\">Components</a>: everything at a glance</li></ul></div></div>");
         Page("getting-started.html", "Getting started", Description, body.Insert(listed, OnThisPage(parts)).ToString(), head: PlainLink("getting-started.html"));
         _plain.Add(new PlainPage(Start, "Getting started", "getting-started.md", Description, plain.ToString()));

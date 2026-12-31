@@ -1,6 +1,6 @@
 # Guide
 
-Every example below is compiled and run before a commit, and the text under it is exactly what it prints. The pictures are drawn by the library itself. Short of time? [FEATURES.md](FEATURES.md) has one line of code for every task.
+Every example below is compiled and run before a commit, and the text under it is exactly what it prints. The pictures are drawn by the library itself. Short of time? [FEATURES.md](FEATURES.md) has one line of code for every task, and [five programs to copy](../samples/Programs/README.md) are ready to start: a chat, a dashboard, a setup, a deploy and a log.
 
 - [Messages](#messages)
 - [A table with your own columns](#a-table-with-your-own-columns)

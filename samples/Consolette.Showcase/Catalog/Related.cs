@@ -120,7 +120,7 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
             ("MultiSelect", "which ones, not the order"), ("Select", "only one item"), ("DataGrid", "sort by a column")),
         ["Confirm"] = new(["yes no", "are you sure", "boolean", "y/n", "ok cancel", "question"],
             ("Toggle", "a setting that stays"), ("Dialog", "lies on the picture, own buttons"), ("Select", "more than two answers")),
-        ["TextArea"] = new(["multiline", "editor", "long text", "comment", "notes", "chat", "edit text"],
+        ["TextArea"] = new(["multiline", "editor", "long text", "comment", "notes", "chat message", "edit text"],
             ("TextBox", "one line"), ("Pager", "only to read"), ("Markdown", "show the text with headings"), ("Form", "several questions")),
         ["FilePicker"] = new(["open file", "browse files", "folder", "several files", "save file", "upload", "file dialog"],
             ("Tree", "only show the folders"), ("SearchBox", "any long list"), ("TextPath", "show one path"), ("Select", "a few names")),
