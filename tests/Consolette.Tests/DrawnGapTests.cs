@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Consolette.Rendering;
 using Xunit;
 
@@ -225,9 +224,8 @@ public sealed class DrawnGapTests : IDisposable
     {
         UiComponent[] names = [.. Enumerable.Range(0, 8000).Select(i => (UiComponent)$"name{i}")];
         _ = new Columns(names[..100]).ToText(120);
-        var clock = Stopwatch.StartNew();
-        string text = new Columns(names).ToText(120);
-        Assert.True(clock.ElapsedMilliseconds < 1500, $"{clock.ElapsedMilliseconds} ms"); // it was 3 to 7 seconds
+        string text = "";
+        Speed.AssertFast(1500, () => text = new Columns(names).ToText(120)); // it was 3 to 7 seconds
         Assert.Contains("name7999", text, StringComparison.Ordinal);
     }
 
@@ -275,9 +273,10 @@ public sealed class DrawnGapTests : IDisposable
     public void Large_shapes_are_quick()
     {
         _ = new Canvas(40, 20).Disc(20, 10, 5).ToText(40);
-        var clock = Stopwatch.StartNew();
-        for (int i = 0; i < 20; i++) new Canvas(40, 20).Disc(20, 10, 9000).Line(-49_000, 0, 49_000, 19).Circle(9000, 10, 9000).ToText(40);
-        Assert.True(clock.ElapsedMilliseconds < 1000, $"{clock.ElapsedMilliseconds} ms");
+        Speed.AssertFast(1000, () =>
+        {
+            for (int i = 0; i < 20; i++) new Canvas(40, 20).Disc(20, 10, 9000).Line(-49_000, 0, 49_000, 19).Circle(9000, 10, 9000).ToText(40);
+        });
     }
 
     // ------------------------------------------------------------------ colors
