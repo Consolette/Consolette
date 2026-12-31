@@ -18,10 +18,12 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     /// <summary>True while a letter belongs to a text, so it is not a key of the program.</summary>
     private protected virtual bool IsTyping => false;
 
-    /// <summary>The keys for the last line of a window. Enter is there only while it does something else than to answer.</summary>
+    /// <summary>
+    /// The keys for the last line of a window. In a narrow one the last names are left out, so a question with many keys has Enter at its usual place here.
+    /// </summary>
     private protected virtual IEnumerable<(string Key, string Text)> PartKeys => [];
 
-    /// <summary>The key that gives the answer to the program. It has a name only when somebody wants the answer.</summary>
+    /// <summary>The key that gives the answer to the program, for a question that does not name it in <see cref="PartKeys"/>.</summary>
     private protected virtual (string Key, string Text) AnswerKey => ("Enter", EnterDoes ?? "choose");
 
     /// <summary>False while Enter does something of the question itself, such as to sort a table. Then <see cref="PartKeys"/> says what.</summary>
@@ -60,8 +62,17 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
 
     bool IKeyTaker.IsTyping => IsTyping;
 
-    IEnumerable<(string Key, string Text)> IKeyTaker.Keys =>
-        Marking?.MarkKeys is { Length: > 0 } marked ? marked : _onAnswer is null || !EnterAnswers ? PartKeys : [.. PartKeys, AnswerKey];
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys
+    {
+        get
+        {
+            if (Marking?.MarkKeys is { Length: > 0 } marked) return marked;
+            (string Key, string Text) answer = AnswerKey;
+            (string Key, string Text)[] keys = [.. PartKeys];
+            if (_onAnswer is null && EnterAnswers) return keys.Where(key => key.Key != answer.Key); // nobody wants the answer
+            return keys.Any(key => key.Key == answer.Key) ? keys : [.. keys, answer];
+        }
+    }
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key)
     {
@@ -324,7 +335,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : IFilteredByTyping
     private protected override bool EnterAnswers => !EnterOpens;
 
     private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        KeysFor("↑↓").Where(key => key.Key != "Esc" && (key.Key != "Enter" || EnterOpens)).Append(("Esc", "show all")).Where(key => key.Item1 != "Esc" || _slash || _filter.Text.Length > 0);
+        KeysFor("↑↓").Where(key => key.Key != "Esc").Append(("Esc", "show all")).Where(key => key.Item1 != "Esc" || _slash || _filter.Text.Length > 0);
 
     private protected override List<Row> Layout(int width, UiTheme theme) => UiScreen.IsForPipe && !UI.Plain ? Printed(width, theme) : base.Layout(width, theme);
 
@@ -350,7 +361,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override bool EnterAnswers => !_inHead && (!_filtering || TakesWhileFiltering);
 
     private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        LineKeysIn(Seen).Where(key => key.Key switch { "q" or "?" => false, "Enter" => !EnterAnswers, "Esc" => IsTyping, _ => true }).Append(("Shift+↑↓", "mark"));
+        LineKeysIn(Seen).Where(key => key.Key is not ("q" or "?") && (key.Key != "Esc" || IsTyping)).Append(("Shift+↑↓", "mark"));
 }
 
 public abstract partial class CustomPrompt<T>

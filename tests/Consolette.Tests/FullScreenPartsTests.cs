@@ -226,11 +226,11 @@ public sealed class FullScreenPartsTests
     /// <summary>In a window as everywhere else, the last line says what Enter does at this moment, and it says it once.</summary>
     [Theory]
     [InlineData(false, false, "", "")]
-    [InlineData(false, true, "choose", "choose")]
+    [InlineData(false, true, "take", "take")]
     [InlineData(true, false, "details", "details")]
     [InlineData(true, true, "details", "details")] // nothing is chosen in a table that is only looked at
     [InlineData(true, false, "details", "done", false)]
-    [InlineData(false, true, "choose", "choose", false)]
+    [InlineData(false, true, "take", "take", false)]
     public void The_last_line_says_what_Enter_does_in_a_table(bool looks, bool answers, string onRow, string inFilter, bool typing = true)
     {
         int taken = 0;
@@ -259,11 +259,26 @@ public sealed class FullScreenPartsTests
             .Down().Look(w => Assert.Equal(answers ? "choose" : "", Enter(w))).Type("q"), width: 120);
     }
 
+    /// <summary>What does not fit into the last line is left out, but not what the most important key does.</summary>
+    [Fact]
+    public void A_narrow_window_still_says_what_Enter_does()
+    {
+        (string, UiComponent)[] parts =
+        [
+            ("take", new DataGrid<string>("Towns", ["Bury", "Leeds"]).Column("Name", x => x).OnAnswer(_ => { })),
+            ("done", new MultiDataGrid<string>("Towns", ["Bury", "Leeds"]).Column("Name", x => x).OnAnswer(_ => { })),
+            ("choose", new Select<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })),
+            ("done", new MultiSelect<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })), // Space chooses
+            ("done", new Arrange<string>("Towns").Items(["Bury", "Leeds"]).OnAnswer(_ => { })),
+        ];
+        foreach ((string does, UiComponent part) in parts) Test(() => part, keys => keys.Look(w => Assert.Equal(does, Enter(w))).Type("q"), width: 60);
+    }
+
     /// <summary>What the last line says about Enter.</summary>
     private static string Enter(Recording window)
     {
         Assert.InRange(Regex.Count(Last(window), "Enter"), 0, 1);
-        return Regex.Match(Last(window), "Enter (.+?)(  |$)").Groups[1].Value;
+        return Regex.Match(Last(window), "Enter (.+?)(  | …|$)").Groups[1].Value;
     }
 
     // ------------------------------------------------------------------ typing where letters are keys of the program
