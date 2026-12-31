@@ -1018,11 +1018,28 @@ The English text is the key, and a text without a translation stays English. `{0
 ```csharp
 UI.Highlight("GET https://shop.example.com/cart took 23.5 ms from 10.0.0.7");  // numbers, addresses, paths and dates get a color
 UI.Copy("7F3A-22-KLM");                                                        // into the clipboard, also through SSH
-UI.Notify("Backup", "1,204 files are safe");                            // a message on the desktop
+UI.Notify("Backup", "1,204 files are safe");                                   // a message on the desktop
 UI.Terminal.Print();                                                           // what was found: colors, background, pictures and more
 ```
 
 A `Picture` and a `Canvas` have real pixels in terminals that can draw them (kitty, Ghostty, WezTerm, foot, iTerm2 and others) and colored blocks everywhere else. A photo with real pixels is at most as high as the window. A terminal can refuse the clipboard and nobody hears of it, so show the text too. `UI.Copy` and `UI.Notify` return false when it is known that they do not work. Nothing of this happens in a pipe, in a file or on a build server.
+
+### What the tab says
+
+A person with ten tabs does not want to look into each of them. So the tab says what your program does, and you write nothing for it: it works, with the percent and the name of the task. It waits for an answer. It is done, or something went wrong.
+
+```csharp
+UI.Progress("Backup", 3, task =>
+{
+    task.Advance();                                  // it works, 33%
+    if (!UI.Confirm("Delete the old ones?")) return; // it waits for an answer
+    task.Advance(2);
+});                                                  // it is done
+```
+
+After an error it says why: the step that failed, the last `UI.Error` or the message of the exception. iTerm2 and Rex show all of it. Windows Terminal, Ghostty, WezTerm, VS Code and ConEmu show the progress. In a script the end of one program says nothing, because the next step follows. `UI.TabProgress = false` switches it off.
+
+### What the user decides
 
 The user decides with variables, for every program:
 

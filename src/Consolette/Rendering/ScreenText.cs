@@ -15,6 +15,29 @@ public static partial class ScreenText
         return string.Join('\n', rows);
     }
 
+    /// <summary>A text for a code of the terminal: in one line, without signs that nobody sees, and with whole signs in at most <paramref name="mostBytes"/>.</summary>
+    internal static string OneLine(string? text, int mostBytes)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        char[] signs = RowKit.Clean(text).ToCharArray();
+        for (int i = 0; i < signs.Length; i++)
+        {
+            if (char.IsControl(signs[i]) || signs[i] is '\u2028' or '\u2029') signs[i] = ' ';
+        }
+
+        string line = new string(signs).Trim();
+        int end = 0;
+        for (int bytes = 0; end < line.Length;)
+        {
+            int length = CharacterWidth.NextCluster(line.AsSpan(end), out _);
+            bytes += Encoding.UTF8.GetByteCount(line.AsSpan(end, length));
+            if (bytes > mostBytes) break;
+            end += length;
+        }
+
+        return line[..end];
+    }
+
     internal static string PlainRow(ScreenBuffer buffer, int row)
     {
         var text = new StringBuilder(buffer.Width);

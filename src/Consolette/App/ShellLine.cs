@@ -32,6 +32,8 @@ internal sealed class ShellLine : WordPrompt<ShellLine, string>
         }
     }
 
+    private protected override string WaitsFor => string.Empty;
+
     private protected override bool HasSuggestions => true;
 
     private protected override void LookUp(SuggestList list, bool all) => _suggestions.Fill(list, Text, CursorPosition, all);

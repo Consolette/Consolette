@@ -61,6 +61,8 @@ internal sealed class DeviceOutput(Action<ReadOnlySpan<byte>> write, Func<(int W
 
     internal override bool CanCopy => TerminalDetection.CanCopy();
 
+    internal override StateTeller? Teller => StateTeller.OfConsole;
+
     internal override void WriteText(string text) => write(Encoding.UTF8.GetBytes(text));
 
     internal override void WriteBytes(ReadOnlySpan<byte> bytes) => write(bytes);

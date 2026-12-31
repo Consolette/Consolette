@@ -56,6 +56,8 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private protected override bool IsCareful => Shape.Careful;
 
+    private protected override string WaitsFor => Shape.Careful ? "permission" : base.WaitsFor;
+
     private ConfirmStyle Shape => _look ?? (_word is not null ? WordLook : null) ?? (InForm && UI.Prompts.ConfirmStyle.Shape == ConfirmShape.Letters && !UI.Prompts.ConfirmStyle.Ascii ? ConfirmStyles.Toggle : UI.Prompts.ConfirmStyle);
 
     private protected override PromptStyle OwnLook => Shape.Question ?? base.OwnLook;

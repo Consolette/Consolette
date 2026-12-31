@@ -236,11 +236,15 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
                 if (tasks.Count == 0) return default;
                 ProgressTask.Moment sum = ProgressTask.Sum(tasks, different: !progress._columns.HasAmount);
                 int percent = (int)((sum.Part ?? 0) * 100);
-                if (tasks.Exists(t => t.State == WorkState.Failed)) return new TabState(2, percent);
-                if (sum.State == WorkState.Paused) return new TabState(4, percent);
-                return tasks is [{ Max: null, State: WorkState.Running }] ? new TabState(3, 0) : new TabState(1, percent);
+                if (tasks.Exists(t => t.State == WorkState.Failed)) return new TabState(TabState.Failed, percent);
+                if (sum.State == WorkState.Paused) return new TabState(TabState.Paused, percent);
+                return tasks is [{ Max: null, State: WorkState.Running }] ? new TabState(TabState.Moving, 0) : new TabState(1, percent);
             }
         }
+
+        internal override string? Doing => progress.Tasks is [{ } only] ? only.Name : progress.Tasks.FirstOrDefault(t => t.State == WorkState.Running)?.Name;
+
+        internal override string? Failure => progress.Tasks.FirstOrDefault(t => t.State == WorkState.Failed) is { } failed ? Because(failed.Name, failed.NoteText) : Doing;
     }
 
     // ------------------------------------------------------------------ the picture

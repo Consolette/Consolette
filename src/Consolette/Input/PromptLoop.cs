@@ -56,6 +56,7 @@ internal static class PromptLoop
         keys = pastes;
         var early = new List<(ConsoleKeyInfo Key, int Paste)>(); // typed while an answer is checked, so they are for the next question
         bool live = output.IsInteractive;
+        StateTeller? teller = live ? output.Teller : null;
         var region = PromptRegion.For(question, output);
         UiScreen? screen = null;
         List<Row>? shown = null;
@@ -98,6 +99,7 @@ internal static class PromptLoop
         if (sleep is not null) pulse = Pulse.OfProgram();
         (turn.Aside, turn.Back) = (StepAside, ComeBack);
         string end = Said("cancelled");
+        teller?.GoOn();
         try
         {
             if (live && question.UsesWindow) screen = new UiScreen(GuideOutput.Without(output));
@@ -132,6 +134,7 @@ internal static class PromptLoop
                 }
 
                 if (live) Draw(Math.Max(0, (int)Math.Ceiling(left?.TotalSeconds ?? -1)));
+                Tell();
                 if (!seen) (seen, lastKey) = (true, clock.GetTimestamp()); // nobody can answer a question that is not there yet
                 if (drops) DropEarlyKeys();
                 if (keys is null)
@@ -180,6 +183,23 @@ internal static class PromptLoop
             // the cursor would stay hidden.
             Finish();
             throw;
+        }
+
+        // Somebody has to answer. A person with many tabs sees that now.
+        void Tell()
+        {
+            if (teller is null) return;
+            lock (drawing)
+            {
+                if (sleeps || aside) return;
+                StateReport report = question.WaitsFor is { Length: > 0 } kind ? new StateReport(ProgramState.Blocked, Text: question.Name, Kind: kind) : teller.Rest;
+                output.WriteCodes(teller.Say(question, report), unseen: true);
+            }
+        }
+
+        void Untell()
+        {
+            if (teller is not null) output.WriteCodes(teller.Answered(question, isHere: question.Patience is null || clock.GetElapsedTime(lastKey) < question.Patience), unseen: true);
         }
 
         // The time before the next key of a test passes at once, and what lies below the question moves too.
@@ -272,6 +292,7 @@ internal static class PromptLoop
                 CopyKey.Forget(turn);
                 if (live) region.Erase();
                 if (on.Length > 0) region.WriteCodes(off);
+                Untell();
                 if (inText) region.Close();
             }
         }
@@ -296,6 +317,7 @@ internal static class PromptLoop
                 sleeps = true;
                 CopyKey.Forget(turn);
                 if (!aside && live) region.WriteCodes(region.ToTheEnd + off);
+                if (teller is not null) output.WriteCodes(teller.Sleep(), unseen: true);
             }
         }
 
@@ -305,6 +327,7 @@ internal static class PromptLoop
             {
                 if (!sleeps && !stopped && pulse?.MayHaveStopped != true) return; // zsh says "go on" to programs too that never stopped
                 sleeps = false;
+                teller?.Wake();
                 if (aside) return;
                 if (on.Length > 0) region.WriteCodes(on);
                 region.Forget();
@@ -400,6 +423,7 @@ internal static class PromptLoop
             else if (region.KeepsLine && question.LastRow(end) is { } last) region.ShowLast(question, last, question.Stage != PromptStage.Done);
             else if (live) region.Erase();
             if (on.Length > 0) region.WriteCodes(off);
+            Untell();
             if (inText) region.Close();
             lastMoment?.Dispose();
         }

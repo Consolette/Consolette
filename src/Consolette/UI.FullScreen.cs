@@ -552,6 +552,8 @@ public sealed partial class UiScreen : IDisposable
 
         internal override bool CanCopy => below.CanCopy;
 
+        internal override StateTeller? Teller => below.Teller;
+
         internal override void WriteUnseen(ReadOnlySpan<byte> code) => below.WriteUnseen(code);
 
         public override bool IsInteractive => below.IsInteractive;

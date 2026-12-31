@@ -23,6 +23,9 @@ public static partial class UI
         if (Interlocked.Exchange(ref _catchesErrors, 1) == 0) AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject);
     }
 
+    /// <summary>The program says that something went wrong. When it ends with an error, the tab of the terminal shows the reason.</summary>
+    private static void HasFailed(string why) => Output.Teller?.Failed(why);
+
     /// <summary>An error with the look of <see cref="CatchErrors"/>.</summary>
     internal static ExceptionView ErrorView(Exception error)
     {
@@ -41,13 +44,19 @@ public static partial class UI
         // Ctrl+C and a cancelled question are no errors. A web request that takes too long is one.
         if (error is OperationCanceledException { InnerException: not TimeoutException }) Environment.Exit(130);
 
+        if (error is Exception { Message: var why }) UiOutput.Error.Teller?.Failed(why);
+
         // Everything that moves and a full screen give the terminal back at the end of the program. The error comes after them.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => WriteCrash(error);
         Environment.Exit(1);
     }
 
     /// <summary>An answer that is wrong or missing. In a pipe or a log it stays one line, also a long one.</summary>
-    internal static void WrongAnswer(Exception error, bool wide = true) => Output.Print(new StatusIndicator().Style(Signs).Error(error.Message), wide);
+    internal static void WrongAnswer(Exception error, bool wide = true)
+    {
+        HasFailed(error.Message);
+        Output.Print(new StatusIndicator().Style(Signs).Error(error.Message), wide);
+    }
 
     private static void ShowCrash(object error, bool wide)
     {

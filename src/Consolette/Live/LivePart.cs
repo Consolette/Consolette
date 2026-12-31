@@ -1,9 +1,17 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>What the tab or the taskbar of the terminal shows. State 0 is nothing, 1 a bar, 2 an error, 3 a moving bar, 4 a pause.</summary>
 internal readonly record struct TabState(int State, int Percent)
 {
+    public const int Failed = 2, Moving = 3, Paused = 4;
+
     public string Codes => $"\x1b]9;4;{State};{Percent}\x1b\\";
+
+    /// <summary>The same in words. When a part of the work has failed, the rest still goes on.</summary>
+    public StateReport Report(string? text) =>
+        State == Paused ? new StateReport(ProgramState.Idle, Text: text) : new StateReport(ProgramState.Working, State == Moving ? null : Percent, text);
 }
 
 /// <summary>Something that moves at the bottom of the output: a progress, a status, a list of steps, a live picture.</summary>
@@ -26,6 +34,17 @@ internal abstract class LivePart
 
     /// <summary>What the tab of the terminal shows.</summary>
     internal virtual TabState Tab => default;
+
+    /// <summary>What it does now, in the words of the program. At its end what it has done.</summary>
+    internal virtual string? Doing => null;
+
+    /// <summary>Something in it went wrong.</summary>
+    internal virtual bool HasFailed => Tab.State == TabState.Failed;
+
+    /// <summary>What went wrong, for example "Copy: no room".</summary>
+    internal virtual string? Failure => Doing;
+
+    private protected static string Because(string name, string reason) => reason.Length == 0 ? name : $"{name}: {reason}";
 
     /// <summary>True when keys do something in it.</summary>
     internal virtual bool TakesKeys => false;

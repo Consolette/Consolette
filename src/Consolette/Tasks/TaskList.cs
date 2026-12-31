@@ -199,6 +199,9 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         }
     }
 
+    /// <summary>The first step that went wrong, also in a group.</summary>
+    private TaskStep? Failed => _steps.Find(step => step.State == WorkState.Failed) is { } step ? step.Parts?.Failed ?? step : null;
+
     private bool HasUndo => _steps.Exists(step => step.Undo is not null || step.Parts is { HasUndo: true });
 
     private async Task<bool> RunAll(CancellationToken cancellationToken)
@@ -311,9 +314,13 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
             {
                 List<WorkState> states = [.. list._steps.Select(s => s.State)];
                 int percent = states.Count == 0 ? 0 : states.Count(s => s.IsEnd()) * 100 / states.Count;
-                return new TabState(states.Contains(WorkState.Failed) ? 2 : 1, percent);
+                return new TabState(states.Contains(WorkState.Failed) ? TabState.Failed : 1, percent);
             }
         }
+
+        internal override string? Doing => list._steps.Find(s => s.State == WorkState.Running)?.Title;
+
+        internal override string? Failure => list.Failed is { } step ? Because(step.Title, step.Now().Text) : Doing;
     }
 
     // ------------------------------------------------------------------ the picture

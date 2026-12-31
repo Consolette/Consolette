@@ -13,10 +13,11 @@ public sealed class LiveStatus : IDisposable
     private readonly OutputLog _log = new();
     private Part? _part;
     private StyledLine _text, _first; // _first: the one that the step began with
+    private StyledLine? _last; // the word about how it went
     private SpinnerStyle _spinner = SpinnerStyles.Dots;
     private StatusStyle _look = StatusStyles.Letters;
     private EndSigns? _signs;
-    private bool _showsTime = true, _said, _disposed, _leavesNothing;
+    private bool _showsTime = true, _said, _disposed, _leavesNothing, _hasFailed;
     private long _began;
 
     internal LiveStatus(StyledLine text)
@@ -156,7 +157,7 @@ public sealed class LiveStatus : IDisposable
     private void Begin()
     {
         _began = _output.Clock.GetTimestamp();
-        _first = _text;
+        (_first, _last, _hasFailed) = (_text, null, false);
         _part = new Part(this);
         if (_stage is null) WriteBegin();
         else _stage.Begin(_part, _output);
@@ -171,7 +172,8 @@ public sealed class LiveStatus : IDisposable
         lock (_lock)
         {
             if (_disposed) return;
-            StyledLine line = (text ?? _text).Copy();
+            (_last, _hasFailed) = (text ?? _text, level == StatusLevel.Error);
+            StyledLine line = _last.Copy();
             if (_showsTime && _part is not null) line.Muted("  " + WorkText.Took(Elapsed));
             UiComponent last = new StatusIndicator().Style(EndSigns.Put(_signs, _look, SignRoom)).Show(line, level);
             if (level == StatusLevel.Error && !_log.IsEmpty) last = new Stack(last, _log.Whole(indent: 2));
@@ -191,7 +193,11 @@ public sealed class LiveStatus : IDisposable
 
     private sealed class Part(LiveStatus status) : LivePart
     {
-        internal override TabState Tab => new(3, 0);
+        internal override TabState Tab => new(TabState.Moving, 0);
+
+        internal override string Doing => (status._last ?? status._text).PlainText;
+
+        internal override bool HasFailed => status._hasFailed;
 
         internal override List<Row> Rows(int width, int height)
         {

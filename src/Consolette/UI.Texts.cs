@@ -64,7 +64,11 @@ public static partial class UI
     public static void Ok(StyledLine message) => new StatusIndicator().Style(Signs).Success(message).Print();
 
     /// <summary>Says that something went wrong.</summary>
-    public static void Error(StyledLine message) => new StatusIndicator().Style(Signs).Error(message).Print();
+    public static void Error(StyledLine message)
+    {
+        HasFailed(message.Plain());
+        new StatusIndicator().Style(Signs).Error(message).Print();
+    }
 
     /// <summary>Says that something needs attention.</summary>
     public static void Warn(StyledLine message) => new StatusIndicator().Style(Signs).Warning(message).Print();

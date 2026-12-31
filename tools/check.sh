@@ -62,6 +62,7 @@ run typing   python3 tests/terminal/typing_check.py &
 run files    python3 tests/terminal/files_check.py &
 run ask      python3 tests/terminal/ask_check.py &
 run agent    python3 tests/terminal/agent_check.py &
+run state    python3 tests/terminal/state_check.py &
 run layer    python3 tests/terminal/layer_check.py &
 run turn     python3 tests/terminal/turn_check.py &
 run grid     python3 tests/terminal/grid_check.py &
@@ -79,7 +80,7 @@ run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/
 wait
 
 red=0
-for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent features plays play shells release homebrew package size; do
+for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state features plays play shells release homebrew package size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else

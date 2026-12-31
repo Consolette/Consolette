@@ -15,7 +15,7 @@ public sealed class MemoryScreen : UiOutput
 {
     private readonly TestTerminal _terminal;
     private readonly StringBuilder _codes = new();
-    private readonly LiveStage _stage = new(drawsByItself: false);
+    private readonly LiveStage _stage;
     private readonly HandClock _clock = new();
 
     /// <summary>An empty window of this size.</summary>
@@ -23,15 +23,19 @@ public sealed class MemoryScreen : UiOutput
     {
     }
 
-    private MemoryScreen(int width, int height, ColorMode colors, bool terminal)
+    private MemoryScreen(int width, int height, ColorMode colors, bool terminal, bool wantsState = false)
     {
         _terminal = new TestTerminal(width, height);
+        _stage = new LiveStage(drawsByItself: false) { Teller = wantsState ? new StateTeller(_clock) : null };
         Colors = colors;
         IsInteractive = terminal;
     }
 
     /// <summary>Not a window but a pipe, a file or a build server: nothing moves, every line stays.</summary>
     public static MemoryScreen Pipe(int width = 80) => new(width, 24, ColorMode.None, terminal: false);
+
+    /// <summary>A terminal that wants to know what the program does, see <see cref="StateTeller"/>.</summary>
+    internal static MemoryScreen WithState(int width = 60, int height = 12) => new(width, height, ColorMode.TrueColor, terminal: true, wantsState: true);
 
     /// <summary>What is on the screen: every row without the spaces at its end, without the empty rows at the end.</summary>
     public string Text

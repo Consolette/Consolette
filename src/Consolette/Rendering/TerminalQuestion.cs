@@ -19,6 +19,9 @@ internal sealed record TerminalAnswers
     /// <summary>The size of one character in pixels, or zero.</summary>
     public (int Width, int Height) Cell { get; init; }
 
+    /// <summary>It wants to know what the program does, see <see cref="StateTeller"/>.</summary>
+    public bool State { get; init; }
+
     /// <summary>The last answer is there. Every terminal gives this one.</summary>
     public bool Complete { get; init; }
 
@@ -86,6 +89,12 @@ internal sealed record TerminalAnswers
             return true;
         }
 
+        if (text.StartsWith("\x1b]7501;?", StringComparison.Ordinal))
+        {
+            answers = answers with { State = true };
+            return true;
+        }
+
         if (text.StartsWith("\x1b_G", StringComparison.Ordinal))
         {
             answers = answers with { Kitty = text.Contains(";OK", StringComparison.Ordinal) };
@@ -142,6 +151,7 @@ internal static class TerminalQuestion
 
     private const string Background = "\x1b]11;?\a";
     private const string Pictures = "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[16t";
+    private const string State = "\x1b]7501;?\x1b\\";
     private const string Last = "\x1b[c";
 
     private static bool _late, _hooked;
@@ -149,8 +159,22 @@ internal static class TerminalQuestion
     /// <summary>For tests: answers instead of a terminal.</summary>
     internal static Func<string, byte[]?>? Test { get; set; }
 
+    /// <summary>Whether the terminal wants to know what the program does. Null: it could not be asked yet.</summary>
+    public static bool? WantsState { get; internal set; }
+
+    private static bool AsksForState => WantsState is null && UI.TellsState;
+
     /// <summary>The background of the terminal, or null when it cannot be asked.</summary>
-    public static TerminalAnswers? AskBackground() => Ask(Background + Last);
+    public static TerminalAnswers? AskBackground() => Ask(Background + (AsksForState ? State : string.Empty) + Last);
+
+    /// <summary>
+    /// Asks whether the terminal wants to know what the program does, when nobody has asked it together with the background: the program has chosen its
+    /// theme by itself.
+    /// </summary>
+    public static void AskState()
+    {
+        if (AsksForState) Ask(State + Last);
+    }
 
     /// <summary>Which pictures the terminal can draw, or null when it cannot be asked.</summary>
     public static TerminalAnswers? AskPictures() => Ask(Pictures + Last);
@@ -189,6 +213,7 @@ internal static class TerminalQuestion
         if (bytes is null) return null;
         TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
         TypedAhead.Add(typed);
+        if (question.Contains(State, StringComparison.Ordinal)) WantsState = answers.State || (!answers.Complete && TerminalDetection.WantsState());
         if (!answers.Complete) IsLate();
         return answers;
     }
@@ -210,6 +235,7 @@ internal static class TerminalQuestion
         if (UnixTerminal.Ask("", TimeSpan.Zero, _ => true) is not { } bytes) return;
         TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
         TypedAhead.Add(typed);
+        if (answers.State) WantsState = true;
         _late = !answers.Complete;
     }
 }

@@ -16,7 +16,7 @@ public static class TerminalExamples
             () => new TerminalInfo
             {
                 Name = "kitty", Size = (120, 34), Colors = ColorMode.TrueColor, IsLight = false, Background = "#1e1e2e", Pictures = PictureMode.Kitty,
-                HasLinks = true, CanCopy = true, CanNotify = true, CanMove = true,
+                HasLinks = true, CanCopy = true, CanNotify = true, HasTabState = true, CanMove = true,
             },
             code: "UI.Terminal.Print();"),
         new()
@@ -58,6 +58,17 @@ public static class TerminalExamples
             code: """
                 UI.Ok("The backup is done, 1,204 files");
                 UI.Notify("Backup", "1,204 files are safe");
+                """),
+        Example.Of("Terminal", "What the tab says", "A person with many tabs sees which program works, which one waits for an answer and which one is done. You write nothing for it.",
+            () => new KeyValueList().Add("backup", UI.Line().Accent("● ").Text("works, 33%")).Add("deploy", UI.Line().Warning("? ").Text("waits: Delete the old ones?"))
+                .Add("tests", UI.Line().Success("✓ ").Text("done")).Add("import", UI.Line().Error("✗ ").Text("went wrong: no answer")),
+            code: """
+                UI.Progress("Backup", 3, task =>
+                {
+                    task.Advance();                                  // it works, 33%
+                    if (!UI.Confirm("Delete the old ones?")) return; // it waits for an answer
+                    task.Advance(2);
+                });                                                  // it is done
                 """),
         Example.Of("Terminal", "Without drawings", "For screen readers: words instead of signs, lists instead of charts, no movement. A user switches it on with the variable CONSOLETTE_PLAIN=1.",
             () => Both(Report),

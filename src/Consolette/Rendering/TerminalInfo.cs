@@ -41,6 +41,9 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     /// <summary>It shows a progress in its tab or in the taskbar.</summary>
     public bool HasTabProgress { get; init; }
 
+    /// <summary>It shows in its tab whether the program works, waits for an answer or is done, see <see cref="UI.TabProgress"/>.</summary>
+    public bool HasTabState { get; init; }
+
     /// <summary>Pictures move here. On a build server, in a pipe and in plain mode they do not.</summary>
     public bool CanMove { get; init; }
 
@@ -55,6 +58,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     {
         UiOutput output = UI.Output;
         _ = AutoTheme.TryFind(out _);
+        TerminalQuestion.AskState();
         bool terminal = output.IsInteractive;
         return new TerminalInfo
         {
@@ -69,6 +73,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
             CanCopy = terminal && TerminalDetection.CanCopy(),
             CanNotify = terminal && TerminalDetection.Messages() != MessageCode.None,
             HasTabProgress = terminal && TerminalDetection.HasTabProgress(),
+            HasTabState = terminal && (TerminalQuestion.WantsState ?? TerminalDetection.WantsState()),
             CanMove = terminal && TerminalDetection.CanMove,
             BuildServer = TerminalDetection.BuildServer()?.Name,
             Agent = TerminalDetection.Agent(),
@@ -102,6 +107,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
             lines.Add(("Clipboard", Yes(CanCopy, "if the user allows it")));
             lines.Add(("Messages", Yes(CanNotify)));
             lines.Add(("Tab progress", Yes(HasTabProgress)));
+            lines.Add(("Tab state", Yes(HasTabState)));
         }
 
         int names = lines.Max(line => line.Name.Length);

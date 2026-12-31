@@ -30,7 +30,12 @@ public static partial class UI
     public static void Markdown(string text) => Print(new Markdown(text));
 
     /// <summary>Writes an error: the message, your own lines of code, and what caused it.</summary>
-    public static void Error(Exception error) => Print(ErrorView(error));
+    public static void Error(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        HasFailed(error.Message);
+        Print(ErrorView(error));
+    }
 
     /// <summary>
     /// Writes any value with everything in it, and gives it back: <c>var total = UI.Dump(order).Total;</c>.

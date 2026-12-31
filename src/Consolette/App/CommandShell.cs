@@ -32,6 +32,7 @@ internal sealed class CommandShell(CommandDefinition root, CommandRunner runner)
             if (words.Length == 1 && IsEnd(root, words[0])) return asks || person ? 0 : code;
             any = true;
             code = await runner.RunAsync(words, errors, outside).ConfigureAwait(false);
+            if (code != 0) UI.Output.Teller?.Ended(failed: true);
         }
 
         if (asks || person) return outside.IsCancellationRequested ? CommandRunner.Cancelled : 0;

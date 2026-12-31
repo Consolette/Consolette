@@ -91,6 +91,7 @@ public sealed class TerminalTests
             Clipboard      yes  if the user allows it
             Messages       yes
             Tab progress   no
+            Tab state      no
             """, info);
         Shown.Is("""
             Terminal   none, a pipe or a file

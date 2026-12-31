@@ -6,9 +6,20 @@ public static partial class UI
 {
     /// <summary>
     /// Shows the progress in the tab or in the taskbar of the terminal too. It is on for terminals that can do it:
-    /// Windows Terminal, Ghostty, WezTerm, iTerm2 from version 3.6.6, VS Code and ConEmu.
+    /// Windows Terminal, Ghostty, WezTerm, iTerm2 from version 3.6.6, VS Code and ConEmu. A terminal that asks for more hears also whether
+    /// the program works, waits for an answer or is done. False switches off both.
     /// </summary>
-    public static bool TabProgress { get; set; } = Rendering.TerminalDetection.HasTabProgress();
+    public static bool TabProgress
+    {
+        get => _tabProgress ?? HasTabProgress;
+        set => _tabProgress = value;
+    }
+
+    private static readonly bool HasTabProgress = Rendering.TerminalDetection.HasTabProgress();
+    private static bool? _tabProgress;
+
+    /// <summary>False when the program wants nothing in the tab.</summary>
+    internal static bool TellsState => _tabProgress != false;
 
     // ------------------------------------------------------------------ any picture
 

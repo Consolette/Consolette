@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -17,6 +18,7 @@ internal sealed class CommandRunner(CommandDefinition root)
             return 0;
         }
 
+        StateTeller.App = root.Name;
         foreach (Parameter parameter in root.All.SelectMany(command => command.Parameters)) parameter.Validate();
         // A test of one command line has no keys, so nothing can be asked there.
         if (args.Length == 0 && root.Shell is not null && (UI.TestKeys is not null || errors is not UiRecorder)) return await new CommandShell(root, this).RunAsync(errors, outside).ConfigureAwait(false);
@@ -67,7 +69,7 @@ internal sealed class CommandRunner(CommandDefinition root)
 
     private static int Show(Exception error, UiOutput errors)
     {
-        UI.WriteTo(errors, () => UI.Print(UI.ErrorView(error)));
+        UI.WriteTo(errors, () => UI.Error(error));
         return 1;
     }
 

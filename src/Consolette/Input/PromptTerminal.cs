@@ -78,6 +78,7 @@ internal sealed class PromptTerminal : IDisposable
         UiOutput output = UI.Output.ForPeople;
         if (own is not null) return new PromptTerminal(output, own, null, turn);
         _ = ThemeManager.Current; // the theme asks the terminal for its background, and later the keys belong to the question
+        TerminalQuestion.AskState();
         TerminalQuestion.ReadLate();
         PromptInput input = UI.Plain ? PromptInput.Lines : UI.Prompts.Input;
         bool keyboard = TerminalDetection.IsInputInteractive();

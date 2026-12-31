@@ -73,6 +73,14 @@ public static partial class TerminalDetection
             : false;
 
     /// <summary>
+    /// Whether the terminal is known to want to hear what the program does. This is only for the places where it cannot be asked, for example at the
+    /// other end of SSH. Inside tmux and screen the code does not reach it.
+    /// </summary>
+    internal static bool WantsState() =>
+        Env("TMUX") is null && Env("STY") is null && BuildServer() is null &&
+        (Env("TERM_PROGRAM") is "iTerm.app" or "ghostty" || Env("LC_TERMINAL") == "iTerm2" || Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty"));
+
+    /// <summary>
     /// How this terminal shows a message on the desktop. Inside tmux and screen the code does not reach the terminal.
     /// </summary>
     internal static MessageCode Messages()

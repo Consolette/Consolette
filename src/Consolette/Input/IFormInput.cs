@@ -142,6 +142,11 @@ internal interface IQuestion
     /// <summary>Keys that were pressed before the question was there do not count.</summary>
     bool IsCareful { get; }
 
+    /// <summary>
+    /// What the program waits for, as the terminal calls it: question, permission, or auth for a password. Empty: for the next command, so nobody has to hurry.
+    /// </summary>
+    string WaitsFor { get; }
+
     /// <summary>The rows in a window of this size.</summary>
     List<Row> Picture(int width, int rows, string busy, int secondsLeft);
 

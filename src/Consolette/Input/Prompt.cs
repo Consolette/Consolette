@@ -411,6 +411,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     private protected virtual bool IsCareful => false;
 
+    private protected virtual string WaitsFor => IsSecret ? "auth" : "question";
+
     private protected virtual Task<string?>? CheckSlowly(TResult answer, CancellationToken cancellationToken) => _slowCheck?.Invoke(answer, cancellationToken);
 
     /// <summary>A form gives a message to the field it is about.</summary>
@@ -576,6 +578,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     bool IQuestion.IsSecret => IsSecret;
 
     bool IQuestion.IsCareful => IsCareful;
+
+    string IQuestion.WaitsFor => WaitsFor;
 
     object? IQuestion.Answer => Boxed(_answer);
 

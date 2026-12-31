@@ -77,7 +77,12 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         EndOver(now: true);
         // The colors may need a question to the terminal, which takes its keys for a moment. That has to be over before this returns: the
         // program may start another one next that reads from the terminal.
-        if (isConsole && drawsByItself) _ = ThemeManager.Current;
+        if (HasKeys)
+        {
+            _ = ThemeManager.Current;
+            if (owner is null) TerminalQuestion.AskState(); // else another program may read from the terminal
+        }
+
         Window window = Look(output);
         lock (_gate)
         {
@@ -87,7 +92,8 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             owner?.IsShowing = true;
 
             _started = Clock.GetTimestamp();
-            (_tab, _hidden, _cursorHidden, _silent) = (default, IsCovered, false, false);
+            (_tab, _hidden, _cursorHidden, _silent, _hasFailed) = (default, IsCovered, false, false, false);
+            Teller?.GoOn();
             if (!drawsByItself) return;
 
             _looksLater = _lent is not null;
@@ -176,8 +182,10 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             owner?.IsShowing = false;
         }
 
+        string tab = EndTab(part, ends);
         if (IsCovered || _isLeft)
         {
+            Tell(tab, _target);
             // Below stands a question, or a window lies on it, so the last picture is a text that comes above or after it.
             var last = new FramePainter(_target.Colors);
             last.Draw(Frame([], rows, width));
@@ -206,6 +214,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _painter.Put(Rest());
         }
 
+        _painter.Put(tab);
         if (replaces) _painter.Put(TogetherEnd);
         Send();
         if (ends) Close(width);
@@ -403,6 +412,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         {
             if (_parts.Count > 0) Hide(keepsLine: false);
             (_hidden, _screen) = (true, screen);
+            Tell(Teller?.Leave(this), _target);
         }
     }
 
@@ -528,6 +538,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         lock (_gate)
         {
             if (!IsDue || _leftOut > 0) return; // the program ends or asks something since this picture was begun
+            if (_silent) Teller?.GoOn();
             _hidden = _silent = false;
             Paint(window);
         }
@@ -550,9 +561,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
         if (HasKeys && frame.Height > 0) QuietKeys.Keep();
         _painter.Draw(frame);
-        TabState tab = UI.TabProgress ? _parts.Find(p => p.Tab.State != 0)?.Tab ?? default : default;
-        if (tab != _tab) _painter.Put(tab.Codes);
-        _tab = tab;
+        ShowTab();
         if (text) _painter.Put(TogetherEnd);
         Send();
     }
@@ -680,9 +689,9 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
     /// <summary>
     /// Gives the terminal back in a hurry: Ctrl+C, a crash or the end of the program. When the program goes on after
-    /// that, the next picture follows half a second later. <paramref name="ends"/>: it does not go on.
+    /// that, the next picture follows half a second later. <paramref name="ends"/>: it does not go on. <paramref name="stops"/>: it was Ctrl+Z.
     /// </summary>
-    public void Rescue(bool ends = false)
+    public void Rescue(bool ends = false, bool stops = false)
     {
         if (_over || !_texts.IsOpen) return;
         Volatile.Write(ref _rescued, Environment.TickCount64);
@@ -693,13 +702,14 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         }
 
         if (_questions == 0 && !_broken) ComposeQuickly();
+        string tab = ends ? string.Empty : RestTab(stops);
         bool entered = _gate.TryEnter(1000);
         try
         {
             if (!entered)
             {
                 (_silentSince, _silent, _over) = (Clock.GetTimestamp(), true, _over || ends);
-                _target.WriteRaw(Encoding.ASCII.GetBytes("\x1b[?25h" + default(TabState).Codes));
+                _target.WriteRaw(Encoding.ASCII.GetBytes("\x1b[?25h" + default(TabState).Codes + tab));
                 (_cursorHidden, _tab) = (false, default);
                 GiveKeysBack();
                 return;
@@ -709,7 +719,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             if (ends) _guard?.FlushRest();
             if (CanDraw && !_hidden) Paint(_window);
             else if (_lent is not null) WriteWaiting(_window.Width, all: true);
-            _painter.Put(Rest());
+            _painter.Put(Rest() + tab);
             if (ends) WriteLast();
             Send();
             GiveKeysBack();
@@ -731,7 +741,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     /// </summary>
     public void Stop()
     {
-        Rescue();
+        Rescue(stops: true);
         _stopped = true;
         _toasts?.Hold();
     }
@@ -780,6 +790,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             if (stopped) _painter.Forget();
             else _leftOut = 6;
             _silent = _stopped = false;
+            Teller?.Wake();
             if (_parts.Count > 0 && HasKeys) QuietKeys.Begin(); // it may have been in the background until now
         }
 

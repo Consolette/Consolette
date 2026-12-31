@@ -123,6 +123,8 @@ internal sealed class MarkdownStream : IDisposable
 
     private sealed class Part(MarkdownStream stream) : LivePart
     {
+        internal override TabState Tab => new(TabState.Moving, 0);
+
         internal override List<Row> Rows(int width, int height)
         {
             // Here, and not when a piece comes: so the finished text goes up in the same picture that shows the rest without it.
