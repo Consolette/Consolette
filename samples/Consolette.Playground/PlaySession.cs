@@ -148,6 +148,21 @@ public sealed class PlaySession
     /// <summary>Gives a key by its name: "a", "Enter", "ArrowDown", "Backspace", "Ctrl+A". The names of a web page work as they are.</summary>
     public bool Press(string key) => Press(KeyNames.Parse(key));
 
+    /// <summary>True for a component that knows what a click means.</summary>
+    public bool TakesClicks => Live(stage => stage.TakesClicks);
+
+    /// <summary>True while it shows a text that is longer than the window. The arrows scroll it.</summary>
+    public bool Scrolls => Live(stage => stage.Scrolls);
+
+    /// <summary>
+    /// A click in the picture for a window of this size, where the first column and the first row are 0. Outside of the window nothing happens.
+    /// </summary>
+    public void Click(int column, int row, int width, int height) => Live(stage =>
+    {
+        if (column >= 0 && column < width && row >= 0 && row < height) stage.Click(column, row, width, height);
+        return true;
+    });
+
     /// <summary>Lets some time pass for something that moves. Returns true when there is another picture now.</summary>
     public bool Pass(double seconds) => _stage?.Pass(seconds) ?? false;
 

@@ -12,6 +12,9 @@ namespace Consolette.Showcase.Catalog.Site;
 /// </summary>
 internal sealed class PictureBook
 {
+    /// <summary>What a style of the library can have beside its colors, and the value of letters without it.</summary>
+    private static readonly (string Property, string None)[] Effects = [("font-weight", "400"), ("opacity", "1"), ("font-style", "normal"), ("text-decoration", "none")];
+
     private readonly IReadOnlyList<(string Name, UiTheme Theme)> _themes = ThemeNames.All;
     private readonly Dictionary<string, string> _variables = [];
     private readonly List<string?[]> _values = [];
@@ -96,7 +99,7 @@ internal sealed class PictureBook
     {
         IReadOnlyList<int> themes = [.. drawings.Select(d => d.Theme)];
         string html = Tags(Drawing.Parts(drawings).Select(part => new Part(part[0].Text,
-            ClassOf(themes, i => part[i].Front == drawings[i].Front ? "" : part[i].Front, i => part[i].Back, i => drawings[i].Front, part[0].Effects),
+            ClassOf(themes, i => part[i].Front == drawings[i].Front ? "" : part[i].Front, i => part[i].Back, i => drawings[i].Front, i => part[i].Effects),
             part[0].Link, part[0].Link.Length == 0 && part.All(run => run.Back.Length == 0 && !run.Effects.Contains("decoration")))));
         return $"<pre class=\"term\">{(html.StartsWith('\n') ? "\n" : "")}{html}</pre>"; // a browser leaves out the first line break of a pre
     }
@@ -105,8 +108,8 @@ internal sealed class PictureBook
     public IReadOnlyList<string> Rows(DashboardFilm film)
     {
         IReadOnlyList<int> themes = [.. Enumerable.Range(0, _themes.Count)];
-        Part[] looks = [.. film.Looks.Select(look => new Part("", ClassOf(themes, i => look.Front[i], i => look.Back[i], i => film.Fronts[i], look.Effects), "",
-            look.Back.All(back => back.Length == 0) && !look.Effects.Contains("decoration")))];
+        Part[] looks = [.. film.Looks.Select(look => new Part("", ClassOf(themes, i => look.Front[i], i => look.Back[i], i => film.Fronts[i], i => look.Effects[i]), "",
+            look.Back.All(back => back.Length == 0) && !look.Effects.Any(effects => effects.Contains("decoration"))))];
         return [.. film.Rows.Select(row => Tags(row.Select(piece => looks[piece.Look] with { Text = piece.Text })))];
     }
 
@@ -162,20 +165,25 @@ internal sealed class PictureBook
     /// <param name="back">The color behind the text, or an empty text for none.</param>
     /// <param name="usual">The usual color of the text.</param>
     /// <param name="effects">Lines and weight as CSS.</param>
-    private string ClassOf(IReadOnlyList<int> themes, Func<int, string> front, Func<int, string> back, Func<int, string> usual, string effects)
+    private string ClassOf(IReadOnlyList<int> themes, Func<int, string> front, Func<int, string> back, Func<int, string> usual, Func<int, string> effects)
     {
         var css = new StringBuilder();
         IEnumerable<int> places = Enumerable.Range(0, themes.Count);
         if (places.Any(i => front(i).Length > 0)) css.Append($"color:{Value(themes, i => front(i).Length == 0 ? usual(i) : front(i))};");
         if (places.Any(i => back(i).Length > 0)) css.Append($"background:{Value(themes, i => back(i).Length == 0 ? "transparent" : back(i))};");
-        css.Append(effects);
+        if (places.All(i => effects(i) == effects(0))) css.Append(effects(0));
+        else
+            foreach ((string property, string none) in Effects)
+                if (places.Any(i => Drawing.Property(effects(i), property).Length > 0))
+                    css.Append($"{property}:{Value(themes, i => Drawing.Property(effects(i), property) is { Length: > 0 } value ? value : none)};");
+
         if (css.Length == 0) return "";
         string rule = css.ToString();
         if (!_classes.TryGetValue(rule, out string? name)) _classes[rule] = name = "S" + Short(_classes.Count);
         return name;
     }
 
-    /// <summary>A color that is the same in all themes stays as it is, all others become a variable.</summary>
+    /// <summary>A value that is the same in all themes stays as it is, all others become a variable.</summary>
     private string Value(IReadOnlyList<int> themes, Func<int, string> color)
     {
         var values = new string?[_themes.Count];

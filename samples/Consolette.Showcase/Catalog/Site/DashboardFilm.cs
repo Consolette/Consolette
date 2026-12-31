@@ -14,8 +14,8 @@ internal sealed class DashboardFilm
     /// <summary>A run of characters and the number of its look.</summary>
     public readonly record struct Piece(string Text, int Look);
 
-    /// <summary>The colors of a run in every theme of the film, empty for the usual one, and its lines and weight.</summary>
-    public sealed record Look(string[] Front, string[] Back, string Effects);
+    /// <summary>The colors of a run in every theme, empty for the usual one, and its lines and weight. A theme without colors has bold words in code.</summary>
+    public sealed record Look(string[] Front, string[] Back, string[] Effects);
 
     /// <summary>The windows of a dashboard on the site: a wide one, a usual one and a phone. All have the same height, so nothing jumps between them.</summary>
     public static readonly int[] Widths = [124, 80, 44];
@@ -84,15 +84,15 @@ internal sealed class DashboardFilm
             if (parts.Any(part => !looks.ContainsKey(part.Key)))
             {
                 Drawing[] all = [.. ThemeNames.All.Select((_, theme) => Draw(live, theme, columns))];
-                if (all.FirstOrDefault(drawing => drawing.Shape != all[0].Shape) is { } odd)
+                if (all.FirstOrDefault(drawing => drawing.Letters != all[0].Letters) is { } odd)
                     throw new InvalidOperationException($"The theme {ThemeNames.All[odd.Theme].Name} draws \"{info.Name}\" with other characters. A film has only one row for all themes.");
                 film.Fronts = [.. all.Select(drawing => drawing.Front)];
                 foreach (Run[] part in Drawing.Parts(all))
                 {
                     string key = KeyOf(part, all, few);
-                    string[] fronts = [.. part.Select((run, i) => run.Front == all[i].Front ? "" : run.Front)], backs = [.. part.Select(run => run.Back)];
-                    if (looks.TryAdd(key, film.Looks.Count)) film.Looks.Add(new Look(fronts, backs, part[0].Effects));
-                    else if (film.Looks[looks[key]] is var known && !(AreNear(known.Front, fronts) && AreNear(known.Back, backs))) return null;
+                    string[] fronts = [.. part.Select((run, i) => run.Front == all[i].Front ? "" : run.Front)], backs = [.. part.Select(run => run.Back)], effects = [.. part.Select(run => run.Effects)];
+                    if (looks.TryAdd(key, film.Looks.Count)) film.Looks.Add(new Look(fronts, backs, effects));
+                    else if (film.Looks[looks[key]] is var known && !(AreNear(known.Front, fronts) && AreNear(known.Back, backs) && known.Effects.SequenceEqual(effects))) return null;
                 }
             }
 
@@ -108,11 +108,11 @@ internal sealed class DashboardFilm
         return film;
     }
 
-    /// <summary>The colors of a part in the few themes. The usual color of a theme is empty.</summary>
+    /// <summary>The look of a part in the few themes. The usual color of a theme is empty.</summary>
     private static string KeyOf(Run[] part, Drawing[] drawings, int[] places)
     {
-        var key = new StringBuilder(part[0].Effects);
-        foreach (int i in places) key.Append(part[i].Front == drawings[i].Front ? "" : part[i].Front).Append('/').Append(part[i].Back).Append('|');
+        var key = new StringBuilder();
+        foreach (int i in places) key.Append(part[i].Effects).Append(part[i].Front == drawings[i].Front ? "" : part[i].Front).Append('/').Append(part[i].Back).Append('|');
         return key.ToString();
     }
 

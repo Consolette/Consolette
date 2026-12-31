@@ -32,11 +32,13 @@ internal sealed record DashboardCode(string File, string Run, string About, stri
                 return;
             }
 
-            var history = new GitHistory(git.Name ?? "", git.Branch, git.FilesOf);
+            var history = new GitHistory(git.Name ?? "", git.Branch, git.ChangesOf);
 
             UI.FullScreen(
                 () => history.Show(DateTime.Now, git.Read()).Draw(UI.Terminal.Size.Width, UI.Terminal.Size.Height - 1),
-                keys => keys.On("c", "copy the id", () => UI.Copy(history.Commits.CurrentItem?.Id ?? "")),
+                keys => keys.On("Enter", "show the diff", history.Open, when: () => history.Page is null)
+                    .On("Esc", "back", history.Close, when: () => history.Page is not null)
+                    .On("c", "copy the id", () => UI.Copy(history.Commits.CurrentItem?.Id ?? "")),
                 every: TimeSpan.FromSeconds(1));
             """, "GitHistory.cs", "GitFolder.cs"),
         "traffic" => Together("traffic.cs", " access.log", "It follows the access log of a web server, line by line.",

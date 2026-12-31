@@ -68,6 +68,21 @@ public class AppTests
             .Click("q quit"), 100, 30);
     }
 
+    /// <summary>It shows the repository in which the tests run, or the made-up one. Both have a commit, and nobody knows its title here.</summary>
+    [Theory]
+    [InlineData(80, 24)]
+    [InlineData(130, 36)]
+    public void A_commit_of_the_history_opens_and_Esc_closes_only_it(int width, int height)
+    {
+        const string InTheList = "Enter show the diff", InTheDiff = "↑↓ scroll", InTheMenu = "type to search";
+        Run(keys => keys
+            .Type("git history").Enter().See(InTheList)
+            .Enter().See(InTheDiff).Escape().See(InTheList)
+            .Click("Enter show").See(InTheDiff).Click("Esc back").See(InTheList)
+            .Escape().See("clear the search").Escape().See(InTheMenu)
+            .Type("q"), width, height);
+    }
+
     [Fact]
     public void The_wheel_goes_through_the_menu()
     {

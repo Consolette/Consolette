@@ -92,13 +92,67 @@ public sealed class DashboardReaderTests : IDisposable
         Commit first = Assert.Single(git.Read());
         Assert.Equal(("Ann", "feat: a list | with \"signs\" and 語", "feat"), (first.Author, first.Title, first.Kind));
         Assert.InRange(first.Time, DateTime.Now.AddMinutes(-5), DateTime.Now.AddMinutes(1));
-        Assert.Equal([new ChangedFile("a.txt", 3, 0), new ChangedFile("résumé 語.md", 2, 0), new ChangedFile("logo.png", 0, 0)], git.FilesOf(first));
+        Changes changes = git.ChangesOf(first);
+        Assert.Equal([new ChangedFile("a.txt", 3, 0), new ChangedFile("résumé 語.md", 2, 0), new ChangedFile("logo.png", 0, 0)], changes.Files);
+        Assert.Equal((5, 0), (DiffView.FromPatch(string.Join('\n', changes.Patch)).Added, DiffView.FromPatch(string.Join('\n', changes.Patch)).Removed));
         Assert.Same(git.Read(), git.Read()); // nothing is new
 
         File.WriteAllLines(Path.Combine(_folder, "a.txt"), ["1", "two", "3", "4"]);
         Git("commit", "-q", "--no-gpg-sign", "-a", "-m", "fix: two");
         Assert.Equal(["fix: two", first.Title], git.Read().Select(commit => commit.Title));
-        Assert.Equal([new ChangedFile("a.txt", 2, 1)], git.FilesOf(git.Read()[0]));
+        changes = git.ChangesOf(git.Read()[0]);
+        Assert.Equal([new ChangedFile("a.txt", 2, 1)], changes.Files);
+        Assert.Equal(["diff --git a/a.txt b/a.txt", "--- a/a.txt", "+++ b/a.txt", "-2", "+two", "+4"],
+            changes.Patch.Where(line => line.StartsWith("diff", StringComparison.Ordinal) || line.StartsWith('+') || line.StartsWith('-')));
+    }
+
+    [Fact]
+    public void A_merge_an_empty_commit_and_another_name_have_changes_too()
+    {
+        void Write(string file, params string[] lines) => File.WriteAllLines(Path.Combine(_folder, file), lines);
+        void Commit(string title) => Git("commit", "-q", "--no-gpg-sign", "--allow-empty", "-a", "-m", title);
+
+        Git("init", "-q", "-b", "trunk");
+        Git("config", "diff.noprefix", "true"); // what somebody likes to see in the terminal does not change what is read here
+        Git("config", "color.ui", "always");
+        Write("a.txt", "1", "2", "3", "4", "5", "6");
+        Git("add", ".");
+        Commit("one");
+        Git("checkout", "-q", "-b", "other");
+        Write("b.txt", "from the other side");
+        Git("add", ".");
+        Commit("two");
+        Git("checkout", "-q", "trunk");
+        Commit("nothing");
+        Git("merge", "-q", "--no-gpg-sign", "--no-ff", "-m", "together", "other");
+        Git("mv", "a.txt", "c.txt");
+        Write("c.txt", "1", "2", "3", "4", "5", "six");
+        Commit("another name");
+
+        var git = new GitFolder(_folder);
+        Changes Of(string title) => git.ChangesOf(git.Read().Single(commit => commit.Title == title));
+        Assert.Equal([new ChangedFile("b.txt", 1, 0)], Of("together").Files);
+        Assert.Contains("+from the other side", Of("together").Patch);
+        Assert.Empty(Of("nothing").Files);
+        Assert.Empty(Of("nothing").Patch);
+        Assert.Equal([new ChangedFile("a.txt => c.txt", 1, 1)], Of("another name").Files);
+        Assert.Equal("diff --git a/a.txt b/c.txt", Of("another name").Patch[0]);
+    }
+
+    /// <summary>Nobody reads a million lines, and the dashboard must not wait for them.</summary>
+    [Fact]
+    public void A_very_large_commit_is_read_only_in_part()
+    {
+        Git("init", "-q", "-b", "trunk");
+        File.WriteAllLines(Path.Combine(_folder, "large.txt"), Enumerable.Range(0, 300_000).Select(i => $"{i}"));
+        File.WriteAllText(Path.Combine(_folder, "one long line.txt"), new string('x', 3_000_000));
+        Git("add", ".");
+        Git("commit", "-q", "--no-gpg-sign", "-m", "feat: everything");
+        var git = new GitFolder(_folder);
+        Changes changes = git.ChangesOf(git.Read()[0]);
+        Assert.Equal([new ChangedFile("large.txt", 300_000, 0), new ChangedFile("one long line.txt", 1, 0)], changes.Files);
+        Assert.InRange(changes.Patch.Count, 1000, 10_000);
+        Assert.All(changes.Patch, line => Assert.InRange(line.Length, 0, 2000));
     }
 
     [Fact]

@@ -25,6 +25,17 @@ internal abstract class Stage
     {
     }
 
+    /// <summary>True when it knows what a click means.</summary>
+    public virtual bool TakesClicks => false;
+
+    /// <summary>True while it shows a text that is longer than the window: then the arrows scroll, and so can a wheel.</summary>
+    public virtual bool Scrolls => false;
+
+    /// <summary>A click in the picture for a window of this size. The first column and the first row are 0.</summary>
+    public virtual void Click(int column, int row, int width, int height)
+    {
+    }
+
     /// <summary>Lets time pass. Returns true when there is another picture now.</summary>
     public virtual bool Pass(double seconds) => false;
 
@@ -50,7 +61,7 @@ internal sealed class KeyStage<T>(T shown, Func<T, ConsoleKeyInfo, bool> press) 
     public override void Press(ConsoleKeyInfo key) => press(shown, key);
 }
 
-/// <summary>A dashboard. It moves and takes keys at the same time.</summary>
+/// <summary>A dashboard. It moves and takes keys and clicks at the same time.</summary>
 internal sealed class DashboardStage(DashboardInfo info) : Stage
 {
     private readonly LiveDashboard _live = info.Start();
@@ -63,6 +74,12 @@ internal sealed class DashboardStage(DashboardInfo info) : Stage
     public override bool Moves => true;
 
     public override void Press(ConsoleKeyInfo key) => _live.Press(key);
+
+    public override bool TakesClicks => true;
+
+    public override bool Scrolls => _live.IsOpen;
+
+    public override void Click(int column, int row, int width, int height) => _live.Click(column, row, width, height);
 
     /// <summary>Every second is a moment. After a break, for example in another tab of the browser, it goes on where it was.</summary>
     public override bool Pass(double seconds)
@@ -79,7 +96,8 @@ internal sealed class DashboardStage(DashboardInfo info) : Stage
         for (int i = 0; i < picture; i++)
         {
             info.Next(_live, i);
-            if (i == LiveDashboard.Period / 2) Picture(width, height).ToText(width); // a list that was drawn here knows how far down it was
+            // A list that was drawn knows how far down it was, and a diff how far it goes.
+            if (i == DashboardInfo.Walk.IndexOf('o') || i == DashboardInfo.Walk.LastIndexOf('d')) Picture(width, height).ToText(width);
         }
     }
 }

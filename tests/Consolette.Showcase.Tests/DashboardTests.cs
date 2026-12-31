@@ -105,28 +105,6 @@ public sealed partial class DashboardTests
             """, Text(Start("monitor"), 44, 14));
 
     [Fact]
-    public void A_history_shows_the_files_of_the_commit_on_which_the_user_is()
-    {
-        LiveDashboard live = Start("commits");
-        live.Press(Key(ConsoleKey.DownArrow));
-        live.Press(Key(ConsoleKey.DownArrow));
-        Assert.Equal("""
-             shop  main, 688 commits by 6 people                                                         ● live  14:32:07
-            ╭─ History ──────────────────────────────────────────────────────╮╭─ e40a07a ────────────────────────────────╮
-            │   Title                                     Author      When   ││ fix(search): find words with accents     │
-            │   feat(cart): keep the cart after signing…  Grace        1 h ┃ ││ Oliver, Wednesday 30 December 2026,      │
-            │   feat(products): compare up to four prod…  Ann          3 h │ ││ 10:52                                    │
-            │ ❯ fix(search): find words with accents      Oliver       3 h │ ││                                          │
-            │   feat(search): suggest words while typing  Grace        4 h │ ││ tests/Shop.Tests/S…   +71   −5  ━━━━┄┄┄┄ │
-            │   refactor(orders): one class for every s…  Ann         23 h │ ││ docs/SEARCH.md        +51   −1  ━━━┄┄┄┄┄ │
-            │   perf(database): ask once and not for ev…  Ann          1 d │ ││ src/Shop.Web/Pages…   +23  −20  ━━┄┄┄┄┄┄ │
-            │  3 of 688                                                      ││ … 2 more rows                            │
-            ╰────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────╯
-             ↑↓ move   / find
-            """, Text(live, 110, 12));
-    }
-
-    [Fact]
     public void Traffic_shows_the_requests_of_two_minutes() => Assert.Equal("""
              shop.example.com  4,386 requests in 2 minutes         ● live  14:34:30
             ╭─ Requests a second ──────────────────────╮╭─ Answer time ────────────╮
@@ -326,7 +304,7 @@ public sealed partial class DashboardTests
     }
 
     private static string History(params Commit[] commits) =>
-        Text(new GitHistory("shop", "main", _ => []).Show(Noon, commits).Draw(110, 40), 110, 40);
+        Text(new GitHistory("shop", "main", _ => new Changes([], [])).Show(Noon, commits).Draw(110, 40), 110, 40);
 
     [Fact]
     public void A_history_can_be_empty_short_or_strange()

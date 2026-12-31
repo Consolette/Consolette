@@ -113,7 +113,7 @@ public sealed partial class SiteGeneratorTests
                 Assert.Equal(drawing.Front, film.Fronts[theme]);
                 List<(char Letter, string Front, string Back, string Effects)> drawn = [.. drawing.Runs.SelectMany(run => run.Text.Where(c => c != '\n').Select(c => (c, run.Front == drawing.Front ? "" : run.Front, run.Back, run.Effects)))];
                 List<(char Letter, string Front, string Back, string Effects)> shown = [.. film.Frames[at].SelectMany(row => film.Rows[row])
-                    .SelectMany(piece => piece.Text.Select(c => (c, film.Looks[piece.Look].Front[theme], film.Looks[piece.Look].Back[theme], film.Looks[piece.Look].Effects)))];
+                    .SelectMany(piece => piece.Text.Select(c => (c, film.Looks[piece.Look].Front[theme], film.Looks[piece.Look].Back[theme], film.Looks[piece.Look].Effects[theme])))];
                 Assert.Equal(drawn.Count, shown.Count);
                 int other = drawn.Zip(shown).ToList().FindIndex(pair => (pair.First.Letter, pair.First.Effects) != (pair.Second.Letter, pair.Second.Effects)
                     || !DashboardFilm.AreNear([pair.First.Front, pair.First.Back], [pair.Second.Front, pair.Second.Back]));

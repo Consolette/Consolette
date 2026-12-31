@@ -73,6 +73,10 @@ internal static partial class Program
         }
     }
 
+    /// <summary>A click on a letter of the picture that was drawn for a window of this size.</summary>
+    [JSExport]
+    public static void Click(int place, int column, int row, int width, int height) => Plays[place].Click(column, row, width, height);
+
     /// <summary>Lets time pass. Returns true when there is another picture now.</summary>
     [JSExport]
     public static bool Pass(int place, double seconds) => Plays[place].Pass(seconds);
@@ -92,7 +96,7 @@ internal static partial class Program
         return HtmlCells.Straight(Plays[place].Html(width, height));
     }
 
-    /// <summary>What the page has to know after every picture: does it take keys, does it move, what is the answer?</summary>
+    /// <summary>What the page has to know after every picture: does it take keys and clicks, does it move, what is the answer?</summary>
     [JSExport]
     public static string State(int place)
     {
@@ -102,6 +106,8 @@ internal static partial class Program
         {
             json.WriteStartObject();
             json.WriteBoolean("takesKeys", play.TakesKeys);
+            json.WriteBoolean("takesClicks", play.TakesClicks);
+            json.WriteBoolean("scrolls", play.Scrolls);
             json.WriteBoolean("moves", play.Moves);
             json.WriteBoolean("isDone", play.IsDone);
             json.WriteBoolean("isCancelled", play.IsCancelled);

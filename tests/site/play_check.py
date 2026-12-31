@@ -268,6 +268,7 @@ class Checks:
             self.has(page, f"{name} shows its own numbers", f"document.querySelector('#{name}-live .living pre').innerText", title)
         self.has(page, "the first one is still the first one", "document.querySelector('#commits-live .living pre').innerText", "History")
         self.end(page, "two dashboards")
+        self.commit()
 
         page = self.open("index.html", 390, 844, touch=True, lives=False)
         self.has(page, "a phone says it in its words", hint, "Touch it")
@@ -288,6 +289,50 @@ class Checks:
         self.ok("the question stays under the finger", page.run(place) == top, f"it was at {top} and is at {page.run(place)}")
         self.ok("a frame stands around it too", page.run(FRAMED))
         self.end(page, "the start page on a phone")
+
+    def commit(self):
+        """A click on a commit shows its diff: beside the list, after one more click in the whole window, and on a phone at once."""
+        box, shown = "#commits-live .live", "(document.querySelector('#commits-live .living pre')?.innerText ?? '')"
+        page = self.open("dashboards.html", 1440, 900, lives=False)
+        page.middle(box)  # the film comes when somebody can see its window
+        self.ok("the film of the history is there", page.wait("!!document.querySelector('#commits-live .live > pre:only-child')", 15))
+        page.click("#commits-live .playbtn")
+        page.click_text(box, "one class for every state")
+        self.ok("a click on a commit brings the library", page.wait(f"!!{shown}", 30))
+        self.has(page, "the first click is not lost", f"{shown}.split('\\n').find(row => row.includes('❯'))", "refactor(orders)")
+        self.has(page, "the diff stands beside the list", shown, "OrderState.cs")
+        self.ok("the list is still there", page.run(f"{shown}.includes('History')"))
+        page.click_text(box, "❯")
+        self.has(page, "one more click shows it in the whole window", shown, "Esc back")
+        top, scrolled = page.run(shown), "scrollY"
+        page.middle(box)
+        before = page.run(scrolled)
+        page.turn(box, 120)
+        self.ok("the wheel scrolls the diff", page.wait(f"{shown} !== {json.dumps(top)}", 5))
+        self.ok("the page stays where it is", page.run(scrolled) == before, f"it was at {before} and is at {page.run(scrolled)}")
+        page.turn(box, 9000)
+        page.turn(box, 400)
+        self.ok("at the end of the diff the page goes on", page.wait(f"{scrolled} > {before}", 5), page.run(scrolled))
+        page.press("Escape")
+        self.has(page, "Esc goes back to the history", shown, "Enter show the diff")
+        self.ok("the keys are still there", page.run("document.activeElement.matches('.living')"))
+        page.press("Enter")
+        self.has(page, "Enter shows the diff too", shown, "Esc back")
+        page.click_text(box, "Esc")
+        self.has(page, "the name of a key can be clicked", shown, "Enter show the diff")
+        page.click_text(box, "Ann, ")
+        self.has(page, "a click on the diff beside the list shows all of it", shown, "Esc back")
+        self.end(page, "a commit")
+
+        page = self.open("dashboards.html", 390, 844, touch=True, lives=False)
+        page.middle(box)
+        page.wait("!!document.querySelector('#commits-live .live > pre:only-child')", 15)
+        page.click("#commits-live .playbtn")
+        page.click_text(box, "feat(products)")
+        self.ok("on a phone one touch of a commit shows its diff", page.wait(f"{shown}.includes('Comparison.cs')", 30), page.run(shown)[:300])
+        page.click("#commits-live .touch button[aria-label=Esc]")
+        self.has(page, "the key below the picture goes back", shown, "Title")
+        self.end(page, "a commit on a phone")
 
     def calm(self):
         """Who asked for less motion sees pictures that stand still, and can start each of them."""

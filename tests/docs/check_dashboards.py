@@ -24,7 +24,7 @@ LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "
 sys.path.insert(0, os.path.join(ROOT, "tests", "terminal"))
 import resize_check as rc  # noqa: E402
 
-rc.KEYS["<Esc>"] = b"\x1b"
+rc.KEYS.update({"<Esc>": b"\x1b", "<End>": b"\x1b[F"})
 WIDE, NARROW = (34, 124), (24, 60)  # rows and columns
 PATIENCE = 40  # seconds for something that comes by itself. It is there at once, but a busy computer is slow
 
@@ -189,10 +189,20 @@ def commits(folder, world):
         commit("Search.cs", 31, "feat: search in the shop", "Marty")
         run.sees("search in the shop")
         run.keys("<Home>")
-        run.sees(r"Search\.cs", "31", "Marty")
+        run.sees(r"Search\.cs", "31", "Marty", r"1 \+ line")  # the diff stands beside the list
+        run.keys("<Enter>")
+        run.sees(r"Search\.cs \(new\)", "Esc back", without=["pay only once"])
+        run.keys("<End>")
+        run.sees(r"31 \+ line")
+        run.keys("<Esc>")
+        run.sees("Enter show the diff", "pay only once")
         run.keys("/")
         run.keys("cart")  # "c" would copy
         run.sees("put things into a cart", without=["pay only once"])
+        run.keys("<Enter>")  # the commit that was found
+        run.sees(r"Cart\.cs \(new\)", "Esc back")
+        run.keys("<Esc>")
+        run.sees("Enter show the diff", without=["pay only once"])
         run.keys("<Esc>")
         run.sees("pay only once", "q close")
 

@@ -240,7 +240,14 @@
       slide(width || most());
     }
 
-    // The library itself takes the place of the film with the first key or click, and keeps the keys that came before it was there.
+    // The letter of the film on which somebody clicks: its column, its row and the columns of the film.
+    function letter(ev) {
+      const picture = all('pre', box).find(pre => pre.offsetHeight), place = picture.getBoundingClientRect();
+      return [Math.floor((ev.clientX - place.left) / place.width * columns()), Math.floor((ev.clientY - place.top) / place.height * box.dataset.rows), Number(picture.dataset.columns)];
+    }
+
+    // The library itself takes the place of the film with the first key or click. It gets all keys and clicks that came before it was there, and
+    // until then the film stands still: so a click means what was under it.
     const pressed = [];
     function wake(ev) {
       if (!runs || program) return;
@@ -250,13 +257,14 @@
         ev.stopPropagation();
         pressed.push(ev);
       }
+      if (ev?.type === 'click' && !ev.target.closest('a')) pressed.push(letter(ev));
       if (waking) return;
       hint.textContent = 'Loading the library …';
+      keepMoving(monitor, false);
       waking = import('./play.js').then(play => play.run(box, { theme: () => theme }, { name: () => box.dataset.live, picture: () => at, rows: Number(box.dataset.rows), columns, isPaused: () => !on }, pressed)).then(made => {
         program = made;
-        keepMoving(monitor, false);
         hint.textContent = 'Live in your browser.';
-      }, () => { waking = null; hint.textContent = 'No connection? Try again.'; });
+      }, () => { waking = null; pressed.length = 0; hint.textContent = 'No connection? Try again.'; go(on); });
     }
 
     if (unpacks) {

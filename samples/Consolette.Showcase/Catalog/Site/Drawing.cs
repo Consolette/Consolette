@@ -19,21 +19,23 @@ internal sealed record Drawing(int Theme, string Page, string Front, List<Run> R
     private const int ManyColors = 64;
 
     /// <summary>The same in two themes when only the colors are different.</summary>
-    public string Shape
-    {
-        get
-        {
-            var shape = new StringBuilder();
-            string last = "";
-            foreach (Run run in Runs)
-            {
-                string effects = $"\u0001{run.Effects}\u0002{run.Link}\u0003";
-                if (effects != last) shape.Append(last = effects);
-                shape.Append(run.Text);
-            }
+    public string Shape => WordsWith(run => $"\u0001{run.Effects}\u0002{run.Link}\u0003");
 
-            return shape.ToString();
+    /// <summary>The same in two themes when only the colors, the weight and the lines of the letters are different.</summary>
+    public string Letters => WordsWith(run => $"\u0002{run.Link}\u0003");
+
+    private string WordsWith(Func<Run, string> look)
+    {
+        var words = new StringBuilder();
+        string last = "";
+        foreach (Run run in Runs)
+        {
+            string now = look(run);
+            if (now != last) words.Append(last = now);
+            words.Append(run.Text);
         }
+
+        return words.ToString();
     }
 
     /// <summary>
@@ -136,7 +138,8 @@ internal sealed record Drawing(int Theme, string Page, string Front, List<Run> R
         return tag[start..tag.IndexOf('"', start)];
     }
 
-    private static string Property(string css, string name)
+    /// <summary>The value of a property in a style, or an empty text.</summary>
+    public static string Property(string css, string name)
     {
         foreach (string part in css.Split(';', '"'))
             if (part.StartsWith(name + ":", StringComparison.Ordinal)) return part[(name.Length + 1)..];

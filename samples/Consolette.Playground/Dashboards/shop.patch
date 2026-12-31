@@ -1,0 +1,826 @@
+commit feat(cart): keep the cart after signing in
+diff --git a/src/Shop.Core/Cart.cs b/src/Shop.Core/Cart.cs
+index 0f3b047..19ea424 100644
+--- a/src/Shop.Core/Cart.cs
++++ b/src/Shop.Core/Cart.cs
+@@ -24,5 +24,12 @@ public sealed class Cart
+
+     public decimal Total => _lines.Sum(line => line.Price * line.Count);
+
++    /// <summary>Takes over what a guest has put in before signing in.</summary>
++    public void TakeOver(Cart guest)
++    {
++        foreach (CartLine line in guest._lines) Add(line.Product, line.Count);
++        guest.Clear();
++    }
++
+     public void Clear() => _lines.Clear();
+ }
+diff --git a/src/Shop.Web/Pages/SignIn.cs b/src/Shop.Web/Pages/SignIn.cs
+index 190cac7..aaf10b6 100644
+--- a/src/Shop.Web/Pages/SignIn.cs
++++ b/src/Shop.Web/Pages/SignIn.cs
+@@ -17,7 +17,11 @@ public sealed class SignIn(Customers customers, Carts carts)
+     public async Task<Result> Post(string mail, string password)
+     {
+         Customer? customer = await customers.Check(mail, password);
+         if (customer is null) return Result.Wrong("mail or password");
++        Cart guest = await carts.Of(Session.Id);
+         Session.Start(customer);
+-        return Result.GoTo("/");
++        Cart own = await carts.Of(customer);
++        own.TakeOver(guest);
++        await carts.Save(own);
++        return Result.GoTo(own.IsEmpty ? "/" : "/cart");
+     }
+diff --git a/tests/Shop.Tests/CartTests.cs b/tests/Shop.Tests/CartTests.cs
+index c4d8f92..9b77088 100644
+--- a/tests/Shop.Tests/CartTests.cs
++++ b/tests/Shop.Tests/CartTests.cs
+@@ -61,6 +61,15 @@ public sealed class CartTests
+         Assert.Equal(0, cart.Total);
+     }
+
++    [Fact]
++    public void A_guest_keeps_the_cart()
++    {
++        Cart guest = CartWith("tea", 2), own = CartWith("tea", 1);
++        own.TakeOver(guest);
++        Assert.Equal(3, own.CountOf("tea"));
++        Assert.True(guest.IsEmpty);
++    }
++
+     private static Cart CartWith(string product, int count)
+     {
+         var cart = new Cart();
+commit fix(search): find words with accents
+diff --git a/src/Shop.Core/Words.cs b/src/Shop.Core/Words.cs
+index 77976bf..75c5ffb 100644
+--- a/src/Shop.Core/Words.cs
++++ b/src/Shop.Core/Words.cs
+@@ -12,6 +12,7 @@ public static class Words
+     /// <summary>The word in the form in which it is compared.</summary>
+     public static string Fold(string word)
+     {
+-        return word.Trim().ToLowerInvariant();
++        string plain = word.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
++        return string.Concat(plain.Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark));
+     }
+ }
+diff --git a/src/Shop.Core/Catalog.cs b/src/Shop.Core/Catalog.cs
+index 79800bb..3b077f2 100644
+--- a/src/Shop.Core/Catalog.cs
++++ b/src/Shop.Core/Catalog.cs
+@@ -40,5 +40,5 @@ public sealed class Catalog(Database database)
+     public IReadOnlyList<Product> Find(string words)
+     {
+-        string wanted = words.ToLower();
+-        return [.. All.Where(product => product.Name.ToLower().Contains(wanted))];
++        string wanted = Words.Fold(words);
++        return [.. All.Where(product => Words.Fold(product.Name).Contains(wanted))];
+     }
+diff --git a/tests/Shop.Tests/SearchTests.cs b/tests/Shop.Tests/SearchTests.cs
+index 72fa9d3..26c03b2 100644
+--- a/tests/Shop.Tests/SearchTests.cs
++++ b/tests/Shop.Tests/SearchTests.cs
+@@ -22,4 +22,6 @@ public sealed class SearchTests
+     [Theory]
+     [InlineData("tea", "Green tea")]
++    [InlineData("cafe", "Café au lait")]
++    [InlineData("CRÈME", "Creme fraiche")]
+     public void A_word_finds_its_product(string words, string product) =>
+         Assert.Contains(catalog.Find(words), found => found.Name == product);
+commit feat(orders): show where the parcel is
+diff --git a/src/Shop.Core/Parcels.cs b/src/Shop.Core/Parcels.cs
+new file mode 100644
+index 0000000..04e42b6
+--- /dev/null
++++ b/src/Shop.Core/Parcels.cs
+@@ -0,0 +1,13 @@
++namespace Shop.Core;
++
++/// <summary>Asks the post where a parcel is. The answer is good for ten minutes.</summary>
++public sealed class Parcels(HttpClient post, IMemoryCache cache)
++{
++    public Task<IReadOnlyList<Stop>> StopsOf(string parcel) => cache.GetOrCreateAsync(parcel, async entry =>
++    {
++        entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
++        return await post.GetFromJsonAsync<IReadOnlyList<Stop>>($"parcels/{parcel}") ?? [];
++    })!;
++}
++
++public sealed record Stop(string Town, DateTime At);
+diff --git a/src/Shop.Web/Pages/Orders.cs b/src/Shop.Web/Pages/Orders.cs
+index a5b7949..14a43e1 100644
+--- a/src/Shop.Web/Pages/Orders.cs
++++ b/src/Shop.Web/Pages/Orders.cs
+@@ -44,3 +44,5 @@ public sealed class Orders(Database database, Parcels parcels)
+         if (order.State is not Sent sent) return page;
+-        return page.Add($"Parcel {sent.Parcel}");
++        IReadOnlyList<Stop> stops = await parcels.StopsOf(sent.Parcel);
++        if (stops is [.., var last]) page.Add($"Your parcel is in {last.Town} since {last.At:HH:mm}.");
++        return page.Add(new Map(stops.Select(stop => stop.Town)));
+     }
+diff --git a/tests/Shop.Tests/ParcelsTests.cs b/tests/Shop.Tests/ParcelsTests.cs
+new file mode 100644
+index 0000000..95afd40
+--- /dev/null
++++ b/tests/Shop.Tests/ParcelsTests.cs
+@@ -0,0 +1,16 @@
++using Shop.Core;
++
++namespace Shop.Tests;
++
++public sealed class ParcelsTests
++{
++    [Fact]
++    public async Task The_post_is_asked_once_in_ten_minutes()
++    {
++        var post = new FakePost("""[{ "town": "London", "at": "2026-03-02T08:15:00" }]""");
++        var parcels = new Parcels(post.Client, new MemoryCache(new()));
++        await parcels.StopsOf("GB1234");
++        await parcels.StopsOf("GB1234");
++        Assert.Equal(1, post.Requests);
++    }
++}
+commit test(cart): add two people at the same time
+diff --git a/tests/Shop.Tests/CartRaceTests.cs b/tests/Shop.Tests/CartRaceTests.cs
+new file mode 100644
+index 0000000..c024253
+--- /dev/null
++++ b/tests/Shop.Tests/CartRaceTests.cs
+@@ -0,0 +1,16 @@
++using Shop.Core;
++
++namespace Shop.Tests;
++
++/// <summary>Ann and Evan share an account, and both put something into the cart.</summary>
++public sealed class CartRaceTests
++{
++    [Fact]
++    public async Task Nobody_loses_a_product()
++    {
++        var carts = new Carts(await TestDatabase.Empty());
++        await Task.WhenAll(Enumerable.Range(0, 50).Select(i => carts.Change(Customers.Ann, cart => cart.Add(Products.Some[i % 5], 1))));
++        Cart cart = await carts.Of(Customers.Ann);
++        Assert.Equal(50, cart.Count);
++    }
++}
+diff --git a/src/Shop.Data/Carts.cs b/src/Shop.Data/Carts.cs
+index d830d94..e92529d 100644
+--- a/src/Shop.Data/Carts.cs
++++ b/src/Shop.Data/Carts.cs
+@@ -19,1 +19,1 @@ public sealed class Carts(Database database)
+-    private static async Task Change(Customer customer, Action<Cart> change)
++    internal async Task Change(Customer customer, Action<Cart> change)
+commit docs: say how to run it on your own computer
+diff --git a/README.md b/README.md
+index 4ac5587..7fb1146 100644
+--- a/README.md
++++ b/README.md
+@@ -5,4 +5,20 @@ # Shop
+ A small shop on the web: tea, cups and everything around them.
+
++## On your own computer
++
++You need .NET 10. Nothing else has to be installed: the database is one file.
++
++```bash
++git clone https://example.com/shop.git
++cd shop
++dotnet run --project src/Shop.Web -- --sample
++```
++
++Open http://localhost:5000. With `--sample` the shop has forty products and two customers, Ann and Evan.
++Their password is `tea`.
++
+ ## Tests
+-Run them.
++
++```bash
++dotnet test
++```
+diff --git a/docs/setup.md b/docs/setup.md
+index daa09e5..8c9d49d 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -1,2 +1,5 @@
+-# Setup
+-Ask somebody who has done it before.
++# Setup of the server
++
++1. Copy `appsettings.example.json` to `appsettings.json` and fill it in.
++2. Run `dotnet publish src/Shop.Web -o /srv/shop`.
++3. Start the service: `systemctl restart shop`.
+commit perf(images): load small pictures first
+diff --git a/src/Shop.Web/Pages/Picture.cs b/src/Shop.Web/Pages/Picture.cs
+index 1c5bbe8..7b8d0b4 100644
+--- a/src/Shop.Web/Pages/Picture.cs
++++ b/src/Shop.Web/Pages/Picture.cs
+@@ -8,3 +8,6 @@ public sealed class Picture(Product product) : Part
+     public override string Html => $"""
+-        <img src="/images/{product.Id}.jpg" alt="{product.Name}">
++        <img src="/images/{product.Id}-400.webp"
++             srcset="/images/{product.Id}-400.webp 400w, /images/{product.Id}-1200.webp 1200w"
++             sizes="(max-width: 40rem) 100vw, 24rem"
++             width="400" height="400" loading="lazy" alt="{product.Name}">
+         """;
+diff --git a/src/Shop.Core/Images.cs b/src/Shop.Core/Images.cs
+index e3a9e68..dbeced0 100644
+--- a/src/Shop.Core/Images.cs
++++ b/src/Shop.Core/Images.cs
+@@ -14,7 +14,9 @@ public static class Images
++    private static readonly int[] Widths = [400, 1200];
++
+     public static async Task Save(Product product, Stream photo)
+     {
+-        await using FileStream file = File.Create(PathOf(product));
+-        await photo.CopyToAsync(file);
++        using Image image = await Image.LoadAsync(photo);
++        foreach (int width in Widths) await image.Fit(width).SaveAsync(PathOf(product, width));
+     }
+
+-    private static string PathOf(Product product) => $"images/{product.Id}.jpg";
++    private static string PathOf(Product product, int width) => $"images/{product.Id}-{width}.webp";
+commit fix(login): stay signed in for a week
+diff --git a/src/Shop.Web/Session.cs b/src/Shop.Web/Session.cs
+index caf674b..b53cb8a 100644
+--- a/src/Shop.Web/Session.cs
++++ b/src/Shop.Web/Session.cs
+@@ -11,6 +11,9 @@ public sealed class Session(HttpContext context)
+-    private static readonly TimeSpan Length = TimeSpan.FromMinutes(20);
++    private static readonly TimeSpan Length = TimeSpan.FromDays(7);
+
+     public void Start(Customer customer) => context.Response.Cookies.Append("session", Sign(customer), new CookieOptions
+     {
+         HttpOnly = true,
++        Secure = true,
++        SameSite = SameSiteMode.Lax,
++        MaxAge = Length,
+     });
+diff --git a/tests/Shop.Tests/SessionTests.cs b/tests/Shop.Tests/SessionTests.cs
+index 2c6cc2a..ce6907e 100644
+--- a/tests/Shop.Tests/SessionTests.cs
++++ b/tests/Shop.Tests/SessionTests.cs
+@@ -30,8 +30,8 @@ public sealed class SessionTests
+     [Theory]
+-    [InlineData(19, true)]
+-    [InlineData(21, false)]
+-    public void It_ends_after_twenty_minutes(int minutes, bool isOpen)
++    [InlineData(6, true)]
++    [InlineData(8, false)]
++    public void It_ends_after_a_week(int days, bool isOpen)
+     {
+-        clock.Advance(TimeSpan.FromMinutes(minutes));
++        clock.Advance(TimeSpan.FromDays(days));
+         Assert.Equal(isOpen, session.IsOpen);
+     }
+commit feat(search): suggest words while typing
+diff --git a/src/Shop.Core/Suggestions.cs b/src/Shop.Core/Suggestions.cs
+new file mode 100644
+index 0000000..2b519c7
+--- /dev/null
++++ b/src/Shop.Core/Suggestions.cs
+@@ -0,0 +1,14 @@
++namespace Shop.Core;
++
++/// <summary>Words that go on with what somebody types.</summary>
++public sealed class Suggestions(IEnumerable<Product> products)
++{
++    private readonly string[] _words =
++        [.. products.SelectMany(product => product.Name.Split(' ')).Distinct().Order()];
++
++    public IEnumerable<string> For(string typed, int most = 5)
++    {
++        if (typed.Length < 2) return [];
++        return _words.Where(word => word.StartsWith(typed, StringComparison.OrdinalIgnoreCase)).Take(most);
++    }
++}
+diff --git a/src/Shop.Web/Pages/Search.cs b/src/Shop.Web/Pages/Search.cs
+index 57bfa98..96dac7b 100644
+--- a/src/Shop.Web/Pages/Search.cs
++++ b/src/Shop.Web/Pages/Search.cs
+@@ -9,4 +9,6 @@ namespace Shop.Web.Pages;
+-public sealed class Search(Catalog catalog)
++public sealed class Search(Catalog catalog, Suggestions suggestions)
+ {
+     public Result Get(string words) => Result.Page(catalog.Find(words));
++
++    public Result GetSuggestions(string typed) => Result.Json(suggestions.For(typed));
+ }
+diff --git a/src/Shop.Web/Pages/search.js b/src/Shop.Web/Pages/search.js
+index 61ac5fa..235fcba 100644
+--- a/src/Shop.Web/Pages/search.js
++++ b/src/Shop.Web/Pages/search.js
+@@ -1,3 +1,11 @@
+ const field = document.querySelector("#words");
++const list = document.querySelector("#suggestions");
++let waiting;
+
+-field.addEventListener("change", () => field.form.submit());
++field.addEventListener("input", () => {
++  clearTimeout(waiting);
++  waiting = setTimeout(async () => {
++    const answer = await fetch(`/search/suggestions?typed=${encodeURIComponent(field.value)}`);
++    list.replaceChildren(...(await answer.json()).map(word => new Option(word)));
++  }, 120);
++});
+diff --git a/tests/Shop.Tests/SuggestionsTests.cs b/tests/Shop.Tests/SuggestionsTests.cs
+new file mode 100644
+index 0000000..7882fbd
+--- /dev/null
++++ b/tests/Shop.Tests/SuggestionsTests.cs
+@@ -0,0 +1,13 @@
++using Shop.Core;
++
++namespace Shop.Tests;
++
++public sealed class SuggestionsTests
++{
++    [Theory]
++    [InlineData("t", "")]
++    [InlineData("te", "tea, teapot")]
++    [InlineData("TEAP", "teapot")]
++    public void They_begin_with_what_is_typed(string typed, string expected) =>
++        Assert.Equal(expected, string.Join(", ", new Suggestions(Products.Some).For(typed)));
++}
+commit refactor(orders): one class for every state
+diff --git a/src/Shop.Core/Order.cs b/src/Shop.Core/Order.cs
+index 791d7f6..fcf5398 100644
+--- a/src/Shop.Core/Order.cs
++++ b/src/Shop.Core/Order.cs
+@@ -18,11 +18,9 @@ public sealed class Order
+-    public string State { get; set; } = "new";
++    public OrderState State { get; private set; } = new New();
+
+-    public bool CanBeCancelled => State == "new" || State == "paid";
++    public bool CanBeCancelled => State is New or Paid;
+
+     public void Send(string parcel)
+     {
+-        if (State != "paid") throw new InvalidOperationException("It is not paid.");
+-        Parcel = parcel;
+-        SentAt = DateTime.Now;
+-        State = "sent";
++        if (State is not Paid paid) throw new InvalidOperationException("It is not paid.");
++        State = new Sent(paid.At, DateTime.UtcNow, parcel);
+     }
+diff --git a/src/Shop.Core/OrderState.cs b/src/Shop.Core/OrderState.cs
+new file mode 100644
+index 0000000..07b97d7
+--- /dev/null
++++ b/src/Shop.Core/OrderState.cs
+@@ -0,0 +1,12 @@
++namespace Shop.Core;
++
++/// <summary>Where an order is, with everything that is known then and not earlier.</summary>
++public abstract record OrderState;
++
++public sealed record New : OrderState;
++
++public sealed record Paid(DateTime At) : OrderState;
++
++public sealed record Sent(DateTime PaidAt, DateTime At, string Parcel) : OrderState;
++
++public sealed record Cancelled(DateTime At, string Reason) : OrderState;
+diff --git a/src/Shop.Web/Pages/Orders.cs b/src/Shop.Web/Pages/Orders.cs
+index 30285a7..2199ec4 100644
+--- a/src/Shop.Web/Pages/Orders.cs
++++ b/src/Shop.Web/Pages/Orders.cs
+@@ -27,7 +27,8 @@ public sealed class Orders(Database database)
+         string text = order.State switch
+         {
+-            "new" => "We wait for the payment",
+-            "paid" => "We pack it",
+-            "sent" => $"On its way since {order.SentAt:d MMMM}",
+-            _ => "",
++            New => "We wait for the payment",
++            Paid => "We pack it",
++            Sent sent => $"On its way since {sent.At:d MMMM}",
++            Cancelled cancelled => $"Cancelled: {cancelled.Reason}",
++            _ => throw new UnreachableException(),
+         };
+commit fix(cart): never show a total below zero
+diff --git a/src/Shop.Core/Cart.cs b/src/Shop.Core/Cart.cs
+index 96adec4..daeccf2 100644
+--- a/src/Shop.Core/Cart.cs
++++ b/src/Shop.Core/Cart.cs
+@@ -21,2 +21,5 @@ public sealed class Cart
+     /// <summary>What the customer pays, with the vouchers.</summary>
+-    public decimal Total => _lines.Sum(line => line.Price * line.Count) - _vouchers.Sum(voucher => voucher.Value);
++    public decimal Total => Math.Max(0, _lines.Sum(line => line.Price * line.Count) - _vouchers.Sum(voucher => voucher.Value));
++
++    /// <summary>What is left of the vouchers after this order.</summary>
++    public decimal Rest => Math.Max(0, _vouchers.Sum(voucher => voucher.Value) - _lines.Sum(line => line.Price * line.Count));
+diff --git a/src/Shop.Web/Pages/Cart.cs b/src/Shop.Web/Pages/Cart.cs
+index 9911bac..3cf95a6 100644
+--- a/src/Shop.Web/Pages/Cart.cs
++++ b/src/Shop.Web/Pages/Cart.cs
+@@ -52,2 +52,3 @@ public sealed class CartPage(Carts carts)
+         <p class="total">{cart.Total:C}</p>
++        {(cart.Rest > 0 ? $"<p>{cart.Rest:C} stay on your voucher.</p>" : "")}
+         <button>Buy</button>
+diff --git a/tests/Shop.Tests/CartTests.cs b/tests/Shop.Tests/CartTests.cs
+index d5c1ba8..4f31957 100644
+--- a/tests/Shop.Tests/CartTests.cs
++++ b/tests/Shop.Tests/CartTests.cs
+@@ -48,3 +48,11 @@ public sealed class CartTests
++    [Fact]
++    public void A_large_voucher_pays_everything_and_keeps_the_rest()
++    {
++        Cart cart = CartWith("tea", 2);
++        cart.Use(new Voucher("LEEDS20", 20));
++        Assert.Equal((0, 11), (cart.Total, cart.Rest));
++    }
++
+     [Fact]
+     public void An_empty_cart_costs_nothing()
+     {
+commit chore: use the new formatter everywhere
+diff --git a/.editorconfig b/.editorconfig
+index 32c899d..cbd327b 100644
+--- a/.editorconfig
++++ b/.editorconfig
+@@ -1,4 +1,6 @@
+ root = true
+
+ [*.cs]
+-indent_size = 2
++indent_size = 4
++max_line_length = 140
++csharp_style_namespace_declarations = file_scoped:warning
+diff --git a/src/Shop.Core/Product.cs b/src/Shop.Core/Product.cs
+index f5e70af..64aa3e1 100644
+--- a/src/Shop.Core/Product.cs
++++ b/src/Shop.Core/Product.cs
+@@ -1,9 +1,8 @@
+-namespace Shop.Core
++namespace Shop.Core;
++
++public sealed class Product
+ {
+-  public class Product
+-  {
+-    public int Id { get; set; }
+-    public string Name { get; set; }
+-    public decimal Price { get; set; }
+-  }
++    public required int Id { get; init; }
++    public required string Name { get; init; }
++    public required decimal Price { get; init; }
+ }
+diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml
+index 2fdd1ce..7a68989 100644
+--- a/.github/workflows/check.yml
++++ b/.github/workflows/check.yml
+@@ -9,2 +9,3 @@ jobs:
+       - uses: actions/checkout@v5
++      - run: dotnet format --verify-no-changes
+       - run: dotnet test
+commit feat(mail): send a summary every Monday
+diff --git a/src/Shop.Core/Summary.cs b/src/Shop.Core/Summary.cs
+new file mode 100644
+index 0000000..9dd20e4
+--- /dev/null
++++ b/src/Shop.Core/Summary.cs
+@@ -0,0 +1,11 @@
++namespace Shop.Core;
++
++/// <summary>What the shop has sold in a week.</summary>
++public sealed record Summary(int Orders, decimal Sold, IReadOnlyList<(string Product, int Count)> Best)
++{
++    public static Summary Of(IReadOnlyCollection<Order> orders) => new(
++        orders.Count,
++        orders.Sum(order => order.Total),
++        [.. orders.SelectMany(order => order.Lines).GroupBy(line => line.Product.Name)
++            .Select(group => (group.Key, group.Sum(line => line.Count))).OrderByDescending(pair => pair.Item2).Take(3)]);
++}
+diff --git a/src/Shop.Web/Jobs/MondayMail.cs b/src/Shop.Web/Jobs/MondayMail.cs
+new file mode 100644
+index 0000000..7dbb93e
+--- /dev/null
++++ b/src/Shop.Web/Jobs/MondayMail.cs
+@@ -0,0 +1,10 @@
++namespace Shop.Web.Jobs;
++
++public sealed class MondayMail(OrderTable orders, Mail mail, TimeProvider clock) : Job("0 7 * * MON")
++{
++    protected override async Task Run()
++    {
++        Summary week = Summary.Of(await orders.Since(clock.GetUtcNow().AddDays(-7)));
++        await mail.Send("team@shop.example.com", $"{week.Orders} orders, {week.Sold:C}", new SummaryMail(week));
++    }
++}
+diff --git a/src/Shop.Web/Program.cs b/src/Shop.Web/Program.cs
+index 6a12911..8d8c1e5 100644
+--- a/src/Shop.Web/Program.cs
++++ b/src/Shop.Web/Program.cs
+@@ -22,3 +22,4 @@
+ builder.Services.AddScoped<OrderTable>();
++builder.Services.AddHostedService<MondayMail>();
+
+ WebApplication app = builder.Build();
+commit ci: run the tests on three systems
+diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml
+index b00df72..cd74b27 100644
+--- a/.github/workflows/check.yml
++++ b/.github/workflows/check.yml
+@@ -5,9 +5,18 @@ on: push
+ jobs:
+   test:
+-    runs-on: ubuntu-latest
++    strategy:
++      fail-fast: false
++      matrix:
++        os: [ubuntu-latest, windows-latest, macos-latest]
++    runs-on: ${{ matrix.os }}
+     steps:
+       - uses: actions/checkout@v5
+       - uses: actions/setup-dotnet@v5
+         with:
+           dotnet-version: 10.0.x
+-      - run: dotnet test
++      - run: dotnet test -c Release --logger trx
++      - uses: actions/upload-artifact@v4
++        if: failure()
++        with:
++          name: results-${{ matrix.os }}
++          path: "**/*.trx"
+diff --git a/tests/Shop.Tests/ImagesTests.cs b/tests/Shop.Tests/ImagesTests.cs
+index ae86d82..e0bf095 100644
+--- a/tests/Shop.Tests/ImagesTests.cs
++++ b/tests/Shop.Tests/ImagesTests.cs
+@@ -18,1 +18,1 @@ public sealed class ImagesTests
+-        Assert.Equal("images/12-400.webp", Images.PathOf(tea, 400));
++        Assert.Equal(Path.Combine("images", "12-400.webp"), Images.PathOf(tea, 400));
+commit fix(orders): sort by day, not by text
+diff --git a/src/Shop.Web/Pages/Orders.cs b/src/Shop.Web/Pages/Orders.cs
+index a63d79a..573bd2a 100644
+--- a/src/Shop.Web/Pages/Orders.cs
++++ b/src/Shop.Web/Pages/Orders.cs
+@@ -33,5 +33,6 @@ public sealed class Orders(Database database)
+         foreach (Order order in orders
+-            .OrderByDescending(order => order.At.ToString("d.M.yyyy")))
++            .OrderByDescending(order => order.At)
++            .ThenBy(order => order.Id))
+         {
+             page.Add(new OrderRow(order));
+         }
+diff --git a/src/Shop.Web/Pages/table.js b/src/Shop.Web/Pages/table.js
+index abae941..673e2a3 100644
+--- a/src/Shop.Web/Pages/table.js
++++ b/src/Shop.Web/Pages/table.js
+@@ -12,4 +12,5 @@ function sort(table, column) {
+   const rows = [...table.tBodies[0].rows];
+-  rows.sort((a, b) => a.cells[column].textContent.localeCompare(b.cells[column].textContent));
++  const value = row => row.cells[column].dataset.sort ?? row.cells[column].textContent;
++  rows.sort((a, b) => value(a).localeCompare(value(b), "en", { numeric: true }));
+   table.tBodies[0].append(...rows);
+ }
+diff --git a/tests/Shop.Tests/OrdersPageTests.cs b/tests/Shop.Tests/OrdersPageTests.cs
+index da39a3e..4cad1b3 100644
+--- a/tests/Shop.Tests/OrdersPageTests.cs
++++ b/tests/Shop.Tests/OrdersPageTests.cs
+@@ -20,0 +20,6 @@ public sealed class OrdersPageTests
++    [Fact]
++    public void The_newest_order_is_the_first_one_also_after_the_ninth_of_a_month()
++    {
++        string page = PageWith(new DateTime(2026, 3, 9), new DateTime(2026, 3, 10), new DateTime(2026, 2, 28));
++        Assert.Equal(["10 March", "9 March", "28 February"], DaysIn(page));
++    }
+commit feat(products): compare up to four products
+diff --git a/src/Shop.Core/Comparison.cs b/src/Shop.Core/Comparison.cs
+new file mode 100644
+index 0000000..ad8c651
+--- /dev/null
++++ b/src/Shop.Core/Comparison.cs
+@@ -0,0 +1,20 @@
++namespace Shop.Core;
++
++/// <summary>The same facts about several products, side by side.</summary>
++public sealed class Comparison
++{
++    public const int Most = 4;
++
++    private readonly List<Product> _products = [];
++
++    public bool Add(Product product)
++    {
++        if (_products.Count == Most || _products.Contains(product)) return false;
++        _products.Add(product);
++        return true;
++    }
++
++    /// <summary>Only the facts in which they are different.</summary>
++    public IEnumerable<Fact> Differences =>
++        Fact.All.Where(fact => _products.Select(fact.Of).Distinct().Count() > 1);
++}
+diff --git a/src/Shop.Web/Pages/Product.cs b/src/Shop.Web/Pages/Product.cs
+index 750372c..4e0cd2b 100644
+--- a/src/Shop.Web/Pages/Product.cs
++++ b/src/Shop.Web/Pages/Product.cs
+@@ -31,4 +31,5 @@ public sealed class ProductPage(Catalog catalog)
+         <h1>{product.Name}</h1>
+         <p>{product.Price:C}</p>
+         <button>Put into the cart</button>
++        <button formaction="/compare?with={product.Id}">Compare</button>
+         """;
+diff --git a/tests/Shop.Tests/ComparisonTests.cs b/tests/Shop.Tests/ComparisonTests.cs
+new file mode 100644
+index 0000000..fc0c771
+--- /dev/null
++++ b/tests/Shop.Tests/ComparisonTests.cs
+@@ -0,0 +1,14 @@
++using Shop.Core;
++
++namespace Shop.Tests;
++
++public sealed class ComparisonTests
++{
++    [Fact]
++    public void The_fifth_product_does_not_fit()
++    {
++        var comparison = new Comparison();
++        Assert.All(Products.Some.Take(4), product => Assert.True(comparison.Add(product)));
++        Assert.False(comparison.Add(Products.Some[4]));
++    }
++}
+commit docs(api): add examples for every call
+diff --git a/docs/api.md b/docs/api.md
+index 1a60d62..7f31c04 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -14,6 +14,26 @@ ## Products
+
+ `GET /api/products/{id}` gives one product.
+
++```bash
++curl https://shop.example.com/api/products/12
++```
++
++```json
++{ "id": 12, "name": "Green tea", "price": 4.5, "inStock": true }
++```
++
+ ## Orders
+
+ `POST /api/orders` sends an order. It answers with the number of the order.
++
++```bash
++curl https://shop.example.com/api/orders \
++  --header "Authorization: Bearer $KEY" \
++  --json '{ "customer": "Ann", "town": "Leeds", "lines": [{ "product": 12, "count": 2 }] }'
++```
++
++| Answer | What it means |
++|---|---|
++| `201` | The order is there |
++| `400` | A product does not exist, or its count is below 1 |
++| `401` | The key is missing or wrong |
+diff --git a/README.md b/README.md
+index d44975d..85d2704 100644
+--- a/README.md
++++ b/README.md
+@@ -33,1 +33,2 @@ ## For programs
+-There is an API. Ask Evan for a key.
++There is an API with [examples for every call](docs/api.md). Everybody makes a key under
++*Settings*, *Keys*.
+commit perf(database): ask once and not for every row
+diff --git a/src/Shop.Data/OrderTable.cs b/src/Shop.Data/OrderTable.cs
+index 8191307..b3a0486 100644
+--- a/src/Shop.Data/OrderTable.cs
++++ b/src/Shop.Data/OrderTable.cs
+@@ -26,7 +26,8 @@ public sealed class OrderTable(Database database)
+     public async Task<IReadOnlyList<Order>> Of(Customer customer)
+     {
+         List<Order> orders = await database.Query<Order>("select * from orders where customer = @id", customer);
+-        foreach (Order order in orders)
+-            order.Lines = await database.Query<Line>("select * from lines where order_id = @id", order);
++        ILookup<int, Line> lines = (await database.Query<Line>(
++            "select l.* from lines l join orders o on o.id = l.order_id where o.customer = @id", customer)).ToLookup(line => line.OrderId);
++        foreach (Order order in orders) order.Lines = [.. lines[order.Id]];
+         return orders;
+     }
+diff --git a/src/Shop.Data/indexes.sql b/src/Shop.Data/indexes.sql
+index 1abb66d..5326473 100644
+--- a/src/Shop.Data/indexes.sql
++++ b/src/Shop.Data/indexes.sql
+@@ -3,1 +3,2 @@
+ create index orders_by_customer on orders (customer);
++create index lines_by_order on lines (order_id);
+diff --git a/tests/Shop.Tests/OrderTableTests.cs b/tests/Shop.Tests/OrderTableTests.cs
+index da39a3e..0373ea6 100644
+--- a/tests/Shop.Tests/OrderTableTests.cs
++++ b/tests/Shop.Tests/OrderTableTests.cs
+@@ -15,0 +15,7 @@ public sealed class OrderTableTests
++    [Fact]
++    public async Task A_hundred_orders_are_two_questions()
++    {
++        await using Database database = await TestDatabase.With(orders: 100);
++        await new OrderTable(database).Of(Customers.Ann);
++        Assert.Equal(2, database.Questions);
++    }
+commit fix(images): keep the right side of a photo
+diff --git a/src/Shop.Core/Fit.cs b/src/Shop.Core/Fit.cs
+index 547f6ba..7c7b3bd 100644
+--- a/src/Shop.Core/Fit.cs
++++ b/src/Shop.Core/Fit.cs
+@@ -9,6 +9,6 @@ public static class Fit
+     /// <summary>The part of a photo that fits into a square.</summary>
+     public static Rectangle Square(int width, int height)
+     {
+         int side = Math.Min(width, height);
+-        return new Rectangle(0, 0, side, side);
++        return new Rectangle((width - side) / 2, (height - side) / 2, side, side);
+     }
+diff --git a/tests/Shop.Tests/FitTests.cs b/tests/Shop.Tests/FitTests.cs
+index eb7ffef..03e460b 100644
+--- a/tests/Shop.Tests/FitTests.cs
++++ b/tests/Shop.Tests/FitTests.cs
+@@ -10,4 +10,5 @@ public sealed class FitTests
+     [Theory]
+     [InlineData(400, 400, 0, 0)]
+-    [InlineData(800, 400, 0, 0)]
++    [InlineData(800, 400, 200, 0)]
++    [InlineData(400, 900, 0, 250)]
+     public void The_middle_is_what_one_sees(int width, int height, int left, int top)
+commit feat(login): sign in with a key
+diff --git a/src/Shop.Core/Keys.cs b/src/Shop.Core/Keys.cs
+new file mode 100644
+index 0000000..9cc4e52
+--- /dev/null
++++ b/src/Shop.Core/Keys.cs
+@@ -0,0 +1,14 @@
++namespace Shop.Core;
++
++/// <summary>The keys with which a customer signs in without a password.</summary>
++public sealed class Keys(Database database, TimeProvider clock)
++{
++    public Challenge Ask(Customer customer) => new(customer.Id, RandomNumberGenerator.GetBytes(32), clock.GetUtcNow().AddMinutes(2));
++
++    public async Task<bool> Check(Challenge asked, Answer answer)
++    {
++        if (clock.GetUtcNow() > asked.Until) return false;
++        Key? key = await database.Find<Key>(answer.KeyId);
++        return key?.CustomerId == asked.CustomerId && key.Verifies(asked.Bytes, answer.Signature);
++    }
++}
+diff --git a/src/Shop.Web/Pages/SignIn.cs b/src/Shop.Web/Pages/SignIn.cs
+index f337098..a005164 100644
+--- a/src/Shop.Web/Pages/SignIn.cs
++++ b/src/Shop.Web/Pages/SignIn.cs
+@@ -40,3 +40,4 @@ public sealed class SignIn(Customers customers, Carts carts, Keys keys)
+         <label>Password <input name="password" type="password"></label>
+         <button>Sign in</button>
++        <button type="button" id="with-key">Sign in with a key</button>
+         """;
+diff --git a/src/Shop.Web/Pages/signin.js b/src/Shop.Web/Pages/signin.js
+new file mode 100644
+index 0000000..ec6bc60
+--- /dev/null
++++ b/src/Shop.Web/Pages/signin.js
+@@ -0,0 +1,6 @@
++document.querySelector("#with-key").addEventListener("click", async () => {
++  const asked = await (await fetch("/signin/challenge", { method: "POST" })).json();
++  const answer = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(asked) });
++  const done = await fetch("/signin/key", { method: "POST", body: JSON.stringify(answer) });
++  if (done.ok) location.href = "/";
++});
+commit test(search): search in ten thousand products
+diff --git a/tests/Shop.Tests/SearchSpeedTests.cs b/tests/Shop.Tests/SearchSpeedTests.cs
+new file mode 100644
+index 0000000..748e6ed
+--- /dev/null
++++ b/tests/Shop.Tests/SearchSpeedTests.cs
+@@ -0,0 +1,21 @@
++using System.Diagnostics;
++using Shop.Core;
++
++namespace Shop.Tests;
++
++public sealed class SearchSpeedTests
++{
++    private static readonly Catalog Large = new(Products.Many(10_000));
++
++    [Theory]
++    [InlineData("tea")]
++    [InlineData("a cup from Leeds")]
++    [InlineData("nothing has this name")]
++    public void An_answer_takes_less_than_fifty_milliseconds(string words)
++    {
++        Large.Find(words); // the first search builds the index
++        var clock = Stopwatch.StartNew();
++        Large.Find(words);
++        Assert.InRange(clock.ElapsedMilliseconds, 0, 50);
++    }
++}
+diff --git a/tests/Shop.Tests/Products.cs b/tests/Shop.Tests/Products.cs
+index f0dbd17..abbef58 100644
+--- a/tests/Shop.Tests/Products.cs
++++ b/tests/Shop.Tests/Products.cs
+@@ -8,1 +8,5 @@ public static class Products
+     public static IReadOnlyList<Product> Some { get; } = [Of(1, "Green tea"), Of(2, "Teapot"), Of(3, "Cup"), Of(4, "Honey"), Of(5, "Milk jug")];
++
++    /// <summary>The same words in many products, always in the same order.</summary>
++    public static IEnumerable<Product> Many(int count) =>
++        Enumerable.Range(1, count).Select(i => Of(i, $"{Some[i % 5].Name} number {i}"));

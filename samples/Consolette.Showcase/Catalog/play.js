@@ -61,7 +61,7 @@ function nameOf(ev) {
 /** The picture in its box, the line below it and the keys for a finger. */
 class Terminal {
   place = places++; state = {}; isPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  #site; #rows; #html = ''; #columns = 0; #played = 0; #ended = 0; #before; #clock;
+  #site; #rows; #html = ''; #columns = 0; #wheel; #played = 0; #ended = 0; #before; #clock;
 
   /** @param screen The box of the picture. @param rows The rows of the window that the program sees. */
   constructor(screen, site, rows) {
@@ -82,19 +82,26 @@ class Terminal {
     screen.addEventListener('paste', ev => { if (this.#takes()) { ev.preventDefault(); this.press(...ev.clipboardData.getData('text').slice(0, 200)); } });
     screen.addEventListener('focus', ev => { if (ev.relatedTarget && !this.line.contains(ev.relatedTarget)) this.#before = ev.relatedTarget; this.say(); });
     screen.addEventListener('blur', () => this.say());
+    screen.addEventListener('click', ev => this.#click(ev));
+    screen.addEventListener('wheel', ev => this.#turn(ev), { passive: false });
     this.#typing();
     new ResizeObserver(() => { if (app && this.#html && this.columns() !== this.#columns) this.draw(); }).observe(screen);
     document.addEventListener('themechange', () => { if (this.#html) this.draw(); });
   }
 
-  /** The number of columns that fit into the box. */
-  columns() {
+  /** The width of one letter. */
+  letter() {
     const ruler = make('pre', { className: 'term ruler', textContent: '0'.repeat(100) });
     this.screen.append(ruler);
-    const one = ruler.getBoundingClientRect().width / 100, style = getComputedStyle(this.screen);
+    const width = ruler.getBoundingClientRect().width;
     ruler.remove();
-    const room = this.screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return Math.min(160, Math.max(12, Math.floor((room + .5) / one)));
+    return width / 100;
+  }
+
+  /** The number of columns that fit into the box. */
+  columns() {
+    const style = getComputedStyle(this.screen), room = this.screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return Math.min(160, Math.max(12, Math.floor((room + .5) / this.letter())));
   }
 
   /** Begins from the start: after a new value, or when a question is asked again. */
@@ -151,11 +158,42 @@ class Terminal {
     this.draw();
   }
 
+  /** The letter under the mouse gets the click. Who marks some text or follows a link does not click. */
+  #click(ev) {
+    if (!this.state.takesClicks || ev.target.closest('a') || ev.detail < 2 && String(getSelection())) return;
+    this.#wheel = null;
+    const picture = this.screen.firstElementChild.getBoundingClientRect();
+    this.click(Math.floor((ev.clientX - picture.left) / this.letter()), Math.floor((ev.clientY - picture.top) / picture.height * this.#rows), this.#columns);
+  }
+
+  /** A click in the picture that was drawn for so many columns. */
+  click(column, row, columns) {
+    app.Click(this.place, column, row, columns, this.#rows);
+    this.draw();
+  }
+
+  /** The wheel moves a text that is longer than its window. At the end of the text the page goes on, as with every box that scrolls. */
+  #turn(ev) {
+    if (!this.state.scrolls || ev.ctrlKey || !ev.deltaY || document.activeElement !== this.screen) return;
+    const down = ev.deltaY > 0, before = this.#html;
+    if (this.#wheel?.down !== down) this.#wheel = { down, turned: 0, isAtEnd: false };
+    const wheel = this.#wheel;
+    wheel.turned += Math.abs(ev.deltaMode ? ev.deltaY : ev.deltaY / (this.screen.firstElementChild.offsetHeight / this.#rows));
+    const rows = Math.min(Math.floor(wheel.turned), this.#rows);
+    if (rows) {
+      wheel.turned %= 1;
+      this.press(...Array(rows).fill(down ? 'ArrowDown' : 'ArrowUp'));
+      wheel.isAtEnd = this.#html === before;
+    }
+    if (!wheel.isAtEnd) ev.preventDefault();
+  }
+
   #key(ev) {
     const name = nameOf(ev);
     if (ev.target !== this.screen || !name || !this.#takes() && name !== 'Enter' && name !== 'Escape') return;
     ev.preventDefault();
     ev.stopPropagation();
+    this.#wheel = null;
     const before = this.#html;
     this.press(name);
     // Esc can also be for the picture: it ends the search in a list, and only the next one gives the keys back.
@@ -465,17 +503,28 @@ class Dashboard extends Terminal {
     this.begin();
   }
 
+  /** The picture is as wide as its window. */
+  letter() {
+    return this.screen.firstElementChild.getBoundingClientRect().width / this.columns();
+  }
+
   /** The window has its own line. */
   say() { }
 }
 
-/** Runs a dashboard in the place of its film. "film" has its name, the number of its picture, the rows and the columns of the window. */
-export async function run(screen, site, film, keys) {
+/**
+ * Runs a dashboard in the place of its film. "film" has its name, the number of its picture, the rows and the columns of the window. "before"
+ * are the keys and the clicks that came while the program was on its way: a click is a column, a row and the columns of the film.
+ */
+export async function run(screen, site, film, before) {
   await Promise.all([styles(), load()]);
   const dashboard = new Dashboard(screen, site, film.rows, film.columns);
   dashboard.isPaused = film.isPaused();
   dashboard.open(film.name(), film.picture());
   screen.after(dashboard.keys);
-  dashboard.press(...keys.map(nameOf).filter(name => name && name !== 'Escape'));
+  for (const one of before) {
+    const name = one.key && nameOf(one);
+    if (Array.isArray(one)) dashboard.click(...one); else if (name && name !== 'Escape') dashboard.press(name);
+  }
   return dashboard;
 }

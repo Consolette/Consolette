@@ -144,6 +144,29 @@ class Page:
         for kind in ("mousePressed", "mouseReleased"):
             self.order("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
 
+    def click_text(self, selector, text):
+        """Presses the mouse on a text that stands somewhere inside of an element, for example on a row of a picture."""
+        self.middle(selector)  # scrolls to it
+        place = self.run(f"""(() => {{
+          const letters = document.createTreeWalker(document.querySelector({json.dumps(selector)}), NodeFilter.SHOW_TEXT), text = {json.dumps(text)};
+          while (letters.nextNode()) {{
+            const node = letters.currentNode, at = node.data.indexOf(text), range = document.createRange();
+            if (at < 0 || !node.parentElement.offsetHeight) continue;
+            range.setStart(node, at);
+            range.setEnd(node, at + text.length);
+            const box = range.getBoundingClientRect();
+            return [box.left + box.width / 2, box.top + box.height / 2];
+          }}
+        }})()""")
+        if not place:
+            raise RuntimeError(f"there is no '{text}' in {selector}")
+        self.click_at(*place)
+
+    def turn(self, selector, down):
+        """Turns the wheel above an element, by so many pixels."""
+        x, y = self.middle(selector)
+        self.order("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=down)
+
     def drag(self, selector, right):
         """Takes an element with the mouse and moves it to the right, or to the left when the number is negative."""
         x, y = self.middle(selector)

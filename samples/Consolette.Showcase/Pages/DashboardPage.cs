@@ -22,7 +22,7 @@ public sealed class DashboardPage(DashboardInfo info, Func<LiveDashboard?>? real
     public override string Group => "Dashboards";
     public override bool IsAnimated => true;
     public override bool IsTyping => _live is { IsTyping: true };
-    public override bool HandlesEscape => IsTyping;
+    public override bool HandlesEscape => _live is { IsTyping: true } or { IsOpen: true };
 
     /// <summary>False when other people see the pages, as with <c>--serve</c>. What runs on this computer is not for them, so they get made-up numbers.</summary>
     public static bool ShowsThisComputer { get; set; } = true;
@@ -46,7 +46,7 @@ public sealed class DashboardPage(DashboardInfo info, Func<LiveDashboard?>? real
         return new Split("page", "keys").Style(SplitStyles.None)
             .Area("keys", area => area.Size(1))
             .Show("page", live.Draw(width, Math.Max(1, height - 1)))
-            .Show("keys", Keys(width, [.. live.Keys, ("t", "theme"), ("Esc", "back"), ("q", "quit")]));
+            .Show("keys", Keys(width, [.. live.Keys.Where(key => key.Key != "Esc"), ("t", "theme"), ("Esc", "back"), ("q", "quit")]));
     }
 
     public override UiComponent Preview(int width, int height) => Now().Draw(width, height);
@@ -72,6 +72,6 @@ public sealed class DashboardPage(DashboardInfo info, Func<LiveDashboard?>? real
     {
         var git = new GitFolder(Environment.CurrentDirectory);
         if (git.Name is not { } name || git.Read().Count == 0) return null;
-        return LiveDashboard.Of(new GitHistory(name, git.Branch, git.FilesOf), history => history.Show(DateTime.Now, git.Read()), 1);
+        return LiveDashboard.Of(new GitHistory(name, git.Branch, git.ChangesOf), history => history.Show(DateTime.Now, git.Read()), 1);
     }
 }

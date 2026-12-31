@@ -9,6 +9,7 @@ namespace Consolette.Showcase.Dashboards;
 public sealed class GitFolder(string folder)
 {
     private const char Field = '\x1f';
+    private const int Most = 4000, Longest = 1000; // lines of a commit, and letters of a line. Nobody reads more, and there can be millions
 
     private string _head = "";
     private IReadOnlyList<Commit> _commits = [];
@@ -25,12 +26,21 @@ public sealed class GitFolder(string folder)
         string head = Ask(folder, "rev-parse", "HEAD");
         if (head == _head) return _commits;
         _head = head;
-        return _commits = [.. Ask(folder, "log", "--since=1.year", $"--pretty=format:%h{Field}%aI{Field}%an{Field}%s").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(ToCommit)];
+        return _commits = [.. Lines(folder, "log", "--since=1.year", $"--pretty=format:%h{Field}%aI{Field}%an{Field}%s").Where(line => line.Length > 0).Select(ToCommit)];
     }
 
-    /// <summary>The files that a commit has changed.</summary>
-    public IReadOnlyList<ChangedFile> FilesOf(Commit commit) =>
-        [.. Ask(folder, "show", "--numstat", "--pretty=format:", commit.Id).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(ToFile).OrderByDescending(file => file.Added + file.Removed)];
+    /// <summary>What a commit has changed: the files, the largest first, and the lines. A merge shows what it has brought.</summary>
+    public Changes ChangesOf(Commit commit) => ToChanges(Lines(folder,
+        "show", "--first-parent", "-m", "--numstat", "--patch", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--pretty=format:", commit.Id).Take(Most).Select(line => line.Length > Longest ? line[..Longest] + "…" : line));
+
+    /// <summary>The numbers come first and look like "12	3	src/Table.cs". The lines follow after an empty one.</summary>
+    internal static Changes ToChanges(IEnumerable<string> lines)
+    {
+        string[] all = [.. lines.SkipWhile(line => line.Length == 0)];
+        int end = Array.FindIndex(all, line => line.StartsWith("diff --", StringComparison.Ordinal));
+        string[] numbers = end < 0 ? all : all[..end];
+        return new Changes([.. numbers.Where(line => line.Length > 0).Select(ToFile).OrderByDescending(file => file.Added + file.Removed)], end < 0 ? [] : all[end..]);
+    }
 
     internal static Commit ToCommit(string line)
     {
@@ -45,24 +55,33 @@ public sealed class GitFolder(string folder)
         return new ChangedFile(parts[2], int.TryParse(parts[0], out int added) ? added : 0, int.TryParse(parts[1], out int removed) ? removed : 0);
     }
 
-    private static string Ask(string folder, params string[] words)
+    private static string Ask(string folder, params string[] words) => string.Join('\n', Lines(folder, words));
+
+    /// <summary>Asks git, line by line. Who has read enough can stop, and git ends too.</summary>
+    private static IEnumerable<string> Lines(string folder, params string[] words)
+    {
+        // Names of files as they are: without the option, git writes "r\303\251sum\303\251.md" for a name with other letters.
+        var start = new ProcessStartInfo("git", ["-C", folder, "-c", "core.quotepath=off", .. words])
+        {
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            RedirectStandardError = true,
+        };
+        using Process? git = Start(start);
+        if (git is null) yield break;
+        _ = git.StandardError.ReadToEndAsync();
+        while (git.StandardOutput.ReadLine() is { } line) yield return line;
+    }
+
+    private static Process? Start(ProcessStartInfo git)
     {
         try
         {
-            // Names of files as they are: without the option, git writes "r\303\251sum\303\251.md" for a name with other letters.
-            var start = new ProcessStartInfo("git", ["-C", folder, "-c", "core.quotepath=off", .. words])
-            {
-                RedirectStandardOutput = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                RedirectStandardError = true,
-            };
-            using Process git = Process.Start(start)!;
-            _ = git.StandardError.ReadToEndAsync();
-            return git.StandardOutput.ReadToEnd();
+            return Process.Start(git);
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return ""; // there is no git
+            return null; // there is no git
         }
     }
 }

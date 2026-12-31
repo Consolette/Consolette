@@ -15,6 +15,11 @@
     <ProjectReference Include="../../src/Consolette/Consolette.csproj" />
   </ItemGroup>
 
+  <!-- What the commits of the made-up repository have changed. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Dashboards/shop.patch" LogicalName="shop.patch" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Consolette.Showcase.Tests" />
   </ItemGroup>

@@ -126,35 +126,41 @@ internal static class MadeUpRepository
 {
     private static readonly string[] People = ["Ann", "Evan", "Marty", "Grace", "Oliver", "Ruby"];
 
-    private static readonly string[] Titles =
-    [
-        "feat(cart): keep the cart after signing in", "fix(search): find words with accents", "feat(orders): show where the parcel is", "test(cart): add two people at the same time",
-        "docs: say how to run it on your own computer", "perf(images): load small pictures first", "fix(login): stay signed in for a week", "feat(search): suggest words while typing",
-        "refactor(orders): one class for every state", "fix(cart): never show a total below zero", "chore: use the new formatter everywhere", "feat(mail): send a summary every Monday",
-        "ci: run the tests on three systems", "fix(orders): sort by day, not by text", "feat(products): compare up to four products", "docs(api): add examples for every call",
-        "perf(database): ask once and not for every row", "fix(images): keep the right side of a photo", "feat(login): sign in with a key", "test(search): search in ten thousand products",
-    ];
-
-    private static readonly string[] Folders = ["src/Shop.Web/Pages", "src/Shop.Core", "src/Shop.Data", "tests/Shop.Tests", "docs"];
+    /// <summary>What a commit with this title has changed. All of it is in one text, as "git log -p" writes it.</summary>
+    private static readonly OrderedDictionary<string, Changes> All = Read();
 
     /// <summary>All commits, the newest first.</summary>
     public static IReadOnlyList<Commit> Commits { get; } = [.. Make().OrderByDescending(commit => commit.Time)];
 
-    /// <summary>The files of a commit.</summary>
-    public static IReadOnlyList<ChangedFile> FilesOf(Commit commit)
+    /// <summary>What a commit has changed.</summary>
+    public static Changes ChangesOf(Commit commit) => All[commit.Title];
+
+    private static OrderedDictionary<string, Changes> Read()
     {
-        int seed = Convert.ToInt32(commit.Id[..5], 16);
-        string word = commit.Title.IndexOf('(') is > 0 and var open ? commit.Title[(open + 1)..commit.Title.IndexOf(')')] : "readme";
-        string name = char.ToUpperInvariant(word[0]) + word[1..];
-        return
-        [
-            .. Enumerable.Range(0, 2 + (int)(5 * MadeUp.Chance(seed, 1))).Select(i =>
-            {
-                string folder = Folders[(seed + i) % Folders.Length];
-                string file = folder == "docs" ? $"{name.ToUpperInvariant()}.md" : folder.StartsWith("tests", StringComparison.Ordinal) ? $"{name}Tests.cs" : i < 3 ? $"{name}.cs" : $"{name}{i}.cs";
-                return new ChangedFile($"{folder}/{file}", 2 + (int)(140 * Math.Pow(MadeUp.Chance(seed, i + 2), 2)), (int)(60 * Math.Pow(MadeUp.Chance(seed, i + 9), 3)));
-            }),
-        ];
+        using Stream stream = typeof(MadeUpRepository).Assembly.GetManifestResourceStream("shop.patch")!;
+        using var reader = new StreamReader(stream);
+        var all = new OrderedDictionary<string, Changes>();
+        foreach (string commit in reader.ReadToEnd().ReplaceLineEndings("\n").TrimEnd().Split("commit ", StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] lines = commit.TrimEnd().Split('\n');
+            all.Add(lines[0], new Changes(FilesOf(lines), lines[1..]));
+        }
+
+        return all;
+    }
+
+    /// <summary>The files with the numbers of their lines, the largest first.</summary>
+    private static ChangedFile[] FilesOf(string[] patch)
+    {
+        List<ChangedFile> files = [];
+        foreach (string line in patch)
+        {
+            if (line.StartsWith("+++ ", StringComparison.Ordinal)) files.Add(new ChangedFile(line["+++ b/".Length..], 0, 0));
+            else if (line.StartsWith('+')) files[^1] = files[^1] with { Added = files[^1].Added + 1 };
+            else if (line.StartsWith('-') && !line.StartsWith("--- ", StringComparison.Ordinal)) files[^1] = files[^1] with { Removed = files[^1].Removed + 1 };
+        }
+
+        return [.. files.OrderByDescending(file => file.Added + file.Removed)];
     }
 
     private static IEnumerable<Commit> Make()
@@ -172,7 +178,7 @@ internal static class MadeUpRepository
                 double hour = 9 + 8.5 * (MadeUp.Chance(day, i * 5 + 2) + MadeUp.Chance(day, i * 5 + 3)) / 2 + (MadeUp.Chance(day, i * 5 + 4) < 0.15 ? 5 : 0);
                 if (day == 0 && hour > 14.4) hour -= 5;
                 string id = $"{(int)(MadeUp.Chance(number, 77) * 0xFFFFFFF):x7}";
-                yield return new Commit(id, date.AddHours(hour), MadeUp.Pick(People, MadeUp.Chance(number, 5)), Titles[number * 7 % Titles.Length]);
+                yield return new Commit(id, date.AddHours(hour), MadeUp.Pick(People, MadeUp.Chance(number, 5)), All.GetAt(number * 7 % All.Count).Key);
             }
         }
     }
