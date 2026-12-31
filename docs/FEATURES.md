@@ -424,6 +424,7 @@ public sealed class Member
 | The output of another program | `cui show servers.csv` | yes, also `docker ps \| cui show`: columns, CSV and lists in JSON become a table, patches and other JSON get colors, and every other text stays |
 | Tables for the commands you use every day | `cui init zsh --keys --show df,ps` | yes, in zsh, bash, fish and PowerShell; in a pipe and in a file nothing changes |
 | Rows from a script under headings | `cui table --file hosts.csv --group region` | yes, also with `--total` |
+| Objects of PowerShell | – | yes, `Get-ChildItem \| Show-UI` has the columns that PowerShell shows, and `Select-UI` gives the chosen objects back |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |
 | A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |

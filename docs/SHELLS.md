@@ -94,7 +94,8 @@ mail-7c6b5d4f9-8hjzp  0/1    CrashLoopBackOff  12 (2m ago)  41m
 | `df -h \| grep disk > a.txt`   | the same as always: in a pipe, in `$(...)` and in a file nothing changes   |
 | `cat servers.json` and Alt+T   | Alt+T is Enter with `\| cui show` at the end, for any command              |
 
-The exit code stays the one of the command. A program that runs for a long time, such as `ping`, shows every line when it comes.
+The exit code stays the one of the command. Alt+T writes a pipe on the line, and in PowerShell Enter does it too, so there it is the one of `cui show`, as with every pipe.
+A program that runs for a long time, such as `ping`, shows every line when it comes.
 
 - Name commands that print rows and end. `vim`, `top` and `less` need the terminal for themselves.
 - Put the line at the end of the file, below everything that changes `PATH`: only programs that are there get a function.
@@ -390,6 +391,7 @@ cui guide end "cd $name"
 ```powershell
 Get-Service | Show-UI
 Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Show-UITable Name, Id, CPU
+Import-Csv hosts.csv | Show-UITable Name, Load -GroupBy Region -Total
 Get-ChildItem -File | Show-UIChart Name Length -Title "Size"
 Get-Process | Select-UI Name, Id -Title "Stop which one?" | Stop-Process
 $name = Read-UI "Your name" -Default Ann
@@ -398,7 +400,16 @@ $project = cui form "New project" name port:number=8080 --json | ConvertFrom-Jso
 ```
 
 `Select-UI` gives back the same objects that went in, so the next command can work with them.
-`Show-UI` makes a table of objects, and does the same as `cui show` with text.
+
+`Show-UI` finds out what it gets:
+
+| What comes                                        | What you see                                                              |
+|---------------------------------------------------|---------------------------------------------------------------------------|
+| files, processes, services and other objects      | a table with the columns that PowerShell shows, files under their folder  |
+| rows of `Import-Csv` or `ConvertFrom-Json`        | a table with all their columns                                            |
+| one object with many facts, or a hash table       | a list of names and values                                                |
+| days, numbers, the rows of `Format-Table`         | the same as without it                                                    |
+| text                                              | the same as from `cui show`                                               |
 
 `--show` works here too, for programs and for cmdlets. The list is one text in quotes:
 

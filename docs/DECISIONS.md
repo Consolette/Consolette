@@ -236,4 +236,6 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **The first Ctrl+C is not for `cui show`** but for the program before the pipe, so its last words are seen: `ping` counts its answers. The second one ends both.
 - **`--show` makes functions in zsh, bash and fish, and no aliases:** a function knows whether somebody looks, keeps the exit code and takes only some commands of a program. An alias of the user with the same name still works.
 - **`--show` makes no functions in PowerShell.** They would lose the "--" of `kubectl exec web -- sh` and make two words of `pods,nodes`. So Enter writes the pipe on the line, where the user sees it.
+- **`Show-UI` takes its columns from PowerShell** and not from the object: a process has about 70 properties, and PowerShell knows which 7 a person wants. What it writes in its own way, such as a day or the rows of `Format-Table`, stays. When somebody has chosen the properties, as in a CSV, all of them are there.
+- **Text that goes on leaves `Show-UI` after two seconds and needs no program for that.** An open pipe into `cui show` would do it too, but after Ctrl+C the program stayed behind: Windows PowerShell 5.1 does not tell a function that it was stopped.
 - **`1,234.50` and `1.234,50` stand on the right, but nobody calculates with them.** Which number `1.234` is depends on the country.

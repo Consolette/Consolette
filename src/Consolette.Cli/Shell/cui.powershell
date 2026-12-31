@@ -3,28 +3,84 @@
 function Invoke-Cui([string[]]$Words, $Text) {
   # Windows PowerShell would send and read other encodings.
   $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  $PSNativeCommandUseErrorActionPreference = $false # an answer such as "No" is no error
   if ($null -ne $Text) { $Text | & cui @Words } else { & cui @Words }
 }
 
-function ConvertTo-CuiJson($Items, [string[]]$Property) {
-  if (-not $Property) {
-    $first = $Items | Select-Object -First 1
-    if ($first -is [string] -or $first -is [ValueType]) { $Property = @() }
-    else {
-      $Property = @($first.PSStandardMembers.DefaultDisplayPropertySet.ReferencedPropertyNames)
-      if (-not $Property) { $Property = @($first.PSObject.Properties.Name | Select-Object -First 8) }
+# How PowerShell itself shows such objects. Kind is "table", "list" for one thing with many facts, or "text" for all that it writes in its own way.
+# Columns are for Select-Object; without them an object shows every fact that it has. Group is what the rows stand under: the folder of a file.
+function Get-CuiView($Item) {
+  Set-StrictMode -Off
+  if ($Item -is [System.Collections.IDictionary]) { return @{ Kind = 'list' } }
+  if ($Item -is [string] -or $Item -is [enum] -or $Item -is [decimal] -or $Item -is [bigint] -or $Item.GetType().IsPrimitive) { return @{ Kind = 'text' } }
+  $kind = if ($Item -is [System.Xml.XmlNode]) { 'text' }
+  foreach ($type in $Item.PSObject.TypeNames) {
+    if ($type -like 'Microsoft.PowerShell.Commands.Internal.Format.*') { return @{ Kind = 'text' } } # Format-Table has made its rows already
+    $views = @((Get-FormatData -TypeName ([WildcardPattern]::Escape(($type -replace '^Deserialized\.'))) -PowerShellVersion 5.1 -ErrorAction Ignore).FormatViewDefinition.Control)
+    if (-not $views) { continue }
+    $table = $views | Where-Object { $_ -is [System.Management.Automation.TableControl] } | Select-Object -First 1
+    $list = $views | Where-Object { $_ -is [System.Management.Automation.ListControl] } | Select-Object -First 1
+    if (-not $table -and -not $list) { # a date, a line that Select-String has found
+      if ($Item -is [ValueType]) { return @{ Kind = 'text' } }
+      $kind = 'text'
+      break
+    }
+    $names = @(if ($table) { $table.Headers } else { $list.Entries[0].Items })
+    $facts = @(if ($table) { $table.Rows[0].Columns } else { $list.Entries[0].Items })
+    return @{
+      Kind = $(if ($table) { 'table' } else { 'list' })
+      Columns = @(for ($i = 0; $i -lt $facts.Count; $i++) { ConvertTo-CuiColumn $names[$i].Label $facts[$i].DisplayEntry })
+      Group = $(if ($table.GroupBy.Expression) { ConvertTo-CuiColumn '(group)' $table.GroupBy.Expression })
     }
   }
+  # Somebody has chosen the facts of such an object, so all of them are shown: Import-Csv, ConvertFrom-Json, Select-Object.
+  if ($Item.PSObject.BaseObject -is [System.Management.Automation.PSCustomObject]) { $count = @($Item.PSObject.Properties).Count }
+  else {
+    $names = @($Item.PSStandardMembers.DefaultDisplayPropertySet.ReferencedPropertyNames | Where-Object { $_ })
+    if (-not $names) { $names = @($Item.PSObject.Properties.Name) }
+    $count = $names.Count
+  }
+  if (-not $kind) { $kind = if ($count -gt 4) { 'list' } else { 'table' } }
+  @{ Kind = $kind; Columns = @($names | Where-Object { $_ } | ForEach-Object { @{ Name = $_; Expression = $_ } }) }
+}
+
+function ConvertTo-CuiColumn([string]$Name, $Entry) {
+  @{ Name = $(if ($Name) { $Name } else { $Entry.Value }); Expression = $(if ("$($Entry.ValueType)" -eq 'ScriptBlock') { [scriptblock]::Create($Entry.Value) } else { $Entry.Value }) }
+}
+
+# Runs a command of cui that takes rows. Without chosen properties they have the columns that PowerShell shows, and its headings when there are several.
+function Invoke-CuiRows([string[]]$Words, $Items, [string[]]$Property, [string]$GroupBy, $View) {
+  Set-StrictMode -Off
+  if ($Property) { $columns = @(foreach ($name in $Property) { @{ Name = $name; Expression = { $_.$name }.GetNewClosure() } }) }
+  else {
+    if (-not $View) { $View = Get-CuiView $Items[0] }
+    $columns = @($View.Columns | Where-Object { $_ })
+    if ($View.Kind -ne 'table' -and $Words[0] -ne 'list') { $columns = @($columns | Select-Object -First 8) } # there is no place for more beside each other
+    if ($Words[0] -eq 'select') { $columns = @($columns | Where-Object { $_.Name -like '*Name' }) + @($columns | Where-Object { $_.Name -notlike '*Name' }) }
+  }
+  if ($columns) {
+    if ($GroupBy) { if ($columns.Name -notcontains $GroupBy) { $columns += @{ Name = $GroupBy; Expression = { $_.$GroupBy } } } }
+    elseif ($View.Group) { $columns += $View.Group }
+    $Items = @($Items | Select-Object -Property $columns)
+    if (-not $GroupBy) { foreach ($item in $Items) { if ("$($item.'(group)')" -ne "$($Items[0].'(group)')") { $GroupBy = '(group)'; break } } }
+  }
   $rows = foreach ($item in $Items) {
-    if (-not $Property) { "$item"; continue }
+    if ($item -is [string] -or $item -is [ValueType]) { $item = [ordered]@{ Value = $item } }
+    $isTable = $item -is [System.Collections.IDictionary]
     $row = [ordered]@{}
-    foreach ($name in $Property) {
-      $value = $item.$name
-      $row[$name] = if ($null -eq $value -or $value -is [bool] -or $value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal]) { $value } else { "$value" }
+    foreach ($fact in $(if ($isTable) { $item.GetEnumerator() } else { $item.PSObject.Properties })) {
+      $name = if ($isTable) { "$($fact.Key)" } else { $fact.Name }
+      $value = $fact.Value
+      if ($name -eq '(group)') { if ($GroupBy -ne $name) { continue }; $value = "$value" -replace '^[\w.]+\\\w+::' } # a folder without its provider
+      $row[$name] = if ($null -eq $value -or $value -is [bool]) { $value }
+        elseif ($value -is [datetime]) { $value.ToString() } # as people write it here
+        elseif ($value -is [System.Collections.IList]) { $value -join ', ' }
+        else { "$value" }
     }
     [pscustomobject]$row
   }
-  ConvertTo-Json -InputObject @($rows) -Depth 3 -Compress
+  $json = if ($Words[0] -eq 'list') { ConvertTo-Json -InputObject $rows -Compress } else { ConvertTo-Json -InputObject @($rows) -Compress }
+  Invoke-Cui ($Words + @('--from', 'json') + @(Get-CuiOptions @{ group = $GroupBy })) $json
 }
 
 function Get-CuiOptions([hashtable]$Options) {
@@ -40,10 +96,10 @@ function Get-CuiOptions([hashtable]$Options) {
 Shows objects as a table: Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | Show-UITable Name, Id, CPU
 #>
 function Show-UITable {
-  param([Parameter(Position = 0)][string[]]$Property, [string]$Title, [string]$Style, [switch]$Numbered, [switch]$Total, [Parameter(ValueFromPipeline)]$InputObject)
+  param([Parameter(Position = 0)][string[]]$Property, [string]$GroupBy, [string]$Title, [string]$Style, [switch]$Numbered, [switch]$Total, [Parameter(ValueFromPipeline)]$InputObject)
   begin { $items = [System.Collections.Generic.List[object]]::new() }
-  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
-  end { Invoke-Cui (@('table', '--from', 'json') + @(Get-CuiOptions @{ title = $Title; style = $Style; numbered = $Numbered; total = $Total })) (ConvertTo-CuiJson $items $Property) }
+  process { foreach ($item in $InputObject) { if ($null -ne $item) { $items.Add($item) } } }
+  end { if ($items.Count) { Invoke-CuiRows (@('table') + @(Get-CuiOptions @{ title = $Title; style = $Style; numbered = $Numbered; total = $Total })) $items $Property $GroupBy } }
 }
 
 <#
@@ -52,11 +108,28 @@ Shows objects as a table and text in the way that fits it: Get-Service | Show-UI
 #>
 function Show-UI {
   param([Parameter(ValueFromPipeline)]$InputObject)
-  begin { $items = [System.Collections.Generic.List[object]]::new() }
-  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  begin { $items = [System.Collections.Generic.List[object]]::new(); $time = [System.Diagnostics.Stopwatch]::new(); $goesOn = $false }
+  process {
+    foreach ($item in $InputObject) {
+      if ($goesOn) { $item; continue }
+      if ($null -eq $item) { continue }
+      $time.Start()
+      $items.Add($item)
+      # A text that keeps coming, such as a log, does not wait for its end.
+      if ($item -is [string] -and $time.ElapsedMilliseconds -gt 2000) { $goesOn = $true; $items; $items.Clear() }
+    }
+  }
   end {
-    if ($items.Count -eq 0) { return }
-    if ($items[0] -is [string]) { Invoke-Cui @('show') ($items -join "`n") } else { $items | Show-UITable }
+    if (-not $items.Count) { return }
+    $code = $global:LASTEXITCODE # showing something is no work that can fail
+    if ($items[0] -is [string]) { Invoke-Cui @('show') ($items -join "`n") }
+    else {
+      $view = Get-CuiView $items[0]
+      if ($view.Kind -eq 'text') { $items }
+      elseif ($view.Kind -eq 'list' -and $items.Count -eq 1) { Invoke-CuiRows @('list') $items -View $view }
+      else { Invoke-CuiRows @('table') $items -View $view }
+    }
+    $global:LASTEXITCODE = $code
   }
 }
 
@@ -67,8 +140,8 @@ Compares numbers with bars: Get-ChildItem -File | Show-UIChart Name Length
 function Show-UIChart {
   param([Parameter(Mandatory, Position = 0)][string]$Label, [Parameter(Mandatory, Position = 1)][string]$Value, [string]$Title, [string]$Style, [switch]$Standing, [switch]$Share, [Parameter(ValueFromPipeline)]$InputObject)
   begin { $items = [System.Collections.Generic.List[object]]::new() }
-  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
-  end { Invoke-Cui (@('chart', '--from', 'json', '--columns', "$Label,$Value") + @(Get-CuiOptions @{ title = $Title; style = $Style; standing = $Standing; share = $Share })) (ConvertTo-CuiJson $items @($Label, $Value)) }
+  process { foreach ($item in $InputObject) { if ($null -ne $item) { $items.Add($item) } } }
+  end { if ($items.Count) { Invoke-CuiRows (@('chart', '--columns', "$Label,$Value") + @(Get-CuiOptions @{ title = $Title; style = $Style; standing = $Standing; share = $Share })) $items @($Label, $Value) } }
 }
 
 <#
@@ -117,10 +190,10 @@ Lets the user choose objects and returns the same objects: Get-Process | Select-
 function Select-UI {
   param([Parameter(Position = 0)][string[]]$Property, [string]$Title, [switch]$Many, [Parameter(ValueFromPipeline)]$InputObject)
   begin { $items = [System.Collections.Generic.List[object]]::new() }
-  process { if ($null -ne $InputObject) { $items.Add($InputObject) } }
+  process { foreach ($item in $InputObject) { if ($null -ne $item) { $items.Add($item) } } }
   end {
     if ($items.Count -eq 0) { return }
-    $chosen = Invoke-Cui (@('select', '--index', '--from', 'json') + @(Get-CuiOptions @{ title = $Title; many = $Many })) (ConvertTo-CuiJson $items $Property)
+    $chosen = Invoke-CuiRows (@('select', '--index') + @(Get-CuiOptions @{ title = $Title; many = $Many })) $items $Property
     if ($LASTEXITCODE -eq 0) { foreach ($number in $chosen) { $items[[int]$number - 1] } }
   }
 }
@@ -162,6 +235,7 @@ Set-Alias ui_run Invoke-UI
 # What has to stand behind a line so that its output is shown: "cui show" after a program, "Show-UI" after a cmdlet. Nothing when the output
 # goes somewhere else, or when the line is none of these commands: Get-CuiShow 'docker ps -a' 'docker ps', 'Get-Service'
 function Get-CuiShow([string]$Line, [string[]]$Commands) {
+  Set-StrictMode -Off
   $tokens = $null; $mistakes = $null
   $statements = [System.Management.Automation.Language.Parser]::ParseInput($Line, [ref]$tokens, [ref]$mistakes).EndBlock.Statements
   if ($mistakes -or $statements.Count -ne 1 -or $statements[0] -isnot [System.Management.Automation.Language.PipelineAst]) { return }
@@ -173,8 +247,11 @@ function Get-CuiShow([string]$Line, [string[]]$Commands) {
     if ($parts.Count -gt 1 -or -not ($Commands | Where-Object { $words.StartsWith("$_ ", [StringComparison]::OrdinalIgnoreCase) })) { return }
   }
   $name = $last.GetCommandName()
-  if (-not $name -or $name -eq 'cui' -or $name -like 'Show-UI*') { return }
-  if ((Get-Command $name -ErrorAction Ignore | Select-Object -First 1).CommandType -eq 'Application') { ' | cui show' } else { ' | Show-UI' }
+  if (-not $name) { return }
+  $command = Get-Command $name -ErrorAction Ignore | Select-Object -First 1
+  if ($command.CommandType -eq 'Alias') { $command = $command.ResolvedCommand }
+  if ($command.Name -in 'cui', 'cui.exe', 'Format-Table', 'Format-List', 'Format-Wide', 'Format-Custom' -or $command.Name -like 'Show-UI*') { return } # these show something themselves
+  if ($command.CommandType -eq 'Application') { ' | cui show' } else { ' | Show-UI' }
 }
 
 function Add-CuiShow([string[]]$Commands) {

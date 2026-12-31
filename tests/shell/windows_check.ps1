@@ -45,6 +45,9 @@ $script = cui init powershell --keys --show 'whoami,Get-Process' | Out-String
 $tokens = $null; $mistakes = $null
 [void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$tokens, [ref]$mistakes)
 Check 'The script with keys and commands can be read' (-not $mistakes -and $script -match "Add-CuiShow 'whoami', 'Get-Process'") $mistakes
+# What the functions make of files, processes, hash tables and all the others, in a new PowerShell of the same version.
+& (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/objects.ps1"
+$script:failed += [Math]::Abs($LASTEXITCODE)
 $text = $rows | Show-UIChart Name Load | Out-String
 Check 'Objects become a chart' ($text -match 'api .*41') $text
 $text = 'one', 'two' | Show-UIPane -Title Hi -Style Ascii | Out-String

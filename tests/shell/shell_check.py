@@ -181,7 +181,7 @@ class Terminal(Shell):
 def new_home(name):
     home = os.path.realpath(tempfile.mkdtemp(prefix=f"cui-{name}-"))
     os.makedirs(home + "/bin")
-    if DOTNET and name == "pwsh":
+    if DOTNET and name in ("pwsh", "objects"):
         # A PowerShell that brings its own .NET tells all programs below it to take that one, and cui from "dotnet build" needs the one of the project.
         with open(home + "/bin/cui", "w") as file:
             file.write(f'#!/bin/sh\nDOTNET_ROOT="{DOTNET}" exec "{CUI}" "$@"\n')
@@ -645,6 +645,9 @@ def pwsh():
             line = load.replace("$", "\\$") + "\\$n = Read-UI Name; \\\"got <\\$n>\\\"; Confirm-UI Sure"
             got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("Name", "Ann É\r"), ("Sure", "y")])
             check("pwsh: Read-UI and Confirm-UI", "got <Ann É>" in got and "True" in got, got[-300:])
+            line = load.replace("$", "\\$") + "\\$PSNativeCommandUseErrorActionPreference = \\$true; \\\"it is \\$(Confirm-UI Sure)\\\""
+            got, _ = shell.run(f'pwsh -NoProfile -Command "{line}"', limit=30, keys=[("Sure", "n")])
+            check("pwsh: a no is an answer and no error, also in a script that stops at errors", "it is False" in got, got[-300:])
         finally:
             shell.close()
     finally:
@@ -680,6 +683,15 @@ def pwsh_tables(words, load):
             key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
             key("pwsh", shell, "Enter shows the text of a function too", ["pods\r"], "> pods | Show-UI\n" + TABLE)
             key("pwsh", shell, "Alt+T shows the output of every command", ["servers group ps\x1bt"], "> servers group ps | cui show\n" + TABLE)
+            shell.clear()
+            shell.send("Get-ChildItem | Select-UI | ForEach-Object { 'chosen: ' + $_.GetType().Name + ' ' + $_.Name }\r")
+            shell.read("❯", 10)
+            shell.wait_for_keys()
+            files = shell.shown()
+            check("pwsh: Select-UI shows the names of files first, one below the other", re.search(r"\n❯ bin +[drwx-]+ .*\n(  .*\n)*  a\.txt +[drwx-]+ ", files), files)
+            shell.send("a.txt\r")
+            shell.read("chosen: [^\n]*\n", 8)
+            check("pwsh: Select-UI gives the file itself", "\nchosen: FileInfo a.txt\n" in shell.shown(), shell.shown())
             shell.ready()
             shell.send("servers up -- a,b\r")
             shell.read("<a,b>\n", 8)
@@ -690,6 +702,20 @@ def pwsh_tables(words, load):
             check("pwsh: Enter shows objects as a table", re.search(r"> Get-Item a.txt \| Show-UI\n[^\n]*Name[^\n]*\n─+\n[^\n]*a.txt", shell.shown()), shell.shown())
         finally:
             shell.close()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def objects():
+    """What the functions for PowerShell make of files, processes, hash tables and other objects. The checks are in objects.ps1, so they run on Windows too."""
+    home = new_home("objects")
+    try:
+        got = script(["pwsh", "-NoProfile", "-NonInteractive", "-File"], os.path.join(os.path.dirname(os.path.abspath(__file__)), "objects.ps1"), home, limit=120)
+        parts = re.split(r"^  \[(PASS|FAIL)\] ", got, flags=re.M)
+        for state, text in zip(parts[1::2], parts[2::2]):
+            name, _, detail = text.partition("\n")
+            check(f"pwsh: {name}", state == "PASS", detail)
+        check("pwsh: the checks of objects.ps1 came to their end", re.search(r"^objects: \d+ failed$", got, re.M), got[-600:])
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -986,6 +1012,8 @@ for name, work in [("zsh", zsh), ("bash", bash), ("fish", fish), ("pwsh", pwsh)]
         check(f"{name} is installed", False)
     else:
         print(f"  [skip] {name} is not installed")
+if shutil.which("pwsh"):
+    todo.append(("objects", objects))
 only = options.only.split(",") if options.only else [name for name, _ in todo]
 with concurrent.futures.ThreadPoolExecutor() as pool:
     list(pool.map(lambda job: guarded(*job), [job for job in todo if job[0] in only]))
