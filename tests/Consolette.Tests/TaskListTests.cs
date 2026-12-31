@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Consolette.Rendering;
 using Xunit;
@@ -209,24 +210,33 @@ public sealed class TaskListTests
     [InlineData(1, "Running ", "Running next try in 0 s: no answer", "Running next try in 1 s: no answer", "Running try: no answer")]
     public async Task Between_two_tries_nothing_else_can_be_seen(int seconds, params string[] expected)
     {
-        const int Tries = 2000;
         int tries = 0;
+        bool isEnough = false;
         var clock = new HandClock();
         TaskList list = new TaskList(clock).Add("Upload", () =>
         {
             Interlocked.Increment(ref tries);
-            throw new IOException("no answer");
-        }).Retry(Tries - 1, wait: TimeSpan.FromSeconds(seconds));
+            if (!Volatile.Read(ref isEnough)) throw new IOException("no answer");
+        }).Retry(int.MaxValue - 1, wait: TimeSpan.FromSeconds(seconds));
         var seen = new SortedSet<string>(StringComparer.Ordinal);
         Task work = Task.Run(() => new MemoryScreen().Run(() => list.Run()));
-        while (Volatile.Read(ref tries) < Tries)
+        var passed = Stopwatch.StartNew();
+        // On a busy computer all tries can be over before this thread looks a second time. So they go on until it has seen the last picture too.
+        while ((Volatile.Read(ref tries) < 2000 || !seen.Contains(expected[^1])) && passed.Elapsed < TimeSpan.FromSeconds(60) && !work.IsCompleted)
         {
             TaskStep.Moment now = list.Steps[0].Now();
-            if (now.State != WorkState.Waiting && Volatile.Read(ref tries) < Tries) seen.Add($"{now.State} {Regex.Replace(now.Text, @"^try \d+ of \d+", "try")}");
+            if (now.State != WorkState.Waiting) seen.Add($"{now.State} {Regex.Replace(now.Text, @"^try \d+ of \d+", "try")}");
             if (now.Text.StartsWith("next try", StringComparison.Ordinal)) clock.Pass(TimeSpan.FromSeconds(1));
         }
 
-        await work;
+        Volatile.Write(ref isEnough, true);
+        while (!work.IsCompleted && passed.Elapsed < TimeSpan.FromSeconds(80))
+        {
+            clock.Pass(TimeSpan.FromSeconds(1));
+            await Task.Delay(1);
+        }
+
+        await work.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Empty(seen.Except(expected));
         Assert.Contains(expected[^1], seen);
     }
