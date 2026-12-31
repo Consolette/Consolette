@@ -2,7 +2,7 @@
 """Clicks in a real terminal: they reach the right part, and after the program the terminal does not report the mouse any
 more. That holds for the normal end, an exception, Environment.Exit, Ctrl+C, "kill" and Ctrl+Z.
 
-  python3 tests/terminal/mouse_check.py [--show]     build the solution first (Release)
+  python3 tests/terminal/mouse_check.py [name …] [--show]     build the solution first (Release)
 """
 import multiprocessing, os, re, shutil, signal, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -136,12 +136,19 @@ def check(job):
         expect(lambda: count("answer No") == 1 and count("Really?") == 0, "the click on the button did nothing")
         click("add one")
         expect(lambda: count("count 1,") == 1, "after the question the click did nothing")
+        # The hand is on the mouse while the other one presses Esc: only the question ends, and not the window too.
+        r.keys("d")
+        expect(lambda: count("Really?") == 1, "the question does not come again")
+        send("\x1b\x1b[<65;60;14M")
+        expect(lambda: count("Really?") == 0, "Esc does not end the question")
+        click("add one")
+        expect(lambda: count("count 2,") == 1, "after Esc with the hand on the mouse the click did nothing")
         r.keys("s")
         expect(lambda: count("Durham") == 1, "the slow question is not there")
         click("Durham", times=2)
         expect(lambda: count("answer Durham") == 1, "while the program works after a click it does not know the second one")
         r.keys("q")
-        end = "line after True, 1, -, Durham"
+        end = "line after True, 2, -, Durham"
     elif name == "off again":
         r.keys("m")
         expect(lambda: not r.screen.on & MOUSE, "Mouse(false) does not switch it off")
@@ -212,7 +219,7 @@ def main():
         print(r.stdout[-2000:])
         sys.exit("mouse_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "mouse.dll")]
-    names = ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back"]
+    names = fc.ONLY or ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back"]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):

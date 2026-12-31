@@ -13,7 +13,10 @@ internal static class KeyCodes
     /// The key that begins with <paramref name="first"/>: the same one, or the one that the whole code means. A code without a meaning is a
     /// key without a name and without a character, so nothing happens. What was read too much waits in <see cref="TypedAhead"/>.
     /// </summary>
-    public static ConsoleKeyInfo Whole(ConsoleKeyInfo first, Func<bool> isWaiting, Func<ConsoleKeyInfo> read)
+    public static ConsoleKeyInfo Whole(ConsoleKeyInfo first, Func<bool> isWaiting, Func<ConsoleKeyInfo> read) => Whole(first, isWaiting, read, number: 1);
+
+    /// <param name="number">The first Esc, the second one right behind it, and so on.</param>
+    private static ConsoleKeyInfo Whole(ConsoleKeyInfo first, Func<bool> isWaiting, Func<ConsoleKeyInfo> read, int number)
     {
         if (TypedAhead.TellsMouse)
         {
@@ -26,7 +29,8 @@ internal static class KeyCodes
         if (!both && first.Key != ConsoleKey.Escape) return first;
         var code = new List<byte>(8) { 0x1b };
         if (both) code.Add((byte)first.KeyChar);
-        if (!Follows(isWaiting, code)) return first;
+        // Who holds the key Esc sends one after the other and does not wait for the last one.
+        if (!both && number > 2 ? !isWaiting() : !Follows(isWaiting, code)) return first;
 
         ConsoleKeyInfo next = first;
         if (!both)
@@ -34,7 +38,7 @@ internal static class KeyCodes
             next = read();
             if (next.KeyChar is not ('[' or 'O') || next.Modifiers.HasFlag(ConsoleModifiers.Alt))
             {
-                TypedAhead.Add(next);
+                Behind(next);
                 return first;
             }
 
@@ -50,8 +54,16 @@ internal static class KeyCodes
         }
 
         TypedAhead.Add([.. code]);
-        if (other is { } key) TypedAhead.Add(key);
-        return TypedAhead.TryTake(out ConsoleKeyInfo known) ? known : default;
+        ConsoleKeyInfo key = TypedAhead.TryTake(out ConsoleKeyInfo known) ? known : default;
+        if (other is { } cut) Behind(cut);
+        return key;
+
+        // A code can begin right behind another key too, for example of the pointer that moves at the moment of an Esc.
+        void Behind(ConsoleKeyInfo second)
+        {
+            if (number < 9) second = Whole(second, isWaiting, read, number + 1);
+            if (second != default) TypedAhead.PutBack([second]);
+        }
     }
 
     /// <summary>

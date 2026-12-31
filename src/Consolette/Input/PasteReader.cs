@@ -32,16 +32,15 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
     /// </summary>
     public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
     {
-        if (_ready.TryDequeue(out key))
+        // An Esc among these keys is always the last one, and a mark can begin with it.
+        if (!_ready.TryDequeue(out key))
         {
-            key = Clean(key);
-            return true;
+            if (!keys.TryReadKey(out key, cancellationToken)) return false;
+            // When the second mark never comes, for example over a bad connection, the keyboard must work again.
+            if (_pasting && Stopwatch.GetElapsedTime(_last).TotalSeconds > 2) Turn(false);
+            _last = Stopwatch.GetTimestamp();
         }
 
-        if (!keys.TryReadKey(out key, cancellationToken)) return false;
-        // When the second mark never comes, for example over a bad connection, the keyboard must work again.
-        if (_pasting && Stopwatch.GetElapsedTime(_last).TotalSeconds > 2) Turn(false);
-        _last = Stopwatch.GetTimestamp();
         // A terminal sends Esc and "[" together, so they can arrive as one key with Alt.
         bool both = key is { KeyChar: '[', Modifiers: ConsoleModifiers.Alt };
         key = (key.Key == ConsoleKey.Escape || both) && ReadMark(key, both ? 1 : 0, cancellationToken) ? default : Clean(key);

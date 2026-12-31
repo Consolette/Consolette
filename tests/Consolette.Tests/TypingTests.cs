@@ -137,6 +137,52 @@ public sealed class TypingTests
         Assert.Equal(ConsoleKey.Escape, decoder.Next().Key);
     }
 
+    /// <summary>Esc before the code of a key is Alt. The pointer can move at the same moment, a window can get the focus, and then it is the key Esc.</summary>
+    [Theory]
+    [InlineData("\e\e[<0;3;1M", "Escape Press")]
+    [InlineData("\e\e[<32;3;1Mq", "Escape Drag Q")]
+    [InlineData("\e[<32;2;1M\e\e[<32;3;1M\e[<0;3;1M", "Drag Escape Drag Press")]
+    [InlineData("\e\e[<32;3;1M\e\e[<65;3;1M", "Escape Drag Escape WheelDown")]
+    [InlineData("\e\e[<1;3;1Mq", "Escape Q")] // the button in the middle means nothing
+    [InlineData("\e\e[Iq", "Escape Q")]
+    [InlineData("\e\e[Oq", "Escape Q")]
+    [InlineData("\e\e[?62;4cq", "Escape Q")]
+    [InlineData("\e\e[13;2u", "Escape Enter", "Enter")] // a way to say Alt that .NET does not know
+    [InlineData("\e\e", "Escape Escape")]
+    [InlineData("\e\eq", "Escape Escape Q", "Escape Q")] // Alt and a letter
+    [InlineData("\e\e\e[<32;3;1M", "Escape Escape Drag")]
+    [InlineData("\e[<32;3\e[<0;4;1Mq", "Press Q")] // the rest of the first one is lost
+    [InlineData("\e\e[<32;3\e[<0;4;1Mq", "Escape Press Q")]
+    [InlineData("\e[<32;3\eq", "Escape Q", "Q")]
+    public void Esc_right_before_a_message_of_the_terminal_is_one_Esc(string typed, string seen, string? asBytes = null)
+    {
+        static string Name(ConsoleKeyInfo key) => MouseReport.Of(key) is { } report ? report.Action.ToString() : key == default ? "" : key.Key.ToString();
+        TypedAhead.TellsMouse = true;
+        try
+        {
+            Assert.Equal(seen, string.Join(' ', Read(Letters(typed)).Select(Name).Where(name => name != "")));
+        }
+        finally
+        {
+            TypedAhead.TellsMouse = false;
+        }
+
+        var decoder = new KeyDecoder { TellsMouse = true };
+        decoder.Add(Encoding.UTF8.GetBytes(typed));
+        decoder.Finish();
+        var names = new List<string>();
+        while (decoder.HasKey) names.Add(Name(decoder.Next()));
+        Assert.Equal(asBytes ?? seen, string.Join(' ', names));
+    }
+
+    [Fact]
+    public void Esc_right_before_a_pasted_text_is_one_Esc()
+    {
+        const string Typed = "\e\e[200~ab\e[201~";
+        Assert.Equal(Typed, string.Concat(Decoded(Typed).Select(key => key.KeyChar)));
+        Assert.Equal(Typed, string.Concat(Read(Letters(Typed)).Select(key => key.KeyChar)));
+    }
+
     [Fact]
     public void Where_clicks_can_come_a_code_can_be_cut_after_its_Esc()
     {

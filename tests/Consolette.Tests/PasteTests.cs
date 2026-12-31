@@ -40,6 +40,13 @@ public sealed class PasteTests
     }
 
     [Fact]
+    public void An_Esc_right_before_a_paste_is_a_key_of_its_own()
+    {
+        // The first Esc asks back. A second one would throw the text away, and the mark would become text.
+        With("Ann\x1b" + Pasted(" and\rEvan") + "\x04", keys => Assert.Equal("Ann and\nEvan", new TextArea("Names", keys).Ask()), closesAfter: 300);
+    }
+
+    [Fact]
     public void The_question_says_that_lines_were_joined()
     {
         var box = new TextBox("Name");

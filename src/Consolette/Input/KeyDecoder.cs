@@ -186,11 +186,19 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         int end = EndOf(_bytes, start);
         if (end >= _bytes.Count) return more ? 0 : _bytes.Count;
 
-        bool bracket = _bytes[start + 1] == '[';
+        bool bracket = _bytes[start + 1] == '[', isCut = _bytes[end] < ' ';
         char last = (char)_bytes[end];
         string text = Encoding.ASCII.GetString([.. _bytes.GetRange(start + 2, end - start - 2)]);
         // A code with a sign in front is a message of the terminal, for example of the mouse, and not a key.
-        if (text.Length > 0 && text[0] is '<' or '=' or '>' or '?')
+        bool isMessage = text.Length > 0 && text[0] is '<' or '=' or '>' or '?';
+        if (start > 0 && (isMessage || isCut || (bracket && ((text.Length == 0 && last is 'I' or 'O') || (last == '~' && text is "200" or "201")))))
+        {
+            Put(ConsoleKey.Escape, '\x1b'); // pressed at the moment of a message, a change of the focus or a paste, and no sign for Alt
+            return 1;
+        }
+
+        if (isCut) return end; // its rest is lost, and something else begins there
+        if (isMessage)
         {
             if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report && !(_keys.Count > 0 && report.Replaces(_newest))) Add(report.ToKey());
             return end + 1;
