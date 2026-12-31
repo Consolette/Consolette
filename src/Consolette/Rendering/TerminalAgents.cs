@@ -20,7 +20,13 @@ public static partial class TerminalDetection
     internal static string? Agent()
     {
         if (Env("AI_AGENT") is { } said) return !IsOn(said) ? null : said is "1" or "true" or "True" or "yes" or "on" ? "an AI agent" : said;
-        return Array.Find(Agents, agent => IsOn(Env(agent.Variable))).Name;
+        // Not with Array.Find: a delegate that takes a pair brings the type loader of .NET into every native program, and that is 190 KB.
+        foreach ((string variable, string name) in Agents)
+        {
+            if (IsOn(Env(variable))) return name;
+        }
+
+        return null;
     }
 
     /// <summary>

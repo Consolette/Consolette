@@ -3,8 +3,9 @@
 
 usage: python3 tests/size/size_check.py     build the solution first (Release)
 
-When one is too large, something new is always there: a static field that makes objects, LINQ or reflection in the core. The
-sizes are those of the file on the disk, the memory is what the whole process had at most.
+When one is too large, something new is always there: a static field that makes objects, LINQ or reflection in the core, or a
+delegate that takes a pair, such as Array.Find over a list of (string, string), which brings the type loader of .NET. The sizes are
+those of the file on the disk, the memory is what the whole process had at most.
 """
 import concurrent.futures, os, platform, shutil, subprocess, sys, tempfile
 
@@ -14,13 +15,13 @@ SMALL = '<ItemGroup><RuntimeHostConfigurationOption Include="Consolette.Reflecti
 TABLE = 'UI.Print(new Table("Name", "Load").Row("api", 41).Row("db", 77));'
 PROGRAMS = {  # name: the program, more for the project file, how many KB it can have more than the empty one
     "empty": ('Console.WriteLine("Hello");', "", 0),
-    "line": ('UI.Ok("Saved");', "", 850),
-    "spinner": ('using (var work = UI.Status("Work")) work.Ok("Done");', "", 1300),
-    "time": ('UI.Time("Work", () => { });', "", 1500),
-    "table": (TABLE, "", 1600),
-    "table_small": (TABLE, SMALL, 1000),
+    "line": ('UI.Ok("Saved");', "", 700),
+    "spinner": ('using (var work = UI.Status("Work")) work.Ok("Done");', "", 1150),
+    "time": ('UI.Time("Work", () => { });', "", 1300),
+    "table": (TABLE, "", 1400),
+    "table_small": (TABLE, SMALL, 850),
 }
-ROOM = 1 if platform.system() == "Darwin" else 1.3  # the limits are from a Mac, other systems have larger files
+ROOM = 1 if platform.system() == "Darwin" else 1.1  # the limits are from a Mac, other systems have a little larger files
 RID = {"Darwin": "osx", "Linux": "linux"}[platform.system()] + ("-arm64" if platform.machine() in ("arm64", "aarch64") else "-x64")
 
 
