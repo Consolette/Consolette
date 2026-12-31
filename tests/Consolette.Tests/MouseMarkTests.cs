@@ -169,6 +169,16 @@ public sealed class MouseMarkTests
         .Press(ConsoleKey.C, with: Control).See("A secret text is not copied").Leave());
 
     [Fact]
+    public void What_was_said_about_a_copy_goes_with_the_next_click_or_mark() => Try(new PasswordBox("Password").StartWith("my dog 7"), keys =>
+    {
+        void Copy() => keys.Wait(1).Click(14, 0, times: 2).Press(ConsoleKey.C, with: Control).See("not copied");
+        Copy();
+        keys.Click(12, 0).Look(window => Assert.DoesNotContain("not copied", window.Text));
+        Copy();
+        keys.Wait(1).Drag(14, 0, 16, 0).Marks("? Password  ••[•••]•••").Look(window => Assert.DoesNotContain("not copied", window.Text)).Leave();
+    });
+
+    [Fact]
     public void In_a_field_with_a_form_of_its_own_the_mouse_only_puts_the_cursor()
     {
         TextBox box = new TextBox("Phone").Pattern("##-##").StartWith("1234");

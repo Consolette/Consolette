@@ -446,6 +446,14 @@ public sealed class MarkedTextTests
     // ---------- a full window ----------
 
     [Fact]
+    public void A_window_shows_what_a_field_says_about_Ctrl_C()
+    {
+        var box = new TextBox("Text").StartWith(new string('x', 90_000)); // too long for the clipboard of a terminal
+        With(new RemotePerson(60), () => UI.FullScreen(() => box, keys => { }), person => person
+            .Sees("? Text").Types(ToStart).Sees("Ctrl+X cut").Types(CtrlC).Sees("the clipboard does not").Types("\e[F").Misses("the clipboard").Types(CtrlC));
+    }
+
+    [Fact]
     public void Ctrl_C_copies_in_a_window_and_the_next_one_ends_it()
     {
         bool? done = null;

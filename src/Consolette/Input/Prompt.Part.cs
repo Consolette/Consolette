@@ -117,6 +117,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
                 return false;
             }
 
+            EndNote();
             if (AnswersNow)
             {
                 AnswersNow = false;
@@ -136,7 +137,18 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         }
     }
 
-    bool IQuestion.Drag(UiDrag drag) => _stage == PromptStage.Open && Dragged(drag);
+    bool IQuestion.Drag(UiDrag drag)
+    {
+        if (_stage != PromptStage.Open || !Dragged(drag)) return false;
+        EndNote();
+        return true;
+    }
+
+    /// <summary>What was said about a copied text goes with the next key, click or mark.</summary>
+    private void EndNote()
+    {
+        if (Edited is { } text) text.Note = string.Empty;
+    }
 
     bool IQuestion.Holds(IKeyTaker part) => Holds(part);
 

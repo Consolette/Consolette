@@ -663,7 +663,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         EndPaste();
         if ((KeyBurst.IsPasted || key == default) && Paste != PasteUse.Typed) return Paste == PasteUse.Line && TakePaste(key.KeyChar);
         _problem = _refused ? _problem : string.Empty;
-        if (Edited is { } text) text.Note = string.Empty;
+        if (key != default) EndNote(); // a window gives no key after it has copied, and then the note has just come
         if ((KeyBurst.IsPasted || !UseOwn(key)) && !Use(key)) return false;
         _badPaste = string.Empty;
         if (KeyBurst.IsPasted) _inPaste = true;
