@@ -83,6 +83,7 @@ public static class Runner
     /// <summary>The same program as a page in the browser, for several people at the same time.</summary>
     private static int Serve(bool network)
     {
+        DashboardPage.ShowsThisComputer = false;
         UI.Serve(App.Run, server =>
         {
             server.Title("Consolette");

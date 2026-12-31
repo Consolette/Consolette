@@ -15,7 +15,7 @@ public static class App
         Pages.Renew();
         var menu = new MenuPage();
         ShowcasePage page = menu;
-        Palette commands = Commands(opened => page = opened, menu);
+        Palette commands = Commands(Open, menu);
         UI.FullScreen(screen =>
         {
             screen.Mouse();
@@ -32,7 +32,7 @@ public static class App
                 {
                     menu.HandleKey(key);
                     if (menu.IsClosed) return;
-                    page = menu.TakeOpened() ?? page;
+                    if (menu.TakeOpened() is { } opened) Open(opened);
                 }
                 else if (key.Key == ConsoleKey.Escape && !page.HandlesEscape)
                 {
@@ -57,6 +57,12 @@ public static class App
                 }
             }
         });
+
+        void Open(ShowcasePage next)
+        {
+            next.Open();
+            page = next;
+        }
     }
 
     /// <summary>Everything the program can do, in one list to search: every page and every theme.</summary>

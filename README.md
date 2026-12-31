@@ -129,7 +129,7 @@ Several bars, downloads and steps that depend on each other: [progress](docs/GUI
 
 ## Whole screens
 
-![A server monitor in the terminal: four numbers with small charts, a line chart with a limit, a table with bars, a log and a bar chart](docs/images/screen.svg)
+![A system monitor in the terminal: the processor as a curve, every core as a row of colors, memory, disks, network and a list of processes](docs/images/screen.svg)
 
 A `Split` divides the window into areas with names. Any component stands in any other.
 
@@ -178,7 +178,7 @@ How to install it, and all commands: [In your shell](docs/SHELLS.md).
 
 ## Try it
 
-The showcase has every component with its code. Change the looks, the numbers and the data while it runs:
+The showcase has every component with its code, and the four dashboards: its system monitor shows your own computer. Change the looks, the numbers and the data while it runs:
 
 ```bash
 dotnet run --project samples/Consolette.Showcase -c Release

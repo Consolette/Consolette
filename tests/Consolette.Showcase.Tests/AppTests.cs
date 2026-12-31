@@ -59,8 +59,8 @@ public class AppTests
     public void The_menu_and_the_pages_take_clicks()
     {
         Run(keys => keys
-            .Click("Server monitor").Look(window => Assert.Contains("▶ Server monitor", window.Text)) // the first click chooses
-            .Click("Server monitor").See("Esc back") // and one more opens the page
+            .Click("Web traffic").Look(window => Assert.Contains("▶ Web traffic", window.Text)) // the first click chooses
+            .Click("Web traffic").See("Esc back") // and one more opens the page
             .Click("Esc back").See("type to search")
             .Type("table").Enter().See("1 of ")
             .Click("Airy").Look(window => Assert.Contains("▶ Airy", window.Text))
@@ -71,6 +71,6 @@ public class AppTests
     [Fact]
     public void The_wheel_goes_through_the_menu()
     {
-        Run(keys => keys.Wheel(5, 8, 2).Look(window => Assert.Contains("▶ Deployment", window.Text)).Wheel(5, 8, -1).Look(window => Assert.Contains("▶ Server monitor", window.Text)).Type("q"), 100, 30);
+        Run(keys => keys.Wheel(5, 8, 2).Look(window => Assert.Contains("▶ Web traffic", window.Text)).Wheel(5, 8, -1).Look(window => Assert.Contains("▶ Git history", window.Text)).Type("q"), 100, 30);
     }
 }

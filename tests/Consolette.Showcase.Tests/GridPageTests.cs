@@ -9,7 +9,7 @@ public sealed class GridPageTests
     [Fact]
     public void The_user_moves_sorts_filters_and_comes_back_to_the_menu() =>
         UI.Test(App.Run, keys => keys
-            .Down(4).Enter()
+            .Down(7).Enter()
             .See("1 of 480").Down(3).See("4 of 480")
             .Right(6).Press(ConsoleKey.S, 2, ConsoleModifiers.Control).See("sorted by Total ▼")
             .Type("lon monitor").See("London").See("/lon monitor")

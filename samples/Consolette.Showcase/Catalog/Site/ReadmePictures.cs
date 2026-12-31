@@ -1,3 +1,4 @@
+using Consolette.Playground.Dashboards;
 using Consolette.Rendering;
 
 namespace Consolette.Showcase.Catalog;
@@ -12,7 +13,7 @@ public static class ReadmePictures
 
     public static IReadOnlyList<(string Name, string Svg)> All =>
     [
-        ("screen", Draw("A screen made of six components", UiThemes.Aurora, Wide, () => new DashboardPage().Preview(Wide, 33))),
+        ("screen", Draw("A system monitor", UiThemes.Aurora, Wide, () => new Place(LiveDashboard.Find("monitor")!.Start().Draw(Wide, 33)).Height(33))),
         ("tables", Draw("Tables", UiThemes.Aurora, Wide, Tables)),
         ("charts", Draw("Charts", UiThemes.TokyoNight, Wide, Charts)),
         ("questions", Draw("Questions", UiThemes.Mocha, Wide, Questions)),

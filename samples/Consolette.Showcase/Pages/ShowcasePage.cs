@@ -24,6 +24,11 @@ public abstract class ShowcasePage
     /// <summary>What the menu shows beside the list: normally the page itself, only smaller.</summary>
     public virtual UiComponent Preview(int width, int height) => Draw(width, height);
 
+    /// <summary>The user opens the page.</summary>
+    public virtual void Open()
+    {
+    }
+
     /// <summary>Handles a key. The app itself knows Esc, q and t.</summary>
     public virtual void HandleKey(ConsoleKeyInfo key)
     {
@@ -88,11 +93,11 @@ public static class Pages
     /// <summary>From now on this run of the program has pages of its own. In a browser several people use it at the same time.</summary>
     public static void Renew() => Own.Value = New();
 
-    /// <summary>Whole screens, one page per component, the recipes.</summary>
+    /// <summary>Dashboards, other whole screens, one page per component, the recipes.</summary>
     private static ShowcasePage[] New() =>
     [
+        .. DashboardPage.All,
         new ReportPage(),
-        new DashboardPage(),
         new DeployPage(),
         new InputPage(),
         new GridPage(),

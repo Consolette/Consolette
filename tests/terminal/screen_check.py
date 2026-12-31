@@ -5,16 +5,17 @@ usage: python3 tests/terminal/screen_check.py <path to Consolette.Showcase.dll> 
 
 Rules that must hold for every layout of the menu:
   1. it never crashes, at any window size;
-  2. Down changes the screen, and the title stays on its row;
-  3. Down, Down, Down, Up, Up, Up gives exactly the first screen again.
+  2. the dashboard beside the first entry goes on without a key;
+  3. Down changes the screen, and the title stays on its row;
+  4. Down, Down, Down, Up, Up, Up gives exactly the same screen again, where the pictures beside the list stand still.
 
 Rules for every page in the menu:
-  4. Enter opens the page and the application stays open until the user leaves it;
-  5. the last line shows the keys, with Esc;
-  6. keys named in that line work: with arrows in it, Right changes the page;
-  7. Esc goes back to the menu with the same entry selected, and a page can be opened again;
-  8. on the page "input" the user can really type;
-  9. q in the menu ends the program and gives the old screen back without extra lines.
+  5. Enter opens the page and the application stays open until the user leaves it;
+  6. the last line shows the keys, with Esc;
+  7. keys named in that line work: with arrows in it, Right changes the page;
+  8. Esc goes back to the menu with the same entry selected, and a page can be opened again;
+  9. on the page "input" the user can really type;
+  10. q in the menu ends the program and gives the old screen back without extra lines.
 """
 import fcntl, multiprocessing, os, pty, re, select, struct, subprocess, sys, termios, time, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -234,6 +235,17 @@ def check(rows, cols):
                 os.write(master, b)
             except OSError:
                 pass
+
+        def entry():
+            return next((row for row in (r.split("\u2502")[0] for r in text(screen)) if "\u25b6" in row), "")
+
+        raw += pump(master, screen, until=lambda: text(screen) != first)
+        if text(screen) == first: problems.append("the dashboard beside the list stands still")
+        # Ten entries further down nothing moves by itself, so there every difference comes from the keys.
+        dashboard = entry()
+        send(b"\x1b[6~"); raw += pump(master, screen, until=lambda: entry() != dashboard)
+        if entry() == dashboard: problems.append("PgDn does not go on in the list")
+        first = text(screen)
         send(b"\x1b[B"); raw += pump(master, screen, until=lambda: text(screen) != first)
         down = text(screen)
         if SHOW: print("\n".join(down))
