@@ -28,6 +28,7 @@ public static class ThemeManager
             if (person is not null) person.Theme = state;
             else _state = state;
             if (Innermost() is { } scope && scope.Person == person) scope.State = state; // who sets it also sees it
+            person?.Terminal.ShowTheme(state.Theme);
         }
     }
 

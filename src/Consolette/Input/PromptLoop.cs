@@ -95,7 +95,9 @@ internal static class PromptLoop
         if (on.Length > 0)
         {
             region.WriteCodes(on);
-            lastMoment = new LastMoment(() => region.WriteCodes(region.ToTheEnd + off));
+
+            // A page needs nothing when the server ends, and one that reads nothing would hold up its end.
+            if (RemoteTerminal.Of(output) is not { Info.IsPage: true }) lastMoment = new LastMoment(() => region.WriteCodes(region.ToTheEnd + off));
         }
 
         using ShellStop? sleep = keys is null or StreamKeys || !region.KeepsLine || question.UsesWindow ? null : new ShellStop(Sleep, () => Wake(stopped: false));
@@ -162,6 +164,7 @@ internal static class PromptLoop
                 // Pasted text arrives as many keys. All of them are read before the next frame.
                 while (keys.PeekKey() && question.Stage != PromptStage.Cancelled && (question.Stage == PromptStage.Open || check is not null))
                 {
+                    if (reader is StreamKeys connection) connection.IsForText = question.Marking is { IsMarked: true }; // the key before can have marked it
                     if (keys.TryReadKey(out ConsoleKeyInfo key, cancellationToken))
                     {
                         KeyBurst.Next(pastes!.More, pastes.Paste);

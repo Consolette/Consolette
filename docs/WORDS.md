@@ -59,14 +59,18 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 A new name is possible too.
 A secret text is not copied
 A text with spaces needs quotes.
+All places are taken. Please try again later.
 An AI agent starts this command by itself. Its list of servers needs this:
 Arguments
 At least {0}, please
 At most {0} can be chosen, not {1}.
+Back to the whole picture
 Cancelled
 Changed
 Commands
+Copy it
 Ctrl
+Ctrl+C ends it.
 Ctrl+D ends the text.
 Ctrl+T hides it
 Ctrl+T shows it
@@ -75,14 +79,17 @@ Ctrl+Z and Enter end the text.
 Did you mean {0}?
 Done
 Done. It wrote nothing.
+Down
 Drawing
 Drives
 End
+Enter
 Enter keeps the old one
 Enter takes what is shown.
 Enter tries again
 Error
 Esc again throws the text away
+Everybody with this address can come in. What they type is not encrypted, so use it only in a network that you trust.
 Examples
 Exit code {0}
 Exit code {0}: {1}
@@ -101,9 +108,12 @@ It comes from the variable {0}.
 It wrote {0} characters more, which are not here.
 Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
 January, February, March, April, May, June, July, August, September, October, November, December
+Keyboard
 Keys
+Keys for the program. The first button of this page changes to simple text for a screen reader.
 Kind
 Leaves the shell
+Left
 Like {0}.
 Limit
 Link to
@@ -114,6 +124,7 @@ Mo, Tu, We, Th, Fr, Sa, Su
 Mon, Tue, Wed, Thu, Fri, Sat, Sun
 Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
 More about a command:
+More keys
 Names
 Next
 No
@@ -121,6 +132,7 @@ No changes
 No folders in this folder
 No older answer has "{0}"
 No {0} in this folder
+Nobody has pressed a key for a long time, so the program has ended.
 Nothing found
 Nothing matches "{0}"
 Nothing matches "{0}".
@@ -128,6 +140,7 @@ Offers only the commands that change nothing
 Offers the commands to AI agents as tools
 Only the line ends are different.
 Only {0} can be chosen.
+Open the whole address that the server shows.
 Options
 Options of every command
 Others
@@ -194,18 +207,24 @@ Press Backspace to see more items
 Press Esc to see all rows
 Press any key to go on
 Question
+Right
 Shift
+Show such messages on the desktop too
 Show the help
 Shows the commands
+Simple text for a screen reader
 Size
 Space
 Start
+Start again
 Submit
 Tab completion:
 The answer "{0}" to {1} is not possible.
 The answer to {0} is not possible.
 The answers to {0} are not complete.
 The check was cancelled
+The connection is lost. The page tries again.
+The connection was lost for too long, so the program has ended.
 The drives
 The editor "{0}" does not start
 The editor "{0}" ended with an error, so the text is as before
@@ -213,7 +232,14 @@ The first possible day is {0}
 The items are not here yet
 The items could not be loaded: {0}
 The last possible day is {0}
+The page and the server do not understand each other. Load the page again.
+The program has a text for the clipboard.
+The program has ended with an error.
+The program has ended.
+The program of somebody who has gone still runs. UI.Serve(token => …) tells it when to end.
 The request was stopped
+The server does not answer.
+The server has ended.
 The text is 1 character too long
 The text is {0} characters too long
 The two are not the same. Type both again.
@@ -225,6 +251,7 @@ There is no file "{0}".
 There is no folder "{0}"
 There is no folder "{0}".
 There is no program "{0}"
+There is no such page.
 There is no {0} "{1}".
 There is nothing that can be chosen
 There is nothing to choose
@@ -232,9 +259,11 @@ There is nothing to choose from
 There is nothing to choose from.
 There is one word too many.
 These are missing: {0}
+This address is not complete or not the newest one. Open the whole address that the server shows.
 This folder is empty
 This number is too big
 This number is too small
+This text is too large for one paste.
 Tip
 Total
 Type a date and a time like 2026-12-28 14:30.
@@ -253,11 +282,13 @@ Type two numbers with a space between them, from {0} to {1}.
 Type {0} or {1}.
 Type {0} to say yes, or nothing to say no.
 Type {0}.
+Up
 Usage
 Warning
 Working
 Write the data as JSON
 Yes
+Your answer
 a color like orange or #ff8800
 a date like 2027-03-31
 a date or +3

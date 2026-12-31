@@ -14,22 +14,30 @@ internal sealed class ClickMap
     private const int Text = -1_000_000; // from here down an item is a place in a typed text
     private const int Keys = -1000; // from here down an item is a key
 
+    private static LinkTarget? _typed; // a picture has only its number, so somebody has to hold it
+
     private readonly LinkTarget?[] _places;
     private readonly int _width;
 
     private ClickMap(LinkTarget?[] places, int width) => (_places, _width) = (places, width);
 
     /// <summary>Takes all marks out of the picture and gives the real links back.</summary>
-    public static ClickMap Take(ScreenBuffer frame)
+    /// <param name="frame">The finished picture.</param>
+    /// <param name="forPage">
+    /// It goes to a page of <c>UI.Serve</c>, where the mouse marks every text without the program. Only a typed text is marked by the program, so that
+    /// a key can replace it, and the page has to know where it is.
+    /// </param>
+    public static ClickMap Take(ScreenBuffer frame, bool forPage = false)
     {
         Span<Cell> cells = frame.Cells.AsSpan(0, frame.Width * frame.Height);
         var places = new LinkTarget?[cells.Length];
+        LinkTarget? typed = forPage ? _typed ??= LinkTarget.To("typed:") : null;
         for (int i = 0; i < cells.Length; i++)
         {
             UiStyle style = cells[i].Style;
             if (style.Target is not { Part: not null } mark) continue;
             places[i] = mark;
-            cells[i].Style = style.WithTarget(mark.Below);
+            cells[i].Style = style.WithTarget(IndexOf(mark.Item) is null ? mark.Below : mark.Below ?? typed);
         }
 
         return new ClickMap(places, frame.Width);

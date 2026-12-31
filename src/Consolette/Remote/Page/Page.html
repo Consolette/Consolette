@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="{{language}}" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>{{title}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f1a'/%3E%3Cpath d='M8 10l6 6-6 6M17 22h8' fill='none' stroke='%235ee7d6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style nonce="{{nonce}}">
+:root { color-scheme: light dark; {{light}} }
+@media (prefers-color-scheme: dark) { :root { {{dark}} } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; overflow: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  position: fixed; inset: 0; display: flex; flex-direction: column; margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--page); color: var(--text); font: 15px/1.4 system-ui, sans-serif;
+}
+
+/* The colors of a program say something, for example which row is chosen. So a contrast theme of the system changes only the simple text. */
+body:not(.simple) { forced-color-adjust: none; }
+
+/* The window of the program */
+#view { flex: 1; min-height: 0; margin: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; cursor: text; }
+#view.full { overflow: hidden; touch-action: pinch-zoom; }
+#view.clicks { cursor: default; }
+.typed { cursor: text; }
+#text { position: relative; white-space: pre; font-kerning: none; font-variant-ligatures: none; font-variant-emoji: text; text-decoration-skip-ink: none; }
+.row { height: var(--high); line-height: var(--high); contain: strict; }
+.run, .sign { display: inline-block; height: var(--high); vertical-align: top; text-decoration: inherit; }
+.sign { text-align: center; letter-spacing: 0; }
+.weak1 { color: color-mix(in srgb, currentcolor 25%, transparent); }
+.weak2 { color: color-mix(in srgb, currentcolor 50%, transparent); }
+.weak3 { color: color-mix(in srgb, currentcolor 75%, transparent); }
+.blink { animation: blink 1.1s step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+#caret { position: absolute; top: 0; left: 0; width: 2px; height: var(--high); background: var(--accent); pointer-events: none; }
+#caret.off { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #caret.off { opacity: 1; } }
+body.away #caret { opacity: .4; }
+#probe { position: absolute; top: 0; left: 0; visibility: hidden; user-select: none; -webkit-user-select: none; }
+
+/* The field that gets the keys. Only somebody who types with an input method sees it. */
+#keys {
+  position: absolute; top: 0; left: 0; width: 1px; height: var(--high); margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden;
+  background: var(--page); color: inherit; font: inherit; line-height: var(--high); letter-spacing: inherit; white-space: pre; opacity: 0; pointer-events: none;
+}
+#keys.composes { opacity: 1; text-decoration: underline; }
+@media (pointer: coarse) {
+  #keys:not(.composes) { font-size: 16px; }
+  #caret:not([hidden]) + #keys { width: 4em; pointer-events: auto; } /* a finger that stays there gets the menu with "Paste" */
+}
+
+/* What the page itself says */
+button, #line input { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--text) 14%, var(--page)); color: inherit; font: inherit; }
+button:hover, button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 45%, var(--page)); }
+button:focus-visible, #line input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#simpler:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+#simpler { align-self: start; margin: 10px 10px 0; }
+#state { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 10px 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 8%, var(--page)); }
+#notes { position: absolute; top: 14px; right: 14px; display: grid; gap: 8px; max-width: min(24em, calc(100% - 28px)); }
+#notes div { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 14%, var(--page)); box-shadow: 0 6px 24px rgb(0 0 0 / .3); overflow-wrap: anywhere; }
+#notes b, #notes span { display: block; }
+#notes button { margin-top: 8px; }
+#bar { display: none; gap: 6px; padding: 0 8px 8px; overflow-x: auto; scrollbar-width: none; user-select: none; -webkit-user-select: none; }
+#bar button { flex: none; min-width: 44px; padding: 0 12px; touch-action: pan-x; }
+@media (pointer: coarse) { #bar { display: flex; } #view { margin: 6px; } }
+#line { display: none; gap: 10px; align-items: center; margin: 0 10px 10px; }
+#line input { flex: 1; min-width: 0; font-size: 16px; }
+.simple #line { display: flex; }
+.simple :is(#bar, #caret, #keys) { display: none; }
+.simple .row { height: auto; min-height: var(--high); contain: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+#view:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+</style>
+</head>
+<body data-words="{{words}}" data-wide="{{wide}}" data-dark="{{basic-dark}}" data-light="{{basic-light}}" data-most="{{most}}" data-here="{{here}}">
+<button id="simpler"></button>
+<main id="view"><div id="text"><div id="rows"></div><div id="whole" hidden></div><div id="caret" aria-hidden="true" hidden></div><textarea id="keys" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><span id="probe" aria-hidden="true"></span></div></main>
+<div id="notes" role="status"></div>
+<form id="line"><label for="answer"></label><input id="answer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></form>
+<div id="state" role="status" hidden><span></span><button hidden></button></div>
+<div id="bar" role="toolbar"></div>
+<script nonce="{{nonce}}">
+'use strict';
+(async () => {
+{{Words.js}}
+{{Letters.js}}
+{{Screen.js}}
+{{Picture.js}}
+{{Keys.js}}
+{{Link.js}}
+})();
+</script>
+</body>
+</html>

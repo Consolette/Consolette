@@ -19,6 +19,8 @@ Every example below is compiled and run before a commit, and the text under it i
 - [Save what you see](#save-what-you-see)
 - [Test your program](#test-your-program)
 - [A program with commands](#a-program-with-commands)
+- [In the browser](#in-the-browser)
+- [Small programs](#small-programs)
 - [In your shell](#in-your-shell)
 - [Another theme](#another-theme)
 - [Make your own](#make-your-own)
@@ -684,7 +686,7 @@ the line, Shift and a click takes everything up to there. A long text scrolls wh
 rows in the same way.
 
 The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
-terminals. The wheel scrolls in both cases.
+terminals. [In the browser](#in-the-browser) nobody needs these keys. The wheel scrolls in both cases.
 
 For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
 the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
@@ -831,7 +833,7 @@ UI.Film(
     keys => keys.Type("Ann").Enter()).Save("hello.svg");
 ```
 
-`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions. What the program sets there, for example `UI.Theme` or `UI.Language`, is for that person alone.
+`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions. What the program sets there, for example `UI.Theme` or `UI.Language`, is for that person alone. For a browser there is a shorter way, see [In the browser](#in-the-browser).
 
 ## Test your program
 
@@ -973,6 +975,45 @@ Some agents have a command for that, such as `claude mcp add shop -- shop mcp`.
 - **The output belongs to the agent,** so write nothing with `Console.WriteLine` before `Run(args)`.
 
 It speaks the Model Context Protocol, the version of July 2026 and the ones before it.
+
+## In the browser
+
+One line shows a program as a page in the browser. Everybody who opens the page gets a run of their own, and the program does not change for it:
+
+```csharp
+await UI.Serve(() => Shop.Run());
+
+static class Shop
+{
+    public static void Run()
+    {
+        string name = UI.Ask("Your name?");
+        string fruit = UI.Select("What do you want?", ["Apple", "Pear", "Plum"]);
+        UI.Ok($"One {fruit} for {name}");
+    }
+}
+```
+
+Start it and open the address that it shows, for example `http://127.0.0.1:8080`. Keys, clicks, the wheel, marking, copying, pasting and links work as in a terminal, and the picture always fits the window. On a phone there are keys for a finger below the text. Ctrl+C in the terminal ends it. Nothing else is needed: no web server, no package and no file beside the program.
+
+Only this computer can open the page. This lets phones and other computers in too, and the other settings can stay as they are:
+
+```csharp
+await UI.Serve(() => UI.Ok($"Hello {UI.Ask("Your name?")}"), server => server
+    .Network()                               // everybody who has the whole address, which the terminal shows with a QR code
+    .Title("Shop")                           // the name in the tab
+    .Port(9000)                              // without it 8080, or the next one that is free
+    .MaxPeople(20)                           // 100 at the same time
+    .MaxIdle(TimeSpan.FromMinutes(10)));     // one hour without a key, then the program of this person ends
+```
+
+- **A secret key is a part of the address** when other computers can come in. It is new at every start, and without it nobody gets further. What people type is not encrypted, so use it only in a network that you trust. For the internet put a server with https in front of it, which hands on the name of the host and web sockets: `Network("127.0.0.1")` listens only on this computer and still wants the key.
+- **Everybody has a terminal of their own:** the size, light or dark, `UI.Theme`, `UI.Culture`, `UI.Language = "auto"`, `UI.Copy` and `UI.Notify` are those of the person and not those of the server. A button switches to simple text for a screen reader, as with `UI.Plain`.
+- **It is one process for all of them.** Static fields and files belong to everybody, so two people can change them at the same time. What everybody needs, load before `UI.Serve`: a program that loads it can be ended in the middle, because its person goes. `Environment.Exit` ends the server for all: use `return`. `Console.WriteLine` writes to the page, but `Console.ReadLine` and `Console.ReadKey` read at the server: use `UI.Ask`.
+- **A lost connection is not the end.** A phone that comes out of a pocket within ten minutes finds the program as it was.
+- **Who closes the page ends their program.** The next question or the next text does it. A program that only works has half a minute to finish, then its next `Thread.Sleep` or other wait ends it. Work after an `await`, in a timer or in a thread of its own has to ask a token: `UI.Serve(token => Shop.RunAsync(token))`.
+- **An error ends only the program of this person.** The page says that there was one, and the terminal of the server shows it.
+- **It is small and fast.** A key and its new picture take a few milliseconds. 100 people who read or think need about 95 MB of memory and less than a fifth of one processor core.
 
 ## Small programs
 

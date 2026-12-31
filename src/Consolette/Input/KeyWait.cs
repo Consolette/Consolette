@@ -50,9 +50,14 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
         bool IsPressed()
         {
             if (theirs is null) return QuietKeys.TryRead(out _);
-            if (!theirs.PeekKey()) return false;
-            // There Ctrl+C is a key, and without a key the connection has ended.
-            return theirs.TryReadKey(out ConsoleKeyInfo key, cancellationToken) && !PromptLoop.IsCtrlC(key) ? true : throw PromptLoop.Quietly(Name);
+            while (theirs.PeekKey())
+            {
+                // There Ctrl+C is a key, and without a key the connection has ended.
+                if (!theirs.TryReadKey(out ConsoleKeyInfo key, cancellationToken) || PromptLoop.IsCtrlC(key)) throw PromptLoop.Quietly(Name);
+                if (key != default) return true;
+            }
+
+            return false;
         }
     }
 
@@ -72,8 +77,7 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
 
     private protected override bool Ends(ConsoleKeyInfo key)
     {
-        _pressed = true; // every key is an answer
-        return true;
+        return _pressed = key != default; // every key is an answer
     }
 
     private protected override PasteUse Paste => PasteUse.Nothing;

@@ -122,8 +122,8 @@ public static partial class UI
         {
             if (_recordings++ > 0) return;
             (_consoleWriter, _errorWriter) = (Console.Out, Console.Error);
-            ConsoleWriters.Put(error: false, new RecordedWriter(_consoleWriter, error: false));
-            ConsoleWriters.Put(error: true, new RecordedWriter(_errorWriter, error: true));
+            RecordedWriter.Put(_consoleWriter, error: false);
+            RecordedWriter.Put(_errorWriter, error: true);
         }
     }
 
@@ -143,6 +143,14 @@ public static partial class UI
     /// </summary>
     private sealed class RecordedWriter(TextWriter console, bool error) : TextWriter
     {
+        private volatile TextWriter _seen = Null; // this one as the console sees it, with a lock around it
+
+        public static void Put(TextWriter console, bool error)
+        {
+            var writer = new RecordedWriter(console, error);
+            writer._seen = ConsoleWriters.Put(error, writer);
+        }
+
         public override Encoding Encoding => console.Encoding;
 
         public override void Write(char value) => Write(value.ToString());
@@ -151,8 +159,9 @@ public static partial class UI
 
         public override void Write(string? value)
         {
-            if (Recorded(Redirected.Value) is { } output) output.WriteText(value ?? string.Empty);
-            else console.Write(value);
+            if (Recorded(Redirected.Value) is not { } output) console.Write(value);
+            else if (RemoteTerminal.Of(output) is { } remote) remote.WriteOfConsole(output, value ?? string.Empty, _seen);
+            else output.WriteText(value ?? string.Empty);
         }
 
         /// <summary>

@@ -34,6 +34,9 @@ public static class CharacterWidth
         (0x1F93C, 0x1F946), (0x1F947, 0x1FA00), (0x1FA70, 0x1FAF9), (0x20000, 0x3FFFE),
     ];
 
+    /// <summary>The table for a page in a browser, which has to count in the same way: "1100+60 231a+2 …" are the first sign and how many follow each other.</summary>
+    internal static string WideSigns => string.Join(' ', Array.ConvertAll(WideRanges, range => $"{range.Start:x}+{range.End - range.Start:x}"));
+
     /// <summary>Display width in terminal columns of a string, computed per grapheme cluster.</summary>
     public static int Width(string text) => Width(text.AsSpan());
 

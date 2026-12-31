@@ -56,6 +56,9 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     /// <summary>It can say that Shift was held with Enter.</summary>
     internal bool TellsShiftEnter { get; init; }
 
+    /// <summary>It is the page of <c>UI.Serve</c>. That is a window of ours, so nobody has chosen its colors, and it understands a few codes of our own.</summary>
+    internal bool IsPage { get; init; }
+
     /// <summary>The terminal of this program.</summary>
     internal static TerminalInfo Here()
     {

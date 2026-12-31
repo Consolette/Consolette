@@ -19,8 +19,11 @@ internal sealed class Visitor(RemoteTerminal terminal)
 
     public RemoteTerminal Terminal => terminal;
 
-    /// <summary>The language of the person, for <c>UI.Language = "auto"</c>. Null: nobody has said it.</summary>
+    /// <summary>The languages of the person, the best one first, for <c>UI.Language = "auto"</c>. Null: nobody has said it.</summary>
     public string? Speaks { get; init; }
+
+    /// <summary>Gets an error of a thread that the program of this person has started and that nobody catches. Null: it ends everything, as in every program.</summary>
+    public Action<Exception>? Fails { get; set; }
 
     // What the program has set for this person. Null: nothing.
 

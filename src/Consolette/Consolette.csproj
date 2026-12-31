@@ -21,4 +21,39 @@
     <InternalsVisibleTo Include="Consolette.Tests" />
   </ItemGroup>
 
+  <!--
+    The page of UI.Serve becomes a constant in the code. As a resource it would be in every program, also in one without a page. {{Keys.js}} is the
+    place of another file. The notes and the blanks at the beginning of the lines stay here.
+  -->
+  <ItemGroup>
+    <PagePart Include="Remote/Page/*" />
+    <None Include="@(PagePart)" Pack="false" />
+  </ItemGroup>
+  <UsingTask TaskName="WritePage" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Page ParameterType="System.String" Required="true" />
+      <Code ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Func<string, IEnumerable<string>> read = null;
+        read = file => File.ReadAllLines(file).Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("// ") && !line.StartsWith("/*"))
+            .SelectMany(line => line.StartsWith("{{") && line.EndsWith(".js}}") ? read(Path.Combine(Path.GetDirectoryName(Page), line.Trim('{', '}'))) : new[] { line });
+        string quotes = new string('"', 6);
+        File.WriteAllText(Code, "namespace Consolette;\n\ninternal static class PageFile\n{\n    public static System.ReadOnlySpan<byte> Html => "
+            + quotes + "\n" + string.Join("\n", read(Page)) + "\n" + quotes + "u8;\n}\n");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="WritePageCode" Inputs="@(PagePart);$(MSBuildThisFileFullPath)" Outputs="$(IntermediateOutputPath)PageFile.g.cs">
+    <WritePage Page="$(MSBuildThisFileDirectory)Remote/Page/Page.html" Code="$(IntermediateOutputPath)PageFile.g.cs" />
+  </Target>
+  <Target Name="AddPageCode" BeforeTargets="CoreCompile" DependsOnTargets="WritePageCode">
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)PageFile.g.cs" />
+    </ItemGroup>
+  </Target>
+
 </Project>

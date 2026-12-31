@@ -61,4 +61,28 @@ internal static class ConsoleWriters
             return Known[error ? 1 : 0] = error ? Console.Error : Console.Out;
         }
     }
+
+    /// <summary>
+    /// Waits outside of the console. .NET lets only one thread at a time into it, for the whole program, so whoever waits inside stops everybody
+    /// who wants to write.
+    /// </summary>
+    /// <param name="inner">The writer in which this thread is, as the console sees it.</param>
+    /// <param name="wait">Comes back when there is nothing to wait for any more.</param>
+    public static void WaitOutside(object inner, Action wait)
+    {
+        var left = new Stack<object>(); // it gives back the last one first
+        foreach (object writer in (object[])[inner, Console.Error, Console.Out]) // a moving picture of the console can stand before the inner one
+        {
+            for (; Monitor.IsEntered(writer); left.Push(writer)) Monitor.Exit(writer);
+        }
+
+        try
+        {
+            wait();
+        }
+        finally
+        {
+            foreach (object writer in left) Monitor.Enter(writer);
+        }
+    }
 }

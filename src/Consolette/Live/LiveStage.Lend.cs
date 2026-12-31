@@ -51,6 +51,21 @@ internal sealed partial class LiveStage
         }
     }
 
+    /// <summary>
+    /// A program is over that has run for somebody at the other end of a connection. What it did not end by itself gets its last picture, and
+    /// nothing is drawn after it. At the console the end of the process does this.
+    /// </summary>
+    public void EndAll()
+    {
+        Rescue(ends: true);
+        lock (_gate)
+        {
+            _over = true;
+            _run?.Set();
+            _run = null;
+        }
+    }
+
     private void StartFresh(int width)
     {
         if (_startsFresh) _painter.Put(UiOutput.FreshLine(width));

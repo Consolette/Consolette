@@ -1,4 +1,5 @@
 using System.Text;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -15,6 +16,21 @@ internal static class RemoteLine
     /// <param name="name">The name of the question, for the exception.</param>
     /// <param name="cancellationToken">Ends the wait.</param>
     public static string? Read(UiOutput output, StreamKeys keys, bool secret, string name, CancellationToken cancellationToken)
+    {
+        if (!secret) return ReadLine(output, keys, secret, name, cancellationToken);
+        RemoteTerminal? page = RemoteTerminal.Of(output);
+        page?.TellPage("\e]777;secret;1\e\\"); // a page for a screen reader has a field for the line, and there it would be read aloud
+        try
+        {
+            return ReadLine(output, keys, secret, name, cancellationToken);
+        }
+        finally
+        {
+            page?.TellPage("\e]777;secret;0\e\\");
+        }
+    }
+
+    private static string? ReadLine(UiOutput output, StreamKeys keys, bool secret, string name, CancellationToken cancellationToken)
     {
         var line = new StringBuilder();
         int shown = 0; // so many characters of it stand there

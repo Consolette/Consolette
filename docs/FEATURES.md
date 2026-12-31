@@ -427,7 +427,8 @@ public sealed class Member
 | Objects of PowerShell | – | yes, `Get-ChildItem \| Show-UI` has the columns that PowerShell shows, and `Select-UI` gives the chosen objects back |
 | Write to the error stream | `UI.WriteTo(UiOutput.Error, () => UI.Error("No connection"))` | yes |
 | Write into a stream or a writer of your own | `UI.WriteTo(UiOutput.To(new StringWriter(), width: 60), () => UI.Table(servers))` | yes, like a pipe: every line stays |
-| A terminal over a connection, for example ssh or a web page | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |
+| A program in the browser, for several people at the same time | `await UI.Serve(() => UI.Ok("Hello"))` | yes, on a phone too, and the program does not change; `server => server.Network()` lets other computers in, see [In the browser](GUIDE.md#in-the-browser) |
+| A terminal over another connection, for example ssh | `UI.WriteTo(UiOutput.Terminal(new MemoryStream(), new MemoryStream()), () => UI.Ok("Hello"))` | yes, with questions, what moves and a full screen; the server itself is your part |
 | macOS and Linux | – | yes, tested in real terminals |
 | Windows | – | partly: the tests run there, but no one has looked at it in a real window |
 | One small file without .NET | `dotnet publish -c Release -r osx-arm64 -p:PublishAot=true` | yes, 1.7 MB for one line, 2.4 MB with a table, see [Small programs](GUIDE.md#small-programs) |

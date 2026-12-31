@@ -456,6 +456,7 @@ public sealed class VisitorTests
         person.Sees("shop>").Types("lst\r").Sees("--help\nshop>").Types("sell\r").Sees("closed.\nshop>");
         person.Types("list --json\r").Sees("Which town?").Types("London\r").Sees("]\nshop>").Types("exit\r");
         await run.WaitAsync(Limit);
+        string text = person.End();
         Assert.Contains("\e]52;c;TG9uZG9u", person.Codes);
         Assert.Equal("""
             shop  Sells things
@@ -475,7 +476,7 @@ public sealed class VisitorTests
               }
             ]
             shop> exit
-            """, person.Text.TrimEnd());
+            """, text.TrimEnd());
     }
 
     [Fact]
@@ -667,6 +668,20 @@ public sealed class VisitorTests
         Assert.Equal("ab", text);
         Assert.DoesNotContain("editor", person.Codes);
         Assert.False(File.Exists(file));
+    }
+
+    /// <summary>
+    /// The command <c>mcp</c> is for an agent at the input of the program, and that is not the one of a person here. It only says what it is, and not
+    /// where the program is on the server.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_at_the_other_end_gets_the_server_for_agents()
+    {
+        using var person = new RemotePerson(80, height: 20);
+        UiCommandBase app = UI.App("shop", "Sells things").Mcp().Command("list", "Shows them", c => c.Do(() => { }));
+        Task run = Task.Run(() => UI.RunIn(person.Terminal, person.Terminal, null, () => UI.WriteTo(UiOutput.Console, () => app.Run(["mcp"]))));
+        person.Sees("\"command\": \"shop\"").Sees("list  Shows them");
+        await run.WaitAsync(Limit);
     }
 
     [Fact]

@@ -11,6 +11,8 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     /// <summary>Asks the terminal to tell Shift+Enter from Enter, and takes it back.</summary>
     public const string TellAll = "\e[>1u", TellLess = "\e[<u";
 
+    private const int Part = 4096; // every key moves the bytes behind it, so there are never many of them
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Queue<ConsoleKeyInfo> _keys = new();
     private readonly List<byte> _bytes = [];
@@ -76,9 +78,14 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
 
     public void Add(ReadOnlySpan<byte> bytes)
     {
-        _bytes.AddRange(bytes);
         _last = _clock.GetTimestamp();
-        Decode(more: true);
+        while (!bytes.IsEmpty)
+        {
+            int count = Math.Min(bytes.Length, Part);
+            _bytes.AddRange(bytes[..count]);
+            Decode(more: true);
+            bytes = bytes[count..];
+        }
     }
 
     /// <summary>Nothing came for a moment: an Esc that still waits for more is the key Esc.</summary>

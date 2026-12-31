@@ -11,6 +11,9 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
     /// <summary>So many keys can wait. Whoever sends more while the program works has to wait until some of them are read.</summary>
     private const int Most = 1_000_000;
 
+    // What a browser says when somebody copies or cuts with its keys or its menu. No terminal has these keys.
+    private static readonly ConsoleKeyInfo Copies = new('\0', ConsoleKey.CrSel, false, false, false), Cuts = new('\0', ConsoleKey.ExSel, false, false, false);
+
     private readonly KeyDecoder _keys = new();
     private readonly object _gate = new(); // others wait with it until a key comes, and a Lock cannot do that
     private Action? _stopped;
@@ -84,6 +87,9 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
         {
             if (!_keys.HasKey) return false; // the connection has ended
             key = _keys.Next();
+            // Only now it is known whether a text is marked. Without one it is no key, or a Ctrl+C that nobody has pressed would end the program.
+            if (key == Copies) key = IsForText ? new ConsoleKeyInfo('\x03', ConsoleKey.C, false, false, true) : default;
+            else if (key == Cuts) key = IsForText ? new ConsoleKeyInfo('\x18', ConsoleKey.X, false, false, true) : default;
             return true;
         }
     }
@@ -98,7 +104,8 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
             _keys.Pause();
             if (!_keys.HasKey || _keys.CtrlC > 0) return false;
             key = _keys.Next();
-            return true;
+            if (key == Copies || key == Cuts) key = default;
+            return key != default;
         }
     }
 
@@ -167,6 +174,18 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
         }
 
         Tell();
+    }
+
+    /// <summary>Somebody copies or cuts with the keys or the menu of a browser. It waits behind the other keys, which can mark a text or replace it.</summary>
+    public void Copy(bool cuts)
+    {
+        lock (_gate)
+        {
+            if (_ended) return;
+            _keys.Add(cuts ? Cuts : Copies);
+            _isNew = true;
+            Monitor.PulseAll(_gate);
+        }
     }
 
     /// <summary>No more keys come. What nobody has read yet can still be read.</summary>

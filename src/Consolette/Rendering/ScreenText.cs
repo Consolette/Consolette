@@ -229,6 +229,9 @@ public static partial class ScreenText
         ["#000000", "#cd3131", "#0dbc79", "#c5a21a", "#2f7de0", "#bc3fbc", "#11a8cd", "#cccccc",
          "#7f8790", "#ff6b63", "#4fe08c", "#f5e663", "#5ca8ff", "#e07ce0", "#4fd8ee", "#ffffff"];
 
+    /// <summary>The 16 basic colors on a page.</summary>
+    internal static string[] BasicColors(bool onLight) => onLight ? BasicOnLight : Basic;
+
     private static readonly string[] BasicOnLight =
         ["#000000", "#b3261e", "#0b7a3e", "#8a6500", "#0b57c2", "#8e2a9a", "#0a7285", "#4b5563",
          "#6b7280", "#c62828", "#1b8a4b", "#8f6b00", "#1a66d9", "#a13bb0", "#0d7f94", "#1f2328"];

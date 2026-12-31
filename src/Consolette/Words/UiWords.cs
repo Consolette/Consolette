@@ -33,8 +33,8 @@ public sealed class UiWords
 
     /// <summary>
     /// One text of the library, by its English words. Set it to say something else, in every language: <c>UI.Words["move"] = "go"</c>.
-    /// Null gives the old text back. It reads the texts that you added for your own program too. A program that somebody uses over
-    /// a connection sets it for this person alone.
+    /// Null gives the old text back. It reads the texts that you added for your own program too. A program that somebody uses in a page of
+    /// <c>UI.Serve</c> sets it for this person alone.
     /// </summary>
     public string? this[string text]
     {
@@ -44,12 +44,14 @@ public sealed class UiWords
             ArgumentNullException.ThrowIfNull(text);
             if (Visitor.Now is { } person)
             {
+                string page = PageText.Words();
                 lock (_lock)
                 {
                     Put(person.Words ??= []);
                     person.Phrases = null;
                 }
 
+                if (PageText.Words() != page) TellPage(person);
                 return;
             }
 
@@ -100,6 +102,7 @@ public sealed class UiWords
             if (Visitor.Now is { } person)
             {
                 lock (_lock) (person.Language, person.Phrases) = (name, null);
+                TellPage(person);
                 return;
             }
 
@@ -109,6 +112,25 @@ public sealed class UiWords
                 Refresh();
             }
         }
+    }
+
+    /// <summary>
+    /// The best one of the languages that a browser names, such as "de-AT,de;q=0.9,en;q=0.8": the first that has words here, else the first.
+    /// </summary>
+    internal string BestOf(string? wanted)
+    {
+        string? first = null;
+        foreach (string part in (wanted ?? string.Empty).Split(','))
+        {
+            if (LanguageName.Read(part.Split(';')[0]) is not { } name) continue;
+            first ??= name;
+            lock (_lock)
+            {
+                if (BaseOf(name) == "en" || WordsOf(name) is not null) return name;
+            }
+        }
+
+        return first ?? "en";
     }
 
     /// <summary>The words for somebody at the other end of a connection, or null for English as it stands in the source.</summary>
@@ -127,6 +149,9 @@ public sealed class UiWords
             return _others.TryGetValue(language, out Phrases? words) ? words : _others[language] = Make(language);
         }
     }
+
+    /// <summary>A page has some texts of its own, for example on its buttons. They speak as the program does.</summary>
+    private static void TellPage(Visitor person) => person.Terminal.TellPage($"\e]777;words;{UI.Language};{PageText.Words()}\e\\");
 
     private void Refresh()
     {

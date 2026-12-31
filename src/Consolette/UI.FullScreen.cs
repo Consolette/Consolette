@@ -364,7 +364,7 @@ public sealed partial class UiScreen : IDisposable
         if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => PlainText.Draw(_output.Colors, () => _draw().Fill(frame.Width, frame.Height))), frame.Height), frame.Height);
         LayOver(frame);
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
-        _clicks = HasMouse || _marked || _layers.Length > 0 ? ClickMap.Take(frame) : null;
+        _clicks = HasMouse || _marked || _layers.Length > 0 ? ClickMap.Take(frame, forPage: RemoteTerminal.Of(_output) is { Info.IsPage: true }) : null;
         SettleHint();
         Write(frame, used);
     }
