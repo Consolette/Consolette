@@ -304,6 +304,25 @@ public sealed class TaskListTests
     }
 
     [Fact]
+    public void What_a_step_has_said_goes_away_when_it_is_taken_back()
+    {
+        var screen = new MemoryScreen(60, 12);
+        string seen = "";
+        screen.Run(() => new TaskList()
+            .Add("Switch over", step => step.Log("new becomes live")).Undo(() =>
+            {
+                screen.Wait(0.2);
+                seen = screen.Text;
+            })
+            .Add("Migrate", step => step.Log("4 tables")).Undo(() => throw new IOException("locked"))
+            .Add("Upload", () => throw new IOException("no server")).Run());
+        Assert.Contains("taking back", seen);
+        Assert.DoesNotContain("new becomes live", seen);
+        Assert.Contains("could not be taken back: locked", screen.Text);
+        Assert.DoesNotContain("4 tables", screen.Text);
+    }
+
+    [Fact]
     public void A_step_that_cannot_be_taken_back_says_so()
     {
         var pipe = MemoryScreen.Pipe();

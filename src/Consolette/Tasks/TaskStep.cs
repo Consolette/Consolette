@@ -289,6 +289,7 @@ public sealed class TaskStep
 
         if (Undo is null || State is not (WorkState.Done or WorkState.Warning)) return;
         Token = CancellationToken.None; // what is taken back does not stop
+        _log.Clear(); // what the step has done is not true any more
         lock (_lock) (_state, _text, _isOwnText, _began) = (WorkState.Running, Said("taking back"), true, _list.Clock.GetTimestamp());
         Changed();
         try
