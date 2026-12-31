@@ -171,7 +171,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         (List<Row> lines, int width, Table.Places places) = table.DrawPart(Math.Max(1, room - gutter - bar), _top);
         if (header && active && !InForm && places.Head >= 0 && Data.Columns.Count > 1) MarkHead(lines, places, columns.IndexOf(_column), theme);
-        bool clicks = UiScreen.TakesClicks(this);
+        bool clicks = UiScreen.TakesClicks(this) || (_onClick is not null && UiScreen.IsForMouse && UiScreen.Asked is null);
         if (clicks && header && places.Head >= 0) lines[places.Head] = ClickableHead(lines[places.Head], places, columns);
         UiStyle hit = RowMarks.Hit(theme);
         for (int i = 0; i < places.Rows.Count; i++)
@@ -189,7 +189,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (clicks)
         {
             _clickable = data.Items;
-            for (int i = 0; i < places.Rows.Count; i++) lines[places.Rows[i]] = ClickMap.Mark(lines[places.Rows[i]], this, data.Visible[_top + i]);
+            for (int i = 0; i < places.Rows.Count; i++) lines[places.Rows[i]] = Clickable(lines[places.Rows[i]], data.Visible[_top + i]);
         }
 
         if (bar > 0 && places.Rows.Count > 0)
@@ -239,12 +239,22 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         {
             int from = places.Left[i], to = from + places.Widths[i];
             line = line.Pad(to);
-            marked.Put(line.Take(done, from)).Put(ClickMap.Mark(line.Take(from, to), this, FirstHead - columns[i]));
+            marked.Put(line.Take(done, from)).Put(Clickable(line.Take(from, to), FirstHead - columns[i]));
             done = to;
         }
 
         return marked.Put(line.Take(done, int.MaxValue));
     }
+
+    /// <summary>
+    /// A place to click. A program that reads the keys itself hands on no clicks, so there the place brings the click to the grid, like every
+    /// component with <c>OnClick</c>.
+    /// </summary>
+    private Row Clickable(Row row, int item) => UiScreen.TakesClicks(this) ? ClickMap.Mark(row, this, item) : ClickMap.Mark(row, new ClickWork(() =>
+    {
+        ((IKeyTaker)this).TakeClick(new UiClick(item));
+        return Task.CompletedTask;
+    }));
 
     /// <summary>The arrow and the check mark beside a row of the table; blanks beside its lines.</summary>
     private Row SignsAt(int index, int gutter, bool active, UiTheme theme)

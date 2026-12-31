@@ -286,7 +286,10 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private T[]? _clickable; // the data of the last picture: a program can load it again between a picture and a click
 
-    /// <summary>A click goes to a row, and in a table with check marks it switches it. Two quick clicks take the row. A click on a head sorts.</summary>
+    /// <summary>
+    /// A click goes to a row, and in a table with check marks it switches it. Two quick clicks are Enter; where Enter does nothing they are two
+    /// clicks. A click on a head sorts.
+    /// </summary>
     private protected override bool Clicked(UiClick click)
     {
         if (_help)
@@ -305,17 +308,23 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         }
 
         if (click.Item < 0 || !ReferenceEquals(Data.Items, _clickable) || Data.PlaceOf(click.Item) is not (>= 0 and var place)) return false;
-        bool moved = place != _place || _inHead;
+        bool used = place != _place || _inHead;
         Go(place);
         if (IsChosen(click.Item) is not null)
         {
             Space();
-            return true;
+            used = true;
+        }
+        else if (click.IsDouble)
+        {
+            if (!TakesWhileFiltering) _filtering = false;
+            if (TakeEnter()) return true;
         }
 
-        if (!click.IsDouble) return moved;
-        if (!TakesWhileFiltering) _filtering = false;
-        return TakeEnter() || moved;
+        if (_onClick is not { } action) return used;
+        T item = Data.Items[click.Item];
+        Work(() => action(item));
+        return true;
     }
 
     /// <summary>The user writes the filter, so the arrows to the sides and Home and End move in this text.</summary>

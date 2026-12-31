@@ -615,11 +615,13 @@ UI.FullScreen(
     keys => keys.Mouse());
 ```
 
+In a grid `OnClick` gets the row, and one click is enough: `new DataGrid<Server>(servers).OnClick(server => Show(server))`.
+
 In a text that is typed the pointer does what it does everywhere: pull it over some letters to mark them, two clicks take a word and three
 the line, Shift and a click takes everything up to there. A long text scrolls while the pointer rests below it.
 
-It is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some terminals.
-The wheel scrolls in both cases.
+The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
+terminals. The wheel scrolls in both cases.
 
 For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
 the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:

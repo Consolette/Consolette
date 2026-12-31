@@ -5,6 +5,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 {
     private readonly OwnKeys<TSelf, T> _own = new();
     private Action? _work;
+    private Action<T>? _onClick;
     private string? _whenEmpty;
 
     /// <summary>
@@ -37,6 +38,23 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     {
         ArgumentNullException.ThrowIfNull(run);
         return On(key, what, grid => run(grid).GetAwaiter().GetResult());
+    }
+
+    /// <summary>
+    /// Does this when somebody clicks on a row: <c>.OnClick(server => Show(server))</c>. One click is enough. The cursor goes there first, and in a
+    /// table with check marks the row is switched. It needs a window with <see cref="UiScreen.Mouse"/>, also one with a loop of its own.
+    /// </summary>
+    public TSelf OnClick(Action<T> action)
+    {
+        _onClick = action ?? throw new ArgumentNullException(nameof(action));
+        return (TSelf)this;
+    }
+
+    /// <summary>The same with work that is waited for.</summary>
+    public TSelf OnClick(Func<T, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return OnClick(item => action(item).GetAwaiter().GetResult());
     }
 
     /// <summary>Takes a row out, also while the grid is open. The cursor goes to the next one.</summary>
@@ -107,13 +125,16 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         _own.Check(TypingFilters);
         int row = Current;
         if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : Data.Items[row], _filtering) is not { } run) return false;
-        _work = () =>
-        {
-            run();
-            Show(Data.Items, static same => same); // the program may have changed the values of the rows
-        };
+        Work(run);
         return true;
     }
+
+    /// <summary>Does this as soon as the key or the click is used.</summary>
+    private void Work(Action run) => _work = () =>
+    {
+        run();
+        Show(Data.Items, static same => same); // the program may have changed the values of the rows
+    };
 
     private protected override Action? TakeWork()
     {
