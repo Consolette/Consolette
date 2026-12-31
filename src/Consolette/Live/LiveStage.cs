@@ -16,7 +16,7 @@ namespace Consolette;
 internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = true, KeyTurn? owner = null, StreamKeys? keys = null) : ITextCatcher
 #pragma warning restore CA1001
 {
-    private const int FrameMs = 50;
+    internal const int FrameMs = 50;
 
     /// <summary>The rows for text of the program that has no line end yet.</summary>
     private const int MostRestRows = 3;

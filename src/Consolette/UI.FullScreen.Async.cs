@@ -107,6 +107,7 @@ public sealed partial class UiScreen
     private volatile bool _asked; // the same as _stale, but it cannot wait until somebody waits for a key
     private long _drawnAt;
     private long _changesAt = long.MaxValue; // on the clock of the output
+    private long? _movesSince; // the first picture with something that moves
     private bool _loads;
     private ITimer? _watch, _late;
 
@@ -220,6 +221,26 @@ public sealed partial class UiScreen
         if (at < Volatile.Read(ref _changesAt)) Volatile.Write(ref _changesAt, at);
     }
 
+    /// <summary>
+    /// The time for a part of this picture that moves by itself, such as a spinner. The picture is drawn again when its next step begins. Null when the
+    /// part stands still: for a screen reader, and in a text that somebody scrolls.
+    /// </summary>
+    internal TimeSpan? MotionTime(TimeSpan step)
+    {
+        if (_plain || _isStill) return null;
+        TimeProvider clock = _output.Clock;
+        TimeSpan time = clock.GetElapsedTime(_movesSince ??= clock.GetTimestamp());
+        ChangesIn(TimeSpan.FromTicks(step.Ticks - time.Ticks % step.Ticks));
+        return time;
+    }
+
+    /// <summary>A picture that takes long to make leaves as much time for the keys and the program before the next one that comes by itself.</summary>
+    private void Rest(long began)
+    {
+        long now = _output.Clock.GetTimestamp(), next = now + (now - began);
+        if (Volatile.Read(ref _changesAt) < next) Volatile.Write(ref _changesAt, next);
+    }
+
     /// <summary>True when the time of <see cref="ChangesIn"/> is over.</summary>
     private bool HasChanged => Volatile.Read(ref _changesAt) is < long.MaxValue and var at && _output.Clock.GetTimestamp() >= at;
 
@@ -289,7 +310,9 @@ public sealed partial class UiScreen
             _stale = _asked = false;
             _drawnAt = Environment.TickCount64;
             Volatile.Write(ref _changesAt, long.MaxValue);
+            long began = _output.Clock.GetTimestamp();
             DrawNow();
+            Rest(began);
         }
         finally
         {

@@ -732,7 +732,20 @@ public sealed record Job(string Name, int Waiting)
 }
 ```
 
-With `await` it is `await UI.FullScreen(async screen => { screen.Show("Loading …"); … })`, and `await UI.Pager(lines)` shows lines while they come.
+With `await` the window goes on while your code waits. What moves in a live picture moves here too: a spinner, a bar without an end, a clock and the
+light of a skeleton.
+
+```csharp
+await UI.FullScreen(async screen =>
+{
+    screen.Show(new Skeleton(3).InPane("Orders"));
+    await Task.Delay(300); // your work
+    screen.Show(new Pane("1,420 orders").Title("Orders"));
+    await screen.ReadKeyAsync();
+});
+```
+
+`await UI.Pager(lines)` shows lines while they come.
 
 Another program can have the terminal for a while, for example an editor. The window goes away, the other program gets every key and Ctrl+C, and then everything is there as before:
 

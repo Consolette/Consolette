@@ -1,7 +1,7 @@
 namespace Consolette;
 
 /// <summary>
-/// A quiet picture of what comes, while it loads: bars where the words will be. In a live picture a soft light goes over it.
+/// A quiet picture of what comes, while it loads: bars where the words will be. In a live picture and in a window a soft light goes over it.
 /// <code>
 /// UI.Live(live => { live.Show(new Skeleton(3)); live.Show(Load()); });
 /// </code>
@@ -31,7 +31,7 @@ public sealed partial class Skeleton : UiBlock<Skeleton>
     public Skeleton Style(SkeletonStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;
@@ -78,7 +78,7 @@ public sealed partial class Skeleton : UiBlock<Skeleton>
             UiColor page = Rendering.ScreenText.PageColor(theme);
             // The bars have to be seen on a terminal with 16 colors too, so they are not darker than its dark gray.
             (_quiet, _bright) = theme.Text.Kind == ColorKind.Rgb ? (page.Mix(theme.Text, 0.34), page.Mix(theme.Text, 0.6)) : (theme.Muted, theme.Text);
-            if (LiveStage.Moment is { } time) _at = time.TotalSeconds % Round.TotalSeconds / Round.TotalSeconds * (_way + 2 * Wide) - Wide;
+            if (Motion.Time() is { } time) _at = time.TotalSeconds % Round.TotalSeconds / Round.TotalSeconds * (_way + 2 * Wide) - Wide;
         }
 
         /// <summary>The row with bars instead of words. A single space between two words belongs to the bar.</summary>

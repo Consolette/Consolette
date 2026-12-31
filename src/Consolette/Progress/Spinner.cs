@@ -14,6 +14,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
     private StyledLine _label;
     private int _currentFrame;
     private Timer? _timer;
+    private bool _stands; // after Stop
 
     /// <summary>A spinner with a text behind it.</summary>
     public Spinner(StyledLine? label = null) => _label = label ?? string.Empty;
@@ -84,18 +85,23 @@ public sealed partial class Spinner : UiBlock<Spinner>
         return Redrawn();
     }
 
-    /// <summary>Moves to the next picture again and again until <see cref="Stop"/>.</summary>
+    /// <summary>
+    /// Moves to the next picture again and again until <see cref="Stop"/>. In a live picture and in a window a spinner does it by itself, this is for
+    /// another speed.
+    /// </summary>
     public void Start(int intervalMs = 0)
     {
         if (intervalMs <= 0) intervalMs = _style.Interval;
-        _timer ??= new Timer(_ => _currentFrame = (_currentFrame + 1) % Frames.Length, null, intervalMs, intervalMs);
+        _stands = false;
+        _timer ??= new Timer(_ => ShowFrame(_currentFrame + 1), null, intervalMs, intervalMs);
     }
 
-    /// <summary>Stops the movement.</summary>
+    /// <summary>Stops the movement. The picture that is shown now stays.</summary>
     public void Stop()
     {
         _timer?.Dispose();
         _timer = null;
+        _stands = true;
     }
 
     private protected override bool IsAscii => _style.Ascii;
@@ -107,8 +113,8 @@ public sealed partial class Spinner : UiBlock<Spinner>
 
         // In ASCII most pictures would become the same sign, and nothing would move.
         SpinnerStyle look = _style.IsLostIn(theme) ? SpinnerStyles.Line : _style;
-        // In a live picture it moves by itself, without Start.
-        if (LiveStage.Moment is { } time && _timer is null) _currentFrame = SpinnerStyle.FrameAt(time, look.Interval, look.Frames.Length);
+        // In a live picture and in a window it moves by itself, without Start.
+        if (_timer is null && !_stands && Motion.Time(look.Interval) is { } time) _currentFrame = SpinnerStyle.FrameAt(time, look.Interval, look.Frames.Length);
         string frame = look.Frames[_currentFrame % look.Frames.Length];
         // All pictures get the same width, so the text never moves.
         int room = look.Room;

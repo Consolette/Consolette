@@ -7,9 +7,16 @@ namespace Consolette.Tests;
 /// <summary>A program keeps a part and changes it while a window shows it, for example with a timer. The window hears of it and draws it again.</summary>
 public sealed class ChangeTests
 {
-
     /// <summary>Does this on another thread and waits for its end.</summary>
     private static void Elsewhere(Action work) => Task.Run(work).GetAwaiter().GetResult();
+
+    /// <summary>A spinner that does not turn by itself, so only a change makes a new picture.</summary>
+    private static Spinner Standing()
+    {
+        var spinner = new Spinner("Load");
+        spinner.Stop();
+        return spinner;
+    }
 
     /// <summary>A part, a change of it, and what stands in the picture only after the change.</summary>
     private static readonly Dictionary<string, Func<(UiComponent Part, Action Change, string New)>> All = new()
@@ -35,7 +42,7 @@ public sealed class ChangeTests
         ["a progress bar"] = () => new ProgressBar("Copy") is var bar ? (bar, () => bar.Advance(40), "40") : default,
         ["the text of a progress bar"] = () => new ProgressBar("Copy") is var bar ? (bar, () => bar.Label("Check"), "Check") : default,
         ["a status"] = () => new StatusIndicator("Load") is var status ? (status, () => status.Success("Saved"), "Saved") : default,
-        ["a spinner"] = () => new Spinner("Load") is var spinner ? (spinner, () => spinner.Label("Save"), "Save") : default,
+        ["a spinner"] = () => Standing() is var spinner ? (spinner, () => spinner.Label("Save"), "Save") : default,
         ["steps"] = () => new Steps("Build", "Test") is var steps ? (steps, () => steps.Add("Upload"), "Upload") : default,
         ["a stopwatch"] = () => new TimeCounter("Build").Stop() is var time ? (time, () => time.Lap("Compile"), "Compile") : default,
         ["an area"] = () => new Split("top", "end").Show("top", "London").Show("end", "York") is var split ? (split, () => split["end"].Show("Leeds"), "Leeds") : default,

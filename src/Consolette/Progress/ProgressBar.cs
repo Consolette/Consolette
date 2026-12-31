@@ -56,7 +56,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
         return Redrawn();
     }
 
-    /// <summary>For work of which nobody knows the end: a piece of the bar moves from side to side in a live picture.</summary>
+    /// <summary>For work of which nobody knows the end: a piece of the bar moves from side to side in a live picture and in a window.</summary>
     public ProgressBar NoEnd(bool unknown = true)
     {
         _noEnd = unknown;
@@ -147,7 +147,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
         int room = width - percent.Length - 5;
         string label = _label.Length == 0 || room < Math.Min(3, _label.Length) ? "" : RowKit.Shorten(_label, room);
         Row row = RowKit.Of(label.Length == 0 ? "" : label + " ", text);
-        row.Put(BarRow(width - row.Columns() - percent.Length, _noEnd ? null : part, LiveStage.Moment ?? default, theme));
+        row.Put(BarRow(width - row.Columns() - percent.Length, _noEnd ? null : part, _noEnd ? Motion.Time() ?? default : default, theme));
         return [row.Put(percent, _style.Quiet ? theme.MutedStyle : text).Aligned(width, _alignment)];
     }
 
