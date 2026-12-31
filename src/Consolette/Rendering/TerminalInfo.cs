@@ -8,6 +8,12 @@ namespace Consolette;
 /// </summary>
 public sealed class TerminalInfo : UiBlock<TerminalInfo>
 {
+    // Most programs want to know only the size. An answer of the terminal takes time, and one that does not know a question can even show it as text. So it is
+    // asked at the first look at something that only it knows, and a native program that never looks does not carry the code for it.
+    private bool _asks;
+    private Func<PictureMode>? _pictures;
+    private Func<bool>? _tabState;
+
     /// <summary>The name of the terminal program, as far as it says it.</summary>
     public string Name { get; init; } = "Unknown";
 
@@ -21,13 +27,13 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     public ColorMode Colors { get; init; }
 
     /// <summary>Whether the background is light. Null: nobody knows, and the library takes it as dark.</summary>
-    public bool? IsLight { get; init; }
+    public bool? IsLight { get => _asks && AutoTheme.TryFind(out _) ? AutoTheme.IsLight : field; init; }
 
     /// <summary>The background, when the terminal has said it.</summary>
-    public UiColor Background { get; init; }
+    public UiColor Background { get => _asks && AutoTheme.TryFind(out _) ? AutoTheme.Background : field; init; }
 
     /// <summary>How pictures are drawn: with <see cref="PictureMode.Blocks"/>, or with real pixels.</summary>
-    public PictureMode Pictures { get; init; } = PictureMode.Blocks;
+    public PictureMode Pictures { get => _pictures?.Invoke() ?? field; init; } = PictureMode.Blocks;
 
     /// <summary>A text can open an address on a click.</summary>
     public bool HasLinks { get; init; }
@@ -42,7 +48,7 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     public bool HasTabProgress { get; init; }
 
     /// <summary>It shows in its tab whether the program works, waits for an answer or is done, see <see cref="UI.TabProgress"/>.</summary>
-    public bool HasTabState { get; init; }
+    public bool HasTabState { get => _tabState?.Invoke() ?? field; init; }
 
     /// <summary>Pictures move here. On a build server, in a pipe and in plain mode they do not.</summary>
     public bool CanMove { get; init; }
@@ -64,28 +70,33 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     {
         UiOutput output = UI.Output;
         RemoteTerminal? remote = RemoteTerminal.Now;
-        _ = AutoTheme.TryFind(out _);
-        if (remote is null) TerminalQuestion.AskState();
         bool terminal = output.IsInteractive;
         return new TerminalInfo
         {
+            _asks = remote is null, // another connection has said everything at its beginning
+            _pictures = remote is null ? () => PictureSheet.ModeIn(output) : null,
+            _tabState = remote is null ? () => WantsState(output) : null,
+            IsLight = remote?.Info?.IsLight,
+            Background = remote?.Info?.Background ?? UiColor.None,
             Name = remote is null ? TerminalDetection.NameOfTerminal() : remote.Info?.Name ?? "Unknown",
             Size = (output.Width, output.Size.Height),
             IsInteractive = terminal,
             Colors = output.Colors,
-            IsLight = AutoTheme.IsLight,
-            Background = AutoTheme.Background,
-            Pictures = output.ShowsPixels ? PictureSheet.Found.Mode : PictureMode.Blocks,
             HasLinks = terminal && TerminalDetection.HasLinks(),
             CanCopy = terminal && TerminalDetection.CanCopy(),
             CanNotify = terminal && TerminalDetection.Messages() != MessageCode.None,
             HasTabProgress = terminal && (remote is null ? TerminalDetection.HasTabProgress() : remote.Info?.HasTabProgress == true),
-            HasTabState = terminal && remote is null && (TerminalQuestion.WantsState ?? TerminalDetection.WantsState()),
             CanMove = terminal && (remote is null ? TerminalDetection.CanMove : !UI.Plain),
             BuildServer = remote is null ? TerminalDetection.BuildServer()?.Name : null,
             Agent = remote is null ? TerminalDetection.Agent() : null,
             TellsShiftEnter = terminal && TerminalDetection.TellsShiftEnter(),
         };
+    }
+
+    private static bool WantsState(UiOutput output)
+    {
+        TerminalQuestion.AskState();
+        return output.IsInteractive && (TerminalQuestion.WantsState ?? TerminalDetection.WantsState());
     }
 
     private protected override List<Row> Layout(int width, UiTheme theme)

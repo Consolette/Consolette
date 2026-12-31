@@ -85,6 +85,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **While a question uses the whole window, the picture below it does not write**, also not with its short messages.
 - **Auto is the default theme.** A theme that the program chose never asks the terminal. Known pairs of dark and light are used, others get a partner with the same accent.
 - **With 16 colors a theme is made of those 16.** They are far apart, so the nearest one was a gray for most colors, and in many themes an error, a warning and a success looked the same. Now a color takes the one with its hue, the light one on a dark page and the dark one on a light page. Nothing is between two of them, and a color that was made for its background could become the background itself. So the whole theme changes once, with a selected row in blue or light gray as in `Classic`, and the components see what can be read on it.
+- **`UI.Terminal` asks the terminal at the first look at something that only it knows,** such as its background. Most programs want its size or its name. For them an answer would cost time, and a terminal that does not know a question can show it as text.
 - **Nobody is asked through ssh**, because a late answer would look like typed text.
 - **The terminal is not asked while a thread waits for a key of .NET** (`Console.ReadKey`), because that thread would get the answer as a key.
 - **NO_COLOR is stronger than FORCE_COLOR.** A pipe on a build server stays without colors unless they are forced.

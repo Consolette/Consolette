@@ -100,6 +100,10 @@ internal sealed class PictureSheet
         }
     }
 
+    /// <summary>How a picture is drawn now: below the last line, or in a window as far as the terminal has told it.</summary>
+    public static PictureMode ModeIn(UiOutput output) =>
+        output.ShowsPixels ? Found.Mode : TerminalSession.IsActive && output.HasPixels && InWindow is { } way ? way.Mode : PictureMode.Blocks;
+
     /// <summary>The terminal has said to a window what it can draw. Null: nobody could ask it.</summary>
     public static void Answered(TerminalAnswers? answers)
     {
