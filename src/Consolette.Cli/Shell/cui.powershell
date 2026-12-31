@@ -14,9 +14,11 @@ function Get-CuiView($Item) {
   if ($Item -is [System.Collections.IDictionary]) { return @{ Kind = 'list' } }
   if ($Item -is [string] -or $Item -is [enum] -or $Item -is [decimal] -or $Item -is [bigint] -or $Item.GetType().IsPrimitive) { return @{ Kind = 'text' } }
   $kind = if ($Item -is [System.Xml.XmlNode]) { 'text' }
+  # With "5.1" and no more, Windows PowerShell leaves out all views that write something in their own way: files, dates and found lines.
+  $version = $PSVersionTable.PSVersion
   foreach ($type in $Item.PSObject.TypeNames) {
     if ($type -like 'Microsoft.PowerShell.Commands.Internal.Format.*') { return @{ Kind = 'text' } } # Format-Table has made its rows already
-    $views = @((Get-FormatData -TypeName ([WildcardPattern]::Escape(($type -replace '^Deserialized\.'))) -PowerShellVersion 5.1 -ErrorAction Ignore).FormatViewDefinition.Control)
+    $views = @((Get-FormatData -TypeName ([WildcardPattern]::Escape(($type -replace '^Deserialized\.'))) -PowerShellVersion $version -ErrorAction Ignore).FormatViewDefinition.Control)
     if (-not $views) { continue }
     $table = $views | Where-Object { $_ -is [System.Management.Automation.TableControl] } | Select-Object -First 1
     $list = $views | Where-Object { $_ -is [System.Management.Automation.ListControl] } | Select-Object -First 1
@@ -41,7 +43,8 @@ function Get-CuiView($Item) {
     $count = $names.Count
   }
   if (-not $kind) { $kind = if ($count -gt 4) { 'list' } else { 'table' } }
-  @{ Kind = $kind; Columns = @($names | Where-Object { $_ } | ForEach-Object { @{ Name = $_; Expression = $_ } }) }
+  # As a text of its own, because Select-Object of Windows PowerShell takes no name that came through a pipe.
+  @{ Kind = $kind; Columns = @($names | Where-Object { $_ } | ForEach-Object { @{ Name = "$_"; Expression = "$_" } }) }
 }
 
 function ConvertTo-CuiColumn([string]$Name, $Entry) {

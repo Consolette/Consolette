@@ -65,7 +65,8 @@ try {
   } finally { [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture }
 
   # The columns are the ones that PowerShell shows, whatever they are on this system.
-  foreach ($one in { Get-ChildItem }, { Get-Item notes.txt }, { Get-Process -Id $PID }, { Get-Command Get-Item, Get-Date }, { Get-ChildItem env:PATH }, { Get-Alias ft }) {
+  foreach ($one in { Get-ChildItem }, { Get-Item notes.txt }, { Get-Process -Id $PID }, { Get-Command Get-Item, Get-Date }, { Get-ChildItem env:PATH }, { Get-Alias ft },
+      { [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 80) }) { # PowerShell has no view of its own for the last one
     $wanted = Get-Head { & $one | Format-Table }
     $found = Get-Head { & $one | Show-UI }
     Check "The columns of$one" ($wanted -and $found -ceq $wanted) "wanted: $wanted`nfound: $found"
