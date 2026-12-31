@@ -28,6 +28,7 @@ internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
     private string? _text, _shown; // what the program wants, and what the window shows of it
     private string? _before; // the old one, on Windows
     private ITimer? _wait; // until then nothing is written
+    private (long From, TimeSpan For) _waits; // on a busy computer the timer rings late
     private int _listens;
     private bool _isAsleep, _isOver;
 
@@ -57,7 +58,7 @@ internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
             {
                 _text = text.Length > 0 ? text : null;
                 if (_text is null) Leave();
-                else if (_wait is null) Show();
+                else if (_wait is null || window().Clock.GetElapsedTime(_waits.From) >= _waits.For) Show();
             }
         }
     }
@@ -100,8 +101,10 @@ internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
 
     private void Wait(TimeSpan time)
     {
+        TimeProvider clock = window().Clock;
         _wait?.Dispose();
-        _wait = window().Clock.CreateTimer(static me => ((WindowTitle)me!).GoOn(), this, time, Timeout.InfiniteTimeSpan);
+        _waits = (clock.GetTimestamp(), time);
+        _wait = clock.CreateTimer(static me => ((WindowTitle)me!).GoOn(), this, time, Timeout.InfiniteTimeSpan);
     }
 
     private void GoOn()

@@ -72,6 +72,20 @@ public sealed class WindowTitleTests
         }, screen));
     }
 
+    /// <summary>On a busy computer a timer rings late, and the program can be over before that.</summary>
+    [Fact]
+    public void A_title_after_the_pause_waits_for_no_timer()
+    {
+        var screen = new MemoryScreen(50, 8);
+        Assert.Equal(Keep + Title("Shop 40%") + Title("Shop 100%"), Codes(_ =>
+        {
+            UI.WindowTitle = "Shop 40%";
+            ((HandClock)screen.Clock).Move(TimeSpan.FromMilliseconds(100).Ticks); // the time passes, and nothing rings
+            UI.WindowTitle = "Shop 100%";
+            Assert.Equal("Shop 100%", screen.WindowTitle);
+        }, screen));
+    }
+
     [Theory]
     [InlineData("one\ntwo\tthree", "one two three")]
     [InlineData("\e[31mred\e[0m \e]0;other\a text", "red  text")]
