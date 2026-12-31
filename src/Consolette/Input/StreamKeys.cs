@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>Keys that come as bytes over a connection, in the way that every terminal sends them.</summary>
@@ -14,6 +16,7 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
     private Action? _stopped;
     private Timer? _again;
     private bool _reads, _ended, _isNew;
+    private bool _saidEnd; // a question has begun after the last key
     private long _lookedAt = -Moment;
 
     /// <summary>A part of a text is marked, and the keys are for it. Then Ctrl+C copies it and ends nothing.</summary>
@@ -41,6 +44,20 @@ internal sealed class StreamKeys(Stream? stream = null) : IKeySource
     public bool WantsEnd
     {
         get { lock (_gate) return _stopped is null && _keys.CtrlC > 0 && !KeyTurn.IsRead(this); }
+    }
+
+    /// <summary>
+    /// A question or a window begins. When no more keys come, it is cancelled, as after Ctrl+C. A program can catch that and ask again, for example in a
+    /// loop around its menu, and would do it for ever. So the next one hears that nobody is there.
+    /// </summary>
+    public void Begin()
+    {
+        lock (_gate)
+        {
+            if (!_ended || _keys.HasKey) return;
+            if (_saidEnd) throw new TerminalGoneException();
+            _saidEnd = true;
+        }
     }
 
     public bool PeekKey()

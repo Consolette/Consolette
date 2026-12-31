@@ -2,6 +2,9 @@ using System.Text;
 
 namespace Consolette.Rendering;
 
+/// <summary>Nobody is at the other end any more. It ends the program there, as a closed terminal does.</summary>
+internal sealed class TerminalGoneException() : IOException("The connection to the terminal is closed.");
+
 /// <summary>
 /// A terminal at the other end of a connection. It has a stage of its own, so what moves in it has nothing to do with the console of this
 /// program or with another connection.

@@ -38,6 +38,7 @@ internal sealed class KeyTurn : IDisposable
 
     private KeyTurn(object? terminal, bool isWindow, string name, int thread)
     {
+        (terminal as StreamKeys)?.Begin();
         (_desk, _isWindow, _name, _thread) = (DeskOf(terminal), isWindow, name, thread);
         _outer = Current.Value;
         while (_outer is { _isOpen: false }) _outer = _outer._outer;

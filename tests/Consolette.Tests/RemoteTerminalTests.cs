@@ -82,4 +82,36 @@ public sealed class RemoteTerminalTests
         await Assert.ThrowsAnyAsync<Exception>(() => session.WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.True(session.IsFaulted || session.IsCanceled);
     }
+
+    /// <summary>The first question is cancelled, as after Ctrl+C. A program that asks again after that would do it for ever.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_menu_that_comes_again_after_every_cancel_ends_with_the_connection(bool isWindow)
+    {
+        using var person = new RemotePerson();
+        int cancelled = 0;
+        Task session = Session(person, () =>
+        {
+            while (true)
+            {
+                try
+                {
+                    if (isWindow) UI.FullScreen(() => "Menu");
+                    else UI.Select("Menu", ["Orders", "Prices"]);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                cancelled++;
+            }
+        });
+        person.Sees("Menu").Types("\x03");
+        for (long end = Environment.TickCount64 + 20_000; Volatile.Read(ref cancelled) == 0; await Task.Delay(5)) Assert.True(Environment.TickCount64 < end);
+        person.HangsUp();
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => session.WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Equal("The connection to the terminal is closed.", error.Message);
+        Assert.InRange(cancelled, 2, 3);
+    }
 }
