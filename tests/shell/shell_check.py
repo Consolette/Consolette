@@ -674,7 +674,7 @@ def pwsh_tables(words, load):
             check(f"pwsh: {names[more]} comes behind \"{line}\"{'' if commands == both else ' for Alt+T'}", found == f"<{more}>", found[-300:])
         shell = Terminal(["pwsh", "-NoProfile", "-NoLogo"], home)
         try:
-            shell.ready("PS .*>", 40)
+            shell.ready(".*>", 40)  # the name of the folder can need more than one row
             shell.send("function prompt { '> ' }; function pods { servers ps }; cui init powershell --keys --show 'servers ps,servers up,Get-Item,pods' | Out-String | Invoke-Expression; 'rea' + 'dy'\r")
             shell.read("ready\n", 40)
             key("pwsh", shell, "Enter shows the output of a command from --show", ["servers ps\r"], "> servers ps | cui show\n" + TABLE)
