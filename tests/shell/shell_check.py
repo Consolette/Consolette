@@ -985,7 +985,9 @@ with concurrent.futures.ThreadPoolExecutor() as pool:
     list(pool.map(lambda job: guarded(*job), [job for job in todo if job[0] in only]))
 
 for name, ok, detail in results:
-    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + ("" if ok else f"\n        {detail!r}"))
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}")
+    if not ok:  # row by row, because tools/check.sh cuts long ones
+        print("\n".join("        " + repr(row) for row in str(detail).rstrip().split("\n")))
 failed = sum(not ok for _, ok, _ in results)
 print(f"== shells: {len(results) - failed} passed, {failed} failed ==")
 sys.exit(1 if failed or not results else 0)
