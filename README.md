@@ -158,7 +158,7 @@ This chat with an AI model is a single file with fewer than 100 lines. There are
 | [chat.cs](samples/Programs/chat.cs) | talks to an AI model, and the answer comes word by word |
 | [dashboard.cs](samples/Programs/dashboard.cs) | shows numbers that move in the whole window: cards, a chart and a table |
 | [setup.cs](samples/Programs/setup.cs) | asks for settings page by page and writes them into a JSON file |
-| [deploy.cs](samples/Programs/deploy.cs) | puts a program online, and takes everything back when a step fails |
+| [deploy.cs](samples/Programs/deploy.cs) | puts a program online, and brings the old version back when a step fails |
 | [logs.cs](samples/Programs/logs.cs) | reads a log while it grows, and filters while you type |
 
 [A film of every program, and a button to copy it](https://consolette.github.io/Consolette/programs.html). `dashboard.cs` and `logs.cs` need version 0.2.

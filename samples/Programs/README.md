@@ -7,8 +7,8 @@ Five programs that are useful as they are. Each one is a single file with fewer 
 | [chat.cs](chat.cs) | Talks to an AI model. The answer comes word by word, with tables and code. | `dotnet run chat.cs` |
 | [dashboard.cs](dashboard.cs) | Shows numbers that move in the whole window: cards, a chart and a table. | `dotnet run dashboard.cs` |
 | [setup.cs](setup.cs) | Asks for settings page by page and writes them into a JSON file. | `dotnet run setup.cs` |
-| [deploy.cs](deploy.cs) | Tests, builds and puts a program online. When a step fails, it takes everything back. | `dotnet run deploy.cs --practice` |
-| [logs.cs](logs.cs) | Reads a log while it grows. You type to filter, and Enter shows all lines of an entry. | `dotnet run logs.cs app.log` |
+| [deploy.cs](deploy.cs) | Tests, builds and puts a program online. When a step fails, the old version is online again. | `dotnet run deploy.cs --practice` |
+| [logs.cs](logs.cs) | Reads a log while it grows. The key / filters while you type, and Enter shows all lines of an entry. | `dotnet run logs.cs app.log` |
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and nothing else: the first line of a file gets the library. `dashboard.cs` and `logs.cs` need version 0.2 of it.
 

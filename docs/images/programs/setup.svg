@@ -1,33 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="864" height="322" viewBox="0 0 864 322" role="img">
 <title>Settings, page by page</title>
 <style>
-.f-0de7{animation:0s step-end infinite;animation-duration:16.64s}
-.l1-0de7{animation-name:l1-0de7}@keyframes l1-0de7{0%{visibility:visible}0.4808%{visibility:hidden}}
-.l2-0de7{animation-name:l2-0de7}@keyframes l2-0de7{0%{visibility:visible}0.9615%{visibility:hidden}}
-.l5-0de7{animation-name:l5-0de7}@keyframes l5-0de7{0%{visibility:visible}2.4038%{visibility:hidden}}
-.l6-0de7{animation-name:l6-0de7}@keyframes l6-0de7{0%{visibility:visible}2.8846%{visibility:hidden}}
-.l8-0de7{animation-name:l8-0de7}@keyframes l8-0de7{0%{visibility:visible}3.8462%{visibility:hidden}}
-.l11-0de7{animation-name:l11-0de7}@keyframes l11-0de7{0%{visibility:visible}5.2885%{visibility:hidden}}
-.l12-0de7{animation-name:l12-0de7}@keyframes l12-0de7{0%{visibility:visible}5.7692%{visibility:hidden}}
-.l13-0de7{animation-name:l13-0de7}@keyframes l13-0de7{0%{visibility:visible}6.25%{visibility:hidden}}
-.l16-0de7{animation-name:l16-0de7}@keyframes l16-0de7{0%{visibility:visible}7.6923%{visibility:hidden}}
-.l18-0de7{animation-name:l18-0de7}@keyframes l18-0de7{0%{visibility:visible}8.6538%{visibility:hidden}}
-.l19-0de7{animation-name:l19-0de7}@keyframes l19-0de7{0%{visibility:visible}9.1346%{visibility:hidden}}
-.l21-0de7{animation-name:l21-0de7}@keyframes l21-0de7{0%{visibility:visible}10.0962%{visibility:hidden}}
-.l27-0de7{animation-name:l27-0de7}@keyframes l27-0de7{0%{visibility:visible}12.9808%{visibility:hidden}}
-.l33-0de7{animation-name:l33-0de7}@keyframes l33-0de7{0%{visibility:visible}15.8654%{visibility:hidden}}
-.l38-0de7{animation-name:l38-0de7}@keyframes l38-0de7{0%{visibility:visible}18.2692%{visibility:hidden}}
-.l40-0de7{animation-name:l40-0de7}@keyframes l40-0de7{0%{visibility:visible}19.2308%{visibility:hidden}}
-.l43-0de7{animation-name:l43-0de7}@keyframes l43-0de7{0%{visibility:visible}20.6731%{visibility:hidden}}
-.l51-0de7{animation-name:l51-0de7}@keyframes l51-0de7{0%{visibility:visible}24.5192%{visibility:hidden}}
-.l52-0de7{animation-name:l52-0de7}@keyframes l52-0de7{0%{visibility:visible}25%{visibility:hidden}}
-.l58-0de7{animation-name:l58-0de7}@keyframes l58-0de7{0%{visibility:visible}27.8846%{visibility:hidden}}
-.l61-0de7{animation-name:l61-0de7}@keyframes l61-0de7{0%{visibility:visible}29.3269%{visibility:hidden}}
-.l71-0de7{animation-name:l71-0de7}@keyframes l71-0de7{0%{visibility:visible}34.1346%{visibility:hidden}}
-.l99-0de7{animation-name:l99-0de7}@keyframes l99-0de7{0%{visibility:visible}47.5962%{visibility:hidden}}
-.l109-0de7{animation-name:l109-0de7}@keyframes l109-0de7{0%{visibility:visible}52.4038%{visibility:hidden}}
-.l170-0de7{animation-name:l170-0de7}@keyframes l170-0de7{0%{visibility:visible}81.7308%{visibility:hidden}}
-@media (prefers-reduced-motion:reduce){.f-0de7{animation:none}}
+.f-a36c{animation:0s step-end infinite;animation-duration:16.64s}
+.l1-a36c{animation-name:l1-a36c}@keyframes l1-a36c{0%{visibility:visible}0.4808%{visibility:hidden}}
+.l2-a36c{animation-name:l2-a36c}@keyframes l2-a36c{0%{visibility:visible}0.9615%{visibility:hidden}}
+.l5-a36c{animation-name:l5-a36c}@keyframes l5-a36c{0%{visibility:visible}2.4038%{visibility:hidden}}
+.l6-a36c{animation-name:l6-a36c}@keyframes l6-a36c{0%{visibility:visible}2.8846%{visibility:hidden}}
+.l9-a36c{animation-name:l9-a36c}@keyframes l9-a36c{0%{visibility:visible}4.3269%{visibility:hidden}}
+.l10-a36c{animation-name:l10-a36c}@keyframes l10-a36c{0%{visibility:visible}4.8077%{visibility:hidden}}
+.l12-a36c{animation-name:l12-a36c}@keyframes l12-a36c{0%{visibility:visible}5.7692%{visibility:hidden}}
+.l14-a36c{animation-name:l14-a36c}@keyframes l14-a36c{0%{visibility:visible}6.7308%{visibility:hidden}}
+.l17-a36c{animation-name:l17-a36c}@keyframes l17-a36c{0%{visibility:visible}8.1731%{visibility:hidden}}
+.l18-a36c{animation-name:l18-a36c}@keyframes l18-a36c{0%{visibility:visible}8.6538%{visibility:hidden}}
+.l22-a36c{animation-name:l22-a36c}@keyframes l22-a36c{0%{visibility:visible}10.5769%{visibility:hidden}}
+.l28-a36c{animation-name:l28-a36c}@keyframes l28-a36c{0%{visibility:visible}13.4615%{visibility:hidden}}
+.l34-a36c{animation-name:l34-a36c}@keyframes l34-a36c{0%{visibility:visible}16.3462%{visibility:hidden}}
+.l38-a36c{animation-name:l38-a36c}@keyframes l38-a36c{0%{visibility:visible}18.2692%{visibility:hidden}}
+.l40-a36c{animation-name:l40-a36c}@keyframes l40-a36c{0%{visibility:visible}19.2308%{visibility:hidden}}
+.l43-a36c{animation-name:l43-a36c}@keyframes l43-a36c{0%{visibility:visible}20.6731%{visibility:hidden}}
+.l52-a36c{animation-name:l52-a36c}@keyframes l52-a36c{0%{visibility:visible}25%{visibility:hidden}}
+.l57-a36c{animation-name:l57-a36c}@keyframes l57-a36c{0%{visibility:visible}27.4038%{visibility:hidden}}
+.l61-a36c{animation-name:l61-a36c}@keyframes l61-a36c{0%{visibility:visible}29.3269%{visibility:hidden}}
+.l71-a36c{animation-name:l71-a36c}@keyframes l71-a36c{0%{visibility:visible}34.1346%{visibility:hidden}}
+.l99-a36c{animation-name:l99-a36c}@keyframes l99-a36c{0%{visibility:visible}47.5962%{visibility:hidden}}
+.l109-a36c{animation-name:l109-a36c}@keyframes l109-a36c{0%{visibility:visible}52.4038%{visibility:hidden}}
+.l170-a36c{animation-name:l170-a36c}@keyframes l170-a36c{0%{visibility:visible}81.7308%{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.f-a36c{animation:none}}
 </style>
 <rect x=".5" y=".5" width="863" height="321" rx="9" fill="#0f1220" stroke="#465077" stroke-opacity=".6"/>
 <path d="M1 33.5H863" stroke="#465077" stroke-opacity=".6"/>
@@ -35,9 +33,9 @@
 <text x="432" y="22" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="13" fill="#8f98ba">Settings, page by page</text>
 <g transform="translate(18 52)">
 <g font-family="Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace" font-size="15" fill="#e3e7f5" xml:space="preserve">
-<g class="f-0de7 l170-0de7" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 9Q4.5 9 4.5 13.95V18M9 9H18M171 9H522M522 9Q526.5 9 526.5 13.95V18"/>
+<g class="f-a36c l170-a36c" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 9Q4.5 9 4.5 13.95V18M9 9H18M171 9H522M522 9Q526.5 9 526.5 13.95V18"/>
 <text x="27" y="13" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="700">Set up the shop</text></g>
-<g class="f-0de7 l38-0de7" style="animation-delay:-3.04s"><text x="0" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<g class="f-a36c l38-a36c" style="animation-delay:-3.04s"><text x="0" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
 <text x="18" y="13" textLength="135" lengthAdjust="spacingAndGlyphs">Set up the shop</text>
 <text x="171" y="13" textLength="108" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">Tea and more</text>
 <text x="279" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">,</text>
@@ -51,7 +49,7 @@
 <text x="522" y="13" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">,</text>
 <text x="540" y="13" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">localhost:5432</text>
 <text x="666" y="13" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">, ••••••••</text></g>
-<g class="f-0de7 l61-0de7" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
+<g class="f-a36c l61-a36c" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
 <path fill="none" stroke="#465077" stroke-width="1.3" d="M81 27H135M225 27H279"/>
 <text x="18" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">●</text>
 <text x="36" y="31" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Shop</text>
@@ -59,7 +57,7 @@
 <text x="162" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Server</text>
 <text x="288" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
 <text x="306" y="31" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Database</text></g>
-<g class="f-0de7 l38-0de7" visibility="hidden" style="animation-delay:-11.76s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
+<g class="f-a36c l38-a36c" visibility="hidden" style="animation-delay:-11.76s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
 <path fill="none" stroke="#465077" stroke-width="1.3" d="M225 27H279"/>
 <path fill="none" stroke="#4ade80" stroke-width="3" d="M81 27H135"/>
 <text x="18" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
@@ -68,7 +66,7 @@
 <text x="162" y="31" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Server</text>
 <text x="288" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">○</text>
 <text x="306" y="31" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">Database</text></g>
-<g class="f-0de7 l71-0de7" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
+<g class="f-a36c l71-a36c" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 27L4.5 36M4.5 27L4.5 18M526.5 27L526.5 36M526.5 27L526.5 18"/>
 <path fill="none" stroke="#4ade80" stroke-width="3" d="M81 27H135M225 27H279"/>
 <text x="18" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
 <text x="36" y="31" textLength="36" lengthAdjust="spacingAndGlyphs">Shop</text>
@@ -76,229 +74,229 @@
 <text x="162" y="31" textLength="54" lengthAdjust="spacingAndGlyphs">Server</text>
 <text x="288" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">●</text>
 <text x="306" y="31" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">Database</text></g>
-<g class="f-0de7 l38-0de7" style="animation-delay:-3.04s"><text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
+<g class="f-a36c l38-a36c" style="animation-delay:-3.04s"><text x="0" y="31" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#4ade80">✓</text>
 <text x="18" y="31" textLength="495" lengthAdjust="spacingAndGlyphs" fill="#4ade80">settings.json is ready. Tea and more runs on port 4100.</text></g>
-<g class="f-0de7 l170-0de7" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 45L4.5 54M4.5 45L4.5 36M526.5 45L526.5 54M526.5 45L526.5 36"/></g>
-<g class="f-0de7 l21-0de7" visibility="hidden" style="animation-delay:-16.64s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM171 54h342v18h-342z"/>
+<g class="f-a36c l170-a36c" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 45L4.5 54M4.5 45L4.5 36M526.5 45L526.5 54M526.5 45L526.5 36"/></g>
+<g class="f-a36c l22-a36c" visibility="hidden" style="animation-delay:-16.64s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM171 54h342v18h-342z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M162 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-14.96s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h9v18h-9zM180 54h333v18h-333z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14.88s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h9v18h-9zM180 54h333v18h-333z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M171 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="9" lengthAdjust="spacingAndGlyphs">T</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-14.8s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h18v18h-18zM189 54h324v18h-324z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14.8s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h18v18h-18zM189 54h324v18h-324z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M180 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="18" lengthAdjust="spacingAndGlyphs">Te</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-14.72s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h27v18h-27zM198 54h315v18h-315z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-14.72s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h27v18h-27zM198 54h315v18h-315z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M189 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">Tea</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-14.56s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM207 54h306v18h-306z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14.56s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM207 54h306v18h-306z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M198 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">Tea</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-14.48s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h45v18h-45zM216 54h297v18h-297z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14.48s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h45v18h-45zM216 54h297v18h-297z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M207 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="45" lengthAdjust="spacingAndGlyphs">Tea a</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-14.4s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h54v18h-54zM225 54h288v18h-288z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-14.4s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h54v18h-54zM225 54h288v18h-288z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M216 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="54" lengthAdjust="spacingAndGlyphs">Tea an</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-14.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h63v18h-63zM234 54h279v18h-279z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h63v18h-63zM234 54h279v18h-279z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M225 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="63" lengthAdjust="spacingAndGlyphs">Tea and</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-14.16s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h72v18h-72zM243 54h270v18h-270z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-14.16s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h72v18h-72zM243 54h270v18h-270z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M234 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="63" lengthAdjust="spacingAndGlyphs">Tea and</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-14s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h81v18h-81zM252 54h261v18h-261z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-14s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h81v18h-81zM252 54h261v18h-261z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M243 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="81" lengthAdjust="spacingAndGlyphs">Tea and m</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-13.92s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h90v18h-90zM261 54h252v18h-252z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-13.92s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h90v18h-90zM261 54h252v18h-252z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M252 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="90" lengthAdjust="spacingAndGlyphs">Tea and mo</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-13.76s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h99v18h-99zM270 54h243v18h-243z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-13.76s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h99v18h-99zM270 54h243v18h-243z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M261 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="99" lengthAdjust="spacingAndGlyphs">Tea and mor</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-13.68s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h108v18h-108zM279 54h234v18h-234z"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-13.6s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h108v18h-108zM279 54h234v18h-234z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M270 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Name</text>
 <text x="162" y="67" textLength="108" lengthAdjust="spacingAndGlyphs">Tea and more</text></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h108v18h-108zM270 54h243v18h-243z"/>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h108v18h-108zM270 54h243v18h-243z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="36" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">Name</text>
 <text x="162" y="67" textLength="108" lengthAdjust="spacingAndGlyphs">Tea and more</text></g>
-<g class="f-0de7 l16-0de7" visibility="hidden" style="animation-delay:-11.76s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM171 54h27v18h-27zM198 54h315v18h-315z"/>
+<g class="f-a36c l17-a36c" visibility="hidden" style="animation-delay:-11.76s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM171 54h27v18h-27zM198 54h315v18h-315z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M162 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Port</text>
 <text x="162" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#1a1f33">8</text>
 <text x="171" y="67" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">080</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-10.48s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h9v18h-9zM180 54h333v18h-333z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-10.4s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h9v18h-9zM180 54h333v18h-333z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M171 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Port</text>
 <text x="162" y="67" textLength="9" lengthAdjust="spacingAndGlyphs">4</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-10.32s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h18v18h-18zM189 54h324v18h-324z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-10.32s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h18v18h-18zM189 54h324v18h-324z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M180 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Port</text>
 <text x="162" y="67" textLength="18" lengthAdjust="spacingAndGlyphs">41</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-10.16s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h27v18h-27zM198 54h315v18h-315z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-10.16s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h27v18h-27zM198 54h315v18h-315z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M189 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Port</text>
 <text x="162" y="67" textLength="27" lengthAdjust="spacingAndGlyphs">410</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-10.08s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM207 54h306v18h-306z"/>
+<g class="f-a36c l6-a36c" visibility="hidden" style="animation-delay:-10s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM207 54h306v18h-306z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M198 54h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Port</text>
 <text x="162" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">4100</text></g>
-<g class="f-0de7 l11-0de7" visibility="hidden" style="animation-delay:-9.6s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM198 54h315v18h-315z"/>
+<g class="f-a36c l10-a36c" visibility="hidden" style="animation-delay:-9.52s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 54h9v18h-9zM162 54h36v18h-36zM198 54h315v18h-315z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="36" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">Port</text>
 <text x="162" y="67" textLength="36" lengthAdjust="spacingAndGlyphs">4100</text></g>
-<g class="f-0de7 l13-0de7" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
+<g class="f-a36c l14-a36c" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Database</text>
 <text x="162" y="67" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">a file</text>
 <text x="225" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="18" y="67" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Database</text>
 <text x="162" y="67" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">a server</text>
 <text x="243" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l52-0de7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
+<g class="f-a36c l52-a36c" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 63L4.5 72M4.5 63L4.5 54M526.5 63L526.5 72M526.5 63L526.5 54"/>
 <text x="36" y="67" textLength="72" lengthAdjust="spacingAndGlyphs">Database</text>
 <text x="162" y="67" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">a server</text>
 <text x="243" y="67" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l99-0de7" visibility="hidden" style="animation-delay:-16.64s"><g id="r0-0de7"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/></g></g>
-<g class="f-0de7 l13-0de7" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/>
+<g class="f-a36c l99-a36c" visibility="hidden" style="animation-delay:-16.64s"><g id="r0-a36c"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/></g></g>
+<g class="f-a36c l14-a36c" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/>
 <text x="162" y="85" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ a file</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 81L4.5 90M4.5 81L4.5 72M526.5 81L526.5 90M526.5 81L526.5 72"/>
 <text x="180" y="85" textLength="54" lengthAdjust="spacingAndGlyphs">a file</text></g>
-<g class="f-0de7 l52-0de7" visibility="hidden" style="animation-delay:-7.2s"><use href="#r0-0de7"/></g>
-<g class="f-0de7 l43-0de7" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l52-a36c" visibility="hidden" style="animation-delay:-7.2s"><use href="#r0-a36c"/></g>
+<g class="f-a36c l43-a36c" visibility="hidden" style="animation-delay:-16.64s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="36" y="103" textLength="36" lengthAdjust="spacingAndGlyphs">City</text>
 <text x="162" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">London</text>
 <text x="225" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l12-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l12-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="18" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ City</text>
 <text x="162" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">London</text>
 <text x="225" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l6-a36c" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="18" y="103" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ City</text>
 <text x="162" y="103" textLength="45" lengthAdjust="spacingAndGlyphs" fill="#9d8cff">Leeds</text>
 <text x="216" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">▼</text></g>
-<g class="f-0de7 l27-0de7" visibility="hidden" style="animation-delay:-11.76s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l28-a36c" visibility="hidden" style="animation-delay:-11.76s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="36" y="103" textLength="45" lengthAdjust="spacingAndGlyphs">HTTPS</text>
 <text x="162" y="103" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#4ade80" font-weight="700">○●</text>
 <text x="198" y="103" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#4ade80">on</text></g>
-<g class="f-0de7 l11-0de7" visibility="hidden" style="animation-delay:-9.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l10-a36c" visibility="hidden" style="animation-delay:-9.52s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="18" y="103" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ HTTPS</text>
 <text x="162" y="103" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#4ade80" font-weight="700">○●</text>
 <text x="198" y="103" textLength="18" lengthAdjust="spacingAndGlyphs" fill="#4ade80">on</text></g>
-<g class="f-0de7 l13-0de7" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l14-a36c" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="180" y="103" textLength="72" lengthAdjust="spacingAndGlyphs">a server</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="162" y="103" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ a server</text></g>
-<g class="f-0de7 l12-0de7" visibility="hidden" style="animation-delay:-7.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 90h9v18h-9zM171 90h117v18h-117zM288 90h225v18h-225z"/>
+<g class="f-a36c l12-a36c" visibility="hidden" style="animation-delay:-7.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 90h9v18h-9zM171 90h117v18h-117zM288 90h225v18h-225z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M162 90h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="18" y="103" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Its address</text>
 <text x="162" y="103" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#1a1f33">l</text>
 <text x="171" y="103" textLength="117" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">ocalhost:5432</text></g>
-<g class="f-0de7 l40-0de7" visibility="hidden" style="animation-delay:-6.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 90h9v18h-9zM162 90h126v18h-126zM288 90h225v18h-225z"/>
+<g class="f-a36c l40-a36c" visibility="hidden" style="animation-delay:-6.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 90h9v18h-9zM162 90h126v18h-126zM288 90h225v18h-225z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 99L4.5 108M4.5 99L4.5 90M526.5 99L526.5 108M526.5 99L526.5 90"/>
 <text x="36" y="103" textLength="99" lengthAdjust="spacingAndGlyphs">Its address</text>
 <text x="162" y="103" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">localhost:5432</text></g>
-<g class="f-0de7 l43-0de7" visibility="hidden" style="animation-delay:-16.64s"><g id="r1-0de7"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/></g></g>
-<g class="f-0de7 l12-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/>
+<g class="f-a36c l43-a36c" visibility="hidden" style="animation-delay:-16.64s"><g id="r1-a36c"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/></g></g>
+<g class="f-a36c l12-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/>
 <text x="162" y="121" textLength="72" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ London</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/>
+<g class="f-a36c l6-a36c" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 117L4.5 126M4.5 117L4.5 108M526.5 117L526.5 126M526.5 117L526.5 108"/>
 <text x="180" y="121" textLength="54" lengthAdjust="spacingAndGlyphs">London</text></g>
-<g class="f-0de7 l109-0de7" visibility="hidden" style="animation-delay:-11.76s"><use href="#r1-0de7"/></g>
-<g class="f-0de7 l43-0de7" visibility="hidden" style="animation-delay:-16.64s"><g id="r2-0de7"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
+<g class="f-a36c l109-a36c" visibility="hidden" style="animation-delay:-11.76s"><use href="#r1-a36c"/></g>
+<g class="f-a36c l43-a36c" visibility="hidden" style="animation-delay:-16.64s"><g id="r2-a36c"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="144" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[</text>
 <text x="162" y="139" textLength="36" lengthAdjust="spacingAndGlyphs">Next</text>
 <text x="207" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g></g>
-<g class="f-0de7 l12-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
+<g class="f-a36c l12-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="180" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">Leeds</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
+<g class="f-a36c l6-a36c" visibility="hidden" style="animation-delay:-12.24s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="162" y="139" textLength="63" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">❯ Leeds</text></g>
-<g class="f-0de7 l38-0de7" visibility="hidden" style="animation-delay:-11.76s"><use href="#r2-0de7"/></g>
-<g class="f-0de7 l13-0de7" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
+<g class="f-a36c l38-a36c" visibility="hidden" style="animation-delay:-11.76s"><use href="#r2-a36c"/></g>
+<g class="f-a36c l14-a36c" visibility="hidden" style="animation-delay:-8.72s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="144" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[</text>
 <text x="162" y="139" textLength="36" lengthAdjust="spacingAndGlyphs">Save</text>
 <text x="207" y="139" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h126v18h-126zM288 126h225v18h-225z"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h126v18h-126zM288 126h225v18h-225z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="36" y="139" textLength="99" lengthAdjust="spacingAndGlyphs">Its address</text>
 <text x="162" y="139" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">localhost:5432</text></g>
-<g class="f-0de7 l12-0de7" visibility="hidden" style="animation-delay:-7.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h360v18h-360z"/>
+<g class="f-a36c l12-a36c" visibility="hidden" style="animation-delay:-7.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h360v18h-360z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="36" y="139" textLength="72" lengthAdjust="spacingAndGlyphs">Password</text></g>
-<g class="f-0de7 l8-0de7" visibility="hidden" style="animation-delay:-6.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM171 126h342v18h-342z"/>
+<g class="f-a36c l9-a36c" visibility="hidden" style="animation-delay:-6.24s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM171 126h342v18h-342z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M162 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-5.6s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h9v18h-9zM180 126h333v18h-333z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-5.52s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h9v18h-9zM180 126h333v18h-333z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M171 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="9" lengthAdjust="spacingAndGlyphs">•</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-5.44s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h18v18h-18zM189 126h324v18h-324z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-5.44s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h18v18h-18zM189 126h324v18h-324z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M180 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="18" lengthAdjust="spacingAndGlyphs">••</text></g>
-<g class="f-0de7 l1-0de7" visibility="hidden" style="animation-delay:-5.36s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h27v18h-27zM198 126h315v18h-315z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-5.36s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h27v18h-27zM198 126h315v18h-315z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M189 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="27" lengthAdjust="spacingAndGlyphs">•••</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-5.28s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h36v18h-36zM207 126h306v18h-306z"/>
+<g class="f-a36c l2-a36c" visibility="hidden" style="animation-delay:-5.2s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h36v18h-36zM207 126h306v18h-306z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M198 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="36" lengthAdjust="spacingAndGlyphs">••••</text></g>
-<g class="f-0de7 l2-0de7" visibility="hidden" style="animation-delay:-5.12s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h45v18h-45zM216 126h297v18h-297z"/>
+<g class="f-a36c l1-a36c" visibility="hidden" style="animation-delay:-5.04s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h45v18h-45zM216 126h297v18h-297z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M207 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="45" lengthAdjust="spacingAndGlyphs">•••••</text></g>
-<g class="f-0de7 l5-0de7" visibility="hidden" style="animation-delay:-4.96s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h54v18h-54zM225 126h288v18h-288z"/>
+<g class="f-a36c l6-a36c" visibility="hidden" style="animation-delay:-4.96s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h54v18h-54zM225 126h288v18h-288z"/>
 <path fill="#e3e7f5" shape-rendering="crispEdges" d="M216 126h9v18h-9z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="18" y="139" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸ Password</text>
 <text x="162" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">••••••</text></g>
-<g class="f-0de7 l19-0de7" visibility="hidden" style="animation-delay:-4.56s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h54v18h-54zM216 126h297v18h-297z"/>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-4.48s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 126h9v18h-9zM162 126h54v18h-54zM216 126h297v18h-297z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 135L4.5 144M4.5 135L4.5 126M526.5 135L526.5 144M526.5 135L526.5 126"/>
 <text x="36" y="139" textLength="72" lengthAdjust="spacingAndGlyphs">Password</text>
 <text x="162" y="139" textLength="54" lengthAdjust="spacingAndGlyphs">••••••</text></g>
-<g class="f-0de7 l43-0de7" visibility="hidden" style="animation-delay:-16.64s"><g id="r3-0de7"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 153Q4.5 153 4.5 148.05V144M9 153H522M522 153Q526.5 153 526.5 148.05V144"/></g></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 153L4.5 162M4.5 153L4.5 144M526.5 153L526.5 162M526.5 153L526.5 144"/>
+<g class="f-a36c l43-a36c" visibility="hidden" style="animation-delay:-16.64s"><g id="r3-a36c"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 153Q4.5 153 4.5 148.05V144M9 153H522M522 153Q526.5 153 526.5 148.05V144"/></g></g>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 153L4.5 162M4.5 153L4.5 144M526.5 153L526.5 162M526.5 153L526.5 144"/>
 <text x="180" y="157" textLength="54" lengthAdjust="spacingAndGlyphs">Durham</text></g>
-<g class="f-0de7 l51-0de7" visibility="hidden" style="animation-delay:-11.76s"><use href="#r3-0de7"/></g>
-<g class="f-0de7 l58-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 153L4.5 162M4.5 153L4.5 144M526.5 153L526.5 162M526.5 153L526.5 144"/></g>
-<g class="f-0de7 l43-0de7" visibility="hidden" style="animation-delay:-16.64s"><g id="r4-0de7"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l52-a36c" visibility="hidden" style="animation-delay:-11.76s"><use href="#r3-a36c"/></g>
+<g class="f-a36c l57-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 153L4.5 162M4.5 153L4.5 144M526.5 153L526.5 162M526.5 153L526.5 144"/></g>
+<g class="f-a36c l43-a36c" visibility="hidden" style="animation-delay:-16.64s"><g id="r4-a36c"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="175" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="175" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next field</text>
@@ -306,17 +304,19 @@
 <text x="324" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
 <text x="405" y="175" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
 <text x="495" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/></g>
-<g class="f-0de7 l27-0de7" visibility="hidden" style="animation-delay:-11.76s"><use href="#r4-0de7"/></g>
-<g class="f-0de7 l11-0de7" visibility="hidden" style="animation-delay:-9.6s"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/></g>
+<g class="f-a36c l28-a36c" visibility="hidden" style="animation-delay:-11.76s"><use href="#r4-a36c"/></g>
+<g class="f-a36c l10-a36c" visibility="hidden" style="animation-delay:-9.52s"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="175" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="175" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next page</text>
-<text x="279" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
-<text x="315" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
-<text x="396" y="175" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
-<text x="486" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
-<g class="f-0de7 l13-0de7" visibility="hidden" style="animation-delay:-8.72s"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<text x="279" y="175" textLength="45" lengthAdjust="spacingAndGlyphs">Space</text>
+<text x="333" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">switch</text>
+<text x="414" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="450" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
+<text x="531" y="175" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
+<text x="621" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
+<g class="f-a36c l14-a36c" visibility="hidden" style="animation-delay:-8.72s"><text x="18" y="175" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="175" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="175" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next field</text>
@@ -326,30 +326,30 @@
 <text x="432" y="175" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
 <text x="513" y="175" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
 <text x="603" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 162h360v18h-360z"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="#1a1f33" shape-rendering="crispEdges" d="M153 162h360v18h-360z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/>
 <text x="36" y="175" textLength="72" lengthAdjust="spacingAndGlyphs">Password</text></g>
-<g class="f-0de7 l33-0de7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/>
+<g class="f-a36c l34-a36c" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/>
 <text x="144" y="175" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[</text>
 <text x="162" y="175" textLength="36" lengthAdjust="spacingAndGlyphs">Save</text>
 <text x="207" y="175" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g>
-<g class="f-0de7 l19-0de7" visibility="hidden" style="animation-delay:-4.56s"><path fill="#9d8cff" shape-rendering="crispEdges" d="M153 162h54v18h-54z"/>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-4.48s"><path fill="#9d8cff" shape-rendering="crispEdges" d="M153 162h54v18h-54z"/>
 <path fill="#9d8cff" shape-rendering="crispEdges" d="M148.5 162h4.5v18h-4.5zM207 162h4.5v18h-4.5z"/>
 <path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 171L4.5 180M4.5 171L4.5 162M526.5 171L526.5 180M526.5 171L526.5 162"/>
 <text x="18" y="175" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#9d8cff" font-weight="700">▸</text>
 <text x="162" y="175" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#000000" font-weight="700">Save</text></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 189L4.5 198M4.5 189L4.5 180M526.5 189L526.5 198M526.5 189L526.5 180"/>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 189L4.5 198M4.5 189L4.5 180M526.5 189L526.5 198M526.5 189L526.5 180"/>
 <text x="144" y="193" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[</text>
 <text x="162" y="193" textLength="36" lengthAdjust="spacingAndGlyphs">Next</text>
 <text x="207" y="193" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 189L4.5 198M4.5 189L4.5 180M526.5 189L526.5 198M526.5 189L526.5 180"/></g>
-<g class="f-0de7 l52-0de7" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 189Q4.5 189 4.5 184.05V180M9 189H522M522 189Q526.5 189 526.5 184.05V180"/></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 207Q4.5 207 4.5 202.05V198M9 207H522M522 207Q526.5 207 526.5 202.05V198"/></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 207L4.5 216M4.5 207L4.5 198M526.5 207L526.5 216M526.5 207L526.5 198"/>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 189L4.5 198M4.5 189L4.5 180M526.5 189L526.5 198M526.5 189L526.5 180"/></g>
+<g class="f-a36c l52-a36c" visibility="hidden" style="animation-delay:-7.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 189Q4.5 189 4.5 184.05V180M9 189H522M522 189Q526.5 189 526.5 184.05V180"/></g>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 207Q4.5 207 4.5 202.05V198M9 207H522M522 207Q526.5 207 526.5 202.05V198"/></g>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M4.5 207L4.5 216M4.5 207L4.5 198M526.5 207L526.5 216M526.5 207L526.5 198"/>
 <text x="144" y="211" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">[</text>
 <text x="162" y="211" textLength="36" lengthAdjust="spacingAndGlyphs">Save</text>
 <text x="207" y="211" textLength="9" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">]</text></g>
-<g class="f-0de7 l33-0de7" visibility="hidden" style="animation-delay:-7.2s"><text x="18" y="211" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l34-a36c" visibility="hidden" style="animation-delay:-7.2s"><text x="18" y="211" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="211" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="211" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="211" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next field</text>
@@ -357,7 +357,7 @@
 <text x="324" y="211" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
 <text x="405" y="211" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
 <text x="495" y="211" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
-<g class="f-0de7 l19-0de7" visibility="hidden" style="animation-delay:-4.56s"><text x="18" y="211" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-4.48s"><text x="18" y="211" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="211" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="211" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="211" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">save</text>
@@ -365,7 +365,7 @@
 <text x="270" y="211" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
 <text x="351" y="211" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
 <text x="441" y="211" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
-<g class="f-0de7 l18-0de7" visibility="hidden" style="animation-delay:-13.2s"><text x="18" y="229" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l18-a36c" visibility="hidden" style="animation-delay:-13.2s"><text x="18" y="229" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="229" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="229" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="229" textLength="81" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next page</text>
@@ -375,8 +375,8 @@
 <text x="423" y="229" textLength="54" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">cancel</text>
 <text x="504" y="229" textLength="81" lengthAdjust="spacingAndGlyphs">Shift+Tab</text>
 <text x="594" y="229" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">back</text></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 225Q4.5 225 4.5 220.05V216M9 225H522M522 225Q526.5 225 526.5 220.05V216"/></g>
-<g class="f-0de7 l6-0de7" visibility="hidden" style="animation-delay:-7.68s"><text x="18" y="247" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><path fill="none" stroke="#9d8cff" stroke-width="1.3" d="M9 225Q4.5 225 4.5 220.05V216M9 225H522M522 225Q526.5 225 526.5 220.05V216"/></g>
+<g class="f-a36c l5-a36c" visibility="hidden" style="animation-delay:-7.6s"><text x="18" y="247" textLength="27" lengthAdjust="spacingAndGlyphs">Tab</text>
 <text x="54" y="247" textLength="36" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next</text>
 <text x="117" y="247" textLength="45" lengthAdjust="spacingAndGlyphs">Enter</text>
 <text x="171" y="247" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#8f98ba">next field</text>
@@ -389,4 +389,4 @@
 </g>
 </g>
 </svg>
-<!-- setup.cs F5086F0F3DF38A5E -->
+<!-- setup.cs FAE094057ABC1C8F -->

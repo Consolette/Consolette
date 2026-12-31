@@ -29,7 +29,7 @@ Scene[] scenes =
         .Down().Enter().Wait(0.5).Enter().Type("sesame").Enter().Wait(1).Enter()),
     new("deploy", "A program goes online, step by step", ["--practice"], keys => keys.Wait(1).Enter()),
     new("logs", "A log that grows", [Path.Combine(world, "shop.log")], keys => keys
-        .Wait(3).Type("err").Wait(1.5).Enter().Wait(3).Escape().Wait(0.5).Escape().Wait(3).Type("q")),
+        .Wait(3).Type("/err").Wait(1.5).Enter().Wait(3).Escape().Wait(0.5).Escape().Wait(3).Type("q")),
 ];
 
 foreach (string name in args)

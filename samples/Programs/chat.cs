@@ -23,11 +23,15 @@ Console.CancelKeyPress += (_, press) =>
 };
 
 UI.Muted("/new begins again, /copy takes the last answer, Ctrl+J is a new line, Esc ends");
+// The key ↑ brings back what you have asked, also tomorrow: History() keeps it in a file of your user account.
 while (new TextArea("You").EnterSends().Required().History("chat").TryAsk(out string? text))
 {
-    if (text == "/new") talk.Clear();
-    else if (text == "/copy") UI.Copy(answer.ToString());
-    else await Ask(text);
+    switch (text)
+    {
+        case "/new": talk.Clear(); UI.Muted("(the model has forgotten everything)"); break;
+        case "/copy": UI.Muted(answer.Length > 0 && UI.Copy($"{answer}") ? "(copied)" : "(nothing was copied)"); break;
+        default: await Ask(text); break;
+    }
 }
 
 async Task Ask(string text)

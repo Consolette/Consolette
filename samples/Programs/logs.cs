@@ -1,6 +1,6 @@
 #:package Consolette@*
 
-// Shows a log and stays at its end. Typing filters, Enter shows an entry with all its lines, End follows again.
+// Shows a log and stays at its end. The key / filters, Enter shows an entry with all its lines, End follows again.
 //   dotnet run logs.cs app.log
 //   some-program | dotnet run logs.cs
 

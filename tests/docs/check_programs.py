@@ -195,6 +195,8 @@ class Model(http.server.BaseHTTPRequestHandler):
 def chat_shows_an_example(case):
     with case.person() as ann:
         ann.sees("You", "Esc")
+        ann.keys("/copy<Enter>")  # an empty text would only throw away what is in the clipboard
+        ann.sees(r"\(nothing was copied\)")
         ann.keys("hello<Enter>")
         ann.sees("This is an example", r"London +│ +412", r"▌ new BarChart\(\)", "that one answers")
         ann.keys("again<Enter>")
@@ -216,7 +218,9 @@ def chat_asks_a_model(case):
         ann.sees("3 messages, the last one is and now", without=["✗"])
         ann.keys("/copy<Enter>")
         ann.copies("**3 messages**, the last one is and now? čaj 茶 ")
+        ann.sees(r"\(copied\)")
         ann.keys("/new<Enter>")
+        ann.sees(r"\(the model has forgotten everything\)")
         ann.keys("first<Enter>")
         ann.sees("1 messages, the last one is first")
         ann.keys("<Up>")  # what was sent before
@@ -390,7 +394,7 @@ def setup_writes_the_settings(case):
         ann.keys("<Down><Enter>")
         ann.sees(r"▸ Its address +localhost:5432", "Password")
         ann.keys("<Enter><Enter>")
-        ann.sees("The database needs one")
+        ann.sees("Please type the password", without=["the old one"])  # there is none
         ann.keys("sesame<Enter>")
         ann.sees("Enter save")
         ann.keys("<Enter>")
@@ -409,8 +413,10 @@ def setup_keeps_what_is_there(case):
     case.write("settings.json", json.dumps(old))
     with case.person() as ann:
         ann.sees("Tea", "Durham")
-        ann.keys("<Enter>" * 8)
-        ann.sees("Tea runs on port 4100")
+        ann.keys("<Enter>" * 6)
+        ann.sees(r"▸ Password +Enter keeps the old one")
+        ann.keys("<Enter>" * 2)
+        ann.sees("Tea runs on port 4100", without=[r"\(empty\)"])
         ann.ends(0)
     case.check(json.loads(case.file("settings.json")) == old, f"changes the settings to {case.file('settings.json')}")
 
@@ -434,7 +440,7 @@ def setup_works_in_a_pipe(case):
     settings = json.loads(case.file("settings.json"))
     case.check((settings["city"], settings["https"], settings["database"]) == ("Leeds", False, "a file"), f"writes {settings}")
     case.write("settings.json", "{")  # somebody has changed it by hand
-    case.writes([], "✗", code=1)
+    case.writes([], "✗ settings.json cannot be read", code=1)
     case.check(case.file("settings.json") == "{", "writes over a file that it cannot read")
 
 
@@ -559,7 +565,7 @@ def deploy_can_be_tried(case):
         ann.keys("<Down><Enter>")
         ann.sees("Everybody will see it", "production")
         ann.keys("production<Enter>")
-        ann.sees("production has the new version")
+        ann.sees("That was practice, nothing has changed", without=["has the new version"])
         ann.ends(0)
     there = lambda: (case.file("online/production/version"), os.listdir(case.path("online")))
     case.check(there() == ("old", ["production"]), f"changes something with --practice: {there()}")
@@ -570,6 +576,8 @@ def deploy_can_be_tried(case):
         ann.keys("<Esc>")
         ann.ends(130)
     case.check(there() == ("old", ["production"]), f"goes on without the word: {there()}")
+    case.writes(["--practise"], '"deploy" has no option --practise', "--practice", code=2)  # and not the name of a page
+    case.check(there() == ("old", ["production"]), f"does something after a wrong word: {there()}")
 
 
 # ------------------------------------------------------------------ logs.cs

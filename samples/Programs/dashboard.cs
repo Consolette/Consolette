@@ -29,7 +29,7 @@ var board = new Split("head", "cards", "middle")
     .Area("cards", a => a.Size(4))
     .Area("middle", a => a.Columns("load", "servers"))
     .Area("load", a => a.Title("Load").Show(load))
-    .Area("servers", a => a.Title("Servers").Size(36).Show(table));
+    .Area("servers", a => a.Title("Servers").Size(36).Show(table)); // the four columns need 36, the chart gets the rest
 
 for (int i = 0; i < 60; i++) Read(); // the last minute
 Draw();
@@ -59,7 +59,7 @@ void Read()
         Orders = Math.Max(10, s.Orders + Random.Shared.Next(-6, 7)),
     })];
     orders = [.. orders.TakeLast(19), servers.Sum(s => s.Orders)];
-    foreach (Server s in servers.Take(3)) load.Add(s.Name, s.Load);
+    foreach (Server s in servers.Take(3)) load.Add(s.Name, s.Load); // with more lines nobody could tell them apart
     table.Replace(servers);
 }
 
