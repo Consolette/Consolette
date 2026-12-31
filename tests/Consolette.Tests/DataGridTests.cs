@@ -235,7 +235,7 @@ public sealed class DataGridTests
           Ålesund  Wien       55.00        3  ✓
 
 
-         2 of 4    Enter details   q close   type to filter   Ctrl+S sort by Name
+         2 of 4    Enter details   q close   / to filter   Ctrl+S sort by Name
         """, () => UI.Browse("Servers", Servers), keys => keys.Down(), 80, 10);
 
     [Fact]

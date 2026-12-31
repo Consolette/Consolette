@@ -34,7 +34,7 @@ public sealed class GridGrowthTests
                  1  London
             ❯    2  Leeds
                  3  Durham
-             2 of 3    Enter details   q close   type to filter   Ctrl+S sort by Id
+             2 of 3    Enter details   q close   / to filter   Ctrl+S sort by Id
             """, grid, 74);
         Assert.Equal(5, grid.Add(Orders(4, 5)).VisibleItems.Count);
     }

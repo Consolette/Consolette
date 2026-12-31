@@ -25,7 +25,7 @@ public sealed class GridPage : ShowcasePage
 
     public override string Name => "sales";
     public override string Title => "Sales";
-    public override string Description => "480 rows in a table: move, type to filter, sort with Ctrl+S.";
+    public override string Description => "480 rows in a table: move, filter with /, sort with Ctrl+S.";
 
     // The grid takes every key, also letters. Esc first takes the filter away, and at last it closes the page.
     public override bool IsTyping => true;
@@ -45,7 +45,7 @@ public sealed class GridPage : ShowcasePage
         _hasRoom = width >= 120 && height >= 16; // for the big chart
         var screen = new Split("grid", "keys").Style(SplitStyles.None).Area("keys", a => a.Size(1));
         screen["grid"].Show(_grid);
-        screen["keys"].Show(Keys(width, ("Esc", "back"), ("type", "to filter"), ("Ctrl+S", "sort"), ("Enter", "details"), ("?", "all keys")));
+        screen["keys"].Show(Keys(width, ("Esc", "back"), ("/", "to filter"), ("Ctrl+S", "sort"), ("Enter", "details"), ("?", "all keys")));
         return screen;
     }
 

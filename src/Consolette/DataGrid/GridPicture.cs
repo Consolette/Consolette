@@ -543,7 +543,8 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private (string Key, string What)[] OwnNames => _menu is null ? _own.Names : [.. _own.Names, .. ItemMenu<T>.Names];
 
-    private static (string Key, string What) FilterKey => (UiScreen.LettersAreTaken ? "/" : "type", "to filter");
+    // Where a letter is a key, a text that begins with it needs the "/". The other letters filter without it too.
+    private (string Key, string What) FilterKey => (UiScreen.LettersAreTaken || ClosesWithQ ? "/" : "type", "to filter");
 
     private IEnumerable<(string Key, string What)> AllKeys =>
     [

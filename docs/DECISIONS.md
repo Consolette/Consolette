@@ -123,7 +123,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **No Tiles component**: `StatCard` is it. Flow charts were on the list of things to leave out; they are in, because README files are full of them.
 - **Markdown never loads anything from the web** and refuses absolute addresses of pictures. Relative paths may go up, because README files use them. Limit: 8 MB and 20 rows for a picture.
 - **The steps of a histogram follow the middle half of the values**, so that a few values far away do not make the bars wide.
-- **Typing filters in every list and grid; commands need Ctrl.** Exceptions while nothing is typed: the space bar, `/`, `?` and, in `UI.Browse`, `q`. Own keys run outside the picture, so they may print and ask. A key that the list needs is refused at once.
+- **Typing filters in every list and grid; commands need Ctrl.** Exceptions while nothing is typed: the space bar, `/`, `?` and, in `UI.Browse`, `q`. So where `q` closes, the last line says "/ to filter" and not "type to filter", because a text can begin with this letter. Own keys run outside the picture, so they may print and ask. A key that the list needs is refused at once.
 - **Nobody is asked when there is nothing to choose.** `TryAsk` returns false and `Ask` throws; a multiple choice without a minimum gives an empty list.
 - **The program decides the rows of a `Source`**, they are not filtered again. Enter waits for the rows of the typed text.
 - **.NET does not handle SIGTERM and SIGHUP by itself.** `LastMoment` gives the terminal back then. A program in the background does not touch the settings of the terminal.
