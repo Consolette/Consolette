@@ -57,7 +57,7 @@ public sealed class GitFolder(string folder)
 
     private static string Ask(string folder, params string[] words) => string.Join('\n', Lines(folder, words));
 
-    /// <summary>Asks git, line by line. Who has read enough can stop, and git ends too.</summary>
+    /// <summary>Asks git, line by line. Who has read enough can stop, and git has ended then.</summary>
     private static IEnumerable<string> Lines(string folder, params string[] words)
     {
         // Names of files as they are: without the option, git writes "r\303\251sum\303\251.md" for a name with other letters.
@@ -70,7 +70,16 @@ public sealed class GitFolder(string folder)
         using Process? git = Start(start);
         if (git is null) yield break;
         _ = git.StandardError.ReadToEndAsync();
-        while (git.StandardOutput.ReadLine() is { } line) yield return line;
+        try
+        {
+            while (git.StandardOutput.ReadLine() is { } line) yield return line;
+        }
+        finally
+        {
+            // It works in the folder until it has ended, and Windows lets nobody move or delete the folder before.
+            git.StandardOutput.Close();
+            if (!git.WaitForExit(1000)) git.Kill(entireProcessTree: true);
+        }
     }
 
     private static Process? Start(ProcessStartInfo git)

@@ -155,6 +155,36 @@ public sealed class DashboardReaderTests : IDisposable
         Assert.All(changes.Patch, line => Assert.InRange(line.Length, 0, 2000));
     }
 
+    /// <summary>Git works in the folder until it has ended. On Windows nobody can delete the folder before, so there the end of every test looks at that.</summary>
+    [Fact]
+    public void Git_has_ended_when_enough_was_read()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string git = Path.Combine(_folder, "git"), ended = Path.Combine(_folder, "ended");
+        // This one writes without an end. When nobody reads that any more, it needs a moment to go.
+        File.WriteAllText(git, $"""
+            #!/bin/sh
+            trap '' PIPE
+            case "$*" in
+            *" show "*) while printf '1\t0\tLondon.txt\n'; do :; done 2> /dev/null; sleep 0.2; touch '{ended}' ;;
+            *) echo trunk ;;
+            esac
+            """);
+        File.SetUnixFileMode(git, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        string? before = Environment.GetEnvironmentVariable("PATH");
+        Environment.SetEnvironmentVariable("PATH", $"{_folder}:{before}");
+        try
+        {
+            Changes changes = new GitFolder(_folder).ChangesOf(new Commit("a1b2c3d", Moment, "Ann Lee", "feat: everything"));
+            Assert.Equal(new ChangedFile("London.txt", 1, 0), changes.Files[0]);
+            Assert.True(File.Exists(ended));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", before);
+        }
+    }
+
     [Fact]
     public void A_folder_without_a_repository_has_no_history()
     {
