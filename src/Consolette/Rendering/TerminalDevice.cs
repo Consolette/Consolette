@@ -162,8 +162,8 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
 
     public bool PeekKey()
     {
-        if (_keys.HasKey || TypedAhead.Any) return true;
         _keys.TellsMouse = TypedAhead.TellsMouse;
+        if (_keys.HasKey || TypedAhead.Any) return true;
         int count;
         fixed (byte* buffer = _buffer) count = (int)read(_in, buffer, (nuint)_buffer.Length);
         if (count > 0) _keys.Add(_buffer.AsSpan(0, count));

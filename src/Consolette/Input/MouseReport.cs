@@ -41,13 +41,13 @@ internal readonly record struct MouseReport(MouseAction Action, int Column, int 
 
     public bool IsWheel => Action is MouseAction.WheelUp or MouseAction.WheelDown;
 
-    // No keyboard has a key with this number and a character. A few laptops send the number alone.
-    private const ConsoleKey Sign = (ConsoleKey)255;
-    private const int Places = 256;
+    // Everything is in the number and in the character of the key. So a click waits as long as it has to, and it never becomes the one of somebody else
+    // in the same process. No keyboard has keys with these numbers, and no program looks for one of these characters, as it does for "q". There are two
+    // rows of such numbers: 24 from 195 and 13 from 233.
+    private const int FirstKey = 195, Keys = 24, MoreKeys = 233, KeysThere = 13, FirstCharacter = 0x300, Characters = char.MaxValue + 1 - FirstCharacter, Actions = 7;
 
-    private static readonly Lock Gate = new();
-    private static MouseReport[]? _waiting; // made at the first click
-    private static int _next;
+    /// <summary>The largest window whose places a key can say. It takes the largest screens with very small letters.</summary>
+    public const int MostColumns = 900, MostRows = 345;
 
     /// <summary>
     /// Reads what stands between ESC [ and the last letter, for example <c>&lt;0;12;5</c> and M, or m for a button that goes up. Null for everything
@@ -73,38 +73,32 @@ internal readonly record struct MouseReport(MouseAction Action, int Column, int 
             65 => MouseAction.WheelDown,
             _ => null,
         };
-        return action is { } done ? new MouseReport(done, column - 1, row - 1, held) : null;
+        // A way that has begun goes on along the edge. A click there would hit something else.
+        if (action is not { } done || ((column > MostColumns || row > MostRows) && done is not (MouseAction.Drag or MouseAction.Release))) return null;
+        return new MouseReport(done, Math.Min(column, MostColumns) - 1, Math.Min(row, MostRows) - 1, held);
     }
 
     /// <summary>The key that carries this message.</summary>
     public ConsoleKeyInfo ToKey()
     {
-        lock (Gate)
-        {
-            _waiting ??= new MouseReport[Places];
-            int place = _next;
-            _next = (_next + 1) % Places;
-            _waiting[place] = this;
-            return new ConsoleKeyInfo((char)(place + 1), Sign, false, false, false);
-        }
-    }
-
-    /// <summary>
-    /// A program can be busy while the pointer moves, and then only the last place counts. True when this movement has taken the place of the one in
-    /// <paramref name="unread"/>, so it needs no key of its own.
-    /// </summary>
-    public bool Replaces(ConsoleKeyInfo unread)
-    {
-        if (Action is not (MouseAction.Drag or MouseAction.Move) || Of(unread)?.Action != Action) return false;
-        lock (Gate) _waiting![unread.KeyChar - 1] = this;
-        return true;
+        int number = (((Math.Clamp(Row, 0, MostRows - 1) * MostColumns) + Math.Clamp(Column, 0, MostColumns - 1)) * Actions) + (int)Action;
+        int key = number / Characters;
+        return new ConsoleKeyInfo((char)(FirstCharacter + (number % Characters)), (ConsoleKey)(key < Keys ? FirstKey + key : MoreKeys + key - Keys),
+            (Modifiers & ConsoleModifiers.Shift) != 0, (Modifiers & ConsoleModifiers.Alt) != 0, (Modifiers & ConsoleModifiers.Control) != 0);
     }
 
     /// <summary>The message in this key, or null for a real key.</summary>
     public static MouseReport? Of(ConsoleKeyInfo key)
     {
-        if (key.Key != Sign || key.KeyChar is '\0' or > (char)Places) return null;
-        lock (Gate) return _waiting?[key.KeyChar - 1];
+        int at = (int)key.Key switch
+        {
+            >= FirstKey and < FirstKey + Keys and var first => first - FirstKey,
+            >= MoreKeys and < MoreKeys + KeysThere and var more => more - MoreKeys + Keys,
+            _ => -1,
+        };
+        if (at < 0 || key.KeyChar < FirstCharacter) return null;
+        int number = (at * Characters) + key.KeyChar - FirstCharacter, place = number / Actions;
+        return place < MostRows * MostColumns ? new MouseReport((MouseAction)(number % Actions), place % MostColumns, place / MostColumns, key.Modifiers) : null;
     }
 
     private static bool Number(string text, out int value) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);

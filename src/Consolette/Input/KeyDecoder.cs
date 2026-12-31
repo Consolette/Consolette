@@ -25,7 +25,15 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     public int Count => _keys.Count;
 
     /// <summary>True while a window wants clicks. Without it a message about the mouse is no key, like every other message of the terminal.</summary>
-    public bool TellsMouse { get; set; }
+    public bool TellsMouse
+    {
+        get;
+        set
+        {
+            if (field && !value) _keys.DropClicks();
+            field = value;
+        }
+    }
 
     public ConsoleKeyInfo Next() => _keys.Next();
 
@@ -192,7 +200,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         if (isCut) return end; // its rest is lost, and something else begins there
         if (isMessage)
         {
-            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report && !(_keys.Last is { } newest && report.Replaces(newest))) Add(report.ToKey());
+            if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report) _keys.Add(report);
             return end + 1;
         }
 

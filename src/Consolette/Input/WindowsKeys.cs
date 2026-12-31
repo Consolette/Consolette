@@ -14,8 +14,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
 
     private static WindowsKeys? _console; // made for the first window with a mouse
 
-    private readonly Queue<ConsoleKeyInfo> _keys = new();
-    private ConsoleKeyInfo _newest; // the last one in the queue, when there is one
+    private readonly KeyQueue _keys = new();
     private bool _tellsMouse, _left, _right;
     private (int Column, int Row) _at; // where the pointer was last
     private uint _before;
@@ -23,15 +22,14 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
     /// <summary>The keys of the normal console as long as a window there wants clicks, else null and .NET reads them.</summary>
     public static WindowsKeys? Console => _console is { _tellsMouse: true } keys ? keys : null;
 
-    /// <summary>A window in the normal console wants clicks, or does not want them any more. What nobody has read stays for the next question.</summary>
+    /// <summary>A window in the normal console wants clicks, or does not want them any more. Keys that nobody has read stay for the next question.</summary>
     public static void Listen(bool on)
     {
         if (_console is null && !on) return;
         _console ??= new WindowsKeys(GetStdHandle(-10), GetStdHandle(-11));
         _console.TellsMouse = on;
         if (on || _console._keys.Count == 0) return;
-        TypedAhead.PutBack([.. _console._keys]);
-        _console._keys.Clear();
+        TypedAhead.PutBack(_console._keys.TakeAll());
     }
 
     /// <summary>True while movements without a button are keys too. The console always tells them, and nobody needs so many for nothing.</summary>
@@ -53,6 +51,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         {
             if (_tellsMouse == value) return;
             (_tellsMouse, _left, _right) = (value, false, false);
+            if (!value) _keys.DropClicks();
             if (input == 0) return;
             if (value && GetConsoleMode(input, out _before) == 0) _before = 0;
             if (_before != 0) _ = SetConsoleMode(input, value ? ModeFor(_before) : _before | Extended);
@@ -76,7 +75,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
     }
 
     /// <summary>The next one. Only after <see cref="Any"/>.</summary>
-    public ConsoleKeyInfo Next() => _keys.TryDequeue(out ConsoleKeyInfo key) ? key : default;
+    public ConsoleKeyInfo Next() => _keys.Count > 0 ? _keys.Next() : default;
 
     /// <summary>Makes keys of a record. Most of them are none: a key that goes up, Shift alone, a movement without a button, a new size.</summary>
     /// <param name="record">What the console says.</param>
@@ -105,8 +104,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
             if (!wheel) _at = (column, row);
             ConsoleModifiers held = ((record.Held & shift) != 0 ? ConsoleModifiers.Shift : 0) | ((record.Held & alt) != 0 ? ConsoleModifiers.Alt : 0)
                 | ((record.Held & control) != 0 ? ConsoleModifiers.Control : 0);
-            var report = new MouseReport(done, column, row, held);
-            if (_keys.Count == 0 || !report.Replaces(_newest)) Add(report.ToKey());
+            _keys.Add(new MouseReport(done, column, row, held));
             return;
         }
 
@@ -118,13 +116,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         var key = typedWithAlt
             ? new ConsoleKeyInfo((char)record.Character, KeyDecoder.KeyOf((char)record.Character), false, false, false)
             : new ConsoleKeyInfo((char)record.Character, (ConsoleKey)record.Key, (record.State & shift) != 0, (record.State & alt) != 0, (record.State & control) != 0);
-        for (int i = 0; i < Math.Max((ushort)1, record.Repeat); i++) Add(key);
-    }
-
-    private void Add(ConsoleKeyInfo key)
-    {
-        _keys.Enqueue(key);
-        _newest = key;
+        for (int i = 0; i < Math.Max((ushort)1, record.Repeat); i++) _keys.Add(key);
     }
 
     private (int Column, int Row) Corner()

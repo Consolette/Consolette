@@ -37,6 +37,9 @@ public sealed class MouseTests
     [InlineData("\e[<35;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.None)] // no button
     [InlineData("\e[<34;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.None)] // the right button is down
     [InlineData("\e[<51;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.Control)]
+    [InlineData("\e[<28;900;345M", MouseAction.Press, 899, 344, ConsoleModifiers.Shift | ConsoleModifiers.Alt | ConsoleModifiers.Control)] // the last place of the largest window
+    [InlineData("\e[<32;901;346M", MouseAction.Drag, 899, 344, ConsoleModifiers.None)] // a way goes on along the edge
+    [InlineData("\e[<0;5000;5m", MouseAction.Release, 899, 4, ConsoleModifiers.None)]
     internal void A_message_of_the_mouse_is_one_key_with_its_place(string code, MouseAction action, int column, int row, ConsoleModifiers held)
     {
         ConsoleKeyInfo key = Assert.Single(Decoded(code));
@@ -59,6 +62,8 @@ public sealed class MouseTests
     [InlineData("\e[<M")]
     [InlineData("\e[<0;99999999999;5M")]
     [InlineData("\e[>0;5;5M")]
+    [InlineData("\e[<0;901;5M")] // a click behind the last place would hit something else
+    [InlineData("\e[<65;5;346M")]
     public void Everything_else_about_the_mouse_is_no_key(string code) => Assert.Equal("ab", string.Concat(Decoded("a" + code + "b").Select(key => key.KeyChar)));
 
     [Fact]
@@ -91,9 +96,74 @@ public sealed class MouseTests
     [Fact]
     public void A_real_key_is_never_a_click()
     {
-        for (int number = 0; number < 256; number++) Assert.Null(MouseReport.Of(new ConsoleKeyInfo('\0', (ConsoleKey)number, false, false, false)));
+        foreach (char letter in "\0a\u00ff") // a keyboard from Brazil has a "/" with a number that has no name
+        {
+            for (int number = 0; number < 256; number++) Assert.Null(MouseReport.Of(new ConsoleKeyInfo(letter, (ConsoleKey)number, false, false, false)));
+        }
+
         foreach (char letter in "a\u00ff\u0101\uffff") Assert.Null(MouseReport.Of(new ConsoleKeyInfo(letter, ConsoleKey.None, false, false, false)));
         Assert.Null(MouseReport.Of(new ConsoleKeyInfo('\uffff', (ConsoleKey)255, false, false, false)));
+    }
+
+    /// <summary>A program that reads the keys itself gets a click as a key too. It looks for "q" and for names of keys, and a click must not be one of them.</summary>
+    [Fact]
+    public void Every_place_is_a_key_of_its_own_that_no_program_looks_for()
+    {
+        int wrong = 0;
+        for (int row = 0; row < MouseReport.MostRows; row++)
+        {
+            for (int column = 0; column < MouseReport.MostColumns; column++)
+            {
+                foreach (MouseAction action in Enum.GetValues<MouseAction>())
+                {
+                    var report = new MouseReport(action, column, row, (ConsoleModifiers)((row + column) % 8));
+                    ConsoleKeyInfo key = report.ToKey();
+                    if (MouseReport.Of(key) != report || key.KeyChar < 0x300 || key.Key.ToString() != ((int)key.Key).ToString()) wrong++;
+                }
+            }
+        }
+
+        Assert.Equal(0, wrong);
+    }
+
+    [Fact]
+    public void A_click_can_wait_while_others_come()
+    {
+        List<ConsoleKeyInfo> keys = Decoded([.. Enumerable.Range(1, 1000).Select(number => $"\e[<0;{number % 200 + 1};{number / 200 + 1}M")]);
+        Assert.Equal(Enumerable.Range(1, 1000).Select(number => (number % 200, number / 200)), keys.Select(key => (MouseReport.Of(key)!.Value.Column, MouseReport.Of(key)!.Value.Row)));
+    }
+
+    /// <summary>With <see cref="UI.Serve(Action)"/> many people click in one process.</summary>
+    [Fact]
+    public async Task Nobody_gets_the_click_of_somebody_else()
+    {
+        async Task<int> Person(int row)
+        {
+            await Task.Yield();
+            var keys = new KeyDecoder { TellsMouse = true };
+            int wrong = 0;
+            for (int column = 1; column <= 800; column++)
+            {
+                keys.Add(Encoding.ASCII.GetBytes($"\e[<0;{column};{row}M"));
+                if (column % 8 != 0) continue; // the program was busy for a moment
+                for (int at = column - 8; keys.HasKey; at++) wrong += MouseReport.Of(keys.Next()) == new MouseReport(MouseAction.Press, at, row - 1) ? 0 : 1;
+            }
+
+            return wrong;
+        }
+
+        Assert.All(await Task.WhenAll(Enumerable.Range(1, 40).Select(Person)), wrong => Assert.Equal(0, wrong));
+    }
+
+    /// <summary>The second one of two quick clicks on "Close" is for no question that comes after the window.</summary>
+    [Fact]
+    public void A_click_that_nobody_has_read_goes_with_its_window()
+    {
+        var keys = new KeyDecoder { TellsMouse = true };
+        keys.Add("a\e[<0;1;1M\e[<0;1;1mb\e[<0;1;1M"u8);
+        Assert.Equal(5, keys.Count);
+        keys.TellsMouse = false;
+        Assert.Equal("ab", string.Concat(keys.TakeRest().Select(key => key.KeyChar)));
     }
 
     // ---------- clicks in a window ----------

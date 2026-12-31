@@ -1,7 +1,8 @@
 namespace Consolette;
 
 /// <summary>
-/// Keys that nobody has read yet, in their order. A pasted text has up to a million of them, so nothing here goes through all of them for one key.
+/// Keys and clicks that nobody has read yet, in their order. A pasted text has up to a million of them, so nothing here goes through all of them
+/// for one key.
 /// </summary>
 internal sealed class KeyQueue
 {
@@ -18,9 +19,6 @@ internal sealed class KeyQueue
     /// <summary>The first one, which stays there. Null when there is none.</summary>
     public ConsoleKeyInfo? First => Count > 0 ? _keys[_read] : null;
 
-    /// <summary>The one that has come at last. Null when nobody waits for it any more.</summary>
-    public ConsoleKeyInfo? Last => Count > 0 ? _keys[^1] : null;
-
     /// <summary>Takes the first one. There has to be one.</summary>
     public ConsoleKeyInfo Next()
     {
@@ -34,6 +32,13 @@ internal sealed class KeyQueue
     {
         _keys.Add(key);
         if (PromptLoop.IsCtrlC(key)) CtrlC++;
+    }
+
+    /// <summary>Adds what the mouse has done. A program can be busy while the pointer moves, and then only the last place counts.</summary>
+    public void Add(MouseReport report)
+    {
+        if (report.Action is MouseAction.Drag or MouseAction.Move && Count > 0 && MouseReport.Of(_keys[^1])?.Action == report.Action) _keys[^1] = report.ToKey();
+        else _keys.Add(report.ToKey());
     }
 
     /// <summary>Puts keys in front of the others.</summary>
@@ -51,6 +56,13 @@ internal sealed class KeyQueue
         _keys.Clear();
         (_read, CtrlC) = (0, 0);
         return all;
+    }
+
+    /// <summary>Nobody wants clicks any more. One that still waits would be a letter of the next question.</summary>
+    public void DropClicks()
+    {
+        MoveUp();
+        _keys.RemoveAll(key => MouseReport.Of(key) is not null);
     }
 
     private void MoveUp()

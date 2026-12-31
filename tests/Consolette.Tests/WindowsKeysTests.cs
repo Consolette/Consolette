@@ -83,6 +83,15 @@ public sealed class WindowsKeysTests
     }
 
     [Fact]
+    public void A_click_that_nobody_has_read_goes_with_its_window()
+    {
+        var reader = new WindowsKeys(0, 0) { TellsMouse = true };
+        foreach (Record record in (Record[])[Key(ConsoleKey.A, 'a'), Mouse(4, 2, Left), Mouse(4, 2, 0), Key(ConsoleKey.B, 'b')]) reader.Take(record);
+        reader.TellsMouse = false;
+        Assert.Equal(("a", "b", false), (reader.Next().KeyChar.ToString(), reader.Next().KeyChar.ToString(), reader.Any()));
+    }
+
+    [Fact]
     public void Keys_are_the_same_with_and_without_a_mouse()
     {
         Record[] typed = [Key(ConsoleKey.A, 'a'), Key(ConsoleKey.A, 'a', down: false), Key((ConsoleKey)16, '\0'), Key(ConsoleKey.UpArrow, '\0', times: 2), Key(ConsoleKey.C, '\x03', state: 0x8), Key((ConsoleKey)18, 'é', down: false)];

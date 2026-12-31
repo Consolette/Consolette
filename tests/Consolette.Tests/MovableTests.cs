@@ -558,9 +558,9 @@ public sealed class MovableTests
             "split" => Split.Columns("a", "b").Show("a", towns).Show("b", own),
             _ => new Columns(new Pane(towns), own),
         };
+        (int x, int y) = (0, 0);
         Try(() => page, keys =>
         {
-            (int x, int y) = (0, 0);
             keys.Look(w =>
             {
                 Assert.False(field.HasFocus);
@@ -571,7 +571,7 @@ public sealed class MovableTests
             Point(MouseAction.Press, 0, 0);
             keys.Look(_ => Assert.Equal((true, false), (field.HasFocus, ((IKeyTaker)towns).HasFocus)));
             Point(MouseAction.Drag, 9, 2);
-            Point(MouseAction.Drag, -2, -1);
+            keys.Point(1, _ => new MouseReport(MouseAction.Drag, 0, 0)); // the corner of the window, there is nothing further left or above
             Point(MouseAction.Release, 1, 7);
             Point(MouseAction.Drag, 1, 1); // the button is up
             Point(MouseAction.Press, 3, 1);
@@ -580,7 +580,8 @@ public sealed class MovableTests
             Point(MouseAction.Release, 3, 1);
             Point(MouseAction.Press, 4, 2);
         });
-        Assert.Equal(["click 0 0", "drag 9 2", "drag -2 -1", "over 1 7", "click 3 1", "over 3 1", "click 3 1 double", "over 3 1", "click 4 2"], field.Heard[..9]);
+        Assert.True(x + y > 0);
+        Assert.Equal(["click 0 0", "drag 9 2", $"drag {-x} {-y}", "over 1 7", "click 3 1", "over 3 1", "click 3 1 double", "over 3 1", "click 4 2"], field.Heard[..9]);
     }
 
     [Fact]
