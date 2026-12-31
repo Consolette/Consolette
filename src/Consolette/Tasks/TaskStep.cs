@@ -175,6 +175,7 @@ public sealed class TaskStep
         {
             lock (_lock) (_state, _warned) = (WorkState.Running, false);
             Error = null; // the one of the try before it does not count any more
+            string? failure = null; // null: the work itself has said how it ended
             if (attempt == 1) lines?.Begin(this);
             try
             {
@@ -183,7 +184,7 @@ public sealed class TaskStep
                 if (Parts is not null) good = await Parts.RunSteps(lines, token).ConfigureAwait(false);
                 // On a thread of the pool, so that steps that run at the same time never wait for each other.
                 else if (_work is not null) await OnPool(() => _work(this)).ConfigureAwait(false);
-                if (!good) End(WorkState.Failed, string.Empty);
+                if (!good) failure = string.Empty;
                 else if (State == WorkState.Running) End(_warned ? WorkState.Warning : WorkState.Done, attempt > 1 ? AfterTries(attempt) : null);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -194,23 +195,47 @@ public sealed class TaskStep
             }
             catch (Exception error)
             {
-                Error = error;
-                End(WorkState.Failed, error.Message);
+                (Error, failure) = (error, error.Message);
             }
 
-            if (State != WorkState.Failed || attempt >= Tries || token.IsCancellationRequested)
+            bool hasFailed = failure is not null || State == WorkState.Failed;
+            if (!hasFailed || attempt >= Tries || token.IsCancellationRequested)
             {
+                if (failure is not null) End(WorkState.Failed, failure);
                 lines?.End(this);
-                return State != WorkState.Failed;
+                return !hasFailed;
             }
 
             Parts?.Reset();
-            string reason = Now().Text.Split('\n', 2)[0].TrimEnd('\r');
+            string reason;
+            Task? rest = Wait > TimeSpan.Zero ? Task.Delay(Wait, _list.Clock, token) : null;
+            // In one go, because a picture can be drawn at any moment: the step has not failed for good.
+            lock (_lock)
+            {
+                if (failure is not null) End(WorkState.Failed, failure);
+                reason = _text.Split('\n', 2)[0].TrimEnd('\r');
+                if (rest is null)
+                {
+                    TryAgain(attempt + 1, reason);
+                }
+                else
+                {
+                    (_state, _text, _isOwnText) = (WorkState.Running, reason.Length > 0 ? reason : Said("failed"), true);
+                    _nextTry = _list.Clock.GetTimestamp() + (long)(Wait.TotalSeconds * _list.Clock.TimestampFrequency);
+                }
+            }
+
             lines?.Failed(this, Try(attempt, reason.Length > 0 ? reason : Said("failed")));
-            if (Wait > TimeSpan.Zero) await Rest(reason.Length > 0 ? reason : Said("failed"), token).ConfigureAwait(false);
-            _log.Clear();
-            lock (_lock) (_state, _text, _isOwnText) = (WorkState.Running, Try(attempt + 1, reason), true);
+            if (rest is null) continue;
+            await rest.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); // when the list is stopped, the next try sees it at once
+            lock (_lock) TryAgain(attempt + 1, reason);
         }
+    }
+
+    private void TryAgain(int number, string reason)
+    {
+        _log.Clear();
+        (_state, _text, _isOwnText, _nextTry) = (WorkState.Running, Try(number, reason), true, null);
     }
 
     private string Try(int number, string reason) => Said($"try {number} of {Tries}") + (reason.Length > 0 ? ": " + reason : "");
@@ -229,29 +254,6 @@ public sealed class TaskStep
             _ => Said($"{tries}th try"),
         };
         lock (_lock) return _isOwnText || _text.Length == 0 ? number : $"{_text}, {number}";
-    }
-
-    /// <summary>Waits before the next try and counts the seconds.</summary>
-    private async Task Rest(string reason, CancellationToken token)
-    {
-        TimeProvider clock = _list.Clock;
-        Task rest = Task.Delay(Wait, clock, token);
-        lock (_lock)
-        {
-            (_state, _text, _isOwnText) = (WorkState.Running, reason, true);
-            _nextTry = clock.GetTimestamp() + (long)(Wait.TotalSeconds * clock.TimestampFrequency);
-        }
-
-        try
-        {
-            await rest.ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // The next try sees it at once.
-        }
-
-        lock (_lock) _nextTry = null;
     }
 
     /// <summary>Takes back a finished step, its parts from the last one to the first one.</summary>

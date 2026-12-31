@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using Consolette.Rendering;
 using Xunit;
 
 namespace Consolette.Tests;
@@ -199,6 +201,34 @@ public sealed class TaskListTests
 
         await work.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.EndsWith("2nd try", screen.Text);
+    }
+
+    /// <summary>A picture is drawn at any moment. Between two tries it could show that the step has failed, or the error without the words before it.</summary>
+    [Theory]
+    [InlineData(0, "Running ", "Running try: no answer")]
+    [InlineData(1, "Running ", "Running next try in 0 s: no answer", "Running next try in 1 s: no answer", "Running try: no answer")]
+    public async Task Between_two_tries_nothing_else_can_be_seen(int seconds, params string[] expected)
+    {
+        const int Tries = 2000;
+        int tries = 0;
+        var clock = new HandClock();
+        TaskList list = new TaskList(clock).Add("Upload", () =>
+        {
+            Interlocked.Increment(ref tries);
+            throw new IOException("no answer");
+        }).Retry(Tries - 1, wait: TimeSpan.FromSeconds(seconds));
+        var seen = new SortedSet<string>(StringComparer.Ordinal);
+        Task work = Task.Run(() => new MemoryScreen().Run(() => list.Run()));
+        while (Volatile.Read(ref tries) < Tries)
+        {
+            TaskStep.Moment now = list.Steps[0].Now();
+            if (now.State != WorkState.Waiting && Volatile.Read(ref tries) < Tries) seen.Add($"{now.State} {Regex.Replace(now.Text, @"^try \d+ of \d+", "try")}");
+            if (now.Text.StartsWith("next try", StringComparison.Ordinal)) clock.Pass(TimeSpan.FromSeconds(1));
+        }
+
+        await work;
+        Assert.Empty(seen.Except(expected));
+        Assert.Contains(expected[^1], seen);
     }
 
     [Fact]
