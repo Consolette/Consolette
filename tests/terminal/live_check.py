@@ -25,7 +25,9 @@ usage: python3 tests/terminal/live_check.py [--show]
   15. a program that was stopped by force goes on below the text of the shell, and after a "go on" that nobody needs, as zsh sends it,
      everything is there only once;
   16. Ctrl+Z stops a progress at once and leaves a visible cursor, and "fg" brings it back, also when the work of the program has taken all
-     threads and no signal can come.
+     threads and no signal can come;
+  17. Ctrl+C ends another program at once, but the work that waited for it is not done and no next step begins: the program ends with 130, also
+     when its own handler needs some time, and it goes on only when that one says so. The handler can clean up with other programs too.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
 import os, re, select, signal, sys, tempfile, time
@@ -132,6 +134,21 @@ switch (args[0])
         };
         UI.Progress("Work", 40, task => Slowly(task, 50));
         break;
+    case "late":
+        Console.CancelKeyPress += (_, e) => { Thread.Sleep(700); e.Cancel = args[2] == "goes-on"; };
+        await Late(args[1]);
+        Console.WriteLine("goes on");
+        break;
+    case "late-clean":
+        Console.CancelKeyPress += (_, _) =>
+        {
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            UI.Run("Cleaning", "sh", "-c", "exit 0");
+            Console.WriteLine($"cleaned in {time.ElapsedMilliseconds} ms");
+        };
+        UI.Status("Working", Other);
+        Console.WriteLine("goes on");
+        break;
     case "rest":
         UI.Status("Working", () =>
         {
@@ -224,6 +241,31 @@ static int Child(string line)
     using var child = System.Diagnostics.Process.Start("sh", ["-c", line]);
     child.WaitForExit();
     return child.ExitCode;
+}
+
+// Everything that runs some work and says at its end how it went.
+static async Task Late(string what)
+{
+    switch (what)
+    {
+        case "status": UI.Status("Working", Other); break;
+        case "status_with_await": await UI.Status("Working", () => Task.Run(Other)); break;
+        case "status_without_another_program": UI.Status("Working", () => { Console.WriteLine("begun"); Thread.Sleep(60_000); }); break;
+        case "time": UI.Time("Working", Other); break;
+        case "progress": UI.Progress("Working", 1, _ => Other()); break;
+        case "live_picture": UI.Live(new Table("Working"), Other); break;
+        case "loop": foreach (string item in UI.Track("Working", new[] { "first", "second" })) { Console.WriteLine(item); Other(); } break;
+        case "work_on_many_items": await UI.Together("Working", new[] { "first", "second" }, (_, _) => Task.Run(Other), most: 1); break;
+        case "list_of_steps": new TaskList().Add("Working", Other).Add("Next", () => Console.WriteLine("the next step")).Run(); break;
+        case "run": UI.Run("Working", "sh", "-c", "echo begun; sleep 60"); break;
+    }
+}
+
+static void Other()
+{
+    using var child = System.Diagnostics.Process.Start("sleep", "60");
+    Console.WriteLine("begun"); // it is there now and gets the key too
+    child.WaitForExit();
 }
 
 [DllImport("libc")] static extern int setpgid(int process, int group);
@@ -750,8 +792,31 @@ def cases(app):
     def a_clock_moves_while_the_work_of_a_full_screen_waits():
         return moves_by_itself("clock-await")
 
-    helpers = {moves_by_itself, wait_for_the_next_picture, stop_by_force, killed, handler, undo, undone_list, pump_a_little}
-    return [value for value in locals().values() if callable(value) and value not in helpers]
+    def late(what, goes_on=False):
+        """The key ends the other program at once, and the handler of this one has said what happens only after some time."""
+        def run():
+            t = LiveTool(app, "late", what, "goes-on" if goes_on else "ends", need="begun")
+            t.keys(CTRL_C)
+            t.end()
+            lines, code = t.lines(), t.process.returncode
+            if goes_on:
+                return t.problems((code == 0, f"the exit code is {code}"), (lines[-1] == "goes on", f"it did not go on: {lines}"))
+            return t.problems((code == 130, f"the exit code is {code}"), (sum("begun" in line for line in lines) == 1 and not any(re.search("✓|goes on|next step", line) for line in lines), f"it looks like a success, or the next work has begun: {lines}"))
+        run.__name__ = f"ctrl_c_{'goes_on' if goes_on else 'ends'}_after_a_slow_handler_in_a_{what}"
+        return run
+
+    def a_handler_for_ctrl_c_cleans_up_with_another_program():
+        t = LiveTool(app, "late-clean", need="begun")
+        t.keys(CTRL_C)
+        t.end()
+        text = "\n".join(t.lines())
+        took = re.search(r"cleaned in (\d+) ms", text)
+        return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("✓ Cleaning" in text and took, "it did not clean up"), ("✓ Working" not in text and "goes on" not in text, "the work looks like a success"),
+                          (not took or int(took.group(1)) < 1900 * t.slow, "the handler waits for itself"))
+
+    helpers = {moves_by_itself, wait_for_the_next_picture, stop_by_force, killed, handler, undo, undone_list, pump_a_little, late}
+    works = ["status", "status_with_await", "status_without_another_program", "time", "progress", "live_picture", "loop", "work_on_many_items", "list_of_steps", "run"]
+    return [value for value in locals().values() if callable(value) and value not in helpers] + [late(what) for what in works] + [late(what, goes_on=True) for what in ("status", "list_of_steps")]
 
 
 ic.cases = cases

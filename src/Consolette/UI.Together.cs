@@ -67,19 +67,21 @@ public static partial class UI
         }
         catch (Exception error)
         {
-            progress.Finish(error);
+            progress.Close(error);
             throw;
         }
 
-        progress.Finish(null);
+        progress.Close(null);
         return errors.IsEmpty ? results : throw new AggregateException($"{errors.Count} of {all.Length} failed", errors);
 
         async ValueTask One(int i, CancellationToken stop)
         {
             ProgressTask task = sum.Visit(name?.Invoke(all[i]) ?? all[i]?.ToString() ?? "?", null, place: i);
+            ChildWatch others = ChildWatch.Begin();
             try
             {
                 results[i] = await work(all[i], task, stop).ConfigureAwait(false);
+                others.End();
                 task.Complete();
                 sum.Advance();
             }
@@ -89,6 +91,7 @@ public static partial class UI
             }
             catch (Exception error)
             {
+                others.End();
                 errors.Enqueue(error);
                 task.Fail(error.Message.Split('\n', 2)[0].TrimEnd('\r'));
                 sum.Advance(1, Tone.Error);

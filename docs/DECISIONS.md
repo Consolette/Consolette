@@ -217,6 +217,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Only a pushed tag publishes a release,** never a start by hand. A project is a package only when it says `IsPackable`.
 - **Code of the program never runs under the lock of the moving picture.** Every part keeps its last rows, and the stage only puts them together.
 - **Text after Ctrl+C is written at once,** because .NET 10 does not raise `ProcessExit` after a signal.
+- **Work that waited for another program is over only after the handlers of Ctrl+C.** Both programs get the key, and the other one often ends first. Then a status would say "✓" and the next step would begin, for example a release after a build that was stopped. So the end of some work waits for the handlers when another program has ended meanwhile, but not longer than two seconds, because a handler can wait for the work too. Windows does not tell a program that another one has ended, so nothing waits there.
 - **A full bar without `using` ends when other text follows,** not when it is full, so `Done("note")` still works.
 - **A check of the terminal never relies on a fixed time for a picture.** The program waits until the check has seen it.
 - **The film of the README is not compared byte for byte.** Its work takes real time; a test compares the words of the last picture.

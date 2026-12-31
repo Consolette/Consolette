@@ -40,6 +40,11 @@ switch (args[0])
             UI.Status("Clean up", _ => Wait());
         }
         return 130;
+    case "slow":
+        // Nobody knows whether the program goes on until its own handler is ready.
+        Console.CancelKeyPress += (_, e) => { Thread.Sleep(1200); e.Cancel = args.Contains("on"); };
+        UI.Status("Load", _ => Wait());
+        break;
     case "ask":
         Copy();
         string name = UI.Ask("Name?");
@@ -348,6 +353,23 @@ def case_ctrl_c_goes_on(app, folder):
     return t, 130, ["working Load", "idle", "working Clean up", "clear", "idle"]
 
 
+def case_ctrl_c_slow(app, folder):
+    t = Terminal([*app, "slow"])
+    t.hears("working Load")
+    t.keys("\x03")
+    return t, 130, ["working Load", "idle"]
+
+
+def case_ctrl_c_slow_goes_on(app, folder):
+    t = Terminal([*app, "slow", "on"])
+    t.hears("working Load")
+    t.keys("\x03")
+    t.hears("idle")
+    t.hears("working Load")
+    t.step()
+    return t, 0, ["working Load", "idle", "working Load", "clear", "done Load"]
+
+
 def case_ctrl_z(app, folder):
     t = Terminal([*app, "copy"])
     t.hears("working 40% Copy")
@@ -614,6 +636,8 @@ CASES = {
     "only prints": case_print,
     "ctrl+c": case_ctrl_c,
     "ctrl+c goes on": case_ctrl_c_goes_on,
+    "ctrl+c and a slow handler": case_ctrl_c_slow,
+    "ctrl+c and a slow handler goes on": case_ctrl_c_slow_goes_on,
     "kill": case_kill,
     "ctrl+z": case_ctrl_z,
     "questions": case_questions,

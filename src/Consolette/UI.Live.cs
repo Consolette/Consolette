@@ -77,32 +77,38 @@ public static partial class UI
     // A catch, not only a "using": when nobody catches an error, .NET ends the program without the blocks that clean up.
     private static void Guarded(IDisposable picture, Action work)
     {
+        ChildWatch others = ChildWatch.Begin();
         try
         {
             work();
         }
         catch
         {
+            others.End();
             Close(picture);
             throw;
         }
+
+        others.End();
     }
 
     // Work without a normal end, such as "while (true)", counts as a Func for the compiler, and nobody awaits it. So an
     // error that comes before the first await is thrown at once and not kept in a task that nobody looks at.
     private static Task Guarded(IDisposable picture, Func<Task> work)
     {
+        ChildWatch others = ChildWatch.Begin();
         try
         {
-            return End(picture, work());
+            return End(picture, work(), others);
         }
         catch
         {
+            others.End();
             Close(picture);
             throw;
         }
 
-        static async Task End(IDisposable picture, Task work)
+        static async Task End(IDisposable picture, Task work, ChildWatch others)
         {
             try
             {
@@ -110,10 +116,12 @@ public static partial class UI
             }
             catch
             {
+                others.End();
                 Close(picture);
                 throw;
             }
 
+            others.End();
             picture.Dispose();
         }
     }
@@ -182,12 +190,12 @@ public static partial class UI
         try
         {
             T result = work(progress);
-            progress.Finish(null);
+            progress.Close(null);
             return result;
         }
         catch (Exception error)
         {
-            progress.Finish(error);
+            progress.Close(error);
             throw;
         }
     }
@@ -221,7 +229,7 @@ public static partial class UI
     {
         ArgumentNullException.ThrowIfNull(work);
         if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<T>(cancellationToken);
-        return Watched(Begin(), progress => work(progress, cancellationToken), (progress, error) => progress.Finish(error));
+        return Watched(Begin(), progress => work(progress, cancellationToken), (progress, error) => progress.Close(error));
     }
 
     /// <summary>Runs the work and says at the end how it went.</summary>

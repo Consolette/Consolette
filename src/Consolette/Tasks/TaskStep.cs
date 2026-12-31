@@ -241,7 +241,18 @@ public sealed class TaskStep
     private string Try(int number, string reason) => Said($"try {number} of {Tries}") + (reason.Length > 0 ? ": " + reason : "");
 
     /// <summary>A browser has one thread only, there the work runs on it.</summary>
-    private static Task OnPool(Func<Task> work) => OperatingSystem.IsBrowser() ? work() : Task.Run(work, CancellationToken.None);
+    private static async Task OnPool(Func<Task> work)
+    {
+        ChildWatch others = ChildWatch.Begin();
+        try
+        {
+            await (OperatingSystem.IsBrowser() ? work() : Task.Run(work, CancellationToken.None)).ConfigureAwait(false);
+        }
+        finally
+        {
+            others.End();
+        }
+    }
 
     /// <summary>The error of an old try does not count any more, but it is good to know that there was one.</summary>
     private string AfterTries(int tries)

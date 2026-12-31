@@ -64,6 +64,7 @@ public sealed partial class ProgramRun
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         Encoding? usual = OperatingSystem.IsWindows() ? null : Encoding.UTF8;
+        ChildWatch others = ChildWatch.Begin();
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Exited += (_, _) => exit.TrySetResult();
@@ -98,6 +99,7 @@ public sealed partial class ProgramRun
         run.Code = process.ExitCode;
         process.Dispose(); // the reader goes on, or a server that was left behind would end with its next line
         await run.Rest(reader).ConfigureAwait(false);
+        others.End();
         return run;
     }
 

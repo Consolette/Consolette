@@ -26,6 +26,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     private LiveStage? _stage;
     private Part? _part;
     private ProgressLines? _lines;
+    private ChildWatch _others;
 
     internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;
 
@@ -176,6 +177,7 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
         _stage = output.Stage;
         if (_stage is null) _lines = new ProgressLines(this, output);
         else _stage.Begin(_part = new Part(this), output);
+        _others = ChildWatch.Begin();
         return this;
     }
 
@@ -189,6 +191,13 @@ public sealed partial class Progress(TimeProvider? clock = null) : UiBlock<Progr
     {
         _lines?.See(task, _columns);
         if (EndsWithTask && _part is { IsOver: true } part) _stage!.Over(part);
+    }
+
+    /// <summary>The work is over that had this picture, see <see cref="Finish"/>.</summary>
+    internal void Close(Exception? error)
+    {
+        _others.End();
+        Finish(error);
     }
 
     /// <summary>Ends the picture. Tasks that nobody ended are done when their end was not known, else stopped.</summary>

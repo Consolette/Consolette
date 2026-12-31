@@ -7,6 +7,7 @@ internal sealed class TimedWork
     private readonly LiveStage? _stage;
     private readonly StyledLine _text;
     private readonly Part _part;
+    private readonly ChildWatch _others;
     private StyledLine? _last;
     private bool _ended, _hasFailed;
 
@@ -18,6 +19,7 @@ internal sealed class TimedWork
         _stage = _output.Stage;
         if (_stage is null) _output.Print(UI.Line().Styled(WorkState.Running.Sign(), Tone.Accent).Text(" ").Append(_text), wide: true);
         else _stage.Begin(_part, _output);
+        _others = ChildWatch.Begin();
     }
 
     public TimeCounter Counter { get; }
@@ -26,6 +28,7 @@ internal sealed class TimedWork
     public void End(Exception? error)
     {
         if (_ended) return;
+        _others.End();
         _ended = true;
         Counter.Stop();
         (StyledLine text, StatusLevel level) = LiveStatus.Ending(_text, _text, error);

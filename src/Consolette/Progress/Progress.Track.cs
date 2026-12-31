@@ -21,9 +21,11 @@ public sealed partial class Progress
         Loop.Value = task;
         try
         {
+            ChildWatch others = ChildWatch.Begin();
             foreach (T item in items)
             {
                 yield return item;
+                others = others.Next();
                 task.Advance();
             }
 
@@ -52,9 +54,11 @@ public sealed partial class Progress
 
         private static async IAsyncEnumerable<T> Count(IAsyncEnumerable<T> items, ProgressTask task, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
+            ChildWatch others = ChildWatch.Begin();
             await foreach (T item in items.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
                 yield return item;
+                others = others.Next();
                 task.Advance();
             }
 

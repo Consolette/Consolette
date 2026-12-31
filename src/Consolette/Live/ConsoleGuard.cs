@@ -15,7 +15,11 @@ internal sealed class ConsoleGuard : IDisposable
 
     public ConsoleGuard(LiveStage stage)
     {
-        Action signal = () => stage.Rescue(); // the program can still say that it goes on
+        Action<PosixSignalContext> signal = context =>
+        {
+            StopSignal.Came(context);
+            stage.Rescue(); // the program can still say that it goes on
+        };
         _end = new LastMoment(() => stage.Rescue(ends: true), signal).On(PosixSignal.SIGINT, signal);
         bool stopped = false;
         _stop = new ShellStop(() =>
@@ -28,6 +32,7 @@ internal sealed class ConsoleGuard : IDisposable
             stopped = false;
         }, isReady: true);
         _console = new CaughtConsole(stage);
+        StopSignal.Listen();
     }
 
     /// <summary>Hands over the text that did not end with a new line yet, as a line of its own.</summary>
@@ -44,5 +49,6 @@ internal sealed class ConsoleGuard : IDisposable
         _end.Dispose();
         _stop.Dispose();
         _console.Dispose();
+        StopSignal.Forget();
     }
 }

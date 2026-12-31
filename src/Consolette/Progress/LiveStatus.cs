@@ -11,6 +11,7 @@ public sealed class LiveStatus : IDisposable
     private readonly LiveStage? _stage;
     private readonly Lock _lock = new();
     private readonly OutputLog _log = new();
+    private readonly ChildWatch _others;
     private Part? _part;
     private StyledLine _text, _first; // _first: the one that the step began with
     private StyledLine? _last; // the word about how it went
@@ -25,6 +26,7 @@ public sealed class LiveStatus : IDisposable
         _text = _first = text;
         _stage = _output.Stage;
         Begin();
+        _others = ChildWatch.Begin();
     }
 
     // ------------------------------------------------------------------ while it runs
@@ -135,6 +137,7 @@ public sealed class LiveStatus : IDisposable
     /// <summary>The work is over: says how it went when the work did not do it.</summary>
     internal void Close(Exception? error)
     {
+        _others.End();
         bool open;
         lock (_lock) open = (_part is not null || !_said) && !(_leavesNothing && _stage is not null); // a pipe keeps every line
         if (open)

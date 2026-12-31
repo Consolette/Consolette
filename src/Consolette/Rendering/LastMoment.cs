@@ -16,12 +16,13 @@ internal sealed class LastMoment : IDisposable
 
     /// <param name="act">Is called when the program ends.</param>
     /// <param name="signal">Is called for a signal instead, because the program can go on after it. .NET does not say if it does.</param>
-    public LastMoment(Action act, Action? signal = null)
+    public LastMoment(Action act, Action<PosixSignalContext>? signal = null)
     {
         _act = act;
-        On(PosixSignal.SIGTERM, signal ?? act);
-        On(PosixSignal.SIGHUP, signal ?? act);
-        On(PosixSignal.SIGQUIT, signal ?? act);
+        signal ??= _ => act();
+        On(PosixSignal.SIGTERM, signal);
+        On(PosixSignal.SIGHUP, signal);
+        On(PosixSignal.SIGQUIT, signal);
         AppDomain.CurrentDomain.UnhandledException += OnCrash;
         AppDomain.CurrentDomain.ProcessExit += OnExit;
     }
@@ -37,11 +38,11 @@ internal sealed class LastMoment : IDisposable
     }
 
     /// <summary>Calls something at another signal too.</summary>
-    public LastMoment On(PosixSignal signal, Action act)
+    public LastMoment On(PosixSignal signal, Action<PosixSignalContext> act)
     {
         try
         {
-            _signals.Add(PosixSignalRegistration.Create(signal, _ => act()));
+            _signals.Add(PosixSignalRegistration.Create(signal, act));
         }
         catch (Exception e) when (e is PlatformNotSupportedException or IOException)
         {

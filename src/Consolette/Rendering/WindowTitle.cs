@@ -122,7 +122,7 @@ internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
     private void Listen()
     {
         if (!isConsole || Interlocked.Exchange(ref _listens, 1) != 0) return;
-        Action signal = () => End(isOver: false); // the program can still say that it goes on
+        Action<PosixSignalContext> signal = _ => End(isOver: false); // the program can still say that it goes on
         _ = new LastMoment(() => End(isOver: true), signal).On(PosixSignal.SIGINT, signal);
         _ = new ShellStop(() => Sleep(true), () => Sleep(false), isGuest: true);
     }

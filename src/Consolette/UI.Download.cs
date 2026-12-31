@@ -32,7 +32,7 @@ public static partial class UI
 
         bool begun = false; // another program may have written the file that is there before
         using var last = new LastMoment(Remove);
-        last.On(PosixSignal.SIGINT, Remove); // .NET ends the program right after it, or the program goes on
+        last.On(PosixSignal.SIGINT, _ => Remove()); // .NET ends the program right after it, or the program goes on
         ProgressTask? task = null;
         try
         {

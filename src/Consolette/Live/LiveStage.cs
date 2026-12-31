@@ -92,7 +92,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             owner?.IsShowing = true;
 
             _started = Clock.GetTimestamp();
-            (_tab, _hidden, _cursorHidden, _silent, _hasFailed) = (default, IsCovered, false, false, false);
+            (_tab, _hidden, _cursorHidden, _silent, _hasFailed, _tabRests) = (default, IsCovered, false, false, false, false);
             Teller?.GoOn();
             if (!drawsByItself) return;
 
@@ -549,7 +549,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         lock (_gate)
         {
             if (!IsDue || _leftOut > 0) return; // the program ends or asks something since this picture was begun
-            if (_silent) Teller?.GoOn();
+            _tabRests |= _silent;
             _hidden = _silent = false;
             Paint(window);
         }
@@ -563,8 +563,9 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         StartFresh(window.Width);
         WriteWaiting(window.Width, false);
         ScreenBuffer frame = Picture(window);
-        // The system can stop the program at every moment then, and the shell needs its cursor.
-        if (_cursorHidden ? ShellStop.IsDeaf : frame.Height > 0 && !ShellStop.IsDeaf)
+        // The system can stop the program at every moment then, or end it, and the shell needs its cursor.
+        bool ends = StopSignal.Last is { IsOpen: true }, shows = ends || ShellStop.IsDeaf;
+        if (_cursorHidden ? shows : frame.Height > 0 && !shows)
         {
             _cursorHidden = !_cursorHidden;
             _painter.Put(_cursorHidden ? "\x1b[?25l" : "\x1b[?25h");
@@ -572,7 +573,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
         if (IsOurs && frame.Height > 0) QuietKeys.Keep();
         _painter.Draw(frame);
-        ShowTab();
+        ShowTab(ends);
         if (text) _painter.Put(TogetherEnd);
         Send();
     }
