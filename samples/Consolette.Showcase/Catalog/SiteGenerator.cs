@@ -268,13 +268,13 @@ internal sealed partial class SiteWriter
     {
         Index("page", text.Page.Title, text.File, "", text.Page.Description, text.Page.Title == "In your shell" ? ["bash", "zsh", "fish", "powershell", "cui", "shell script", "command line tool"] : null);
         foreach (var (id, words) in text.Page.Headings) Index("example", words, $"{text.File}#{id}", text.Page.Title);
-        string html = LinksOfPages(text.Page.Html, "docs/");
-        string[] later = [.. _new.CommandsIn(text.Text).Select(command => $"`{command}`")];
-        string note = later.Length == 0 ? "" : $"Only in the next version: {string.Join(", ", later)}.\n";
+        string html = LinksOfPages(text.Page.Html, "docs/"), source = LinksOfText(text.Text.ReplaceLineEndings("\n"), "docs/");
+        string[] later = [.. _new.CommandsIn(source).Select(command => $"`{command}`")];
+        string note = text.File == TasksFile && MarkTasks(ref html, ref source) ? $"{SoonMeans}\n"
+            : later.Length > 0 ? $"Only in the next version: {string.Join(", ", later)}.\n" : "";
         Page(text.File, text.Page.Title, Short(text.Page.Description),
             Intro(text.Page.Title, ref html) + $"<div class=\"body\">{OnThisPage(text.Page.Headings)}<div class=\"text\">{SiteMarkdown.Html(note)}{html}</div></div>", head: PlainLink(text.File));
-        string[] lines = text.Text.ReplaceLineEndings("\n").Split('\n');
-        _plain.Add(new PlainPage(Start, text.Page.Title, PlainOf(text.File), text.Page.Description, note + string.Join('\n', lines.SkipWhile(line => !line.StartsWith("# ", StringComparison.Ordinal)).Skip(1))));
+        _plain.Add(new PlainPage(Start, text.Page.Title, PlainOf(text.File), text.Page.Description, note + string.Join('\n', source.Split('\n').SkipWhile(line => !line.StartsWith("# ", StringComparison.Ordinal)).Skip(1))));
     }
 
     /// <summary>The top of a page of text. The first paragraph says what it is about, so it stands there and no longer in the text.</summary>
@@ -289,18 +289,23 @@ internal sealed partial class SiteWriter
 
     /// <summary>A link to another Markdown file goes to its page, or to the file on GitHub when it has none. The text comes from a file in this folder.</summary>
     private string LinksOfPages(string html, string folder) => RelativeLink().Replace(html, m =>
+        m.Groups[1].Value.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ? m.Value : $"href=\"{PageOrFile(m.Groups[1].Value, folder)}{m.Groups[2].Value}\"");
+
+    /// <summary>The same for the text of a page that stays Markdown.</summary>
+    private string LinksOfText(string text, string folder) =>
+        MarkdownLink().Replace(text, m => $"]({PlainOf(PageOrFile(m.Groups[1].Value, folder))}{m.Groups[2].Value})");
+
+    private string PageOrFile(string path, string folder)
     {
-        string path = m.Groups[1].Value, part = m.Groups[2].Value;
-        if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return m.Value;
         string file = SiteText.Slug(Path.GetFileNameWithoutExtension(path)) + ".html";
-        if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && _texts.Any(t => t.File == file)) return $"href=\"{file}{part}\"";
-        string onGitHub = new Uri(new Uri("https://github.com/" + folder), path).AbsolutePath;
-        return $"href=\"{Repository}/blob/main{onGitHub}{part}\"";
-    });
+        if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && _texts.Exists(t => t.File == file)) return file;
+        return $"{Repository}/blob/main{new Uri(new Uri("https://github.com/" + folder), path).AbsolutePath}";
+    }
 
     private static string Short(string text) => text.Length <= 160 ? text : text[..text.LastIndexOf(' ', 157)] + "…";
 
     [GeneratedRegex("href=\"([^\":#]+)(#[^\"]*)?\"")] private static partial Regex RelativeLink();
+    [GeneratedRegex(@"\]\(([^):#\s]+\.md)(#[^)\s]*)?\)")] private static partial Regex MarkdownLink();
 
     private void GettingStartedPage()
     {

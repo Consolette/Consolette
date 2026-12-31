@@ -12,9 +12,12 @@ internal sealed class Unreleased
     /// <summary>The page of the programs to copy, in <see cref="OldNames"/>.</summary>
     internal const string Programs = "Programs";
 
+    /// <summary>The page with one line of code for every task, in <see cref="OldNames"/>. Its examples are the tasks.</summary>
+    internal const string Tasks = "Tasks";
+
     /// <summary>
-    /// Examples and programs whose code looks as before and that show something new: another way to call it, or another behaviour. Each stands with
-    /// something that came in the same version, by the name that the compiler gives, so its mark goes away by itself.
+    /// Examples, programs and tasks whose code looks as before and that show something new: another way to call it, or another behaviour. Each
+    /// stands with something that came in the same version, by the name that the compiler gives, so its mark goes away by itself.
     /// </summary>
     internal static readonly (string Page, string Example, string With)[] OldNames =
     [
@@ -23,6 +26,15 @@ internal sealed class Unreleased
         ("DataGrid", "Mark and copy rows", "P:Consolette.GridPrompt`3.MarkedItems"),
         ("DataGrid", "Rows that come live", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
         (Programs, "logs", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
+        (Tasks, "JSON of an object", "M:Consolette.UI.Json``1(``0,System.Text.Json.JsonSerializerOptions)"),
+        (Tasks, "The same without its colors", "P:Consolette.AnsiText.PlainText"),
+        (Tasks, "Pictures in a full window", "P:Consolette.UI.WindowTitle"),
+        (Tasks, "The tab says that the program works, waits for an answer, is done or went wrong", "P:Consolette.TerminalInfo.HasTabState"),
+        (Tasks, "Mark, copy and cut what is typed", "M:Consolette.UiKeys.Drag(System.String,System.String)"),
+        (Tasks, "A board with live data", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
+        (Tasks, "Copy rows of a table into a spreadsheet", "P:Consolette.GridPrompt`3.MarkedItems"),
+        (Tasks, "A table that grows", "M:Consolette.GridPrompt`3.Follow(System.Boolean)"),
+        (Tasks, "The same for an AI agent in a terminal", "P:Consolette.TerminalInfo.Agent"),
     ];
 
     /// <summary>
@@ -63,6 +75,9 @@ internal sealed class Unreleased
 
     /// <summary>True for a program that needs something new.</summary>
     public bool IsIn(ProgramToCopy program) => IsIn(Programs, program.Name, program.Code.Code);
+
+    /// <summary>True for a task whose line needs something new, in C# or for a shell.</summary>
+    public bool IsTask(string task, string code) => IsIn(Tasks, task, code) || CommandsIn(code).Any();
 
     private bool IsIn(string page, string name, string? code) =>
         IsIn(code) || OldNames.Any(old => old.Page == page && old.Example == name && _ids.Contains(old.With));

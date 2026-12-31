@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Consolette.Showcase.Catalog;
 using Consolette.Showcase.Catalog.Reference;
 using Consolette.Showcase.Catalog.Site;
 using Xunit;
@@ -188,7 +189,7 @@ public sealed class ReferenceTests
     [Fact]
     public void An_example_can_be_new_without_a_new_name()
     {
-        foreach ((string page, string name, string with) in Unreleased.OldNames)
+        foreach ((string page, string name, string with) in Unreleased.OldNames.Where(old => old.Page != Unreleased.Tasks))
         {
             ProgramToCopy? program = page == Unreleased.Programs ? ProgramToCopy.All().Single(program => program.Name == name) : null;
             Catalog.Example? example = program is null ? Catalog.Catalog.Entries.Single(entry => entry.Name == page).Examples.Single(example => example.Name == name) : null;
@@ -202,6 +203,31 @@ public sealed class ReferenceTests
                 Assert.False(program is null ? unreleased.IsIn(example! with { Name = "Another one" }) : unreleased.IsIn(program with { Name = "another" }));
                 Assert.False(program is null ? unreleased.IsIn(example! with { Component = "Rule" }) : unreleased.IsIn(program.Code.Code));
                 Assert.False(program is null ? new Unreleased(null).IsIn(example!) : new Unreleased(null).IsIn(program));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
+    /// <summary>The same for the page with one line of code for every task. A task with another name in docs/FEATURES.md loses its mark, so this looks for it.</summary>
+    [Fact]
+    public void A_task_can_be_new_without_a_new_name()
+    {
+        List<(string Task, string Code)> tasks = [.. SiteWriter.TasksIn(SiteGenerator.ReadEmbedded("page:FEATURES.md"))];
+        Assert.True(tasks.Count > 250, $"{tasks.Count} tasks");
+        foreach ((string _, string name, string with) in Unreleased.OldNames.Where(old => old.Page == Unreleased.Tasks))
+        {
+            string code = tasks.Single(row => row.Task == name).Code, file = Path.Combine(Path.GetTempPath(), $"consolette-older-{Guid.NewGuid():N}.xml");
+            WriteOlder(file, with);
+            try
+            {
+                var unreleased = new Unreleased(file);
+                Assert.True(unreleased.IsTask(name, code), name);
+                Assert.False(unreleased.IsIn(code), name); // it would not need to be in this table
+                Assert.False(unreleased.IsTask("Another task", code), name);
+                Assert.False(new Unreleased(null).IsTask(name, code), name);
             }
             finally
             {

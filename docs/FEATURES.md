@@ -1,6 +1,6 @@
 # What Consolette can do
 
-Every line of code in this list was compiled and run. **State** says how complete it is: *yes*, *partly* or *no*, with the reason.
+One line of code for every task. Each line was compiled and run. **State** says how complete it is: *yes*, *partly* or *no*, with the reason.
 
 The lines use these names. Everything else in them is the library.
 

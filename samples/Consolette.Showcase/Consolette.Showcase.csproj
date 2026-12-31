@@ -33,6 +33,7 @@
     <EmbeddedResource Include="../../docs/images/programs/*.svg" LogicalName="film:%(Filename)%(Extension)" />
     <!-- Every one of these files becomes a page of the website. -->
     <EmbeddedResource Include="../../docs/SHELLS.md" LogicalName="page:SHELLS.md" Condition="Exists('../../docs/SHELLS.md')" />
+    <EmbeddedResource Include="../../docs/FEATURES.md" LogicalName="page:FEATURES.md" />
     <EmbeddedResource Include="../../docs/pages/*.md" LogicalName="page:%(Filename)%(Extension)" />
   </ItemGroup>
 

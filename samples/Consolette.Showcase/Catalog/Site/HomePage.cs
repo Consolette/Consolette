@@ -88,7 +88,7 @@ internal sealed partial class SiteWriter
         var html = new StringBuilder($"<section class=\"sheet cells ground\"><div class=\"full\"><h2 id=\"components\"><a href=\"#components\">{_topics.Count} components</a></h2><div class=\"poster\">");
         foreach (Topic topic in Chosen.Select(name => _topics.Find(t => t.Name == name)).OfType<Topic>())
             if (CoverOf(topic) is { } example) html.Append(Thumb(example, topic, topic.Name));
-        return html.Append($"</div><p><a class=\"button\" href=\"{ComponentsFile}\">See all {_topics.Count}</a> <a href=\"{ProgramsFile}\">Whole programs to copy</a></p></div></section>\n").ToString();
+        return html.Append($"</div><p><a class=\"button\" href=\"{ComponentsFile}\">See all {_topics.Count}</a> <a href=\"{ProgramsFile}\">Whole programs to copy</a>{(_texts.Exists(text => text.File == TasksFile) ? $" <a href=\"{TasksFile}\">One line for every task</a>" : "")}</p></div></section>\n").ToString();
     }
 
     /// <summary>The command "cui": four lines for a shell with what they print, side by side like the parts of one terminal.</summary>
@@ -159,7 +159,7 @@ internal sealed partial class SiteWriter
         if (start < 0) return "";
         int end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         string html = LinksOfPages(SiteMarkdown.Html(readme[(start + "\n## Speed\n".Length)..(end < 0 ? readme.Length : end)]), "");
-        return $"<section class=\"speed\"><div class=\"full\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2><div class=\"both\">{html}{string.Concat(_texts.Where(IsLong).Select(LinkTo))}</div></div></section>";
+        return $"<section class=\"speed\"><div class=\"full\"><h2 id=\"speed\"><a href=\"#speed\">Speed</a></h2><div class=\"both\">{html}{string.Concat(_texts.Where(text => IsLong(text) && text.File != TasksFile).Select(LinkTo))}</div></div></section>";
 
         static string LinkTo(TextPage text) => $"<p><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a>: {SiteText.Escape(text.Page.Description)}</p>";
     }
