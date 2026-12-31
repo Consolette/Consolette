@@ -11,6 +11,13 @@ public sealed partial class Markdown
     /// <summary>The number of rows of the last picture. A title above the text is not in it.</summary>
     internal int DrawnRows { get; private set; }
 
+    internal override UiComponent HeadingList(MarkdownPlace here, Action<MarkdownPlace> onAnswer)
+    {
+        int top = Headings.Min(heading => heading.Level);
+        return new Select<MarkdownPlace>().Items(Headings, heading => RowKit.Space(2 * (heading.Level - top)) + heading.Text)
+            .Default(here).ShowKeys(false).OnAnswer(onAnswer);
+    }
+
     private void Keep(List<MarkdownPlace> headings, int rows, Row title, bool framed)
     {
         // The first heading can stand in the line of the frame. Everything else begins one row below it.

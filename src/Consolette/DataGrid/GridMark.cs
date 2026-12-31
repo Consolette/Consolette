@@ -16,7 +16,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult> : IMarking
 
     private static T[] MarkedIn(View view) => view.ItemsOf(view.Marked);
 
-    private protected override IMarking? Marking => this;
+    private protected override IMarking? Marking => _whole is null ? this : null; // nobody sees the marks while the details stand in their place
 
     bool IMarking.IsMarked => IsMarked;
 

@@ -366,6 +366,7 @@ public sealed class Member
 | Lines that the user can move | `UI.FullScreen(() => Split.Columns("files", "text").Movable(), keys => keys.Mouse())` | yes, between the areas of a `Split`: with the mouse, or with Tab and the arrows; `Sizes` keeps them for the next time |
 | Mark typed text with the mouse | `UI.FullScreen(() => new TextArea("Notes").StartWith("Call Ann"), keys => keys.Mouse())` | yes: pull the pointer over it, two clicks take a word and three the line, Shift and a click everything up to there |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
+| Read a long entry of a table to its end | `new DataGrid<string>(names).Details(name => $"All about {name}").Browse()` | yes: Enter shows it beside the table or below it, and when it is longer than that, the next Enter on the whole window, where it scrolls and `/` searches in it |
 | Copy rows of a table into a spreadsheet | `UI.Browse("Servers", servers)` | yes: Shift and the arrows, Ctrl+A or the mouse mark them, Ctrl+C copies them with tabs between the cells; `MarkedItems` has them for a key of your own |
 | Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |
 | Open and close JSON or an object | `UI.Browse(JsonView.From(json).Depth(1))` | yes, also what `Depth` and `MaxItems` have left out; `new ObjectView(servers).Browse()` is the same |

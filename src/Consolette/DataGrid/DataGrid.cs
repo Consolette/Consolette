@@ -84,8 +84,10 @@ public sealed class DataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemb
 
     private protected override bool EnterAnswers => !IsLooking && base.EnterAnswers;
 
+    private protected override bool EnterShowsDetails => IsLooking;
+
     private protected override (string Key, string What)[] MainKeys =>
-        IsLooking ? [("Enter", "details"), ("q", "close")] : [("Enter", "take"), ("Esc", "cancel")];
+        IsLooking ? [("Enter", DetailsName), ("q", "close")] : [("Enter", "take"), ("Esc", "cancel")];
 
     private protected override int StartRow(Grown<T> items)
     {

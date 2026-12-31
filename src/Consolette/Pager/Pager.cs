@@ -14,7 +14,7 @@ public sealed partial class Pager : UiBlock<Pager>
 {
     private const int RowsOfAPicture = 10, Sideways = 8;
 
-    private readonly UiComponent _content;
+    private UiComponent _content;
     private readonly LineEditor _editor = new();
     private PagerStyle _style = PagerStyles.Band;
     private bool _wraps, _typing, _help, _keys = true;
@@ -323,7 +323,7 @@ public sealed partial class Pager : UiBlock<Pager>
         int page = _style.PageWidth > 0 ? Math.Min(_style.PageWidth, width < 40 ? width : width - 8) : width, margin = (width - page) / 2;
 
         List<Row> head = framed || height < 3 ? [] : Head(title, page, height, theme);
-        List<Row> below = _help && !still ? Help(page, height, theme, Headings.Count > 0) : [];
+        List<Row> below = _help && !still ? Help(page, height, theme) : [];
         int last = height >= 2 && (_style.Line != PagerLine.None || _typing || _word.Length > 0) ? 1 : 0;
         int free = still ? int.MaxValue : Math.Max(1, height - head.Count - below.Count - last - (framed ? 2 : 0));
         List<Row> rows = Text(framed ? page - 4 : page, free, still, theme);
@@ -527,7 +527,7 @@ public sealed partial class Pager : UiBlock<Pager>
         if (_word.Length > 0) Add(_found.Count == 0 ? Said("not found") : Said($"{_at + 1:N0} of {_found.Count:N0}"), string.Empty,
             _found.Count == 0 ? theme.WarningStyle.Bold(false) : theme.TextStyle);
         int used = row.Columns() + (row.Count > 0 ? 4 : 0), left = room - used;
-        if (!NamesKeys || left < 7 || PromptLook.Keys(left, string.Empty, theme, [.. LineKeys(text, left)]) is not { Count: > 0 } keys) return row.Cut(room);
+        if (!NamesKeys || left < 7 || PromptLook.Keys(left, string.Empty, theme, LineKeys(text, left, theme)) is not { Count: > 0 } keys) return row.Cut(room);
         return row.Pad(used).Put(keys);
 
         void Add(string strong, string quiet, UiStyle style)
@@ -538,23 +538,27 @@ public sealed partial class Pager : UiBlock<Pager>
         }
     }
 
-    private IEnumerable<(string Key, string What)> LineKeys(PagerText text, int room)
+    private (string Key, string What)[] LineKeys(PagerText text, int room, UiTheme theme)
     {
         if (_typing || _outline is not null) return [("Enter", "go there"), ("Esc", "back")];
-        if (text.Rows.Count == 0) return [("q", "close")];
-        List<(string, string)> keys = _word.Length > 0 ? [("n", "next"), ("N", "previous"), ("Esc", "end search")] : [_follows && !_sticks ? ("End", "follow") : _top > 0 && _top + _page >= text.Rows.Count ? ("Home", "start") : ("Space", "next page")];
-        if (_word.Length == 0 && room < 28) return [("q", "close"), .. keys]; // how to close it is the most important one
+        if (text.Rows.Count == 0) return EndKeys;
+        List<(string, string)> keys = _word.Length > 0 ? [("n", "next"), ("N", "previous"), ("Esc", "end search")]
+            : _follows && !_sticks ? [("End", "follow")]
+            : text.Rows.Count <= _page ? []
+            : [_top > 0 && _top + _page >= text.Rows.Count ? ("Home", "start") : ("Space", "next page")];
         if (text.Columns > _room) keys.Add(("←→", "sideways"));
         if (_word.Length == 0) keys.Add(("/", "search"));
         if (Headings.Count > 1) keys.Add(("o", "headings"));
-        return [.. keys, ("q", "close"), ("?", "all keys")];
+        (string, string)[] all = [.. keys, .. EndKeys.Where(key => key.Key != "Esc" || _word.Length == 0), ("?", "all keys")];
+        // How to close it is the most important one, so it comes first where the others would take its room.
+        return _word.Length > 0 || PromptLook.Keys(int.MaxValue, string.Empty, theme, all[..(keys.Count + 1)]).Columns() <= room ? all : [.. EndKeys, .. keys];
     }
 
-    private static List<Row> Help(int width, int height, UiTheme theme, bool headings)
+    private List<Row> Help(int width, int height, UiTheme theme)
     {
         List<(string, string)> names = [("↑↓", "one line"), ("Space b", "one page"), ("d u", "half a page"), ("Home End", "start, end"), ("←→", "sideways"),
-            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), ("q", "close")];
-        if (headings) names.AddRange([("o", "headings"), ("] [", "next, previous heading")]);
+            ("w", "wrap long lines"), ("/", "search"), ("n N", "next, previous"), ("Esc", "end search"), .. EndKeys];
+        if (Headings.Count > 0) names.AddRange([("o", "headings"), ("] [", "next, previous heading")]);
         List<Row> keys = KeyHelp.Own([.. names]).ShowAll().RowsFor(width);
         Row line = RowKit.Of("── ", theme.BorderStyle).Put(Said("Keys"), theme.HeadingStyle).Put(" ", default);
         return [.. new List<Row> { line.Put(RowKit.Repeat('─', width - line.Columns()), theme.BorderStyle) }.Concat(keys).Take(Math.Max(0, height - 3))];

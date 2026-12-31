@@ -20,6 +20,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         /// <summary>The place where the button of the mouse went down, or -1.</summary>
         public int Held { get; init; } = -1;
 
+        /// <summary>The number of the row in the data whose details stand in the place of the table. -1: none, or somebody has taken it out meanwhile.</summary>
+        public int Read { get; init; } = -1;
+
         /// <summary>The numbers of the rows with a check mark. Null in a grid without check marks.</summary>
         public HashSet<int>? Chosen { get; init; }
 
@@ -95,6 +98,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             for (int next = Place + 1; place < 0 && !areNew && next <= Last; next++) place = PlaceIn(next);
             if (place < 0) place = Math.Clamp(areNew ? Place : Last, 0, Math.Max(0, rows.Visible.Length - 1));
             (int anchor, int far) = MarksIn(rows, places);
+            int read = Read < 0 || places is null ? Read : places[Read];
             View view = this with
             {
                 Rows = rows,
@@ -102,11 +106,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
                 Anchor = anchor,
                 Far = far,
                 Held = PlaceIn(Held),
+                Read = read < 0 && Read >= 0 && areNew && rows.Visible.Length > 0 ? rows.Visible[place] : read,
                 Chosen = places is null || Chosen is null ? Chosen : [.. Chosen.Select(row => places[row]).Where(row => row >= 0)],
                 Known = Follow == 0 || areNew || places is null ? Math.Min(Known, rows.Items.Length) : places.AsSpan(0, Known).Length - places.AsSpan(0, Known).Count(-1),
             };
-            // Who marks something, or has the button of the mouse down, needs rows that stand still.
-            return Sticks && view is { Anchor: < 0, Held: < 0 } && !ReferenceEquals(rows.Items, Rows.Items) ? view.At(view.End) : view;
+            // Who marks something, reads a row or has the button of the mouse down needs rows that stand still.
+            return Sticks && view is { Anchor: < 0, Held: < 0, Read: < 0 } && !ReferenceEquals(rows.Items, Rows.Items) ? view.At(view.End) : view;
 
             int PlaceIn(int at)
             {

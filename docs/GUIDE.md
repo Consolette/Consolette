@@ -495,9 +495,9 @@ It also changes known types: `UI.Values.For<DateOnly>().Show(d => d.ToString("dd
 
 ## A lot of data
 
-`UI.Browse` shows any list on the whole window: arrows move, typing filters as in every list, `Ctrl+S` sorts, `Enter`
-shows the details and Esc hides them again, `q` closes it. `UI.Pick` returns the row that the user takes, `UI.PickMany`
-returns several rows.
+`UI.Browse` shows any list on the whole window: arrows move, `/` filters, `Ctrl+S` sorts and `q` closes it. `Enter` shows the details of a row
+and Esc hides them again. When they are longer than their place, the next `Enter` gives them the whole window. There they scroll, and `/` searches
+in them. `UI.Pick` returns the row that the user takes, and `Ctrl+D` shows the details. `UI.PickMany` returns several rows.
 
 ```csharp
 Server[] servers = [new("api-1", "London", 41.5), new("db-1", "Bolton", 78.4), new("cache-1", "Leeds", 63.2)];

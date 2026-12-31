@@ -306,6 +306,7 @@ a whole number from 0 to 255
 add
 again
 all
+all details
 all keys
 all off
 an address like https://example.com

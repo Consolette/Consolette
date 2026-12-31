@@ -7,7 +7,7 @@ namespace Consolette;
 // of the user on top of it. Everything here works with the one view that the picture got at its beginning.
 public abstract partial class GridPrompt<TSelf, T, TResult>
 {
-    private const int RowsOfAPicture = 10, LeastDetails = 28;
+    private const int RowsOfAPicture = 10;
 
     /// <summary>What a table needs besides its cells.</summary>
     /// <param name="First">The rows of a table with one row of data.</param>
@@ -17,8 +17,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private readonly record struct Costs(int First, int Step, int Edge, int Between);
 
     private readonly Dictionary<(TableStyle, bool), Costs> _costs = [];
-    private int _top, _left = 1, _page = RowsOfAPicture, _detailsHigh, _shownColumns;
-    private bool _seesDetails; // they had room in the last picture
+    private int _top, _left = 1, _page = RowsOfAPicture, _shownColumns;
 
     /// <summary>The keys that nobody can guess, for the last line. The most important ones come first.</summary>
     private protected abstract (string Key, string What)[] MainKeys { get; }
@@ -65,24 +64,29 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         if (status && !still) free--;
         bool airy = fills && !IsBare && free >= 15; // room for an empty row below the title
         if (airy) free--;
+        _room = (room, free);
+        if (_whole is not null && fills)
+        {
+            List<Row> whole = Whole(view, theme, active, room, status ? free + 1 : free);
+            return airy ? [[], .. whole] : whole;
+        }
 
         List<Row> below = [];
         if (_help && fills) below = Titled(Said("Keys"), KeyHelp.Own([.. AllKeys]).ShowAll().RowsFor(room), room, theme);
         List<Row> rows;
-        _seesDetails = false;
+        _seesDetails = _cutsDetails = false;
         if (_showsDetails && !InForm && !_help && view.Current >= 0)
         {
-            int table = TableWidth(view, room), beside = room - table - 3;
-            if (beside >= LeastDetails)
+            if (HasRoomBeside(view, room, out int table))
             {
                 rows = Sheet(view, theme, active, table, free);
                 if (TableWidth(view, room) != table) return Body(view, theme, active, room, left); // a row that is seen for the first time was wider than all others
-                rows = Beside(rows, DetailsOf(view).RowsFor(beside), table, free, still, theme);
+                rows = Beside(rows, DetailsOf(view).RowsFor(room - table - 3), table, free, still, theme);
                 _seesDetails = true;
             }
             else
             {
-                _seesDetails = still || free >= 12;
+                _seesDetails = still || free >= LeastRows;
                 if (_seesDetails) below = DetailsBelow(view, theme, room, still ? int.MaxValue : free / 2);
                 rows = Sheet(view, theme, active, room, still ? free : free - below.Count);
             }
@@ -100,56 +104,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             : RowKit.Of(" ", default).Put(Status(view, theme, active, room - 2)).Pad(room).On(theme.Surface));
         else if (InForm && active && _note.Length > 0) rows.Add(RowKit.Of(RowKit.Shorten(_note, room), theme.MutedStyle));
         return rows;
-    }
-
-    private static List<Row> Beside(List<Row> rows, List<Row> details, int width, int free, bool still, UiTheme theme)
-    {
-        int height = still ? Math.Max(rows.Count, details.Count) : free;
-        while (rows.Count < height) rows.Add([]);
-        for (int i = 0; i < height; i++)
-        {
-            // A click behind the texts of a row means the row, up to the line.
-            UiStyle blank = UiStyle.Plain.WithTarget(rows[i].Count > 0 ? rows[i][0].Style.Target : null);
-            rows[i].Pad(width, blank).Put(" │ ", theme.BorderStyle).Put(i < details.Count ? details[i] : []);
-        }
-
-        return rows;
-    }
-
-    /// <summary>
-    /// The details below the table. Their place grows with the highest ones but never gets smaller again, or the table would jump
-    /// with every row.
-    /// </summary>
-    private List<Row> DetailsBelow(View view, UiTheme theme, int room, int most)
-    {
-        List<Row> rows = Titled(NameOf(view.Rows.Items[view.Current]), DetailsOf(view).RowsFor(room), room, theme);
-        _detailsHigh = Math.Max(_detailsHigh, rows.Count);
-        int high = most == int.MaxValue ? rows.Count : Math.Min(_detailsHigh, most);
-        if (rows.Count > high)
-        {
-            int hidden = rows.Count - high + 1;
-            rows = [.. rows.Take(high - 1), RowKit.Of(Said($"… {hidden} more rows"), theme.MutedStyle)];
-        }
-
-        while (rows.Count < high) rows.Add([]);
-        return rows;
-    }
-
-    /// <summary>Rows below a line with a title.</summary>
-    private static List<Row> Titled(string title, List<Row> rows, int room, UiTheme theme)
-    {
-        Row line = RowKit.Of("── ", theme.BorderStyle).Put(RowKit.Shorten(title, Math.Max(1, room - 6)), theme.HeadingStyle).Put(" ", default);
-        return [line.Put(RowKit.Repeat('─', room - line.Columns()), theme.BorderStyle), .. rows];
-    }
-
-    /// <summary>What the program shows about the current row, or the full texts of all columns.</summary>
-    private UiComponent DetailsOf(View view)
-    {
-        T item = view.Rows.Items[view.Current];
-        if (_details is not null) return _details(item) ?? string.Empty;
-        var all = new KeyValueList();
-        foreach (TableColumn<T> column in view.Rows.Columns) all.Add(column.Spec.Header.PlainText, GridRows<T>.TextOf(column, item));
-        return all;
     }
 
     // ------------------------------------------------------------------ the table
@@ -536,6 +490,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
         if (view.Follow > 0 && !view.Sticks && !InText) keys.Insert(0, data is { SortedBy: >= 0, IsDescending: true } ? ("Home", "follow") : ("End", "follow"));
         if (_filtering) return [.. keys, ("↑↓", "move")];
+        keys.AddRange(DetailsKeys);
         if (_shownColumns < data.Columns.Count) keys.Add(("←→", "columns"));
         return TypingFilters ? [.. keys, FilterKey, ("Ctrl+S", Said($"sort by {column}")), ("?", "all keys")]
             : [.. keys, ("/", "filter"), ("s", Said($"sort by {column}")), ("?", "all keys")];

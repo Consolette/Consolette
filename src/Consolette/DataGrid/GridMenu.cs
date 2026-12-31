@@ -39,7 +39,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override Action? TakeMenu()
     {
-        if (_menu is null || Seen is not { Current: >= 0 and var row } view) return null;
+        if (_menu is null || Seen is not { } view || RowFor(view) is not (>= 0 and var row)) return null;
         T item = view.Rows.Items[row];
         return _menu.Take(item, NameOf(item), Reader, () => UiScreen.PlaceOf(this, row), run => _work = () =>
         {

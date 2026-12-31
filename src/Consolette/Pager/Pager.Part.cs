@@ -29,5 +29,16 @@ public sealed partial class Pager : IKeyTaker
 
     // Enter goes one line down only in a pager of its own. Here the program may want it.
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) =>
-        (key.Key != ConsoleKey.Enter || _typing || _outline is not null) && !(key.Key == ConsoleKey.C && key.Modifiers == ConsoleModifiers.Control) && Press(key) == true;
+        (key.Key != ConsoleKey.Enter || _typing || _help || _outline is not null) && !(key.Key == ConsoleKey.C && key.Modifiers == ConsoleModifiers.Control) && Press(key) == true;
+
+    // ------------------------------------------------------------------ inside of a component that hands on the keys itself
+
+    /// <summary>The keys that end the reading, as the last line and the list of all keys name them.</summary>
+    internal (string Key, string What)[] EndKeys { get; set; } = [("q", "close")];
+
+    /// <summary>Shows this instead, at the same place: something that can change while it is read.</summary>
+    internal void Replace(UiComponent content) => (_content, _rereads) = (content.ToRead, true);
+
+    /// <summary>The rows for the picture of another component. The window does not hear of this pager, so Tab does not go to it.</summary>
+    internal List<Row> Inside(int width, int height, UiTheme theme) => Layout(width, height, theme);
 }

@@ -3,7 +3,7 @@ namespace Consolette;
 // The headings of a Markdown text: ] and [ go to the next and the last one, o shows all of them as a list that filters while typing.
 public sealed partial class Pager
 {
-    private Select<MarkdownPlace>? _outline;
+    private UiComponent? _outline; // the list, while it is open
 
     private IReadOnlyList<MarkdownPlace> Headings => (_content as Markdown)?.Headings ?? [];
 
@@ -15,9 +15,7 @@ public sealed partial class Pager
         IReadOnlyList<MarkdownPlace> headings = Headings;
         if (key == 'o')
         {
-            int top = headings.Min(heading => heading.Level);
-            MarkdownPlace here = headings.LastOrDefault(heading => RowOf(heading) <= _top, headings[0]);
-            _outline = new Select<MarkdownPlace>().Items(headings, heading => RowKit.Space(2 * (heading.Level - top)) + heading.Text).Default(here).ShowKeys(false).OnAnswer(heading =>
+            _outline = _content.HeadingList(headings.LastOrDefault(heading => RowOf(heading) <= _top, headings[0]), heading =>
             {
                 _top = RowOf(heading);
                 _outline = null;

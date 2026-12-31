@@ -80,11 +80,12 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override bool UseOwn(ConsoleKeyInfo key)
     {
+        if (TakenByWhole(key)) return true; // the last line names its keys
         if ((!_own.Any && _menu is null) || _help) return false;
         _own.Check(TypingFilters);
         View view = Seen;
-        int row = view.Current;
-        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : view.Rows.Items[row], _filtering) is { } run)
+        int row = RowFor(view);
+        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : view.Rows.Items[row], _whole is null && _filtering) is { } run)
         {
             Work(run);
             return true;
@@ -96,9 +97,11 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// <summary>Does this as soon as the key or the click is used. The user waits for it, so the next key means the rows as they are then.</summary>
     private void Work(Action run) => _work = () =>
     {
+        bool reads = Seen.Read >= 0;
         run();
         ReadAgain();
         TakeOver();
+        if (reads && Seen.Read < 0) LeaveWhole(); // the user has taken out the row that was read
     };
 
     private protected override Action? TakeWork()

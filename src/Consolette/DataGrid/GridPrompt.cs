@@ -16,12 +16,11 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private readonly LineEditor _editor = new();
     private TableStyle _style = TableStyle.Standard;
     private SelectStyle? _look;
-    private Func<T, UiComponent?>? _details;
     private Tuple<string, bool>? _firstSort; // the head of the column, and whether the largest one comes first
     private string _firstFilter = string.Empty;
 
     private int _column;
-    private bool _inHead, _filtering, _help, _showsDetails, _openedDetails, _filteredLater, _typingFilters = true;
+    private bool _inHead, _filtering, _help, _typingFilters = true;
     private Func<T, string, bool>? _fits;
     private Func<T, string>? _searchBy;
 
@@ -77,17 +76,6 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     public TSelf Style(SelectStyle style)
     {
         _look = style ?? throw new ArgumentNullException(nameof(style));
-        return (TSelf)this;
-    }
-
-    /// <summary>
-    /// Shows more about the current row: any component, beside the table when there is room, else below it.
-    /// <c>.Details(s => new KeyValueList().Add("Owner", s.Owner))</c>. Ctrl+D hides it.
-    /// </summary>
-    public TSelf Details(Func<T, UiComponent?> show)
-    {
-        _details = show ?? throw new ArgumentNullException(nameof(show));
-        _showsDetails = true;
         return (TSelf)this;
     }
 
@@ -198,7 +186,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private void Begin(View view)
     {
         (_top, _left, _inHead, _filtering, _help) = (0, 1, false, false, false);
-        (_switched, _note) = (false, string.Empty);
+        (_switched, _note, _whole) = (false, string.Empty, null);
         _column = view.Rows.SortedBy >= 0 ? view.Rows.SortedBy : Math.Min(_column, view.Rows.Columns.Count - 1);
         _editor.Set(view.Rows.FilterText);
     }
@@ -241,20 +229,15 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// <summary>True when Enter also takes the row while the user still types the filter.</summary>
     private protected virtual bool TakesWhileFiltering => TypingFilters;
 
-    private protected void ToggleDetails()
-    {
-        _showsDetails = _openedDetails = !_showsDetails;
-        _filteredLater = false;
-    }
-
-    /// <summary>True when Esc closes the details: they are on the screen, and opening them was the last step.</summary>
-    private bool ClosesDetails => _openedDetails && _seesDetails && !(_filteredLater && (_filtering || Data.FilterText.Length > 0));
-
     private protected override bool UsesWindow => true;
 
     private protected override void Enter()
     {
-        if (_help) _help = false;
+        if (_whole is not null)
+        {
+            if (!TakenByWhole(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false))) ToggleDetails();
+        }
+        else if (_help) _help = false;
         else if (_inHead) Sort();
         else if (_filtering && !TakesWhileFiltering) _filtering = false;
         else Take();
@@ -262,6 +245,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
     private protected override bool Escaped()
     {
+        if (_whole is not null)
+        {
+            if (!TakenByWhole(new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false))) LeaveWhole();
+            return true;
+        }
+
         if (_help || _inHead)
         {
             (_help, _inHead) = (false, false);
@@ -270,7 +259,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
 
         if (ClosesDetails)
         {
-            ToggleDetails();
+            HideDetails();
             return true;
         }
 
@@ -281,11 +270,12 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return true;
     }
 
-    /// <summary>A paste goes into the filter. Where letters are commands it does nothing.</summary>
-    private protected override PasteUse Paste => _filtering || TypingFilters ? PasteUse.Typed : PasteUse.Nothing;
+    /// <summary>A paste goes into the filter, or into the search in the details. Where letters are commands it does nothing.</summary>
+    private protected override PasteUse Paste => (_whole is IKeyTaker text ? text.IsTyping : _filtering || TypingFilters) ? PasteUse.Typed : PasteUse.Nothing;
 
     private protected override bool Use(ConsoleKeyInfo key)
     {
+        if (_whole is not null) return PressInWhole(key);
         if (_help)
         {
             _help = false;
@@ -326,6 +316,7 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     /// </summary>
     private protected override bool Clicked(UiClick click)
     {
+        if (_whole is not null) return false;
         if (_help)
         {
             _help = false;
@@ -421,7 +412,10 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
         return true;
     }
 
-    private protected override void Pasted() => ChangeFilter();
+    private protected override void Pasted()
+    {
+        if (_whole is null) ChangeFilter(); // the search in the details begins with the next key, which the end of a paste is too
+    }
 
     private protected virtual bool Command(ConsoleKeyInfo key)
     {

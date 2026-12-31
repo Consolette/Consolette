@@ -38,6 +38,19 @@ public sealed class PagerTests
         """, Log(60), _ => { }, 60, 8, "app.log");
 
     [Fact]
+    public void The_key_that_closes_is_named_also_where_there_is_little_room()
+    {
+        var wide = new Table([.. Enumerable.Range(1, 20).Select(i => $"Column {i}")]);
+        for (int i = 0; i < 40; i++) wide.Row([.. Enumerable.Range(1, 20).Select(c => (object)(i * c))]);
+        for (int width = 31; width <= 100; width++)
+        {
+            Assert.Contains("q close", Window(Log(60), _ => { }, width));
+            Assert.Contains("q close", Window(Log(60), keys => keys.Type("G"), width));
+            if (width >= 48) Assert.Contains("q close", Window(wide, _ => { }, width));
+        }
+    }
+
+    [Fact]
     public void The_keys_move()
     {
         void Starts(string row, Action<UiKeys> keys) => Assert.StartsWith(row + ":", Window(Log(100), keys, 60, 11)); // 10 rows of text

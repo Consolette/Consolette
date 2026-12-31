@@ -362,12 +362,20 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : IFilteredByTyping
 
 public abstract partial class GridPrompt<TSelf, T, TResult>
 {
-    private protected override bool IsTyping => _filtering || Data.FilterText.Length > 0;
+    private protected override bool IsTyping => _whole is IKeyTaker text ? text.IsTyping : _filtering || Data.FilterText.Length > 0;
 
-    private protected override bool EnterAnswers => !_inHead && (!_filtering || TakesWhileFiltering);
+    private protected override bool EnterAnswers => _whole is null && !_inHead && (!_filtering || TakesWhileFiltering);
 
-    private protected override IEnumerable<(string Key, string Text)> PartKeys =>
-        LineKeysIn(Seen).Where(key => key.Key is not ("q" or "?") && (key.Key != "Esc" || IsTyping)).Append(("Shift+↑↓", "mark"));
+    private protected override (string Key, string Text) AnswerKey => _whole is null ? base.AnswerKey : ("Esc", "back"); // nothing is taken there
+
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => _whole is IKeyTaker text ? WholeKeys(text)
+        : LineKeysIn(Seen).Where(key => key.Key is not ("q" or "?") && (key.Key != "Esc" || IsTyping || ClosesDetails)).Append(("Shift+↑↓", "mark"));
+
+    private (string Key, string Text)[] WholeKeys(IKeyTaker text)
+    {
+        (string Key, string Text)[] keys = [.. text.Keys];
+        return keys.Any(key => key.Key == "Esc") ? keys : [.. keys, ("Esc", "back"), .. OwnNames];
+    }
 }
 
 public abstract partial class CustomPrompt<T>
