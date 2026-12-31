@@ -91,6 +91,9 @@ public abstract class UiOutput
     /// <summary>The place that draws moving pictures. Null: nothing moves here, for example in a pipe.</summary>
     internal LiveStage? Stage => OwnStage?.Here;
 
+    /// <summary>True when the text goes to the console of the program, whatever lies between.</summary>
+    internal virtual bool IsConsole => false;
+
     /// <summary>The output for the code that asks: below a window when it has given the terminal to another program.</summary>
     internal virtual UiOutput Here => this;
 
@@ -185,7 +188,8 @@ public abstract class UiOutput
         return frame.Height;
     }
 
-    private string LineOf(Row row) =>
+    /// <summary>One row as text, with color codes when this output shows them.</summary>
+    internal string LineOf(Row row) =>
         Colors == ColorMode.None ? ScreenText.Visible(string.Concat(row.ConvertAll(part => part.Text))).TrimEnd() : ScreenText.Ansi(row, Colors);
 
     /// <summary>
@@ -226,6 +230,8 @@ public abstract class UiOutput
     {
         private static LiveStage? _moving; // both streams are the same window
         private Stream? _stream;
+
+        internal override bool IsConsole => true;
 
         internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
 

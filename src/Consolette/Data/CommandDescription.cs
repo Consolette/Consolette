@@ -30,6 +30,7 @@ internal static class CommandDescription
             data.Pair("code", code.Code);
             Text(data, "description", code.What);
         }));
+        if (command.Chain.Any(c => c.IsReadOnly)) data.Pair("readOnly", true);
         if (command.Commands.FindAll(c => !c.IsHidden) is not { Count: > 0 } commands) return;
         data.Name("commands");
         data.List(commands, c => Write(data, c, isTop: false), lines: true);
@@ -40,7 +41,7 @@ internal static class CommandDescription
         data.Pair("name", parameter.IsNamed ? parameter.Label : parameter.Name);
         Several(data, "aliases", [.. parameter.Names.Select(name => "--" + name).Concat(parameter.Letters.Select(letter => "-" + letter)).Skip(1)], data.Text);
         Text(data, "description", parameter.Help);
-        if (parameter.Kind == ParameterKind.Count) Type(data, "boolean"); // -vvv: a switch that is repeated, it takes no number
+        if (parameter.Kind == ParameterKind.Count) data.Type("boolean"); // -vvv: a switch that is repeated, it takes no number
         else Schema(data, parameter);
         Text(data, "value", Expected(parameter));
         if (!parameter.HasFallback) data.Pair("required", true);
@@ -55,24 +56,28 @@ internal static class CommandDescription
     // ------------------------------------------------------------------ values
 
     /// <summary>The kind of a value, the words and the numbers that are possible, and what it is when nobody gives it.</summary>
-    public static void Schema(DataWriter data, Parameter parameter)
+    /// <param name="data">Gets it.</param>
+    /// <param name="parameter">The option or argument.</param>
+    /// <param name="isKept">True when the reader keeps it for a while. Then words that can change are only examples.</param>
+    public static void Schema(DataWriter data, Parameter parameter, bool isKept = false)
     {
-        if (parameter.Kind is ParameterKind.Flag or ParameterKind.Count) Type(data, parameter.Kind == ParameterKind.Flag ? "boolean" : "integer");
+        if (parameter.Kind is ParameterKind.Flag or ParameterKind.Count) data.Type(parameter.Kind == ParameterKind.Flag ? "boolean" : "integer");
         else if (parameter is Parameter<IReadOnlyDictionary<string, string>>)
         {
-            Type(data, "object");
+            data.Type("object");
             data.Name("additionalProperties");
-            data.Object(() => Type(data, "string"));
+            data.Object(() => data.Type("string"));
         }
         else if (parameter.IsMany || parameter.Kind == ParameterKind.Rest)
         {
-            Type(data, "array");
+            data.Type("array");
             data.Name("items");
-            data.Object(() => One(data, parameter));
+            data.Object(() => One(data, parameter, isKept));
             if (parameter.AtLeast > 0) data.Pair("minItems", parameter.AtLeast);
         }
-        else One(data, parameter);
+        else One(data, parameter, isKept);
 
+        if (parameter.Kind == ParameterKind.Count) data.Pair("minimum", 0);
         if (parameter.Kind == ParameterKind.Flag && parameter.Fallback is true) data.Pair("default", true);
         if (parameter.FallbackText.Length == 0) return;
         data.Name("default");
@@ -80,11 +85,11 @@ internal static class CommandDescription
         else Value(data, parameter, parameter.Fallback);
     }
 
-    private static void One(DataWriter data, Parameter parameter)
+    private static void One(DataWriter data, Parameter parameter, bool isKept)
     {
         string kind = KindOf(parameter);
-        Type(data, kind);
-        if (parameter.OnlyChoices) Several(data, "enum", parameter.Offered(), word => Word(data, kind, word));
+        data.Type(kind);
+        if (parameter.OnlyChoices && !(isKept && parameter.ChoicesChange)) Several(data, "enum", parameter.Offered(), word => Word(data, kind, word));
         else Several(data, "examples", [.. parameter.Offered().Take(12)], word => Word(data, kind, word));
         if (kind == "string" && !parameter.IsReadByItself && Format(parameter.ValueType) is { } format) data.Pair("format", format);
         if (kind == "string" || Limits(parameter) is not { } limits) return;
@@ -99,7 +104,7 @@ internal static class CommandDescription
         static object? One(object? limit) => limit is Array all ? all.Length == 1 ? all.GetValue(0) : null : limit;
     }
 
-    private static string KindOf(Parameter parameter)
+    public static string KindOf(Parameter parameter)
     {
         if (parameter.IsReadByItself || UI.Values.Find(parameter.ValueType) is not null) return "string"; // only the program knows how it is written
         string kind = ValueText.NameOf(parameter.ValueType) switch
@@ -148,8 +153,6 @@ internal static class CommandDescription
         if (kind == "string") data.Text(word);
         else data.Number(word);
     }
-
-    private static void Type(DataWriter data, string kind) => data.Pair("type", kind);
 
     // ------------------------------------------------------------------ what is not there is not written
 

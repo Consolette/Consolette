@@ -556,6 +556,8 @@ public sealed partial class UiScreen : IDisposable
 
         public override bool IsInteractive => below.IsInteractive;
 
+        internal override bool IsConsole => below.IsConsole;
+
         internal override bool TakesCodes => below.TakesCodes;
 
         public override ColorMode Colors => below.Colors;

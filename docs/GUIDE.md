@@ -875,6 +875,40 @@ has more to say to a program than to a person asks for it: `if (UI.WantsJson) UI
 the exit codes. `shop add --help --json` describes one command. The words for a value are those of JSON Schema, such as `type`, `enum`,
 `minimum` and `default`.
 
+### Tools for AI agents
+
+`.Mcp()` gives the program the command `mcp`, and every other command becomes a tool that an AI agent can use. It sees what a command takes,
+calls it and reads its output:
+
+```csharp
+var app = UI.App("shop", "Manages a small shop")
+    .Json()
+    .Mcp()
+    .Command("list", "Shows all items", c => c.ReadOnly().Do(() => UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]])))
+    .Command("remove", "Takes an item away", c => c.Argument<string>("name", "Its name").Do(name => UI.Ok($"{name} is gone")));
+app.Run(["mcp", "--help"]);
+```
+
+`shop mcp` is started by the agent. A person who types it reads what the agent needs in its list of servers, and which tools it then has:
+
+```json
+{ "mcpServers": { "shop": { "command": "/usr/local/bin/shop", "args": ["mcp"] } } }
+```
+
+Some agents have a command for that, such as `claude mcp add shop -- shop mcp`.
+
+- **`ReadOnly()` promises that a command changes nothing,** with all commands below it. An agent may then use it without asking you every
+  time. `shop mcp --read-only` offers no other commands.
+- **A tool does the same as the command does for a person,** because the program is started anew for every call. With `.Json()` the agent
+  gets the data too.
+- **Nobody is asked anything.** A question ends the command with an error that names what is missing, and `ssh` or `sudo` find no terminal
+  either. A call that the agent takes back gets Ctrl+C. Windows knows no Ctrl+C for such a program, so there it ends at once.
+- **A secret stays yours.** An option with `.AskSecret()` and `.FromEnvironment("SHOP_TOKEN")` is no part of the tool as soon as the list of
+  servers has the variable: `"env": { "SHOP_TOKEN": "…" }`.
+- **The output belongs to the agent,** so write nothing with `Console.WriteLine` before `Run(args)`.
+
+It speaks the Model Context Protocol, the version of July 2026 and the ones before it.
+
 ## Small programs
 
 A native program is one file that starts at once and needs no .NET. It carries only the parts of the library that it uses:

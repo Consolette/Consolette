@@ -144,7 +144,7 @@ public sealed class {this} : UiCommandBase<{this}>
     public {this} OneOf(IEnumerable<KeyValuePair<string, T{n}>> values)
     {{
         var all = new Dictionary<string, T{n}>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }}
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>

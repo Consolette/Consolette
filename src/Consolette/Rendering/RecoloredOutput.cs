@@ -5,6 +5,8 @@ internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutp
 {
     public override bool IsInteractive => inner.IsInteractive;
 
+    internal override bool IsConsole => inner.IsConsole;
+
     internal override bool TakesCodes => inner.TakesCodes;
 
     internal override bool HasSigns => inner.HasSigns;

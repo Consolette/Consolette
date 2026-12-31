@@ -215,7 +215,7 @@ public sealed class UiCommand<T1> : UiCommandBase<UiCommand<T1>>
     public UiCommand<T1> OneOf(IEnumerable<KeyValuePair<string, T1>> values)
     {
         var all = new Dictionary<string, T1>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -378,7 +378,7 @@ public sealed class UiCommand<T1, T2> : UiCommandBase<UiCommand<T1, T2>>
     public UiCommand<T1, T2> OneOf(IEnumerable<KeyValuePair<string, T2>> values)
     {
         var all = new Dictionary<string, T2>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -542,7 +542,7 @@ public sealed class UiCommand<T1, T2, T3> : UiCommandBase<UiCommand<T1, T2, T3>>
     public UiCommand<T1, T2, T3> OneOf(IEnumerable<KeyValuePair<string, T3>> values)
     {
         var all = new Dictionary<string, T3>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -707,7 +707,7 @@ public sealed class UiCommand<T1, T2, T3, T4> : UiCommandBase<UiCommand<T1, T2, 
     public UiCommand<T1, T2, T3, T4> OneOf(IEnumerable<KeyValuePair<string, T4>> values)
     {
         var all = new Dictionary<string, T4>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -873,7 +873,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5> : UiCommandBase<UiCommand<T1, 
     public UiCommand<T1, T2, T3, T4, T5> OneOf(IEnumerable<KeyValuePair<string, T5>> values)
     {
         var all = new Dictionary<string, T5>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -1040,7 +1040,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6> : UiCommandBase<UiCommand<
     public UiCommand<T1, T2, T3, T4, T5, T6> OneOf(IEnumerable<KeyValuePair<string, T6>> values)
     {
         var all = new Dictionary<string, T6>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -1208,7 +1208,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7> : UiCommandBase<UiComm
     public UiCommand<T1, T2, T3, T4, T5, T6, T7> OneOf(IEnumerable<KeyValuePair<string, T7>> values)
     {
         var all = new Dictionary<string, T7>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>
@@ -1314,7 +1314,7 @@ public sealed class UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> : UiCommandBase<Ui
     public UiCommand<T1, T2, T3, T4, T5, T6, T7, T8> OneOf(IEnumerable<KeyValuePair<string, T8>> values)
     {
         var all = new Dictionary<string, T8>(values, StringComparer.OrdinalIgnoreCase);
-        return ParseWith(word => all[word]).OneOf(() => all.Keys);
+        return ParseWith(word => all[word]).OneOf([.. all.Keys]);
     }
 
     /// <summary>The option before may stand alone, and then has this value: <c>--port</c> or <c>--port=8080</c>.</summary>

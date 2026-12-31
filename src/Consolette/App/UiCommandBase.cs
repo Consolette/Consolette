@@ -71,9 +71,8 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     {
         ArgumentNullException.ThrowIfNull(build);
         var command = new CommandDefinition(name, help.Plain(), Definition) { Section = Definition.NextCommandSection };
-        if (command.Names.FirstOrDefault(n => Definition.Find(n) is not null) is { } twice) throw new ArgumentException($"\"{Definition.Name}\" already has a command \"{twice}\".");
         build(new UiCommand(command));
-        Definition.Commands.Add(command);
+        Definition.Add(command);
         return Self;
     }
 
@@ -173,14 +172,19 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     }
 
     /// <summary>The words that are allowed for the option or argument before. Tab offers them.</summary>
-    public TSelf OneOf(params string[] words) => OneOf(() => words);
+    public TSelf OneOf(params string[] words)
+    {
+        OneOf(() => words);
+        Last(nameof(OneOf)).ChoicesChange = false;
+        return Self;
+    }
 
     /// <summary>The words that are allowed for the option or argument before, looked up when they are needed.</summary>
     public TSelf OneOf(Func<IEnumerable<string>> words)
     {
         Parameter last = Last(nameof(OneOf));
         last.Choices = words;
-        last.OnlyChoices = true;
+        last.OnlyChoices = last.ChoicesChange = true;
         return Self;
     }
 
@@ -229,6 +233,23 @@ public abstract class UiCommandBase<TSelf> : UiCommandBase
     public TSelf Json()
     {
         DataOutput.Offer(Definition);
+        return Self;
+    }
+
+    /// <summary>
+    /// Adds the command <c>mcp</c>: AI agents use the others as tools then, over the Model Context Protocol. Behind one command it offers only
+    /// that one and those below it.
+    /// </summary>
+    public TSelf Mcp()
+    {
+        ToolCommand.Offer(Definition);
+        return Self;
+    }
+
+    /// <summary>Promises that this command and those below it change nothing, so an AI agent may use them without asking. See <see cref="Mcp"/>.</summary>
+    public TSelf ReadOnly()
+    {
+        Definition.IsReadOnly = true;
         return Self;
     }
 

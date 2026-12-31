@@ -90,6 +90,12 @@ jobs:
       - name: Questions to the terminal (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/ask_check.py
+      - name: An AI agent uses the commands of a program (pipes and pty)
+        if: runner.os == 'Linux'
+        run: python3 tests/terminal/agent_check.py
+      - name: An AI agent uses the commands of a program (Windows)
+        if: runner.os == 'Windows'
+        run: python tests/terminal/agent_check.py
       - name: Dialogs, messages and the guide (pty and pipes)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/layer_check.py

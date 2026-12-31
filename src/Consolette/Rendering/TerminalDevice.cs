@@ -30,6 +30,15 @@ internal abstract class TerminalDevice : IDisposable
         }
     }
 
+    /// <summary>
+    /// This program and all that it starts have no terminal from now on, so none of them can ask there for a password or an answer. On Windows a
+    /// program without a window has none already, see <see cref="WindowsTerminal.Open"/>.
+    /// </summary>
+    public static void Leave()
+    {
+        if (!OperatingSystem.IsWindows()) UnixTerminal.LeaveIt();
+    }
+
     /// <summary>False for a program in the background ("tool &amp;"): the system stops it when it wants a key.</summary>
     public virtual bool IsInFront => true;
 
@@ -109,6 +118,19 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
         if (output >= 0) return new UnixTerminal(input, output);
         _ = close(input);
         return null;
+    }
+
+    /// <summary>
+    /// Begins a session of its own, which has no terminal. The system does not allow that to the first program of a group, so that one gives the
+    /// terminal back.
+    /// </summary>
+    public static void LeaveIt()
+    {
+        if (setsid() >= 0 || getsid(0) == Environment.ProcessId) return; // the first program of a session stops all others when it gives it back
+        int terminal = open("/dev/tty", ReadWrite);
+        if (terminal < 0) return;
+        _ = ioctl(terminal, OperatingSystem.IsLinux() ? (nuint)0x5422 : 0x20007471); // TIOCNOTTY
+        _ = close(terminal);
     }
 
     /// <summary>
@@ -259,6 +281,15 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
 
     [LibraryImport("libc")]
     private static partial void cfmakeraw(byte* settings);
+
+    [LibraryImport("libc")]
+    private static partial int setsid();
+
+    [LibraryImport("libc")]
+    private static partial int getsid(int process);
+
+    [LibraryImport("libc")]
+    private static partial int ioctl(int file, nuint request);
 }
 
 internal static unsafe partial class NativeTerminal

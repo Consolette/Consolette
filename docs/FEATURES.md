@@ -391,6 +391,7 @@ public sealed class Member
 | Test a command line | `UI.App("a", "A").Do(() => UI.Ok("done")).Test("").Output.Contains("done")` | yes |
 | Data for other programs | `UI.App("a", "A").Json().Command("list", "All", c => c.Do(() => UI.Table(["Name"], [["Ann"]]))).Run(["list", "--json"])` | yes: tables, lists, trees and objects; everything else goes to the error stream |
 | A description for other programs | `UI.App("a", "A").Json().Command("add", "Adds", c => c.Option("count", "How many", 1).Do(n => { })).Run(["--help", "--json"])` | yes: every command, what each value can be, examples and exit codes |
+| Tools for AI agents | `UI.App("a", "A").Mcp().Command("list", "All", c => c.ReadOnly().Do(() => UI.Ok("Ann"))).Run(["mcp"])` | yes: every command is a tool of the Model Context Protocol, `ReadOnly()` says that one changes nothing |
 
 ## Terminals, pipes and build servers
 

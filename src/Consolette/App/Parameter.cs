@@ -81,6 +81,9 @@ internal abstract class Parameter
     /// <summary>Only the choices are allowed; without this they are only offered.</summary>
     public bool OnlyChoices { get; set; }
 
+    /// <summary>The choices are looked up when they are needed, so they can be other ones a moment later.</summary>
+    public bool ChoicesChange { get; set; }
+
     public PathKind Path { get; set; }
 
     public bool MustExist { get; set; }

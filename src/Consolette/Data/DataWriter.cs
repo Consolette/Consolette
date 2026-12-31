@@ -57,6 +57,9 @@ internal sealed class DataWriter
         Value(value);
     }
 
+    /// <summary>The kind of what stands in this object, as JSON Schema and the tools of agents call it.</summary>
+    public void Type(string kind) => Pair("type", kind);
+
     /// <summary>An object for things that have a title each. A name that comes twice gets a number.</summary>
     public void Object<T>(IEnumerable<T> items, Func<T, string> name, Action<T> write)
     {

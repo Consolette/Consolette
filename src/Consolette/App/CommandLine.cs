@@ -167,6 +167,13 @@ internal sealed class CommandLine(CommandDefinition root)
         return new UsageError(Said($"\"{Command.FullName}\" has no option {shown}.") + hint);
     }
 
+    /// <summary>True when a switch is on. It is read before all others, so a value that is missing there does not matter.</summary>
+    public bool IsOn(Parameter flag)
+    {
+        string? word = Given.TryGetValue(flag, out List<string?>? words) ? words[^1] : flag.Environment is { } name ? Environment.GetEnvironmentVariable(name) : null;
+        return !string.IsNullOrEmpty(word) && flag.Read([word]) is true;
+    }
+
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
     public CommandValues Resolve(Func<string, string?> environment)
     {

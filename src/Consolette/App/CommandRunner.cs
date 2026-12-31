@@ -126,7 +126,7 @@ internal sealed class CommandRunner(CommandDefinition root)
         PromptLoop.IsFromUser(error) || (!error.CancellationToken.CanBeCanceled && error.InnerException is not TimeoutException);
 
     /// <summary>The first Ctrl+C (or a stop from the system) asks the command to end. The second one ends the program.</summary>
-    private sealed class Signals : IDisposable
+    internal sealed class Signals : IDisposable
     {
         private readonly PosixSignalRegistration[] _all;
 

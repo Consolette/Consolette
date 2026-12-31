@@ -31,6 +31,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 "{0}" is not possible here.
 "{0}" is one word too many.
 "{0}" needs a command.
+"{0}" takes no "{1}".
 (choose)
 (empty)
 (no data)
@@ -58,6 +59,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 A new name is possible too.
 A secret text is not copied
 A text with spaces needs quotes.
+An AI agent starts this command by itself. Its list of servers needs this:
 Arguments
 At least {0}, please
 At most {0} can be chosen, not {1}.
@@ -72,6 +74,7 @@ Ctrl+V has the text, the clipboard does not
 Ctrl+Z and Enter end the text.
 Did you mean {0}?
 Done
+Done. It wrote nothing.
 Drawing
 Drives
 End
@@ -81,6 +84,8 @@ Enter tries again
 Error
 Esc again throws the text away
 Examples
+Exit code {0}
+Exit code {0}: {1}
 Exit codes
 File
 Files
@@ -93,6 +98,7 @@ Home
 Hues
 Info
 It comes from the variable {0}.
+It wrote {0} characters more, which are not here.
 Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
 January, February, March, April, May, June, July, August, September, October, November, December
 Keys
@@ -118,6 +124,8 @@ No {0} in this folder
 Nothing found
 Nothing matches "{0}"
 Nothing matches "{0}".
+Offers only the commands that change nothing
+Offers the commands to AI agents as tools
 Only the line ends are different.
 Only {0} can be chosen.
 Options
@@ -210,6 +218,8 @@ The text is 1 character too long
 The text is {0} characters too long
 The two are not the same. Type both again.
 Theme
+Then it has these tools:
+There are no commands that it can use.
 There is no completion for "{0}".
 There is no file "{0}".
 There is no folder "{0}"
@@ -279,6 +289,7 @@ cancelled
 caused by
 change
 change unknown
+changes nothing
 checking
 choose
 choose all visible rows
@@ -490,6 +501,7 @@ yesterday
 {0} skipped
 {0} stopped
 {0} takes no value.
+{0} takes one value.
 {0} to {1}
 {0} values
 {0} values, lowest {1}, highest {2}, last {3}

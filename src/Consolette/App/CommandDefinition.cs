@@ -12,7 +12,10 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     public string Name => Names[0];
 
-    public string Help { get; } = help;
+    public string Help => Says?.Invoke() ?? help;
+
+    /// <summary>The help of a command of the library, in the language of the moment.</summary>
+    public Func<string>? Says { get; init; }
 
     public CommandDefinition? Parent { get; } = parent;
 
@@ -21,6 +24,12 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
     public string? Section { get; set; }
 
     public bool IsHidden { get; set; }
+
+    /// <summary>The program promises that this command and those below it change nothing.</summary>
+    public bool IsReadOnly { get; set; }
+
+    /// <summary>True for a command that another program starts and talks to. It is not one of the commands that the program is for.</summary>
+    public bool IsServer { get; init; }
 
     public List<Parameter> Parameters { get; } = [];
 
@@ -61,6 +70,9 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
     /// <summary>Runs this command and those below it, or their help, in another way, for example with the data as JSON. The output gets the messages.</summary>
     public Func<CommandLine, UiOutput, Func<Task<int>>, Task<int>>? Around { get; set; }
 
+    /// <summary>The option <c>--json</c> of this command and those below it.</summary>
+    public Parameter? JsonOption { get; set; }
+
     /// <summary>This command and everything below it.</summary>
     public IEnumerable<CommandDefinition> All => Commands.SelectMany(c => c.All).Prepend(this);
 
@@ -91,6 +103,14 @@ internal sealed class CommandDefinition(string names, string help, CommandDefini
 
     /// <summary>The same with a message in the language of the user.</summary>
     public void Need(Func<CommandValues, bool> ok, Func<string> message) => Rules.Add(new CommandRule(ok, message, Arguments.Any()));
+
+    /// <summary>Adds a command below this one. The one for other programs stays the last.</summary>
+    public void Add(CommandDefinition command)
+    {
+        if (command.Names.FirstOrDefault(n => Find(n) is not null) is { } twice) throw new ArgumentException($"\"{Name}\" already has a command \"{twice}\".");
+        int server = Commands.FindIndex(c => c.IsServer);
+        Commands.Insert(server < 0 ? Commands.Count : server, command);
+    }
 
     public void Add(Parameter parameter)
     {

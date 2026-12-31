@@ -101,6 +101,20 @@ public static class AppExamples
                         .Do((name, count) => UI.Ok($"{count} x {name}")));
                 app.Run(["add", "--help", "--json"]);
                 """),
+        Example.Of("App", "Tools for AI agents", "With .Mcp() an AI agent uses every command as a tool. Typed by a person, shop mcp says what the agent needs.",
+            () => UI.Test(() => Tools().Run(["mcp"]), width: 76),
+            code: """
+                UI.App("shop", "Manages a small shop")
+                    .Json()
+                    .Mcp()
+                    .Command("list", "Shows all items", c => c
+                        .ReadOnly()
+                        .Do(() => UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]])))
+                    .Command("remove", "Takes an item away", c => c
+                        .Argument<string>("name", "Its name")
+                        .Do(name => UI.Ok($"{name} is gone")))
+                    .Run(["mcp"]);
+                """),
         Example.Of("App", "Its own shell", "Started without arguments the program asks for one command after the other. Tab, colors, a history and help work at once.",
             () => UI.Test(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter(), width: 60),
             code: """
@@ -137,6 +151,16 @@ public static class AppExamples
             UI.Heading("In the shop");
             UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]]);
         }));
+
+    private static UiCommandBase Tools() => UI.App("shop", "Manages a small shop")
+        .Json()
+        .Mcp()
+        .Command("list", "Shows all items", c => c
+            .ReadOnly()
+            .Do(() => UI.Table(["Item", "In stock"], [["Apple", 3], ["Pear", 12]])))
+        .Command("remove", "Takes an item away", c => c
+            .Argument<string>("name", "Its name")
+            .Do(name => UI.Ok($"{name} is gone")));
 
     private static UiCommand Deploy() => UI.App("site", "Works with a website")
         .Command("deploy", "Brings it online", c => c

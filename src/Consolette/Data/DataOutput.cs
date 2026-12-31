@@ -13,10 +13,10 @@ internal sealed class DataOutput(UiOutput result, UiOutput messages) : UiOutput
     {
         var wants = new Parameter<bool>(ParameterKind.Flag, "json", string.Empty) { HasFallback = true, Says = () => Said("Write the data as JSON") };
         command.Add(wants);
+        command.JsonOption = wants;
         command.Around = async (line, errors, work) =>
         {
-            string? word = line.Given.TryGetValue(wants, out List<string?>? words) ? words[^1] : wants.Environment is { } name ? Environment.GetEnvironmentVariable(name) : null;
-            if (string.IsNullOrEmpty(word) || wants.Read([word]) is not true) return await work().ConfigureAwait(false);
+            if (!line.IsOn(wants)) return await work().ConfigureAwait(false);
             int code = 0;
             await UI.WithData(errors, async () => code = await work().ConfigureAwait(false)).ConfigureAwait(false);
             return code;
@@ -24,6 +24,8 @@ internal sealed class DataOutput(UiOutput result, UiOutput messages) : UiOutput
     }
 
     public UiOutput Result => result;
+
+    internal override bool IsConsole => result.IsConsole;
 
     internal override UiOutput ForPeople => result.IsInteractive ? result : messages;
 
