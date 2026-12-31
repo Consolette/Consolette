@@ -11,7 +11,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
     {
         public bool Known { get; set; }
 
-        public int Thread { get; set; } // the one that added it
+        public Thread? Thread { get; set; } // the one that added it
 
         public bool Begin { get; set; }
 
@@ -52,17 +52,27 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
         }
     }
 
-    /// <summary>A new task can still say that it begins later or is not necessary, so its line waits for a moment.</summary>
+    /// <summary>
+    /// A new task can still say that it begins later or is not necessary, so its line waits for a moment. On a busy computer a thread needs longer
+    /// for its next word: while it works, the line waits up to half a second.
+    /// </summary>
     private void Wait(ProgressTask task, ProgressColumns columns)
     {
-        (task.Told.Known, task.Told.Thread) = (true, Environment.CurrentManagedThreadId);
+        (task.Told.Known, task.Told.Thread) = (true, Thread.CurrentThread);
         _new.Add(task);
+        TimeSpan moment = TimeSpan.FromMilliseconds(100);
+        int moments = 5;
         ITimer? timer = null;
         timer = progress.Clock.CreateTimer(_ =>
         {
             try
             {
-                lock (_gate) SayNew(_new.GetRange(0, _new.IndexOf(task) + 1), columns); // those behind it still have their moment
+                lock (_gate)
+                {
+                    List<ProgressTask> due = _new.GetRange(0, _new.IndexOf(task) + 1); // those behind it still have their moment
+                    if (--moments > 0 && due.Exists(one => Works(one.Told.Thread))) return;
+                    SayNew(due, columns);
+                }
             }
             catch (Exception)
             {
@@ -70,8 +80,12 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
             }
 
             timer?.Dispose();
-        }, null, TimeSpan.FromMilliseconds(100), Timeout.InfiniteTimeSpan);
+        }, null, moment, moment);
     }
+
+    /// <summary>False for a thread that waits or has ended: it has said everything about its new tasks.</summary>
+    private static bool Works(Thread? thread) =>
+        thread is not null && thread != Thread.CurrentThread && (thread.ThreadState & (ThreadState.WaitSleepJoin | ThreadState.Stopped)) == 0;
 
     /// <summary>
     /// The new tasks that have their line before the news of this one: what the same thread has added, because it is done with that.
@@ -80,7 +94,7 @@ internal sealed class ProgressLines(Progress progress, UiOutput output)
     private List<ProgressTask> Ready(ProgressTask task)
     {
         bool ends = task.Now().State.IsEnd();
-        return _new.FindAll(one => ends || one == task || one.Told.Thread == Environment.CurrentManagedThreadId);
+        return _new.FindAll(one => ends || one == task || one.Told.Thread == Thread.CurrentThread);
     }
 
     /// <summary>One that is new may have ended already, but all of them began before.</summary>

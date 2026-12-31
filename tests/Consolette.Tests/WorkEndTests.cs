@@ -85,6 +85,27 @@ public sealed class WorkEndTests
         copy.Done();
     }), MemoryScreen.Pipe()));
 
+    [Theory]
+    [InlineData(0.4, "– Sign: skipped, no key")]
+    [InlineData(0.5, "▸ Sign\n– Sign: skipped, no key")] // it does not wait forever
+    public void A_thread_that_still_works_has_more_time_to_say_that_its_task_begins_later(double seconds, string shown) => Film.Shows(shown, Play(pipe => UI.Progress(p =>
+    {
+        ProgressTask? sign = null;
+        bool goesOn = false;
+        var busy = new Thread(() =>
+        {
+            Volatile.Write(ref sign, p.Add("Sign", 1));
+            while (!Volatile.Read(ref goesOn)) Thread.SpinWait(50);
+            sign!.Later();
+        });
+        busy.Start();
+        while (Volatile.Read(ref sign) is null) Thread.Sleep(1);
+        pipe.Wait(seconds);
+        Volatile.Write(ref goesOn, true);
+        busy.Join();
+        sign!.Skip("no key");
+    }), MemoryScreen.Pipe()));
+
     [Fact]
     public void An_end_on_another_thread_comes_after_everything_that_began_before_it() => Film.Shows("""
         ▸ Copy
