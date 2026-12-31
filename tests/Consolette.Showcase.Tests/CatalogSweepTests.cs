@@ -116,6 +116,20 @@ public sealed class CatalogSweepTests
         }
     }
 
+    /// <summary>What a program has shown in a wide window lies cut in a narrow picture, so it runs for every width.</summary>
+    [Theory]
+    [InlineData("Tools for AI agents", "Its list of servers needs this:")]
+    [InlineData("Its own shell", "Type help to see the commands, and exit to leave.")]
+    public void The_picture_of_a_program_has_whole_lines_on_a_phone_too(string name, string line)
+    {
+        Example example = Catalog.Catalog.ForComponent("App").Single(e => e.Name == name);
+        foreach (int width in new[] { 64, 40 })
+        {
+            string words = string.Join(' ', Text(example.Draw(UiThemes.Aurora, width)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            Assert.Contains(line, words, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void Every_component_has_five_examples()
     {

@@ -102,7 +102,7 @@ public static class AppExamples
                 app.Run(["add", "--help", "--json"]);
                 """),
         Example.Of("App", "Tools for AI agents", "With .Mcp() an AI agent uses every command as a tool. Typed by a person, shop mcp says what the agent needs.",
-            () => UI.Test(() => Tools().Run(["mcp"]), width: 76),
+            () => new Typed(() => Tools().Run(["mcp"])),
             code: """
                 UI.App("shop", "Manages a small shop")
                     .Json()
@@ -116,7 +116,7 @@ public static class AppExamples
                     .Run(["mcp"]);
                 """),
         Example.Of("App", "Its own shell", "Started without arguments the program asks for one command after the other. Tab, colors, a history and help work at once.",
-            () => UI.Test(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter(), width: 60),
+            () => new Typed(() => Shop().Run([]), keys => keys.Type("add pear").Enter().Type("ad fig").Enter().Type("exit").Enter()),
             code: """
                 UI.App("shop", "Manages a small shop")
                     .Command("add", "Adds an item", c => c
@@ -128,6 +128,19 @@ public static class AppExamples
                     .Run(args);
                 """),
     ];
+
+    /// <summary>What a program shows in a window that is as wide as the picture. On a phone the ends of its lines would be missing.</summary>
+    private sealed class Typed(Action program, Action<UiKeys>? keys = null) : UiPart
+    {
+        private readonly Dictionary<int, Recording> _shown = [];
+
+        protected override UiComponent Build()
+        {
+            int width = Math.Min(Width, 76);
+            if (!_shown.TryGetValue(width, out Recording? shown)) _shown[width] = shown = UI.Test(program, keys, width);
+            return shown;
+        }
+    }
 
     private static UiCommandBase Shop() => UI.App("shop", "Manages a small shop")
         .Command("add", "Adds an item", c => c.Argument<string>("name", "Its name").Do(name => UI.Ok($"{name} is in the shop")))
