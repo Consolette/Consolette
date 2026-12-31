@@ -85,6 +85,7 @@ Numbers and dates are easy to read without a format, and they look the same on e
 
 Every place that shows a text, from a title to a question and a cell, reads tags such as `<b>…</>` and formats such as `{size:bytes}` in `$"…"`, and a
 value in `{…}` is never read as a tag. A string without the `$` is shown exactly as it is; `UI.Markup(text)` reads the tags of a string from a file.
+A color from a variable needs no tag: `UI.Say("Hot", color)`, or `UI.Line("It is ").Styled("hot", color)` for a part of a line.
 C# makes a plain string of `ok ? $"…" : $"…"`, so there every half needs its own line: `UI.Say(ok ? UI.Line($"<success>up</>") : UI.Line($"<error>down</>"))`.
 
 ```csharp
@@ -187,7 +188,7 @@ config  +1 -1
 1 + port = 9090
 ```
 
-`UI.CatchErrors()` at the start of a program shows every error that nobody catches in this way, and gives the terminal back.
+`UI.CatchErrors()` at the start of a program shows every error that nobody catches in this way, and gives the terminal back. After a change of a program that is only one file, .NET itself does not know the lines any more; `dotnet run --no-cache app.cs` brings them back.
 
 `UI.Code(code, "csharp")` shows code in colors, `UI.Markdown(text)` a README, `UI.Error(exception)` an error with your own lines first, `UI.Dump(value)` any object, and `UI.Hex(bytes)` bytes.
 
