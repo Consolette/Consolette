@@ -400,6 +400,7 @@ open all below
 options
 or
 or the variable {0}
+original size
 other end
 paused
 paused:
@@ -414,6 +415,7 @@ show all
 show it
 show more
 sideways
+size
 skipped
 skipped:
 skipped: {0}

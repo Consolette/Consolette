@@ -65,6 +65,19 @@ public static class SplitExamples
                 .Area("right", right => right.Share(1).Min(12))
                 .Width(60)
                 .Height(7)),
+        Movie.Played("Split", "Lines to move", "The user moves them, with the mouse or with Tab and the arrows. Two clicks or Enter bring the first size back.",
+            """
+            var screen = Split.Columns("servers", "right").Area("servers", a => a.Size(14)).Movable();
+            screen["right"].Rows("load", "log");
+            screen["servers"].Show(new Select<string>("Servers").Items(["api-1", "api-2", "db-1"]));
+            screen["load"].Show(new BarChart().Add("api-1", 42).Add("api-2", 17).Add("db-1", 63));
+            screen["log"].Title("Log").Show("10:41 api-2 is back");
+
+            UI.FullScreen(screen, keys => keys.Mouse());
+            """,
+            Movable,
+            (keys, look) => keys.Look(look).Drag(14, 3, 19, 3).Look(look).Drag(19, 3, 25, 3).Look(look)
+                .Tab(2).Look(look).Up().Look(look).Up().Look(look).Enter().Look(look).Type("q"), still: 2),
         Example.Of("Split", "Hide an area", "The others get its room. Show brings it back.",
             () => new Split("head", "log", "foot")
                 .Area("log", log => log.Hide())
@@ -79,6 +92,16 @@ public static class SplitExamples
                 .Show("content", UI.Markup("<success>1,420</> orders\n<warning>38</> returns"))
                 .Style(style)),
     ];
+
+    private static void Movable()
+    {
+        Split screen = Split.Columns("servers", "right").Area("servers", a => a.Size(14)).Movable();
+        screen["right"].Rows("load", "log");
+        screen["servers"].Show(new Select<string>("Servers").Items(["api-1", "api-2", "db-1"]));
+        screen["load"].Show(new BarChart().Add("api-1", 42).Add("api-2", 17).Add("db-1", 63));
+        screen["log"].Title("Log").Show("10:41 api-2 is back");
+        UI.FullScreen(screen, keys => keys.Mouse());
+    }
 }
 
 /// <summary>Programs that use the whole window.</summary>

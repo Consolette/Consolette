@@ -145,7 +145,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         }
     }
 
-    bool IQuestion.Drag(UiDrag drag)
+    bool IQuestion.Drag(TextDrag drag)
     {
         if (_stage != PromptStage.Open || !Dragged(drag)) return false;
         EndNote();
@@ -176,7 +176,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     private protected virtual bool Clicked(UiClick click) => !click.IsBehind && ClickMap.KeyOf(click.Item) is { } key && Use(key);
 
     /// <summary>Uses a movement with the button down, for a question with a text that can be marked. False when nothing has changed.</summary>
-    private protected virtual bool Dragged(UiDrag drag) => false;
+    private protected virtual bool Dragged(TextDrag drag) => false;
 
     /// <summary>Uses a movement without a button, for a question that shows what is below the pointer.</summary>
     private protected virtual void Hovered(UiClick click)

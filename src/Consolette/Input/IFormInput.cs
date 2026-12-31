@@ -98,7 +98,7 @@ internal interface IQuestion
     bool Click(UiClick click, Func<bool>? enter);
 
     /// <summary>The pointer moves with the button down after a click on the text of this question. False when nothing has changed.</summary>
-    bool Drag(UiDrag drag);
+    bool Drag(TextDrag drag);
 
     /// <summary>The pointer moves without a button.</summary>
     void Hover(UiClick click);

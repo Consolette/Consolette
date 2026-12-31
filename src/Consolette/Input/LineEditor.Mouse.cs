@@ -9,7 +9,7 @@ namespace Consolette;
 /// <param name="Rows">How many rows the pointer is above the text (below 0) or below it.</param>
 /// <param name="Edge">-1 in the first row of the window when the text begins there, 1 in the last one when it ends there: nobody can go further.</param>
 /// <param name="Rests">The pointer has not moved. This one is only for a text that scrolls, because the pointer is where it goes on.</param>
-internal readonly record struct UiDrag(int Item, int Side, int Column, int Rows, int Edge, bool Rests);
+internal readonly record struct TextDrag(int Item, int Side, int Column, int Rows, int Edge, bool Rests);
 
 // The mouse: a press puts the cursor somewhere, two mark a word and three the line. With the button down the mark follows the pointer.
 internal sealed partial class LineEditor

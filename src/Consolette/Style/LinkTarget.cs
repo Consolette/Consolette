@@ -24,7 +24,7 @@ internal sealed class LinkTarget
 
     private LinkTarget(string address, int number) => (Address, Number) = (address, number);
 
-    private LinkTarget(IKeyTaker part, int item, LinkTarget? below, int number) : this(string.Empty, number) => (Part, Item, Below) = (part, item, below);
+    private LinkTarget(IKeyTaker part, int item, LinkTarget? below, int row, int number) : this(string.Empty, number) => (Part, Item, Below, Row) = (part, item, below, row);
 
     ~LinkTarget()
     {
@@ -47,6 +47,9 @@ internal sealed class LinkTarget
 
     /// <summary>What was clicked in the part, for example the number of a row, or -1 for the part itself.</summary>
     public int Item { get; }
+
+    /// <summary>The row of the part, counted from its top, or -1 when nobody has said it.</summary>
+    public int Row { get; } = -1;
 
     /// <summary>The real link that stands in the same place.</summary>
     public LinkTarget? Below { get; }
@@ -88,13 +91,13 @@ internal sealed class LinkTarget
     }
 
     /// <summary>A place to click. It has a number like a link, so a cell can keep it.</summary>
-    public static LinkTarget? To(IKeyTaker part, int item, LinkTarget? below)
+    public static LinkTarget? To(IKeyTaker part, int item, LinkTarget? below, int row = -1)
     {
         lock (Gate)
         {
             int number = NextNumber();
             if (number == 0) return below; // nobody can click here, but everything else works
-            var made = new LinkTarget(part, item, below, number);
+            var made = new LinkTarget(part, item, below, row, number);
             _all[number] = new WeakReference<LinkTarget>(made);
             return made;
         }

@@ -96,9 +96,10 @@ public sealed partial class Split : UiBlock<Split>
         return least <= width;
     }
 
-    private static int[] Shares(SplitArea area, List<SplitArea> parts, bool sideBySide, int space)
+    private int[] Shares(SplitArea area, List<SplitArea> parts, bool sideBySide, int space)
     {
         bool turned = area.SideBySide != sideBySide; // sizes in columns say nothing about rows
+        if (!turned && _sizes is { Given: { Count: > 0 } given }) return Areas.Divide(Wanted(parts, sideBySide, space, given), space);
         return Areas.Divide([.. parts.Select(p => turned ? new Areas.Want(0, 1, 0) : new Areas.Want(p.Fixed, p.Weight, p.Least))], space);
     }
 
@@ -119,7 +120,7 @@ public sealed partial class Split : UiBlock<Split>
     /// Finds the rectangle of every area. Without <paramref name="natural"/> the height is shared by the sizes that the
     /// areas have. With it every area is as high as its content, and together they are at least <paramref name="height"/> high.
     /// </summary>
-    private int Arrange(SplitArea area, int x, int y, int width, int height, bool natural, List<Place> places, int whole)
+    private int Arrange(SplitArea area, int x, int y, int width, int height, bool natural, Plan places, int whole)
     {
         List<SplitArea> parts = area.Shown();
         if (parts.Count == 0)
@@ -145,6 +146,7 @@ public sealed partial class Split : UiBlock<Split>
                 }
             }
 
+            if (places.Lines is { } upright) AddLines(upright, parts, widths, true, x, y, height);
             return height;
         }
 
@@ -174,6 +176,8 @@ public sealed partial class Split : UiBlock<Split>
             top += heights[i] + between;
         }
 
+        // Rows that are as high as their content have no size that somebody could change.
+        if (places.Lines is { } lines && !natural && !area.SideBySide && !Areas.HeightIsFree) AddLines(lines, parts, heights, false, x, y, width);
         return top - between - y;
     }
 
@@ -196,7 +200,9 @@ public sealed partial class Split : UiBlock<Split>
     private List<Row> Draw(int width, int height, UiTheme theme)
     {
         int edge = width > 2 && (height == 0 || height > 2) ? Edge : 0;
-        var places = new List<Place>();
+        SplitSizes? sizes = _sizes is null ? null : UiScreen.Moves(_sizes, string.Join('\n', Named.Keys));
+        if (sizes is not null) _sizes = sizes; // of the split that stood here in the last picture
+        var places = new Plan { Lines = sizes is null ? null : [] };
         int used = Arrange(_root, edge, edge, width - 2 * edge, Math.Max(0, height - 2 * edge), height == 0, places, width) + 2 * edge;
         var buffer = ScreenBuffer.Create(width, Math.Max(1, used));
         if (HasLines) DrawLines(buffer, places, edge, theme);
@@ -230,6 +236,7 @@ public sealed partial class Split : UiBlock<Split>
             }
         }
 
+        if (places.Lines is { Count: > 0 } lines) DrawBorders(buffer, sizes!, lines, theme);
         // When every area has a fixed size, the rest of the height stays empty.
         return Areas.Down(RowKit.FromBuffer(buffer), height, TextAlignment.Left);
     }

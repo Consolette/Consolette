@@ -10,6 +10,12 @@ public sealed partial class UiScreen
     {
         public List<IKeyTaker> Parts { get; } = [];
 
+        /// <summary>The lines that somebody can move. They come after all other parts.</summary>
+        public List<SplitBorder> Borders { get; } = [];
+
+        /// <summary>The splits whose lines somebody can move.</summary>
+        public List<SplitSizes> Splits { get; } = [];
+
         /// <summary>The trees and the like in the order in which they were drawn.</summary>
         public List<ILevelView> Views { get; } = [];
 
@@ -48,6 +54,7 @@ public sealed partial class UiScreen
 
     private List<IKeyTaker> _takers = [];
     private List<ILevelView> _views = [];
+    private readonly List<SplitSizes> _splits = []; // of every page that this window has shown
     private IKeyTaker? _focus;
     private bool _handsOut, _several;
     private volatile int _handing; // the thread that gives a key to a part, or 0
@@ -66,6 +73,34 @@ public sealed partial class UiScreen
         if (!now.Parts.Contains(part)) now.Parts.Add(part);
         if (now.Spot is { } spot) (now.Around ??= [])[part] = spot;
         if (now.Several && part.HasFocus) _active++;
+    }
+
+    /// <summary>A line that somebody can move is in the picture.</summary>
+    internal static void Meet(SplitBorder border)
+    {
+        if (_meeting is not { } now) return;
+        if (!now.Borders.Contains(border)) now.Borders.Add(border);
+        if (now.Several && border.HasFocus) _active++;
+    }
+
+    /// <summary>
+    /// What the user has made of a split with these areas. One that is made new for every picture goes on where the last one was, also when another page was
+    /// shown between them. Null when nobody can move anything in this picture.
+    /// </summary>
+    internal static SplitSizes? Moves(SplitSizes sizes, string areas)
+    {
+        if (_question is not null || _isStill || _meeting is not { All: true, Screen: { _plain: false } screen } now) return null;
+        if (now.Splits.Contains(sizes)) return sizes; // it is drawn once more
+        if (sizes.IsNew)
+        {
+            sizes.IsNew = false;
+            if (screen._splits.Find(one => one.Areas == areas && !now.Splits.Contains(one)) is { } known) sizes = known;
+            else screen._splits.Add(sizes);
+        }
+
+        sizes.Areas = areas;
+        now.Splits.Add(sizes);
+        return sizes;
     }
 
     private static bool Meets(ILevelView view, Meeting now)
@@ -190,13 +225,18 @@ public sealed partial class UiScreen
             return true;
         }
 
-        if (here is null || key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || _takers.Count < 2) return false;
-        int step = key.Modifiers == ConsoleModifiers.Shift ? -1 : 1;
-        here.HasFocus = false;
-        _focus = _takers[(_takers.IndexOf(here) + step + _takers.Count) % _takers.Count];
-        _focus.HasFocus = true;
+        if (key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || !HasTab) return false;
+        // Where there are only lines that somebody can move, no part has the keys before the first one and after the last one.
+        int count = _takers.Count + (_takers[0] is SplitBorder ? 1 : 0), place = here is null ? count - 1 : _takers.IndexOf(here);
+        place = (place + (key.Modifiers == ConsoleModifiers.Shift ? count - 1 : 1)) % count;
+        here?.HasFocus = false;
+        _focus = place < _takers.Count ? _takers[place] : null;
+        _focus?.HasFocus = true;
         return true;
     }
+
+    /// <summary>Tab goes to another part.</summary>
+    private bool HasTab => _several || (_takers.Count > 0 && _takers[0] is SplitBorder);
 
     private bool Handing(Func<bool> work)
     {
@@ -254,7 +294,9 @@ public sealed partial class UiScreen
         T Meeting()
         {
             (_meeting, _active) = (new Meeting(this, _handsOut, _several, _keys is { IsShown: true }), 0);
-            return draw();
+            T picture = draw();
+            _meeting.Parts.AddRange(_meeting.Borders);
+            return picture;
         }
     }
 
@@ -262,16 +304,17 @@ public sealed partial class UiScreen
     private bool Settle()
     {
         List<IKeyTaker> found = _meeting!.Parts, before = Inherited(_meeting);
-        bool changed = found.Count > 1 != _several;
+        int own = found.Count - _meeting.Borders.Count; // a line gets the focus only from Tab
+        bool several = found.Count > 1 && own > 0, changed = several != _several;
         int place = _focus is null ? 0 : Math.Max(0, before.IndexOf(_focus));
         foreach (IKeyTaker part in before)
         {
             if (part.HasFocus && !found.Contains(part)) part.HasFocus = false;
         }
 
-        (_takers, _several) = (found, found.Count > 1);
+        (_takers, _several) = (found, several);
         // What stands now in the place of the old one is its successor.
-        _focus = Focused() ?? (found.Count == 0 ? null : found[Math.Min(place, found.Count - 1)]);
+        _focus = Focused() ?? (own == 0 ? null : found[Math.Min(place, own - 1)]);
         foreach (IKeyTaker part in found)
         {
             if (part.HasFocus == (part == _focus) && before.Contains(part)) continue;

@@ -6,6 +6,12 @@ namespace Consolette;
 /// <param name="Modifiers">The keys that were held. Most terminals keep Shift for themselves.</param>
 public readonly record struct UiClick(int Item, bool IsDouble = false, ConsoleModifiers Modifiers = 0)
 {
+    /// <summary>The column that was hit, counted from the left side of the part.</summary>
+    public int Column { get; init; }
+
+    /// <summary>The row that was hit, counted from the top of the part.</summary>
+    public int Row { get; init; }
+
     /// <summary>The question of a form or of a dialog that was hit. The form or the dialog gets the click and gives it to this one.</summary>
     internal IKeyTaker? Inner { get; init; }
 
@@ -18,6 +24,12 @@ public readonly record struct UiClick(int Item, bool IsDouble = false, ConsoleMo
     /// <summary>It is no click, but wants the menu of what was hit at this place of the window.</summary>
     internal (int Column, int Row)? MenuAt { get; init; }
 }
+
+/// <summary>The pointer moves with the button down after a click on a part of a window, see <see cref="IKeyTaker.TakeDrag"/>.</summary>
+/// <param name="Column">The column of the pointer, counted from where the left side of the part was at the click. It can be outside, also below 0.</param>
+/// <param name="Row">The row of the pointer, counted from where the top of the part was.</param>
+/// <param name="IsOver">The button is up again, or something has come between. This one is the last.</param>
+public readonly record struct UiDrag(int Column, int Row, bool IsOver);
 
 // The mouse. It is off until a program wants it, because a terminal that reports clicks does not mark text with the mouse in the normal way.
 public sealed partial class UiScreen
@@ -219,11 +231,12 @@ public sealed partial class UiScreen
     private void Click(IKeyTaker part, IKeyTaker seen, int item, bool behind, MouseReport report)
     {
         IKeyTaker? inner = part is IQuestion holder && holder.Holds(seen) ? seen : null;
-        UiClick click = Click(inner ?? part, item, report) with { Inner = inner, IsBehind = behind };
-        GiveFocus(part);
+        (int column, int row) = _clicks!.CornerOf(seen, report.Column, report.Row);
+        UiClick click = Click(inner ?? part, item, report) with { Inner = inner, IsBehind = behind, Column = report.Column - column, Row = report.Row - row };
+        if (part is not SplitBorder) GiveFocus(part); // who moves a line with the mouse goes on where the keys were
         LetGo();
         Handing(() => part.TakeClick(click));
-        Hold(seen, report);
+        Hold(inner ?? part, report, (column, row));
     }
 
     private void GiveFocus(IKeyTaker part)

@@ -28,6 +28,11 @@ public interface IKeyTaker
     /// </summary>
     bool TakeClick(UiClick click) => false;
 
+    /// <summary>
+    /// Follows the pointer after a click here, as long as the button is down. The last one says that it is over. Return true when the picture changes.
+    /// </summary>
+    bool TakeDrag(UiDrag drag) => false;
+
     /// <summary>True while the user writes a text here. Then a letter belongs to the text, also when it is a key of the program.</summary>
     bool IsTyping => false;
 

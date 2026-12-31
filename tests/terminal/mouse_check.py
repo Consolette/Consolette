@@ -22,6 +22,14 @@ var towns = new Select<string>("Town").Items("Ann", "Evan", "Marty").OnMove(to =
 var name = new TextBox("Name").Default("London");
 UiComponent add = UI.Line("add one").OnClick(() => count++);
 if (args[0] == "hint") add = add.Hint("Counts by one");
+if (args[0] == "border")
+{
+    Split page = Split.Columns("left", "right").Area("left", a => a.Size(20)).Show("left", towns).Show("right", "beside it").Movable();
+    UI.FullScreen(page, keys => keys.Mouse());
+    Console.WriteLine($"line after {string.Join(", ", page.Sizes)}");
+    return;
+}
+
 UiComponent Draw() => new Stack($"count {count}, town {town}, answer {answer}", add, towns, name);
 bool normal = UI.FullScreen(screen =>
 {
@@ -65,7 +73,7 @@ def check(job):
     if "ctrl+z" in name:
         app = [*fc.JOB, *app]
     rc.Screen = Watched
-    r = rc.Run([*app, "none" if name == "without" else "hint" if name.startswith("hint") else "mouse"], *((30, 200) if "exception" in name else (16, 70)), "close", limit=20)
+    r = rc.Run([*app, "none" if name == "without" else next((mode for mode in ("hint", "border") if name.startswith(mode)), "mouse")], *((30, 200) if "exception" in name else (16, 70)), "close", limit=20)
     problems = []
     count = lambda t: sum(t in l for l in r.lines())
 
@@ -105,7 +113,11 @@ def check(job):
         expect(lambda: count("Greet") == 0, f"the menu is still there {why}")
         expect(lambda: 1003 not in r.screen.on and {1000, 1002, 1006} <= r.screen.on, f"the terminal does not tell clicks only {why}")
 
-    expect(lambda: count("add one") == 1, "the window is not there")
+    def line_at(column, why):
+        """The line between the areas stands in this column of every row."""
+        expect(lambda: all(l[column : column + 1] in ("│", "┋", "┃") for l in r.lines()[:15]), why)
+
+    expect(lambda: count("beside it" if name == "border" else "add one") == 1, "the window is not there")
     code, end = 0, None
     if name == "without":
         if r.screen.ever & MOUSE:
@@ -259,6 +271,26 @@ def check(job):
         rest("add one")
         r.process.send_signal(signal.SIGTERM)
         code = None
+    elif name == "border":
+        line_at(20, "there is no line between the areas")
+        send("\x1b[<0;21;5M")
+        for column in range(22, 32):
+            send(f"\x1b[<32;{column};6M")
+        line_at(30, "the line does not follow the pointer")
+        send("\x1b[<0;31;6m\x1b[<35;50;6M\x1b[<32;50;6M")
+        line_at(30, "the line follows the pointer although the button is up")
+        r.keys("<Tab>")
+        send("\x1b[D")
+        line_at(29, "after Tab an arrow does not move the line")
+        # Over a slow line the way of the pointer comes in one long piece. The last place counts.
+        send("\x1b[<0;30;5M" + "".join(f"\x1b[<32;{x % 60 + 1};{x % 12 + 1}M" for x in range(3000)) + "\x1b[<32;41;5M\x1b[<0;41;5m")
+        line_at(40, "the line is not where the button went up")
+        send("\x1b[<0;41;5M\x1b[<0;41;5m" * 2)
+        line_at(20, "two clicks do not bring the first size back")
+        send("\x1b[<0;21;5M\x1b[<32;26;5M\x1b[<0;26;5m")
+        line_at(25, "after two clicks the line does not follow the pointer")
+        r.keys("q")
+        end = "line after [left, 25]"
     elif name == "off again":
         r.keys("m")
         expect(lambda: not r.screen.on & MOUSE, "Mouse(false) does not switch it off")
@@ -331,7 +363,7 @@ def main():
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "mouse.dll")]
     names = fc.ONLY or ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back",
              "menu", "menu, ctrl+z and back", "menu and exception", "menu and ctrl+c", "menu and kill",
-             "hint", "hint, ctrl+z and back", "hint and exception", "hint and ctrl+c", "hint and kill"]
+             "hint", "hint, ctrl+z and back", "hint and exception", "hint and ctrl+c", "hint and kill", "border"]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):

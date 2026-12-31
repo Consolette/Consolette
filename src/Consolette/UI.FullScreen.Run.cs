@@ -167,7 +167,7 @@ public sealed partial class UiScreen
     {
         IKeyTaker? here = Focused();
         bool typing = here is { IsTyping: true };
-        if (_several && !Takes("Tab")) yield return ("Tab", "next part");
+        if (HasTab && !Takes("Tab")) yield return ("Tab", "next part");
         if (all && keys.Any) yield return ("Ctrl+P", "find a command");
         if (typing || !keys.Uses("?")) yield return (typing ? "F1" : "?", "all keys");
         if (!typing && !keys.Uses("q")) yield return ("q", "close");

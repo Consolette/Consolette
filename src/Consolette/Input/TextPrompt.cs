@@ -93,7 +93,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         return true;
     }
 
-    private protected override bool Dragged(UiDrag drag) => ClickMap.IndexOf(drag.Item) is { } at && Editor.DragTo(at, drag.Side, drag.Rests);
+    private protected override bool Dragged(TextDrag drag) => ClickMap.IndexOf(drag.Item) is { } at && Editor.DragTo(at, drag.Side, drag.Rests);
 
     private protected override int WheelSteps => 0;
 

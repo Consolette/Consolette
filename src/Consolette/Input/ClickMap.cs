@@ -46,7 +46,7 @@ internal sealed class ClickMap
         for (int i = start; i >= row * _width; i--)
         {
             if (_places[i] is not { Part: { } part } mark) continue;
-            if (part is Beginning) return null; // what stands at the left of it is something else
+            if (part is Beginning || (i < start && part is SplitBorder)) return null; // what stands at the left of it is something else
             if (i < start && part is ClickSpot) continue;
             // Behind a typed text stand blanks or a quiet word of the same question. A click there is one behind the text.
             for (int text = i; mark.Item == Nothing && text >= row * _width && ReferenceEquals(_places[text]?.Part, part); text--)
@@ -64,7 +64,7 @@ internal sealed class ClickMap
     /// The letter of this typed text that is nearest to the pointer: the one below it, or the first or the last one of its row, and above or below the
     /// text one of the row at its edge. Null when the text is not in the picture.
     /// </summary>
-    public UiDrag? Near(object text, int column, int row, bool rests)
+    public TextDrag? Near(object text, int column, int row, bool rests)
     {
         int top = Array.FindIndex(_places, IsLetter), bottom = Array.FindLastIndex(_places, IsLetter);
         if (top < 0) return null;
@@ -76,7 +76,7 @@ internal sealed class ClickMap
         int last = Array.FindLastIndex(_places, start + _width - 1, _width, IsLetter) - start, nearest = Math.Clamp(column, first, last);
         while (!IsLetter(_places[start + nearest])) nearest--;
         int edge = row <= 0 && top == 0 ? -1 : (row + 1) * _width >= _places.Length && (bottom + 1) * _width >= _places.Length ? 1 : 0;
-        return new UiDrag(_places[start + nearest]!.Item, column < first ? -1 : column > last ? 1 : 0, column - first, row - at, edge, rests);
+        return new TextDrag(_places[start + nearest]!.Item, column < first ? -1 : column > last ? 1 : 0, column - first, row - at, edge, rests);
 
         bool IsLetter(LinkTarget? mark) => mark is not null && ReferenceEquals(mark.Part, text) && IndexOf(mark.Item) is not null;
     }
@@ -86,6 +86,25 @@ internal sealed class ClickMap
     {
         int at = Array.FindIndex(_places, mark => mark is not null && ReferenceEquals(mark.Part, part) && (item is null || mark.Item == item));
         return at < 0 ? null : (at % _width, at / _width);
+    }
+
+    /// <summary>The left upper corner of the part that was hit at this place. It is above the window when its first rows are scrolled away.</summary>
+    public (int Column, int Row) CornerOf(IKeyTaker part, int column, int row)
+    {
+        int left = _width, top = -1;
+        for (int i = 0; i < _places.Length; i++)
+        {
+            if (!ReferenceEquals(_places[i]?.Part, part)) continue;
+            if (top < 0) top = i / _width;
+            left = Math.Min(left, i % _width);
+        }
+
+        for (int i = row * _width + column; i >= row * _width; i--)
+        {
+            if (_places[i] is { Row: >= 0 } mark && ReferenceEquals(mark.Part, part)) return (left, row - mark.Row);
+        }
+
+        return (Math.Min(left, column), top < 0 ? row : top);
     }
 
     /// <summary>The item for a place in a typed text.</summary>
@@ -162,7 +181,7 @@ internal sealed class ClickMap
     {
         if (component is not IKeyTaker part || !UiScreen.TakesClicks(part)) return rows;
         var marked = new List<Row>(rows.Count);
-        foreach (Row row in rows) marked.Add(Mark(row.Count == 0 ? RowKit.Of(" ", default) : row, part));
+        foreach (Row row in rows) marked.Add(Mark(row.Count == 0 ? RowKit.Of(" ", default) : row, part, Nothing, marked.Count));
         return marked;
     }
 
@@ -170,21 +189,25 @@ internal sealed class ClickMap
     public static void Own(ScreenBuffer buffer, int x, int y, int width, int height, UiComponent component)
     {
         if (component is not IKeyTaker part || !UiScreen.TakesClicks(part)) return;
-        LinkTarget? mark = null;
-        for (int row = y; row < y + height; row++)
+        for (int row = 0; row < height; row++)
         {
-            for (int column = x; column < x + width; column++)
+            LinkTarget? mark = null;
+            for (int column = 0; column < width; column++)
             {
-                Cell cell = buffer.ReadCell(column, row);
-                if ((cell.IsEmpty && column > x) || LinkOf(cell.Style) is { Part: not null }) continue;
+                Cell cell = buffer.ReadCell(x + column, y + row);
+                if ((cell.IsEmpty && column > 0) || LinkOf(cell.Style) is { Part: not null }) continue;
                 LinkTarget? link = LinkOf(cell.Style);
-                buffer.SetStyle(column, row, cell.Style.WithTarget(link is null ? mark ??= LinkTarget.To(part, Nothing, null) : LinkTarget.To(part, Nothing, link)));
+                buffer.SetStyle(x + column, y + row, cell.Style.WithTarget(link is null ? mark ??= LinkTarget.To(part, Nothing, null, row) : LinkTarget.To(part, Nothing, link, row)));
             }
         }
     }
 
     /// <summary>The same row with marks. The old one stays as it is, because a part can keep it for the next picture.</summary>
-    public static Row Mark(Row row, IKeyTaker part, int item = Nothing)
+    /// <param name="row">The row.</param>
+    /// <param name="part">What gets the click.</param>
+    /// <param name="item">What was hit in it then.</param>
+    /// <param name="number">The number of the row in the part, or -1.</param>
+    public static Row Mark(Row row, IKeyTaker part, int item = Nothing, int number = -1)
     {
         var marked = new Row();
         LinkTarget? plain = null;
@@ -197,7 +220,7 @@ internal sealed class ClickMap
                 continue;
             }
 
-            LinkTarget? mark = link is null ? plain ??= LinkTarget.To(part, item, null) : LinkTarget.To(part, item, link);
+            LinkTarget? mark = link is null ? plain ??= LinkTarget.To(part, item, null, number) : LinkTarget.To(part, item, link, number);
             marked.Add(piece with { Style = piece.Style.WithTarget(mark) });
         }
 

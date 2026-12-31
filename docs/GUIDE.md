@@ -634,6 +634,23 @@ Every other component has a menu too: `new Pane("Orders").OnMenu(menu => menu.Ad
 menu of the inner one opens. Shift+F10 opens it at the cursor, also without a mouse and in a terminal that keeps the right button for a menu of its
 own. With async work, as in `.Add("Restart", async () => await Restart(server))`, the window goes on meanwhile.
 
+With `Movable` the user moves the lines between the areas of a `Split`: with the mouse, or with Tab to the line and then the arrows. Two clicks or
+Enter bring your sizes back. `Sizes` has what the user has made of them, for the next time:
+
+```csharp
+using System.Text.Json;
+
+string file = "sizes.json";
+var sizes = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(file)) : null;
+
+var window = Split.Columns("files", "text").Area("files", a => a.Size(20).Min(8)).Movable(sizes);
+window["files"].Show(new Select<string>("Files").Items(["notes.md", "todo.md"]));
+window["text"].Show(UI.Line("Call Ann on Monday").Scroll());
+
+UI.FullScreen(window, keys => keys.Mouse());
+File.WriteAllText(file, JsonSerializer.Serialize(window.Sizes));
+```
+
 `Hint` says what something is for. It comes when the pointer rests there for half a second, and F1 shows the one of the active part above all
 keys:
 

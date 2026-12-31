@@ -160,6 +160,43 @@ public sealed class Counter(string name) : UiPart, IKeyTaker
 That is the picture for a pipe. In a window a ▸ stands before the part with the keys. A key that you do not use goes on to the program. When your part takes text, let `IsTyping` say so: then a letter is a letter, also when it is a key of the program. Keep the part in a variable, because `UI.FullScreen(() => …)` asks for the picture again and again.
 
 In a window with `keys.Mouse()` a click gives the focus to the part. `TakeClick` is only for a part that also does something then; leave it out otherwise.
+`Column` and `Row` say where it was clicked, and `TakeDrag` hears where the pointer goes until the button is up:
+
+```csharp
+UI.FullScreen(new Volume(), keys => keys.Mouse());
+
+public sealed class Volume : UiPart, IKeyTaker
+{
+    private int _value = 6;
+
+    public bool HasFocus { get; set; }
+
+    public bool TakeKey(ConsoleKeyInfo key) => key.Key switch
+    {
+        ConsoleKey.LeftArrow => Set(_value - 1),
+        ConsoleKey.RightArrow => Set(_value + 1),
+        _ => false,
+    };
+
+    public bool TakeClick(UiClick click) => Set(click.Column);
+
+    public bool TakeDrag(UiDrag drag) => Set(drag.Column);
+
+    protected override UiComponent Build() =>
+        UI.Markup($"<accent>{new string('█', _value)}</><muted>{new string('░', 20 - _value)}</> {_value * 5} %");
+
+    private bool Set(int value)
+    {
+        _value = Math.Clamp(value, 0, 20);
+        return true;
+    }
+}
+```
+
+```text
+██████░░░░░░░░░░░░░░ 30 %
+```
+
 For a component that only does one thing after a click you need no class: `new Pane("Reload").OnClick(Reload)`. Your own part gets a menu in the same way: `new Counter("large").OnMenu(menu => menu.Add("Begin at 0", Clear))`.
 
 ## Looks

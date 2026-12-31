@@ -57,7 +57,7 @@ public sealed class BareStringTests
         "FormAnswers.Items.name", "FormAnswers.Number.name", "FormAnswers.Text.name", "FormAnswers.Yes.name", "FormPrompt.FocusOn.name",
         "Split.Area.name", "Steps.Current.name", "Steps.Failed.name", "Steps.Skipped.name", "TabBar.Select.name", "Toggles.Add.name",
         "Toggles.IsOn.name", "Chips.Selected.texts", "Emoji.Find.name", "TagNames.Add.name", "TagNames.Remove.name", "UiThemes.Find.name",
-        "WordPrompt.History.name", "TextArea.History.name",
+        "WordPrompt.History.name", "TextArea.History.name", "Split.Movable.sizes",
         // words of the command line
         "UI.App.name", "UiCommand.Argument.name", "UiCommand.Arguments.name", "UiCommand.Count.name", "UiCommand.Flag.name",
         "UiCommand.Option.name", "UiCommand.Options.name", "UiCommand.Pairs.name", "UiCommand.Rest.name", "UiCommandBase.Command.name",
