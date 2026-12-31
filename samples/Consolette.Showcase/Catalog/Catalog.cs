@@ -87,6 +87,7 @@ public static class Catalog
         new(Input, "Form", "Several questions on one screen or on pages.", [.. FormExamples.All, .. FormPageExamples.All]),
         new(Input, "Dialog", "A question with buttons that lies on the picture.", DialogExamples.All),
         new(Input, "Palette", "All commands of a program in one list to search.", PaletteExamples.All),
+        new(Input, "Menu", "What can be done with one thing, at the pointer or at the cursor.", MenuExamples.All),
         new(Input, "Guide", "A guided setup: questions and answers on one line.", GuideExamples.All),
 
         // Layout

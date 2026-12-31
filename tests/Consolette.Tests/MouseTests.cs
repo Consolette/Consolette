@@ -32,6 +32,11 @@ public sealed class MouseTests
     [InlineData("\e[<36;12;5M", MouseAction.Drag, 11, 4, ConsoleModifiers.Shift)]
     [InlineData("\e[<64;2;3M", MouseAction.WheelUp, 1, 2, ConsoleModifiers.None)]
     [InlineData("\e[<65;2;3M", MouseAction.WheelDown, 1, 2, ConsoleModifiers.None)]
+    [InlineData("\e[<2;12;5M", MouseAction.Menu, 11, 4, ConsoleModifiers.None)] // the right button
+    [InlineData("\e[<18;12;5M", MouseAction.Menu, 11, 4, ConsoleModifiers.Control)]
+    [InlineData("\e[<35;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.None)] // no button
+    [InlineData("\e[<34;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.None)] // the right button is down
+    [InlineData("\e[<51;12;5M", MouseAction.Move, 11, 4, ConsoleModifiers.Control)]
     internal void A_message_of_the_mouse_is_one_key_with_its_place(string code, MouseAction action, int column, int row, ConsoleModifiers held)
     {
         ConsoleKeyInfo key = Assert.Single(Decoded(code));
@@ -40,12 +45,10 @@ public sealed class MouseTests
 
     [Theory]
     [InlineData("\e[<1;12;5M")] // the button in the middle
-    [InlineData("\e[<2;12;5M")] // the right button
     [InlineData("\e[<2;12;5m")] // the right button goes up
     [InlineData("\e[<33;12;5M")] // a movement with the button in the middle
-    [InlineData("\e[<34;12;5M")] // a movement with the right button
+    [InlineData("\e[<35;12;5m")]
     [InlineData("\e[<65;12;5m")]
-    [InlineData("\e[<35;12;5M")] // a movement
     [InlineData("\e[<66;12;5M")] // the wheel to the side
     [InlineData("\e[<128;12;5M")] // a button at the side
     [InlineData("\e[<0;0;5M")]
@@ -73,6 +76,7 @@ public sealed class MouseTests
 
         Assert.Equal("Press@0,0 Drag@4,1 Release@4,1", Said("\e[<0;1;1M\e[<32;2;1M\e[<32;3;1M", "\e[<32;4;1M\e[<32;5;2M\e[<0;5;2m"));
         Assert.Equal("Drag@1,0 a Drag@2,0 WheelUp@2,0 WheelUp@2,0 Drag@4,0", Said("\e[<32;2;1Ma\e[<32;3;1M\e[<64;3;1M\e[<64;3;1M\e[<32;4;1M\e[<32;5;1M"));
+        Assert.Equal("Move@2,0 Press@2,0 Drag@3,0 Release@3,0 Move@5,0", Said("\e[<35;2;1M\e[<35;3;1M\e[<0;3;1M\e[<32;4;1M\e[<0;4;1m\e[<35;5;1M\e[<35;6;1M"));
     }
 
     [Fact]

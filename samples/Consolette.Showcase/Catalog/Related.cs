@@ -140,7 +140,10 @@ public sealed record Related(string[] Words, params (string Name, string When)[]
         ["Dialog"] = new(["modal", "popup", "message box", "alert", "window", "ok cancel", "confirmation"],
             ("Confirm", "one line, yes or no"), ("Overlay", "any component on top"), ("Toast", "needs no answer"), ("Form", "many fields")),
         ["Palette"] = new(["command palette", "ctrl+k", "commands", "launcher", "quick open", "fuzzy finder", "menu"],
-            ("Select", "a short list"), ("SearchBox", "items instead of commands"), ("KeyHelp", "shows the keys all the time"), ("App", "commands with arguments")),
+            ("Select", "a short list"), ("SearchBox", "items instead of commands"), ("Menu", "a few actions for one thing"), ("KeyHelp", "shows the keys all the time"), ("App", "commands with arguments")),
+        ["Menu"] = new(["context menu", "right click", "popup menu", "actions", "dropdown menu", "more options"],
+            ("Palette", "all commands, to search in"), ("Select", "an answer instead of an action"), ("Dialog", "a question with buttons"), ("KeyHelp", "shows the keys all the time"))
+        { Cover = "For every row" },
         ["Guide"] = new(["wizard", "setup", "onboarding", "step by step", "scaffold", "questionnaire", "init"],
             ("Form", "all questions on one screen"), ("Steps", "only shows where you are"), ("TaskList", "work without questions")),
         ["Pane"] = new(["panel", "box", "frame", "border", "card", "container", "group box"],

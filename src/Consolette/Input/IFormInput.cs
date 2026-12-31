@@ -79,6 +79,9 @@ internal interface IQuestion
     /// <summary>Work that needs the terminal for itself, for example the editor of the user. It is given out once.</summary>
     Action? TakeOutside();
 
+    /// <summary>What opens the menu of an item. It is given out once. The question can still be seen below it, and what is chosen there comes as work.</summary>
+    Action? TakeMenu();
+
     /// <summary>The code of the program for its own key, for example to delete an item. It is given out once.</summary>
     Action? TakeWork();
 
@@ -96,6 +99,18 @@ internal interface IQuestion
 
     /// <summary>The pointer moves with the button down after a click on the text of this question. False when nothing has changed.</summary>
     bool Drag(UiDrag drag);
+
+    /// <summary>The pointer moves without a button.</summary>
+    void Hover(UiClick click);
+
+    /// <summary>True for a <see cref="Menu"/>: a press beside it closes it.</summary>
+    bool IsMenu { get; }
+
+    /// <summary>True when something in this question can have a menu of its own.</summary>
+    bool HasMenu { get; }
+
+    /// <summary>True when what was hit has a menu. A click with <see cref="UiClick.MenuAt"/> opens it.</summary>
+    bool Offers(UiClick click);
 
     /// <summary>True when this part is a question inside of this one, for example a field of a form.</summary>
     bool Holds(IKeyTaker part);
@@ -160,7 +175,7 @@ internal interface IQuestion
     Row? LastRow(string why);
 
     /// <summary>In a full screen the question lies on the picture, at this place. Null: it stands below it.</summary>
-    (OverlayStyle Look, Spot Spot, bool Wide)? OnTop { get; }
+    LayerPlace? OnTop { get; }
 
     /// <summary>The label for the row of a form.</summary>
     Row Label(UiTheme theme);

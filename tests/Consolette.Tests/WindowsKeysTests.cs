@@ -16,18 +16,25 @@ public sealed class WindowsKeysTests
     private static Record Key(ConsoleKey key, char character, bool down = true, uint state = 0, ushort times = 1) =>
         new() { Type = Record.Typed, Down = down ? 1 : 0, Key = (ushort)key, Character = character, State = state, Repeat = times };
 
-    private static List<ConsoleKeyInfo> Read(bool mouse, params Record[] records)
+    private static List<ConsoleKeyInfo> Read(bool mouse, params Record[] records) => Read(mouse, moves: false, records);
+
+    private static List<ConsoleKeyInfo> Read(bool mouse, bool moves, Record[] records)
     {
         // Without a console nothing comes from the system, only what the test gives.
-        var reader = new WindowsKeys(0, 0) { TellsMouse = mouse };
+        var reader = new WindowsKeys(0, 0) { TellsMouse = mouse, TellsMoves = moves };
         foreach (Record record in records) reader.Take(record);
         var keys = new List<ConsoleKeyInfo>();
         while (reader.Any()) keys.Add(reader.Next());
         return keys;
     }
 
-    private static string Clicks(params Record[] records) =>
-        string.Join(' ', Read(mouse: true, records).Select(key => MouseReport.Of(key) is { } at ? $"{at.Action}{(at.Modifiers == 0 ? "" : "+" + at.Modifiers)}@{at.Column},{at.Row}" : key.Key.ToString()));
+    private static string Clicks(params Record[] records) => Said(Read(mouse: true, records));
+
+    /// <summary>The same while something shows what is below the pointer.</summary>
+    private static string Moves(params Record[] records) => Said(Read(mouse: true, moves: true, records));
+
+    private static string Said(List<ConsoleKeyInfo> keys) =>
+        string.Join(' ', keys.Select(key => MouseReport.Of(key) is { } at ? $"{at.Action}{(at.Modifiers == 0 ? "" : "+" + at.Modifiers)}@{at.Column},{at.Row}" : key.Key.ToString()));
 
     [Fact]
     public void The_left_button_and_the_wheel_are_reports()
@@ -41,8 +48,25 @@ public sealed class WindowsKeysTests
     [Fact]
     public void Everything_else_of_the_mouse_is_nothing()
     {
-        Assert.Equal("", Clicks(Mouse(4, 2, 0, Moved), Mouse(4, 2, Right), Mouse(4, 2, 0), Mouse(4, 2, 0, 8)));
-        Assert.Empty(Read(mouse: false, Mouse(4, 2, Left), Mouse(4, 2, 0)));
+        Assert.Equal("", Clicks(Mouse(4, 2, 0, Moved), Mouse(4, 2, 4), Mouse(4, 2, 0), Mouse(4, 2, 0, 8)));
+        Assert.Empty(Read(mouse: false, Mouse(4, 2, Left), Mouse(4, 2, 0), Mouse(4, 2, Right), Mouse(4, 2, 0)));
+    }
+
+    [Fact]
+    public void The_right_button_opens_a_menu_when_it_goes_down()
+    {
+        Assert.Equal("Menu@4,2 Menu@6,2", Clicks(Mouse(4, 2, Right), Mouse(5, 2, Right, Moved), Mouse(5, 2, 0), Mouse(6, 2, Right, Second), Mouse(6, 2, 0)));
+        Assert.Equal("Menu+Control@1,1", Clicks(Mouse(1, 1, Right, held: 0x8), Mouse(1, 1, 0)));
+        // While the left button marks something, the other one means nothing.
+        Assert.Equal("Press@4,2 Release@4,2 Menu@4,2", Clicks(Mouse(4, 2, Left), Mouse(4, 2, Left | Right), Mouse(4, 2, Right), Mouse(4, 2, 0), Mouse(4, 2, Right)));
+    }
+
+    [Fact]
+    public void A_movement_without_a_button_is_told_only_to_who_wants_it()
+    {
+        Record[] way = [Mouse(4, 2, 0, Moved), Mouse(5, 2, 0, Moved), Mouse(5, 2, Left), Mouse(6, 2, Left, Moved), Mouse(6, 2, 0), Mouse(7, 2, 0, Moved), Mouse(7, 2, 0, Moved)];
+        Assert.Equal("Press@5,2 Drag@6,2 Release@6,2", Clicks(way));
+        Assert.Equal("Move@5,2 Press@5,2 Drag@6,2 Release@6,2 Move@7,2", Moves(way));
     }
 
     [Fact]

@@ -18,6 +18,13 @@ internal static class KeyText
         return char.ToUpperInvariant(key.KeyChar) == char.ToUpperInvariant(rest[0]) || (key.KeyChar == '\0' && SignKey(rest[0]) == key.Key);
     }
 
+    /// <summary>
+    /// True for the keys that open a menu in every program: Shift+F10 and the one with a small menu on it. Many terminals call that one F16, and the one
+    /// of macOS calls Shift+F10 F18.
+    /// </summary>
+    public static bool IsMenu(ConsoleKeyInfo key) =>
+        key is { Key: ConsoleKey.F10, Modifiers: ConsoleModifiers.Shift } or { Key: ConsoleKey.Applications or ConsoleKey.F16 or ConsoleKey.F18, Modifiers: 0 };
+
     /// <summary>Returns the name, or throws when nobody can press such a key. Then the mistake is seen at once, and not in a list of keys that do nothing.</summary>
     public static string Checked(string? name, string parameter)
     {

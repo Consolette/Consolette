@@ -55,6 +55,18 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
         return rows;
     }
 
+    /// <summary>A line instead of this row of the frame. It grows out of the sides when there is a character for it.</summary>
+    public Row Divided(Row row)
+    {
+        int width = row.Columns(), left = Has(PaneSides.Left) ? 1 : 0, right = Has(PaneSides.Right) ? 1 : 0;
+        return End(row.Take(0, left), "├┠╟").Put(RowKit.Repeat(look.Ascii ? '-' : '─', width - left - right), theme.BorderStyle).Put(End(row.Take(width - right, width), "┤┨╢"));
+
+        static Row End(Row edge, string joints) => [.. edge.Select(s => new TextSegment(s.Text switch
+        {
+            "│" => joints[..1], "┃" => joints[1..2], "║" => joints[2..], _ => s.Text,
+        }, s.Style))];
+    }
+
     private UiStyle Paint(int column, int row, int width, int height)
     {
         if (Border is { } own) return own;

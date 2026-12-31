@@ -6,16 +6,14 @@ namespace Consolette;
 public sealed partial class UiScreen
 {
     /// <summary>A question that lies on the picture.</summary>
-    internal sealed class Layer(OverlayStyle style, Spot spot, bool wide)
+    internal sealed class Layer(LayerPlace place)
     {
         public List<Row> Rows { get; set; } = [];
 
-        public OverlayStyle Style => style;
+        public LayerPlace Place => place;
 
-        public Spot Spot => spot;
-
-        /// <summary>It goes from side to side, so it also touches the edge of the window.</summary>
-        public bool Wide => wide;
+        /// <summary>What is below the pointer looks different here, so the terminal has to tell every movement.</summary>
+        public bool Follows { get; init; }
     }
 
     private volatile Layer[] _layers = []; // a new array for every change, because another thread can draw at the same time
@@ -58,7 +56,12 @@ public sealed partial class UiScreen
     /// <summary>Draws the picture again with this layer on it.</summary>
     internal void Lay(Layer layer)
     {
-        if (!_layers.Contains(layer)) _layers = [.. _layers, layer];
+        if (!_layers.Contains(layer))
+        {
+            _layers = [.. _layers, layer];
+            Follow();
+        }
+
         Draw(asks: true);
     }
 
@@ -67,19 +70,22 @@ public sealed partial class UiScreen
     {
         if (!_layers.Contains(layer)) return;
         _layers = [.. _layers.Where(other => other != layer)];
+        Follow();
         if (!IsCtrlC) Draw(asks: true);
     }
 
     private void LayOver(ScreenBuffer frame)
     {
-        // Only the last question dims the picture, else what is below three of them would be invisible.
+        // Only the last question that dims the picture does it, else what is below three of them would be invisible.
         Layer[] layers = _layers;
+        int dims = Array.FindLastIndex(layers, layer => layer.Place.Look is { Dims: true } or { Veil: not null });
         for (int i = 0; i < layers.Length; i++)
         {
-            Layer layer = layers[i];
-            OverlayStyle look = i == layers.Length - 1 ? layer.Style : layer.Style with { Dims = false, Veil = null };
+            (List<Row> rows, LayerPlace place) = (layers[i].Rows, layers[i].Place);
+            OverlayStyle look = i >= dims ? place.Look : place.Look with { Dims = false, Veil = null };
             Caret.Forget(frame); // the keys go to what lies on top
-            Layers.Put(frame, layer.Rows, layer.Spot, look, ThemeManager.Current, sides: layer.Wide ? 0 : 2, above: layer.Wide || frame.Height < 12 ? 0 : 1);
+            if (place.At is { } cell) Layers.PutBeside(frame, rows, cell, look, ThemeManager.Current);
+            else Layers.Put(frame, rows, place.Spot, look, ThemeManager.Current, sides: place.Wide ? 0 : 2, above: place.Wide || frame.Height < 12 ? 0 : 1);
         }
     }
 

@@ -27,6 +27,9 @@ public sealed class TypingTests
     [InlineData("\eOz")]
     [InlineData("\e[?62;4c")]
     [InlineData("\e[57441;2u")] // Shift alone
+    [InlineData("\e[27~")]
+    [InlineData("\e[30~")]
+    [InlineData("\e[35~")]
     public void A_code_without_a_meaning_gives_no_key(string code)
     {
         Assert.Empty(Decoded(code));
@@ -45,6 +48,17 @@ public sealed class TypingTests
     [InlineData("\e\e[D", ConsoleKey.LeftArrow, ConsoleModifiers.Alt, '\0')]
     [InlineData("\e[1;5C", ConsoleKey.RightArrow, ConsoleModifiers.Control, '\0')]
     [InlineData("\e[15~", ConsoleKey.F5, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[21;2~", ConsoleKey.F10, ConsoleModifiers.Shift, '\0')]
+    [InlineData("\e[24~", ConsoleKey.F12, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[25~", ConsoleKey.F13, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[26~", ConsoleKey.F14, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[28~", ConsoleKey.F15, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[29~", ConsoleKey.F16, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[31~", ConsoleKey.F17, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[32~", ConsoleKey.F18, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[33~", ConsoleKey.F19, ConsoleModifiers.None, '\0')]
+    [InlineData("\e[34;5~", ConsoleKey.F20, ConsoleModifiers.Control, '\0')]
+    [InlineData("\e[57363u", ConsoleKey.Applications, ConsoleModifiers.None, '\0')] // the key with a small menu on it
     [InlineData("\eOP", ConsoleKey.F1, ConsoleModifiers.None, '\0')]
     [InlineData("\eOM", ConsoleKey.Enter, ConsoleModifiers.None, '\r')]
     [InlineData("\eOu", ConsoleKey.D5, ConsoleModifiers.None, '5')]
@@ -207,7 +221,9 @@ public sealed class TypingTests
     [InlineData("[<65;10;5M", "wheel")]
     [InlineData("[<0;3;1m", "release")] // a button that goes up
     [InlineData("[<32;3;1Mq", "drag q")] // a movement with the button down
-    [InlineData("[<35;10;5M", "nothing")] // a movement
+    [InlineData("[<35;10;5M", "move")] // a movement without a button
+    [InlineData("[<2;10;5M", "menu")] // the right button
+    [InlineData("[<1;10;5M", "nothing")] // the button in the middle
     [InlineData("[", "[")]
     [InlineData("[x", "[x")]
     [InlineData("[<b>", "[<b>")]
@@ -217,7 +233,8 @@ public sealed class TypingTests
     [InlineData("[\e[A", "[UpArrow")]
     [InlineData("[<\e[<65;10;5Mq", "[<wheel q")]
     [InlineData("‹65;10;5Mq", "wheel q")]
-    [InlineData("‹35;10;5Mq", "nothingq")]
+    [InlineData("‹35;10;5Mq", "move q")]
+    [InlineData("‹1;10;5Mq", "nothingq")]
     [InlineData("‹", "F7")]
     [InlineData("‹q", "F7q")]
     [InlineData("‹1a", "F71a")]

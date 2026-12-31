@@ -27,13 +27,8 @@ public abstract partial class GridPrompt<TSelf, [DynamicallyAccessedMembers(Dyna
     private Func<T, string, bool>? _fits;
     private Func<T, string>? _searchBy;
 
-    private protected GridPrompt(IEnumerable<T> items, StyledLine? label, IInputReader? reader) : base(label, reader)
-    {
+    private protected GridPrompt(IEnumerable<T> items, StyledLine? label, IInputReader? reader) : base(label, reader) =>
         _items = items ?? throw new ArgumentNullException(nameof(items));
-        Reader = reader;
-    }
-
-    private protected IInputReader? Reader { get; }
 
     // ------------------------------------------------------------------ settings
 

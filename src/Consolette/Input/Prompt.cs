@@ -38,6 +38,9 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private int _limit = int.MaxValue, _seconds = -1;
     private PromptStage _stage;
 
+    /// <summary>Where the keys come from when it is not the terminal.</summary>
+    private protected IInputReader? Reader => _reader;
+
     private protected Prompt(StyledLine? label, IInputReader? reader)
     {
         _reader = reader;
@@ -188,7 +191,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private void StepNow(ConsoleKeyInfo key)
     {
         ((IQuestion)this).Step(key);
-        TakeWork()?.Invoke();
+        DoOwn();
     }
 
     /// <summary>Presses a key, as a user would do it. Enter answers and Esc cancels.</summary>
@@ -255,7 +258,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public void HandleKey(ConsoleKeyInfo key)
     {
         UiScreen.Give(key, () => ((IQuestion)this).Handle(key));
-        TakeWork()?.Invoke();
+        DoOwn();
     }
 
     /// <summary>The rows the question needs in this width.</summary>
@@ -444,7 +447,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     private protected virtual bool IsDrawn => false;
 
     /// <summary>Set for a question that lies on the picture of a full screen.</summary>
-    private protected virtual (OverlayStyle Look, Spot Spot, bool Wide)? OnTop => null;
+    private protected virtual LayerPlace? OnTop => null;
 
     /// <summary>The rows of the question that waits for an answer, at most <paramref name="limit"/> of them.</summary>
     private protected virtual List<Row> Paint(UiTheme theme, bool active, int width, int limit) => PromptLook.Draw(Inside(theme, active), Look, width, limit, theme);
@@ -595,7 +598,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     bool IQuestion.IsSlow => HasSlowCheck;
 
-    (OverlayStyle Look, Spot Spot, bool Wide)? IQuestion.OnTop => OnTop;
+    LayerPlace? IQuestion.OnTop => OnTop;
 
     void IQuestion.Restart()
     {

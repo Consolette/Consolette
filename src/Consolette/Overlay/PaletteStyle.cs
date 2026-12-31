@@ -1,6 +1,6 @@
 namespace Consolette;
 
-/// <summary>How the current command of a <see cref="Palette"/> is marked.</summary>
+/// <summary>How the current command of a <see cref="Palette"/> or a <see cref="Menu"/> is marked.</summary>
 public enum PaletteMark
 {
     /// <summary>A filled row.</summary>

@@ -617,6 +617,23 @@ UI.FullScreen(
 
 In a grid `OnClick` gets the row, and one click is enough: `new DataGrid<Server>(servers).OnClick(server => Show(server))`.
 
+The right button opens a menu at the pointer. `OnMenu` fills it, for a list, a tree or a table anew for every row:
+
+```csharp
+var servers = new Select<string>("Servers").Items(["api-1", "api-2", "db-1"])
+    .OnMenu((menu, server) => menu
+        .Add("Restart", () => UI.Toast($"{server} begins anew"))
+        .Add("Copy the name", "Ctrl+C", () => UI.Copy(server))
+        .Line()
+        .Add("Remove", "Del", () => UI.Toast($"{server} is gone"), Tone.Error));
+
+UI.FullScreen(() => servers, keys => keys.Mouse());
+```
+
+Every other component has a menu too: `new Pane("Orders").OnMenu(menu => menu.Add("Export", Export))`. When components lie in each other, the
+menu of the inner one opens. Shift+F10 opens it at the cursor, also without a mouse and in a terminal that keeps the right button for a menu of its
+own. With async work, as in `.Add("Restart", async () => await Restart(server))`, the window goes on meanwhile.
+
 In a text that is typed the pointer does what it does everywhere: pull it over some letters to mark them, two clicks take a word and three
 the line, Shift and a click takes everything up to there. A long text scrolls while the pointer rests below it.
 

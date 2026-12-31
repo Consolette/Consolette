@@ -51,7 +51,7 @@ public sealed class ScreenKeys
     }
 
     private readonly List<Command> _commands = [];
-    private readonly List<(Command Work, (int Column, int Row) Place)> _clicked = []; // what clicks on components have started
+    private readonly List<(Command Work, (int Column, int Row)? Place, Action? Changed)> _clicked = []; // what clicks on components and menus have started
 
     internal ScreenKeys()
     {
@@ -147,13 +147,17 @@ public sealed class ScreenKeys
         return true;
     }
 
-    /// <summary>Starts the work of a component that was clicked. In the same place once more only when it is finished.</summary>
-    internal void Start(Func<Task> work, (int Column, int Row) place)
+    /// <summary>
+    /// Starts the work of a component that was clicked. In the same <paramref name="place"/> once more only when it is finished. What somebody has chosen in a
+    /// menu has no place and always begins. <paramref name="changed"/> comes as soon as the work waits, and once more at its end.
+    /// </summary>
+    internal void Start(Func<Task> work, (int Column, int Row)? place = null, Action? changed = null)
     {
-        if (_clicked.Exists(one => one.Place == place)) return;
+        if (place is not null && _clicked.Exists(one => one.Place == place)) return;
         var command = new Command([], string.Empty, work, null);
         command.Run();
-        if (command.Work is not null) _clicked.Add((command, place));
+        changed?.Invoke();
+        if (command.Work is { } begun) _clicked.Add((command, place, begun.IsCompleted ? null : changed));
     }
 
     /// <summary>True when the program uses a key with this name, so it has no other meaning.</summary>
@@ -164,10 +168,11 @@ public sealed class ScreenKeys
         foreach (Command command in _commands) command.Settle();
         for (int i = _clicked.Count - 1; i >= 0; i--)
         {
-            Command work = _clicked[i].Work;
+            (Command work, _, Action? changed) = _clicked[i];
             if (work.Work is { IsCompleted: false }) continue;
             _clicked.RemoveAt(i);
             work.Settle();
+            changed?.Invoke();
         }
     }
 
@@ -175,7 +180,7 @@ public sealed class ScreenKeys
     internal void Finish()
     {
         foreach (Command command in _commands) command.Finish();
-        foreach ((Command work, _) in _clicked) work.Finish();
+        foreach ((Command work, _, _) in _clicked) work.Finish();
     }
 
     /// <summary>The names for the last line. A moving sign stands before what runs.</summary>

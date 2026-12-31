@@ -1,6 +1,6 @@
 namespace Consolette;
 
-// The mouse with its button down. Only the text that was pressed hears of it, so a program with a loop of its own gets no key for a movement.
+// The mouse with its button down. Only the text that was pressed hears of it, so a program with a loop of its own gets no key for any movement.
 public sealed partial class UiScreen
 {
     private const int Again = 50; // milliseconds between two rows of a text that scrolls because the pointer rests outside of it
@@ -8,13 +8,14 @@ public sealed partial class UiScreen
     private (IQuestion Part, MouseReport At, long Since)? _drag;
 
     /// <summary>The movement in this key, or the end of it. Null for every other key.</summary>
-    private static MouseReport? DragOf(ConsoleKeyInfo key) => MouseReport.Of(key) is { Action: MouseAction.Drag or MouseAction.Release } report ? report : null;
+    private static MouseReport? DragOf(ConsoleKeyInfo key) =>
+        MouseReport.Of(key) is { Action: MouseAction.Drag or MouseAction.Release or MouseAction.Move } report ? report : null;
 
     /// <summary>The button went down on this part. A text that was hit gets the movements until the button goes up.</summary>
     private void Hold(IKeyTaker seen, MouseReport report) =>
         _drag = seen is IQuestion { Edited.IsHeld: true } text ? (text, report, _output.Clock.GetTimestamp()) : null;
 
-    /// <summary>The button went up.</summary>
+    /// <summary>The button went up, or something else came between.</summary>
     private void LetGo()
     {
         _drag?.Part.Edited?.LetGo();
@@ -35,7 +36,7 @@ public sealed partial class UiScreen
     private bool Drag(MouseReport report, IQuestion? holder, bool rests = false)
     {
         if (_drag is not { } drag) return false;
-        if (report.Action == MouseAction.Release || drag.Part.Edited is not { } text || holder?.Edited != text)
+        if (report.Action is MouseAction.Release or MouseAction.Move || drag.Part.Edited is not { } text || holder?.Edited != text)
         {
             LetGo();
             return false;
@@ -60,7 +61,9 @@ public sealed partial class UiScreen
     /// <summary>Uses the key that was taken when it is a movement. False when it is for the program.</summary>
     private bool Follows(ref bool moves)
     {
-        if (!_pressed || DragOf(_key) is not { } report) return false;
+        if (!_pressed) return false;
+        if (_keys is null && MouseReport.Of(_key) is { Action: MouseAction.Menu } press) return !HasMenu(press); // a program knows this button only when it has a menu
+        if (DragOf(_key) is not { } report) return false;
         moves |= Handing(() => Drag(report, Focused() as IQuestion));
         return true;
     }

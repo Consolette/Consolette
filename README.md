@@ -33,7 +33,7 @@
 - **No sizes.** You give the data. Widths, colors and line breaks come by themselves and follow the window.
 - **Works everywhere.** The same code prints plain text in a pipe, in a file and on a build server.
 - **Small and fast.** No dependencies, ready for trimming and Native AOT. A table with 1,000 rows takes less than a millisecond.
-- **Everything fits together.** 84 components, 34 themes, and any component stands in any other.
+- **Everything fits together.** 85 components, 34 themes, and any component stands in any other.
 
 ## Start
 

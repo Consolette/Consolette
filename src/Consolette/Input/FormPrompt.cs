@@ -167,6 +167,8 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override Action? TakeOutside() => Changed(Here?.Question.TakeOutside());
 
+    private protected override Action? TakeMenu() => Changed(Here?.Question.TakeMenu());
+
     private protected override Action? TakeWork() => Changed(Here?.Question.TakeWork());
 
     private Action? Changed(Action? work)
@@ -239,17 +241,36 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
             return TakeEnter();
         }
 
-        if (Stops.Find(one => ReferenceEquals(one.Question, click.Inner) || one.Question.Holds(click.Inner)) is not { } field) return false;
+        if (HitBy(click) is not { } field) return false;
         Field? before = Here;
-        if (field != before)
-        {
-            if (before is { WasUsed: true }) before.Question.Accept(finish: false);
-            GoTo(field);
-        }
-
-        if (!field.Question.Click(click with { Inner = ReferenceEquals(field.Question, click.Inner) ? null : click.Inner }, TakeEnter)) return field != before;
+        if (field != before) MoveTo(field);
+        if (!field.Question.Click(Within(field, click), TakeEnter)) return field != before;
         (field.WasUsed, _isOld) = (true, true);
         return true;
+    }
+
+    /// <summary>The field that was hit.</summary>
+    private Field? HitBy(UiClick click) => click.Inner is { } inner ? Stops.Find(one => ReferenceEquals(one.Question, inner) || one.Question.Holds(inner)) : null;
+
+    /// <summary>The click for the question of this field.</summary>
+    private static UiClick Within(Field field, UiClick click) => ReferenceEquals(field.Question, click.Inner) ? click with { Inner = null } : click;
+
+    /// <summary>The user goes to another field with the mouse.</summary>
+    private void MoveTo(Field field)
+    {
+        if (Here is { WasUsed: true } before) before.Question.Accept(finish: false);
+        GoTo(field);
+    }
+
+    private protected override bool HasMenu => All.Any(one => one.Question.HasMenu);
+
+    private protected override bool Offers(UiClick click) => HitBy(click) is { } field && field.Question.Offers(Within(field, click));
+
+    private protected override bool MenuClicked(UiClick click)
+    {
+        if (!Offers(click) || HitBy(click) is not { } field) return false;
+        if (field != Here) MoveTo(field);
+        return field.Question.Click(Within(field, click), null);
     }
 
     private protected override void Enter()

@@ -16,8 +16,8 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
 
     private readonly Queue<ConsoleKeyInfo> _keys = new();
     private ConsoleKeyInfo _newest; // the last one in the queue, when there is one
-    private bool _tellsMouse, _left;
-    private (int Column, int Row) _at; // where the pointer was with the left button down
+    private bool _tellsMouse, _left, _right;
+    private (int Column, int Row) _at; // where the pointer was last
     private uint _before;
 
     /// <summary>The keys of the normal console as long as a window there wants clicks, else null and .NET reads them.</summary>
@@ -34,6 +34,15 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         _console._keys.Clear();
     }
 
+    /// <summary>True while movements without a button are keys too. The console always tells them, and nobody needs so many for nothing.</summary>
+    public bool TellsMoves { get; set; }
+
+    /// <summary>The same for the normal console.</summary>
+    public static void Follow(bool on)
+    {
+        _console?.TellsMoves = on;
+    }
+
     /// <summary>
     /// True while clicks are keys too. The console sends them only when it does not mark text with the mouse itself, so that is off meanwhile.
     /// </summary>
@@ -43,7 +52,7 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         set
         {
             if (_tellsMouse == value) return;
-            (_tellsMouse, _left) = (value, false);
+            (_tellsMouse, _left, _right) = (value, false, false);
             if (input == 0) return;
             if (value && GetConsoleMode(input, out _before) == 0) _before = 0;
             if (_before != 0) _ = SetConsoleMode(input, value ? ModeFor(_before) : _before | Extended);
@@ -78,8 +87,8 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
         if (record.Type == InputRecord.Mouse)
         {
             if (!_tellsMouse) return;
-            bool was = _left, wheel = record.Flags == 4;
-            if (!wheel) _left = (record.Buttons & 1) != 0;
+            bool was = _left, right = _right, wheel = record.Flags == 4;
+            if (!wheel) (_left, _right) = ((record.Buttons & 1) != 0, (record.Buttons & 2) != 0);
             (int column, int row) = (record.Column - corner.Column, record.Row - corner.Row);
             if (was && !wheel) (column, row) = (Math.Max(0, column), Math.Max(0, row)); // with the button down the pointer can leave the window
             MouseAction? action = record.Flags switch
@@ -87,7 +96,9 @@ internal sealed unsafe partial class WindowsKeys(nint input, nint output)
                 4 => (int)record.Buttons > 0 ? MouseAction.WheelUp : MouseAction.WheelDown, // the upper half says how far, and to which side
                 _ when was && !_left => MouseAction.Release,
                 0 or 2 when _left && !was => MouseAction.Press, // 2 is the second one of two quick clicks
+                0 or 2 when _right && !right && !_left => MouseAction.Menu,
                 1 when _left && was && (column, row) != _at => MouseAction.Drag,
+                1 when !_left && TellsMoves && (column, row) != _at => MouseAction.Move,
                 _ => null,
             };
             if (action is not { } done || column < 0 || row < 0) return;

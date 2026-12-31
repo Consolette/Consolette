@@ -146,7 +146,7 @@ public sealed partial class UiScreen
         var names = KeyHelp.Own([.. NamesOf(keys), .. OfPart(keys), .. General(keys, all: true)]);
         List<Row> rows = new Pane(names.ShowAll()).Title(Said("Keys")).Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
         if (_plain) _output.Print(names);
-        else Lay(_allKeys = new Layer(OverlayStyles.Focus, Spot.Center, false) { Rows = rows });
+        else Lay(_allKeys = new Layer(new LayerPlace(OverlayStyles.Focus, Spot.Center)) { Rows = rows });
     }
 
     /// <summary>The keys of the program, without the ones that a marked text needs now.</summary>

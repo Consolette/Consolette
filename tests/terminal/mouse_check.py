@@ -16,7 +16,9 @@ using Consolette;
 Console.WriteLine("line before");
 int count = 0;
 string town = "-", answer = "-";
-var towns = new Select<string>("Town").Items("Ann", "Evan", "Marty").OnMove(to => town = to).OnAnswer(to => answer = to);
+var towns = new Select<string>("Town").Items("Ann", "Evan", "Marty").OnMove(to => town = to).OnAnswer(to => answer = to)
+    .OnMenu((menu, who) => menu.Add("Greet " + who, () => answer = "hello " + who).Add("Wave", () => answer = "wave " + who).Line()
+        .Add("Crash", () => throw new InvalidOperationException("boom in the menu")));
 var name = new TextBox("Name").Default("London");
 UiComponent Draw() => new Stack($"count {count}, town {town}, answer {answer}", UI.Line("add one").OnClick(() => count++), towns, name);
 bool normal = UI.FullScreen(screen =>
@@ -75,14 +77,26 @@ def check(job):
         os.write(r.master, codes.encode())
         r.wait(quiet=0.2 * r.slow, limit=0.8 * r.slow)
 
-    def click(text, times=1):
-        """What a terminal sends for a press and a release on the first place that shows the text."""
+    def mouse(text, codes):
+        """What a terminal sends for something that the mouse does on the first place that shows the text."""
         for y, line in enumerate(r.lines()):
             if text in line:
-                x = line.index(text)
-                send(f"\x1b[<0;{x + 1};{y + 1}M\x1b[<0;{x + 1};{y + 1}m" * times)
+                send(codes.replace("@", f"{line.index(text) + 1};{y + 1}"))
                 return
         problems.append(f"'{text}' is not on the screen")
+
+    def click(text, times=1):
+        mouse(text, "\x1b[<0;@M\x1b[<0;@m" * times)
+
+    def right_click(text):
+        """Opens the menu. Terminals tell a movement without a button too when they were asked for it."""
+        mouse(text, "\x1b[<2;@M\x1b[<2;@m")
+        expect(lambda: count("Greet") == 1, f"the right button opens no menu on '{text}'")
+        expect(lambda: 1003 in r.screen.on, "an open menu does not know where the pointer is")
+
+    def is_closed(why):
+        expect(lambda: count("Greet") == 0, f"the menu is still there {why}")
+        expect(lambda: 1003 not in r.screen.on and {1000, 1002, 1006} <= r.screen.on, f"the terminal does not tell clicks only {why}")
 
     expect(lambda: count("add one") == 1, "the window is not there")
     code, end = 0, None
@@ -149,6 +163,55 @@ def check(job):
         expect(lambda: count("answer Durham") == 1, "while the program works after a click it does not know the second one")
         r.keys("q")
         end = "line after True, 2, -, Durham"
+    elif name == "menu":
+        right_click("Evan")
+        mouse("Wave", "\x1b[<35;@M")
+        r.keys("<Enter>")
+        expect(lambda: count("answer wave Evan") == 1, "the pointer does not go to an entry")
+        is_closed("after Enter")
+        right_click("Marty")
+        click("Greet Marty")
+        expect(lambda: count("answer hello Marty") == 1, "a click on an entry does nothing")
+        is_closed("after a click")
+        right_click("Ann")
+        click("add one")
+        is_closed("after a click beside it")
+        expect(lambda: count("count 0,") == 1 and count("answer hello Marty") == 1, "the click that closes a menu does something else too")
+        for keys in ("\x1b[21;2~", "\x1b[32~", "\x1b[29~"):  # Shift+F10, the same in the Terminal of macOS, and the key for menus
+            send(keys)
+            expect(lambda: count("Greet Ann") == 1, f"{keys[1:]} opens no menu")
+            send("\x1b")
+            is_closed("after Esc")
+        # An open menu makes the terminal tell every movement, so one can stand right behind an Esc.
+        right_click("Evan")
+        send("\x1b\x1b[<35;30;9M\x1b[<35;31;9M")
+        is_closed("after Esc with the hand on the mouse")
+        r.keys("q")
+        end = "line after True, 0, Evan, hello Marty"
+    elif name == "menu, ctrl+z and back":
+        right_click("Evan")
+        r.process.send_signal(signal.SIGTSTP)
+        expect(lambda: r.screen.alt is None and not r.screen.on & MOUSE, "while the program is stopped the shell gets the mouse")
+        r.process.send_signal(signal.SIGCONT)
+        expect(lambda: r.screen.alt is not None and 1003 in r.screen.on and count("Greet Evan") == 1, "after fg the menu is not there")
+        click("Greet Evan")
+        expect(lambda: count("answer hello Evan") == 1, "after fg the click did nothing")
+        is_closed("after fg")
+        r.keys("q")
+        end = "line after True, 0, Evan, hello Evan"
+    elif name == "menu and exception":
+        right_click("Evan")
+        click("Crash")
+        code = -signal.SIGABRT
+        expect(lambda: count("boom in") >= 1, "the message of the exception is not on the normal screen")
+    elif name == "menu and ctrl+c":
+        right_click("Evan")
+        r.process.send_signal(signal.SIGINT)
+        end = "line after False"
+    elif name == "menu and kill":
+        right_click("Evan")
+        r.process.send_signal(signal.SIGTERM)
+        code = None
     elif name == "off again":
         r.keys("m")
         expect(lambda: not r.screen.on & MOUSE, "Mouse(false) does not switch it off")
@@ -219,7 +282,8 @@ def main():
         print(r.stdout[-2000:])
         sys.exit("mouse_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "mouse.dll")]
-    names = fc.ONLY or ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back"]
+    names = fc.ONLY or ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back",
+             "menu", "menu, ctrl+z and back", "menu and exception", "menu and ctrl+c", "menu and kill"]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):

@@ -121,20 +121,27 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override bool UseOwn(ConsoleKeyInfo key)
     {
-        if (!_own.Any || _help) return false;
+        if ((!_own.Any && _menu is null) || _help) return false;
         _own.Check(TypingFilters);
         int row = Current;
-        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : Data.Items[row], _filtering) is not { } run) return false;
-        Work(run);
-        return true;
+        if (_own.For(key, (TSelf)this, row >= 0, row < 0 ? default : Data.Items[row], _filtering) is { } run)
+        {
+            Work(run);
+            return true;
+        }
+
+        return _menu is not null && row >= 0 && KeyText.IsMenu(key) && _menu.Open();
     }
 
     /// <summary>Does this as soon as the key or the click is used.</summary>
     private void Work(Action run) => _work = () =>
     {
         run();
-        Show(Data.Items, static same => same); // the program may have changed the values of the rows
+        ReadAgain();
     };
+
+    /// <summary>The program may have changed the values of the rows.</summary>
+    private void ReadAgain() => Show(Data.Items, static same => same);
 
     private protected override Action? TakeWork()
     {

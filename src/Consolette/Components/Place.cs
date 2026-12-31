@@ -11,7 +11,7 @@ public sealed class Place : UiBlock<Place>
     private TextAlignment _down = TextAlignment.Left;
     private int _left, _right, _top, _bottom, _height;
     private UiColor _background;
-    private ClickWork? _click;
+    private ComponentSpot? _spot;
 
     /// <summary>Moves a component inside of its room.</summary>
     public Place(UiComponent content) => _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -69,7 +69,18 @@ public sealed class Place : UiBlock<Place>
     /// <summary>The same for work that waits. The window goes on, and a new picture is drawn at the end.</summary>
     public new Place OnClick(Func<Task> action)
     {
-        _click = new ClickWork(action ?? throw new ArgumentNullException(nameof(action)));
+        (_spot ??= new ComponentSpot()).Run = action ?? throw new ArgumentNullException(nameof(action));
+        return this;
+    }
+
+    /// <summary>
+    /// The menu of the component, for the right button of the mouse and for Shift+F10: <c>.OnMenu(menu => menu.Add("Reload", Reload))</c>. It is filled each
+    /// time it opens. What is inside can have a menu of its own, for example every row of a table.
+    /// </summary>
+    public new Place OnMenu(Action<Menu> fill)
+    {
+        ArgumentNullException.ThrowIfNull(fill);
+        (_spot ??= new ComponentSpot()).Menu = (screen, at) => screen.Ask(fill, at);
         return this;
     }
 
@@ -106,11 +117,11 @@ public sealed class Place : UiBlock<Place>
         int left = Math.Min(_left, Math.Max(0, width - 1) / 2), right = Math.Min(_right, Math.Max(0, width - 1 - left));
         // Without a side to stand on, the component fills the area; else it keeps its own size.
         fill &= _across == TextAlignment.Left && _down == TextAlignment.Left;
-        List<Row> rows = fill || (height > 0 && _content.WantsHeight)
+        ComponentSpot? spot = _spot is not null && UiScreen.Marks(_spot) ? _spot : null;
+        List<Row> rows = UiScreen.Inside(spot, () => fill || (height > 0 && _content.WantsHeight)
             ? _content.Fill(width - left - right, Math.Max(1, height - _top - _bottom))
-            : _content.RowsFor(width - left - right);
-        IKeyTaker? click = _click is not null && UiScreen.IsForMouse && UiScreen.Asked is null ? _click : null;
-        if (click is not null) rows = [.. rows.Select(row => ClickMap.Mark(row, click))];
+            : _content.RowsFor(width - left - right));
+        if (spot is not null) rows = [.. rows.Select(row => ClickMap.Mark(row, spot))];
         bool wide = _across != TextAlignment.Left || _background.Kind != ColorKind.None;
         int inner = wide ? width - left - right : RowKit.Widest(rows);
         // Every row of a text stands in the middle; the rows of a table or a chart stay together.
@@ -136,7 +147,7 @@ public sealed class Place : UiBlock<Place>
         placed.AddRange(Enumerable.Range(0, _bottom + free - above).Select(_ => new Row()));
         if (_background.Kind == ColorKind.None) return placed;
         List<Row> filled = [.. placed.Select(row => row.Pad(width).On(_background))];
-        if (click is not null) ClickMap.Mark(filled, click);
+        if (spot is not null) ClickMap.Mark(filled, spot);
         return filled;
     }
 

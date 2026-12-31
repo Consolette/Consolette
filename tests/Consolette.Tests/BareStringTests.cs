@@ -44,7 +44,7 @@ public sealed class BareStringTests
         "Pager.new.text", "Pager.Add.line", "UI.Pager.text", "Table.FromCsv.text", "UiCommandBase.Example.line",
         "CodeLanguageBuilder.Comments.line",
         // typed, copied, measured or looked for, but not shown
-        "Confirm.MustType.text", "Prompt.Type.text", "TextPrompt.StartWith.text", "MemoryScreen.Type.text", "UiKeys.Type.text", "UiKeys.See.text", "UiKeys.Click.text", "UiKeys.Drag.from", "UiKeys.Drag.to",
+        "Confirm.MustType.text", "Prompt.Type.text", "TextPrompt.StartWith.text", "MemoryScreen.Type.text", "UiKeys.Type.text", "UiKeys.See.text", "UiKeys.Click.text", "UiKeys.RightClick.text", "UiKeys.Point.text", "UiKeys.Drag.from", "UiKeys.Drag.to",
         "TestInputReader.SendText.text", "TestTerminal.FindRow.text", "TestTerminal.Write.text", "Pager.Search.text", "Recording.Contains.text",
         "ListPrompt.Filter.text", "ListPrompt.SearchBy.text", "GridPrompt.SearchBy.text", "GridPrompt.Filter.words", "UI.Highlight.text",
         "UI.Copy.text", "QrCode.new.text", "CharacterWidth.Width.text", "CharacterWidth.Widths.texts", "Emoji.Replace.text",

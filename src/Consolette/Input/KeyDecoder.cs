@@ -256,6 +256,10 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
             >= 11 and <= 15 => ConsoleKey.F1 + (number - 11),
             >= 17 and <= 21 => ConsoleKey.F6 + (number - 17),
             23 or 24 => ConsoleKey.F11 + (number - 23),
+            // The keys of the old terminals behind F12. The one with a small menu on it sends 29.
+            25 or 26 => ConsoleKey.F13 + (number - 25),
+            28 or 29 => ConsoleKey.F15 + (number - 28),
+            >= 31 and <= 34 => ConsoleKey.F17 + (number - 31),
             _ => null,
         },
         _ => null,
@@ -283,11 +287,14 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         else Put(KeyOf(c), char.ToUpperInvariant(c) is >= '@' and <= '_' and var letter ? (char)(letter & 0x1f) : '\0', held);
     }
 
-    /// <summary>The keys at the right side of the keyboard, which have numbers of their own there. Shift alone and the like type nothing.</summary>
+    /// <summary>
+    /// The keys at the right side of the keyboard and the one with a small menu on it, which have numbers of their own there. Shift alone and the like type nothing.
+    /// </summary>
     private void Numbered(int number, ConsoleModifiers held)
     {
         const string signs = "0123456789./*-+";
-        if (number is >= 0 and < 15) Typed(signs[number], held);
+        if (number == 57363 - 57399) Put(ConsoleKey.Applications, '\0', held);
+        else if (number is >= 0 and < 15) Typed(signs[number], held);
         else if (number == 15) Put(ConsoleKey.Enter, '\r', held);
         else if (number is >= 18 and <= 27) Put(((ReadOnlySpan<ConsoleKey>)[ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.UpArrow, ConsoleKey.DownArrow,
             ConsoleKey.PageUp, ConsoleKey.PageDown, ConsoleKey.Home, ConsoleKey.End, ConsoleKey.Insert, ConsoleKey.Delete])[number - 18], '\0', held);

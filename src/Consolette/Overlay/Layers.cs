@@ -24,6 +24,22 @@ internal static class Layers
         PutAt(page, rows, x, y);
     }
 
+    /// <summary>
+    /// Puts a box directly below a cell, where a menu opens, or above it when there is no room, so the row of the cell can still be read. In a window that
+    /// is too low for both it stands beside the cell. All of it is always inside of the page.
+    /// </summary>
+    public static void PutBeside(ScreenBuffer page, List<Row> rows, (int Column, int Row) cell, OverlayStyle look, UiTheme theme)
+    {
+        int width = Math.Min(page.Width, RowKit.Widest(rows)), height = Math.Min(page.Height, rows.Count), below = page.Height - cell.Row - 1;
+        if (width < 1 || height < 1) return;
+        bool covers = height > below && height > cell.Row;
+        int x = !covers || cell.Column + 1 + width <= page.Width ? cell.Column + (covers ? 1 : 0) : cell.Column - width;
+        int y = height <= below ? cell.Row + 1 : covers ? page.Height - height : cell.Row - height;
+        (x, y) = (Math.Clamp(x, 0, page.Width - width), Math.Clamp(y, 0, page.Height - height));
+        Surround(page, look, theme, Paper(page), x, y, width, height);
+        PutAt(page, rows, x, y);
+    }
+
     /// <summary>The first column of something that stands at this spot.</summary>
     public static int Column(int room, int width, Spot spot, int margin) =>
         Along(room, width, spot is Spot.TopLeft or Spot.Left or Spot.BottomLeft, spot is Spot.TopRight or Spot.Right or Spot.BottomRight, margin);

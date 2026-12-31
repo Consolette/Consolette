@@ -98,6 +98,13 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
             using (UI.Pause()) outside(); // the window goes away for it
         }
 
+        DoOwn();
+    }
+
+    /// <summary>Opens the menu that the last key or click wants, and does the work of the program for it.</summary>
+    private void DoOwn()
+    {
+        TakeMenu()?.Invoke();
         TakeWork()?.Invoke();
     }
 
@@ -107,6 +114,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     {
         if (_stage != PromptStage.Open) return false;
         EndPaste();
+        if (click.MenuAt is not null) return MenuClicked(click);
         (Func<bool>? before, bool refused, string problem) = (_enter, _refused, _problem);
         (_enter, _refused, _problem) = (enter, false, string.Empty);
         try
@@ -150,6 +158,16 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         if (Edited is { } text) text.Note = string.Empty;
     }
 
+    void IQuestion.Hover(UiClick click) => Hovered(click);
+
+    bool IQuestion.IsMenu => IsMenu;
+
+    bool IQuestion.HasMenu => HasMenu;
+
+    bool IQuestion.Offers(UiClick click) => _stage == PromptStage.Open && Offers(click);
+
+    Action? IQuestion.TakeMenu() => TakeMenu();
+
     bool IQuestion.Holds(IKeyTaker part) => Holds(part);
 
     int IQuestion.WheelSteps => WheelSteps;
@@ -159,6 +177,24 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
 
     /// <summary>Uses a movement with the button down, for a question with a text that can be marked. False when nothing has changed.</summary>
     private protected virtual bool Dragged(UiDrag drag) => false;
+
+    /// <summary>Uses a movement without a button, for a question that shows what is below the pointer.</summary>
+    private protected virtual void Hovered(UiClick click)
+    {
+    }
+
+    private protected virtual bool IsMenu => false;
+
+    private protected virtual bool HasMenu => false;
+
+    /// <summary>True when what was hit has a menu.</summary>
+    private protected virtual bool Offers(UiClick click) => false;
+
+    /// <summary>Goes to what was hit and lets <see cref="TakeMenu"/> open its menu. False when it has none.</summary>
+    private protected virtual bool MenuClicked(UiClick click) => false;
+
+    /// <summary>What opens the menu that the last key or click wants, given out once, or null.</summary>
+    private protected virtual Action? TakeMenu() => null;
 
     /// <summary>True when this part is a question inside of this one.</summary>
     private protected virtual bool Holds(IKeyTaker part) => false;

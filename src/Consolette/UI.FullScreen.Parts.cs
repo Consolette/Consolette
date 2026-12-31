@@ -16,6 +16,18 @@ public sealed partial class UiScreen
         /// <summary>A view that was made new for this picture goes on where the one was that stood there before.</summary>
         public List<(ILevelView Old, ILevelView New)> Heirs { get; } = [];
 
+        /// <summary>The component with work or a menu that is drawn now. What is drawn meanwhile stands in it.</summary>
+        public ComponentSpot? Spot { get; set; }
+
+        /// <summary>The first component that has a menu.</summary>
+        public ComponentSpot? Menu { get; set; }
+
+        /// <summary>A question that is only a picture here has a menu.</summary>
+        public bool Sleeps { get; set; }
+
+        /// <summary>The components around the parts, or null when there is none.</summary>
+        public Dictionary<IKeyTaker, ComponentSpot>? Around { get; set; }
+
         /// <summary>False in a program with its own loop that never calls <see cref="Use"/>: a question in it is only a picture.</summary>
         public bool All => all;
 
@@ -40,9 +52,16 @@ public sealed partial class UiScreen
     /// <summary>Every component says that it is in the picture that is drawn now. So a part is found in every pane, stack and column.</summary>
     internal static void Meet(UiComponent component)
     {
-        if (_meeting is not { } now || component is not IKeyTaker part || !(now.All || component is not IQuestion)) return;
+        if (_meeting is not { } now || component is not IKeyTaker part) return;
+        if (!now.All && component is IQuestion question)
+        {
+            now.Sleeps |= question.HasMenu;
+            return;
+        }
+
         if (part is ILevelView view && !Meets(view, now)) return;
         if (!now.Parts.Contains(part)) now.Parts.Add(part);
+        if (now.Spot is { } spot) (now.Around ??= [])[part] = spot;
         if (now.Several && part.HasFocus) _active++;
     }
 
@@ -160,9 +179,15 @@ public sealed partial class UiScreen
             return true; // also when nothing is there, because the program cannot use such a key
         }
 
-        if (Focused() is not { } here) return false;
-        if (Hand(here, key)) return true;
-        if (key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || _takers.Count < 2) return false;
+        _again = null;
+        IKeyTaker? here = Focused();
+        if ((here is not null && Hand(here, key)) || (KeyText.IsMenu(key) && OpenMenu(here)))
+        {
+            if (TakeAgain() is { } next) Point(next);
+            return true;
+        }
+
+        if (here is null || key.Key != ConsoleKey.Tab || (key.Modifiers & ~ConsoleModifiers.Shift) != 0 || _takers.Count < 2) return false;
         int step = key.Modifiers == ConsoleModifiers.Shift ? -1 : 1;
         here.HasFocus = false;
         _focus = _takers[(_takers.IndexOf(here) + step + _takers.Count) % _takers.Count];
@@ -172,8 +197,8 @@ public sealed partial class UiScreen
 
     private bool Handing(Func<bool> work)
     {
-        int before = _handing;
-        _handing = Environment.CurrentManagedThreadId;
+        (int before, UiScreen? works) = (_handing, _works);
+        (_handing, _works) = (Environment.CurrentManagedThreadId, this);
         _drawing.Enter(); // somebody can be in the middle of a picture
         _drawing.Exit();
         try
@@ -182,7 +207,7 @@ public sealed partial class UiScreen
         }
         finally
         {
-            _handing = before;
+            (_handing, _works) = (before, works);
         }
     }
 
@@ -215,6 +240,7 @@ public sealed partial class UiScreen
             T picture = Meeting();
             if (Settle()) picture = Meeting();
             _seenParts = _meeting!.Parts;
+            (_menu, _around, _sleeps) = (_meeting.Menu, _meeting.Around, _meeting.Sleeps);
             return picture;
         }
         finally

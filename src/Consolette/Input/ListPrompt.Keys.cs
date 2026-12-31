@@ -93,19 +93,29 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
     private protected override bool UseOwn(ConsoleKeyInfo key)
     {
-        if (!_own.Any) return false;
+        if (!_own.Any && _menu is null) return false;
         Build();
         _own.Check(TypingFilters);
-        if (_own.For(key, (TSelf)this, _at is { HasValue: true }, _at is null ? default : _at.Value, TypingFilters) is not { } run) return false;
-        _work = () =>
+        if (_own.For(key, (TSelf)this, _at is { HasValue: true }, _at is null ? default : _at.Value, TypingFilters) is { } run)
         {
-            Node? before = _at;
-            run();
-            Changed(); // the program may have changed the items too, so their texts are read again
-            Build();
-            Moved(before);
-        };
-        return true;
+            _work = () =>
+            {
+                run();
+                ReadAgain();
+            };
+            return true;
+        }
+
+        return _menu is not null && _at is { HasValue: true } && KeyText.IsMenu(key) && _menu.Open();
+    }
+
+    /// <summary>The program may have changed the items too, so their texts are read again.</summary>
+    private void ReadAgain()
+    {
+        Node? before = _at;
+        Changed();
+        Build();
+        Moved(before);
     }
 
     private protected override Action? TakeWork()

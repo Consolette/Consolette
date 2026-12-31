@@ -81,6 +81,13 @@ internal sealed class ClickMap
         bool IsLetter(LinkTarget? mark) => mark is not null && ReferenceEquals(mark.Part, text) && IndexOf(mark.Item) is not null;
     }
 
+    /// <summary>The first cell of a part, or of an item in it. Null when it is not in the picture.</summary>
+    public (int Column, int Row)? PlaceOf(IKeyTaker part, int? item = null)
+    {
+        int at = Array.FindIndex(_places, mark => mark is not null && ReferenceEquals(mark.Part, part) && (item is null || mark.Item == item));
+        return at < 0 ? null : (at % _width, at / _width);
+    }
+
     /// <summary>The item for a place in a typed text.</summary>
     public static int TextAt(int index) => Text - index;
 
@@ -212,11 +219,25 @@ internal abstract class ClickSpot : IKeyTaker
     public bool TakeKey(ConsoleKeyInfo key) => false;
 }
 
-/// <summary>A component with work of the program.</summary>
-/// <param name="run">The work.</param>
-internal sealed class ClickWork(Func<Task> run) : ClickSpot
+/// <summary>A component that does something when it is clicked, or has a menu.</summary>
+internal sealed class ComponentSpot : ClickSpot
 {
-    public Func<Task> Run => run;
+    /// <summary>What a click does, or null.</summary>
+    public Func<Task>? Run { get; set; }
+
+    /// <summary>Opens the menu at this place of a window. False when nothing stands in it. Null when there is none.</summary>
+    public Func<UiScreen, (int Column, int Row)?, bool>? Menu { get; set; }
+
+    /// <summary>The one around it in the last picture. It gets what means nothing here.</summary>
+    public ComponentSpot? Outer { get; set; }
+
+    /// <summary>This one, or the nearest one around it, that has what is asked for.</summary>
+    public ComponentSpot? With(Func<ComponentSpot, bool> has)
+    {
+        ComponentSpot? spot = this;
+        while (spot is not null && !has(spot)) spot = spot.Outer;
+        return spot;
+    }
 }
 
 /// <summary>The name of a key in a picture. A click on it presses the key.</summary>

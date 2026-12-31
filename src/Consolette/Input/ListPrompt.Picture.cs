@@ -40,7 +40,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
         (string Key, string What)[] keys = KeyNames;
         if (EnterOpens) keys = [.. keys.Select(key => key.Key == "Enter" ? ("Enter", _at!.IsUnfolded ? "close" : "open") : key)];
         List<(string, string)> all = [.. keys];
-        all.InsertRange(IsMulti ? 2 : Math.Min(1, all.Count), [.. FoldKeys, .. _own.Names]);
+        all.InsertRange(IsMulti ? 2 : Math.Min(1, all.Count), [.. FoldKeys, .. _own.Names, .. _menu is null ? [] : ItemMenu<T>.Names]);
         all.Insert(IsMulti ? 2 : 0, (arrows, "move"));
         if (HasKeys) all.Add(("letter", "choose at once"));
         else if (_canFilter && !ShowsField && TakesText) all.Add((UiScreen.LettersAreTaken ? "/" : "type", "to filter"));

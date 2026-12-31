@@ -107,6 +107,24 @@ public sealed class UiKeys : IInputReader
     /// <summary>Clicks on a place of the window. Column and row are counted from 0.</summary>
     public UiKeys Click(int column, int row, int times = 1) => Point(times, _ => new MouseReport(MouseAction.Press, column, row));
 
+    /// <summary>Clicks with the right button on this text, for a menu: <c>keys.RightClick("api-1").Click("Restart")</c>.</summary>
+    public UiKeys RightClick(string text) => At(text, MouseAction.Menu);
+
+    /// <summary>Clicks with the right button on a place of the window. Column and row are counted from 0.</summary>
+    public UiKeys RightClick(int column, int row) => Point(1, _ => new MouseReport(MouseAction.Menu, column, row));
+
+    /// <summary>Moves the pointer to this text without a click: <c>keys.RightClick("api-1").Point("Restart").Enter()</c>.</summary>
+    public UiKeys Point(string text) => At(text, MouseAction.Move);
+
+    /// <summary>Moves the pointer to a place of the window without a click. Column and row are counted from 0.</summary>
+    public UiKeys Point(int column, int row) => Point(1, _ => new MouseReport(MouseAction.Move, column, row));
+
+    private UiKeys At(string text, MouseAction action)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        return Point(1, window => Find(window, text) is var (column, row) ? new MouseReport(action, column, row) : default);
+    }
+
     /// <summary>
     /// Marks a typed text with the mouse, in a window with <see cref="UiScreen.Mouse"/>: <c>keys.Drag("first word", "last word")</c>. The button goes down on
     /// the first letter of <paramref name="from"/> and up on the last one of <paramref name="to"/>.

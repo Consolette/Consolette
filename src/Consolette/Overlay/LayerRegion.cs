@@ -12,19 +12,18 @@ internal sealed class LayerRegion : PromptRegion
 
     private readonly UiScreen _screen;
     private readonly UiScreen.Layer _layer;
-    private readonly bool _isSheet, _wide;
+    private readonly bool _isSheet;
 
-    public LayerRegion(UiScreen screen, (OverlayStyle Look, Spot Spot, bool Wide)? place) : base(screen.Writer)
+    public LayerRegion(UiScreen screen, LayerPlace? place, bool follows = false) : base(screen.Writer)
     {
         (_screen, _isSheet) = (screen, place is null);
-        (OverlayStyle look, Spot spot, _wide) = place ?? (OnSheet, Spot.Bottom, true);
-        _layer = new UiScreen.Layer(look, spot, _wide);
+        _layer = new UiScreen.Layer(place ?? new LayerPlace(OnSheet, Spot.Bottom, Wide: true)) { Follows = follows };
     }
 
     public override bool IsOutdated => _screen.IsOutdated;
 
     public override (int Width, int Height) Room =>
-        (_isSheet ? Math.Max(1, _screen.Width - Margin) : _wide ? _screen.Width : Overlay.Room(_screen.Width), Overlay.RoomDown(_screen.Height));
+        (_isSheet ? Math.Max(1, _screen.Width - Margin) : _layer.Place.Wide ? _screen.Width : Overlay.Room(_screen.Width), Overlay.RoomDown(_screen.Height));
 
     public override bool KeepsLine => false;
 

@@ -349,10 +349,11 @@ public sealed partial class UiScreen : IDisposable
 
         var frame = ScreenBuffer.Create(Width, Height);
         int used = 0;
+        _marked = false;
         if (_draw is not null) used = Math.Min(TextLayout.Draw(frame, 0, 0, WithParts(() => PlainText.Draw(_output.Colors, () => _draw().Fill(frame.Width, frame.Height))), frame.Height), frame.Height);
         LayOver(frame);
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
-        _clicks = HasMouse ? ClickMap.Take(frame) : null;
+        _clicks = HasMouse || _marked || _layers.Length > 0 ? ClickMap.Take(frame) : null;
         Write(frame, used);
     }
 
@@ -435,6 +436,7 @@ public sealed partial class UiScreen : IDisposable
             KeepQuiet();
             if (!_plain && !IsInside) WriteCodes("\x1b[?1049h\x1b[?25l" + WheelOn + (_mouse ? MouseReport.On : string.Empty));
             else if (!_plain && BringsMouse) WriteCodes(MouseReport.On);
+            if (!_plain && _follows) WriteCodes(MouseReport.Follow);
             if (_marks) WriteCodes(PasteReader.On);
         }
     }
@@ -450,7 +452,7 @@ public sealed partial class UiScreen : IDisposable
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
             if (_marks) WriteCodes(PasteReader.Off);
-            if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
+            if (!_plain) WriteCodes((BringsMouse ? MouseReport.Off : _follows && !OthersFollow ? MouseReport.Unfollow : string.Empty) + (IsInside ? "\x1b[0m\x1b[2J\x1b[H" : WheelOff + "\x1b[0m\x1b[?1049l\x1b[?25h"));
             if (_hidesKeys && _outer is null) QuietKeys.End();
         }
     }

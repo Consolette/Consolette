@@ -133,7 +133,7 @@ internal static class PromptLoop
                     continue;
                 }
 
-                if (live) Draw(Math.Max(0, (int)Math.Ceiling(left?.TotalSeconds ?? -1)));
+                if (live) Draw();
                 else pulse?.GoOn(16);
                 Tell();
                 if (!seen) (seen, lastKey) = (true, clock.GetTimestamp()); // nobody can answer a question that is not there yet
@@ -227,6 +227,14 @@ internal static class PromptLoop
         void Step(ConsoleKeyInfo key)
         {
             UiScreen? below = screen ?? region.Window;
+            _ = below?.TakeAgain();
+            StepOnce(key, below);
+            // The press that has closed a menu of this question can open the next one.
+            while (!question.IsMenu && below?.TakeAgain() is { } next) StepOnce(next.ToKey(), below);
+        }
+
+        void StepOnce(ConsoleKeyInfo key, UiScreen? below)
+        {
             MouseReport? report = MouseReport.Of(key);
             if (report is { } hit && below?.KeyAt(hit, question) is { } named) (key, report) = (named, null);
             if (report is not null && below is null) return;
@@ -240,7 +248,8 @@ internal static class PromptLoop
             }
             else turn.Work(() => OneStepBack(() => question.Step(key)));
             if (question.TakeOutside() is { } outside) turn.Work(() => Lend(() => Alone(outside)));
-            else if (question.TakeWork() is { } work) turn.Work(() => Lend(work));
+            if (question.TakeMenu() is { } menu) turn.Work(() => Lend(menu, stays: below is not null));
+            if (question.TakeWork() is { } work) turn.Work(() => Lend(work));
         }
 
         void Interrupt(UiScreen? window = null)
@@ -268,15 +277,16 @@ internal static class PromptLoop
             using (Loan.Begin(output)) outside();
         }
 
-        // Another program gets the terminal the way it was before the question, and the question is drawn again below it.
-        void Lend(Action work)
+        // Another program gets the terminal the way it was before the question, and the question is drawn again below it. In a window it stays below its menu.
+        void Lend(Action work, bool stays = false)
         {
-            StepAside();
+            if (stays && live) Draw(); // the cursor stands where the menu is for
+            GoAside(stays);
             try
             {
                 // On the whole window the next question lies on this picture.
-                if (screen is not null) UI.With(screen.Writer, () => terminal.Lend(work));
-                else terminal.Lend(work);
+                if (screen is not null) UI.With(screen.Writer, () => terminal.Lend(() => UiScreen.Alone(work)));
+                else terminal.Lend(() => UiScreen.Alone(work));
             }
             finally
             {
@@ -287,14 +297,16 @@ internal static class PromptLoop
         }
 
         // Something else needs the terminal: a key of the program, or a question that is asked inside this one.
-        void StepAside()
+        void StepAside() => GoAside(stays: false);
+
+        void GoAside(bool stays)
         {
             lock (drawing)
             {
                 if (aside) return;
                 aside = true;
                 CopyKey.Forget(turn);
-                if (live) region.Erase();
+                if (live && !stays) region.Erase();
                 if (on.Length > 0) region.WriteCodes(off);
                 Untell();
                 if (inText) region.Close();
@@ -362,20 +374,21 @@ internal static class PromptLoop
             }
         }
 
-        void Draw(int seconds)
+        void Draw()
         {
             window = output.Size;
+            int seconds = question.Patience is { } patience ? Math.Max(0, (int)Math.Ceiling((patience - clock.GetElapsedTime(lastKey)).TotalSeconds)) : -1;
             string busy = check is null ? string.Empty : Moving[(int)(clock.GetElapsedTime(started).TotalMilliseconds / 80) % Moving.Length] + " " + Said("checking");
             if (screen is not null)
             {
-                DrawInWindow(busy, question.Patience is null ? -1 : seconds);
+                DrawInWindow(busy, seconds);
                 return;
             }
 
             (int width, int height) = region.Room;
             Volatile.Write(ref wakes, false);
             List<Row> rows = PlainText.Draw(output.Colors, () => region.Window is { } below ? below.Ask(question, Picture) : Picture(), asked: true);
-            List<Row> Picture() => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds);
+            List<Row> Picture() => question.Picture(width, height, busy, seconds);
             pulse?.GoOn(16);
             lock (drawing)
             {

@@ -188,6 +188,22 @@ public static partial class Playbook
             .Text("Placeholder")
             .Toggle("Groups"),
 
+        Play.Program("Menu", k =>
+            {
+                Menu menu = new Menu(k.Text("Title"))
+                    .Add("Open", () => UI.Ok("Opened"))
+                    .Add("Rename", "F2", () => UI.Ok("Renamed"));
+                if (k.On("A line")) menu.Line();
+                menu.Add("Delete", "Del", () => UI.Ok("Deleted"), Tone.Error);
+                if (k.On("Not now")) menu.Disable(entry => entry.Text == "Rename" ? "somebody has it open" : null);
+                if (k.Changed("Style")) menu.Style(k.Pick<MenuStyle>("Style"));
+                menu.Run();
+            }, takesKeys: true)
+            .Choice("Style", Looks<MenuStyle>(typeof(MenuStyles)))
+            .Text("Title", "notes.md")
+            .Toggle("A line")
+            .Toggle("Not now"),
+
         Play.Program("Guide", k =>
             {
                 var guide = new Guide(k.Text("Title"));

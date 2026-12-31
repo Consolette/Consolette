@@ -19,6 +19,12 @@ internal enum MouseAction
 
     /// <summary>The wheel was turned to the user.</summary>
     WheelDown,
+
+    /// <summary>The right button went down.</summary>
+    Menu,
+
+    /// <summary>The pointer went to another place, and the left button is not down.</summary>
+    Move,
 }
 
 /// <summary>
@@ -28,7 +34,12 @@ internal enum MouseAction
 internal readonly record struct MouseReport(MouseAction Action, int Column, int Row, ConsoleModifiers Modifiers = 0)
 {
     /// <summary>Asks the terminal for clicks, for movements with the button down and for places beyond column 223, and takes it back.</summary>
-    public const string On = "\e[?1000h\e[?1002h\e[?1006h", Off = "\e[?1006l\e[?1002l\e[?1000l";
+    public const string On = "\e[?1000h\e[?1002h\e[?1006h", Off = "\e[?1006l\e[?1003l\e[?1002l\e[?1000l";
+
+    /// <summary>Asks for every movement, also without a button. For most terminals all of this is one setting, so afterwards clicks are asked for again.</summary>
+    public const string Follow = "\e[?1003h", Unfollow = "\e[?1003l\e[?1000h\e[?1002h";
+
+    public bool IsWheel => Action is MouseAction.WheelUp or MouseAction.WheelDown;
 
     // No keyboard has a key with this number and a character. A few laptops send the number alone.
     private const ConsoleKey Sign = (ConsoleKey)255;
@@ -40,7 +51,7 @@ internal readonly record struct MouseReport(MouseAction Action, int Column, int 
 
     /// <summary>
     /// Reads what stands between ESC [ and the last letter, for example <c>&lt;0;12;5</c> and M, or m for a button that goes up. Null for everything
-    /// that is neither the left button nor the wheel: another button, a movement without a button, or numbers that make no sense.
+    /// that means nothing here: the middle button, the right one that goes up, or numbers that make no sense.
     /// </summary>
     public static MouseReport? Read(string text, char last)
     {
@@ -55,7 +66,9 @@ internal readonly record struct MouseReport(MouseAction Action, int Column, int 
             0 or 32 when last == 'm' => MouseAction.Release,
             _ when last == 'm' => null,
             0 => MouseAction.Press,
+            2 => MouseAction.Menu,
             32 => MouseAction.Drag,
+            34 or 35 => MouseAction.Move,
             64 => MouseAction.WheelUp,
             65 => MouseAction.WheelDown,
             _ => null,
@@ -82,7 +95,7 @@ internal readonly record struct MouseReport(MouseAction Action, int Column, int 
     /// </summary>
     public bool Replaces(ConsoleKeyInfo unread)
     {
-        if (Action != MouseAction.Drag || Of(unread) is not { Action: MouseAction.Drag }) return false;
+        if (Action is not (MouseAction.Drag or MouseAction.Move) || Of(unread)?.Action != Action) return false;
         lock (Gate) _waiting![unread.KeyChar - 1] = this;
         return true;
     }

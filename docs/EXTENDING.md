@@ -160,7 +160,7 @@ public sealed class Counter(string name) : UiPart, IKeyTaker
 That is the picture for a pipe. In a window a ▸ stands before the part with the keys. A key that you do not use goes on to the program. When your part takes text, let `IsTyping` say so: then a letter is a letter, also when it is a key of the program. Keep the part in a variable, because `UI.FullScreen(() => …)` asks for the picture again and again.
 
 In a window with `keys.Mouse()` a click gives the focus to the part. `TakeClick` is only for a part that also does something then; leave it out otherwise.
-For a component that only does one thing after a click you need no class: `new Pane("Reload").OnClick(Reload)`.
+For a component that only does one thing after a click you need no class: `new Pane("Reload").OnClick(Reload)`. Your own part gets a menu in the same way: `new Counter("large").OnMenu(menu => menu.Add("Begin at 0", Clear))`.
 
 ## Looks
 

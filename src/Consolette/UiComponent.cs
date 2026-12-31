@@ -92,6 +92,12 @@ public partial class UiComponent
     /// <summary>The same for work that waits. The window goes on, and a new picture is drawn at the end.</summary>
     public Place OnClick(Func<Task> action) => new Place(this).OnClick(action);
 
+    /// <summary>
+    /// Gives the component a menu: <c>new Pane("News").OnMenu(menu => menu.Add("Reload", Reload))</c>. In a window the right button of the mouse opens it at the
+    /// pointer, see <see cref="UiScreen.Mouse"/>, and Shift+F10 when nothing with the focus has one.
+    /// </summary>
+    public Place OnMenu(Action<Menu> fill) => new Place(this).OnMenu(fill);
+
     /// <summary>Puts the component into the middle of the width.</summary>
     public Place Center() => new Place(this).Center();
 

@@ -184,7 +184,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         {
             bool before = _inForm;
             _inForm = true;
-            return _form!.Inner.Click(ReferenceEquals(_form.Inner, inner) ? click with { Inner = null } : click, TakeEnter) || !before;
+            return _form!.Inner.Click(Within(inner, click), TakeEnter) || !before;
         }
 
         if (click.Item < 0 || click.Item >= Buttons.Count) return false;
@@ -193,6 +193,21 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         TakeEnter();
         return true;
     }
+
+    private protected override bool HasMenu => _form?.Inner.HasMenu == true;
+
+    private protected override bool Offers(UiClick click) => click.Inner is { } inner && _form!.Inner.Offers(Within(inner, click));
+
+    private protected override bool MenuClicked(UiClick click)
+    {
+        if (!Offers(click)) return false;
+        _inForm = true;
+        return _form!.Inner.Click(Within(click.Inner!, click), null);
+    }
+
+    private UiClick Within(IKeyTaker inner, UiClick click) => ReferenceEquals(_form!.Inner, inner) ? click with { Inner = null } : click;
+
+    private protected override Action? TakeMenu() => _form?.Inner.TakeMenu();
 
     private void ToForm(bool last)
     {
@@ -325,7 +340,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private protected override bool IsAscii => Shape.Ascii || base.IsAscii;
 
-    private protected override (OverlayStyle Look, Spot Spot, bool Wide)? OnTop => (Shape.Overlay, Shape.Spot, Shape.Wide);
+    private protected override LayerPlace? OnTop => new(Shape.Overlay, Shape.Spot, Shape.Wide);
 
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, body: (room, rows) => Content(theme, active, room, rows));
 

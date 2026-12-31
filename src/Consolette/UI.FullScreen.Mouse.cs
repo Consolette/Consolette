@@ -14,6 +14,9 @@ public readonly record struct UiClick(int Item, bool IsDouble = false, ConsoleMo
 
     /// <summary>So many quick clicks came in the same place, with this one.</summary>
     internal int Times { get => field > 0 ? field : IsDouble ? 2 : 1; init; }
+
+    /// <summary>It is no click, but wants the menu of what was hit at this place of the window.</summary>
+    internal (int Column, int Row)? MenuAt { get; init; }
 }
 
 // The mouse. It is off until a program wants it, because a terminal that reports clicks does not mark text with the mouse in the normal way.
@@ -23,7 +26,8 @@ public sealed partial class UiScreen
     private const int Longest = 2000; // the same with the work of the program after the first one
     internal const int RowsOfTheWheel = 3;
 
-    [ThreadStatic] private static IQuestion? _question; // a question that lies on a window with a mouse and is drawn now
+    [ThreadStatic] private static IQuestion? _question; // a question that lies on a window and is drawn now, when somebody has to find its parts again
+    [ThreadStatic] private static bool _isPointed; // that window has a mouse
 
     private volatile bool _mouse;
     private ClickMap? _clicks;
@@ -49,6 +53,7 @@ public sealed partial class UiScreen
             if (_outer is { HasMouse: true }) return; // it goes on there
             Listen(on);
             if (_open && !_plain) WriteCodes(on ? MouseReport.On : MouseReport.Off);
+            Follow();
         }
 
         Wake();
@@ -60,36 +65,49 @@ public sealed partial class UiScreen
     private bool BringsMouse => _mouse && _outer is not { HasMouse: true };
 
     /// <summary>True when somebody can click in the picture that is drawn now.</summary>
-    internal static bool IsForMouse => _question is not null || _meeting is { Screen.HasMouse: true };
+    internal static bool IsForMouse => _question is not null ? _isPointed : _meeting is { Screen.HasMouse: true };
 
-    /// <summary>The question that is drawn now on a window with a mouse, or null.</summary>
+    /// <summary>The question that is drawn now on a window, or null.</summary>
     internal static IQuestion? Asked => _question;
 
-    /// <summary>True when this part is in the picture that is drawn now and can get a click, also as a field of a form.</summary>
-    internal static bool TakesClicks(IKeyTaker part) =>
-        _question is { } question ? IsIn(question, part) : _meeting is { Screen.HasMouse: true } now && now.Parts.Exists(one => IsIn(one, part));
+    /// <summary>
+    /// True when this part is in the picture that is drawn now and can get a click, also as a field of a form. Without a mouse it is true for a part with
+    /// a menu: that opens beside its row.
+    /// </summary>
+    internal static bool TakesClicks(IKeyTaker part)
+    {
+        if (_question is { } question) return IsIn(question, part);
+        if (_meeting is not { } now) return false;
+        if (now.Screen.HasMouse) return now.Parts.Exists(one => IsIn(one, part));
+        if (!now.Parts.Exists(one => one is IQuestion { HasMenu: true } && IsIn(one, part))) return false;
+        return now.Screen._marked = true;
+    }
 
     private static bool IsIn(object holder, IKeyTaker part) => ReferenceEquals(holder, part) || (holder is IQuestion question && question.Holds(part));
 
-    /// <summary>Draws a question that lies on this window, so that it takes clicks.</summary>
+    /// <summary>Draws a question that lies on this window, so that it takes clicks and its menu opens beside a row.</summary>
     internal List<Row> Ask(IQuestion question, Func<List<Row>> draw)
     {
-        if (!HasMouse) return draw();
-        IQuestion? before = _question;
-        _question = question;
+        bool mouse = HasMouse;
+        if (!mouse && !question.HasMenu) return draw();
+        (IQuestion? before, bool pointed) = (_question, _isPointed);
+        (_question, _isPointed, _marked) = (question, mouse, true);
         try
         {
             return draw();
         }
         finally
         {
-            _question = before;
+            (_question, _isPointed) = (before, pointed);
         }
     }
 
+    /// <summary>What stands in this place of the picture. Null when nothing there takes a click, and without a mouse.</summary>
+    private (IKeyTaker Part, int Item, bool IsBehind)? Hit(MouseReport report) => HasMouse ? _clicks?.At(report.Column, report.Row) : null;
+
     /// <summary>The key whose name was clicked, or null. A question has its own names, and while it is asked the ones of the window do not count.</summary>
     internal ConsoleKeyInfo? KeyAt(MouseReport report, IQuestion? question = null) =>
-        report.Action == MouseAction.Press && _clicks?.At(report.Column, report.Row) is ({ } part, _, _) && part is KeyMark mark && mark.Question == question ? mark.Key : null;
+        report.Action == MouseAction.Press && Hit(report) is ({ } part, _, _) && part is KeyMark mark && mark.Question == question ? mark.Key : null;
 
     /// <summary>Gives a click or a turn of the wheel to the question that lies on this window. Other clicks do nothing as long as it is there.</summary>
     internal void Give(MouseReport report, IQuestion question)
@@ -100,15 +118,41 @@ public sealed partial class UiScreen
             return;
         }
 
-        if (_clicks?.At(report.Column, report.Row) is not var (part, item, behind) || !IsIn(question, part)) return;
-        if (report.Action != MouseAction.Press)
+        // A menu is filled up to its edge, so what stands behind it is beside it.
+        if (Hit(report) is not var (part, item, behind) || !IsIn(question, part) || (behind && question.IsMenu))
+        {
+            if (question.IsMenu) PressedBeside(question, report);
+            return;
+        }
+
+        if (report.IsWheel)
         {
             for (int i = 0; i < question.WheelSteps; i++) question.Step(Arrow(report));
             return;
         }
 
+        IKeyTaker? inner = ReferenceEquals(part, question) ? null : part;
+        if (report.Action == MouseAction.Move)
+        {
+            question.Hover(new UiClick(item) { Inner = inner });
+            return;
+        }
+
+        if (!question.IsMenu && WantsMenu(report))
+        {
+            UiClick wish = new(item) { Inner = inner, MenuAt = (report.Column, report.Row) };
+            if (question.Offers(wish))
+            {
+                Typed();
+                question.Click(wish, null);
+                return;
+            }
+
+            if (report.Action == MouseAction.Menu) return;
+        }
+
         LetGo();
-        question.Click(Click(part, item, report) with { Inner = ReferenceEquals(part, question) ? null : part, IsBehind = behind }, () =>
+        question.Click(Click(part, item, report) with { Inner = inner, IsBehind = behind }, () =>
         {
             question.Step(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
             return true;
@@ -149,46 +193,62 @@ public sealed partial class UiScreen
         }
     }
 
-    /// <summary>Gives a click or a turn of the wheel to the part in this place. False when nothing has changed.</summary>
-    private bool Point(MouseReport report)
+    /// <summary>Gives a click or a turn of the wheel to the part in this place.</summary>
+    private void Point(MouseReport report)
     {
-        if (_clicks?.At(report.Column, report.Row) is not var (seen, item, behind)) return false;
-        if (seen is ClickWork work) return report.Action == MouseAction.Press && Start(work.Run, report);
-        if (Taker(seen) is not { } part) return false;
-        if (report.Action != MouseAction.Press) return Turn(part, Arrow(report));
+        for (MouseReport? next = report; next is { } now; next = TakeAgain())
+        {
+            _again = null;
+            if (Hit(now) is not var (seen, item, behind)) continue;
+            if ((WantsMenu(now) && OpenMenu(seen, item, now)) || !(now.IsWheel || now.Action == MouseAction.Press)) continue;
+            if (seen is ComponentSpot spot) _ = now.Action == MouseAction.Press && Click(spot, now);
+            else if (Taker(seen) is not { } part) continue;
+            else if (now.IsWheel) Turn(part, Arrow(now));
+            else Click(part, seen, item, behind, now);
+        }
+    }
 
+    /// <summary>Does the work of a component that was clicked, or of the one around it. False when there is none.</summary>
+    private bool Click(ComponentSpot spot, MouseReport report)
+    {
+        if (spot.With(static one => one.Run is not null) is not { } work) return false;
+        Start(work.Run!, (report.Column, report.Row));
+        return true;
+    }
+
+    private void Click(IKeyTaker part, IKeyTaker seen, int item, bool behind, MouseReport report)
+    {
         IKeyTaker? inner = part is IQuestion holder && holder.Holds(seen) ? seen : null;
         UiClick click = Click(inner ?? part, item, report) with { Inner = inner, IsBehind = behind };
-        bool moved = Focused() is not { } here || here != part;
-        if (moved)
-        {
-            foreach (IKeyTaker other in _takers) other.HasFocus = other == part;
-            _focus = part;
-        }
-
+        GiveFocus(part);
         LetGo();
-        bool used = Handing(() => part.TakeClick(click)) || moved;
+        Handing(() => part.TakeClick(click));
         Hold(seen, report);
-        return used;
+    }
+
+    private void GiveFocus(IKeyTaker part)
+    {
+        if (Focused() == part) return;
+        foreach (IKeyTaker other in _takers) other.HasFocus = other == part;
+        _focus = part;
     }
 
     /// <summary>What a program that reads the keys itself gets for a click or the wheel. A part of the picture gets it with <see cref="Use"/>.</summary>
     private ConsoleKeyInfo Clicked(ConsoleKeyInfo key)
     {
         if (MouseReport.Of(key) is not { } report) return key;
-        IKeyTaker? seen = _clicks?.At(report.Column, report.Row)?.Part;
-        if (report.Action != MouseAction.Press) return seen is null or ClickSpot || Taker(seen) is null ? Arrow(report) : key;
-        if (seen is not ClickWork work) return key;
-        Start(work.Run, report);
+        IKeyTaker? seen = Hit(report)?.Part;
+        if (report.IsWheel) return seen is null or ClickSpot || Taker(seen) is null ? Arrow(report) : key;
+        if (seen is not ComponentSpot spot || !((WantsMenu(report) && OpenMenu(spot, 0, report)) || Click(spot, report))) return key;
+        if (TakeAgain() is { } next) Point(next);
         return default;
     }
 
-    /// <summary>Does the work of a component that was clicked. What waits goes on beside the window.</summary>
-    private bool Start(Func<Task> work, MouseReport report)
+    /// <summary>Does the work of a component that was clicked, or what somebody has chosen in its menu. What waits goes on beside the window.</summary>
+    private void Start(Func<Task> work, (int Column, int Row)? place = null)
     {
-        if (_keys is { } keys) keys.Start(work, (report.Column, report.Row));
+        if (_keys is { } keys) keys.Start(work, place);
         else PromptLoop.OneStepBack(() => work().GetAwaiter().GetResult());
-        return true;
     }
 
     private IKeyTaker? Taker(IKeyTaker seen)

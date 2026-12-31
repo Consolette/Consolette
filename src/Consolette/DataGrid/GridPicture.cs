@@ -177,7 +177,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
         (List<Row> lines, int width, Table.Places places) = table.DrawPart(Math.Max(1, room - gutter - bar), _top);
         if (header && active && !InForm && places.Head >= 0 && Data.Columns.Count > 1) MarkHead(lines, places, columns.IndexOf(_column), theme);
-        bool clicks = UiScreen.TakesClicks(this) || (_onClick is not null && UiScreen.IsForMouse && UiScreen.Asked is null);
+        bool clicks = UiScreen.TakesClicks(this) || ((_onClick is not null || _menu is not null) && UiScreen.IsForMouse && UiScreen.Asked is null);
         if (clicks && header && places.Head >= 0) lines[places.Head] = ClickableHead(lines[places.Head], places, columns);
         UiStyle hit = RowMarks.Hit(theme);
         for (int i = 0; i < places.Rows.Count; i++)
@@ -256,11 +256,21 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// A place to click. A program that reads the keys itself hands on no clicks, so there the place brings the click to the grid, like every
     /// component with <c>OnClick</c>.
     /// </summary>
-    private Row Clickable(Row row, int item) => UiScreen.TakesClicks(this) ? ClickMap.Mark(row, this, item) : ClickMap.Mark(row, new ClickWork(() =>
+    private Row Clickable(Row row, int item)
     {
-        ((IKeyTaker)this).TakeClick(new UiClick(item));
-        return Task.CompletedTask;
-    }));
+        IKeyTaker grid = this;
+        if (UiScreen.TakesClicks(grid)) return ClickMap.Mark(row, grid, item);
+        return ClickMap.Mark(row, new ComponentSpot
+        {
+            Outer = UiScreen.Around,
+            Run = _onClick is null ? null : () =>
+            {
+                grid.TakeClick(new UiClick(item));
+                return Task.CompletedTask;
+            },
+            Menu = _menu is null || item < 0 ? null : (_, at) => grid.TakeClick(new UiClick(item) { MenuAt = at }),
+        });
+    }
 
     /// <summary>The arrow and the check mark beside a row of the table; blanks beside its lines.</summary>
     private Row SignsAt(int index, int gutter, bool active, UiTheme theme)
@@ -565,7 +575,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
             if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];
             bool filtered = _filtering || Data.FilterText.Length > 0; // Esc ends the filter first, and q is a letter in it
-            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. _own.Names];
+            List<(string, string)> keys = [.. MainKeys.Where(key => key.Key != "Esc" && !(key.Key == "q" && filtered)), .. OwnNames];
             if (filtered) keys.Add(("Esc", "show all"));
             else keys.AddRange(MainKeys.Where(key => key.Key == "Esc"));
             if (_filtering) return [.. keys, ("↑↓", "move")];
@@ -575,11 +585,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         }
     }
 
+    private (string Key, string What)[] OwnNames => _menu is null ? _own.Names : [.. _own.Names, .. ItemMenu<T>.Names];
+
     private static (string Key, string What) FilterKey => (UiScreen.LettersAreTaken ? "/" : "type", "to filter");
 
     private IEnumerable<(string Key, string What)> AllKeys =>
     [
-        .. MainKeys, .. MoreKeys, .. _own.Names, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
+        .. MainKeys, .. MoreKeys, .. OwnNames, ("↑↓", "move"), ("PgUp PgDn", "one page"), ("Home End", "first, last"), ("←→", "column"),
         TypingFilters ? ("Ctrl+S", "sort") : ("s", "sort"), TypingFilters ? FilterKey : ("/", "filter"), TypingFilters ? ("Ctrl+D", "details") : ("d", "details"), ("Esc", "back"),
     ];
 }

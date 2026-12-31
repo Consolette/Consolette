@@ -116,7 +116,7 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
 
     private protected override bool IsAscii => Shape.Ascii || base.IsAscii;
 
-    private protected override (OverlayStyle Look, Spot Spot, bool Wide)? OnTop => (Shape.Overlay, Shape.Spot, Shape.Wide);
+    private protected override LayerPlace? OnTop => new(Shape.Overlay, Shape.Spot, Shape.Wide);
 
     private protected override bool ShowsField => true;
 
@@ -188,25 +188,12 @@ public sealed class Palette : ListPrompt<Palette, PaletteCommand, PaletteCommand
             UiStyle? border = look.Frame.BorderTone is null && !look.Frame.Gradient ? main : null;
             rows = new Frame(look.Frame, theme) { Sides = 1, Title = title, Border = border }.Around(rows, inner + frame.Across);
             int at = (title.Count > 0 || (look.Frame.Sides & PaneSides.Top) != 0 ? 1 : 0) + 1;
-            if (line) rows[at] = Divider(rows[at], look.Frame, theme);
+            if (line) rows[at] = frame.Divided(rows[at]);
         }
 
         if (showKeys) rows.Add(RowKit.Of("  ", default).Put(help));
         if (rows.Count > limit) rows.RemoveRange(limit, rows.Count - limit);
         return rows;
-    }
-
-    /// <summary>The line below the search text. It begins and ends at the frame.</summary>
-    private static Row Divider(Row row, PaneStyle frame, UiTheme theme)
-    {
-        int width = row.Columns(), left = (frame.Sides & PaneSides.Left) != 0 ? 1 : 0, right = (frame.Sides & PaneSides.Right) != 0 ? 1 : 0;
-        return End(row.Take(0, left), "├┠╟").Put(RowKit.Repeat(frame.Ascii ? '-' : '─', width - left - right), theme.BorderStyle).Put(End(row.Take(width - right, width), "┤┨╢"));
-
-        // The line grows out of the frame when there is a character for it.
-        static Row End(Row edge, string joints) => [.. edge.Select(s => new TextSegment(s.Text switch
-        {
-            "│" => joints[..1], "┃" => joints[1..2], "║" => joints[2..], _ => s.Text,
-        }, s.Style))];
     }
 
     private static int KeyWidth(Node node, PaletteStyle look) =>
