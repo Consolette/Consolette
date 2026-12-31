@@ -57,6 +57,8 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
 
     private protected override PasteUse Paste => PasteUse.Line;
 
+    private protected override (string Key, string What)? ChangesWith => ("Space", "switch");
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         switch (key.Key)

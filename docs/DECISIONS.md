@@ -196,6 +196,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **The time of a short message stands still while nobody can see it:** in a pause, after Ctrl+Z and behind a question.
 - **A question is a normal part of a window.** `OnAnswer` gets the answer and the question stays. In a loop of your own it gets keys only through `screen.Use(key)`.
 - **The last line says what Enter does here.** A list opens a group with it, a form goes to the next field, a table asks the program. So the word changes with the place, and `OnAnswer(run, "restart")` gives the program its own.
+- **A form names the key that changes the field with the cursor,** such as Space for a switch and ← → for a slider. Nobody guesses it, because Enter only goes to the next field. A field for text names none, there you type.
 - **Several keys for one command are written with a blank: "F5 r".** The same in `ScreenKeys` and `Palette`, and there is one text for a wrong name.
 - **`UI.CatchErrors` shows an error and ends with exit code 1.** A cancelled question is no error: 130 without a text. With a debugger it does nothing. Repeated frames of a trace are folded with a count, also with `Full`.
 - **A log file gets everything, whatever `Level` says.** Writing to it never ends the program; one failure is reported once. `.json` means one JSON object per line.

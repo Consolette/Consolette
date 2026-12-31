@@ -120,7 +120,7 @@ public sealed class PickerFormTests
         │                                │
         │            [ Submit ]          │
         ╰────────────────────────────────╯
-          Tab next   Enter next field
+          Enter next field   ↑↓ week
         """, new Form("Party").Date("day", "Delivery", x => x.Today(Monday)).Time("at", "Start", x => x.Start(new TimeOnly(19, 30))), 36);
 
     [Fact]

@@ -351,8 +351,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>What Enter does here when it does not answer, or null.</summary>
     private protected virtual string? EnterDoes => null;
 
-    /// <summary>What the up and down arrows do with the answer in a form, or null when they go to the next field or only move.</summary>
-    private protected virtual string? ArrowsDo => null;
+    /// <summary>The key that changes the answer in a form and what it does, or null where the answer is typed.</summary>
+    private protected virtual (string Key, string What)? ChangesWith => null;
 
     /// <summary>What a pasted text does here.</summary>
     private protected virtual PasteUse Paste => PasteUse.Typed;
@@ -642,7 +642,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     string? IQuestion.EnterDoes => EnterDoes;
 
-    string? IQuestion.ArrowsDo => ArrowsDo;
+    (string Key, string What)? IQuestion.ChangesWith => ChangesWith;
 
     bool IQuestion.TakesLines => TakesLines;
 

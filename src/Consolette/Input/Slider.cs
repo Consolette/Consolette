@@ -264,6 +264,8 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
 
     private protected override PasteUse Paste => PasteUse.Line;
 
+    private protected override (string Key, string What)? ChangesWith => ("←→", "change");
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         Place();

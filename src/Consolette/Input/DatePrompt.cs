@@ -235,7 +235,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override PasteUse Paste => PasteUse.Line;
 
-    private protected override string? ArrowsDo => "week";
+    private protected override (string Key, string What)? ChangesWith => ("↑↓", "week");
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

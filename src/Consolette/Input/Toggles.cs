@@ -86,6 +86,8 @@ public sealed partial class Toggles : ListPrompt<Toggles, string, IReadOnlyDicti
 
     private protected override (string, string)[] KeyNames => [(IsFiltered ? "Tab" : "Space", "switch"), ("Enter", "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
+    private protected override (string Key, string What)? ChangesWith => IsFiltered ? null : ("Space", "switch");
+
     private protected override string Count
     {
         get

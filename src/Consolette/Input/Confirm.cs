@@ -85,6 +85,8 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
 
     private protected override PasteUse Paste => _typed is null ? PasteUse.Nothing : PasteUse.Typed;
 
+    private protected override (string Key, string What)? ChangesWith => _typed is null ? ("←→", "move") : null;
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (_typed is not null) return _typed.Press(key);

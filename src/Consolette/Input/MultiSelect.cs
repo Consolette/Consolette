@@ -83,6 +83,8 @@ public sealed class MultiSelect<T> : ListPrompt<MultiSelect<T>, T, IReadOnlyList
 
     private protected override (string, string)[] KeyNames => [(IsFiltered ? "Tab" : "Space", "choose"), ("Enter", Current is { IsNew: true } ? "add" : "done"), ("Esc", "cancel"), ("Ctrl+A", "all")];
 
+    private protected override (string Key, string What)? ChangesWith => IsFiltered ? null : ("Space", "choose");
+
     private protected override string Count
     {
         get

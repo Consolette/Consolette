@@ -12,10 +12,17 @@ public abstract partial class FormPrompt<TSelf, TResult>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, room));
-        // Only here the arrows do not go to the next field, and somebody who walks with them must know it.
-        (string, string)[] arrows = Here?.Question.ArrowsDo is { } change ? [("↑↓", change)] : [];
-        return With(theme, body: (room, rows) => Body(theme, active, room, rows),
-            keys: room => PromptLook.Keys(room, string.Empty, theme, [("Tab", "next"), ("Enter", WhatEnterDoes), .. arrows, ("Esc", "cancel"), ("Shift+Tab", "back")]));
+        return With(theme, body: (room, rows) => Body(theme, active, room, rows), keys: room => LastLine(room, theme));
+    }
+
+    private Row LastLine(int room, UiTheme theme)
+    {
+        (string, string) tab = ("Tab", "next"), enter = ("Enter", WhatEnterDoes), leave = ("Esc", "cancel"), back = ("Shift+Tab", "back");
+        if (Here?.Question.ChangesWith is not { } change) return PromptLook.Keys(room, string.Empty, theme, tab, enter, leave, back);
+        // Nobody guesses that the space bar turns a switch, and where the arrows change the answer they do not go to the next field. With little room this is
+        // worth more than Tab, because Enter goes to the next field too.
+        bool fits = PromptLook.Keys(int.MaxValue, string.Empty, theme, tab, enter, change, leave).Columns() <= room;
+        return fits ? PromptLook.Keys(room, string.Empty, theme, tab, enter, change, leave, back) : PromptLook.Keys(room, string.Empty, theme, enter, change, leave);
     }
 
     /// <summary>True at the last place of the last page, where Enter sends the form.</summary>

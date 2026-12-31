@@ -110,7 +110,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
         return true;
     }
 
-    private protected override string? ArrowsDo => _onTime ? "change" : base.ArrowsDo;
+    private protected override (string Key, string What)? ChangesWith => _onTime ? ("↑↓", "change") : base.ChangesWith;
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

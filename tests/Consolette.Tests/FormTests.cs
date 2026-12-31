@@ -64,16 +64,30 @@ public sealed class FormTests
     }
 
     [Fact]
-    public void The_last_line_names_the_arrows_where_they_change_the_answer()
+    public void The_last_line_names_the_key_that_changes_the_answer()
     {
         (IFormInput Field, string Keys)[] all =
         [
-            (new TextBox("A"), ""), (new NumberBox("A"), ""), (new Toggle("A"), ""), (new Slider("A"), ""), (new Rating("A"), ""), (new Confirm("A"), ""), (new MultiSelect<string>("A").Items("a", "b"), ""),
+            (new TextBox("A"), ""), (new NumberBox("A"), ""), (new PasswordBox("A"), ""), (new Toggle("A"), "Space switch   "), (new Slider("A"), "←→ change   "),
+            (new Rating("A"), "←→ choose   "), (new Confirm("A"), "←→ move   "), (new Confirm("A").MustType("shop"), ""), (new MultiSelect<string>("A").Items("a", "b"), "Space choose   "),
+            (new Toggles("A").Items("a", "b"), "Space switch   "), (new Arrange<string>("A").Items("a", "b"), "Space take   "),
             (new Select<string>("A").Items("a", "b"), "↑↓ choose   "), (new SearchBox<string>("A").Items("a", "b"), "↑↓ choose   "), (new ColorPicker("A"), "↑↓ choose   "),
             (new DatePicker("A"), "↑↓ week   "), (new DateTimePicker("A"), "↑↓ week   "), (new TimePicker("A"), "↑↓ change   "),
         ];
         foreach ((IFormInput field, string keys) in all)
             Assert.Equal($"  Tab next   Enter next field   {keys}Esc cancel   Shift+Tab back", Shown.Text(new Form("Data").Question("a", field).Text("b", "B").Submit("Save").Width(100), 100).Split('\n')[^1]);
+    }
+
+    [Fact]
+    public void With_little_room_that_key_is_worth_more_than_tab()
+    {
+        Form form = new Form("Data").Toggle("https", "HTTPS").Text("name", "Name").Submit("Save");
+        foreach ((int width, string line) in new[]
+        {
+            (59, "  Tab next   Enter next field   Space switch   Esc cancel"), (58, "  Enter next field   Space switch   Esc cancel"),
+            (48, "  Enter next field   Space switch   Esc cancel"), (47, "  Enter next field   Space switch"), (35, "  Enter next field   Space switch"), (32, "  Enter next field"),
+        })
+            Assert.Equal(line, Shown.Text(form, width).Split('\n')[^1]);
     }
 
     [Fact]

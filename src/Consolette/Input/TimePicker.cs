@@ -90,7 +90,7 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
 
     private protected override PasteUse Paste => PasteUse.Line;
 
-    private protected override string? ArrowsDo => "change";
+    private protected override (string Key, string What)? ChangesWith => ("↑↓", "change");
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

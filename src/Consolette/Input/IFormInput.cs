@@ -67,8 +67,8 @@ internal interface IQuestion
     /// <summary>What Enter does here when it does not answer, for example "new line", or null.</summary>
     string? EnterDoes { get; }
 
-    /// <summary>What the up and down arrows do with the answer, for example "week", or null when they leave it as it is. The last line of a form says it.</summary>
-    string? ArrowsDo { get; }
+    /// <summary>The key that changes the answer and what it does, for example "Space" and "switch". Null where the answer is typed. The last line of a form says it.</summary>
+    (string Key, string What)? ChangesWith { get; }
 
     /// <summary>True for a text with several lines: a paste is one text, and a pipe gives all of its lines.</summary>
     bool TakesLines { get; }
