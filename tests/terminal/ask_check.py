@@ -112,6 +112,7 @@ class Asked:
         os.close(slave)
         os.close(tell)
         self.raw, seen, late, typed, end = b"", 0, [], list(typed), time.time() + limit
+        self.shows = []  # the texts that were there while the terminal still showed every key by itself
         gone = None
         while time.time() < end and (gone is None or time.time() - gone < 0.2):
             if gone is None and select.select([result], [], [], 0)[0]: gone = time.time()
@@ -131,6 +132,7 @@ class Asked:
                 late.append((time.time(), press[1]))
                 press = None
             if typed and typed[0][0].encode() in self.raw:
+                if termios.tcgetattr(master)[3] & termios.ECHO: self.shows.append(typed[0][0])
                 late.append((time.time() + 0.1, typed.pop(0)[1]))
         said = os.read(result, 100).split() if gone else []
         self.ended, self.code, self.same = len(said) == 2, int(said[0]) if said else None, said[-1:] == [b"1"]
@@ -239,7 +241,7 @@ CASES = [
     ("The language of the messages", "language", DARK, {"env": {"LC_ALL": "", "LC_MESSAGES": "es_MX", "LANG": "fr_FR"}, "typed": [("Todo?", b"\x03")]}, lambda r: r.ended and r.code in (-2, 130) and r.same, "LC_MESSAGES comes before LANG, and Ctrl+C ends it as always"),
     ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "Job\nstep 3", "\nApples      3\n")) and "step 1" not in r.text, "one line for every change, and blanks between two columns"),
     ("Plain: questions", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"Bolton\r"), ("error:", b"2\r"), ("Go on?", b"yes\r")]},
-     lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text, "line by line, and the password is never seen"),
+     lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text and "Password" not in r.shows, "line by line, and the password is never seen, also when it is typed at once"),
     ("An AI agent: work", "work", LIGHT, {"env": {"AI_AGENT": "robot"}}, lambda r: is_plain(r) and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "\nApples      3\n")), "one line for every change, as in plain mode"),
     ("An AI agent: questions", "questions", LIGHT, {"env": {"AI_AGENT": "robot"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"2\r"), ("Go on?", b"yes\r")]},
      lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True")), "it can answer with lines of text"),

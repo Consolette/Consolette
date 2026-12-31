@@ -539,6 +539,8 @@ internal static class PromptLoop
         bool drawn = person && !UI.Plain;
         StateTeller? teller = person ? output.Teller : null;
         question.ByLine = drawn;
+        // The terminal shows what is typed until somebody looks for a key. A password can be typed as soon as its question is there.
+        if (person && question.IsSecret) _ = Console.KeyAvailable;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
