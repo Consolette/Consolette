@@ -198,6 +198,7 @@ public static class MyUi
 | Errors with the code around the line | `new ExceptionView(error).Code().Print()` | yes, when the source is there |
 | Paths that become shorter | `new TextPath("/Users/ann/projects/shop/src/Order.cs").Width(24).Print()` | yes |
 | Colored output of another program | `UI.Ansi("\e[31mred\e[0m").InPane("git").Print()` | yes |
+| The same without its colors | `string text = UI.Ansi("\e[31mred\e[0m").PlainText` | yes, blanks and tabs stay |
 
 ## Big letters and pictures
 

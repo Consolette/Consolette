@@ -31,6 +31,20 @@ public sealed class AnsiCodesTests
     [InlineData("a\ab\bc", "abc")]
     public void Only_the_last_text_of_a_row_counts(string text, string expected) => Assert.Equal(expected, UI.Ansi(text).ToText(40));
 
+    [Theory]
+    [InlineData("\e[1mNAME\e[0m   SIZE\n\e[31mapi\e[0m\t  12  \n", "NAME   SIZE\napi\t  12  ")]
+    [InlineData("see \e]8;;https://example.com\e\\the docs\e]8;;\e\\", "see the docs")]
+    [InlineData("10%\r\e[32m20%\e[0m", "20%")]
+    [InlineData("\e[31m\e[0m", "")]
+    public void The_text_without_colors_keeps_its_blanks_and_tabs(string text, string expected) => Assert.Equal(expected, UI.Ansi(text).PlainText);
+
+    [Fact]
+    public void The_text_without_colors_is_not_broken_into_rows()
+    {
+        string line = new('x', 100_000);
+        Assert.Equal(line, UI.Ansi($"\e[31m{line}\e[0m").PlainText);
+    }
+
     [Fact]
     public void Numbers_with_colons_belong_together()
     {
