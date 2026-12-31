@@ -554,6 +554,8 @@ public sealed partial class UiScreen : IDisposable
 
         internal override StateTeller? Teller => below.Teller;
 
+        internal override WindowTitle? Title => below.Title;
+
         internal override void WriteUnseen(ReadOnlySpan<byte> code) => below.WriteUnseen(code);
 
         public override bool IsInteractive => below.IsInteractive;

@@ -60,6 +60,8 @@ internal sealed class GuideOutput : UiOutput
 
     internal override bool CanCopy => Below.CanCopy;
 
+    internal override WindowTitle? Title => Below.Title;
+
     internal override void WriteUnseen(ReadOnlySpan<byte> code) => Below.WriteUnseen(code);
 
     internal override LiveStage? OwnStage => Below.OwnStage;

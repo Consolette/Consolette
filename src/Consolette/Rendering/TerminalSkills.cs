@@ -80,6 +80,9 @@ public static partial class TerminalDetection
         Env("TMUX") is null && Env("STY") is null && BuildServer() is null &&
         (Env("TERM_PROGRAM") is "iTerm.app" or "ghostty" || Env("LC_TERMINAL") == "iTerm2" || Env("KITTY_WINDOW_ID") is not null || IsTerm("kitty") || IsTerm("ghostty"));
 
+    /// <summary>Whether the window has a title that the program can change. The ones that are known to show the code as text get none.</summary>
+    internal static bool HasTitle() => CanMove && (WindowsBuild > 0 || (Env("TERM") is { Length: > 0 } term && term is not ("linux" or "vt100" or "vt102" or "vt220") && !term.StartsWith("eterm", StringComparison.Ordinal)));
+
     /// <summary>
     /// How this terminal shows a message on the desktop. Inside tmux and screen the code does not reach the terminal.
     /// </summary>

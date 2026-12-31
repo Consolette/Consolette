@@ -72,6 +72,19 @@ public static partial class UI
     }
 
     /// <summary>
+    /// The title of the window and of its tab: <c>UI.WindowTitle = $"Backup {percent}%";</c>. The old one comes back when the program ends, also
+    /// after Ctrl+C and after an error, and with null at once. Without a window it stays null.
+    /// </summary>
+    public static StyledLine? WindowTitle
+    {
+        get => Person()?.Title?.Text is { } text ? new StyledLine(text) : null;
+        set
+        {
+            if (Person()?.Title is { } title) title.Text = value?.PlainText;
+        }
+    }
+
+    /// <summary>
     /// Shows a message on the desktop, for work that takes so long that the user looks at another window:
     /// <c>UI.Notify("The backup is done")</c>. Only known terminals get it: kitty, Ghostty, WezTerm, iTerm2, foot, Warp and
     /// urxvt. Everywhere else nothing happens and the result is false.

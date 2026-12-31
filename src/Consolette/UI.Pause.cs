@@ -68,6 +68,7 @@ internal sealed class Loan : IDisposable
         if (_stops) ShellStop.TakeBack();
         _screen?.TakeBack();
         _stage?.TakeBack();
+        _output.Title?.Again();
         _turn.Dispose();
     }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A program tells its terminal whether it works, waits for an answer or is done (OSC 7501), so a person with many tabs sees it without looking
-into each of them. This check is the terminal. It reads every message as strictly as the protocol says, and compares what it has heard.
+into each of them. It can give the window a title too, and the old one comes back however it ends. This check is the terminal. It reads every
+message as strictly as the protocol says, and compares what it has heard.
 
   python3 tests/terminal/state_check.py [--show] [name …]     build the solution first (Release)
 """
@@ -46,6 +47,16 @@ switch (args[0])
         break;
     case "shell":
         return UI.App("shop", "A small shop").Shell().Command("copy", "Copies all", c => c.Option("code", "The exit code", 0).Do(end => { Copy(); return end; })).Run([]);
+    case "title":
+        if (args.Contains("on")) Console.CancelKeyPress += (_, e) => e.Cancel = true;
+        UI.WindowTitle = "Shop 40%";
+        if (args.Contains("moves")) UI.Status("Load", _ => Wait());
+        else Wait();
+        if (args.Contains("breaks")) throw new InvalidOperationException("it broke");
+        if (args.Contains("ends")) Environment.Exit(3);
+        Thread.Sleep(200); // a title stays for a moment
+        UI.WindowTitle = "Shop 100%";
+        break;
     case "pause":
         UI.Status("Load", _ =>
         {
@@ -103,6 +114,11 @@ def heard(raw):
             words.append(text.decode("utf-8"))
         said.append(" ".join(words))
     return said
+
+
+def titles(raw):
+    """What happens to the title of the window: "keep" and "back" are the old one, and an empty one is for a terminal that cannot keep it."""
+    return ["keep" if keep else "back" if back else title.decode() for keep, back, title in re.findall(rb"(\x1b\[22;0t)|(\x1b\[23;0t)|\x1b\]0;(.*?)\x07", raw)]
 
 
 def names(raw):
@@ -399,7 +415,122 @@ def silent(command, answer=WANTS, env=None, asks=None):
     return t, 0, []
 
 
+# ------------------------------------------------------------------ the title of the window
+
+BACK = ["", "back"]
+TITLE = ["keep", "Shop 40%", "Shop 100%", *BACK]
+
+
+def titled(command, env=None):
+    t = Terminal(command, KNOWS_NOTHING, env)
+    if not t.until(lambda: titles(t.raw)[-1:] == ["Shop 40%"]):
+        raise Broken("the title does not come")
+    return t
+
+
+def case_title(app, folder):
+    t = titled([*app, "title"])
+    t.step()
+    return t, 0, TITLE, titles
+
+
+def case_title_in_a_script(app, folder):
+    """The next program must not have the title of this one."""
+    t = titled(in_script([*app, "title"]))
+    t.step()
+    t.shows("the script goes on")
+    if t.raw.rfind(b"\x1b[23;0t") > t.raw.rfind(b"the script goes on"):
+        raise Broken("the old title comes back too late")
+    return t, 0, TITLE, titles
+
+
+def case_title_exit(app, folder):
+    t = titled([*app, "title", "ends"])
+    t.step()
+    return t, 3, ["keep", "Shop 40%", *BACK], titles
+
+
+def case_title_crash(app, folder):
+    t = titled([*app, "title", "breaks"])
+    t.step()
+    return t, None, ["keep", "Shop 40%", *BACK], titles
+
+
+def case_title_ctrl_c(app, folder):
+    t = titled([*app, "title"])
+    t.keys("\x03")
+    return t, 130, ["keep", "Shop 40%", *BACK], titles
+
+
+def case_title_kill(app, folder):
+    t = titled([*app, "title"])
+    os.kill(t.process.pid, signal.SIGTERM)
+    return t, 143, ["keep", "Shop 40%", *BACK], titles
+
+
+def case_title_ctrl_c_goes_on(app, folder):
+    """Nobody knows whether a program ends after Ctrl+C. This one goes on, and its title comes again."""
+    t = titled([*app, "title", "on"])
+    t.keys("\x03")
+    if not t.until(lambda: titles(t.raw).count("Shop 40%") == 2):
+        raise Broken("the title does not come again")
+    t.step()
+    return t, 0, ["keep", "Shop 40%", *BACK, *TITLE], titles
+
+
+def case_title_ctrl_z(app, folder):
+    """While something moves, the shell gets its title for the time in which it has the window."""
+    t = titled([*app, "title", "moves"])
+    t.shows("Load")
+    t.keys("\x1a")
+    if not t.until(lambda: is_stopped(t)):
+        raise Broken("Ctrl+Z does not stop it")
+    t.until(lambda: titles(t.raw)[-1:] == ["back"], 5)
+    os.kill(t.process.pid, signal.SIGCONT)
+    if not t.until(lambda: titles(t.raw).count("Shop 40%") == 2):
+        raise Broken("the title does not come again")
+    t.step()
+    return t, 0, ["keep", "Shop 40%", *BACK, *TITLE], titles
+
+
+def case_title_ctrl_z_alone(app, folder):
+    """Nobody else needs to know it, so the system stops the program as every other one."""
+    t = titled([*app, "title"])
+    t.keys("\x1a")
+    if not t.until(lambda: is_stopped(t)):
+        raise Broken("Ctrl+Z does not stop it")
+    os.kill(t.process.pid, signal.SIGCONT)
+    t.step()
+    return t, 0, TITLE, titles
+
+
+def case_title_pipe(app, folder):
+    """The result goes into a pipe, and the person still sits at the window."""
+    t = titled(["sh", "-c", '"$@" | cat', "sh", *app, "title"])
+    t.step()
+    return t, 0, TITLE, titles
+
+
+def no_title(command, env=None):
+    t = Terminal(command, KNOWS_NOTHING, env)
+    t.step()
+    return t, 0, [], titles
+
+
 CASES = {
+    "title": case_title,
+    "title in a script": case_title_in_a_script,
+    "title and exit": case_title_exit,
+    "title and crash": case_title_crash,
+    "title and ctrl+c": case_title_ctrl_c,
+    "title and kill": case_title_kill,
+    "title and ctrl+c goes on": case_title_ctrl_c_goes_on,
+    "title and ctrl+z": case_title_ctrl_z,
+    "title and ctrl+z alone": case_title_ctrl_z_alone,
+    "title and a pipe": case_title_pipe,
+    "title and no terminal": lambda app, _: no_title(["sh", "-c", '"$@" 2>&1 | cat', "sh", *app, "title"]),
+    "title in a terminal that shows the code": lambda app, _: no_title([*app, "title"], {"TERM": "linux"}),
+    "title for an AI agent": lambda app, _: no_title([*app, "title"], {"AI_AGENT": "robot"}),
     "typed": case_typed,
     "exit code": case_code,
     "in a script": case_script,

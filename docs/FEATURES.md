@@ -244,6 +244,7 @@ public static class MyUi
 | Ask while something moves | `UI.Status("Working", () => UI.Confirm("Go on?"))` | yes |
 | Progress in the tab or taskbar | `UI.TabProgress = true` | yes, by itself in the terminals that can do it |
 | The tab says that the program works, waits for an answer, is done or went wrong | `if (UI.Terminal.HasTabState) UI.Status("Backup", () => { })` | yes, by itself in the terminals that want to know it, for example iTerm2; after an error with the reason |
+| The title of the window | `UI.WindowTitle = $"Backup {40}%"` | yes, the old one comes back at the end, also after Ctrl+C and after an error |
 | 23 spinners | `new Spinner("Loading").Style(SpinnerStyles.Moon).Print()` | yes |
 | Your own icons that move | `UI.Status("Loading", status => status.Spinner("◐", "◓", "◑", "◒"))` | yes: signs, emoji and words, also in a progress, a list of steps and `cui spin` |
 | Your own icons at the end | `UI.Status("Loading", status => status.Signs("🎉", "🚧", "💥"))` | yes: good, with a warning, with an error; also in a progress and a list of steps |

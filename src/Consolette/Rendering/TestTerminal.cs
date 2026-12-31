@@ -52,6 +52,9 @@ public sealed class TestTerminal
     /// <summary>What the tab or the taskbar shows: "1;40" is 40 percent, null is nothing.</summary>
     public string? TabProgress { get; private set; }
 
+    /// <summary>The title of the window, null when the program has not set one or has given it back.</summary>
+    public string? WindowTitle { get; private set; }
+
     /// <summary>The style currently active on the terminal.</summary>
     public UiStyle ActiveStyle => _activeStyle;
 
@@ -242,6 +245,11 @@ public sealed class TestTerminal
         {
             string progress = code[6..].TrimEnd("\a\x1b\\").ToString();
             TabProgress = progress.StartsWith('0') ? null : progress;
+        }
+        else if (code.StartsWith("\x1b]0;") || code.StartsWith("\x1b]2;"))
+        {
+            string title = code[4..].TrimEnd("\a\x1b\\").ToString();
+            WindowTitle = title.Length == 0 ? null : title;
         }
     }
 

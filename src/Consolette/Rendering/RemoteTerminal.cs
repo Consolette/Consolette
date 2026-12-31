@@ -11,6 +11,7 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
     private readonly Lock _gate = new();
     private readonly LiveStage _stage = new(drawsByItself: true, isConsole: false);
     private volatile Tuple<int, int>? _seen; // the last size
+    private WindowTitle? _title;
 
     /// <summary>The keys that come from there.</summary>
     public StreamKeys Keys { get; } = new(keys);
@@ -50,6 +51,8 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
     }
 
     internal override LiveStage? OwnStage => UI.Plain ? null : _stage;
+
+    internal override WindowTitle? Title => UI.Plain ? null : LazyInitializer.EnsureInitialized(ref _title, () => new WindowTitle(() => this));
 
     // Nobody changes the ends of the lines on the way, as the system does it for a console.
     internal override void WriteText(string text) => WriteBytes(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")));

@@ -31,6 +31,8 @@ internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutp
 
     internal override bool CanCopy => inner.CanCopy;
 
+    internal override WindowTitle? Title => inner.Title;
+
     internal override void WriteUnseen(ReadOnlySpan<byte> code) => inner.WriteUnseen(code);
 
     internal override LiveStage? OwnStage => inner.OwnStage;

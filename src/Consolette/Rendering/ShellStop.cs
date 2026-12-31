@@ -23,15 +23,16 @@ internal sealed unsafe partial class ShellStop : IDisposable
     private static volatile int _turn; // a signal that has waited since an older one comes too late
 
     private readonly Action _leave, _back;
-    private readonly bool _isReady;
+    private readonly bool _isReady, _isGuest;
     private readonly int _loan;
 
     /// <param name="leave">Gives the terminal back.</param>
     /// <param name="back">Takes it again.</param>
     /// <param name="isReady">True for somebody who leaves the terminal as the shell needs it while <see cref="IsDeaf"/>. Then the system can stop the program.</param>
-    public ShellStop(Action leave, Action back, bool isReady = false)
+    /// <param name="isGuest">True for somebody who only wants to know it when others listen. Without them the system stops the program.</param>
+    public ShellStop(Action leave, Action back, bool isReady = false, bool isGuest = false)
     {
-        (_leave, _back, _isReady) = (leave, back, isReady);
+        (_leave, _back, _isReady, _isGuest) = (leave, back, isReady, isGuest);
         lock (Gate)
         {
             _loan = _loans;
@@ -77,7 +78,7 @@ internal sealed unsafe partial class ShellStop : IDisposable
     private static void Listen()
     {
         if (OperatingSystem.IsWindows()) return;
-        bool listens = All.Exists(static one => one.Matters), stops = All.Exists(static one => one.Matters && !(_isDeaf && one._isReady));
+        bool listens = All.Exists(static one => one.Matters && !one._isGuest), stops = All.Exists(static one => one.Matters && !one._isGuest && !(_isDeaf && one._isReady));
         if (stops)
         {
             int turn = _turn;

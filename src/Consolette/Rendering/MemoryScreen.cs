@@ -17,6 +17,7 @@ public sealed class MemoryScreen : UiOutput
     private readonly StringBuilder _codes = new();
     private readonly LiveStage _stage;
     private readonly HandClock _clock = new();
+    private readonly WindowTitle _title;
 
     /// <summary>An empty window of this size.</summary>
     public MemoryScreen(int width = 80, int height = 24, ColorMode colors = ColorMode.TrueColor) : this(width, height, colors, terminal: true)
@@ -27,6 +28,7 @@ public sealed class MemoryScreen : UiOutput
     {
         _terminal = new TestTerminal(width, height);
         _stage = new LiveStage(drawsByItself: false) { Teller = wantsState ? new StateTeller(_clock) : null };
+        _title = new WindowTitle(() => this);
         Colors = colors;
         IsInteractive = terminal;
     }
@@ -70,6 +72,9 @@ public sealed class MemoryScreen : UiOutput
     /// <summary>What the tab of the terminal shows, for example "1;40" for 40 percent. Null is nothing.</summary>
     public string? TabProgress => _terminal.TabProgress;
 
+    /// <summary>The title that the program has given to the window with <see cref="UI.WindowTitle"/>, or null.</summary>
+    public string? WindowTitle => _terminal.WindowTitle;
+
     /// <inheritdoc/>
     public override bool IsInteractive { get; }
 
@@ -85,6 +90,8 @@ public sealed class MemoryScreen : UiOutput
     internal override LiveStage? OwnStage => IsInteractive && !UI.Plain ? _stage : null;
 
     internal override bool CanCopy => TerminalDetection.CanCopy();
+
+    internal override WindowTitle? Title => IsInteractive && !UI.Plain ? _title : null;
 
     /// <summary>
     /// Runs <paramref name="work"/> with this screen instead of the console, also for the threads it starts. That is for

@@ -1039,6 +1039,19 @@ UI.Progress("Backup", 3, task =>
 
 After an error it says why: the step that failed, the last `UI.Error` or the message of the exception. iTerm2 and Rex show all of it. Windows Terminal, Ghostty, WezTerm, VS Code and ConEmu show the progress. In a script the end of one program says nothing, because the next step follows. `UI.TabProgress = false` switches it off.
 
+The title is yours. When the program ends, the old one comes back, also after Ctrl+C and after an error:
+
+```csharp
+UI.Progress("Backup", 100, task =>
+{
+    for (int i = 0; i < 100; i++)
+    {
+        task.Advance();
+        UI.WindowTitle = $"Backup {task.Progress:0}%";
+    }
+});
+```
+
 ### What the user decides
 
 The user decides with variables, for every program:

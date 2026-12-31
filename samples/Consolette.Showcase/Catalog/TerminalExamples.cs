@@ -69,6 +69,7 @@ public static class TerminalExamples
                     if (!UI.Confirm("Delete the old ones?")) return; // it waits for an answer
                     task.Advance(2);
                 });                                                  // it is done
+                UI.WindowTitle = "Backup: done"; // a title of your own. The old one comes back at the end
                 """),
         Example.Of("Terminal", "Without drawings", "For screen readers: words instead of signs, lists instead of charts, no movement. A user switches it on with the variable CONSOLETTE_PLAIN=1.",
             () => Both(Report),

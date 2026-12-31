@@ -109,6 +109,9 @@ public abstract class UiOutput
     /// <summary>Tells the terminal what the program does. Null: it does not want to know it.</summary>
     internal virtual StateTeller? Teller => OwnStage?.Teller;
 
+    /// <summary>The title of the window. Null: it has none, for example in a pipe.</summary>
+    internal virtual WindowTitle? Title => null;
+
     /// <summary>The columns at the left side that belong to a <see cref="Guide"/>. They are not a part of <see cref="Size"/>.</summary>
     internal virtual int Inset => 0;
 
@@ -242,6 +245,8 @@ public abstract class UiOutput
         internal override string? Copied { get => CopiedHere; set => CopiedHere = value; }
 
         internal override bool CanCopy => TerminalDetection.CanCopy();
+
+        internal override WindowTitle? Title => IsInteractive && TerminalDetection.HasTitle() ? WindowTitle.OfConsole : null;
 
         internal override bool HasSigns => ConsoleCharset.HasSigns(System.Console.OutputEncoding);
 
