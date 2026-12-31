@@ -253,7 +253,7 @@ public sealed partial class PageTextTests
         Task runs = UI.WriteTo(UiOutput.To(TextWriter.Synchronized(console)), () => UI.Serve(() => UI.Ok("Hello"), settings, stop.Token));
         string Text()
         {
-            lock (console) return console.ToString();
+            lock (console) return console.ToString().ReplaceLineEndings("\n"); // Windows has others
         }
 
         for (long end = Environment.TickCount64 + 20_000; !Text().Contains("ends it.") && Environment.TickCount64 < end;) await Task.Delay(5);

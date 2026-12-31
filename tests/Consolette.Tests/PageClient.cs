@@ -19,10 +19,10 @@ internal sealed class PageHost : IAsyncDisposable
     /// <summary>The name and the port, as a browser sends them.</summary>
     public string Host => new Uri(Address).Authority;
 
-    /// <summary>What the server has written to its own console.</summary>
+    /// <summary>What the server has written to its own console, with the same line ends on every system.</summary>
     public string Console
     {
-        get { lock (_console) return _console.ToString(); }
+        get { lock (_console) return _console.ToString().ReplaceLineEndings("\n"); }
     }
 
     public static Task<PageHost> Start(Action program, Action<UiServer>? settings = null) => Start((set, stop) => UI.Serve(program, set, stop), settings);
