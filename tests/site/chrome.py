@@ -11,7 +11,7 @@ CODES = {"Enter": ("\r", 13), "Tab": ("", 9), "Escape": ("", 27), "Backspace": (
          "ArrowLeft": ("", 37), "ArrowUp": ("", 38), "ArrowRight": ("", 39), "ArrowDown": ("", 40)}
 
 
-HELD = {"Alt": 1, "Control": 2, "Meta": 4}
+HELD = {"Alt": 1, "Control": 2, "Meta": 4, "Shift": 8}
 
 
 class Chrome:

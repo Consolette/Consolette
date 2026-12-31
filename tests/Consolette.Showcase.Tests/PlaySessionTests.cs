@@ -125,6 +125,61 @@ public class PlaySessionTests
         Assert.Null(play.Answer);
     }
 
+    /// <summary>A browser does not know what is marked in the program, so the page asks for it and puts it into the clipboard.</summary>
+    [Theory]
+    [InlineData("TextBox", "L e e d s Space b y Shift+ArrowLeft Shift+ArrowLeft Shift+ArrowLeft", " by")]
+    [InlineData("TextBox", "L e e d s Ctrl+a Ctrl+a", "Leeds")]
+    [InlineData("TextArea", "a Enter b Shift+ArrowLeft Shift+ArrowLeft", "\nb")]
+    [InlineData("Form", "A n n Shift+Home", "Ann")]
+    public void What_is_marked_can_be_copied(string component, string keys, string marked)
+    {
+        PlaySession play = Typed(component, keys.Split(' '));
+        Assert.Contains("Ctrl+C copy", play.ToText());
+        Assert.Equal(marked, play.Copy());
+        Assert.DoesNotContain("Ctrl+C copy", play.ToText()); // the mark is gone
+        Assert.DoesNotContain("clipboard", play.ToText());
+        Assert.Null(play.Copy()); // so the next one copies nothing, and it does not end the question
+        Assert.False(play.IsDone);
+    }
+
+    [Fact]
+    public void What_was_copied_can_be_put_in()
+    {
+        PlaySession play = Typed("TextArea", "Enter", "a", "Enter", "b", "Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft");
+        Assert.Equal("a\nb", play.Copy());
+        foreach (string key in new[] { "ArrowDown", "End", "Ctrl+v", "Ctrl+d" }) play.Press(key);
+        Assert.EndsWith("\\na\\nba\\nb\"", play.Answer);
+    }
+
+    [Fact]
+    public void What_is_marked_can_be_cut()
+    {
+        PlaySession play = Typed("TextBox", "L", "e", "e", "d", "s", "1", "2", "Shift+ArrowLeft", "Shift+ArrowLeft");
+        Assert.Equal("12", play.Copy(cuts: true));
+        play.Press("Enter");
+        Assert.Equal("\"Leeds\"", play.Answer);
+        Assert.Null(play.Copy()); // nobody asks any more
+    }
+
+    [Theory]
+    [InlineData("TextBox", "a b")]
+    [InlineData("TextBox", "a b ArrowLeft")]
+    [InlineData("PasswordBox", "a b Shift+ArrowLeft")] // a secret stays in its field
+    [InlineData("Select", "ArrowDown")]
+    [InlineData("Confirm", "")]
+    [InlineData("Rule", "")]
+    [InlineData("Progress", "")]
+    [InlineData("monitor", "ArrowDown")]
+    public void Without_a_mark_nothing_is_copied_and_nothing_happens(string component, string keys)
+    {
+        PlaySession play = Typed(component, keys.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        string before = play.ToText();
+        Assert.Null(play.Copy());
+        Assert.Null(play.Copy(cuts: true));
+        Assert.False(play.IsCancelled);
+        Assert.Equal(before, play.ToText());
+    }
+
     [Fact]
     public void A_program_goes_on_with_every_key()
     {

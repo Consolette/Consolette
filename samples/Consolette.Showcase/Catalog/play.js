@@ -48,11 +48,14 @@ function styles() {
 const Finger = matchMedia('(hover: none) and (pointer: coarse)');
 const Named = new Set(['Enter', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
+// A Mac pastes with Cmd+V. Ctrl+V is free there, and the program puts in what was copied in it.
+const Letters = 'adekuyz' + (/mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '') ? 'v' : '');
+
 /** The name of a key for the program, or nothing when the key belongs to the browser: Tab, Ctrl+C, F5 and others. */
 function nameOf(ev) {
   if (ev.metaKey || ev.isComposing) return undefined;
   const ctrl = ev.ctrlKey && !ev.getModifierState('AltGraph');
-  if ([...ev.key].length === 1) return !ctrl ? ev.key : !ev.altKey && 'adekuyz'.includes(ev.key.toLowerCase()) ? 'Ctrl+' + ev.key.toLowerCase() : undefined;
+  if ([...ev.key].length === 1) return !ctrl ? ev.key : !ev.altKey && Letters.includes(ev.key.toLowerCase()) ? 'Ctrl+' + ev.key.toLowerCase() : undefined;
   return Named.has(ev.key) ? (ctrl ? 'Ctrl+' : '') + (ev.altKey ? 'Alt+' : '') + (ev.shiftKey ? 'Shift+' : '') + ev.key : undefined;
 }
 
@@ -188,8 +191,20 @@ class Terminal {
     if (!wheel.isAtEnd) ev.preventDefault();
   }
 
+  /** Ctrl+C and Ctrl+X when a text is marked in the program. The browser knows nothing of it and would copy nothing. */
+  #copies(ev) {
+    const letter = ev.key.toLowerCase();
+    if (letter !== 'c' && letter !== 'x' || !(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || !this.#takes() || String(getSelection())) return false;
+    const text = app.Copy(this.place, letter === 'x');
+    if (!text) return false;
+    navigator.clipboard.writeText(text);
+    this.draw();
+    return true;
+  }
+
   #key(ev) {
     const name = nameOf(ev);
+    if (ev.target === this.screen && this.#copies(ev)) { ev.preventDefault(); return; }
     if (ev.target !== this.screen || !name || !this.#takes() && name !== 'Enter' && name !== 'Escape') return;
     ev.preventDefault();
     ev.stopPropagation();

@@ -25,6 +25,9 @@ internal abstract class Stage
     {
     }
 
+    /// <summary>The text that the user has marked, or null.</summary>
+    public virtual string? Marked() => null;
+
     /// <summary>True when it knows what a click means.</summary>
     public virtual bool TakesClicks => false;
 
@@ -131,6 +134,38 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
         Picture(_drawn.Width, _drawn.Height); // now it is known if the program has ended
     }
 
+    /// <summary>
+    /// The program copies the marked text with Ctrl+C and ends with the next one. A field that is asked after it gets the text with Ctrl+V, because
+    /// both are in one window. When nothing is marked, the first Ctrl+C ends the program and the second one the field.
+    /// </summary>
+    public override string? Marked()
+    {
+        if (!takesKeys || _hasEnded) return null;
+        const ConsoleModifiers Control = ConsoleModifiers.Control;
+        string? text = null;
+        try
+        {
+            Test(() =>
+            {
+                try
+                {
+                    program();
+                }
+                catch (OperationCanceledException)
+                {
+                    text = new TextArea("Copied").Ask();
+                }
+            }, keys => Type(keys).Press(ConsoleKey.C, with: Control).Press(ConsoleKey.C, with: Control).Press(ConsoleKey.V, with: Control).Press(ConsoleKey.D, with: Control),
+                _drawn.Width, _drawn.Height);
+        }
+        catch (Exception e) when (e is OperationCanceledException or InvalidOperationException)
+        {
+            return null;
+        }
+
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+
     public override UiComponent Picture(int width, int height)
     {
         (int, int, UiTheme?, string, int) wanted = (width, height, ThemeManager.Current, UI.Language, _keys.Count);
@@ -141,20 +176,15 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
     private UiComponent Run(int width, int height)
     {
         Recording? window = null;
-        string language = UI.Language; // the program can choose another one for itself
         (_hasEnded, _wasLeft, _answer) = (false, false, null);
         try
         {
-            Recording all = UI.Test(Whole, keys => Type(keys).Look(now => window = now), width, height);
+            Recording all = Test(Whole, keys => Type(keys).Look(now => window = now), width, height);
             return _hasEnded && all.Height > 0 ? all : window ?? all;
         }
         catch (InvalidOperationException) when (window is not null && !_hasEnded)
         {
             return window; // the program waits for the next key
-        }
-        finally
-        {
-            UI.Language = language;
         }
 
         void Whole()
@@ -169,6 +199,19 @@ internal sealed class ProgramStage(Func<string?> program, bool takesKeys) : Stag
             }
 
             _hasEnded = true;
+        }
+    }
+
+    private static Recording Test(Action program, Action<UiKeys> keys, int width, int height)
+    {
+        string language = UI.Language; // the program can choose another one for itself
+        try
+        {
+            return UI.Test(program, keys, width, height);
+        }
+        finally
+        {
+            UI.Language = language;
         }
     }
 

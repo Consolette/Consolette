@@ -135,6 +135,21 @@ class Checks:
         self.has(page, "a text can be typed", PICTURE, "Ann @ 5%")
         page.press("Backspace", "Enter")
         self.has(page, "Backspace works", LINE, 'The program gets "Ann @ 5"')
+        page.press("Enter")
+
+        # What the program has marked is nothing for the browser, so the page puts it into the clipboard.
+        page.run("navigator.clipboard.writeText = async text => { window.taken = text; }")
+        page.press(*"Leeds by train", *["Shift+ArrowLeft"] * 5)
+        self.has(page, "Shift and an arrow mark a text", PICTURE, "Ctrl+C copy")
+        page.press("Control+c")
+        self.ok("Ctrl+C copies what is marked", page.run("window.taken") == "train", page.run("window.taken"))
+        self.ok("then nothing is marked any more", "Ctrl+C" not in page.run(PICTURE), page.run(PICTURE))
+        page.press("Control+c")
+        self.ok("without a mark Ctrl+C does not end the question", "Leeds by train" in page.run(PICTURE) and "no answer" not in page.run(LINE), page.run(PICTURE))
+        page.press(*["Shift+ArrowLeft"] * 3, "Meta+x")
+        self.ok("Cmd+X cuts it", page.run("window.taken") == "by ", page.run("window.taken"))
+        page.press("Enter")
+        self.has(page, "what was cut is gone", LINE, 'The program gets "Leeds train"')
         self.end(page, "textbox.html")
 
     # ---------------------------------------------------------------- a computer without a mouse

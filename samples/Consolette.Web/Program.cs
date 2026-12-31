@@ -73,6 +73,10 @@ internal static partial class Program
         }
     }
 
+    /// <summary>Copies the text that is marked, or cuts it. Returns it for the clipboard, or null when nothing is marked.</summary>
+    [JSExport]
+    public static string? Copy(int place, bool cuts) => Plays[place].Copy(cuts);
+
     /// <summary>A click on a letter of the picture that was drawn for a window of this size.</summary>
     [JSExport]
     public static void Click(int place, int column, int row, int width, int height) => Plays[place].Click(column, row, width, height);
