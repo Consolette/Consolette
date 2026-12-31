@@ -20,7 +20,8 @@ of earlier blocks in the same file, nothing else. The component pages may use th
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
 A line for a shell (data-shell) runs in bash with the real command cui, and it must print the picture beside it. There
-"df" and "git" print the texts of ShellLines.cs. The dashboards are whole programs: check_dashboards.py uses them.
+"df" and "git" print the texts of ShellLines.cs. The dashboards and the programs to copy are whole programs, so
+check_dashboards.py and check_programs.py use them in a terminal, at the same time.
 Needs a finished Release build. Snippets that wait for a key, that move or that print the time of now are compiled
 but not run.
 """
@@ -266,7 +267,8 @@ def main():
         print("[FAIL]", line)
     bad = len({k for k, _ in failures}) + len(wrong)
     print(f"check_code: {first_comment} snippets and {len(snippets) - first_comment} in comments, {len(compiled)} compiled, {len(calls)} run, {lines} lines for a shell, {bad} FAILED", flush=True)
-    bad += subprocess.run([sys.executable, os.path.join(ROOT, "tests", "docs", "check_dashboards.py"), SITE]).returncode
+    whole = [subprocess.Popen([sys.executable, os.path.join(ROOT, "tests", "docs", name), *words]) for name, *words in (("check_dashboards.py", SITE), ("check_programs.py",))]
+    bad += sum(check.wait() != 0 for check in whole)
     if "--keep" in sys.argv:
         print("kept:", work)
     else:

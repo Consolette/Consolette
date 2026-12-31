@@ -62,12 +62,12 @@ def build(code, folder):
 
 
 class Program(rc.Run):
-    """A dashboard that runs. A problem is kept with the screen on which it was seen."""
+    """A program that runs. A problem is kept with the screen on which it was seen."""
 
-    def __init__(self, folder, words, size, cwd):
+    def __init__(self, folder, words, size, cwd, need="live", before=()):
         self.problems, self.at = [], os.getcwd()
         os.chdir(cwd)
-        super().__init__([os.path.join(folder, "bin", "Release", "net10.0", "program"), *words], *size, need="live", limit=PATIENCE)
+        super().__init__([*before, os.path.join(folder, "bin", "Release", "net10.0", "program"), *words], *size, need=need, limit=PATIENCE if need else 0.1)
         os.chdir(self.at)
 
     def sees(self, *texts, without=()):
@@ -125,16 +125,18 @@ def used(folder, words, cwd, steps):
     return run.problems
 
 
-def written(folder, words, cwd, *texts):
-    """Runs a program without a terminal. It must end by itself and write these texts."""
+def written(folder, words, cwd, *texts, code=None, given=""):
+    """Runs a program without a terminal, with this text in its input. It must end by itself and write these texts."""
     try:
-        done = subprocess.run([os.path.join(folder, "bin", "Release", "net10.0", "program"), *words], cwd=cwd, stdin=subprocess.DEVNULL,
+        done = subprocess.run([os.path.join(folder, "bin", "Release", "net10.0", "program"), *words], cwd=cwd, input=given.encode(),
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PATIENCE)
     except subprocess.TimeoutExpired:
         return [f"{' '.join(words) or 'without words'}: does not end without a terminal"]
     shown = done.stdout.decode("utf-8", "replace")
     if "\x1b" in shown:
         return [f"{' '.join(words) or 'without words'}: writes signs for a terminal into a pipe"]
+    if code is not None and done.returncode != code:
+        return [f"{' '.join(words) or 'without words'}: ends with {done.returncode} and not with {code} without a terminal:\n{shown}"]
     return [f"{' '.join(words) or 'without words'}: does not write '{text}' without a terminal, but:\n{shown}" for text in texts if text not in shown]
 
 

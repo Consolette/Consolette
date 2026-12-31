@@ -64,6 +64,8 @@ python3 -m http.server --directory site --bind 127.0.0.1
 
 The live dashboards are in `samples/Consolette.Playground/Dashboards`, and what reads their real numbers is in `samples/Consolette.Showcase/Dashboards`. The website joins both into one file that people can copy. `tests/docs/check_dashboards.py` compiles these files and uses them in a terminal.
 
+The programs to copy are in [`samples/Programs`](samples/Programs/README.md), each one is a single file with fewer than 100 lines. `python3 tests/docs/check_programs.py` uses them like a person in a terminal, and `python3 tests/docs/check_programs.py logs` only one of them.
+
 "All options" on the page of a component, the reference and the Markdown for an AI (`llms.txt`) are read from the library and its comments. `samples/Consolette.Showcase/Catalog/Reference/OptionPlaces.cs` says on which page a class stands. The website follows `main`, so it marks what the published package does not have yet: `--released <file>` takes the `Consolette.xml` of that package, and `pages.yml` gets it from nuget.org.
 
 `python3 tests/site/site_check.py site` opens every page in Chrome, wide and narrow, in every theme, and uses it with the keyboard and the mouse. It needs about two minutes and runs on GitHub too.

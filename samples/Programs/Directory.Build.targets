@@ -1,0 +1,7 @@
+<Project>
+  <!-- In this folder a program runs with the library of the repository. Everywhere else its first line gets the package. -->
+  <ItemGroup>
+    <PackageReference Remove="Consolette" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Consolette/Consolette.csproj" />
+  </ItemGroup>
+</Project>
