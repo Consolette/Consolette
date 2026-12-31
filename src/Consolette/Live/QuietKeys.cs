@@ -11,6 +11,9 @@ internal static unsafe partial class QuietKeys
     /// <summary>Held while somebody changes how the terminal treats keys.</summary>
     public static Lock Gate { get; } = new();
 
+    /// <summary>Held by the part of this library that has the reader of .NET. So no other part takes it for a thread of the program that waits for a key.</summary>
+    private static readonly Lock Ours = new();
+
     private static bool _isOurs; // the echo is off because of us, and nobody else gives it back
     private static volatile bool _looked;
 
@@ -22,13 +25,22 @@ internal static unsafe partial class QuietKeys
     {
         if (OperatingSystem.IsWindows() || !TerminalDetection.IsInputInteractive() || !IsInFront()) return;
         LastMoment.KeepTerminal();
-        // Another thread waits for a key or a line right now. Then the echo is off already, and a look would wait too.
-        if (SomebodyReads()) return;
-        // It has to be over before a program is started that reads from the terminal: a look that comes late takes the Enter key away from it.
-        // So it does not queue behind the work of the thread pool, and a busy computer gets much time. Without a reader it takes no time.
-        var look = new Thread(Look, maxStackSize: 256 * 1024) { IsBackground = true };
-        look.Start();
-        look.Join(TimeSpan.FromSeconds(10));
+        // When another thread waits for a key or a line right now, the echo is off already, and a look would wait too.
+        if (TakeReader() is not { } reader) return;
+        try
+        {
+            // It is over before a program is started that reads from the terminal: a look that comes late would take the Enter key away from it.
+            _ = Console.KeyAvailable;
+            _looked = true;
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException)
+        {
+            // The terminal is gone.
+        }
+        finally
+        {
+            GiveReader(reader);
+        }
     }
 
     /// <summary>
@@ -40,13 +52,26 @@ internal static unsafe partial class QuietKeys
         if (!_looked) Begin();
     }
 
-    /// <summary>True while a thread of the program waits for a key or a line of .NET, which locks this object for so long.</summary>
-    public static bool SomebodyReads()
+    /// <summary>
+    /// Takes the reader of .NET until <see cref="GiveReader"/>, so nobody else can begin to wait for a key: that thread would get what is not meant for it, and
+    /// both would change how the terminal treats keys. Null: a thread of the program waits for a key or a line already, and .NET locks the reader for so long.
+    /// </summary>
+    /// <param name="waits">True: somebody who has it only for a moment gets the time for that.</param>
+    public static TextReader? TakeReader(bool waits = true)
     {
-        TextReader keyboard = Console.In;
-        if (!Monitor.TryEnter(keyboard)) return true;
-        Monitor.Exit(keyboard);
-        return false;
+        TextReader reader = Console.In;
+        if (waits) Ours.Enter();
+        else if (!Ours.TryEnter()) return null;
+        if (Monitor.TryEnter(reader, waits ? 5 : 0)) return reader;
+        Ours.Exit();
+        return null;
+    }
+
+    /// <summary>Gives back what <see cref="TakeReader"/> has taken.</summary>
+    public static void GiveReader(TextReader reader)
+    {
+        Monitor.Exit(reader);
+        Ours.Exit();
     }
 
     /// <summary>
@@ -81,11 +106,12 @@ internal static unsafe partial class QuietKeys
     public static bool TryRead(out ConsoleKeyInfo key)
     {
         key = default;
+        if (!TerminalDetection.IsInputInteractive()) return false;
+        TextReader? reader = null;
+        // Who waits for a line gets it whole. A look would wait too, and with it everybody who wants the keys.
+        if (!OperatingSystem.IsWindows() && (!IsInFront() || (reader = TakeReader(waits: false)) is null)) return false;
         try
         {
-            if (!TerminalDetection.IsInputInteractive()) return false;
-            // Who waits for a line gets it whole. A look would wait too, and with it everybody who wants the keys.
-            if (!OperatingSystem.IsWindows() && (!IsInFront() || SomebodyReads())) return false;
             if (!Console.KeyAvailable) return false;
             key = Console.ReadKey(intercept: true);
             return true;
@@ -94,18 +120,9 @@ internal static unsafe partial class QuietKeys
         {
             return false; // the terminal is gone
         }
-    }
-
-    private static void Look()
-    {
-        try
+        finally
         {
-            _ = Console.KeyAvailable;
-            _looked = true;
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException)
-        {
-            // The terminal is gone.
+            if (reader is not null) GiveReader(reader);
         }
     }
 

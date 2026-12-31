@@ -247,16 +247,6 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
         }
     }
 
-    /// <summary>
-    /// True while a thread of the program waits for a key or a line of .NET. Only then the terminal gives single keys, or when the program was started by one
-    /// that uses them, for example by the editor of a shell. So .NET is asked only in these cases, because that takes some time.
-    /// </summary>
-    private bool IsRead()
-    {
-        byte* now = stackalloc byte[256];
-        return tcgetattr(_in, now) == 0 && !GivesLines(now) && QuietKeys.SomebodyReads();
-    }
-
     /// <summary>True when the terminal waits for Enter before it gives something to a program.</summary>
     private static bool GivesLines(byte* settings) =>
         (*(uint*)(settings + (OperatingSystem.IsMacOS() ? 24 : 12)) & (OperatingSystem.IsLinux() ? 0x2u : 0x100u)) != 0; // ICANON of c_lflag

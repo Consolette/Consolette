@@ -29,6 +29,19 @@ switch (args[0])
         Console.WriteLine("theme " + UI.Theme.Name);
         Console.WriteLine($"key [{waits.Result}]");
         break;
+    case "thread-later": // it begins to wait before the terminal has answered
+        Task<char> later = Task.Run(() => { WaitForQuestion(); return Console.ReadKey(true).KeyChar; });
+        Console.WriteLine("theme " + UI.Theme.Name);
+        Console.WriteLine($"key [{later.Result}]");
+        break;
+    case "threads": // one asks for the pictures and one for the background
+        UI.Theme = UiThemes.Paper;
+        Task drawn = Task.Run(() => C().Print());
+        WaitForQuestion();
+        string background = $"background {UI.Terminal.Background}";
+        drawn.Wait();
+        Console.WriteLine(background);
+        break;
     case "own": UI.Theme = UiThemes.Paper; UI.Ok("said"); C().Style(PixelStyles.Braille).Print(); break;
     case "readline": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"line [{Console.ReadLine()}]"); break;
     case "ask": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
@@ -93,6 +106,12 @@ Task<char> WaitForKey()
 
     return key;
 }
+
+// Until the terminal has got a question. It answers in a moment.
+void WaitForQuestion()
+{
+    while (!File.Exists(Environment.GetEnvironmentVariable("ASKED"))) Thread.Sleep(5);
+}
 '''
 
 
@@ -137,8 +156,10 @@ class Asked:
         master, slave = open_terminal()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, size[1] * 10, size[0] * 20))
         clean = {k: v for k, v in sc.ENV.items() if not re.match(r"SSH_|TERM_PROGRAM|COLORFGBG|NO_COLOR|FORCE_COLOR|CLICOLOR|KITTY_|WT_|VTE_|TMUX|STY$|CONSOLETTE_|ACCESSIBLE|TERMINAL_EMULATOR", k)}
+        folder = tempfile.mkdtemp(prefix="consolette-asked-")
+        asked = os.path.join(folder, "asked")  # is there as soon as the terminal has got a question
         # A busy computer can need long for an answer, so the time limit is only the normal one where it is tested.
-        clean.update({"CONSOLETTE_ASK": "8000", **(env or {})})
+        clean.update({"CONSOLETTE_ASK": "8000", "ASKED": asked, **(env or {})})
         if before: os.write(master, before)
         result, tell = os.pipe()
         process = subprocess.Popen([sys.executable, "-c", STARTER, str(tell), *command], stdin=slave, stdout=slave, stderr=slave, env=clean, start_new_session=True, pass_fds=[tell])
@@ -160,6 +181,7 @@ class Asked:
             at = self.raw.find(b"\x1b[c", seen)
             if at >= 0:
                 text, seen = say(self.raw[seen:at + 3]), at + 3
+                open(asked, "w").close()
                 pieces = text if isinstance(text, list) else [text] if text else []
                 late += [(time.time() + delay + 0.25 * i, piece) for i, piece in enumerate(pieces)]
             if press and KEY.encode() in self.raw and len(self.raw) > press[0]:
@@ -179,6 +201,7 @@ class Asked:
         os.close(master)  # before the wait: macOS does not let a program end while nobody has read its last output
         process.wait()
         os.close(result)
+        shutil.rmtree(folder)
         self.text = re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
 
     def pictures(self):
@@ -246,6 +269,8 @@ CASES = [
     ("Keys that were typed while the terminal answers", "ask", lambda q: b"An" + LIGHT(q) + b"n\r" if b"11;?" in q else LIGHT(q), {}, lambda r: theme(r) == "Daybreak" and "name [Ann]" in r.text, "they are the start of the answer"),
     ("Ctrl+C while the terminal is asked", "theme", lambda q: b"\x03", {}, lambda r: r.ended and r.code in (-2, 130) and "theme" not in r.text and r.same, "the program ends as always"),
     ("A thread that waits for a key", "thread", LIGHT, {"typed": [("theme", b"x")]}, lambda r: ASKS not in r.raw and theme(r) == "Aurora" and "key [x]" in r.text and r.same, "it would get the answer, so nobody asks"),
+    ("A thread that begins to wait while the terminal is asked", "thread-later", LIGHT, {"delay": 0.6, "typed": [("theme", b"x")]}, lambda r: theme(r) == "Daybreak" and "key [x]" in r.text and r.same, "it gets the key and not the answer"),
+    ("Two threads that ask at the same time", "threads", KITTY, {"delay": 0.3}, lambda r: "background #1e1e2e" in r.text and r.pictures()[0] and r.same, "each one gets its answer"),
     ("Through SSH", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "", "SSH_TTY": "/dev/x"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "the answer could come too late, so nobody asks"),
     ("Switched off", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "0"}}, lambda r: ASKS not in r.raw and theme(r) == "Aurora", "CONSOLETTE_ASK=0"),
     ("The user says it", "theme", DARK, {"env": {"CONSOLETTE_BACKGROUND": "light"}}, lambda r: ASKS not in r.raw and theme(r) == "Daybreak", "CONSOLETTE_BACKGROUND=light"),

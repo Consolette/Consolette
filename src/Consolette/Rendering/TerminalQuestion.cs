@@ -301,41 +301,57 @@ internal sealed unsafe partial class UnixTerminal
     /// <summary>
     /// Sends a question to the terminal and collects what comes back, until <paramref name="done"/> or until the time is
     /// over. An answer that has begun is read to its end. Returns null without asking when a key already waits, which would get lost, and when another thread
-    /// of the program waits for one, which would get the answer.
+    /// of the program waits for one, which would get the answer. Who wants to wait for a key meanwhile begins with it after the answer.
     /// </summary>
     public static byte[]? Ask(string question, TimeSpan limit, Func<byte[], bool> done)
     {
         if (Open() is not { } terminal) return null;
-        var all = new List<byte>();
+        List<byte>? all = null;
         using (terminal)
         {
             // Changing the settings of the terminal stops a program that runs in the background.
-            if (tcgetpgrp(terminal._in) != getpgrp() || (question.Length > 0 && terminal.IsRead())) return null;
-            terminal.MakeRaw();
-            if (!terminal._raw || (question.Length > 0 && NativeTerminal.WaitingBytes(terminal._in) != 0)) return null;
-            terminal.Write(Encoding.ASCII.GetBytes(question));
-            long started = Stopwatch.GetTimestamp(), last = started;
-            while (true)
+            if (tcgetpgrp(terminal._in) != getpgrp()) return null;
+            TextReader? reader = QuietKeys.TakeReader(waits: question.Length > 0);
+            try
             {
-                int count;
-                fixed (byte* buffer = terminal._buffer) count = (int)read(terminal._in, buffer, (nuint)terminal._buffer.Length);
-                if (count > 0)
-                {
-                    all.AddRange(terminal._buffer.AsSpan(0, count));
-                    last = Stopwatch.GetTimestamp();
-                    if (all.Contains(3) || done([.. all])) break; // 3 is Ctrl+C
-                    continue;
-                }
-
-                if (count == 0 || (Stopwatch.GetElapsedTime(started) >= limit && (Stopwatch.GetElapsedTime(last) >= Rest || !TerminalAnswers.IsCut([.. all])))) break;
-                Thread.Sleep(1);
+                if (reader is not null || question.Length == 0) all = terminal.Answers(question, limit, done);
+            }
+            finally
+            {
+                terminal.Restore();
+                if (reader is not null) QuietKeys.GiveReader(reader);
             }
         }
 
+        if (all is null) return null;
         // Ctrl+C is only a byte while the terminal is asked. Now it does what it always does.
         if (all.Contains(3)) PassOnInterrupt();
         all.RemoveAll(b => b == 3);
         return [.. all];
+    }
+
+    private List<byte>? Answers(string question, TimeSpan limit, Func<byte[], bool> done)
+    {
+        MakeRaw();
+        if (!_raw || (question.Length > 0 && NativeTerminal.WaitingBytes(_in) != 0)) return null;
+        Write(Encoding.ASCII.GetBytes(question));
+        var all = new List<byte>();
+        long started = Stopwatch.GetTimestamp(), last = started;
+        while (true)
+        {
+            int count;
+            fixed (byte* buffer = _buffer) count = (int)read(_in, buffer, (nuint)_buffer.Length);
+            if (count > 0)
+            {
+                all.AddRange(_buffer.AsSpan(0, count));
+                last = Stopwatch.GetTimestamp();
+                if (all.Contains(3) || done([.. all])) return all; // 3 is Ctrl+C
+                continue;
+            }
+
+            if (count == 0 || (Stopwatch.GetElapsedTime(started) >= limit && (Stopwatch.GetElapsedTime(last) >= Rest || !TerminalAnswers.IsCut([.. all])))) return all;
+            Thread.Sleep(1);
+        }
     }
 
     /// <summary>
