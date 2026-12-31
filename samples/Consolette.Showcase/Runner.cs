@@ -3,7 +3,7 @@ using Consolette.Rendering;
 namespace Consolette.Showcase;
 
 /// <summary>
-/// Entry point of the showcase application. Handles --list, --page, --all
+/// Entry point of the showcase application. Handles --list, --page, --all, --serve
 /// and the interactive full-screen mode.
 /// </summary>
 public static class Runner
@@ -25,6 +25,11 @@ public static class Runner
         if (args.Contains("--all"))
         {
             return PrintAll();
+        }
+
+        if (args.Contains("--serve"))
+        {
+            return Serve(network: args.Contains("--network"));
         }
 
         if (args.Length > 0 && !args[0].StartsWith('-'))
@@ -73,6 +78,17 @@ public static class Runner
         var buffer = ScreenBuffer.Create(Math.Max(width, 40), Math.Max(height, 10));
         page.Render(buffer, new PageInput { Width = buffer.Width, Height = buffer.Height });
         buffer.Print();
+    }
+
+    /// <summary>The same program as a page in the browser, for several people at the same time.</summary>
+    private static int Serve(bool network)
+    {
+        UI.Serve(App.Run, server =>
+        {
+            server.Title("Consolette");
+            if (network) server.Network(); // phones and other computers too
+        }).GetAwaiter().GetResult();
+        return 0;
     }
 
     private static int RunInteractive()

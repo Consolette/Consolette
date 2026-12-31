@@ -12,6 +12,7 @@ public static class App
     /// <summary>Runs until the user quits with q, Esc in the menu, or Ctrl+C.</summary>
     public static void Run()
     {
+        Pages.Renew();
         var menu = new MenuPage();
         ShowcasePage page = menu;
         Palette commands = Commands(opened => page = opened, menu);

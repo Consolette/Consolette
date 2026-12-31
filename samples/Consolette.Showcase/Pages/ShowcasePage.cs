@@ -79,8 +79,17 @@ public static class Pages
     /// <summary>The components that have another page name here.</summary>
     private static readonly Dictionary<string, string> Names = new() { ["Themes"] = "theme" };
 
-    /// <summary>Every page in the order of the menu: whole screens, one page per component, the recipes.</summary>
-    public static IReadOnlyList<ShowcasePage> All { get; } =
+    private static readonly ShowcasePage[] Shared = New();
+    private static readonly AsyncLocal<ShowcasePage[]?> Own = new();
+
+    /// <summary>Every page in the order of the menu.</summary>
+    public static IReadOnlyList<ShowcasePage> All => Own.Value ?? Shared;
+
+    /// <summary>From now on this run of the program has pages of its own. In a browser several people use it at the same time.</summary>
+    public static void Renew() => Own.Value = New();
+
+    /// <summary>Whole screens, one page per component, the recipes.</summary>
+    private static ShowcasePage[] New() =>
     [
         new ReportPage(),
         new DashboardPage(),

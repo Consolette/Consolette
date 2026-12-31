@@ -184,6 +184,8 @@ The showcase has every component with its code. Change the looks, the numbers an
 dotnet run --project samples/Consolette.Showcase -c Release
 ```
 
+With `-- --serve` at the end it is a page in the browser, for several people at the same time. One line does that for your program too: `await UI.Serve(() => Shop.Run());`. More: [in the browser](docs/GUIDE.md#in-the-browser).
+
 ## Speed
 
 From building a component to the finished text with colors:
