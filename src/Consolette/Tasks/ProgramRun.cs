@@ -2,18 +2,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Unicode;
-using Consolette.Rendering;
 
 namespace Consolette;
 
 /// <summary>How another program went that was started with <see cref="UI.Run(StyledLine, string, string[])"/> or <see cref="TaskStep.Run(string, string[])"/>.</summary>
 public sealed partial class ProgramRun
 {
-    /// <summary>
-    /// After the end of the program its last lines are on their way for a moment. A program that it left behind, such as a server, can
-    /// keep the output open for ever, so this waits only as long as lines come, and never longer than <see cref="MostRest"/>.
-    /// </summary>
+    /// <summary>What a program left behind, such as a server, can keep its output open for ever. So this waits only as long as lines come, and never longer.</summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400), MostRest = TimeSpan.FromSeconds(3);
 
     private readonly StringBuilder _output = new(), _errors = new();
@@ -68,19 +63,10 @@ public sealed partial class ProgramRun
         start.FileName = Find(start.FileName);
         (start.UseShellExecute, start.CreateNoWindow) = (false, true);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
-        // On Windows every byte comes as one sign at first, see Letters.
-        bool mixedOutput = OperatingSystem.IsWindows() && start.StandardOutputEncoding is null, mixedErrors = OperatingSystem.IsWindows() && start.StandardErrorEncoding is null;
-        if (mixedOutput) start.StandardOutputEncoding = Encoding.Latin1;
-        if (mixedErrors) start.StandardErrorEncoding = Encoding.Latin1;
+        Encoding? usual = OperatingSystem.IsWindows() ? null : Encoding.UTF8;
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Exited += (_, _) => exit.TrySetResult();
-        if (!OperatingSystem.IsWindows())
-        {
-            process.OutputDataReceived += (_, e) => run.Take(e.Data, run._output);
-            process.ErrorDataReceived += (_, e) => run.Take(e.Data, run._errors);
-        }
-
         try
         {
             process.Start();
@@ -93,19 +79,8 @@ public sealed partial class ProgramRun
 
         using WindowsJob? job = OperatingSystem.IsWindows() ? WindowsJob.For(process) : null;
         process.StandardInput.Close();
-        Task? read = null;
-        if (OperatingSystem.IsWindows())
-        {
-            read = Task.WhenAll(
-                Listen(process.StandardOutput, line => run.Take(mixedOutput ? Letters(line) : line, run._output)),
-                Listen(process.StandardError, line => run.Take(mixedErrors ? Letters(line) : line, run._errors)));
-        }
-        else
-        {
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-        }
-
+        LineCutter output = new(start.StandardOutputEncoding ?? usual, line => run.Take(line, run._output)), errors = new(start.StandardErrorEncoding ?? usual, line => run.Take(line, run._errors));
+        var reader = new ProgramReader(process, output, errors);
         try
         {
             await exit.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -115,75 +90,30 @@ public sealed partial class ProgramRun
             if (patience is not null && Interrupt(process)) await Task.WhenAny(exit.Task, patience()).ConfigureAwait(false);
             if (job?.End() == true) process.Dispose();
             else End(process);
+            lock (run._gate) run._over = true; // nobody wants its last words any more
             throw;
         }
 
         job?.LetGo();
         run.Code = process.ExitCode;
-        // The end of the output. It is not disposed before, or a server that was left behind would end with its next line.
-        Task all = read ?? process.WaitForExitAsync(CancellationToken.None);
-        _ = all.ContinueWith(_ => process.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-        await run.Rest(all).ConfigureAwait(false);
+        process.Dispose(); // the reader goes on, or a server that was left behind would end with its next line
+        await run.Rest(reader).ConfigureAwait(false);
         return run;
     }
 
-    /// <summary>Waits for the last lines.</summary>
-    private async Task Rest(Task all)
+    /// <summary>Takes the last lines. The program wrote all of its own before it ended, so none of them is lost on a busy computer.</summary>
+    private async Task Rest(ProgramReader reader)
     {
+        await reader.ReadNow().ConfigureAwait(false);
         long began = Stopwatch.GetTimestamp();
         Volatile.Write(ref _heard, began);
-        while (!all.IsCompleted && Stopwatch.GetElapsedTime(Volatile.Read(ref _heard)) < Quiet && Stopwatch.GetElapsedTime(began) < MostRest)
-            await Task.WhenAny(all, Task.Delay(Quiet / 8)).ConfigureAwait(false);
-        lock (_gate) _over = true;
-    }
-
-    /// <summary>
-    /// Reads lines on a thread of its own. On Windows a read from a pipe keeps its thread until something comes. The pool has only a few of them and gets
-    /// new ones slowly, so with some programs at the same time everything else would wait.
-    /// </summary>
-    private static Task Listen(StreamReader from, Action<string> line)
-    {
-        var over = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        new Thread(Read, 256 * 1024) { IsBackground = true, Name = "Consolette output" }.Start();
-        return over.Task;
-
-        void Read()
+        while (!reader.Over.IsCompleted && Stopwatch.GetElapsedTime(Volatile.Read(ref _heard)) < Quiet && Stopwatch.GetElapsedTime(began) < MostRest)
         {
-            try
-            {
-                var text = new StringBuilder();
-                var buffer = new char[4096];
-                bool returned = false; // "\r\n" is one end of a line
-                while (from.Read(buffer, 0, buffer.Length) is > 0 and int count)
-                {
-                    foreach (char c in buffer.AsSpan(0, count))
-                    {
-                        if (c is not ('\r' or '\n'))
-                        {
-                            text.Append(c);
-                        }
-                        else if (c == '\r' || !returned)
-                        {
-                            line(text.ToString());
-                            text.Clear();
-                        }
-
-                        returned = c == '\r';
-                    }
-                }
-
-                if (text.Length > 0) line(text.ToString());
-            }
-            catch (Exception error) when (error is IOException or ObjectDisposedException)
-            {
-                // The program was ended.
-            }
-            finally
-            {
-                from.Dispose();
-                over.TrySetResult();
-            }
+            await Task.WhenAny(reader.Over, Task.Delay(Quiet / 8)).ConfigureAwait(false);
+            await reader.ReadNow().ConfigureAwait(false);
         }
+
+        lock (_gate) _over = true;
     }
 
     /// <summary>What Ctrl+C does, for a program that has no terminal. Windows knows it only for programs that share a window.</summary>
@@ -191,17 +121,6 @@ public sealed partial class ProgramRun
 
     [LibraryImport("libc")]
     private static partial int kill(int process, int signal);
-
-    /// <summary>
-    /// The line of a program on Windows. Many programs write UTF-8 there, others the character set of an old console, and one that starts others mixes
-    /// both. Nobody says which it is, but a line that is no UTF-8 is not wrong by chance.
-    /// </summary>
-    private static string? Letters(string? line)
-    {
-        if (line is null || Ascii.IsValid(line)) return line;
-        byte[] bytes = Encoding.Latin1.GetBytes(line);
-        return Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : WindowsTerminal.OldLetters(bytes);
-    }
 
     private static void End(Process process)
     {
@@ -224,9 +143,8 @@ public sealed partial class ProgramRun
         return this;
     }
 
-    private void Take(string? text, StringBuilder into)
+    private void Take(string text, StringBuilder into)
     {
-        if (text is null) return; // the end of the stream
         Volatile.Write(ref _heard, Stopwatch.GetTimestamp());
         lock (_gate)
         {
