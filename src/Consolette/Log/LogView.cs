@@ -20,7 +20,6 @@ public sealed partial class LogView(int rows = 0, TimeProvider? clock = null) : 
     private bool _fills;
     private HighlightRules? _highlight;
     private UiLog? _log;
-    private UiScreen? _screen;
 
     internal TimeProvider? Clock { get; } = clock;
 
@@ -46,8 +45,7 @@ public sealed partial class LogView(int rows = 0, TimeProvider? clock = null) : 
             _widest = Math.Max(_widest, CharacterWidth.Width(entry.Category));
         }
 
-        _screen?.Wake();
-        return this;
+        return Redrawn();
     }
 
     private void Drop(int count)
@@ -60,36 +58,35 @@ public sealed partial class LogView(int rows = 0, TimeProvider? clock = null) : 
     public LogView Clear()
     {
         lock (_lock) Drop(_entries.Count);
-        _screen?.Wake();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="LogStyles"/>.</summary>
     public LogView Style(LogStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Colors the values in the texts: numbers, addresses, paths, dates and more. See <see cref="StyledLine.Highlight()"/>.</summary>
     public LogView Highlight(bool highlight = true)
     {
         _highlight = (_highlight ?? HighlightRules.None).WithValues(highlight);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Gives a word a color in every line: <c>.Highlight("timeout", Tone.Error)</c>.</summary>
     public LogView Highlight(string word, Tone tone = Tone.Accent)
     {
         _highlight = (_highlight ?? HighlightRules.None).With(word, tone, default);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Always uses all its rows and columns, so that nothing around it moves while the lines come.</summary>
     public LogView Fill(bool fill = true)
     {
         _fills = fill;
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;
@@ -104,7 +101,6 @@ public sealed partial class LogView(int rows = 0, TimeProvider? clock = null) : 
     /// <summary>The newest lines that fit into this height.</summary>
     private List<Row> Last(int width, int height, UiTheme theme)
     {
-        _screen = UiScreen.Drawing;
         List<LogEntry> entries;
         int widest;
         lock (_lock) // an entry has at least one row

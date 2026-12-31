@@ -53,6 +53,10 @@ With `UI.Plain` (or `CONSOLETTE_PLAIN=1`, for screen readers) nothing is drawn: 
 
 A command with `--json` writes data and no pictures. A component that shows records, such as a table, a list or a tree, says so in `src/Consolette/Data/`: `HasData` is true and `WriteData` writes them, all of them and with their own types. A component that holds others names them in `Nested`, so the data in it is found; `NestedTests` finds the ones that forget it. A picture of one value, such as a `Badge` in a cell, only needs `WriteData`. Everything else is for people and needs nothing. A native program without `.Json()` carries nothing of this.
 
+## Changes while it is shown
+
+A call that changes what a chart, a table or another part with live data shows ends with `return Redrawn();` and not with `return this;`. Then every window that shows the part draws it again, also when a timer has changed it. The base holds the `Gate` of a component while it makes the rows, and `Add` holds it while it writes. A component that can have parts of the program inside has no `Gate`: such a part could wait for a lock that the program holds. It makes a new list for every change and draws a copy of itself, as `Steps` does. `ChangeTests` has one line for each of them.
+
 ## Speed
 
 A component draws in well under a millisecond. Measure a text once, avoid regular expressions and LINQ over single characters in code that runs for every row, no reflection except the documented `From<T>` of tables.

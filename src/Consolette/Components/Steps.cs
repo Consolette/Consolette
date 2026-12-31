@@ -22,8 +22,10 @@ public sealed partial class Steps : UiBlock<Steps>
 
     private readonly record struct Step(StyledLine Name, UiComponent? Note);
 
-    private readonly List<Step> _steps = [];
-    private readonly HashSet<int> _failed = [], _skipped = [];
+    // A change makes new lists, because another thread can be drawing the old ones.
+    private readonly Lock _gate = new();
+    private List<Step> _steps = [];
+    private HashSet<int> _failed = [], _skipped = [];
     private StepsStyle _style = StepsStyles.Line;
     private int? _current;
 
@@ -44,8 +46,8 @@ public sealed partial class Steps : UiBlock<Steps>
     public Steps Add(StyledLine name, UiComponent? note = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        _steps.Add(new Step(name, note));
-        return this;
+        lock (_gate) _steps = [.. _steps, new Step(name, note)];
+        return Redrawn();
     }
 
     /// <summary>One step for every item of a list: <c>Steps.From(stages, s => s.Name)</c>.</summary>
@@ -62,7 +64,7 @@ public sealed partial class Steps : UiBlock<Steps>
     public Steps Current(int index)
     {
         _current = Math.Max(0, index);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the step that runs now by its name.</summary>
@@ -71,8 +73,8 @@ public sealed partial class Steps : UiBlock<Steps>
     /// <summary>Marks a step that went wrong, counted from 0.</summary>
     public Steps Failed(int index)
     {
-        _failed.Add(index);
-        return this;
+        lock (_gate) _failed = [.. _failed, index];
+        return Redrawn();
     }
 
     /// <summary>Marks a step that went wrong by its name.</summary>
@@ -81,8 +83,8 @@ public sealed partial class Steps : UiBlock<Steps>
     /// <summary>Marks a step that was left out, counted from 0.</summary>
     public Steps Skipped(int index)
     {
-        _skipped.Add(index);
-        return this;
+        lock (_gate) _skipped = [.. _skipped, index];
+        return Redrawn();
     }
 
     /// <summary>Marks a step that was left out by its name.</summary>
@@ -95,7 +97,7 @@ public sealed partial class Steps : UiBlock<Steps>
     public Steps Style(StepsStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     private int IndexOf(string name)
@@ -150,7 +152,12 @@ public sealed partial class Steps : UiBlock<Steps>
 
     private protected override bool IsAscii => _style.Ascii;
 
-    private protected override List<Row> Layout(int width, UiTheme theme)
+    /// <summary>The steps as they are now. A picture is made of them, so nothing changes in the middle of it.</summary>
+    private Steps Now => (Steps)MemberwiseClone();
+
+    private protected override List<Row> Layout(int width, UiTheme theme) => Now.Picture(width, theme);
+
+    private List<Row> Picture(int width, UiTheme theme)
     {
         if (_steps.Count == 0) return RowKit.NoData(theme);
         if (width < 6) return Bare(width, theme);

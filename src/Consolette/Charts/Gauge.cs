@@ -42,7 +42,7 @@ public sealed partial class Gauge : ValueChart<Gauge>
         if (double.IsFinite(high)) _high = ChartAxis.Tame(high);
         if (_high < _low) (_low, _high) = (_high, _low);
         Limit = null;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -53,21 +53,21 @@ public sealed partial class Gauge : ValueChart<Gauge>
     {
         ArgumentNullException.ThrowIfNull(zones);
         _zones = [.. zones.OrderBy(z => z.From)];
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets how many rows an arc, a needle or a thermometer is high. The others have a fixed height.</summary>
     public Gauge Height(int rows)
     {
         _height = Math.Clamp(rows, 2, 60);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="GaugeStyles"/>.</summary>
     public Gauge Style(GaugeStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;

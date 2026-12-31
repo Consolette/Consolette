@@ -82,9 +82,14 @@ public sealed partial class LineChart : PlotChart<LineChart>
     public LineChart Add(StyledLine name, params IEnumerable<double> values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        Series series = Find(name);
-        foreach (double value in values) series.Put(NextPlace(series), value);
-        return this;
+        double[] more = [.. values]; // the program can need some time for them
+        lock (Gate)
+        {
+            Series series = Find(name);
+            foreach (double value in more) series.Put(NextPlace(series), value);
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Adds a line in which some values are missing. A <c>null</c> leaves a gap.</summary>
@@ -104,9 +109,13 @@ public sealed partial class LineChart : PlotChart<LineChart>
     /// <summary>Adds one point at a time, for charts that grow while they are shown.</summary>
     public LineChart Add(StyledLine name, DateTime time, double value)
     {
-        _kind = ChartPositions.Time;
-        Find(name).Put(time.Ticks, value);
-        return this;
+        lock (Gate)
+        {
+            _kind = ChartPositions.Time;
+            Find(name).Put(time.Ticks, value);
+        }
+
+        return Redrawn();
     }
 
     /// <summary>The texts below the chart, one for every value.</summary>
@@ -121,23 +130,28 @@ public sealed partial class LineChart : PlotChart<LineChart>
     public LineChart Labels(IEnumerable<string> labels)
     {
         ArgumentNullException.ThrowIfNull(labels);
-        _labels = [.. labels.Select(RowKit.OneRow)];
-        if (_labels.Length > 0) _kind = ChartPositions.Text;
-        return this;
+        string[] all = [.. labels.Select(RowKit.OneRow)];
+        lock (Gate)
+        {
+            _labels = all;
+            if (all.Length > 0) _kind = ChartPositions.Text;
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Shows only the last values. The newest one is at the right side, so a live chart moves to the left.</summary>
     public LineChart Last(int points)
     {
         _last = Math.Max(1, points);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="LineChartStyles"/>.</summary>
     public LineChart Style(LineChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ data

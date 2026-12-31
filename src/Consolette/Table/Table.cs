@@ -253,35 +253,35 @@ public sealed partial class Table : UiComponent
     public Table Title(StyledLine title)
     {
         _title = title;
-        return this;
+        return Changed();
     }
 
     /// <summary>Puts the title on the left, in the middle or on the right.</summary>
     public Table TitleAt(TextAlignment alignment)
     {
         _titleAlignment = alignment;
-        return this;
+        return Changed();
     }
 
     /// <summary>Sets a note under the table. It never changes the width of the columns.</summary>
     public Table Caption(StyledLine caption)
     {
         _caption = caption;
-        return this;
+        return Changed();
     }
 
     /// <summary>Sets the largest width. Without it the table uses what it needs, at most the window.</summary>
     public Table Width(int columns)
     {
         _maxWidth = Math.Max(1, columns);
-        return this;
+        return Changed();
     }
 
     /// <summary>Uses the whole width.</summary>
     public Table Expand(bool expand = true)
     {
         _expand = expand;
-        return this;
+        return Changed();
     }
 
     /// <summary>Shows or hides the header.</summary>
@@ -312,12 +312,13 @@ public sealed partial class Table : UiComponent
     public Table KeepColumns(bool keep = true)
     {
         _keepColumns = keep;
-        return this;
+        return Changed();
     }
 
     private Table Changed()
     {
         lock (_gate) (_natural, _settled, _changes) = (null, false, _changes + 1);
+        Wake();
         return this;
     }
 
@@ -386,6 +387,7 @@ public sealed partial class Table : UiComponent
         TableCell[]? footer;
         int[]? natural;
         int hidden, changes;
+        Appears();
         lock (_gate)
         {
             (columns, rows, footer, hidden, changes) = (new List<ColumnSpec>(AllColumns()), [.. _rows], _footer, _hidden, _changes);

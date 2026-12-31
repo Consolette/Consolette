@@ -54,9 +54,9 @@ public sealed partial class TimeCounter
     private (Moment Now, List<Round> Laps) Look(bool isQuiet = false)
     {
         UiScreen? screen = UiScreen.Drawing;
+        Appears();
         lock (_lock)
         {
-            _screen = screen ?? _screen;
             TimeSpan passed = Passed;
             var now = new Moment(_label, passed, _total, _total == passed ? WorkState.Done : _state, screen is not null || LiveStage.Moment is not null);
             if (now.State == WorkState.Running) screen?.ChangesIn(Rest(now, isQuiet));

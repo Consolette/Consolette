@@ -36,60 +36,63 @@ public abstract partial class PlotChart<TSelf> : UiBlock<TSelf> where TSelf : Pl
     {
     }
 
+    private protected sealed override Lock Gate { get; } = new();
+
     /// <summary>Sets how many rows the plot is high, without the axis. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public TSelf Height(int rows)
     {
         _height = Math.Clamp(rows, 1, MostRows);
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>The value at the bottom. Without it the chart finds a round number.</summary>
     public TSelf Min(double value)
     {
         _min = double.IsFinite(value) ? value : null;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>The value at the top, such as 100 for percent. Without it the chart finds a round number.</summary>
     public TSelf Max(double value)
     {
         _max = double.IsFinite(value) ? value : null;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Writes the numbers of the scale with a .NET format such as "0.00" or "N0".</summary>
     public TSelf Format(string format)
     {
         _format = format;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Writes a unit behind every number of the scale: "%", " MB".</summary>
     public TSelf Unit(StyledLine unit)
     {
         _unit = unit.Plain();
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Marks a value with a line across the chart, for example the most that is allowed.</summary>
     public TSelf Limit(double value, StyledLine? label = null, Tone tone = Tone.Error)
     {
-        if (double.IsFinite(value)) _limits.Add((value, label.Plain(), tone));
-        return (TSelf)this;
+        if (!double.IsFinite(value)) return (TSelf)this;
+        lock (Gate) _limits.Add((value, label.Plain(), tone));
+        return Redrawn();
     }
 
     /// <summary>Sets where the names of the series stand.</summary>
     public TSelf Legend(ChartLegend place)
     {
         _legend = place;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Own colors for the series, in their order. The theme colors the others.</summary>
     public TSelf Colors(params UiColor[] colors)
     {
         _colors = colors ?? [];
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>The names of the series in their order.</summary>

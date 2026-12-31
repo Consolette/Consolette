@@ -49,7 +49,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         _own.Check(TypingFilters);
-        _screen = UiScreen.Drawing;
+        Appears();
         View view = TakeOver();
         return With(theme,
             field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,

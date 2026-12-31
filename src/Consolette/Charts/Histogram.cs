@@ -40,35 +40,36 @@ public sealed partial class Histogram : UiBlock<Histogram>
     public Histogram Steps(int count)
     {
         (_steps, _step) = (Math.Clamp(count, 1, 500), 0);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>How big one step is, for example 10 for 0 to 10, 10 to 20 and so on.</summary>
     public Histogram Step(double size)
     {
         _step = double.IsFinite(size) && size > 0 ? size : 0;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets how many rows the chart is high, without the axis. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public Histogram Height(int rows)
     {
         _height = Math.Clamp(rows, 1, MostRows);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Writes a unit behind the values: " ms", " MB".</summary>
     public Histogram Unit(StyledLine unit)
     {
         _unit = unit.Plain();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Marks a value with an upright line, for example the most that is allowed.</summary>
     public Histogram Mark(double value, StyledLine? label = null, Tone tone = Tone.Warning)
     {
-        if (double.IsFinite(value)) _marks.Add((ChartAxis.Tame(value), label.Plain(), tone));
-        return this;
+        if (!double.IsFinite(value)) return this;
+        lock (Gate) _marks.Add((ChartAxis.Tame(value), label.Plain(), tone));
+        return Redrawn();
     }
 
     /// <summary>Marks the value in the middle: one half of all values is smaller, the other half is bigger.</summary>
@@ -78,15 +79,17 @@ public sealed partial class Histogram : UiBlock<Histogram>
     public Histogram Summary(bool show = true)
     {
         _summary = show;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a preset from <see cref="HistogramStyles"/>.</summary>
     public Histogram Style(HistogramStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
+
+    private protected override Lock Gate { get; } = new();
 
     private protected override bool IsAscii => _style.Ascii;
 

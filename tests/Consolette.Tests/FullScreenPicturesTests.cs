@@ -51,6 +51,16 @@ public sealed class FullScreenPicturesTests
             var table = new Table("Name");
             return (table, n => table.Row($"tick {n}"));
         },
+        ["a bar of a chart"] = () =>
+        {
+            var chart = new BarChart();
+            return (chart, n => chart.Add($"tick {n}", n));
+        },
+        ["an area of the window"] = () =>
+        {
+            var split = new Split("main");
+            return (split, n => split["main"].Show($"tick {n}"));
+        },
         ["the data of a grid"] = () =>
         {
             var grid = new DataGrid<string>(["tick 0"]).Column("Name", x => x);

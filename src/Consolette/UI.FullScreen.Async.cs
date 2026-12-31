@@ -194,12 +194,20 @@ public sealed partial class UiScreen
 
     /// <summary>
     /// Marks the picture as old. Whoever waits for a key draws it. What the function for the picture changes itself is in this picture or comes with
-    /// the next one: asking for it at once would never end.
+    /// the next one: asking for it at once would never end, so then it returns false.
     /// </summary>
-    internal void Wake()
+    internal bool Wake()
     {
-        if (!_drawing.IsHeldByCurrentThread) _stale = true;
+        if (_drawing.IsHeldByCurrentThread) return false;
+        _stale = true;
+        return true;
     }
+
+    /// <summary>A list of this window alone, so that nobody makes one for every component of every picture.</summary>
+    internal UiScreen[] Itself => field ??= [this];
+
+    /// <summary>True when the window is closed for good.</summary>
+    internal bool IsGone => _isGone;
 
     /// <summary>
     /// The picture that is drawn now has a part that looks different after this time without a word of the program, such as a clock that runs. Then

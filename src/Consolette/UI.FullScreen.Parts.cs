@@ -62,7 +62,9 @@ public sealed partial class UiScreen
     /// <summary>Every component says that it is in the picture that is drawn now. So a part is found in every pane, stack and column.</summary>
     internal static void Meet(UiComponent component)
     {
-        if (_meeting is not { } now || component is not IKeyTaker part) return;
+        if (_meeting is not { } now) return;
+        component.AppearsIn(now.Screen);
+        if (component is not IKeyTaker part) return;
         if (!now.All && component is IQuestion question)
         {
             now.Sleeps |= question.HasMenu;

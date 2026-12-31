@@ -700,8 +700,9 @@ rows in the same way.
 The mouse is off until you ask for it, because the terminal then marks all other text only while the user holds Shift, or Option in some
 terminals. [In the browser](#in-the-browser) it marks such a text without these keys. The wheel scrolls in both cases.
 
-For a board with live data, change the parts beside the window. A chart, a table, a log and a grid can be changed from every thread, and
-the picture follows. A chart is as high as its area. In a grid the order, the filter and the cursor stay where they are:
+For a board with live data, change the parts beside the window, on every thread: a chart, a table, a log, a grid, a progress bar, steps, or what
+an area shows. The picture follows by itself, and a thousand changes at once are one picture. A chart is as high as its area. In a grid the
+order, the filter and the cursor stay where they are:
 
 ```csharp
 var load = new LineChart().Last(60).Unit("%").Limit(80, "limit");

@@ -83,6 +83,8 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     {
     }
 
+    private protected sealed override Lock Gate { get; } = new();
+
     /// <summary>The number of values.</summary>
     public int Count => Items.Count;
 
@@ -94,35 +96,43 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
 
     private protected TSelf Add(ChartItem item)
     {
-        Items.Add(item with { Label = RowKit.OneRow(item.Label) });
-        _decimals = null;
-        return (TSelf)this;
+        lock (Gate)
+        {
+            Items.Add(item with { Label = RowKit.OneRow(item.Label) });
+            _decimals = null;
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Replaces the value of a label, or adds it: for charts that change while they are shown.</summary>
-    public TSelf Set(StyledLine label, double value)
-    {
-        return Change(label, value, null) ? (TSelf)this : Add(label, value);
-    }
+    public TSelf Set(StyledLine label, double value) => Set(label, value, null);
 
-    /// <summary>Gives a label that is already there another value. False when there is none with this name.</summary>
-    private protected bool Change(StyledLine label, double value, double[]? parts)
+    private protected TSelf Set(StyledLine label, double value, double[]? parts)
     {
         string name = RowKit.OneRow(label.Plain());
-        int at = Items.FindIndex(item => item.Label == name);
-        if (at < 0) return false;
-        Items[at] = Items[at] with { Value = value, Parts = parts };
-        _decimals = null;
-        return true;
+        lock (Gate)
+        {
+            int at = Items.FindIndex(item => item.Label == name);
+            if (at < 0) return Add(new ChartItem(name, value, null, Tone.Default, parts));
+            Items[at] = Items[at] with { Value = value, Parts = parts };
+            _decimals = null;
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Puts the largest value first.</summary>
     public TSelf Sorted(bool largestFirst = true)
     {
-        ChartItem[] sorted = [.. largestFirst ? Items.OrderByDescending(i => i.Value) : Items.OrderBy(i => i.Value)];
-        Items.Clear();
-        Items.AddRange(sorted);
-        return (TSelf)this;
+        lock (Gate)
+        {
+            ChartItem[] sorted = [.. largestFirst ? Items.OrderByDescending(i => i.Value) : Items.OrderBy(i => i.Value)];
+            Items.Clear();
+            Items.AddRange(sorted);
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Shows only the largest values, the largest one first. All others are added up in one bar at the end.</summary>
@@ -130,14 +140,14 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     {
         _top = Math.Max(1, count);
         _others = others.Or(Said("Others"));
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Breaks long labels into several rows. Without it they end with "…".</summary>
     public TSelf WrapLabels(bool wrap = true)
     {
         Wraps = wrap;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>The items that are drawn: all, or the largest ones and the sum of the others.</summary>
@@ -160,21 +170,21 @@ public abstract partial class ValueChart<TSelf> : UiBlock<TSelf> where TSelf : V
     public TSelf Max(double value)
     {
         Limit = value;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Writes the numbers with a .NET format such as "0.00" or "N0", or with "bytes", "duration", "short" or "money €".</summary>
     public TSelf Format(string format)
     {
         _format = format;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Writes a unit behind every number: "%", " MB".</summary>
     public TSelf Unit(StyledLine unit)
     {
         _unit = unit.Plain();
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>All numbers of a chart have the same number of decimals, enough for the smallest one. A missing value is "–".</summary>

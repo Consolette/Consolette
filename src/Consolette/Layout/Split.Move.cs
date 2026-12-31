@@ -16,7 +16,7 @@ public sealed partial class Split
     public Split Movable(bool on = true)
     {
         _sizes = on ? _sizes ?? new SplitSizes() : null;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The same, but it begins with the <see cref="Sizes"/> of the last time. Null: with the ones of the program.</summary>
@@ -24,7 +24,7 @@ public sealed partial class Split
     {
         Movable();
         if (sizes is not null) _sizes!.Take(sizes);
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The areas whose lines the user has moved, with their sizes. Keep them for the next time: <c>.Movable(sizes)</c>.</summary>

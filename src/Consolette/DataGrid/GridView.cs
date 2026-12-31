@@ -206,7 +206,6 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private readonly List<int> _makers = []; // the threads that are making a view
 
     private Made? _made; // the last one that somebody has made; it says itself what it is good for
-    private UiScreen? _screen; // the window of the last picture
 
     /// <summary>
     /// What the user has seen last. A key and a click mean this: Enter takes the row that was under the cursor, also when another thread has just
@@ -276,8 +275,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     private protected TSelf Changed()
     {
         lock (_gate) (_view, _setting) = (null, _setting + 1);
-        _screen?.Wake();
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Keeps a change for the next picture, and lets the window draw it.</summary>
@@ -294,7 +292,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             }
         }
 
-        _screen?.Wake();
+        Wake();
     }
 
     private State Now()
@@ -455,8 +453,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     public TSelf Follow(bool follow = true)
     {
         lock (_gate) _follow = follow ? ++_followed : 0;
-        _screen?.Wake();
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Takes a row out, also while the grid is open and from every thread. The cursor goes to the next one.</summary>

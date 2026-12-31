@@ -427,7 +427,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     private protected TSelf Restructured()
     {
         _isBuilt = false;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     private static Node NodeOf(T item, Node into) => new() { Value = item, HasValue = true, Parent = into };

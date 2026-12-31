@@ -40,7 +40,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
     public Spinner Label(StyledLine label)
     {
         _label = label;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="SpinnerStyles"/>.</summary>
@@ -49,7 +49,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
         ArgumentNullException.ThrowIfNull(style);
         _style = _ownFrames is null ? style : style with { Frames = _ownFrames };
         _currentFrame = 0;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -66,14 +66,14 @@ public sealed partial class Spinner : UiBlock<Spinner>
     public Spinner GlyphStyle(UiStyle style)
     {
         _glyphStyle = style;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets color and effects of the text.</summary>
     public Spinner LabelStyle(UiStyle style)
     {
         _labelStyle = style;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Goes to a picture, 0 is the first one.</summary>
@@ -81,7 +81,7 @@ public sealed partial class Spinner : UiBlock<Spinner>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         _currentFrame = index % Frames.Length;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Moves to the next picture again and again until <see cref="Stop"/>.</summary>

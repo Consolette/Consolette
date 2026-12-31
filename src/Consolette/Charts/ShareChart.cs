@@ -26,14 +26,16 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     public static ShareChart From<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>> entries) where TValue : System.Numerics.INumber<TValue> =>
         From(entries, entry => RowKit.Text(entry.Key), entry => double.CreateChecked(entry.Value));
 
+    private protected override Lock Gate { get; } = new();
+
     /// <summary>Number of values.</summary>
     public int Count => _items.Count;
 
     /// <summary>Adds a value. Without a color it gets the accent color of the theme.</summary>
     public ShareChart Add(StyledLine label, double value, UiColor? color = null)
     {
-        _items.Add((RowKit.OneRow(label.Plain()), value, color));
-        return this;
+        lock (Gate) _items.Add((RowKit.OneRow(label.Plain()), value, color));
+        return Redrawn();
     }
 
     /// <summary>Shows only the largest parts, the largest one first. All others are added up at the end.</summary>
@@ -41,21 +43,21 @@ public sealed partial class ShareChart : UiBlock<ShareChart>
     {
         _top = Math.Max(1, count);
         _others = others.Or(Said("Others"));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a preset from <see cref="ShareChartStyles"/>.</summary>
     public ShareChart Style(ShareChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the character of the bars. It wins over the preset.</summary>
     public ShareChart Glyph(char glyph)
     {
         _glyph = glyph;
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;

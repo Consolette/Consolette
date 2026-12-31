@@ -72,7 +72,9 @@ public sealed partial class Callout
 
 public sealed partial class Steps
 {
-    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    private protected override List<Row> PlainLayout(int width, UiTheme theme) => Now.PlainPicture(width, theme);
+
+    private List<Row> PlainPicture(int width, UiTheme theme)
     {
         if (_steps.Count == 0) return RowKit.NoData(theme);
         var rows = new List<Row>();

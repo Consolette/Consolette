@@ -24,21 +24,21 @@ public sealed partial class BarChart : ValueChart<BarChart>
     public BarChart Style(BarChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the character of the bars. It wins over the look.</summary>
     public BarChart Glyph(char glyph)
     {
         _glyph = glyph;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Writes the share of the total behind every number.</summary>
     public BarChart Percent(bool show = true)
     {
         _percent = show;
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;

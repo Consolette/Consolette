@@ -59,28 +59,28 @@ public sealed class StatusIndicator : UiBlock<StatusIndicator>
     {
         _message = message;
         Level = level;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="StatusStyles"/>.</summary>
     public StatusIndicator Style(StatusStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the sign. It wins over the look.</summary>
     public StatusIndicator Symbol(string symbol)
     {
         _symbol = symbol;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets color and effects of the message.</summary>
     public StatusIndicator MessageStyle(UiStyle style)
     {
         _messageStyle = style;
-        return this;
+        return Redrawn();
     }
 
     internal override void WriteData(DataWriter data) => data.Text(Message);

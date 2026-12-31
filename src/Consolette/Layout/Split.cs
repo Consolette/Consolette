@@ -34,6 +34,9 @@ public sealed partial class Split : UiBlock<Split>
 
     internal Dictionary<string, SplitArea> Named { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>An area looks different now.</summary>
+    internal void Changed() => Wake();
+
     /// <summary>The area with this name, at any depth.</summary>
     public SplitArea this[string name] => Named.TryGetValue(name ?? string.Empty, out SplitArea? area)
         ? area
@@ -58,14 +61,14 @@ public sealed partial class Split : UiBlock<Split>
     public Split Style(SplitStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Always this many rows high.</summary>
     public Split Height(int rows)
     {
         _height = Math.Max(1, rows);
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;
@@ -361,7 +364,7 @@ public sealed partial class Split : UiBlock<Split>
 public sealed class SplitArea
 {
     private readonly Split _owner;
-    private readonly List<SplitArea> _parts = [];
+    private SplitArea[] _parts = []; // new ones for every change, because another thread can be drawing the old ones
 
     internal SplitArea(Split owner, string name)
     {
@@ -385,13 +388,13 @@ public sealed class SplitArea
     /// <summary>The contents of the areas in it.</summary>
     internal IEnumerable<UiComponent> All => Content is not null ? [Content] : Shown().SelectMany(part => part.All);
 
-    internal List<SplitArea> Shown() => [.. _parts.Where(p => p.IsVisible && (p._parts.Count == 0 || p.Shown().Count > 0))];
+    internal List<SplitArea> Shown() => [.. _parts.Where(p => p.IsVisible && (p._parts.Length == 0 || p.Shown().Count > 0))];
 
     /// <summary>Shows a component here, in place of the one before.</summary>
     public SplitArea Show(UiComponent content)
     {
         Content = content ?? throw new ArgumentNullException(nameof(content));
-        return this;
+        return Changed();
     }
 
     /// <summary>Brings a hidden area back.</summary>
@@ -401,7 +404,7 @@ public sealed class SplitArea
     public SplitArea Show(bool visible)
     {
         IsVisible = visible;
-        return this;
+        return Changed();
     }
 
     /// <summary>Hides the area. The other areas get its space.</summary>
@@ -411,28 +414,28 @@ public sealed class SplitArea
     public SplitArea Size(int size)
     {
         Fixed = Math.Max(0, size);
-        return this;
+        return Changed();
     }
 
     /// <summary>The share of the space that is left. An area with 2 is twice as big as one with 1.</summary>
     public SplitArea Share(double weight)
     {
         (Fixed, Weight) = (0, Math.Max(0.01, weight));
-        return this;
+        return Changed();
     }
 
     /// <summary>Never smaller than this, as long as the window is big enough.</summary>
     public SplitArea Min(int size)
     {
         Least = Math.Max(0, size);
-        return this;
+        return Changed();
     }
 
     /// <summary>A title, in the line above the area or in its first row.</summary>
     public SplitArea Title(StyledLine title)
     {
         Head = title?.InOneRow();
-        return this;
+        return Changed();
     }
 
     /// <summary>Divides this area into areas below each other.</summary>
@@ -446,16 +449,22 @@ public sealed class SplitArea
         ArgumentNullException.ThrowIfNull(areas);
         if (areas.Length == 0) throw new ArgumentException("Name at least one area.", nameof(areas));
         foreach (SplitArea old in _parts) old.Forget();
-        _parts.Clear();
-        SideBySide = sideBySide;
+        var parts = new List<SplitArea>();
         foreach (string name in areas)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An area needs a name.", nameof(areas));
             var part = new SplitArea(_owner, name);
             if (!_owner.Named.TryAdd(name, part)) throw new ArgumentException($"There are two areas with the name \"{name}\".", nameof(areas));
-            _parts.Add(part);
+            parts.Add(part);
         }
 
+        (_parts, SideBySide) = ([.. parts], sideBySide);
+        return Changed();
+    }
+
+    private SplitArea Changed()
+    {
+        _owner.Changed();
         return this;
     }
 

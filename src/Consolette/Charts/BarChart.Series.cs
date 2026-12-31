@@ -37,7 +37,7 @@ public sealed partial class BarChart
     {
         ArgumentNullException.ThrowIfNull(names);
         _series = [.. names.Select(RowKit.OneRow)];
-        return this;
+        return Redrawn();
     }
 
     /// <summary>A color for every series. Without it they come from the theme.</summary>
@@ -45,7 +45,7 @@ public sealed partial class BarChart
     {
         ArgumentNullException.ThrowIfNull(colors);
         _colors = [.. colors];
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Adds a label with one value for every series.</summary>
@@ -60,8 +60,7 @@ public sealed partial class BarChart
     public BarChart Set(StyledLine label, params double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        if (values.Length == 1) return base.Set(label, values[0]);
-        return Change(label, ChartNumbers.Sum(values), [.. values]) ? this : Add(label, values);
+        return values.Length == 1 ? base.Set(label, values[0]) : Set(label, ChartNumbers.Sum(values), [.. values]);
     }
 
     /// <summary>
@@ -71,7 +70,7 @@ public sealed partial class BarChart
     public BarChart Stacked(bool full = false)
     {
         (_stacked, _full) = (true, full);
-        return this;
+        return Redrawn();
     }
 
     private List<Row> Several(List<ChartItem> items, int width, UiTheme theme)

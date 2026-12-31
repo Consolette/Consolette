@@ -26,14 +26,14 @@ public sealed partial class ColumnChart : ValueChart<ColumnChart>
     public ColumnChart Style(ColumnChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets how many rows the columns can grow. The default is 8, and in an area of a fixed size as many as it has.</summary>
     public ColumnChart Height(int rows)
     {
         _height = Math.Max(1, rows);
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;

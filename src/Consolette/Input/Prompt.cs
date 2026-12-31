@@ -53,7 +53,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public TSelf Label(StyledLine text)
     {
         _label = text ?? throw new ArgumentNullException(nameof(text));
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Sets the question. The same as <see cref="Label"/>.</summary>
@@ -63,14 +63,14 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public TSelf Help(StyledLine text)
     {
         _help = text;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Applies a preset from <see cref="PromptStyles"/>.</summary>
     public TSelf Style(PromptStyle style)
     {
         _look = style ?? throw new ArgumentNullException(nameof(style));
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Sets the answer for a user who only presses Enter, and for a program that runs without a terminal.</summary>
@@ -140,7 +140,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     public TSelf ShowKeys(bool show = true)
     {
         _showKeys = show;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ asking

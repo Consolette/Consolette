@@ -34,6 +34,18 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     /// <summary>True when the chosen look must use only ASCII characters.</summary>
     private protected virtual bool IsAscii => false;
 
+    /// <summary>
+    /// What is held while the rows are made and while the data changes. A component has one when every thread can change it while it is shown.
+    /// </summary>
+    private protected virtual Lock? Gate => null;
+
+    /// <summary>What a call returns that changes the component: itself, and the windows that show it draw it again.</summary>
+    private protected TSelf Redrawn()
+    {
+        Wake();
+        return (TSelf)this;
+    }
+
     /// <summary>The rows at this width.</summary>
     private protected abstract List<Row> Layout(int width, UiTheme theme);
 
@@ -51,14 +63,14 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         // A title in a frame or in a line has only one row.
         _title = DrawsTitle && title is not null && title.PlainText.AsSpan().ContainsAny('\r', '\n') ? title.Change(RowKit.OneRow) : title;
-        return (TSelf)this;
+        return Redrawn();
     }
 
     /// <summary>Sets the largest width. Without it the component uses what it needs, at most the window.</summary>
     public TSelf Width(int columns)
     {
         _maxWidth = Math.Max(1, columns);
-        return (TSelf)this;
+        return Redrawn();
     }
 
     internal override ScreenBuffer Draw(int width)
@@ -88,6 +100,12 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
 
     /// <summary>The rows with the title; a height of 0 means as high as the content.</summary>
     private List<Row> Rows(int width, int height)
+    {
+        if (Gate is not { } gate) return Made(width, height);
+        lock (gate) return Made(width, height);
+    }
+
+    private List<Row> Made(int width, int height)
     {
         width = Math.Clamp(width, 1, _maxWidth);
         using DrawPass pass = DrawPass.Begin();

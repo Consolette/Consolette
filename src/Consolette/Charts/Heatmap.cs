@@ -90,7 +90,7 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     {
         ArgumentNullException.ThrowIfNull(names);
         _rows = [.. names.Select(RowKit.OneRow)];
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The names of the columns, from the left.</summary>
@@ -106,63 +106,63 @@ public sealed partial class Heatmap : UiBlock<Heatmap>
     {
         ArgumentNullException.ThrowIfNull(names);
         _columns = [.. names.Select(RowKit.OneRow)];
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="HeatmapStyles"/>.</summary>
     public Heatmap Style(HeatmapStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Own colors from the lowest to the highest value: <c>.Colors("#1b2838", "#ff9e3d")</c>.</summary>
     public Heatmap Colors(params UiColor[] colors)
     {
         _colors = colors is { Length: > 0 } ? new Gradient(colors) : null;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The value of the lowest color. Without it the data decides.</summary>
     public Heatmap Min(double value)
     {
         _min = double.IsFinite(value) ? value : null;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The value of the highest color. Without it the data decides.</summary>
     public Heatmap Max(double value)
     {
         _max = double.IsFinite(value) ? value : null;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Writes the numbers with a .NET format such as "0.00" or "N0".</summary>
     public Heatmap Format(string format)
     {
         _format = format;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Writes a unit behind the numbers of the legend: "%", " ms".</summary>
     public Heatmap Unit(StyledLine unit)
     {
         _unit = unit.Plain();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Shows or hides the row that explains the colors.</summary>
     public Heatmap Legend(bool show)
     {
         _legend = show;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>The first day of a week in <see cref="Year"/> and <see cref="Days"/>. The default is Monday.</summary>
     public Heatmap StartsOn(DayOfWeek day)
     {
         _weekStart = day;
-        return this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ data

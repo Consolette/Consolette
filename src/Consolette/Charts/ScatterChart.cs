@@ -32,30 +32,35 @@ public sealed partial class ScatterChart : PlotChart<ScatterChart>
     {
         ArgumentNullException.ThrowIfNull(points);
         string series = RowKit.OneRow(name.Plain());
-        int at = _series.FindIndex(s => s.Name == series);
-        if (at < 0)
+        (double X, double Y)[] more = [.. points]; // the program can need some time for them
+        lock (Gate)
         {
-            at = _series.Count;
-            _series.Add((series, []));
+            int at = _series.FindIndex(s => s.Name == series);
+            if (at < 0)
+            {
+                at = _series.Count;
+                _series.Add((series, []));
+            }
+
+            foreach ((double x, double y) in more)
+                if (double.IsFinite(x) && double.IsFinite(y)) _series[at].Points.Add((ChartAxis.Tame(x), ChartAxis.Tame(y)));
         }
 
-        foreach ((double x, double y) in points)
-            if (double.IsFinite(x) && double.IsFinite(y)) _series[at].Points.Add((ChartAxis.Tame(x), ChartAxis.Tame(y)));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Draws the straight line that fits the points of every series best.</summary>
     public ScatterChart Trend(bool show = true)
     {
         _trend = show;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="ScatterChartStyles"/>.</summary>
     public ScatterChart Style(ScatterChartStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     private protected override bool IsAscii => _style.Ascii;

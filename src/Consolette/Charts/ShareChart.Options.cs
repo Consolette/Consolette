@@ -10,34 +10,42 @@ public sealed partial class ShareChart
     public ShareChart Set(StyledLine label, double value)
     {
         string name = RowKit.OneRow(label.Plain());
-        int at = _items.FindIndex(item => item.Label == name);
-        if (at < 0) return Add(label, value);
-        _items[at] = _items[at] with { Value = value };
-        return this;
+        lock (Gate)
+        {
+            int at = _items.FindIndex(item => item.Label == name);
+            if (at < 0) return Add(label, value);
+            _items[at] = _items[at] with { Value = value };
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Sorts the parts that are there now, the largest one first.</summary>
     public ShareChart Sorted(bool largestFirst = true)
     {
-        (string Label, double Value, UiColor? Color)[] sorted =
-            [.. largestFirst ? _items.OrderByDescending(item => item.Value) : _items.OrderBy(item => item.Value)];
-        _items.Clear();
-        _items.AddRange(sorted);
-        return this;
+        lock (Gate)
+        {
+            (string Label, double Value, UiColor? Color)[] sorted =
+                [.. largestFirst ? _items.OrderByDescending(item => item.Value) : _items.OrderBy(item => item.Value)];
+            _items.Clear();
+            _items.AddRange(sorted);
+        }
+
+        return Redrawn();
     }
 
     /// <summary>Sets the format of the values: "0.00", "bytes", "money €".</summary>
     public ShareChart Format(string format)
     {
         _format = format;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Writes a text behind every value, for example " GB".</summary>
     public ShareChart Unit(StyledLine unit)
     {
         _unit = unit.Plain();
-        return this;
+        return Redrawn();
     }
 
     private string Number(double value, int decimals) => ChartNumbers.Text(value, _format, decimals) + _unit;

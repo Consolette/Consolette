@@ -27,7 +27,17 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     }
 
     /// <summary>What is done, from 0 to <see cref="Total"/>.</summary>
-    public double Progress { get => Math.Min(_progress, Total); set => _progress = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, double.MaxValue); }
+    public double Progress
+    {
+        get => Math.Min(_progress, Total);
+        set
+        {
+            _progress = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, double.MaxValue);
+            Wake();
+        }
+    }
+
+    private protected override Lock Gate { get; } = new();
 
     /// <summary>The value of a full bar. 100, if you do not change it.</summary>
     public double Total { get; private set; } = 100;
@@ -43,20 +53,20 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     public ProgressBar Max(double total)
     {
         Total = total > 0 ? total : 1;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>For work of which nobody knows the end: a piece of the bar moves from side to side in a live picture.</summary>
     public ProgressBar NoEnd(bool unknown = true)
     {
         _noEnd = unknown;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Adds finished work.</summary>
     public ProgressBar Advance(double amount = 1)
     {
-        Progress = _progress + amount;
+        lock (Gate) Progress = _progress + amount; // several threads can do a part of the work
         return this;
     }
 
@@ -64,63 +74,63 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     public ProgressBar Label(StyledLine label)
     {
         _label = label.Plain();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Applies a look from <see cref="ProgressBarStyles"/>. What is set one by one still wins.</summary>
     public ProgressBar Style(ProgressBarStyle style)
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Says where the text and the bar stand when they do not need the whole width.</summary>
     public ProgressBar Align(TextAlignment alignment)
     {
         _alignment = alignment;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the character of the finished part.</summary>
     public ProgressBar Fill(char glyph)
     {
         _fill = glyph;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the character of the open part.</summary>
     public ProgressBar Empty(char glyph)
     {
         _empty = glyph;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the style of the finished part.</summary>
     public ProgressBar FillStyle(UiStyle style)
     {
         _fillStyle = style;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the style of the open part.</summary>
     public ProgressBar EmptyStyle(UiStyle style)
     {
         _emptyStyle = style;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Sets the style of the text.</summary>
     public ProgressBar LabelStyle(UiStyle style)
     {
         _labelStyle = style;
-        return this;
+        return Redrawn();
     }
 
     /// <summary>Shows or hides the percent number.</summary>
     public ProgressBar Percent(bool show = true)
     {
         _showPercentage = show;
-        return this;
+        return Redrawn();
     }
 
     internal override void WriteData(DataWriter data) => data.Value(_noEnd ? null : Progress);

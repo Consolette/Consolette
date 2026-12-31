@@ -30,7 +30,6 @@ public sealed partial class TimeCounter : UiBlock<TimeCounter>
     private Action? _onEnd;
     private bool _told; // the end of the countdown was said
     private ITimer? _ring;
-    private UiScreen? _screen;
 
     /// <summary>Counts from now on, with a text beside the time.</summary>
     /// <param name="label">What takes the time.</param>
@@ -104,8 +103,7 @@ public sealed partial class TimeCounter : UiBlock<TimeCounter>
             Wind();
         }
 
-        _screen?.Wake();
-        return this;
+        return Redrawn();
     }
 
     // ------------------------------------------------------------------ what a program can ask

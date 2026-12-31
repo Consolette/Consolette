@@ -9,7 +9,6 @@ public sealed partial class Pager
     private bool _rereads, _isOld; // a component can show something else in every picture
     private int _seen;
     private bool _follows, _sticks;
-    private UiScreen? _screen;
 
     /// <summary>A pager that gets its text line by line with <see cref="Add"/>, for a log: <c>new Pager().Follow()</c>.</summary>
     public Pager()
@@ -27,8 +26,7 @@ public sealed partial class Pager
         ArgumentNullException.ThrowIfNull(line);
         if (_lines is null) throw new InvalidOperationException("This pager shows a fixed text. Use \"new Pager()\" for a text that grows.");
         lock (_lines) _lines.Add(line);
-        _screen?.Wake();
-        return this;
+        return Redrawn();
     }
 
     /// <summary>
@@ -53,7 +51,6 @@ public sealed partial class Pager
 
     private void FollowEnd()
     {
-        _screen = UiScreen.Drawing;
         if (_follows && _sticks && _word.Length == 0) _top = int.MaxValue / 2;
     }
 

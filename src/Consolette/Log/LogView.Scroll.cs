@@ -26,7 +26,7 @@ public sealed partial class LogView
 
         private protected override List<Row> Layout(int width, UiTheme theme)
         {
-            view._screen = UiScreen.Drawing;
+            view.Appears();
             width = Math.Min(width, view.LargestWidth);
             lock (view._lock)
             {
