@@ -1,3 +1,4 @@
+using System.Text;
 using Consolette.Rendering;
 
 namespace Consolette.Tests;
@@ -43,6 +44,29 @@ public sealed class GridMouseMarkTests
             DataGrid<Town> grid = Grid(Towns);
             Try(grid, keys => Has(keys.Drag(from, to), grid, marked).Look(_ => Assert.Equal(current, grid.CurrentItem!.Name)).Leave(), width);
         }
+    }
+
+    /// <summary>The program was busy, so all of it waits: the press, the way of the mouse and the wish of a browser to copy.</summary>
+    [Fact]
+    public void Rows_that_were_marked_while_the_program_worked_are_copied()
+    {
+        DataGrid<Town> grid = Grid(Towns);
+        var keys = new StreamKeys();
+        using var codes = new MemoryStream();
+        var terminal = new RemoteTerminal(codes, keys, () => (60, 14), ColorMode.TrueColor, new TerminalInfo { CanCopy = true });
+        bool isFirst = true;
+        UI.RunIn(terminal, terminal, null, () => UI.FullScreen(() =>
+        {
+            if (!isFirst) return grid;
+            isFirst = false;
+            string[] rows = grid.ToText(60).Split('\n');
+            int from = Array.FindIndex(rows, row => row.Contains("Leeds")) + 1, to = Array.FindIndex(rows, row => row.Contains("York")) + 1;
+            keys.Take(Encoding.ASCII.GetBytes($"\e[<0;4;{from}M\e[<32;4;{from + 1}M\e[<32;4;{to}M\e[<0;4;{to}m"), whole: true);
+            keys.Copy(cuts: false);
+            keys.Take("\e[17~"u8, whole: true);
+            return grid;
+        }, own => own.Mouse().On("F6", "close", own.Close)));
+        Assert.Contains(Convert.ToBase64String("Leeds\t790\tEngland\nCardiff\t370\tWales\nYork\t210\tEngland"u8), Encoding.UTF8.GetString(codes.ToArray()));
     }
 
     [Fact]

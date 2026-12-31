@@ -85,6 +85,7 @@ public sealed partial class UiScreen
         if (DragOf(_key) is not { } report) return false;
         if (report.Action == MouseAction.Move) Hover(report);
         moves |= Handing(() => Drag(report, above: null));
+        if (_reader is StreamKeys connection) connection.IsForText = Marked is not null; // the next key can be the wish to copy it
         return true;
     }
 
