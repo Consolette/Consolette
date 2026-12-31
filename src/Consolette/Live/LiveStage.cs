@@ -99,7 +99,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _looksLater = _lent is not null;
             if (isConsole && !_looksLater) QuietKeys.Begin();
             var run = _run = new ManualResetEventSlim();
-            Pulse? pulse = _pulse = isConsole ? Pulse.OfProgram() : null;
+            Pulse? pulse = _pulse = Pulse.OfProgram(isConsole);
             new Thread(() => Loop(run, pulse)) { IsBackground = true, Name = "Consolette pictures" }.Start();
         }
     }
@@ -508,7 +508,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             int took = (int)(Environment.TickCount64 - before);
             wait = Math.Max(FrameMs, Math.Min(took, last) * 4);
             last = took;
-            pulse?.GoOn(wait);
+            if (pulse?.Beat(wait) == true) Continue(stopped: true); // whoever saw this picture can have stopped the program before it came here
         }
 
         run.Dispose();

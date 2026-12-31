@@ -142,14 +142,178 @@ public class PulseTests
         Assert.True(pulse.MayHaveStopped);
     }
 
+    /// <summary>The program can be stopped at every place, also in the middle of such a sign.</summary>
+    [Fact]
+    public void A_stop_is_found_once_wherever_it_comes()
+    {
+        _isDeaf = true;
+        for (int looks = 1; looks <= 12; looks++)
+        {
+            Pulse pulse = New();
+            _clock.StopBehind(looks, () => Pass(2000, processors: 0));
+            int found = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                if (pulse.Beat(50)) found++;
+                Pass(50, processors: 1);
+            }
+
+            Assert.True(found == 1, $"found {found} times, stopped after {looks} looks at the clock");
+        }
+    }
+
+    [Fact]
+    public void The_signal_is_heard_wherever_the_stop_comes()
+    {
+        for (int looks = 1; looks <= 12; looks++)
+        {
+            Pulse pulse = New(patience: 60_000);
+            bool isExpected = false;
+            _clock.StopBehind(looks, () =>
+            {
+                Pass(2000, processors: 0);
+                var signal = new Thread(() =>
+                {
+                    isExpected = pulse.MayHaveStopped;
+                    pulse.Heard();
+                });
+                signal.Start();
+                signal.Join();
+            });
+            for (int i = 0; i < 40; i++)
+            {
+                Assert.False(pulse.Beat(50));
+                Pass(50, processors: 1);
+            }
+
+            Assert.True(isExpected, $"stopped after {looks} looks at the clock");
+        }
+    }
+
+    /// <summary>The thread that draws finds the first stop by itself and says it to everybody. That is no signal for the second one.</summary>
+    [Fact]
+    public void The_next_stop_can_come_at_once()
+    {
+        _isDeaf = true;
+        Pulse pulse = New();
+        for (int i = 0; i < 3; i++)
+        {
+            Pass(2000, processors: 0);
+            Assert.True(pulse.Beat(50));
+            Pass(1, processors: 1);
+            pulse.Heard();
+        }
+    }
+
+    // ---------- a stop right behind a picture ----------
+
+    /// <summary>Whoever sees a picture can stop the program at once. Then it was stopped right behind the write, and it did not come to its next sign of life.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void After_a_stop_right_behind_a_picture_the_next_one_stands_below_the_text_of_the_shell(int picture)
+    {
+        MemoryScreen window = StoppedBehind(picture, "Work", output =>
+        {
+            var stage = new LiveStage(drawsByItself: true, isConsole: false);
+            var part = new Counter();
+            stage.Begin(part, output);
+            return () => stage.End(part, _ => part.Rows(0, 0));
+        });
+        Assert.Matches($"^Work {picture}\n+suspended\n\\$ fg\nWork \\d+$", window.Text);
+    }
+
+    [Fact]
+    public void After_a_stop_right_behind_a_question_it_stands_below_the_text_of_the_shell()
+    {
+        MemoryScreen window = StoppedBehind(1, "? Name", output =>
+        {
+            var isSeen = new ManualResetEventSlim();
+            var question = new Thread(() => UI.With(output, () => new TextBox("Name", new EnterWhen(isSeen)).Default("Ann").Ask()));
+            question.Start();
+            return () =>
+            {
+                isSeen.Set();
+                question.Join();
+            };
+        });
+        Assert.Matches("^\\? Name[^\n]*\nsuspended\n\\$ fg\n✓ Name  Ann$", window.Text);
+    }
+
+    /// <summary>
+    /// Stops a program right behind its picture with this number. All threads of the pool work, so nobody gets a signal. <paramref name="begin"/> gives back
+    /// what ends the program, and that is called when its next picture is there.
+    /// </summary>
+    private MemoryScreen StoppedBehind(int picture, string text, Func<UiOutput, Action> begin)
+    {
+        _isDeaf = true;
+        var window = new MemoryScreen(40, 10);
+        int pictures = 0;
+        var output = new DeviceOutput(codes =>
+        {
+            window.WriteRaw(codes);
+            if (!window.Text.Contains(text) || Interlocked.Increment(ref pictures) != picture) return;
+            Pass(2000, processors: 0);
+            window.WriteText("\r\nsuspended\r\n$ fg\r\n");
+        }, () => (40, 10));
+        Pulse.Test = () => New();
+        try
+        {
+            Action end = begin(output);
+            bool isSeen = SpinWait.SpinUntil(() => window.Text.Split('\n') is [.., "$ fg", var last] && last.StartsWith(text, StringComparison.Ordinal), 5000);
+            string shown = window.Text;
+            end();
+            Assert.True(isSeen, shown);
+        }
+        finally
+        {
+            Pulse.Test = null;
+        }
+
+        return window;
+    }
+
+    /// <summary>Somebody who presses Enter as soon as they are told to.</summary>
+    private sealed class EnterWhen(ManualResetEventSlim isTime) : IKeySource
+    {
+        public bool PeekKey() => isTime.IsSet;
+
+        public bool TryReadKey(out ConsoleKeyInfo key, CancellationToken cancellationToken)
+        {
+            key = new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false);
+            return true;
+        }
+
+        public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early)
+        {
+        }
+    }
+
+    private sealed class Counter : LivePart
+    {
+        private int _count;
+
+        internal override List<List<TextSegment>> Rows(int width, int height) => [[new TextSegment($"Work {++_count}", default)]];
+    }
+
     private sealed class Clock : TimeProvider
     {
         private long _now;
+        private int _looks;
+        private Action? _stop;
 
         public override long TimestampFrequency => 1000;
 
         public void Pass(int milliseconds) => _now += milliseconds;
 
-        public override long GetTimestamp() => _now;
+        /// <summary>The program is stopped right behind this look at the clock.</summary>
+        public void StopBehind(int looks, Action stop) => (_looks, _stop) = (looks, stop);
+
+        public override long GetTimestamp()
+        {
+            long now = _now;
+            if (_looks > 0 && --_looks == 0) _stop!();
+            return now;
+        }
     }
 }

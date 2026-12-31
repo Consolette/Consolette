@@ -134,6 +134,7 @@ internal static class PromptLoop
                 }
 
                 if (live) Draw(Math.Max(0, (int)Math.Ceiling(left?.TotalSeconds ?? -1)));
+                else pulse?.GoOn(16);
                 Tell();
                 if (!seen) (seen, lastKey) = (true, clock.GetTimestamp()); // nobody can answer a question that is not there yet
                 if (drops) DropEarlyKeys();
@@ -346,7 +347,7 @@ internal static class PromptLoop
             long from = clock.GetTimestamp();
             double seconds = check is not null || works ? 0.08 : left is { } time ? time.TotalSeconds - Math.Ceiling(time.TotalSeconds) + 1 : double.MaxValue;
             Func<bool> isKey = keys!.PeekKey;
-            pulse?.GoOn(16);
+            if (pulse?.Beat(16, isKey) == true) Wake(stopped: true); // whoever saw the question can have stopped the program at once
             while (!isKey())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -375,6 +376,7 @@ internal static class PromptLoop
             Volatile.Write(ref wakes, false);
             List<Row> rows = PlainText.Draw(output.Colors, () => region.Window is { } below ? below.Ask(question, Picture) : Picture(), asked: true);
             List<Row> Picture() => question.Picture(width, height, busy, question.Patience is null ? -1 : seconds);
+            pulse?.GoOn(16);
             lock (drawing)
             {
                 if (sleeps || aside || (shown is not null && !region.IsOutdated && !region.HasTextAbove && Same(rows, shown))) return;

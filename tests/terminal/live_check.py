@@ -28,7 +28,7 @@ usage: python3 tests/terminal/live_check.py [--show]
      threads and no signal can come.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
-import os, re, signal, sys, tempfile, time
+import os, re, select, signal, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import input_check as ic
 from input_check import CTRL_C, DOWN, ENTER, Tool
@@ -625,9 +625,20 @@ def cases(app):
         t.end()
         return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("after" not in t.lines(), "the program goes on"))
 
+    def wait_for_the_next_picture(t):
+        """
+        A program that is stopped between its last look and the writing still writes this one picture after the stop, and nobody can change
+        that. Right behind a picture it has time until the next one.
+        """
+        while select.select([t.master], [], [], 0)[0]:
+            t.wait(quiet=0, limit=0.02)
+        select.select([t.master], [], [], 2)
+
     def stop_by_force(mode, need, *args):
         """Somebody stops the program, the shell writes its text, and "fg" lets the program go on."""
         t = LiveTool(app, mode, *args, need=need)
+        if mode == "bar":
+            wait_for_the_next_picture(t)
         t.kill(signal.SIGSTOP)
         t.wait(quiet=0.2, limit=0.5)
         old = t.lines()
@@ -672,10 +683,12 @@ def cases(app):
         if args:
             expect(lambda: r.screen.visible, "nobody sees that no signal can come")
         for i in (1, 2):
+            wait_for_the_next_picture(r)
             os.write(r.master, b"\x1a")
             if not expect(lambda: is_stopped(r), f"Ctrl+Z does not stop it, {i}"):
                 r.close()
                 return [why for ok, why in checks if not ok], "\n".join("      |" + line for line in lines())
+            r.wait(quiet=0.1, limit=0.5)  # what it has drawn until now
             expect(lambda: r.screen.visible, f"the shell has no cursor, {i}")
             before = [*lines(), "suspended", "$ fg"]
             as_in_a_shell(r)
@@ -737,7 +750,7 @@ def cases(app):
     def a_clock_moves_while_the_work_of_a_full_screen_waits():
         return moves_by_itself("clock-await")
 
-    helpers = {moves_by_itself, stop_by_force, killed, handler, undo, undone_list, pump_a_little}
+    helpers = {moves_by_itself, wait_for_the_next_picture, stop_by_force, killed, handler, undo, undone_list, pump_a_little}
     return [value for value in locals().values() if callable(value) and value not in helpers]
 
 
