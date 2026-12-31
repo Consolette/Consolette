@@ -9,7 +9,7 @@ narrower, like Terminal and iTerm do, so output that counts its old lines wrong 
 Main rule for the showcase: after a resize the screen must be the same as when the program
 had been started in a window of that size.
 """
-import multiprocessing, os, select, shutil, signal, subprocess, sys, tempfile, time
+import multiprocessing, os, select, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screen_check as sc
 from screen_check import Screen, fcntl, pty, pump, struct, termios, re
@@ -23,6 +23,9 @@ LONG = "this-is-a-very-long-project-name-that-does-not-fit-into-the-window-END"
 # The pages without an animation: only a still picture can be compared with a fresh start.
 STATIC = ["text", "table", "charts", "input", "sales", "layout", "tree", "status", "pane", "tabbar", "theme", "colors",
           "howto-table", "howto-prompt", "howto-chart", "howto-theme", "howto-layout"]
+SIZES = ((30, 140), (20, 50), (12, 36), (30, 100))
+LATE = {f"a page that opens late in {cols}x{rows}": (rows, cols) for rows, cols in SIZES}
+NEVER = "a page that never opens is an error"
 PROGRAM = '''using Consolette;
 Console.WriteLine("line before");
 if (args[0] == "ask") { string? a = UI.Ask("Project name?"); Console.WriteLine("got " + a?.Length); }
@@ -106,6 +109,15 @@ class Run:
         while self.process.poll() is None:  # macOS lets a program end only when somebody has read what it wrote
             self.wait(quiet=0, limit=0.05)
         os.close(self.master)
+
+
+class Late(Run):
+    """The same on a computer that is so busy that nothing happens for three seconds after Enter."""
+    def keys(self, text):
+        if text == "<Enter>":
+            os.killpg(self.process.pid, signal.SIGSTOP)
+            threading.Timer(3, os.killpg, [self.process.pid, signal.SIGCONT]).start()
+        super().keys(text)
 
 
 def verdict(run, *checks):
@@ -212,11 +224,18 @@ def prompts(job):
     return name, *result
 
 
-def open_page(page, rows, cols):
-    r = Run(["dotnet", SHOWCASE], rows, cols, "Consolette")
+def open_page(page, rows, cols, run=Run, limit=15):
+    """Opens a page and waits until it is there: its last line begins with "Esc back". Any other Esc says nothing, because the menu
+    shows one too while somebody searches, and beside its list there can be a picture of the whole page."""
+    r = run(["dotnet", SHOWCASE], rows, cols, "Consolette")
     r.keys(page)
     r.keys("<Enter>")
-    r.wait(quiet=0.4, limit=4, need="Esc" if cols >= 50 else None)
+    opened = lambda: r.lines()[-1].strip().startswith("Esc back")
+    until(r, opened, limit)
+    if not opened():  # else two menus would be compared, and they are the same
+        r.close()
+        raise RuntimeError(f"the page {page!r} did not open")
+    r.wait(quiet=0.4, limit=4)
     return r
 
 
@@ -238,9 +257,20 @@ def pages(page):
         result = verdict(r, (lambda: not hidden, f"the focused field is not on the screen, field number {hidden}"))
         r.close()
         return page, *result
+    if page in LATE:
+        r = open_page("table", *LATE[page], Late)
+        lines = r.lines()
+        r.close()
+        return page, [] if lines[0].strip().startswith("Table  1 of") else ["the check goes on before the page is there"], "\n".join("      |" + l for l in lines if l.strip())
+    if page == NEVER:
+        try:
+            open_page("no page has this name", 30, 100, limit=1).close()
+        except RuntimeError:
+            return page, [], ""
+        return page, ["the check goes on with the menu"], ""
     r = open_page(page, 30, 100)
     problems, picture, footers = [], "", {}
-    for rows, cols in ((30, 140), (20, 50), (12, 36), (30, 100)):
+    for rows, cols in SIZES:
         r.resize(rows, cols)
         fresh = open_page(page, rows, cols)
         if r.lines() != fresh.lines():  # a second look, for a slow computer
@@ -292,7 +322,7 @@ def main():
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "resize.dll")]
     names = ["ask: long text in a 40 column window", "ask: window gets wider, no key pressed", "ask: window gets narrower",
              "select: 30 column window", "day: smaller, then big again", "slide: the line grows with the window", "progress: wider, then narrower", "live: wider, then narrower", *MOVING]
-    jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *STATIC]]
+    jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *LATE, NEVER, *STATIC]]
     failed = 0
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:
         for name, problems, picture in pool.imap(job, jobs):
