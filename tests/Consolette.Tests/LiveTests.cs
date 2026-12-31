@@ -16,6 +16,17 @@ internal static class Film
     }
 
     public static int Count(string text, string part) => text.Split(part).Length - 1;
+
+    /// <summary>Lets the time of the screen pass until this text is there. A text that never comes makes the test red, it does not wait for ever.</summary>
+    public static void WaitsFor(string text, MemoryScreen screen)
+    {
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (!screen.Text.Contains(text))
+        {
+            Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(began) < TimeSpan.FromSeconds(30), $"'{text}' does not come: {screen.Text}");
+            screen.Wait(0.05);
+        }
+    }
 }
 
 public sealed class LiveTests

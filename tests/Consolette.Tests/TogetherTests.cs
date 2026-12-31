@@ -49,7 +49,7 @@ public sealed class TogetherTests
             await go.WaitAsync(stop);
         }, most: 4, name: file => file + ".txt"));
         Assert.True(ready.Wait(TimeSpan.FromSeconds(20)));
-        while (!screen.Text.Contains("1 failed")) screen.Wait(0.05);
+        Film.WaitsFor("1 failed", screen);
         string[] rows = screen.Text.Split('\n');
         Assert.Equal(5, rows.Length);
         Assert.Contains("1 of 4", rows[0]);

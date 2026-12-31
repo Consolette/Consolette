@@ -192,7 +192,7 @@ public sealed class TaskListTests
                 if (++tries < 2) throw new IOException("timeout");
             })
             .Retry(3, wait: TimeSpan.FromSeconds(2)).Run()));
-        while (!screen.Text.Contains("next try")) screen.Wait(0.05);
+        Film.WaitsFor("next try", screen);
         Assert.EndsWith("next try in 2 s: timeout", screen.Text);
         for (int i = 0; i < 1000 && !work.IsCompleted; i++)
         {
@@ -202,6 +202,42 @@ public sealed class TaskListTests
 
         await work.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.EndsWith("2nd try", screen.Text);
+    }
+
+    /// <summary>
+    /// Whoever has a clock of their own lets the time pass and looks, again and again. When the time of the wait began before the step says that it waits,
+    /// it could be over before anybody has seen it. And whoever has seen it lets that time pass at once, so then it must have begun.
+    /// </summary>
+    [Fact]
+    public void The_time_until_the_next_try_begins_together_with_its_text()
+    {
+        int tries = 0;
+        bool early = true;
+        string shown = string.Empty;
+        TaskList list = null!;
+        list = new TaskList(new TellingClock(() =>
+        {
+            var other = new Thread(() => list.ToText(60));
+            other.Start();
+            early = other.Join(100); // whoever draws now has to wait until the time has begun
+            shown = list.ToText(60);
+        })).Add("Upload", () =>
+        {
+            if (++tries < 2) throw new IOException("timeout");
+        }).Retry(3, wait: TimeSpan.FromSeconds(2));
+        new MemoryScreen().Run(() => Assert.True(list.Run()));
+        Assert.EndsWith("next try in 2 s: timeout", shown);
+        Assert.False(early);
+    }
+
+    /// <summary>Calls somebody whenever a timer is made. The timer itself rings at once.</summary>
+    private sealed class TellingClock(Action makes) : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            makes();
+            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 
     /// <summary>A picture is drawn at any moment. Between two tries it could show that the step has failed, or the error without the words before it.</summary>

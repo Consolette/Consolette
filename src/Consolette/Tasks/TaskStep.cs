@@ -208,13 +208,14 @@ public sealed class TaskStep
 
             Parts?.Reset();
             string reason;
-            Task? rest = Wait > TimeSpan.Zero ? Task.Delay(Wait, _list.Clock, token) : null;
-            // In one go, because a picture can be drawn at any moment: the step has not failed for good.
+            Task? rest = null;
+            // In one go, because a picture can be drawn at any moment: the step has not failed for good. The time of its wait does not begin before a
+            // picture can show it, and no picture shows it before its time has begun.
             lock (_lock)
             {
                 if (failure is not null) End(WorkState.Failed, failure);
                 reason = _text.Split('\n', 2)[0].TrimEnd('\r');
-                if (rest is null)
+                if (Wait <= TimeSpan.Zero)
                 {
                     TryAgain(attempt + 1, reason);
                 }
@@ -222,6 +223,7 @@ public sealed class TaskStep
                 {
                     (_state, _text, _isOwnText) = (WorkState.Running, reason.Length > 0 ? reason : Said("failed"), true);
                     _nextTry = _list.Clock.GetTimestamp() + (long)(Wait.TotalSeconds * _list.Clock.TimestampFrequency);
+                    rest = Task.Delay(Wait, _list.Clock, token);
                 }
             }
 
