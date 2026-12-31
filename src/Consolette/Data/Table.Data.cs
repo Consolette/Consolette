@@ -39,12 +39,25 @@ public sealed partial class Table
         bool any = false;
         foreach (Entry entry in entries)
         {
-            if (entry.Kind != RowKind.Data || column >= entry.Cells.Length || entry.Cells[column] is not { Block: null, Text.Length: > 0 } cell) continue;
+            if (entry.Kind != RowKind.Data || CellAt(entry.Cells, column) is not { Block: null, Text.Length: > 0 } cell) continue;
             if (!cell.IsNumber && !DataNames.IsNumber(cell.Text.Trim())) return false;
             any = true;
         }
 
         return any;
+    }
+
+    /// <summary>The cell that begins in a column, or null. One cell can fill several columns, so its place in the row says nothing.</summary>
+    private static TableCell? CellAt(TableCell[] cells, int column)
+    {
+        int at = 0;
+        foreach (TableCell cell in cells)
+        {
+            if (at == column) return cell;
+            at += cell.Columns;
+        }
+
+        return null;
     }
 }
 

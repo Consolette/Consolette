@@ -248,6 +248,12 @@ public class JsonDataTests
         """, Table.FromCsv("Item,Price,Code,Left\nApple,1.50,007,\nPear,2,8,3"));
 
     [Fact]
+    public void A_cell_over_several_columns_leaves_the_numbers_beside_it() => Is("""
+        [{"Item":"Apple","Price":1.50,"Left":"3"},
+         {"Item":"All","Price":null,"Left":"many"}]
+        """, Table.FromCsv("Item,Price,Left\nApple,1.50,3").Row(new TableCell("All").Span(2), "many"));
+
+    [Fact]
     public void A_table_of_a_database_keeps_the_names_of_its_columns()
     {
         using var data = new System.Data.DataTable();
