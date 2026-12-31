@@ -152,6 +152,24 @@ public sealed class OverlayTests
         }
     }
 
+    /// <summary>A marked row or the cells of a heatmap would else be the brightest things on the page.</summary>
+    [Fact]
+    public void Dim_makes_what_is_painted_quiet_too()
+    {
+        UiColor paper = UiColor.Rgb(10, 20, 60);
+        foreach (bool hasPaper in (bool[])[false, true])
+        {
+            UiComponent page = new Stack("", UI.Markup("<on #fac828>a</>"), UI.Markup("<#fac828>█</>"));
+            if (hasPaper) page = new Place(page).Height(5).Fill(paper);
+            var buffer = ScreenBuffer.Create(16, 5);
+            new Overlay(page).Show("##").Dim().RenderComponent(buffer, 0, 0, 16, 5);
+            UiColor quiet = buffer.ReadCell(0, 1).Style.Background;
+            Assert.Equal(quiet, buffer.ReadCell(0, 2).Style.Foreground);
+            Assert.True(quiet.G < 90, $"{quiet}");
+            Assert.Equal(hasPaper ? paper : UiColor.None, buffer.ReadCell(9, 4).Style.Background); // the page itself keeps its color
+        }
+    }
+
     [Fact]
     public void It_fills_a_full_screen_and_stands_in_other_components()
     {

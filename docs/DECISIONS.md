@@ -75,7 +75,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **The grid lets Table draw a small table of the visible rows** and puts the pointer, the check marks and the matches on top, so there is one set of columns, formats and looks. The widths come from a sample of rows and only grow, so nothing jumps.
 - **`UI.Browse` and `UI.Pager` print everything when the output is no terminal**; when only the input is a pipe, it is data and the keys come from the terminal.
 - **Esc in a dialog presses its cancel button** (the last one, or `.Cancel(...)`) and does not throw. Ctrl+C still cancels. A red first button is never the default.
-- **Only the top dialog dims the picture**, so what lies below several of them stays visible.
+- **Only the top dialog dims the picture**, so what lies below several of them stays visible. All colors get quiet together, also those of a marked row, a heatmap or a photo, or they would be the brightest thing beside the question.
 - **A guide is an output with a line at its left side.** The rest of the library only sees a narrower window. A full screen inside a guide gets the whole window.
 - **Sections register themselves while they are drawn**, so their keys work in any nesting.
 - **While a question uses the whole window, the picture below it does not write**, also not with its short messages.

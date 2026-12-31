@@ -16,7 +16,7 @@ internal static class Layers
         if (width < 1 || height < 1) return;
         UiColor paper = Paper(page);
         if (look.Veil is { } veil) Cover(page, veil, theme);
-        else if (look.Dims) Dim(page, theme);
+        else if (look.Dims) Dim(page, new Glass(theme.Text, paper.Kind == ColorKind.None ? Ground(theme) : paper, 0.62));
 
         int x = Column(page.Width, width, spot, sides);
         int y = Along(page.Height, height, spot is Spot.TopLeft or Spot.Top or Spot.TopRight, spot is Spot.BottomLeft or Spot.Bottom or Spot.BottomRight, above);
@@ -92,25 +92,28 @@ internal static class Layers
     private static UiColor Ground(UiTheme theme) =>
         theme.Background.Kind != ColorKind.None ? theme.Background : theme.IsLight ? UiColor.Rgb(250, 250, 250) : UiColor.Rgb(16, 18, 22);
 
-    /// <summary>Everything goes most of the way to the background.</summary>
-    private static void Dim(ScreenBuffer page, UiTheme theme) => Recolor(page, 0, 0, page.Width, page.Height, Dimmer(theme, 0.62, back => back));
-
-    private static Func<UiStyle, UiStyle> Dimmer(UiTheme theme, double amount, Func<UiColor, UiColor> ground)
+    /// <summary>
+    /// Lies between a page and the question in front of it. Every color goes most of the way to the one of the page: the texts, and also what is painted, such as a
+    /// marked row, the cells of a heatmap or a picture.
+    /// </summary>
+    /// <param name="Text">The color of a text that has none.</param>
+    /// <param name="Page">The color of the page.</param>
+    /// <param name="Amount">0 shows everything as it is, 1 hides all of it.</param>
+    internal readonly record struct Glass(UiColor Text, UiColor Page, double Amount)
     {
-        UiColor below = Ground(theme);
-        return style =>
-        {
-            UiColor back = style.Background, onto = ground(back.Kind == ColorKind.None ? below : back);
-            UiColor text = style.Foreground.Kind == ColorKind.None ? theme.Text : style.Foreground;
-            UiStyle dim = style.Bold(false).Color(text.Mix(onto, amount));
-            return ground == Same || (back.Kind == ColorKind.None && onto == below) ? dim : dim.On(onto);
-        };
+        public UiColor Of(UiColor color) => color.Kind == ColorKind.None ? color : color.Mix(Page, Amount);
+
+        public UiStyle Of(UiStyle style) => style.Bold(false).Color(Of(style.Foreground.Kind == ColorKind.None ? Text : style.Foreground)).On(Of(style.Background));
     }
 
-    /// <summary>One style on its way to the background: 0 is the style itself, 1 cannot be seen any more.</summary>
-    public static UiStyle Dimmed(UiStyle style, UiTheme theme, double amount) => Dimmer(theme, amount, back => back)(style);
+    private static void Dim(ScreenBuffer page, Glass glass) => Recolor(page, 0, 0, page.Width, page.Height, glass.Of);
 
-    private static readonly Func<UiColor, UiColor> Same = back => back;
+    /// <summary>One style on its way to the background: 0 is the style itself, 1 cannot be seen any more.</summary>
+    public static UiStyle Dimmed(UiStyle style, UiTheme theme, double amount) =>
+        Faded(style, theme, style.Background.Kind == ColorKind.None ? Ground(theme) : style.Background, amount);
+
+    private static UiStyle Faded(UiStyle style, UiTheme theme, UiColor to, double amount) =>
+        style.Bold(false).Color((style.Foreground.Kind == ColorKind.None ? theme.Text : style.Foreground).Mix(to, amount));
 
     /// <summary>Another color for the cells of a rectangle. A page has few different styles, so each one is worked out once.</summary>
     private static void Recolor(ScreenBuffer page, int x, int y, int width, int height, Func<UiStyle, UiStyle> change)
@@ -158,10 +161,9 @@ internal static class Layers
             case ShadowKind.Soft:
                 // Darker than the page when the page is painted, else a quiet gray that can be seen on every terminal.
                 UiColor dark = theme.IsLight ? Ground(theme).Mix(UiColor.Rgb(60, 64, 80), 0.2) : Ground(theme).Mix(theme.Border, 0.4);
-                UiColor Below(UiColor back) => dark;
-                Func<UiStyle, UiStyle> shade = Dimmer(theme, 0.5, Below);
-                Recolor(page, x + width, y + 1, 2, height, shade);
-                Recolor(page, x + 2, y + height, width - 2, 1, shade);
+                UiStyle InShadow(UiStyle style) => Faded(style, theme, dark, 0.5).On(dark);
+                Recolor(page, x + width, y + 1, 2, height, InShadow);
+                Recolor(page, x + 2, y + height, width - 2, 1, InShadow);
                 break;
             case ShadowKind.Solid:
                 UiStyle solid = Shade(theme);
