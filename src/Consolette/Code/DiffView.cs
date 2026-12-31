@@ -211,7 +211,7 @@ public sealed class DiffView : UiBlock<DiffView>
                 }
             }
 
-            int widest = RowKit.Widest(rows);
+            int widest = Math.Min(_width, RowKit.Widest(rows)); // the head of a part can be longer than the window
             foreach ((int row, UiColor back) in changed) rows[row] = rows[row].Pad(widest).On(back);
             return rows;
         }

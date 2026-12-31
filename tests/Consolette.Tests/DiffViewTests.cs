@@ -113,6 +113,27 @@ public class DiffViewTests
         Assert.Contains("- -- old comment", Shown.Text(view));
     }
 
+    /// <summary>The background of a changed line went as far as the longest head, and the window then cut every changed line with three dots.</summary>
+    [Fact]
+    public void A_long_head_cuts_only_itself()
+    {
+        const string Patch = "--- a/Cart.cs\n+++ b/Cart.cs\n@@ -7,3 +7,3 @@ public sealed class Cart(Database database)\n {\n-    Count = 1;\n+    Count = 2;\n }";
+        foreach (DiffView view in new[] { DiffView.FromPatch(Patch).Language("Cart.cs"), DiffView.FromPatch(Patch).Style(DiffStyles.Unified) })
+        {
+            Shown.Is("""
+                Cart.cs
+                  … 6 lines  public sealed class…
+                7   {
+                8 -     Count = 1;
+                8 +     Count = 2;
+                9   }
+                """, view, 34);
+        }
+
+        string wide = DiffView.FromPatch(Patch).Language("Cart.cs").ToAnsi(34); // the background still goes on to the end of the window
+        Assert.Contains(new string(' ', 34 - "8 -     Count = 1;".Length), wide);
+    }
+
     [Fact]
     public void A_text_that_is_no_patch_has_no_changes() => Shown.Is("No changes", DiffView.FromPatch("hello\nworld"));
 
