@@ -100,18 +100,29 @@ internal static class PageAddress
         return Answers(IPAddress.Loopback, port) || Answers(IPAddress.IPv6Loopback, port) || (OfNetwork() is { } own && Answers(own, port));
     }
 
-    /// <summary>Knocks at a port of this computer. When nobody is there, the system says it at once.</summary>
+    /// <summary>
+    /// Knocks at a port of this computer. When nobody is there, the system says it at once. It asks the system itself and not a task: on a busy computer that
+    /// one would come too late, and the port of another program would look free.
+    /// </summary>
     internal static bool Answers(IPAddress address, int port)
     {
-        using var limit = new CancellationTokenSource(200); // somebody who is there and has no time
         try
         {
-            using var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            using var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { Blocking = false };
             socket.Bind(new IPEndPoint(address, 0)); // goes wrong with an address of another computer, so nobody knocks there
-            socket.ConnectAsync(new IPEndPoint(address, port), limit.Token).AsTask().GetAwaiter().GetResult();
-            return !Equals(socket.LocalEndPoint, socket.RemoteEndPoint); // with the same number on both sides it has found itself
+            try
+            {
+                socket.Connect(new IPEndPoint(address, port));
+            }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.WouldBlock)
+            {
+                // The answer is on its way. Somebody who is there and has no time gives none.
+                if (!socket.Poll(TimeSpan.FromMilliseconds(200), SelectMode.SelectWrite)) return false;
+            }
+
+            return socket.Connected && !Equals(socket.LocalEndPoint, socket.RemoteEndPoint); // with the same number on both sides it has found itself
         }
-        catch (Exception e) when (e is SocketException or OperationCanceledException)
+        catch (SocketException)
         {
             return false;
         }

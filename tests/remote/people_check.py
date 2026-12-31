@@ -6,7 +6,7 @@ usage: python3 tests/remote/people_check.py [people]     build the solution firs
 
 The limits leave room for a computer that has other work too. What it prints is for a quiet one.
 """
-import asyncio, base64, os, random, re, signal, socket, struct, subprocess, sys, tempfile, textwrap, shutil, time
+import asyncio, base64, os, random, re, signal, socket, struct, subprocess, sys, tempfile, textwrap, shutil, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve_check import SHOWCASE, Server, build
@@ -177,15 +177,34 @@ async def stuck(folder, name):
 
 def taken(folder):
     """Another program has the port at 127.0.0.1, and this one wants it at all addresses. A Mac and Windows let both in, and who opens the page here finds the other one."""
-    with socket.create_server(("127.0.0.1", 0)) as other:
-        port = other.getsockname()[1]
-        program = subprocess.Popen([os.path.join(folder, "out", "check"), str(port), folder], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        try:
-            said = program.communicate(timeout=20)[0]
-        except subprocess.TimeoutExpired:
-            program.kill()
-            said = "it runs: " + program.communicate()[0]
-        test("a port that another program has is not taken", f"Another program uses port {port}." in said and program.returncode != 0, said)
+    for busy in (False, True):
+        with socket.create_server(("127.0.0.1", 0)) as other:
+            port = other.getsockname()[1]
+            program = subprocess.Popen([os.path.join(folder, "out", "check"), str(port), folder], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            done = threading.Event()
+            slows = threading.Thread(target=slow, args=(program, done))
+            if busy:
+                slows.start()
+            try:
+                said = program.communicate(timeout=60)[0]
+            except subprocess.TimeoutExpired:
+                program.kill()
+                said = "it runs: " + program.communicate()[0]
+            done.set()
+            if busy:
+                slows.join()
+            test("a port that another program has is not taken" + (", also by a program that hardly gets any time" if busy else ""),
+                 f"Another program uses port {port}." in said and program.returncode != 0, said)
+
+
+def slow(program, done):
+    """Gives a program only a moment of time now and then, like a computer with too much other work: what it waits for is there long before it looks."""
+    end = time.monotonic() + 20
+    while not done.is_set() and program.poll() is None and time.monotonic() < end:
+        program.send_signal(signal.SIGSTOP)
+        time.sleep(.21)
+        program.send_signal(signal.SIGCONT)
+        time.sleep(.004)
 
 
 async def ends(folder):
