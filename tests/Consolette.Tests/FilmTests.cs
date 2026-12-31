@@ -51,13 +51,13 @@ public sealed class FilmTests
     public void What_other_threads_do_meanwhile_is_in_the_film()
     {
         var orders = new DataGrid<string>("Orders", []).Column("Name", order => order).Follow();
-        int drawn = 0;
+        int drawn = 0, shown = 0;
         var work = new Thread(() =>
         {
             for (int i = 1; i <= 5; i++)
             {
                 orders.Add($"order {i}");
-                SpinWait.SpinUntil(() => Volatile.Read(ref drawn) == i, 20_000);
+                SpinWait.SpinUntil(() => Volatile.Read(ref shown) == i, 20_000);
                 Thread.Sleep(100); // a picture that stands this long is in the film, however busy the computer is
             }
         });
@@ -65,11 +65,15 @@ public sealed class FilmTests
         {
             screen.Show(() =>
             {
-                Volatile.Write(ref drawn, orders.VisibleItems.Count);
+                drawn = orders.VisibleItems.Count;
                 return orders;
             });
             work.Start();
-            while (work.IsAlive) screen.ReadKey(TimeSpan.FromMilliseconds(20));
+            while (work.IsAlive)
+            {
+                screen.ReadKey(TimeSpan.FromMilliseconds(20));
+                Volatile.Write(ref shown, drawn); // only now the picture is written, and to draw it can take long
+            }
         }), keys => keys.Wait(60), width: 40, height: 10);
         var seen = Enumerable.Range(0, (int)(film.Length.TotalSeconds * 100)).Select(i => Regex.Count(film.At(i * 0.01).Text, @"order \d")).Distinct();
         Assert.Equal([1, 2, 3, 4, 5], seen.Where(count => count > 0)); // the window is empty at the start and at the end
