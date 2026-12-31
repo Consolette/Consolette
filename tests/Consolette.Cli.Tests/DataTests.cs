@@ -147,6 +147,68 @@ public class DataTests
     });
 
     [Fact]
+    public void Rows_with_the_same_value_stand_under_one_heading() => Cui.File("name,region,load\nweb,London,41\ndb,Leeds,77\napi,London,5\ncache,,3\n", file =>
+    {
+        Assert.Equal("""
+            name   load
+            ───────────
+            London
+            web      41
+            api       5
+
+            Leeds
+            db       77
+
+            Other
+            cache     3
+            """, Cui.Run("table", "--file", file, "--group", "region"));
+        // The heading can be a column that nobody has chosen, and the sum is the one of all rows.
+        Assert.Equal("""
+               Server  load
+            ───────────────
+            Leeds
+            1  db        77
+
+            London
+            2  web       41
+            3  api        5
+            ───────────────
+               Total    123
+            """.Replace("   Server", "#  Server"), Cui.Run("table", "--file", file, "--columns", "name:Server,load", "--sort", "-load", "--limit", "3", "--group", "REGION", "--numbered", "--total"));
+        Assert.Contains("There is no column \"town\"", Cui.Wrong("table", "--file", file, "--group", "town"));
+        return 0;
+    });
+
+    [Fact]
+    public void Headings_need_no_names_and_no_rows()
+    {
+        Cui.File("web,London\ndb,Leeds\n", file =>
+        {
+            Assert.Equal("London\nweb\n\nLeeds\ndb", Cui.Run("table", "--file", file, "--no-header", "--group", "2"));
+            return 0;
+        });
+        Cui.File("name,region\n", file =>
+        {
+            Assert.Equal("name\n────", Cui.Run("table", "--file", file, "--group", "region"));
+            return 0;
+        });
+        Assert.Equal("Name\n────\nLondon\nweb", Cui.Run("table", "Name,Town", "web,London", "--group", "Town"));
+    }
+
+    [Fact]
+    public void Long_headings_wrap_in_a_narrow_window() => Assert.Equal("""
+        name  load
+        ──────────
+        東京のとても長い名前
+        の地域
+        web     41
+
+        A region with a very
+        long name
+        db       7
+        """, DataCommands.TableOf(Data.Parse("name,load\nweb,41\ndb,7"), headings: ["東京のとても長い名前の地域", "A region with a very long name"]).ToText(20));
+
+    [Fact]
     public void Sums_have_the_decimals_of_the_numbers()
     {
         Assert.Equal("53", Data.Parse("n,v\na,41\nb,12").Sum(1));

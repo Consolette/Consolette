@@ -3,14 +3,28 @@ namespace Consolette.Cli;
 /// <summary>Where the data of a command comes from, and what is taken from it: the options that all commands with rows share.</summary>
 internal sealed record Source(string? File, string From, string? Columns, string? Sort, int? Limit)
 {
+    /// <summary>The column whose values are the headings of a table.</summary>
+    public string? Group { get; private init; }
+
+    /// <summary>False when the first line is data too, and not the names of the columns.</summary>
+    public bool Header { get; private init; } = true;
+
     /// <summary>The options, for <c>Group</c>.</summary>
-    public static UiOptions<Source> Options(UiCommand command) => command
+    public static UiOptions<Source> Options(UiCommand command) => Shared(command)
+        .As((file, from, columns, sort, limit) => new Source(file, from, columns, sort, limit));
+
+    /// <summary>The options of a table: it can have headings, and no names of columns.</summary>
+    public static UiOptions<Source> TableOptions(UiCommand command) => Shared(command)
+        .Option<string?>("group", "This column is a heading above its rows", null).Called("column")
+        .Flag("header", "The first line is data too, not the names of the columns", true)
+        .As((file, from, columns, sort, limit, group, header) => new Source(file, from, columns, sort, limit) { Group = group, Header = header });
+
+    private static UiCommand<string?, string, string?, string?, int?> Shared(UiCommand command) => command
         .Option<string?>("file|f", "Read this file instead of the pipe", null).File()
         .Option("from", "What the data is; \"auto\" finds it out", "auto").OneOf([.. Data.Formats])
         .Option<string?>("columns|c", "Only these columns, in this order. \"cpu:Load\" renames one", null).Called("a,b")
         .Option<string?>("sort", "Sort by a column; \"-cpu\" starts with the largest", null).Called("column")
-        .Option<int?>("limit|n", "Only the first rows", null)
-        .As((file, from, columns, sort, limit) => new Source(file, from, columns, sort, limit));
+        .Option<int?>("limit|n", "Only the first rows", null);
 
     /// <summary>Makes sure that a file is there and can be read, with a message for a person.</summary>
     public static string Readable(string file) => Read(file, path =>

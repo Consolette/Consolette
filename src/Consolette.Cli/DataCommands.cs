@@ -10,16 +10,16 @@ internal static class DataCommands
     {
         cui.AddCommand("table", "Shows JSON, CSV or the output of a command as a table", c => c
             .Arguments<string>("rows", "Rows like \"api,41\"; the first one has the names")
-            .Group("Data", Source.Options)
+            .Group("Data", Source.TableOptions)
             .Option<string?>("title|t", "A title", null)
             .Option<TableStyle?>("style|s", "How it looks", null).OneOf(Styles.Of<TableStyle>(typeof(TableStyles))).Called("name")
             .Flag("numbered", "A number before every row")
             .Flag("total", "Sums below the columns with numbers")
-            .Flag("header", "The first line is data too, not the names of the columns", true)
             .Flag("expand", "As wide as the window")
             .Do(Table)
             .Example("curl -s https://api.github.com/users/dotnet/repos | cui table -c name,language,stargazers_count:Stars --sort -stargazers_count -n 5", "Any JSON")
             .Example("df -h | cui table --style Rounded", "The output of another command")
+            .Example("cui table --file hosts.csv --group region", "The rows of every region together")
             .Example("cui table Name,Load api,41 worker,12", "Directly"));
 
         cui.AddCommand("list", "Shows names and values below each other", c => c
@@ -79,16 +79,26 @@ internal static class DataCommands
 
     private static Dictionary<string, ColumnChartStyle?> Standing => new(Styles.Of<ColumnChartStyle>(typeof(ColumnChartStyles)), StringComparer.OrdinalIgnoreCase);
 
-    private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool header, bool expand)
+    private static void Table(string[] words, Source source, string? title, TableStyle? style, bool numbered, bool total, bool expand)
     {
-        Data data = source.Rows(words, header ? null : rows => rows.WithoutHeader());
+        // The heading can be a column that is not shown, so it comes along behind the chosen ones.
+        if (source is { Group: not null, Columns: not null }) source = source with { Columns = $"{source.Columns},{source.Group}" };
+        Data data = source.Rows(words, source.Header ? null : rows => rows.WithoutHeader());
         if (data.Headers.Count == 0)
         {
             SayNoData();
             return;
         }
 
-        Table table = TableOf(data).ShowHeader(header).Numbered(numbered).Expand(expand);
+        string?[]? headings = null;
+        if (source.Group is not null)
+        {
+            int at = source.Columns is null ? data.Column(source.Group) : data.Headers.Count - 1;
+            headings = [.. data.Rows.Select(row => row[at])];
+            data = data.Without(at);
+        }
+
+        Table table = TableOf(data, headings: headings).ShowHeader(source.Header).Numbered(numbered).Expand(expand);
         if (total)
         {
             table.Footer([.. Enumerable.Range(0, data.Headers.Count).Select(object? (c) =>
@@ -103,7 +113,8 @@ internal static class DataCommands
     /// <summary>The rows with their names. Numbers stand on the right.</summary>
     /// <param name="data">The rows.</param>
     /// <param name="shorten">Long texts end with "…" and do not wrap.</param>
-    public static Table TableOf(Data data, bool shorten = false)
+    /// <param name="headings">For every row what it stands under. Rows with the same heading come together.</param>
+    public static Table TableOf(Data data, bool shorten = false, string?[]? headings = null)
     {
         var table = new Table([.. data.Headers]);
         for (int c = 0; c < data.Headers.Count; c++)
@@ -112,7 +123,11 @@ internal static class DataCommands
             else if (shorten) table.Column(data.Headers[c], column => column.Shorten());
         }
 
-        return table.Rows(data.Rows.Select(row => row.Select(object? (cell) => cell).ToArray()));
+        IEnumerable<object?[]> rows = data.Rows.Select(row => row.Select(object? (cell) => cell).ToArray());
+        if (headings is null) return table.Rows(rows);
+        foreach (IGrouping<string, object?[]> part in headings.Zip(rows).GroupBy(one => string.IsNullOrWhiteSpace(one.First) ? "Other" : one.First, one => one.Second))
+            table.Section(part.Key).Rows(part);
+        return table;
     }
 
     /// <summary>A server without entries is no mistake, so a script goes on.</summary>

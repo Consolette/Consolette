@@ -126,10 +126,12 @@ A program cannot change the folder of your shell or run a function that you wrot
 curl -s https://example.com/servers.json | cui table --columns name,cpu:CPU --sort -cpu --limit 10
 ps aux | cui table --columns PID,%CPU,COMMAND --sort -%CPU --limit 5
 cui table Name,Load api,41 worker,12 --total
+cui table --file hosts.csv --group region
 du -sk * | cui chart --columns 2,1 --title "Size of folders"
 ```
 
-`name:Title` gives a column another title, `--sort -name` starts with the largest.
+`name:Title` gives a column another title, `--sort -name` starts with the largest. `--group region` puts the rows of
+every region together, with its name above them.
 
 An empty list is no mistake: `cui table` shows the names of `--columns`, or `(no data)`, with the exit code 0.
 When a line of a CSV has too many or too few values, the table is there and the error stream says which line it is.
