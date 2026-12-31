@@ -27,6 +27,19 @@ switch (args[0])
     case "own": UI.Theme = UiThemes.Paper; UI.Ok("said"); C().Style(PixelStyles.Braille).Print(); break;
     case "readline": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"line [{Console.ReadLine()}]"); break;
     case "ask": Console.WriteLine("theme " + UI.Theme.Name); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
+    case "window":
+        _ = UI.Theme;
+        var pressed = new List<string>();
+        UI.FullScreen(s =>
+        {
+            while (pressed.LastOrDefault() != "q")
+            {
+                s.Show("Press q");
+                if (s.ReadKey() is { } key && key != default) pressed.Add(key.KeyChar < ' ' ? $"{key.Key}" : $"{key.KeyChar}");
+            }
+        });
+        Console.WriteLine($"pressed [{string.Join(" ", pressed)}]");
+        break;
     case "wait": Console.WriteLine("theme " + UI.Theme.Name); Thread.Sleep(1200); Console.WriteLine($"name [{UI.Ask("Name?")}]"); break;
     case "canvas": Console.WriteLine("before"); C().Print(); Console.WriteLine("after"); break;
     case "photo": Console.WriteLine("before"); Photo().Print(); Console.WriteLine("after"); break;
@@ -76,6 +89,7 @@ def answer(background=None, kitty=False, sixel=False):
 
 
 LIGHT, DARK, SILENT = answer(b"ffff/ffff/ffff"), answer(b"1e1e/1e1e/2e2e"), lambda question: b""
+LATE = b"\x1b]11;rgb:1e1e/dede/2e2e\x1b\\\x1b[?62;22c"
 KITTY, SIXEL = answer(b"1e1e/1e1e/2e2e", kitty=True), answer(b"1e1e/1e1e/2e2e", sixel=True)
 
 
@@ -127,7 +141,8 @@ class Asked:
             at = self.raw.find(b"\x1b[c", seen)
             if at >= 0:
                 text, seen = say(self.raw[seen:at + 3]), at + 3
-                if text: late.append((time.time() + delay, text))
+                pieces = text if isinstance(text, list) else [text] if text else []
+                late += [(time.time() + delay + 0.25 * i, piece) for i, piece in enumerate(pieces)]
             if press and KEY.encode() in self.raw and len(self.raw) > press[0]:
                 late.append((time.time(), press[1]))
                 press = None
@@ -203,6 +218,11 @@ CASES = [
      "the program goes on after 100 ms"),
     ("An answer that comes too late", "theme", LIGHT, {"env": {"CONSOLETTE_ASK": "50"}, "delay": 0.4}, lambda r: theme(r) == "Aurora" and r.ended, "it goes on without it"),
     ("A late answer is not the answer of the user", "wait", LIGHT, {"env": {"CONSOLETTE_ASK": "50"}, "delay": 0.5, "typed": [("Name?", b"Ann\r")]}, lambda r: "name [Ann]" in r.text, "the bytes of the terminal must not be in the name"),
+    ("An answer in two pieces, and the time is over between them", "ask", lambda q: [LIGHT(q)[:14], LIGHT(q)[14:]], {"env": {"CONSOLETTE_ASK": "100"}, "typed": [("Name?", b"Ann\r")]},
+     lambda r: theme(r) == "Daybreak" and "name [Ann]" in r.text, "what has begun is read to its end"),
+    ("A late answer while somebody types", "ask", SILENT, {"env": {"CONSOLETTE_ASK": "50"}, "typed": [("Name?", b"An" + LATE[:7]), ("Name?", LATE[7:] + b"n\r")]}, lambda r: "name [Ann]" in r.text, "it is not in the name, also when it comes in two pieces"),
+    ("A late answer in a window", "window", SILENT, {"env": {"CONSOLETTE_ASK": "50"}, "typed": [("Press q", LATE), ("Press q", b"q")]}, lambda r: "pressed [q]" in r.text and r.same, "its letters are no keys of the program"),
+    ("A late answer in a window, in pieces", "window", SILENT, {"env": {"CONSOLETTE_ASK": "50"}, "typed": [("Press q", b"a" + LATE[:1]), ("Press q", LATE[1:4]), ("Press q", LATE[4:25]), ("Press q", LATE[25:] + b"q")]}, lambda r: "pressed [a q]" in r.text, "only the two keys that somebody pressed"),
     ("Keys that were typed before the start", "readline", LIGHT, {"before": b"hello\n"}, lambda r: ASKS not in r.raw and "line [hello]" in r.text, "nothing is asked, so nothing gets lost"),
     ("Keys that were typed while the terminal answers", "ask", lambda q: b"An" + LIGHT(q) + b"n\r" if b"11;?" in q else LIGHT(q), {}, lambda r: theme(r) == "Daybreak" and "name [Ann]" in r.text, "they are the start of the answer"),
     ("Ctrl+C while the terminal is asked", "theme", lambda q: b"\x03", {}, lambda r: r.ended and r.code in (-2, 130) and "theme" not in r.text and r.same, "the program ends as always"),

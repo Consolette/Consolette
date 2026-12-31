@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -39,7 +40,7 @@ internal sealed record TerminalAnswers
         for (int i = 0; i < bytes.Length;)
         {
             ReadOnlySpan<byte> rest = bytes[i..];
-            int length = rest[0] == 0x1b && rest.Length > 1 ? LengthOf(rest) : 0;
+            int length = LengthOf(rest, out _);
             if (length == 0)
             {
                 keys.Add(rest[0]);
@@ -61,9 +62,19 @@ internal sealed record TerminalAnswers
         return answers;
     }
 
-    /// <summary>The bytes of the code at the start, or 0 for a key.</summary>
-    private static int LengthOf(ReadOnlySpan<byte> bytes)
+    /// <summary>True when the bytes end in the middle of an answer. A slow line cuts it anywhere, and the rest of it is on its way.</summary>
+    public static bool IsCut(ReadOnlySpan<byte> bytes)
     {
+        bool isCut = false;
+        for (int i = 0; i < bytes.Length;) i += Math.Max(1, LengthOf(bytes[i..], out isCut));
+        return isCut;
+    }
+
+    /// <summary>The bytes of the code at the start, or 0 for a key.</summary>
+    private static int LengthOf(ReadOnlySpan<byte> bytes, out bool isCut)
+    {
+        isCut = false;
+        if (bytes[0] != 0x1b || bytes.Length < 2) return 0;
         if (bytes[1] is (byte)']' or (byte)'_' or (byte)'P')
         {
             for (int i = 2; i < bytes.Length; i++)
@@ -72,7 +83,8 @@ internal sealed record TerminalAnswers
                 if (bytes[i] == 0x1b && i + 1 < bytes.Length && bytes[i + 1] == '\\') return i + 2;
             }
 
-            return bytes.Length; // the end did not come in time
+            isCut = true; // the end did not come in time
+            return bytes.Length;
         }
 
         if (bytes[1] != '[') return 0;
@@ -81,6 +93,7 @@ internal sealed record TerminalAnswers
             if (bytes[i] is >= 0x40 and <= 0x7e) return i + 1;
         }
 
+        isCut = true;
         return bytes.Length;
     }
 
@@ -164,10 +177,25 @@ internal static class TerminalQuestion
     private const string FocusOn = "\x1b[?1004h", FocusOff = "\x1b[?1004l"; // the first word comes at once, and no other one is wanted
     private const string Last = "\x1b[c";
 
-    private static bool _late, _hooked;
+    private static volatile bool _late;
+    private static bool _hooked;
+    private static long _asked;
 
     /// <summary>For tests: answers instead of a terminal.</summary>
-    internal static Func<string, byte[]?>? Test { get; set; }
+    internal static Func<string, byte[]?>? Test
+    {
+        get;
+        set => (field, _late) = (value, false);
+    }
+
+    /// <summary>
+    /// True when an answer did not come in time. It can still come at any moment, between the keys, and must not be read as something that the user has typed. So
+    /// who reads the keys gives it to <see cref="Take"/>.
+    /// </summary>
+    public static bool IsMissing => _late;
+
+    /// <summary>The same in the first seconds. Later it hardly comes any more, and the key Esc does not wait for it.</summary>
+    public static bool IsExpected => _late && Stopwatch.GetElapsedTime(Volatile.Read(ref _asked)).TotalSeconds < 10;
 
     /// <summary>Whether the terminal wants to know what the program does. Null: it could not be asked yet.</summary>
     public static bool? WantsState { get; internal set; }
@@ -237,6 +265,7 @@ internal static class TerminalQuestion
     // A very slow terminal answers after the time is over. Its answer must not become the input of the next program.
     private static void IsLate()
     {
+        Volatile.Write(ref _asked, Stopwatch.GetTimestamp());
         _late = true;
         if (_hooked) return;
         _hooked = true;
@@ -247,12 +276,19 @@ internal static class TerminalQuestion
     public static void ReadLate()
     {
         if (!_late || Test is not null) return;
-        _late = false;
-        if (UnixTerminal.Ask("", TimeSpan.Zero, _ => true) is not { } bytes) return;
-        TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
+        byte[] typed = [];
+        if (UnixTerminal.Ask("", TimeSpan.Zero, _ => false) is { } bytes) typed = Take(bytes);
+        else _late = false;
         TypedAhead.Add(typed);
+    }
+
+    /// <summary>Takes an answer that came too late, and returns what was typed at the same time.</summary>
+    public static byte[] Take(ReadOnlySpan<byte> bytes)
+    {
+        TerminalAnswers answers = TerminalAnswers.Read(bytes, out byte[] typed);
         if (answers.State) WantsState = true;
-        _late = !answers.Complete;
+        if (answers.Complete) _late = false;
+        return typed;
     }
 }
 
@@ -260,9 +296,11 @@ internal sealed unsafe partial class UnixTerminal
 {
     private const int Interrupt = 2;
 
+    private static readonly TimeSpan Rest = TimeSpan.FromMilliseconds(500); // so long the pieces of one answer can be apart
+
     /// <summary>
     /// Sends a question to the terminal and collects what comes back, until <paramref name="done"/> or until the time is
-    /// over. Returns null without asking when a key already waits: it would get lost.
+    /// over. An answer that has begun is read to its end. Returns null without asking when a key already waits: it would get lost.
     /// </summary>
     public static byte[]? Ask(string question, TimeSpan limit, Func<byte[], bool> done)
     {
@@ -275,7 +313,7 @@ internal sealed unsafe partial class UnixTerminal
             terminal.MakeRaw();
             if (!terminal._raw || (question.Length > 0 && NativeTerminal.WaitingBytes(terminal._in) != 0)) return null;
             terminal.Write(Encoding.ASCII.GetBytes(question));
-            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long started = Stopwatch.GetTimestamp(), last = started;
             while (true)
             {
                 int count;
@@ -283,11 +321,12 @@ internal sealed unsafe partial class UnixTerminal
                 if (count > 0)
                 {
                     all.AddRange(terminal._buffer.AsSpan(0, count));
+                    last = Stopwatch.GetTimestamp();
                     if (all.Contains(3) || done([.. all])) break; // 3 is Ctrl+C
                     continue;
                 }
 
-                if (count == 0 || System.Diagnostics.Stopwatch.GetElapsedTime(started) >= limit) break;
+                if (count == 0 || (Stopwatch.GetElapsedTime(started) >= limit && (Stopwatch.GetElapsedTime(last) >= Rest || !TerminalAnswers.IsCut([.. all])))) break;
                 Thread.Sleep(1);
             }
         }

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Consolette.Rendering;
 using Xunit;
 
@@ -129,6 +130,105 @@ public sealed class TypingTests
         decoder.Add(Encoding.UTF8.GetBytes(rest));
         Assert.Equal(one, decoder.HasKey ? decoder.Next() : default);
         Assert.False(decoder.HasKey);
+    }
+
+    // Everything that the library asks a terminal, and "d" is a key that deletes something in many programs.
+    private const string Answers = "\e]11;rgb:1e1e/dede/2e2e\e\\\e]7501;?\a\e_Gi=31;OK\e\\\e[6;20;10t\e[?62;4;22c";
+
+    /// <summary>The terminal did not answer in time, so its answers can come at any moment.</summary>
+    private static void WhileAnswersAreMissing(Action work)
+    {
+        bool? before = TerminalQuestion.WantsState;
+        TerminalQuestion.Test = _ => [];
+        try
+        {
+            TerminalQuestion.AskPictures();
+            Assert.True(TerminalQuestion.IsMissing);
+            work();
+        }
+        finally
+        {
+            (TerminalQuestion.Test, TerminalQuestion.WantsState) = (null, before);
+            while (TypedAhead.TryTake(out _)) { }
+        }
+    }
+
+    private static string Names(IEnumerable<ConsoleKeyInfo> keys) =>
+        string.Join(" ", keys.Where(key => key != default).Select(key => (key.Modifiers.HasFlag(ConsoleModifiers.Alt) ? "Alt+" : "") + (key.KeyChar < ' ' ? key.Key : key.KeyChar)));
+
+    [Fact]
+    public void An_answer_of_the_terminal_that_comes_too_late_is_not_typed()
+    {
+        // A slow line cuts it anywhere, also in the middle of its first code.
+        for (int cut = 0; cut <= Answers.Length; cut++)
+        {
+            WhileAnswersAreMissing(() =>
+            {
+                var screen = new MemoryScreen();
+                var decoder = new KeyDecoder(screen.Clock) { TakesAnswers = true };
+                decoder.Add(Encoding.ASCII.GetBytes("An" + Answers[..cut]));
+                screen.Wait(0.05);
+                decoder.Pause();
+                decoder.Add(Encoding.ASCII.GetBytes(Answers[cut..] + "n\r"));
+                Assert.Equal((cut, "A n n Enter"), (cut, Names(decoder.TakeRest())));
+                Assert.False(TerminalQuestion.IsMissing); // the last answer was there
+                Assert.True(TerminalQuestion.WantsState);
+            });
+        }
+
+        // .NET gives it letter by letter, and Esc with the next letter often as one key with Alt.
+        WhileAnswersAreMissing(() => Assert.Equal("A n n", Names(Read(Letters("An" + Answers + "n")))));
+        WhileAnswersAreMissing(() => Assert.Equal("A n n", Names(Read(WithAlt("An" + Answers + "n")))));
+    }
+
+    private static ConsoleKeyInfo[] WithAlt(string text) => [.. Regex.Matches(text, "\e[^\e]|.", RegexOptions.Singleline)
+        .Select(piece => new ConsoleKeyInfo(piece.Value[^1], KeyDecoder.KeyOf(piece.Value[^1]), shift: false, alt: piece.Length == 2, control: false))];
+
+    [Theory]
+    [InlineData("\e]", "Alt+]")]
+    [InlineData("\e_", "Alt+_")]
+    [InlineData("\e]x", "Alt+] x")]
+    [InlineData("\e_x", "Alt+_ x")]
+    [InlineData("\e]\e[A", "Alt+] UpArrow")]
+    [InlineData("\e]\e\\", "Alt+] Alt+\\")]
+    [InlineData("\e]11;rgb:12", "")] // the rest of it never comes
+    [InlineData("\e]11;rgb:12\r", "Enter")]
+    [InlineData("\e]11;rgb:12\e[Ax", "UpArrow x")]
+    [InlineData("\e]11;rgb:12\e]7501;?\ax", "x")]
+    [InlineData("\e\e]11;rgb:1/2/3\ax", "Escape x")]
+    [InlineData("\e\e[6;20;10tx", "Escape x")]
+    public void Keys_stay_keys_while_an_answer_is_missing(string typed, string expected)
+    {
+        WhileAnswersAreMissing(() =>
+        {
+            var decoder = new KeyDecoder { TakesAnswers = true };
+            decoder.Add(Encoding.ASCII.GetBytes(typed));
+            Assert.Equal(expected, Names(decoder.TakeRest()));
+        });
+        WhileAnswersAreMissing(() => Assert.Equal(expected, Names(Read(WithAlt(typed)))));
+        // Letter by letter "Esc" and "]" are two keys.
+        WhileAnswersAreMissing(() => Assert.Equal(expected.Replace("Alt+", "Escape "), Names(Read(Letters(typed)))));
+    }
+
+    [Fact]
+    public void Who_types_goes_on_after_half_an_answer_and_nobody_else_waits_for_one()
+    {
+        WhileAnswersAreMissing(() =>
+        {
+            var screen = new MemoryScreen();
+            var decoder = new KeyDecoder(screen.Clock) { TakesAnswers = true };
+            decoder.Add("\e]11;rgb:12"u8);
+            screen.Wait(0.6);
+            decoder.Pause();
+            decoder.Add("Ann"u8);
+            Assert.Equal("A n n", Names(decoder.TakeRest()));
+
+            // The keys of somebody at the other end of a connection have nothing to do with this terminal.
+            var remote = new KeyDecoder(screen.Clock);
+            remote.Add("\e]1"u8);
+            Assert.Equal("Alt+] 1", Names(remote.TakeRest()));
+        });
+        Assert.Equal("Alt+] 1", Names(Decoded("\e]1")));
     }
 
     [Fact]

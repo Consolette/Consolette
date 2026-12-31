@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Text;
+using Consolette.Rendering;
 
 namespace Consolette;
 
@@ -12,6 +14,7 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     public const string TellAll = "\e[>1u", TellLess = "\e[<u";
 
     private const int Longest = 100; // no code has more bytes, so one without an end does not take the whole memory
+    private const int LongestAnswer = 1000; // only a text of the terminal is longer
     private const int Part = 4096; // every key moves the bytes behind it, so there are never many of them
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -34,6 +37,11 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
             field = value;
         }
     }
+
+    /// <summary>True for the keys of this program's own terminal: what it says about itself can come between them, see <see cref="TerminalQuestion.IsMissing"/>.</summary>
+    public bool TakesAnswers { get; init; }
+
+    private bool IsAnswerMissing => TakesAnswers && TerminalQuestion.IsMissing;
 
     public ConsoleKeyInfo Next() => _keys.Next();
 
@@ -79,19 +87,21 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
     /// <summary>Nothing came for a moment: an Esc that still waits for more is the key Esc.</summary>
     public void Pause()
     {
-        if (_bytes.Count > 0 && _clock.GetElapsedTime(_last).TotalMilliseconds > Patience(_bytes, TellsMouse)) Decode(more: false);
+        if (_bytes.Count > 0 && _clock.GetElapsedTime(_last).TotalMilliseconds > Patience(_bytes, TellsMouse || (TakesAnswers && TerminalQuestion.IsExpected))) Decode(more: false);
     }
 
     /// <summary>
     /// So many milliseconds can lie between these bytes and the next ones of the same key. A slow line cuts a code anywhere, and so does
     /// every reader that takes a number of bytes at once. Half a second is for the beginning of a code or of a letter that nobody types by hand. Alt+[ is the same as the
-    /// beginning of a code, so it answers later. An Esc that stands alone is the key Esc and answers at once, a little later only where clicks can come.
+    /// beginning of a code, so it answers later. An Esc that stands alone is the key Esc and answers at once, a little later only where something else that
+    /// begins with it is expected: clicks, or an answer of the terminal.
     /// </summary>
-    public static int Patience(List<byte> code, bool tellsMouse)
+    public static int Patience(List<byte> code, bool expectsMore)
     {
         int start = code.Count > 1 && code[1] == 0x1b ? 1 : 0;
-        bool begun = code[0] >= 0x80 || (code[0] == 0x1b && code.Count > start + 1 && (code[start + 1] == '[' || (code[start + 1] == 'O' && code.Count > start + 2)));
-        return begun ? 500 : tellsMouse ? 100 : 30;
+        bool begun = code[0] >= 0x80 || (code[0] == 0x1b && code.Count > start + 1
+            && (code[start + 1] == '[' || (code[start + 1] is (byte)'O' or (byte)']' or (byte)'_' && code.Count > start + 2)));
+        return begun ? 500 : expectsMore ? 100 : 30;
     }
 
     /// <summary>Nothing more comes.</summary>
@@ -120,6 +130,12 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         }
 
         if (_bytes[1] is (byte)'[' or (byte)'O') return Sequence(0, more);
+        if (_bytes[1] is (byte)']' or (byte)'_' && IsAnswerMissing)
+        {
+            if (_bytes.Count == 2 && more) return 0;
+            if (_bytes.Count > 2 && BeginsAnswer(_bytes)) return Answer(more);
+        }
+
         if (_bytes[1] == 0x1b)
         {
             // Some terminals send Esc before the code of an arrow for Alt.
@@ -173,8 +189,37 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         return end;
     }
 
-    /// <summary>True when nothing is missing in a code that begins with ESC [ or ESC O.</summary>
-    public static bool IsWhole(List<byte> code) => EndOf(code, 0) < code.Count;
+    /// <summary>True when nothing is missing in a code that begins with ESC [ or ESC O, or in an answer.</summary>
+    public static bool IsWhole(List<byte> code) => code[1] is (byte)']' or (byte)'_' ? EndOfAnswer(code) > 0 || code.Count >= LongestAnswer : EndOf(code, 0) < code.Count;
+
+    /// <summary>ESC ] and a number, or ESC _ and G: so begins what a terminal says about itself. Nobody types that in one moment.</summary>
+    public static bool BeginsAnswer(List<byte> code) => code[1] == ']' ? code[2] is >= (byte)'0' and <= (byte)'9' : code[2] == 'G';
+
+    /// <summary>
+    /// The number of bytes of an answer, or 0 when its end is still on its way: BEL, or ESC and a backslash. When another control character comes before that,
+    /// the rest of the answer got lost, and this one is a key.
+    /// </summary>
+    private static int EndOfAnswer(List<byte> code)
+    {
+        for (int i = 2; i < code.Count; i++)
+        {
+            if (code[i] >= ' ') continue;
+            if (code[i] == 7) return i + 1;
+            if (code[i] != 0x1b) return i;
+            return i + 1 == code.Count ? 0 : code[i + 1] == '\\' ? i + 2 : i;
+        }
+
+        return 0;
+    }
+
+    private int Answer(bool more)
+    {
+        int end = EndOfAnswer(_bytes);
+        if (end == 0 && more && _bytes.Count < LongestAnswer) return 0;
+        if (end == 0) return _bytes.Count;
+        TerminalQuestion.Take(CollectionsMarshal.AsSpan(_bytes)[..end]);
+        return end;
+    }
 
     /// <summary>
     /// ESC [ numbers letter, or ESC O letter: arrows and the keys around them. Returns the number of bytes. A code without a meaning gives no key.
@@ -190,14 +235,20 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
         char last = (char)_bytes[end];
         string text = Encoding.ASCII.GetString([.. _bytes.GetRange(start + 2, end - start - 2)]);
         // A code with a sign in front is a message of the terminal, for example of the mouse, and not a key.
-        bool isMessage = text.Length > 0 && text[0] is '<' or '=' or '>' or '?';
-        if (start > 0 && (isMessage || isCut || (bracket && ((text.Length == 0 && last is 'I' or 'O') || (last == '~' && text is "200" or "201")))))
+        bool isMessage = text.Length > 0 && text[0] is '<' or '=' or '>' or '?', isAnswer = bracket && last is 'c' or 't' && IsAnswerMissing;
+        if (start > 0 && (isMessage || isAnswer || isCut || (bracket && ((text.Length == 0 && last is 'I' or 'O') || (last == '~' && text is "200" or "201")))))
         {
             Put(ConsoleKey.Escape, '\x1b'); // pressed at the moment of a message, a change of the focus or a paste, and no sign for Alt
             return 1;
         }
 
         if (isCut) return end; // its rest is lost, and something else begins there
+        if (isAnswer)
+        {
+            TerminalQuestion.Take(CollectionsMarshal.AsSpan(_bytes)[start..(end + 1)]);
+            return end + 1;
+        }
+
         if (isMessage)
         {
             if (TellsMouse && bracket && MouseReport.Read(text, last) is { } report) _keys.Add(report);

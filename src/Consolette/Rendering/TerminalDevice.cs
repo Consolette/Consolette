@@ -75,7 +75,7 @@ internal sealed unsafe partial class UnixTerminal : TerminalDevice, IKeySource
 
     private readonly int _in, _out;
     private readonly byte[] _before = new byte[256]; // larger than struct termios on every system
-    private readonly KeyDecoder _keys = new();
+    private readonly KeyDecoder _keys = new() { TakesAnswers = true };
     private readonly byte[] _buffer = new byte[1024];
     private readonly LastMoment _end;
     private readonly ShellStop _stop;

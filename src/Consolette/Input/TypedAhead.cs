@@ -3,7 +3,7 @@ namespace Consolette;
 /// <summary>Keys that the user pressed while the terminal was asked, or while an answer was checked. The next question of the library gets them.</summary>
 internal static class TypedAhead
 {
-    private static readonly KeyDecoder Keys = new();
+    private static readonly KeyDecoder Keys = new() { TakesAnswers = true };
 
     /// <summary>True while a window of this terminal wants clicks.</summary>
     public static bool TellsMouse

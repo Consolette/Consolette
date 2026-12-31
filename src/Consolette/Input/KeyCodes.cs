@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>
@@ -6,6 +8,8 @@ namespace Consolette;
 /// </summary>
 internal static class KeyCodes
 {
+    private static readonly ConsoleKeyInfo Escape = new('\x1b', ConsoleKey.Escape, false, false, false);
+
     /// <summary>No code is longer. What comes then is text.</summary>
     private const int Longest = 40;
 
@@ -24,8 +28,9 @@ internal static class KeyCodes
             if (first is { Key: ConsoleKey.F7, Modifiers: ConsoleModifiers.Shift | ConsoleModifiers.Control }) return WithoutBeginning(first, "<", isWaiting, read);
         }
 
+        ConsoleKeyInfo? other = null, after = null; // what was read too much
         // Esc and "[" can also arrive as one key with Alt.
-        bool both = first is { KeyChar: '[' or 'O' } && (first.Modifiers & ConsoleModifiers.Alt) != 0;
+        bool both = Begins(first) && (first.Modifiers & ConsoleModifiers.Alt) != 0;
         if (!both && first.Key != ConsoleKey.Escape) return first;
         var code = new List<byte>(8) { 0x1b };
         if (both) code.Add((byte)first.KeyChar);
@@ -36,7 +41,7 @@ internal static class KeyCodes
         if (!both)
         {
             next = read();
-            if (next.KeyChar is not ('[' or 'O') || next.Modifiers.HasFlag(ConsoleModifiers.Alt))
+            if (!Begins(next) || next.Modifiers.HasFlag(ConsoleModifiers.Alt))
             {
                 Behind(next);
                 return first;
@@ -45,12 +50,37 @@ internal static class KeyCodes
             code.Add((byte)next.KeyChar);
         }
 
-        ConsoleKeyInfo? other = null;
-        while (other is null && !KeyDecoder.IsWhole(code) && code.Count < Longest && Follows(isWaiting, code))
+        ConsoleKeyInfo sign = next;
+        bool isAnswer = sign.KeyChar is ']' or '_';
+        while (other is null && !KeyDecoder.IsWhole(code) && (isAnswer || code.Count < Longest) && Follows(isWaiting, code))
         {
             next = read();
-            if (next.KeyChar is >= ' ' and <= '~') code.Add((byte)next.KeyChar);
+            bool isAlt = isAnswer && next.Modifiers.HasFlag(ConsoleModifiers.Alt);
+            if (isAnswer && next.KeyChar != '\\' && (isAlt || code[^1] == 0x1b))
+            {
+                // The end of the answer got lost, and this Esc begins something else.
+                other = next;
+                if (code[^1] != 0x1b) break;
+                code.RemoveAt(code.Count - 1);
+                (other, after) = (Escape, next);
+                break;
+            }
+
+            // The end of an answer: Esc and a backslash, maybe as one key with Alt, or BEL.
+            if (isAlt) code.Add(0x1b);
+            if (next.KeyChar is >= ' ' and <= '~' || (isAnswer && next.KeyChar is '\a' or '\x1b')) code.Add((byte)next.KeyChar);
             else other = next; // the code was cut off, and this is a key of its own
+            if (!isAnswer || code.Count != 3 || KeyDecoder.BeginsAnswer(code)) continue;
+            code.RemoveAt(2);
+            other = next;
+        }
+
+        if (isAnswer && code.Count == 2)
+        {
+            // Typed by hand.
+            if (other is { } typed) Behind(typed);
+            if (!both) TypedAhead.PutBack([sign]);
+            return first;
         }
 
         TypedAhead.Add([.. code]);
@@ -61,8 +91,16 @@ internal static class KeyCodes
         // A code can begin right behind another key too, for example of the pointer that moves at the moment of an Esc.
         void Behind(ConsoleKeyInfo second)
         {
-            if (number < 9) second = Whole(second, isWaiting, read, number + 1);
+            if (number < 9) second = Whole(second, () => after is not null || isWaiting(), Next, number + 1);
+            if (after is { } unread) TypedAhead.PutBack([unread]);
             if (second != default) TypedAhead.PutBack([second]);
+        }
+
+        ConsoleKeyInfo Next()
+        {
+            if (after is not { } early) return read();
+            after = null;
+            return early;
         }
     }
 
@@ -92,9 +130,12 @@ internal static class KeyCodes
         return first;
     }
 
+    /// <summary>This sign behind an Esc begins a code. The last two only begin what the terminal says about itself, see <see cref="TerminalQuestion.IsMissing"/>.</summary>
+    private static bool Begins(ConsoleKeyInfo sign) => sign.KeyChar is '[' or 'O' || (sign.KeyChar is ']' or '_' && TerminalQuestion.IsMissing);
+
     private static bool Follows(Func<bool> isWaiting, List<byte> code)
     {
-        int most = KeyDecoder.Patience(code, TypedAhead.TellsMouse);
+        int most = KeyDecoder.Patience(code, TypedAhead.TellsMouse || TerminalQuestion.IsExpected);
         for (int waited = 0; !isWaiting(); waited += 5)
         {
             if (waited >= most) return false;
