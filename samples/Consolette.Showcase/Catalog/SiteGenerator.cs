@@ -112,6 +112,7 @@ internal sealed partial class SiteWriter
         for (int t = 0; t < ThemeNames.All.Count; t++)
             Save("themes/" + SiteText.Slug(ThemeNames.All[t].Name) + ".css", _book.ThemeCss(t));
         if (_baseUrl is null) return;
+        File.WriteAllBytes(Path.Combine(_directory, LinkPicture.Name), LinkPicture.Png());
         Save("sitemap.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
             + string.Concat(_pages.Select(p => $"<url><loc>{Address(p.File)}</loc></url>\n")) + "</urlset>\n");
         Save("robots.txt", $"User-agent: *\nAllow: /\nSitemap: {Address("sitemap.xml")}\n");
@@ -145,7 +146,19 @@ internal sealed partial class SiteWriter
 
             """);
         if (_baseUrl is not null && kind != Kind.NotFound)
-            html.Append($"<link rel=\"canonical\" href=\"{Address(file)}\">\n<meta property=\"og:url\" content=\"{Address(file)}\">\n");
+        {
+            html.Append($"""
+                <link rel="canonical" href="{Address(file)}">
+                <meta property="og:url" content="{Address(file)}">
+                <meta property="og:image" content="{Address(LinkPicture.Name)}">
+                <meta property="og:image:width" content="{LinkPicture.Width}">
+                <meta property="og:image:height" content="{LinkPicture.Height}">
+                <meta property="og:image:alt" content="{LinkPicture.Text}">
+                <meta name="twitter:card" content="summary_large_image">
+
+                """);
+        }
+
         // A web server shows this page for any address, also for /a/b/c, so the links start at the root of the site.
         if (kind == Kind.NotFound) html.Append(_baseUrl is null ? "<meta name=\"robots\" content=\"noindex\">\n" : $"<meta name=\"robots\" content=\"noindex\">\n<base href=\"{_baseUrl.AbsolutePath}\">\n");
         html.Append($"""

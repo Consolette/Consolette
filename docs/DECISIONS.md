@@ -35,6 +35,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Sizes on the start page count in cells.** `--grid` is the width of one cell, so letters, pictures and edges stand in the same columns, and lines of output touch each other at every zoom.
 - **A live dashboard of the website is a film first.** The library draws 48 pictures for each of three widths, and a page loads only the film that it needs, 2 to 30 kB. The first key brings the library itself, 3 MB, and the same dashboard goes on with it.
 - **The code of a dashboard has one source.** The picture, the page of the showcase and the program to copy are made from the same file. The program gets its numbers from the computer, the pictures from made-up data that is the same every time.
+- **The picture beside a shared link is drawn by the generator.** Blocks and double lines are rectangles, so the PNG needs no font, no browser and no package. Other servers read it by its whole address, so only a site with `--base-url` has one.
 - **A component of the code group is laid out with endless room first** (`CodeText.Fit`). If that fits, the rules for narrow windows never apply, so alone and in a container it looks the same.
 - **Drawing never touches the disk.** Only `ExceptionView.Code()` reads files, once.
 - **Stack traces are read from their text**, not by reflection: this works with AOT and for traces of other computers.

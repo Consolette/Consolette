@@ -13,10 +13,19 @@ internal static class ThemeSample
     public static ScreenBuffer Draw(UiTheme theme)
     {
         using IDisposable scope = ThemeManager.Use(theme);
-        ColumnChart chart = ColumnChart.From(Values, _ => (StyledLine)"", value => value)
-            .Style(ColumnChartStyles.Gradient with { Scale = false, ShowLabels = false, ShowValues = false }).Height(Rows);
         var buffer = ScreenBuffer.Create(Columns, Rows);
-        chart.RenderComponent(buffer, 0, 0, Columns, Rows + 1);
+        Chart(Columns, Rows).RenderComponent(buffer, 0, 0, Columns, Rows + 1);
         return buffer;
+    }
+
+    /// <summary>The same mountains with other measures. The line below them is one more row.</summary>
+    public static ColumnChart Chart(int columns, int rows) => ColumnChart.From(Enumerable.Range(0, columns).Select(i => At((double)i * (Columns - 1) / (columns - 1))), _ => (StyledLine)"", value => value)
+        .Style(ColumnChartStyles.Gradient with { Scale = false, ShowLabels = false, ShowValues = false }).Height(rows);
+
+    /// <summary>The height at any place, also between two values.</summary>
+    private static double At(double place)
+    {
+        int before = Math.Min((int)place, Values.Length - 2);
+        return double.Lerp(Values[before], Values[before + 1], place - before);
     }
 }

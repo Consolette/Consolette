@@ -86,6 +86,58 @@ public sealed partial class SiteGeneratorTests
         Assert.All(Directory.GetFiles(site.Online, "*.html"), file => Assert.Contains($"<meta name=\"theme-color\" content=\"{ground}\">", File.ReadAllText(file)));
     }
 
+    /// <summary>Other servers show it beside a link. They need the whole address, so a site without one has no such picture.</summary>
+    [Fact]
+    public void A_link_to_a_page_has_a_picture()
+    {
+        Assert.False(File.Exists(Path.Combine(site.Plain, LinkPicture.Name)));
+        Assert.DoesNotContain("og:image", site.Read("index.html"));
+        Assert.DoesNotContain("og:image", site.ReadOnline("404.html"));
+        foreach (string file in new[] { "index.html", "table.html" })
+        {
+            Assert.Contains($"<meta property=\"og:image\" content=\"https://example.com/Consolette/{LinkPicture.Name}\">", site.ReadOnline(file));
+            Assert.Contains("<meta name=\"twitter:card\" content=\"summary_large_image\">", site.ReadOnline(file));
+        }
+
+        byte[] picture = File.ReadAllBytes(Path.Combine(site.Online, LinkPicture.Name));
+        UiColor[] dots = LinkPicture.Dots();
+        Assert.Equal((LinkPicture.Width, LinkPicture.Height), Picture.From(picture).Pixels);
+        Assert.Equal(Picture.From(LinkPicture.Width, LinkPicture.Height, (x, y) => dots[y * LinkPicture.Width + x]).ToSvg(100), Picture.From(picture).ToSvg(100));
+        Assert.InRange(picture.Length, 1, 20_000);
+    }
+
+    [Fact]
+    public void The_picture_for_links_is_the_name_above_a_curve() =>
+        Assert.Equal("""
+
+
+
+               █████╗ ████╗ ███╗ ██╗ █████╗ ████╗ ██╗    ██████╗██████╗██████╗██████╗
+              ██╔═══╝██╔═██╗████╗██║██╔═══╝██╔═██╗██║    ██╔═══╝╚═██╔═╝╚═██╔═╝██╔═══╝
+              ██║    ██║ ██║██╔████║╚████╗ ██║ ██║██║    ████╗    ██║    ██║  ████╗
+              ██║    ██║ ██║██║╚███║ ╚══██╗██║ ██║██║    ██╔═╝    ██║    ██║  ██╔═╝
+              ╚█████╗╚████╔╝██║ ╚██║█████╔╝╚████╔╝██████╗██████╗  ██║    ██║  ██████╗
+               ╚════╝ ╚═══╝ ╚═╝  ╚═╝╚════╝  ╚═══╝ ╚═════╝╚═════╝  ╚═╝    ╚═╝  ╚═════╝
+
+
+                          ▄▆██▆▅▁                                               ▄▅▃
+                        ▃████████▄                 ▃▆█▇▆▄                     ▃█████▄
+                      ▂▇███████████▃             ▄████████▃                 ▁▆███████▇▂
+                    ▁▅██████████████▇▃         ▃▇██████████▇▂              ▄███████████
+                   ▄███████████████████▅▃▁ ▁▃▅███████████████▅           ▂▇████████████
+                 ▃▇████████████████████████████████████████████▄▁      ▂▅██████████████
+              ▂▅█████████████████████████████████████████████████▆▄▂▄▅▇████████████████
+            ▆██████████████████████████████████████████████████████████████████████████
+            ███████████████████████████████████████████████████████████████████████████
+            """, ScreenText.Plain(LinkPicture.Draw(UiThemes.Aurora)));
+
+    /// <summary>The ground, both ends of the name, a line behind a letter and the gap beside it, the edge of a half block, and the last row.</summary>
+    [Theory]
+    [InlineData(4, 4, "#0f1220"), InlineData(34, 130, "#5eead4"), InlineData(1150, 100, "#f174b9"), InlineData(138, 101, "#3f828c"), InlineData(134, 111, "#0f1220")]
+    [InlineData(226, 357, "#0f1220"), InlineData(226, 358, "#f472b6"), InlineData(600, 629, "#5eead4")]
+    public void The_picture_for_links_has_the_colors_of_the_library(int x, int y, string color) =>
+        Assert.Equal(UiColor.Parse(color), LinkPicture.Dots()[y * LinkPicture.Width + x]);
+
     [Fact]
     public void A_component_opens_with_its_best_example()
     {

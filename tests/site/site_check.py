@@ -264,6 +264,9 @@ def broken_links(site):
                 yield f"{name}: broken link {link}"
             elif part and part not in parts.get(target, {part}):
                 yield f"{name}: no part {part} in {target}"
+        for picture in re.findall(r'<meta property="og:image" content="([^"]*)"', text):  # with the whole address, for other servers
+            if not os.path.exists(os.path.join(site, picture.rpartition("/")[2])):
+                yield f"{name}: broken picture {picture}"
 
 
 CHROMES = 1 if platform.system() == "Darwin" else max(1, min(4, os.cpu_count() or 1))
