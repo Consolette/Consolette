@@ -33,6 +33,8 @@ public sealed class CatalogPage(Entry entry, string? name = null, int selected =
 
     public override bool IsTyping => Playing?.IsTyping ?? false;
 
+    public override bool HasMark => Playing?.HasMark ?? false;
+
     public override bool HandlesEscape => _isPlaying;
 
     public override void HandleKey(ConsoleKeyInfo key)

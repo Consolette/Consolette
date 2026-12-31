@@ -148,6 +148,9 @@ public sealed class PlaySession
     /// <summary>Gives a key by its name: "a", "Enter", "ArrowDown", "Backspace", "Ctrl+A". The names of a web page work as they are.</summary>
     public bool Press(string key) => Press(KeyNames.Parse(key));
 
+    /// <summary>True while a text is marked in the component. Ctrl+C copies it then, see <see cref="Copy"/>.</summary>
+    public bool HasMark => Live(stage => stage.Marked()) is not null;
+
     /// <summary>
     /// Ctrl+C for a text that is marked, or Ctrl+X when it <paramref name="cuts"/>: returns the text for a clipboard and gives the key to the component.
     /// Null when nothing is marked. Then the component gets no key, because this one would end it.

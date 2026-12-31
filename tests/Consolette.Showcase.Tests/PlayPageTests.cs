@@ -60,6 +60,40 @@ public class PlayPageTests
         .Enter().See("❯ London").Down().See("❯ Leeds")).See("▶ Style").Look(window => Assert.DoesNotContain("This has the keys", window.Text))
         .Escape().Escape().Type("q"));
 
+    private static UiKeys Ctrl(UiKeys keys, ConsoleKey key) => keys.Press(key, with: ConsoleModifiers.Control);
+
+    /// <summary>play_check.py does the same in a real terminal, where Ctrl+C is not a key but ends a program.</summary>
+    [Fact]
+    public void Ctrl_C_copies_a_marked_text_and_Ctrl_X_cuts_it() => Run("TextBox", keys =>
+    {
+        keys.Tab().Enter().Type("Ann Smith").Press(ConsoleKey.LeftArrow, 5, ConsoleModifiers.Shift).See("Ctrl+C copy");
+        Ctrl(keys, ConsoleKey.C).See("ℹ The marked text is in the clipboard").See("Ann Smith").Look(window => Assert.DoesNotContain("Ctrl+C copy", window.Text));
+        keys.Press(ConsoleKey.LeftArrow, 4, ConsoleModifiers.Shift).See("Ctrl+X cut").Look(window => Assert.DoesNotContain("clipboard", window.Text));
+        Ctrl(keys, ConsoleKey.X).See("ℹ The marked text is in the clipboard").See("Smith").Look(window => Assert.DoesNotContain("Ann", window.Text));
+        Ctrl(keys, ConsoleKey.V).See("Ann Smith"); // what was cut comes back
+        Back(keys).See("▶ Style").Escape().Escape().Type("q");
+    });
+
+    [Theory]
+    [InlineData("TextBox", true)]
+    [InlineData("PasswordBox", false)] // a secret stays in its field
+    [InlineData("Select", false)]
+    [InlineData("Rule", false)]
+    public void A_page_wants_Ctrl_C_only_while_a_text_is_marked(string name, bool marks)
+    {
+        var page = new CatalogPage(Catalog.Catalog.Entries.Single(entry => entry.Name == name));
+        void Press(ConsoleKey key, char letter = '\0', bool shift = false) => page.HandleKey(new ConsoleKeyInfo(letter, key, shift, false, false));
+        Assert.False(page.HasMark);
+        Press(ConsoleKey.Tab);
+        Press(ConsoleKey.Enter, '\r');
+        Press(ConsoleKey.A, 'a');
+        Assert.False(page.HasMark);
+        Press(ConsoleKey.LeftArrow, shift: true);
+        Assert.Equal(marks, page.HasMark);
+        page.HandleKey(new ConsoleKeyInfo('\u0005', ConsoleKey.E, false, false, true)); // the knobs have the keys again
+        Assert.False(page.HasMark);
+    }
+
     [Fact]
     public void Esc_twice_gives_the_keys_back() => Run("TextBox", keys => keys
         .Tab().Enter().Type("q").See("? Project name  q").Escape().See("Left with Esc").Escape().See("▶ Style") // q was a letter

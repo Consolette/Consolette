@@ -19,9 +19,11 @@ public static class App
         UI.FullScreen(screen =>
         {
             screen.Mouse();
+            using var ctrlC = new CtrlC();
             while (true)
             {
                 screen.Show(() => page.View(screen.Width, screen.Height));
+                ctrlC.IsKey = page.HasMark;
                 // A page that moves is drawn again without a key.
                 if ((page.IsAnimated ? screen.ReadKey(Frame) : screen.ReadKey()) is not { } key) continue;
 

@@ -9,7 +9,7 @@ usage: python3 tests/terminal/play_check.py [--show]
   3. c puts exactly the code of the picture into the clipboard, or says that the terminal cannot do that;
   4. what moves goes on without a key, stands still at its end and starts again with Enter;
   5. in a narrower or wider window the knobs go below the picture or beside it, and nothing of the old picture is left;
-  6. q, Esc and Ctrl+C leave a clean terminal, also while the component has the keys;
+  6. q, Esc and Ctrl+C leave a clean terminal, also while the component has the keys; while a text is marked Ctrl+C copies it;
   7. the film of a dialog stays long enough at every picture to read it.
 Needs a finished Release build. Works on macOS and Linux. Runs in under a minute.
 """
@@ -21,7 +21,7 @@ import resize_check as rc
 from input_check import CTRL_C, DOWN, ENTER, ESC, RIGHT, UP
 
 SHOWCASE = os.path.join(ic.ROOT, "samples", "Consolette.Showcase", "bin", "Release", "net10.0", "Consolette.Showcase.dll")
-CTRL_E = b"\x05"
+CTRL_E, CTRL_V, SHIFT_LEFT = b"\x05", b"\x16", b"\x1b[1;2D"
 
 
 class App(ic.Tool):
@@ -153,6 +153,19 @@ def moves():
     return t.leave("q")
 
 
+def cannot_copy_a_mark():
+    t = App("textbox", env={"TERM_PROGRAM": "Apple_Terminal"})
+    t.keys(ENTER, "Ann ", *[SHIFT_LEFT] * 4)
+    t.see("Ctrl+C copy")
+    t.keys(CTRL_C)
+    t.see("This terminal cannot copy, but Ctrl+V has the text", without=("Ctrl+C copy",))
+    if b"\x1b]52;" in t.raw:
+        t.problem.append("the terminal gets a text for the clipboard all the same")
+    t.keys(CTRL_V)
+    t.see("Ann Ann", without=("cannot copy",))
+    return t.leave(CTRL_C)
+
+
 def films():
     t, began = App("dialog", tried=False), []
     for picture in ("✓ Send the report?", "▐ Yes ▌", "▐ No ▌", "▐ Yes ▌", "✓ Send the report?"):
@@ -186,9 +199,27 @@ def ctrl_c():
     return t.leave(CTRL_C)
 
 
+def copies_a_mark():
+    t = App("textbox")
+    t.keys(ENTER, "Ann Smith", *[SHIFT_LEFT] * 5)
+    t.see("Ctrl+C copy")
+    t.keys(CTRL_C)
+    t.see("The marked text is in the clipboard", without=("Ctrl+C copy",))
+    copied = [base64.b64decode(code).decode() for code in re.findall(rb"\x1b\]52;c;([A-Za-z0-9+/=]+)", t.raw)]
+    if copied != ["Smith"]:
+        t.problem.append(f"wrong text in the clipboard: {copied}")
+    t.keys(SHIFT_LEFT)
+    t.see("Ctrl+C copy")
+    t.keys(RIGHT)
+    t.see("Ann Smith", without=("Ctrl+C copy",))
+    return t.leave(CTRL_C)  # nothing is marked any more, so it ends the program as always
+
+
 CASES = {"a question gets the keys": question, "Esc twice": esc_twice, "letters are text or commands": letters, "the clipboard": copy,
          "a terminal without a clipboard": cannot_copy,
-         "what moves": moves, "the film of a dialog": films, "other windows": windows, "Ctrl+C": ctrl_c}
+         "what moves": moves, "the film of a dialog": films, "other windows": windows, "Ctrl+C": ctrl_c,
+         "Ctrl+C with a marked text": copies_a_mark,
+         "a marked text without a clipboard": cannot_copy_a_mark}
 
 
 def run(name):

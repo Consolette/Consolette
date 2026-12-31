@@ -40,6 +40,9 @@ public abstract class ShowcasePage
     /// <summary>True while letters are text, so q does not quit.</summary>
     public virtual bool IsTyping => false;
 
+    /// <summary>True while a text is marked that the page copies with Ctrl+C. Then this key does not end the program.</summary>
+    public virtual bool HasMark => false;
+
     /// <summary>True when Esc first closes something in the page. The page says with <see cref="TakeClosed"/> when it is done.</summary>
     public virtual bool HandlesEscape => false;
 

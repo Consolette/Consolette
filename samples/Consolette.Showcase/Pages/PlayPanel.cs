@@ -17,7 +17,7 @@ internal sealed class PlayPanel
     private readonly ScrolledView _scroll = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _shownAt;
-    private bool _hasKeys, _wasEscape;
+    private bool _hasKeys, _wasEscape, _hasMark;
     private string? _news;
 
     /// <param name="component">The name of the component in the catalog.</param>
@@ -35,6 +35,9 @@ internal sealed class PlayPanel
 
     /// <summary>True while letters go to the component or into a text.</summary>
     public bool IsTyping => _hasKeys || _knobs.IsTyping;
+
+    /// <summary>True while a text is marked in the component. Ctrl+C belongs to it then.</summary>
+    public bool HasMark => _hasKeys && _hasMark;
 
     /// <summary>True while the component moves.</summary>
     public bool IsMoving => _session.Moves && !_session.IsDone;
@@ -81,9 +84,18 @@ internal sealed class PlayPanel
         bool isEscape = key.Key == ConsoleKey.Escape;
         bool goesBack = key.Key == ConsoleKey.E && key.Modifiers.HasFlag(ConsoleModifiers.Control) || isEscape && (_wasEscape || _session.IsDone);
         if (goesBack) _hasKeys = false;
+        else if (_hasMark && key is { Modifiers: ConsoleModifiers.Control, Key: ConsoleKey.C or ConsoleKey.X }) CopyMarked(cuts: key.Key == ConsoleKey.X);
         else if (!_session.IsDone) _session.Press(key);
         else if (key.Key == ConsoleKey.Enter) _session.Restart();
         _wasEscape = isEscape && !goesBack;
+        _hasMark = _hasKeys && _session.HasMark;
+    }
+
+    /// <summary>The component runs in memory, where nobody has a clipboard. So the page copies for it.</summary>
+    private void CopyMarked(bool cuts)
+    {
+        if (_session.Copy(cuts) is not { } text) return;
+        _news = UI.Copy(text) ? "The marked text is in the clipboard" : "This terminal cannot copy, but Ctrl+V has the text";
     }
 
     private void Copy() => _news = UI.Copy(_session.Code) ? "The code is in the clipboard" : "This terminal cannot copy, use the mouse";
