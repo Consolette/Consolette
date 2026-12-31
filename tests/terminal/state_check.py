@@ -255,6 +255,17 @@ def without_zero(said):
     return [one for one in said if not one.startswith("working 0%")]
 
 
+def fits(said, expected):
+    """Between two pictures the work can go on, so a percent that nobody waited for may be missing, each one by itself."""
+    said = list(said)
+    for one in expected:
+        if said[:1] == [one]:
+            del said[0]
+        elif one != "working 100% Copy":
+            return False
+    return not said
+
+
 def case_typed(app, folder):
     t = Terminal([*app, "copy"])
     copy(t)
@@ -674,8 +685,7 @@ def job(item):
         t, code, expected, *reader = CASES[name](app, folder)
         ended = t.end()
         said = reader[0](t.raw) if reader else without_zero(heard(t.raw))
-        # Between two pictures the work can go on, so a percent that nobody waited for may be missing.
-        problems = [] if said == expected or said == [one for one in expected if one != "working 100% Copy"] else [f"it has said {said}", f"expected is {expected}"]
+        problems = [] if fits(said, expected) else [f"it has said {said}", f"expected is {expected}"]
         if ended is None:
             problems.append("it does not end")
         elif code is not None and ended != code:
