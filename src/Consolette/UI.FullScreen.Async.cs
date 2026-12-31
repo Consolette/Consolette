@@ -245,11 +245,10 @@ public sealed partial class UiScreen
         }
     }
 
-    /// <summary>Lets the time pass that the test waits before its next key. False when the time of the program is over first.</summary>
-    private bool WaitsFor(UiKeys keys, TimeSpan? timeout)
+    /// <summary>Lets the time pass that the test waits before its next key. False when the time of the program, which <paramref name="began"/> then, is over first.</summary>
+    private bool WaitsFor(UiKeys keys, TimeSpan? timeout, long began)
     {
         TimeProvider clock = _output.Clock;
-        long began = clock.GetTimestamp();
         // Who only looks whether there is a key does something else meanwhile, and that takes some time too.
         TimeSpan? limit = timeout is not { } time || time == Timeout.InfiniteTimeSpan ? null : time.TotalMilliseconds < Beat ? TimeSpan.FromMilliseconds(Beat) : time;
         while (limit - clock.GetElapsedTime(began) is not { Ticks: <= 0 })

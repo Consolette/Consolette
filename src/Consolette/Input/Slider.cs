@@ -216,7 +216,7 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
 
     private protected override bool IsAscii => SlideLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private static decimal Exact(T value) => Math.Clamp(decimal.CreateSaturating(value), -Largest, Largest);
 

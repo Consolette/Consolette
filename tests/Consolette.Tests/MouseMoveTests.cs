@@ -151,4 +151,39 @@ public sealed class MouseMoveTests
         Assert.Equal("nothing nothing drags moves drags nothing nothing", Nested(outer: false, inner: true));
         Assert.Equal("nothing nothing nothing nothing nothing nothing nothing", Nested(outer: false, inner: false));
     }
+
+    // ---------- hints ----------
+
+    [Fact]
+    public void Only_a_picture_with_a_hint_wants_every_movement()
+    {
+        bool hint = false;
+        UiComponent Draw() => hint ? new Pane("Reload").Hint("Loads the data again") : new Pane("Reload");
+        void Run(UiScreen screen)
+        {
+            screen.Mouse();
+            screen.Run(Draw, own => own.On("a", "hint", () => hint = !hint).On("d", "ask", () => UI.Dialog("Sure?")));
+        }
+
+        // A question on the window needs only the clicks.
+        Assert.Equal("drags moves drags moves drags nothing", Told(Run, (keys, look) => keys.Look(look).Type("a").Look(look).Type("d").Look(look).Escape().Look(look).Type("a").Look(look).Type("q")));
+        hint = true;
+        Assert.Equal("moves nothing", Told(Run, (keys, look) => keys.Look(look).Type("q")));
+        Assert.Equal("nothing nothing", Told(screen => screen.Run(Draw), (keys, look) => keys.Look(look).Type("q")));
+    }
+
+    [Theory]
+    [InlineData(true, true, "moves moves moves nothing")]
+    [InlineData(true, false, "moves moves moves nothing")]
+    [InlineData(false, true, "drags moves drags nothing")]
+    [InlineData(false, false, "drags drags drags nothing")]
+    public void A_window_on_another_one_takes_no_movements_away_from_it(bool below, bool above, string told)
+    {
+        UiComponent Draw(bool hint) => hint ? new Pane("Reload").Hint("Loads the data again") : new Pane("Reload");
+        Assert.Equal(told, Told(screen =>
+        {
+            screen.Mouse();
+            screen.Run(() => Draw(below), own => own.On("w", "window", () => UI.FullScreen(inner => inner.Run(() => Draw(above)))));
+        }, (keys, look) => keys.Look(look).Type("w").Look(look).Type("q").Look(look).Type("q")));
+    }
 }

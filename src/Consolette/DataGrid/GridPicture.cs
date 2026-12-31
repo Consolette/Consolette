@@ -40,7 +40,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
 
     private protected override bool IsAscii => _style.Ascii || Marks.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     internal override IEnumerable<UiComponent> Nested => [ToTable()];
 

@@ -325,7 +325,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (_form is not null) ((IQuestion)_form).Reset();
     }
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override Row Describe(string answer, UiTheme theme)
     {

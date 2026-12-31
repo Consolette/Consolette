@@ -170,6 +170,16 @@ public static class FullScreenExamples
                 UI.FullScreen(() => notes, keys => keys.Mouse());
                 """,
         },
+        Movie.Played("FullScreen", "Hints", "What something is for, beside the pointer that rests on it. The next one comes at once, and F1 shows the one of the active part.",
+            """
+            UI.FullScreen(
+                () => new Columns(
+                    new Pane("Load").OnClick(() => UI.Toast("Loaded")).Hint("Reads the file again"),
+                    new Pane("Save").OnClick(() => UI.Toast("Saved")).Hint("Writes all changes into the file")),
+                keys => keys.Mouse());
+            """,
+            Hints,
+            (keys, look) => keys.Look(look).Point(3, 1).Wait(0.6).Look(look).Point(11, 1).Look(look).Click(11, 1).Look(look).Type("q"), still: 1),
         Example.Of("FullScreen", "Work that waits", "With \"await\" the picture follows the window while your code waits. Every thread can call Refresh.",
             () => Orders("Loading …"),
             code: """
@@ -273,6 +283,12 @@ public static class FullScreenExamples
         TextArea notes = new TextArea("Notes").StartWith("Call Ann and Evan\nThey moved to Leeds\n\nCheck the order of March");
         return Window(() => notes, names => names.Mouse(), keys);
     }
+
+    private static void Hints() => UI.FullScreen(
+        () => new Columns(
+            new Pane("Load").OnClick(() => UI.Toast("Loaded")).Hint("Reads the file again"),
+            new Pane("Save").OnClick(() => UI.Toast("Saved")).Hint("Writes all changes into the file")),
+        keys => keys.Mouse());
 
     private static UiComponent Orders(string text) => new Pane(text).Title("Orders").Height(5).Expand();
 

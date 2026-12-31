@@ -170,10 +170,11 @@ public sealed partial class UiScreen
 
     private ScreenBuffer WithToasts(ScreenBuffer page)
     {
-        if (_toasts is null || _toasts.IsEmpty) return page;
+        if (_toasts is null or { IsEmpty: true } && _hint is not { At: not null }) return page;
         var frame = ScreenBuffer.Create(page.Width, page.Height);
         frame.Start(page);
-        _toasts.Cover(frame, ThemeManager.Current);
+        _toasts?.Cover(frame, ThemeManager.Current);
+        DrawHint(frame);
         return frame;
     }
 

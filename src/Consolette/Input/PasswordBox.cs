@@ -41,7 +41,7 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
 
     private protected override bool IsSecret => true;
 
-    private protected override string Hint => HasDefault ? Said("Enter keeps the old one") : string.Empty;
+    private protected override string Aside => HasDefault ? Said("Enter keeps the old one") : string.Empty;
 
     private protected override bool TryRead(out string answer, out string problem)
     {

@@ -122,7 +122,7 @@ public abstract class TextPrompt<TSelf, TResult> : Prompt<TSelf, TResult> where 
         Editor.Owner = this;
         if (Shape is not null && !(UI.Plain && Editor.Text.Length == 0)) return Shape.Show(Editor, room, active, theme, Caret.Style(theme));
         string behind = Behind.Length > 0 && Behind.Length + 6 < room ? " " + Behind : string.Empty;
-        string after = Editor.Text.Length > 0 ? active && !Editor.IsMarked ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Hint : string.Empty;
+        string after = Editor.Text.Length > 0 ? active && !Editor.IsMarked ? Ghost : string.Empty : QuietText is { Length: > 0 } quiet ? quiet : InForm && !UI.Plain ? Aside : string.Empty;
         // Without colors nobody could tell it from the typed text.
         if (PlainText.HidesQuiet && after.Length > 0) after = Editor.Text.Length == 0 ? $"({after})" : string.Empty;
         Row row = Editor.Show(room - CharacterWidth.Width(behind), active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), after, MaskText, Colors?.Of(Editor.Text, theme));

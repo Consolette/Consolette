@@ -128,7 +128,7 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     private protected override bool IsAscii => (_style ?? UI.Prompts.ListStyle).Ascii || base.IsAscii;
 
     // The cursor stands on the default.
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override bool Ends(ConsoleKeyInfo key) => Browser.IsEnd(key);
 

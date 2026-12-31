@@ -164,7 +164,7 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 
     private protected override bool IsAscii => ColorLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private void Place()
     {

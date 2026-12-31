@@ -70,7 +70,7 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override bool IsAscii => StarLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override void DefaultChanged(int value) => _value = Math.Clamp(value, 0, _high);
 

@@ -143,8 +143,9 @@ public sealed partial class UiScreen
 
     private void ShowAllKeys(ScreenKeys keys)
     {
-        var names = KeyHelp.Own([.. NamesOf(keys), .. OfPart(keys), .. General(keys, all: true)]);
-        List<Row> rows = new Pane(names.ShowAll()).Title(Said("Keys")).Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
+        UiComponent names = KeyHelp.Own([.. NamesOf(keys), .. OfPart(keys), .. General(keys, all: true)]).ShowAll();
+        if (Focused() is { } here && HintOf(here) is { } hint) names = new Stack(hint, names).Gap(1);
+        List<Row> rows = new Pane(names).Title(Said("Keys")).Style(PaneStyles.Rounded).RowsFor(Overlay.Room(Width));
         if (_plain) _output.Print(names);
         else Lay(_allKeys = new Layer(new LayerPlace(OverlayStyles.Focus, Spot.Center)) { Rows = rows });
     }

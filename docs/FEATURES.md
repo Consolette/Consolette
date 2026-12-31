@@ -356,6 +356,7 @@ public sealed class Member
 | Do something with the row that was clicked | `UI.FullScreen(new DataGrid<string>(names).OnClick(name => UI.Toast(name)), keys => keys.Mouse())` | yes, one click is enough |
 | A menu with the right button | `UI.FullScreen(() => new Pane("Orders").OnMenu(menu => menu.Add("Export", () => UI.Toast("Saved"))), keys => keys.Mouse())` | yes, on every component: it opens at the pointer, and with Shift+F10 at the cursor |
 | A menu for every row | `UI.FullScreen(new Select<string>("Page").Items(names).OnMenu((menu, page) => menu.Add("Open", () => UI.Toast(page)).Line().Add("Delete", "Del", () => { }, Tone.Error)), keys => keys.Mouse())` | yes, in lists, trees and tables, filled anew each time |
+| A hint beside the pointer | `UI.FullScreen(() => new Pane("Reload").Hint("Loads the data again"), keys => keys.Mouse())` | yes, on every component: after half a second, and F1 shows the one of the active part |
 | Mark typed text with the mouse | `UI.FullScreen(() => new TextArea("Notes").StartWith("Call Ann"), keys => keys.Mouse())` | yes: pull the pointer over it, two clicks take a word and three the line, Shift and a click everything up to there |
 | Move, sort and filter in a table | `UI.Browse(servers)` | yes |
 | Open and close a tree with the keys | `UI.Browse(Tree.FromPaths(["src/a.cs", "src/b.cs"]))` | yes: → opens, ← closes, `+` and `-` do it with all; in every other window too, without a line of code |

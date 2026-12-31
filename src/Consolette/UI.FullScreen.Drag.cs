@@ -64,6 +64,7 @@ public sealed partial class UiScreen
         if (!_pressed) return false;
         if (_keys is null && MouseReport.Of(_key) is { Action: MouseAction.Menu } press) return !HasMenu(press); // a program knows this button only when it has a menu
         if (DragOf(_key) is not { } report) return false;
+        if (report.Action == MouseAction.Move) Hover(report);
         moves |= Handing(() => Drag(report, Focused() as IQuestion));
         return true;
     }
@@ -79,17 +80,20 @@ public sealed partial class UiScreen
         return takes;
     }
 
-    /// <summary>The same for the keys of a test, which do not wait. Every movement is seen.</summary>
-    private void TakeNext()
+    /// <summary>The same for the next key of a test, which does not wait. Time can pass after every movement, and each of them is seen.</summary>
+    private bool TakesNext()
     {
+        DrawOld();
+        Take();
         bool moves = false;
-        do
-        {
-            if (moves) Wake();
-            moves = false;
-            if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw();
-            Take();
-        }
-        while (Follows(ref moves));
+        if (!Follows(ref moves)) return true;
+        if (moves) Wake();
+        return false;
+    }
+
+    /// <summary>The user sees the newest picture before the next key.</summary>
+    private void DrawOld()
+    {
+        if (_draw is not null && !_plain && (_stale || IsUnknown)) Draw();
     }
 }

@@ -214,8 +214,13 @@ public sealed partial class UiScreen : IDisposable
     {
         if (ReaderFor(timeout) is IKeySource console) return WaitFor(console, timeout) ? Taken() : null;
         _turn?.WaitForOthers();
-        if (_reader is UiKeys keys && !WaitsFor(keys, timeout)) return null;
-        TakeNext();
+        long began = _output.Clock.GetTimestamp();
+        do
+        {
+            DrawOld();
+            if (_reader is UiKeys keys && !WaitsFor(keys, timeout, began)) return null;
+        }
+        while (!TakesNext());
         return Taken();
     }
 
@@ -257,7 +262,12 @@ public sealed partial class UiScreen : IDisposable
 
     private ConsoleKeyInfo Taken()
     {
-        if (_pressed) _output.Teller?.IsHere();
+        if (_pressed)
+        {
+            _output.Teller?.IsHere();
+            DropHint();
+        }
+
         if (_pressed && MouseReport.Of(_key) is null) Typed();
         if (_pressed && PromptLoop.IsCtrlC(_key) && (_isClicked || CopyKey.Ends(_reader)))
         {
@@ -354,6 +364,7 @@ public sealed partial class UiScreen : IDisposable
         LayOver(frame);
         if (_toasts is { IsEmpty: false } toasts) toasts.Draw(frame.Width, frame.Height, ThemeManager.Current);
         _clicks = HasMouse || _marked || _layers.Length > 0 ? ClickMap.Take(frame) : null;
+        SettleHint();
         Write(frame, used);
     }
 
@@ -448,6 +459,7 @@ public sealed partial class UiScreen : IDisposable
             if (!_open) return;
             _open = false;
             CopyKey.Forget(this);
+            ForgetHint();
             _toasts?.Hold();
             if (_typing && IsInside) WriteCodes(Caret.Hide);
             _typing = false;
@@ -513,6 +525,7 @@ public sealed partial class UiScreen : IDisposable
         _connection?.Forget(HangUp);
         if (_hungUp?.IsCancellationRequested == true) _connection!.DropCtrlC();
         EndToasts();
+        EndHints();
         EndWatch();
         if (_session is null) return;
         AppDomain.CurrentDomain.ProcessExit -= Leave;

@@ -72,7 +72,7 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
 
     private protected override bool IsAscii => TimeLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     /// <summary>The start is only read when somebody looks, because the settings can come in any order.</summary>
     private TimeParts Begun()

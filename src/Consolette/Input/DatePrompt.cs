@@ -158,7 +158,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
 
     private protected override bool IsAscii => DayLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected DateOnly Now => DayOf(UI.Output.Clock.GetLocalNow().DateTime);
 

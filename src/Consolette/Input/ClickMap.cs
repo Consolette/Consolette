@@ -219,7 +219,7 @@ internal abstract class ClickSpot : IKeyTaker
     public bool TakeKey(ConsoleKeyInfo key) => false;
 }
 
-/// <summary>A component that does something when it is clicked, or has a menu.</summary>
+/// <summary>A component that does something when it is clicked, or has a menu or a hint.</summary>
 internal sealed class ComponentSpot : ClickSpot
 {
     /// <summary>What a click does, or null.</summary>
@@ -227,6 +227,9 @@ internal sealed class ComponentSpot : ClickSpot
 
     /// <summary>Opens the menu at this place of a window. False when nothing stands in it. Null when there is none.</summary>
     public Func<UiScreen, (int Column, int Row)?, bool>? Menu { get; set; }
+
+    /// <summary>What stands beside the pointer that rests on it, or null.</summary>
+    public StyledLine? Hint { get; set; }
 
     /// <summary>The one around it in the last picture. It gets what means nothing here.</summary>
     public ComponentSpot? Outer { get; set; }

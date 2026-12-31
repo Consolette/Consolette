@@ -238,7 +238,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     private protected override string Clean(string text) => ExternalEditor.Clean(text);
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override Row Describe(string answer, UiTheme theme)
     {

@@ -417,7 +417,7 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
         TurnTo(_pages[0], last: false);
     }
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override Row Describe(TResult answer, UiTheme theme)
     {

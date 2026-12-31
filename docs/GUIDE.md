@@ -634,6 +634,17 @@ Every other component has a menu too: `new Pane("Orders").OnMenu(menu => menu.Ad
 menu of the inner one opens. Shift+F10 opens it at the cursor, also without a mouse and in a terminal that keeps the right button for a menu of its
 own. With async work, as in `.Add("Restart", async () => await Restart(server))`, the window goes on meanwhile.
 
+`Hint` says what something is for. It comes when the pointer rests there for half a second, and F1 shows the one of the active part above all
+keys:
+
+```csharp
+UI.FullScreen(
+    () => new Columns(
+        new Pane("Load").OnClick(() => UI.Toast("Loaded")).Hint("Reads the file again"),
+        new Pane("Save").OnClick(() => UI.Toast("Saved")).Hint("Writes all changes into the file")),
+    keys => keys.Mouse());
+```
+
 In a text that is typed the pointer does what it does everywhere: pull it over some letters to mark them, two clicks take a word and three
 the line, Shift and a click takes everything up to there. A long text scrolls while the pointer rests below it.
 

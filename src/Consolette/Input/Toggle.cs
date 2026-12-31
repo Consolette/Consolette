@@ -49,7 +49,7 @@ public sealed partial class Toggle : Prompt<Toggle, bool>
 
     private protected override bool IsAscii => SwitchLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => string.Empty;
+    private protected override string Aside => string.Empty;
 
     private protected override void DefaultChanged(bool value) => _value = value;
 

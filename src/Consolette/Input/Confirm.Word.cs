@@ -26,7 +26,7 @@ public sealed partial class Confirm
 
     private bool IsTyped => string.Equals(_typed!.Text.Trim(), _word, StringComparison.Ordinal);
 
-    private protected override string Hint => _word is null ? string.Empty : Said($"type {_word} to say yes");
+    private protected override string Aside => _word is null ? string.Empty : Said($"type {_word} to say yes");
 
     private bool TryReadWord(out bool answer, out string problem)
     {
@@ -44,7 +44,7 @@ public sealed partial class Confirm
     private PromptParts WordParts(UiTheme theme, bool active)
     {
         UiStyle letters = IsTyped ? Color(true, theme).Bold() : theme.TextStyle;
-        string example = InForm && _typed!.Text.Length == 0 ? Hint : string.Empty; // the form shows the label itself, so the text to type stands in the field
+        string example = InForm && _typed!.Text.Length == 0 ? Aside : string.Empty; // the form shows the label itself, so the text to type stands in the field
         return With(theme, typed: true, field: room => _typed!.Show(room, active, letters, theme.MutedStyle, theme.TextStyle.Reverse(true), example),
             keys: room => PromptLook.Keys(room, string.Empty, theme, ("Enter", IsTyped ? "yes" : "no"), ("Esc", "cancel")));
     }

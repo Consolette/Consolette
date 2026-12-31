@@ -329,7 +329,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     }
 
     /// <summary>What stands in parentheses behind the question, for example the default.</summary>
-    private protected virtual string Hint => HasDefault ? string.Concat(Describe(_default!, ThemeManager.Current).Select(s => s.Text)) : string.Empty;
+    private protected virtual string Aside => HasDefault ? string.Concat(Describe(_default!, ThemeManager.Current).Select(s => s.Text)) : string.Empty;
 
     /// <summary>True for the key that answers.</summary>
     private protected virtual bool Ends(ConsoleKeyInfo key) => key.Key == ConsoleKey.Enter;
@@ -466,7 +466,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     {
         Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
         bool words = UI.Plain && IsDrawn;
-        string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Hint;
+        string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Aside;
         if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
         if (question.Count > 0 && _seconds >= 0 && ShowsSeconds) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
         // With the mouse no new row comes: the text could move away below the pointer, and the next click would miss it.

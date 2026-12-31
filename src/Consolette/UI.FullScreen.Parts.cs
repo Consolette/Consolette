@@ -16,7 +16,10 @@ public sealed partial class UiScreen
         /// <summary>A view that was made new for this picture goes on where the one was that stood there before.</summary>
         public List<(ILevelView Old, ILevelView New)> Heirs { get; } = [];
 
-        /// <summary>The component with work or a menu that is drawn now. What is drawn meanwhile stands in it.</summary>
+        /// <summary>A component has a hint.</summary>
+        public bool Hints { get; set; }
+
+        /// <summary>The component with work, a menu or a hint that is drawn now. What is drawn meanwhile stands in it.</summary>
         public ComponentSpot? Spot { get; set; }
 
         /// <summary>The first component that has a menu.</summary>
@@ -240,7 +243,7 @@ public sealed partial class UiScreen
             T picture = Meeting();
             if (Settle()) picture = Meeting();
             _seenParts = _meeting!.Parts;
-            (_menu, _around, _sleeps) = (_meeting.Menu, _meeting.Around, _meeting.Sleeps);
+            (_menu, _around, _sleeps, _hints) = (_meeting.Menu, _meeting.Around, _meeting.Sleeps, _meeting.Hints);
             return picture;
         }
         finally

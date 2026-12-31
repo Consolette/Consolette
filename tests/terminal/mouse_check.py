@@ -20,7 +20,9 @@ var towns = new Select<string>("Town").Items("Ann", "Evan", "Marty").OnMove(to =
     .OnMenu((menu, who) => menu.Add("Greet " + who, () => answer = "hello " + who).Add("Wave", () => answer = "wave " + who).Line()
         .Add("Crash", () => throw new InvalidOperationException("boom in the menu")));
 var name = new TextBox("Name").Default("London");
-UiComponent Draw() => new Stack($"count {count}, town {town}, answer {answer}", UI.Line("add one").OnClick(() => count++), towns, name);
+UiComponent add = UI.Line("add one").OnClick(() => count++);
+if (args[0] == "hint") add = add.Hint("Counts by one");
+UiComponent Draw() => new Stack($"count {count}, town {town}, answer {answer}", add, towns, name);
 bool normal = UI.FullScreen(screen =>
 {
     if (args[0] != "none") screen.Mouse();
@@ -63,7 +65,7 @@ def check(job):
     if "ctrl+z" in name:
         app = [*fc.JOB, *app]
     rc.Screen = Watched
-    r = rc.Run([*app, "none" if name == "without" else "mouse"], *((30, 200) if "exception" in name else (16, 70)), "close", limit=20)
+    r = rc.Run([*app, "none" if name == "without" else "hint" if name.startswith("hint") else "mouse"], *((30, 200) if "exception" in name else (16, 70)), "close", limit=20)
     problems = []
     count = lambda t: sum(t in l for l in r.lines())
 
@@ -93,6 +95,11 @@ def check(job):
         mouse(text, "\x1b[<2;@M\x1b[<2;@m")
         expect(lambda: count("Greet") == 1, f"the right button opens no menu on '{text}'")
         expect(lambda: 1003 in r.screen.on, "an open menu does not know where the pointer is")
+
+    def rest(text):
+        """The pointer rests on the text until the hint is there."""
+        mouse(text, "\x1b[<35;@M")
+        expect(lambda: count("Counts by one") == 1, f"the pointer rests on '{text}', but there is no hint")
 
     def is_closed(why):
         expect(lambda: count("Greet") == 0, f"the menu is still there {why}")
@@ -212,6 +219,46 @@ def check(job):
         right_click("Evan")
         r.process.send_signal(signal.SIGTERM)
         code = None
+    elif name == "hint":
+        expect(lambda: 1003 in r.screen.on, "the terminal does not tell where the pointer is")
+        rest("add one")
+        mouse("Marty", "\x1b[<35;@M")
+        expect(lambda: count("Counts by one") == 0, "the hint stays although the pointer has left")
+        rest("add one")
+        click("add one")
+        expect(lambda: count("count 1,") == 1 and count("Counts by one") == 0, "a click does not count, or the hint is still there")
+        right_click("Evan")
+        send("\x1b")
+        expect(lambda: count("Greet") == 0 and 1003 in r.screen.on, "after the menu the terminal does not tell where the pointer is")
+        # Over a slow line the movements come in one long piece. None of them may hold up the click behind them.
+        y = next(i for i, l in enumerate(r.lines()) if "add one" in l) + 1
+        send("".join(f"\x1b[<35;{x % 60 + 1};{x % 12 + 1}M" for x in range(3000)) + f"\x1b[<0;3;{y}M\x1b[<0;3;{y}m")
+        expect(lambda: count("count 2,") == 1, "a click behind many movements is lost")
+        r.keys("q")
+        end = "line after True, 2,"
+    elif name == "hint, ctrl+z and back":
+        rest("add one")
+        r.process.send_signal(signal.SIGTSTP)
+        expect(lambda: r.screen.alt is None and not r.screen.on & MOUSE, "while the program is stopped the shell gets every movement")
+        r.process.send_signal(signal.SIGCONT)
+        expect(lambda: r.screen.alt is not None and 1003 in r.screen.on and count("add one") == 1, "after fg the terminal does not tell where the pointer is")
+        expect(lambda: count("Counts by one") == 0, "after fg the hint is there before the pointer has moved")
+        rest("add one")
+        r.keys("q")
+        end = "line after True, 0,"
+    elif name == "hint and exception":
+        rest("add one")
+        r.keys("x")
+        code = -signal.SIGABRT
+        expect(lambda: count("boom in") >= 1, "the message of the exception is not on the normal screen")
+    elif name == "hint and ctrl+c":
+        rest("add one")
+        r.process.send_signal(signal.SIGINT)
+        end = "line after False"
+    elif name == "hint and kill":
+        rest("add one")
+        r.process.send_signal(signal.SIGTERM)
+        code = None
     elif name == "off again":
         r.keys("m")
         expect(lambda: not r.screen.on & MOUSE, "Mouse(false) does not switch it off")
@@ -283,7 +330,8 @@ def main():
         sys.exit("mouse_check: the test program does not build")
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "mouse.dll")]
     names = fc.ONLY or ["clicks", "without", "many at once", "cut in the middle", "question", "off again", "exception", "exit", "ctrl+c", "kill", "ctrl+z and back",
-             "menu", "menu, ctrl+z and back", "menu and exception", "menu and ctrl+c", "menu and kill"]
+             "menu", "menu, ctrl+z and back", "menu and exception", "menu and ctrl+c", "menu and kill",
+             "hint", "hint, ctrl+z and back", "hint and exception", "hint and ctrl+c", "hint and kill"]
     failed = 0
     with multiprocessing.get_context("fork").Pool(4) as pool:
         for name, problems, picture in pool.imap(safe, [(n, app) for n in names]):

@@ -407,7 +407,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
     private protected override bool IsAscii => ListLook.Ascii || base.IsAscii;
 
-    private protected override string Hint => UI.Plain ? base.Hint : string.Empty;
+    private protected override string Aside => UI.Plain ? base.Aside : string.Empty;
 
     /// <summary>The items of the filtered list, without the names of groups.</summary>
     private List<Node> Open()

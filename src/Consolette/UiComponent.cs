@@ -98,6 +98,12 @@ public partial class UiComponent
     /// </summary>
     public Place OnMenu(Action<Menu> fill) => new Place(this).OnMenu(fill);
 
+    /// <summary>
+    /// Says what the component is for: <c>new Pane("Reload").OnClick(Reload).Hint("Loads the data again")</c>. In a window it stands beside the pointer that rests
+    /// there for half a second, see <see cref="UiScreen.Mouse"/>, and in the list of all keys while the component has the focus.
+    /// </summary>
+    public Place Hint(StyledLine text) => new Place(this).Hint(text);
+
     /// <summary>Puts the component into the middle of the width.</summary>
     public Place Center() => new Place(this).Center();
 

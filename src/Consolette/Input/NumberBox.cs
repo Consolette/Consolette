@@ -98,7 +98,7 @@ public abstract class NumberPrompt<TSelf, T> : TextPrompt<TSelf, T>
 
     private protected override string Behind => _unit;
 
-    private protected override string Hint => HasDefault ? Written(DefaultValue) : (_min, _max) switch
+    private protected override string Aside => HasDefault ? Written(DefaultValue) : (_min, _max) switch
     {
         ({ } min, { } max) => Said($"{Written(min)} to {Written(max)}"),
         ({ } min, null) => Said($"from {Written(min)}"),

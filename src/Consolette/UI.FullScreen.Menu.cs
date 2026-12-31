@@ -14,15 +14,17 @@ public sealed partial class UiScreen
 
     // ------------------------------------------------------------------ while a picture is drawn
 
-    /// <summary>True when this component has to be found again in the picture that is drawn now, for a click or for its menu.</summary>
+    /// <summary>True when this component has to be found again in the picture that is drawn now, for a click, for its menu or for its hint.</summary>
     internal static bool Marks(ComponentSpot spot)
     {
         if (_question is not null || _meeting is not { } now) return false;
-        now.Screen._marked |= spot.Menu is not null; // a key opens it too
-        return spot.Menu is not null || now.Screen.HasMouse;
+        now.Hints |= spot.Hint is not null;
+        bool always = spot.Menu is not null || spot.Hint is not null; // a key opens the one and shows the other
+        now.Screen._marked |= always;
+        return always || now.Screen.HasMouse;
     }
 
-    /// <summary>The component with work or a menu around what is drawn now, or null.</summary>
+    /// <summary>The component with work, a menu or a hint around what is drawn now, or null.</summary>
     internal static ComponentSpot? Around => _meeting?.Spot;
 
     /// <summary>Draws what stands in this component. So a part knows what is around it.</summary>
@@ -48,7 +50,10 @@ public sealed partial class UiScreen
     private static bool WantsMenu(MouseReport report) => report.Action == MouseAction.Menu || report is { Action: MouseAction.Press, Modifiers: ConsoleModifiers.Control };
 
     /// <summary>The nearest component with a menu: this one, or one around it.</summary>
-    private ComponentSpot? MenuAround(IKeyTaker seen)
+    private ComponentSpot? MenuAround(IKeyTaker seen) => Nearest(seen, static one => one.Menu is not null);
+
+    /// <summary>The component with what is asked for that is nearest to what was hit: this one, or one around it.</summary>
+    private ComponentSpot? Nearest(IKeyTaker seen, Func<ComponentSpot, bool> has)
     {
         ComponentSpot? spot = seen as ComponentSpot;
         if (spot is null && _around is not null && Taker(seen) is { } part)
@@ -57,7 +62,7 @@ public sealed partial class UiScreen
             _around.TryGetValue(place < _seenParts.Count ? _seenParts[place] : part, out spot);
         }
 
-        return spot?.With(static one => one.Menu is not null);
+        return spot?.With(has);
     }
 
     /// <summary>True when what was hit can have a menu.</summary>
@@ -148,9 +153,9 @@ public sealed partial class UiScreen
         }
     }
 
-    // ------------------------------------------------------------------ a menu is open
+    // ------------------------------------------------------------------ a menu is open, or something has a hint
 
-    /// <summary>Asks the terminal for every movement, but only as long as an entry of a menu shows where the pointer is.</summary>
+    /// <summary>Asks the terminal for every movement, but only as long as an entry of a menu shows where the pointer is, or a component has a hint.</summary>
     private void Follow()
     {
         if (Wanted() == _follows) return;
@@ -164,7 +169,7 @@ public sealed partial class UiScreen
             if (_open && !_plain) WriteCodes(follows ? MouseReport.Follow : HasMouse ? MouseReport.Unfollow : string.Empty);
         }
 
-        bool Wanted() => HasMouse && Array.Exists(_layers, layer => layer.Follows);
+        bool Wanted() => HasMouse && (_layers.Length > 0 ? Array.Exists(_layers, layer => layer.Follows) : _hints);
     }
 
     /// <summary>A window below this one, or on it, wants every movement too.</summary>

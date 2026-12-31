@@ -84,6 +84,17 @@ public sealed class Place : UiBlock<Place>
         return this;
     }
 
+    /// <summary>
+    /// Says what the component is for: <c>.Hint("Loads the data again")</c>. In a window with <see cref="UiScreen.Mouse"/> it stands beside the pointer that
+    /// rests there for half a second, and in the list of all keys while the component has the focus.
+    /// </summary>
+    public new Place Hint(StyledLine text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text?.PlainText, nameof(text));
+        (_spot ??= new ComponentSpot()).Hint = text;
+        return this;
+    }
+
     /// <summary>The columns of a <see cref="Grid"/> that the component goes over.</summary>
     internal int Columns { get; private set; } = 1;
 

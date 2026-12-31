@@ -93,7 +93,7 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
     /// <summary>The answer when nothing is typed and there is no default.</summary>
     private protected abstract bool TryEmpty(out TResult answer, out string problem);
 
-    private protected override string Hint
+    private protected override string Aside
     {
         get
         {

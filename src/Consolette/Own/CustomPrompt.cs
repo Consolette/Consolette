@@ -125,7 +125,7 @@ public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
     private protected override Row Describe(T answer, UiTheme theme) => Show(answer).Row(theme, theme.AccentStyle.Bold(false));
 
     // The picture of a question with a start shows the default already.
-    private protected override string Hint => _hasStart ? string.Empty : base.Hint;
+    private protected override string Aside => _hasStart ? string.Empty : base.Aside;
 
     private protected override string HowTo => Words;
 
