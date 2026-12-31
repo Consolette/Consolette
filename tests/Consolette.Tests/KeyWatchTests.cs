@@ -50,6 +50,25 @@ public sealed class KeyWatchTests
         Assert.True(done.Wait(Long));
     }
 
+    /// <summary>A server goes on after the program of a person, so the thread must not stay there for something that this program has never ended.</summary>
+    [Fact]
+    public void It_ends_with_the_connection()
+    {
+        Thread? reader = null;
+        using var begun = new ManualResetEventSlim();
+        var keys = new StreamKeys();
+        _ = new KeyWatch(() =>
+        {
+            reader = Thread.CurrentThread;
+            begun.Set();
+            return true;
+        }, keys.TryReadNow, _ => { }, keys);
+        Assert.True(begun.Wait(Long));
+        Assert.False(reader!.Join(100));
+        keys.End();
+        Assert.True(reader.Join(Long));
+    }
+
     [Fact]
     public void Nobody_looks_while_nobody_wants_a_key()
     {

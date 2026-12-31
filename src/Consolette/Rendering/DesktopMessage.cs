@@ -7,7 +7,7 @@ internal static class DesktopMessage
 {
     private const int MostBytes = 2048; // kitty throws a longer one away
 
-    /// <summary>What the person wants, for every program. Zero is never.</summary>
+    /// <summary>What the person at the console wants, for every program. Zero is never.</summary>
     private static readonly TimeSpan? Wanted =
         int.TryParse(TerminalDetection.Env("CONSOLETTE_NOTIFY"), NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) ? TimeSpan.FromSeconds(seconds) : null;
 
@@ -20,8 +20,16 @@ internal static class DesktopMessage
     /// <summary>Who has waited longer gets a message when the program needs them again. Null: nobody does.</summary>
     public static TimeSpan? After
     {
-        get => Wanted is { } wanted ? wanted > TimeSpan.Zero ? wanted : null : _after;
-        set => _after = value;
+        get
+        {
+            if (Visitor.Now is { } person) return person.NotifyAfter is not { } own ? _after : own >= TimeSpan.Zero ? own : null;
+            return Wanted is { } wanted ? wanted > TimeSpan.Zero ? wanted : null : _after;
+        }
+        set
+        {
+            if (Visitor.Now is { } person) person.NotifyAfter = value ?? Timeout.InfiniteTimeSpan;
+            else _after = value;
+        }
     }
 
     /// <summary>

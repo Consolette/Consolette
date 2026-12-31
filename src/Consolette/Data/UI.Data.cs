@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 public static partial class UI
@@ -12,8 +14,8 @@ public static partial class UI
     internal static Task WithData(UiOutput errors, Func<Task> work)
     {
         errors = Reached(errors)!;
-        // A program that writes everything to the error stream wants its data in a pipe too.
-        var output = new DataOutput(ReferenceEquals(Output, errors) ? Reached(UiOutput.Console)! : Output, errors);
+        // A program that writes everything to the error stream wants its data in a pipe too. Over a connection both streams are the same terminal.
+        var output = new DataOutput(ReferenceEquals(Output, errors) && errors is not RemoteTerminal ? Reached(UiOutput.Console)! : Output, errors);
         return Started(() => (Redirected.Value, Streams.Value) = (output, Streams.Value with { Data = output }), work, static () => { });
     }
 }

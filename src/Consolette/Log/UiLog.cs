@@ -36,6 +36,7 @@ public sealed class UiLog
         public volatile LogKind Least = LogKind.Debug;
         public volatile LogView? View;
         public volatile LogFile[] Files = [];
+        public readonly List<LogFile> Opened = []; // by this log. The others belong to the one that it was copied from
         public volatile HighlightRules? Highlight;
         public volatile int Widest = 8; // the longest category so far, so that the texts stand below each other
     }
@@ -92,9 +93,21 @@ public sealed class UiLog
         {
             // The same file again only changes how it is written.
             _settings.Files = [.. _settings.Files.Where(other => other.FilePath != added.FilePath), added];
+            _settings.Opened.Add(added);
         }
 
         return this;
+    }
+
+    /// <summary>Closes the files that this log has opened, when it ends before the program.</summary>
+    internal void CloseFiles()
+    {
+        lock (_settings)
+        {
+            _settings.Files = [.. _settings.Files.Except(_settings.Opened)];
+            _settings.Opened.ForEach(file => file.Dispose());
+            _settings.Opened.Clear();
+        }
     }
 
     /// <summary>True when a line of this kind is written. Ask before you collect something expensive for it.</summary>

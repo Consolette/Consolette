@@ -26,7 +26,7 @@ internal sealed class CommandShell(CommandDefinition root, CommandRunner runner)
         bool any = false;
         while (!outside.IsCancellationRequested)
         {
-            if ((line is null ? Read(person) : line.Next(outside)) is not { } typed) break;
+            if ((line is null ? Read(person, outside) : line.Next(outside)) is not { } typed) break;
             string[] words = Words(typed);
             if (words.Length == 0) continue;
             if (words.Length == 1 && IsEnd(root, words[0])) return asks || person ? 0 : code;
@@ -58,9 +58,12 @@ internal sealed class CommandShell(CommandDefinition root, CommandRunner runner)
     }
 
     /// <summary>A line of a pipe, or of a person whose terminal knows no codes.</summary>
-    private string? Read(bool person)
+    private string? Read(bool person, CancellationToken cancellationToken)
     {
-        if (person) PromptTerminal.ForLines().WriteText(root.Shell!.TrimEnd() + " ");
-        return Console.In.ReadLine();
+        UiOutput output = PromptTerminal.ForLines();
+        if (person) output.WriteText(root.Shell!.TrimEnd() + " ");
+        if (RemoteTerminal.Now is not { } remote) return Console.In.ReadLine();
+        using KeyTurn turn = KeyTurn.Take(remote.Keys, isWindow: false, root.Name, cancellationToken);
+        return RemoteLine.Read(output, remote.Keys, secret: false, root.Name, cancellationToken);
     }
 }

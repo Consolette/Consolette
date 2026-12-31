@@ -40,7 +40,7 @@ public static partial class UI
         return With(output, work);
     }
 
-    private static Task With(UiOutput output, Func<Task> work) => Started(() => Redirected.Value = Reached(output), work, static () => { });
+    private static Task With(UiOutput output, Func<Task> work) => Started(() => Turn(output), work, static () => { });
 
     private static Task RunIn(MemoryOutput output, UiKeys? keys, Func<Task> work) => Started(() =>
     {
@@ -54,7 +54,7 @@ public static partial class UI
     /// </summary>
     private static Task Started(Action begin, Func<Task> work, Action end)
     {
-        (UiOutput? output, UiKeys? keys, var streams) = (Redirected.Value, Keys.Value, Streams.Value);
+        (UiOutput? output, UiKeys? keys, var streams, Visit? visit) = (Redirected.Value, Keys.Value, Streams.Value, Visit.Now);
         begin();
         Task task;
         try
@@ -68,7 +68,7 @@ public static partial class UI
         }
         finally
         {
-            (Redirected.Value, Keys.Value, Streams.Value) = (output, keys, streams);
+            (Redirected.Value, Keys.Value, Streams.Value, Visit.Now) = (output, keys, streams, visit);
         }
 
         return Ended(task, end);

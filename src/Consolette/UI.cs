@@ -29,8 +29,13 @@ public static partial class UI
     /// <summary>The place where everything is written to. The console, if you do not change it.</summary>
     public static UiOutput Output
     {
-        get => Redirected.Value?.Here ?? _output;
-        set => _output = value ?? throw new ArgumentNullException(nameof(value));
+        get => Redirected.Value?.Here ?? Visit.Now?.Output ?? _output;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (Visit.Now is { } visit) visit.Output = value;
+            else _output = value;
+        }
     }
 
     /// <summary>Runs <paramref name="work"/> and returns what it wrote, instead of showing it.</summary>

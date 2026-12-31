@@ -6,38 +6,61 @@ namespace Consolette.Rendering;
 /// A terminal at the other end of a connection. It has a stage of its own, so what moves in it has nothing to do with the console of this
 /// program or with another connection.
 /// </summary>
-internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width, int Height)>? size, ColorMode colors) : UiOutput
+internal sealed class RemoteTerminal : UiOutput
 {
+    private readonly Stream _output;
+    private readonly Func<(int Width, int Height)>? _size;
     private readonly Lock _gate = new();
-    private readonly LiveStage _stage = new(drawsByItself: true, isConsole: false);
+    private readonly LiveStage _stage;
     private volatile Tuple<int, int>? _seen; // the last size
     private WindowTitle? _title;
 
-    /// <summary>The keys that come from there.</summary>
-    public StreamKeys Keys { get; } = new(keys);
+    public RemoteTerminal(Stream output, StreamKeys keys, Func<(int Width, int Height)>? size, ColorMode colors, TerminalInfo? info = null, string? speaks = null)
+    {
+        (_output, Keys, _size, Colors, Info) = (output, keys, size, colors, info);
+        _stage = new LiveStage(drawsByItself: true, isConsole: false, keys: keys);
+        IsUsed = true;
+        Person = new Visitor(this) { Speaks = speaks };
+    }
 
-    /// <summary>The terminal behind an output, also when a full screen or a guide lies on it. Null for every other output.</summary>
+    /// <summary>True since the first of them was made. Until then nobody has to look for one.</summary>
+    public static bool IsUsed { get; private set; }
+
+    /// <summary>The terminal of the person for whom this code runs. Null: it is the console of the program.</summary>
+    public static RemoteTerminal? Now => !IsUsed ? null : Visitor.Now?.Terminal ?? Of(UI.Output);
+
+    /// <summary>The keys that come from there.</summary>
+    public StreamKeys Keys { get; }
+
+    /// <summary>Who sits there, with everything that the program has set for them.</summary>
+    public Visitor Person { get; }
+
+    /// <summary>What the connection knows about the terminal. Null: nothing.</summary>
+    public TerminalInfo? Info { get; }
+
+    /// <summary>The terminal behind an output, also when a full screen, a guide or other colors lie on it. Null for every other output.</summary>
     public static RemoteTerminal? Of(UiOutput output) => output switch
     {
         RemoteTerminal remote => remote,
         GuideOutput guide => Of(guide.Below),
         DataOutput data => Of(data.Result),
         UiScreen.Output screen => Of(screen.Below),
+        RecoloredOutput other => Of(other.Below),
         _ => null,
     };
 
     public override bool IsInteractive => true;
 
-    public override ColorMode Colors => colors;
+    public override ColorMode Colors { get; }
 
     public override (int Width, int Height) Size
     {
         get
         {
-            if (size is null) return (80, 24);
+            if (_size is null) return (80, 24);
             try
             {
-                (int width, int height) = size();
+                (int width, int height) = _size();
                 (width, height) = (Math.Max(1, width), Math.Max(1, height));
                 if (_seen is not { } seen || seen.Item1 != width || seen.Item2 != height) _seen = Tuple.Create(width, height);
             }
@@ -68,8 +91,8 @@ internal sealed class RemoteTerminal(Stream output, Stream keys, Func<(int Width
         {
             try
             {
-                output.Write(bytes);
-                output.Flush();
+                _output.Write(bytes);
+                _output.Flush();
             }
             catch (Exception e) when (e is not IOException)
             {

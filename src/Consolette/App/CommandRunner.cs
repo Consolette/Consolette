@@ -131,10 +131,13 @@ internal sealed class CommandRunner(CommandDefinition root)
     /// <summary>The first Ctrl+C (or a stop from the system) asks the command to end. The second one ends the program.</summary>
     internal sealed class Signals : IDisposable
     {
-        private readonly PosixSignalRegistration[] _all;
+        private readonly PosixSignalRegistration[] _all = [];
+        private readonly RemoteStop? _remote;
 
         public Signals(CancellationTokenSource cancel)
         {
+            _remote = RemoteStop.For(cancel, goesOn: true);
+            if (_remote is not null) return;
             _all = [PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop), PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop)];
 
             void Stop(PosixSignalContext signal)
@@ -147,6 +150,7 @@ internal sealed class CommandRunner(CommandDefinition root)
 
         public void Dispose()
         {
+            _remote?.Dispose();
             foreach (PosixSignalRegistration signal in _all) signal.Dispose();
         }
     }

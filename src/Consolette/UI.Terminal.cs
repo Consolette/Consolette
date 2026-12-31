@@ -14,8 +14,12 @@ public static partial class UI
     public static bool Plain
     {
         // An agent reads only the console. A test, a file and a person at a remote terminal see the same as without it.
-        get => _plain ?? (IsReadByAgent && TestKeys is null && Output.IsConsole);
-        set => _plain = value;
+        get => Visitor.Now?.Plain ?? _plain ?? (IsReadByAgent && TestKeys is null && Output.IsConsole);
+        set
+        {
+            if (Visitor.Now is { } person) person.Plain = value;
+            else _plain = value;
+        }
     }
 
     private static bool? _plain = (TerminalDetection.Env("CONSOLETTE_PLAIN") ?? TerminalDetection.Env("ACCESSIBLE")) is { } said ? TerminalDetection.IsOn(said) : null;
@@ -34,9 +38,15 @@ public static partial class UI
     /// </summary>
     public static PictureMode Pictures
     {
-        get => _pictures;
+        get => Visitor.Now?.Pictures ?? _pictures;
         set
         {
+            if (Visitor.Now is { } person)
+            {
+                person.Pictures = value;
+                return;
+            }
+
             _pictures = value;
             PictureSheet.Forget();
         }
@@ -116,6 +126,6 @@ public static partial class UI
 
     /// <summary>The first output with a person in front of it. The result of a program often goes into a pipe.</summary>
     internal static UiOutput? Person() => Output.ForPeople is { IsInteractive: true } output ? output
-        : Output.ForPeople is MemoryOutput or UiRecorder or WriterOutput ? null
+        : Output.ForPeople is MemoryOutput or UiRecorder or WriterOutput ? null : RemoteTerminal.Now is { } remote ? remote
         : UiOutput.Console.IsInteractive ? UiOutput.Console : UiOutput.Error.IsInteractive ? UiOutput.Error : PromptTerminal.OnDevice;
 }

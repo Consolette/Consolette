@@ -13,6 +13,8 @@ public sealed class UiWords
     private readonly Lock _lock = new();
     private readonly Dictionary<string, string> _own = [];
     private readonly Dictionary<string, Known> _languages = [];
+    private Dictionary<string, Phrases?>? _others; // the words of the people who have a language of their own
+    private int _changes; // of the words for everybody
 
     private string _language = "en";
 
@@ -31,7 +33,8 @@ public sealed class UiWords
 
     /// <summary>
     /// One text of the library, by its English words. Set it to say something else, in every language: <c>UI.Words["move"] = "go"</c>.
-    /// Null gives the old text back. It reads the texts that you added for your own program too.
+    /// Null gives the old text back. It reads the texts that you added for your own program too. A program that somebody uses over
+    /// a connection sets it for this person alone.
     /// </summary>
     public string? this[string text]
     {
@@ -39,11 +42,27 @@ public sealed class UiWords
         set
         {
             ArgumentNullException.ThrowIfNull(text);
+            if (Visitor.Now is { } person)
+            {
+                lock (_lock)
+                {
+                    Put(person.Words ??= []);
+                    person.Phrases = null;
+                }
+
+                return;
+            }
+
             lock (_lock)
             {
-                if (value is null) _own.Remove(text);
-                else _own[text] = Checked(text, value);
+                Put(_own);
                 Refresh();
+            }
+
+            void Put(Dictionary<string, string> own)
+            {
+                if (value is null) own.Remove(text);
+                else own[text] = Checked(text, value);
             }
         }
     }
@@ -74,34 +93,59 @@ public sealed class UiWords
 
     internal string Language
     {
-        get => _language;
+        get => Visitor.Now?.Language ?? _language;
         set
         {
+            string name = NameOf(value);
+            if (Visitor.Now is { } person)
+            {
+                lock (_lock) (person.Language, person.Phrases) = (name, null);
+                return;
+            }
+
             lock (_lock)
             {
-                _language = NameOf(value);
+                _language = name;
                 Refresh();
             }
         }
     }
 
+    /// <summary>The words for somebody at the other end of a connection, or null for English as it stands in the source.</summary>
+    internal Phrases? Of(Visitor person)
+    {
+        lock (_lock)
+        {
+            string language = person.Language ?? _language;
+            if (person.Words is { Count: > 0 } theirs)
+            {
+                if (person.Phrases is not { } all || all.Change != _changes) person.Phrases = all = Make(language, theirs);
+                return all;
+            }
+
+            _others ??= [];
+            return _others.TryGetValue(language, out Phrases? words) ? words : _others[language] = Make(language);
+        }
+    }
+
     private void Refresh()
     {
-        Known? known = WordsOf(_language);
-        if (known is null && _own.Count == 0)
-        {
-            Phrases.Now = null;
-            return;
-        }
+        _changes++;
+        (Phrases.Now, _others) = (Make(_language), null);
+    }
+
+    /// <param name="language">The language that has to be spoken.</param>
+    /// <param name="theirs">The words that are only for one person. They win over the ones for everybody.</param>
+    private Phrases? Make(string language, Dictionary<string, string>? theirs = null)
+    {
+        Known? known = WordsOf(language);
+        if (known is null && _own.Count == 0 && theirs is null) return null;
 
         Dictionary<string, string> words = known?.Words ?? _own;
-        if (known is not null && _own.Count > 0)
-        {
-            words = new(words);
-            foreach ((string text, string said) in _own) words[text] = said;
-        }
-
-        Phrases.Now = new Phrases(_language, words, known?.Form ?? PluralForms.Of(_language));
+        if (_own.Count > 0 || theirs is not null) words = new(words); // other threads read it while the next word comes
+        foreach ((string text, string said) in _own) words[text] = said;
+        if (theirs is not null) foreach ((string text, string said) in theirs) words[text] = said;
+        return new Phrases(language, words, known?.Form ?? PluralForms.Of(language)) { Change = _changes };
     }
 
     /// <summary>The words of "de-AT" are the ones of "de", with its own ones above them.</summary>

@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 // Output that changes while the program works: UI.Live, UI.Progress, UI.Track and UI.Status. All of them can run at the
@@ -11,11 +13,16 @@ public static partial class UI
     /// </summary>
     public static bool TabProgress
     {
-        get => _tabProgress ?? HasTabProgress;
-        set => _tabProgress = value;
+        get => RemoteTerminal.Now is not { } remote ? _tabProgress ?? HasTabProgress
+            : remote.Person.TabProgress ?? (_tabProgress != false && remote.Info?.HasTabProgress == true);
+        set
+        {
+            if (Visitor.Now is { } person) person.TabProgress = value;
+            else _tabProgress = value;
+        }
     }
 
-    private static readonly bool HasTabProgress = Rendering.TerminalDetection.HasTabProgress();
+    private static readonly bool HasTabProgress = TerminalDetection.HasTabProgress();
     private static bool? _tabProgress;
 
     /// <summary>False when the program wants nothing in the tab.</summary>

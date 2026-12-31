@@ -831,7 +831,7 @@ UI.Film(
     keys => keys.Type("Ann").Enter()).Save("hello.svg");
 ```
 
-`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions.
+`UI.WriteTo(UiOutput.To(writer), () => UI.Table(orders))` writes into a stream or a writer of your own. `UiOutput.Terminal(output, keys)` is a whole terminal at the other end of a connection, also for questions. What the program sets there, for example `UI.Theme` or `UI.Language`, is for that person alone.
 
 ## Test your program
 

@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>Asks for the values that are not on the command line, for the options with <c>.Ask()</c>.</summary>
@@ -9,7 +11,7 @@ internal static class MissingValues
     /// </summary>
     public static bool CanAsk()
     {
-        if (UI.TestKeys is null && Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return false;
+        if (UI.TestKeys is null && RemoteTerminal.Now is null && Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return false;
         using PromptTerminal? terminal = PromptTerminal.Open(null);
         return terminal is not null;
     }

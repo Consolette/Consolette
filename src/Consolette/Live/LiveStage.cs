@@ -13,7 +13,7 @@ namespace Consolette;
 /// </para>
 /// </summary>
 #pragma warning disable CA1001 // End() gives back the guard and the clock of the thread. There is one stage for a terminal.
-internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = true, KeyTurn? owner = null) : ITextCatcher
+internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = true, KeyTurn? owner = null, StreamKeys? keys = null) : ITextCatcher
 #pragma warning restore CA1001
 {
     private const int FrameMs = 50;
@@ -77,7 +77,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         EndOver(now: true);
         // The colors may need a question to the terminal, which takes its keys for a moment. That has to be over before this returns: the
         // program may start another one next that reads from the terminal.
-        if (HasKeys)
+        if (IsOurs)
         {
             _ = ThemeManager.Current;
             if (owner is null) TerminalQuestion.AskState(); // else another program may read from the terminal
@@ -137,7 +137,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
     private void GiveKeysBack()
     {
-        if (HasKeys) QuietKeys.End();
+        if (IsOurs) QuietKeys.End();
     }
 
     /// <summary>Takes a part away. Its last rows stay in the output, above everything that still moves.</summary>
@@ -449,14 +449,24 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     }
 
     /// <summary>It stands in the real terminal of this program with real keys.</summary>
-    public bool HasKeys => drawsByItself && isConsole;
+    private bool IsOurs => drawsByItself && isConsole;
+
+    /// <summary>The keys of a terminal at the other end of a connection. Null: they are the ones of the console.</summary>
+    public StreamKeys? Keys => keys;
+
+    /// <summary>Takes a key that waits in the terminal of this stage. False when there is none.</summary>
+    public bool Look(out ConsoleKeyInfo key) => keys is null ? QuietKeys.TryRead(out key) : keys.TryReadNow(out key);
+
+    /// <summary>Somebody can press a key while it moves.</summary>
+    public bool HasKeys => IsOurs || (drawsByItself && keys is not null);
 
     /// <summary>True when the keys belong to the pictures and not to a question or to another program.</summary>
     public bool WantsKeys
     {
         get
         {
-            lock (_gate) return !IsCovered && _texts.IsOpen && !_hidden && !PromptTerminal.IsBusy && _parts.Exists(part => part.TakesKeys);
+            bool busy = isConsole && PromptTerminal.IsBusy;
+            lock (_gate) return !IsCovered && _texts.IsOpen && !_hidden && !busy && _parts.Exists(part => part.TakesKeys);
         }
     }
 
@@ -560,7 +570,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _painter.Put(_cursorHidden ? "\x1b[?25l" : "\x1b[?25h");
         }
 
-        if (HasKeys && frame.Height > 0) QuietKeys.Keep();
+        if (IsOurs && frame.Height > 0) QuietKeys.Keep();
         _painter.Draw(frame);
         ShowTab();
         if (text) _painter.Put(TogetherEnd);
@@ -792,7 +802,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             else _leftOut = 6;
             _silent = _stopped = false;
             Teller?.Wake();
-            if (_parts.Count > 0 && HasKeys) QuietKeys.GoOn(); // it may have been in the background until now
+            if (_parts.Count > 0 && IsOurs) QuietKeys.GoOn(); // it may have been in the background until now
         }
 
         _pulse?.Heard();

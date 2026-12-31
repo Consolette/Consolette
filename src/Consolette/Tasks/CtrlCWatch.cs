@@ -12,12 +12,15 @@ internal sealed class CtrlCWatch : IDisposable
 
     private readonly CancellationToken _outside;
     private readonly CancellationTokenSource _stop;
+    private readonly RemoteStop? _remote; // the list runs for somebody at the other end of a connection
 
     /// <param name="outside">The token of the program. When it is cancelled too, the program ends by itself.</param>
     public CtrlCWatch(CancellationToken outside)
     {
         _outside = outside;
         _stop = CancellationTokenSource.CreateLinkedTokenSource(outside);
+        _remote = RemoteStop.For(_stop, goesOn: false);
+        if (_remote is not null) return;
         lock (Gate)
         {
             if (Open.Count == 0) Console.CancelKeyPress += Pressed;
@@ -43,6 +46,13 @@ internal sealed class CtrlCWatch : IDisposable
     /// <summary>The list is over. After the key the last one ends the program.</summary>
     public void Dispose()
     {
+        if (_remote is not null)
+        {
+            _remote.Dispose();
+            _stop.Dispose();
+            return;
+        }
+
         Thread? caller;
         lock (Gate)
         {

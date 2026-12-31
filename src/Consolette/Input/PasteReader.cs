@@ -21,6 +21,8 @@ internal sealed class PasteReader(IKeySource keys) : IKeySource
 
     public bool PeekKey() => _ready.Count > 0 || keys.PeekKey();
 
+    public void Wait(int milliseconds) => keys.Wait(milliseconds);
+
     /// <summary>
     /// True when the next key waits already, so this one can be the beginning of a paste. A terminal that has marked one marks them all, and then
     /// keys without marks were typed, however fast they arrive.

@@ -17,7 +17,7 @@ public abstract class UiCommandBase
 
     /// <summary>The same as <see cref="Run(string[])"/>, for programs with <c>await</c>.</summary>
     public Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default) =>
-        new CommandRunner(Definition.Root).RunAsync(args, UiOutput.Error, cancellationToken);
+        new CommandRunner(Definition.Root).RunAsync(args, UI.ErrorStream, cancellationToken);
 
     /// <summary>
     /// Runs a command line in memory, for tests: <c>app.Test("add apple --count 3").Output</c>. What it writes with

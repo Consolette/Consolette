@@ -110,5 +110,15 @@ public static class Emoji
 public static partial class UI
 {
     /// <summary>False: names such as <c>:rocket:</c> in <c>$"…"</c> and <see cref="Markup(string)"/> stay text.</summary>
-    public static bool Emoji { get; set; } = true;
+    public static bool Emoji
+    {
+        get => Visitor.Now?.Emoji ?? _emoji;
+        set
+        {
+            if (Visitor.Now is { } person) person.Emoji = value;
+            else _emoji = value;
+        }
+    }
+
+    private static bool _emoji = true;
 }

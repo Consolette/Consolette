@@ -22,25 +22,28 @@ public enum PromptInput
 /// <summary>What is the same for all questions of a program. Use it through <c>UI.Prompts</c>.</summary>
 public sealed class PromptSettings
 {
-    internal PromptSettings()
-    {
-    }
+    private readonly PromptSettings? _all;
+    private PromptInput? _input;
+    private bool? _showKeys;
+
+    /// <param name="all">The ones of the whole program, for everything that is not set here.</param>
+    internal PromptSettings(PromptSettings? all = null) => _all = all;
 
     /// <summary>
     /// Where the answers come from. A question is never written into a redirected output: it goes to the error stream
     /// or straight to the terminal, so <c>name=$(tool)</c> gets only the answer.
     /// </summary>
-    public PromptInput Input { get; set; }
+    public PromptInput Input { get => _input ?? _all?.Input ?? PromptInput.Auto; set => _input = value; }
 
     /// <summary>The look of all questions that have no own one.</summary>
-    public PromptStyle Style { get => field ?? PromptStyles.Simple; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
+    public PromptStyle Style { get => field ?? _all?.Style ?? PromptStyles.Simple; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
 
     /// <summary>The look of all lists that have no own one.</summary>
-    public SelectStyle ListStyle { get => field ?? SelectStyles.Pointer; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
+    public SelectStyle ListStyle { get => field ?? _all?.ListStyle ?? SelectStyles.Pointer; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
 
     /// <summary>The look of all yes/no questions that have no own one.</summary>
-    public ConfirmStyle ConfirmStyle { get => field ?? ConfirmStyles.Simple; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
+    public ConfirmStyle ConfirmStyle { get => field ?? _all?.ConfirmStyle ?? ConfirmStyles.Simple; set => field = value ?? throw new ArgumentNullException(nameof(value)); }
 
     /// <summary>Shows the line with the keys below lists and forms.</summary>
-    public bool ShowKeys { get; set; } = true;
+    public bool ShowKeys { get => _showKeys ?? _all?.ShowKeys ?? true; set => _showKeys = value; }
 }

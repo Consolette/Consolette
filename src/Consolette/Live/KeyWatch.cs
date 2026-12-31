@@ -12,15 +12,17 @@ internal sealed class KeyWatch : IDisposable
     private readonly Func<bool> _wants;
     private readonly KeyLook _look;
     private readonly Action<ConsoleKeyInfo> _press;
+    private readonly StreamKeys? _remote;
     private volatile bool _ended;
 
     /// <summary>Begins to read.</summary>
     /// <param name="wants">True as long as the keys are for what moves.</param>
     /// <param name="look">Takes a key from the terminal.</param>
     /// <param name="press">Gets every key. It can take its time.</param>
-    public KeyWatch(Func<bool> wants, KeyLook look, Action<ConsoleKeyInfo> press)
+    /// <param name="remote">The keys of a terminal at the other end of a connection. Null: the console of the program.</param>
+    public KeyWatch(Func<bool> wants, KeyLook look, Action<ConsoleKeyInfo> press, StreamKeys? remote = null)
     {
-        (_wants, _look, _press) = (wants, look, press);
+        (_wants, _look, _press, _remote) = (wants, look, press, remote);
         new Thread(Watch) { IsBackground = true, Name = "Consolette keys" }.Start();
     }
 
@@ -31,7 +33,7 @@ internal sealed class KeyWatch : IDisposable
     public void Dispose()
     {
         _ended = true;
-        KeyTurn.WaitForLook();
+        KeyTurn.WaitForLook(_remote);
     }
 
     private void Watch()
@@ -42,7 +44,8 @@ internal sealed class KeyWatch : IDisposable
             {
                 // A question or a window has its own keys.
                 ConsoleKeyInfo key = default;
-                if (_wants() && KeyTurn.ReadWhenFree(() => !_ended && _look(out key))) _press(key);
+                if (_wants() && KeyTurn.ReadWhenFree(_remote, () => !_ended && _look(out key))) _press(key);
+                else if (_remote is { HasEnded: true }) return;
                 else Thread.Sleep(30);
             }
             catch (Exception)

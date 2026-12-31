@@ -53,16 +53,20 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
     /// <summary>The AI agent that has started the program, as it calls itself, or null. In a terminal it gets words and no drawings, see <see cref="UI.Plain"/>.</summary>
     public string? Agent { get; init; }
 
+    /// <summary>It can say that Shift was held with Enter.</summary>
+    internal bool TellsShiftEnter { get; init; }
+
     /// <summary>The terminal of this program.</summary>
     internal static TerminalInfo Here()
     {
         UiOutput output = UI.Output;
+        RemoteTerminal? remote = RemoteTerminal.Now;
         _ = AutoTheme.TryFind(out _);
-        TerminalQuestion.AskState();
+        if (remote is null) TerminalQuestion.AskState();
         bool terminal = output.IsInteractive;
         return new TerminalInfo
         {
-            Name = TerminalDetection.NameOfTerminal(),
+            Name = remote is null ? TerminalDetection.NameOfTerminal() : remote.Info?.Name ?? "Unknown",
             Size = (output.Width, output.Size.Height),
             IsInteractive = terminal,
             Colors = output.Colors,
@@ -72,11 +76,12 @@ public sealed class TerminalInfo : UiBlock<TerminalInfo>
             HasLinks = terminal && TerminalDetection.HasLinks(),
             CanCopy = terminal && TerminalDetection.CanCopy(),
             CanNotify = terminal && TerminalDetection.Messages() != MessageCode.None,
-            HasTabProgress = terminal && TerminalDetection.HasTabProgress(),
-            HasTabState = terminal && (TerminalQuestion.WantsState ?? TerminalDetection.WantsState()),
-            CanMove = terminal && TerminalDetection.CanMove,
-            BuildServer = TerminalDetection.BuildServer()?.Name,
-            Agent = TerminalDetection.Agent(),
+            HasTabProgress = terminal && (remote is null ? TerminalDetection.HasTabProgress() : remote.Info?.HasTabProgress == true),
+            HasTabState = terminal && remote is null && (TerminalQuestion.WantsState ?? TerminalDetection.WantsState()),
+            CanMove = terminal && (remote is null ? TerminalDetection.CanMove : !UI.Plain),
+            BuildServer = remote is null ? TerminalDetection.BuildServer()?.Name : null,
+            Agent = remote is null ? TerminalDetection.Agent() : null,
+            TellsShiftEnter = terminal && TerminalDetection.TellsShiftEnter(),
         };
     }
 

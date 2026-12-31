@@ -59,16 +59,29 @@ public static partial class UI
     /// <summary>Runs something with another output, null is <see cref="Output"/> as the program set it.</summary>
     internal static void With(UiOutput? output, Action work)
     {
-        UiOutput? before = Redirected.Value;
-        Redirected.Value = Reached(output);
+        (UiOutput? before, Visit? visit) = (Redirected.Value, Visit.Now);
+        Turn(output);
         try
         {
             work();
         }
         finally
         {
-            Redirected.Value = before;
+            (Redirected.Value, Visit.Now) = (before, visit);
         }
+    }
+
+    /// <summary>From now on this code writes there. When somebody sits there, it runs for that person and has their settings.</summary>
+    private static void Turn(UiOutput? output)
+    {
+        output = Reached(output);
+        if (RemoteTerminal.IsUsed && output is not null && RemoteTerminal.Of(output) is { } remote && Visitor.Now != remote.Person)
+        {
+            Visit.Now = new Visit(remote.Person);
+            if (output == remote) output = null; // so that the program can set another one
+        }
+
+        Redirected.Value = output;
     }
 
     /// <summary>The console and its error stream are somewhere else while a program is recorded. Every other place is itself.</summary>
@@ -76,21 +89,28 @@ public static partial class UI
         ReferenceEquals(output, UiOutput.Error) ? Streams.Value.Error ?? output
         : ReferenceEquals(output, UiOutput.Console) ? Streams.Value.Data ?? Streams.Value.Out ?? output : output;
 
+    /// <summary>What stands for a stream of the console in a program that runs for somebody at the other end of a connection.</summary>
+    internal static UiOutput? Theirs(bool error) => Streams.Value is { Out: RemoteTerminal } streams ? error ? streams.Error : streams.Out : null;
+
+    /// <summary>Where a command says what goes wrong. The error stream of the server is no place for somebody at the other end of a connection.</summary>
+    internal static UiOutput ErrorStream => Streams.Value.Error is null && RemoteTerminal.Now is { } remote ? remote : UiOutput.Error;
+
     private static void RunIn(MemoryOutput output, UiKeys? keys, Action work) => RunIn(output, output, keys, work);
 
     /// <summary>Runs a program with other places for its two streams.</summary>
     internal static void RunIn(UiOutput output, UiOutput errors, UiKeys? keys, Action work)
     {
-        (UiOutput? before, UiKeys? keysBefore, var streamsBefore) = (Redirected.Value, Keys.Value, Streams.Value);
+        (UiOutput? before, UiKeys? keysBefore, var streamsBefore, Visit? visit) = (Redirected.Value, Keys.Value, Streams.Value, Visit.Now);
         CatchConsole();
-        (Redirected.Value, Keys.Value, Streams.Value) = (output, keys ?? keysBefore, new Places(output, errors));
+        (Keys.Value, Streams.Value) = (keys ?? keysBefore, new Places(output, errors));
+        Turn(output);
         try
         {
             work();
         }
         finally
         {
-            (Redirected.Value, Keys.Value, Streams.Value) = (before, keysBefore, streamsBefore);
+            (Redirected.Value, Keys.Value, Streams.Value, Visit.Now) = (before, keysBefore, streamsBefore, visit);
             LeaveConsole();
         }
     }
@@ -135,12 +155,16 @@ public static partial class UI
             else console.Write(value);
         }
 
-        /// <summary>The place in memory that this code writes to. A guide draws its line only for this library, as on a real console.</summary>
+        /// <summary>
+        /// The place in memory that this code writes to, or the terminal of somebody at the other end of a connection. A guide draws its line only
+        /// for this library, as on a real console.
+        /// </summary>
         private UiOutput? Recorded(UiOutput? output) => output switch
         {
             MemoryOutput or UiScreen.Output { Below: MemoryOutput } => output,
             GuideOutput guide => Recorded(guide.Below),
             DataOutput data => Recorded(data.Result),
+            _ when Theirs(error) is { } theirs => output is UiScreen.Output && RemoteTerminal.Of(output) == theirs ? output : theirs,
             _ when Streams.Value is { Out: { } normal, Error: { } errors } && (ReferenceEquals(output, normal) || ReferenceEquals(output, errors)) => error ? errors : normal,
             _ => null,
         };

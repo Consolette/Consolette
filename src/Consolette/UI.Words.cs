@@ -13,7 +13,8 @@ public static partial class UI
     public static string Language
     {
         get => Words.Language;
-        set => Words.Language = string.Equals(value, "auto", StringComparison.OrdinalIgnoreCase) ? LanguageName.OfUser(TerminalDetection.Env) : value;
+        set => Words.Language = !string.Equals(value, "auto", StringComparison.OrdinalIgnoreCase) ? value
+            : Visitor.Now is { } person ? person.Speaks ?? "en" : LanguageName.OfUser(TerminalDetection.Env);
     }
 
     /// <summary>

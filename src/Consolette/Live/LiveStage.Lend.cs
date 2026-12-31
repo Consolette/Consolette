@@ -30,7 +30,7 @@ internal sealed partial class LiveStage
         {
             if (_parts.Count > 0) Hide(keepsLine: true);
             if (_screen is null) Open(output, window, keepsLine: true); // a window keeps what others write by itself
-            _guest = new LiveStage(drawsByItself, isConsole, turn) { Teller = _teller };
+            _guest = new LiveStage(drawsByItself, isConsole, turn, keys) { Teller = _teller };
             _lent = turn;
             Tell(Teller?.Say(turn, default), output);
         }
@@ -45,7 +45,7 @@ internal sealed partial class LiveStage
             if (_lent is { } lent) Tell(Teller?.Leave(lent), _target);
             (_lent, _guest, _startsFresh) = (null, null, true); // nobody knows where the cursor is now
             // Not after every pause: the other program can go on after it and read lines, and a look would take them away from it.
-            if (_looksLater && _parts.Count > 0 && HasKeys && !IsCovered) QuietKeys.Begin();
+            if (_looksLater && _parts.Count > 0 && IsOurs && !IsCovered) QuietKeys.Begin();
             _looksLater = false;
             CloseWhenFree();
         }

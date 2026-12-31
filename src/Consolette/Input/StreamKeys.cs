@@ -1,15 +1,19 @@
 namespace Consolette;
 
 /// <summary>Keys that come as bytes over a connection, in the way that every terminal sends them.</summary>
-internal sealed class StreamKeys(Stream stream) : IKeySource
+/// <param name="stream">Has the bytes. Null: somebody brings them with <see cref="Take"/>.</param>
+internal sealed class StreamKeys(Stream? stream = null) : IKeySource
 {
     private const int Moment = 200; // whoever looks for keys does it more often, also when it draws in between
 
+    /// <summary>So many keys can wait. Whoever sends more while the program works has to wait until some of them are read.</summary>
+    private const int Most = 1_000_000;
+
     private readonly KeyDecoder _keys = new();
-    private readonly Lock _gate = new();
+    private readonly object _gate = new(); // others wait with it until a key comes, and a Lock cannot do that
     private Action? _stopped;
     private Timer? _again;
-    private bool _reads, _ended;
+    private bool _reads, _ended, _isNew;
     private long _lookedAt = -Moment;
 
     /// <summary>A part of a text is marked, and the keys are for it. Then Ctrl+C copies it and ends nothing.</summary>
@@ -19,6 +23,24 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
     public bool TellsMouse
     {
         set { lock (_gate) _keys.TellsMouse = value; }
+    }
+
+    /// <summary>True when so many keys wait that no more should be brought.</summary>
+    public bool IsFull
+    {
+        get { lock (_gate) return _keys.Count >= Most && !_ended; }
+    }
+
+    /// <summary>True when no more keys come.</summary>
+    public bool HasEnded
+    {
+        get { lock (_gate) return _ended; }
+    }
+
+    /// <summary>True when somebody has pressed Ctrl+C, and no question, no window and no command is there that could take it.</summary>
+    public bool WantsEnd
+    {
+        get { lock (_gate) return _stopped is null && _keys.CtrlC > 0 && !KeyTurn.IsRead(this); }
     }
 
     public bool PeekKey()
@@ -38,7 +60,7 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
         while (!PeekKey())
         {
             if (cancellationToken.IsCancellationRequested) return false;
-            Thread.Sleep(5);
+            Wait(16);
         }
 
         lock (_gate)
@@ -46,6 +68,39 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
             if (!_keys.HasKey) return false; // the connection has ended
             key = _keys.Next();
             return true;
+        }
+    }
+
+    /// <summary>Takes a key for something that moves. Ctrl+C is not for it: it stays there for whoever ends the work.</summary>
+    public bool TryReadNow(out ConsoleKeyInfo key)
+    {
+        lock (_gate)
+        {
+            key = default;
+            Start();
+            _keys.Pause();
+            if (!_keys.HasKey || _keys.CtrlC > 0) return false;
+            key = _keys.Next();
+            return true;
+        }
+    }
+
+    /// <summary>Ends as soon as something new comes. Keys that somebody else has to read do not end it again and again.</summary>
+    public void Wait(int milliseconds)
+    {
+        lock (_gate)
+        {
+            if (!_isNew) Monitor.Wait(_gate, milliseconds);
+            _isNew = false;
+        }
+    }
+
+    /// <summary>Takes the second sign of a line end that has two, when it is there already.</summary>
+    public void DropLineFeed()
+    {
+        lock (_gate)
+        {
+            if (_keys.NextIs('\n')) _keys.Next();
         }
     }
 
@@ -77,11 +132,44 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
         lock (_gate) _keys.DropCtrlC();
     }
 
+    public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early)
+    {
+        lock (_gate) _keys.PutBack(early);
+    }
+
+    /// <summary>Takes the next bytes. <paramref name="whole"/>: no key goes on behind them, so an Esc at the end is the key Esc and waits for nothing.</summary>
+    public void Take(ReadOnlySpan<byte> bytes, bool whole)
+    {
+        lock (_gate)
+        {
+            if (_ended) return;
+            _keys.Add(bytes);
+            if (whole) _keys.Finish();
+            _isNew = true;
+            Monitor.PulseAll(_gate);
+        }
+
+        Tell();
+    }
+
+    /// <summary>No more keys come. What nobody has read yet can still be read.</summary>
+    public void End()
+    {
+        lock (_gate)
+        {
+            _keys.Finish();
+            _ended = _isNew = true;
+            Monitor.PulseAll(_gate);
+        }
+
+        Tell();
+    }
+
     private void Start()
     {
-        if (_reads) return;
+        if (_reads || stream is null) return;
         _reads = true;
-        _ = Task.Run(Read);
+        _ = Task.Run(() => Read(stream));
     }
 
     private void Tell()
@@ -89,6 +177,7 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
         Action? stopped;
         lock (_gate)
         {
+            if (_stopped is null) return;
             if (!_ended || _keys.HasKey)
             {
                 int pressed = _keys.CtrlC;
@@ -104,23 +193,18 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
             stopped = _stopped;
         }
 
-        stopped?.Invoke();
+        stopped();
     }
 
-    public void GiveBack(IReadOnlyList<ConsoleKeyInfo> early)
-    {
-        lock (_gate) _keys.PutBack(early);
-    }
-
-    private async Task Read()
+    private async Task Read(Stream from)
     {
         var buffer = new byte[1024];
         try
         {
-            while (await stream.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var count)
+            while (await from.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var count)
             {
-                lock (_gate) _keys.Add(buffer.AsSpan(0, count));
-                Tell();
+                Take(buffer.AsSpan(0, count), whole: false);
+                while (IsFull) await Task.Delay(50).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException)
@@ -128,12 +212,6 @@ internal sealed class StreamKeys(Stream stream) : IKeySource
             // A connection that breaks is one that has ended.
         }
 
-        lock (_gate)
-        {
-            _keys.Finish();
-            _ended = true;
-        }
-
-        Tell();
+        End();
     }
 }

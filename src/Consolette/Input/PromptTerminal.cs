@@ -11,6 +11,9 @@ internal interface IKeySource : IInputReader
     /// </summary>
     bool PeekKey();
 
+    /// <summary>Waits a moment. A reader that knows when a key comes ends the wait with it.</summary>
+    void Wait(int milliseconds) => Thread.Sleep(milliseconds);
+
     /// <summary>Takes back keys that belong to the next question. They come before all others.</summary>
     void GiveBack(IReadOnlyList<ConsoleKeyInfo> early);
 }
@@ -26,7 +29,7 @@ internal sealed class PromptTerminal : IDisposable
     private static volatile UiOutput? _onDevice;
     private readonly UiOutput? _before;
 
-    /// <summary>A question or another program reads the keys now, so nobody else may read from the terminal.</summary>
+    /// <summary>A question or another program reads the keys of the console now, so nobody else may read from it.</summary>
     public static bool IsBusy => _open > 0 || KeyTurn.IsAway;
 
     private PromptTerminal(UiOutput output, IInputReader reader, TerminalDevice? device, KeyTurn turn)
@@ -37,7 +40,7 @@ internal sealed class PromptTerminal : IDisposable
         _device = device;
         _before = _onDevice;
         if (device is not null) _onDevice = device.Output;
-        Interlocked.Increment(ref _open);
+        if (!IsRemote) Interlocked.Increment(ref _open);
     }
 
     /// <summary>The terminal that a question had to open by itself, because the program has none in its streams. Null: there is no such question.</summary>
@@ -46,6 +49,9 @@ internal sealed class PromptTerminal : IDisposable
     public UiOutput Output { get; }
 
     public IInputReader Reader { get; }
+
+    /// <summary>The keys come over a connection, so they have nothing to do with the console of this program.</summary>
+    public bool IsRemote => Reader is StreamKeys;
 
     /// <summary>The right to read these keys, until the terminal is given back.</summary>
     public KeyTurn Turn { get; }
@@ -60,18 +66,30 @@ internal sealed class PromptTerminal : IDisposable
     /// <param name="cancellationToken">Ends the wait for another question.</param>
     public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false, string name = "", CancellationToken cancellationToken = default)
     {
-        own ??= UI.TestKeys ?? (IInputReader?)RemoteTerminal.Of(UI.Output)?.Keys;
-        KeyTurn turn = KeyTurn.Take(own, isWindow: false, name, cancellationToken);
+        RemoteTerminal? remote = (own ??= UI.TestKeys) is null ? RemoteTerminal.Now : null;
+        KeyTurn turn = KeyTurn.Take(own ?? remote?.Keys, isWindow: false, name, cancellationToken);
         PromptTerminal? terminal = null;
         try
         {
-            return terminal = Find(own, pipeIsData, turn);
+            return terminal = remote is not null ? Find(remote, turn) : Find(own, pipeIsData, turn);
         }
         finally
         {
             if (terminal is null) turn.Dispose();
         }
     }
+
+    /// <summary>The terminal of somebody at the other end of a connection. Null: they answer with a line of text.</summary>
+    private static PromptTerminal? Find(RemoteTerminal remote, KeyTurn turn) =>
+        UI.Plain || UI.Prompts.Input == PromptInput.Lines ? null : new PromptTerminal(Theirs(remote), remote.Keys, null, turn);
+
+    /// <summary>The output of the program there, or the terminal itself when the output is something else, for example a file.</summary>
+    private static UiOutput Theirs(RemoteTerminal remote) => UI.Output.ForPeople switch
+    {
+        { IsInteractive: true } output => output,
+        GuideOutput guide => guide.On(remote),
+        _ => remote,
+    };
 
     private static PromptTerminal? Find(IInputReader? own, bool pipeIsData, KeyTurn turn)
     {
@@ -115,7 +133,7 @@ internal sealed class PromptTerminal : IDisposable
     }
 
     /// <summary>The place for the line with the answer when no question was drawn. Never a redirected output.</summary>
-    public static UiOutput ForLines() => UI.Output.ForPeople switch
+    public static UiOutput ForLines() => RemoteTerminal.Now is { } remote ? Theirs(remote) : UI.Output.ForPeople switch
     {
         { IsInteractive: false } output when ReferenceEquals(output, UiOutput.Console) => UiOutput.Error,
         GuideOutput { IsInteractive: false } guide when ReferenceEquals(guide.Below, UiOutput.Console) => guide.On(UiOutput.Error),
@@ -123,7 +141,7 @@ internal sealed class PromptTerminal : IDisposable
     };
 
     /// <summary>A terminal without control codes, for example the shell window of an editor.</summary>
-    public static bool IsDumb() => Environment.GetEnvironmentVariable("TERM") == "dumb" && !OperatingSystem.IsWindows();
+    public static bool IsDumb() => RemoteTerminal.Now is null && Environment.GetEnvironmentVariable("TERM") == "dumb" && !OperatingSystem.IsWindows();
 
     /// <summary>Gives the terminal to another program, for example an editor, and takes it back afterwards.</summary>
     public void Lend(Action work)
@@ -134,7 +152,7 @@ internal sealed class PromptTerminal : IDisposable
 
     public void Dispose()
     {
-        Interlocked.Decrement(ref _open);
+        if (!IsRemote) Interlocked.Decrement(ref _open);
         if (_device is not null) _onDevice = _before;
         _device?.Dispose();
         Turn.Dispose();

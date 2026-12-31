@@ -11,7 +11,14 @@ internal sealed class Phrases(string language, Dictionary<string, string> words,
     private DateTimeFormatInfo? _dates;
 
     /// <summary>The words of <see cref="UI.Language"/>, or null when everything is English as it stands in the source.</summary>
-    public static Phrases? Now { get => _now; set => _now = value; }
+    public static Phrases? Now
+    {
+        get => Visitor.Now is { HasWords: true } person ? UI.Words.Of(person) : _now;
+        set => _now = value;
+    }
+
+    /// <summary>The number of the last change that is in here.</summary>
+    public int Change { get; init; }
 
     /// <summary>True when only some words of the English texts are other ones.</summary>
     public bool IsEnglish { get; } = language.Split('-')[0] == "en";

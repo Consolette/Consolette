@@ -19,19 +19,20 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
     }
 
     /// <summary>Nobody presses a key in a pipe, in a scheduled job or on a build server. There the program goes on at once.</summary>
-    public static bool IsPossible => UI.TestKeys is not null
-        || (TerminalDetection.IsInputInteractive() && UI.Output.IsInteractive && Environment.GetEnvironmentVariable("CI") is not { Length: > 0 });
+    public static bool IsPossible => UI.TestKeys is not null || (TerminalDetection.IsInputInteractive() && UI.Output.IsInteractive
+        && (RemoteTerminal.Now is not null || Environment.GetEnvironmentVariable("CI") is not { Length: > 0 }));
 
     /// <summary>For a screen reader and for a terminal without codes: the text stands there once, and nothing moves.</summary>
     public static bool NeedsPlainLine => UI.TestKeys is null && (UI.Plain || PromptTerminal.IsDumb());
 
     public bool WaitInWords(CancellationToken cancellationToken)
     {
-        using KeyTurn turn = KeyTurn.Take(null, isWindow: false, Name, cancellationToken);
+        StreamKeys? theirs = RemoteTerminal.Now?.Keys;
+        using KeyTurn turn = KeyTurn.Take(theirs, isWindow: false, Name, cancellationToken);
         UiOutput output = UI.Output;
         TimeProvider clock = output.Clock;
         long started = clock.GetTimestamp();
-        while (QuietKeys.TryRead(out _))
+        while (IsPressed())
         {
             // Pressed before the text was there.
         }
@@ -40,11 +41,19 @@ internal sealed class KeyWait : Prompt<KeyWait, bool>
         while (_time is null || clock.GetElapsedTime(started) < _time)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (QuietKeys.TryRead(out _)) return true;
+            if (IsPressed()) return true;
             Thread.Sleep(16);
         }
 
         return false;
+
+        bool IsPressed()
+        {
+            if (theirs is null) return QuietKeys.TryRead(out _);
+            if (!theirs.PeekKey()) return false;
+            // There Ctrl+C is a key, and without a key the connection has ended.
+            return theirs.TryReadKey(out ConsoleKeyInfo key, cancellationToken) && !PromptLoop.IsCtrlC(key) ? true : throw PromptLoop.Quietly(Name);
+        }
     }
 
     private string Name => ((IQuestion)this).Name;

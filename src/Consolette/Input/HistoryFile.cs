@@ -11,7 +11,7 @@ internal sealed class HistoryFile
     /// <summary>So many answers are kept. The file may have twice as many before it is made shorter.</summary>
     private const int Most = 500;
 
-    private readonly string _path;
+    private readonly string _name, _path;
     private List<string>? _answers;
     private int _lines;
 
@@ -19,6 +19,7 @@ internal sealed class HistoryFile
     public HistoryFile(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _name = name;
         _path = name.AsSpan().ContainsAny('/', '\\') ? Path.GetFullPath(name) : Path.Combine(Folder, FileName(name));
         IsKept = UI.TestKeys is null || name.AsSpan().ContainsAny('/', '\\');
     }
@@ -34,8 +35,8 @@ internal sealed class HistoryFile
     /// <summary>A test of a program must not see the answers of a person, and must not leave its own ones.</summary>
     private bool IsKept { get; }
 
-    /// <summary>The answers, the newest last.</summary>
-    public IList<string> Answers => _answers ??= Read();
+    /// <summary>The answers, the newest last. Who sits at the other end of a connection does not see the ones of others, so there is no file for them.</summary>
+    public IList<string> Answers => Visitor.Now?.History(_name) ?? (_answers ??= Read());
 
     public void Add(string answer)
     {
@@ -43,7 +44,7 @@ internal sealed class HistoryFile
         if (answers.Count > 0 && answers[^1] == answer) return;
         answers.Add(answer);
         if (answers.Count > Most) answers.RemoveAt(0);
-        if (IsKept) Write(answer);
+        if (IsKept && Visitor.Now is null) Write(answer);
     }
 
     private static string FileName(string name)

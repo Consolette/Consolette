@@ -41,8 +41,8 @@ public abstract class UiOutput
 
     /// <summary>
     /// A terminal at the other end of a connection, for example of ssh or a web page: <c>UI.WriteTo(UiOutput.Terminal(stream, stream), Program)</c>.
-    /// Everything works there, also questions, what moves and a full screen, and several connections at once do not mix. The connection itself
-    /// is your part: the bytes of the keys come as the terminal sends them.
+    /// Everything works there, also questions, what moves and a full screen. Several connections at once do not mix: what the program sets there, such
+    /// as <see cref="UI.Theme"/>, is for this terminal alone. The connection itself is your part: the bytes of the keys come as the terminal sends them.
     /// </summary>
     /// <param name="output">Gets the text and the codes.</param>
     /// <param name="keys">Has the bytes of the keys. It can be the same stream.</param>
@@ -52,7 +52,7 @@ public abstract class UiOutput
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(keys);
-        return new RemoteTerminal(output, keys, size, colors);
+        return new RemoteTerminal(output, new StreamKeys(keys), size, colors);
     }
 
     /// <summary>True for a terminal, where pictures can be drawn again at the same place.</summary>
@@ -238,42 +238,60 @@ public abstract class UiOutput
         private static LiveStage? _moving; // both streams are the same window
         private Stream? _stream;
 
-        internal override bool IsConsole => true;
+        /// <summary>In a program that runs for somebody at the other end of a connection their terminal is the console.</summary>
+        private UiOutput? Theirs => RemoteTerminal.IsUsed ? UI.Theirs(error) : null;
 
-        internal override bool TakesCodes => IsInteractive && !PromptTerminal.IsDumb();
+        internal override bool IsConsole => Theirs is null;
 
-        internal override string? Copied { get => CopiedHere; set => CopiedHere = value; }
+        internal override bool TakesCodes => Theirs?.TakesCodes ?? (IsInteractive && !PromptTerminal.IsDumb());
 
-        internal override bool CanCopy => TerminalDetection.CanCopy();
+        internal override string? Copied
+        {
+            get => Theirs is { } theirs ? theirs.Copied : CopiedHere;
+            set
+            {
+                if (Theirs is { } theirs) theirs.Copied = value;
+                else CopiedHere = value;
+            }
+        }
 
-        internal override WindowTitle? Title => IsInteractive && TerminalDetection.HasTitle() ? WindowTitle.OfConsole : null;
+        internal override bool CanCopy => Theirs?.CanCopy ?? TerminalDetection.CanCopy();
 
-        internal override bool HasSigns => ConsoleCharset.HasSigns(System.Console.OutputEncoding);
+        internal override WindowTitle? Title => Theirs is { } theirs ? theirs.Title : IsInteractive && TerminalDetection.HasTitle() ? WindowTitle.OfConsole : null;
+
+        internal override bool HasSigns => Theirs?.HasSigns ?? ConsoleCharset.HasSigns(System.Console.OutputEncoding);
 
         internal override LiveStage? OwnStage
         {
             get
             {
+                if (Theirs is { } theirs) return theirs.OwnStage;
                 if (IsInteractive && TerminalDetection.CanMove) return Moving();
                 _ = Teller; // somebody can wait for the work also when nothing moves
                 return null;
             }
         }
 
-        internal override StateTeller? Teller => IsInteractive ? StateTeller.OfConsole : null;
+        internal override StateTeller? Teller => Theirs is { } theirs ? theirs.Teller : IsInteractive ? StateTeller.OfConsole : null;
 
-        internal override bool ShowsPixels => IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
+        internal override bool ShowsPixels => Theirs is null && IsInteractive && TerminalDetection.CanMove && Volatile.Read(ref _moving)?.Here is not { KeepsText: true } && !TerminalSession.IsActive;
 
         // A program that catches its text with Console.SetOut gets it as plain lines, like a pipe.
-        public override bool IsInteractive => !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);
+        public override bool IsInteractive => Theirs?.IsInteractive ?? !(error ? System.Console.IsErrorRedirected : System.Console.IsOutputRedirected) && !ConsoleWriters.IsCaught(error);
 
-        public override ColorMode Colors => TerminalDetection.DetectColorMode(IsInteractive);
+        public override ColorMode Colors => Theirs?.Colors ?? TerminalDetection.DetectColorMode(IsInteractive);
 
-        public override (int Width, int Height) Size => TerminalDetection.GetSize();
+        public override (int Width, int Height) Size => Theirs?.Size ?? TerminalDetection.GetSize();
 
         // Text goes through the writers of the console, so a program that replaced them with SetOut gets it too.
         internal override void WriteText(string text)
         {
+            if (Theirs is { } theirs)
+            {
+                theirs.WriteText(text);
+                return;
+            }
+
             ConsoleCharset.Prepare(error);
             TextWriter writer = error ? System.Console.Error : System.Console.Out;
             writer.Write(ConsoleCharset.Fit(text, writer.Encoding));
@@ -281,8 +299,8 @@ public abstract class UiOutput
 
         internal override void WriteBytes(ReadOnlySpan<byte> bytes)
         {
-            if (IsInteractive && Volatile.Read(ref _moving)?.Take(this, bytes) == true) return;
-            WriteRaw(bytes);
+            if (Theirs is { } theirs) theirs.WriteBytes(bytes);
+            else if (!IsInteractive || Volatile.Read(ref _moving)?.Take(this, bytes) != true) WriteRaw(bytes);
         }
 
         /// <summary>It is made for the first thing that moves, so a program without one has nothing of it in its memory.</summary>
@@ -295,6 +313,12 @@ public abstract class UiOutput
 
         internal override void WriteRaw(ReadOnlySpan<byte> bytes)
         {
+            if (Theirs is { } theirs)
+            {
+                theirs.WriteRaw(bytes);
+                return;
+            }
+
             ConsoleCharset.Prepare(error);
             (error ? System.Console.Error : System.Console.Out).Flush(); // what the program wrote before comes first
             _stream ??= error ? System.Console.OpenStandardError() : System.Console.OpenStandardOutput();

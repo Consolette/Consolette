@@ -7,7 +7,9 @@ namespace Consolette;
 public static partial class UI
 {
     /// <summary>What is the same for all questions: where the answers come from and how the questions look.</summary>
-    public static PromptSettings Prompts { get; } = new();
+    public static PromptSettings Prompts => Visitor.Now is { } person ? person.PromptsOf(AllPrompts) : AllPrompts;
+
+    private static readonly PromptSettings AllPrompts = new();
 
     /// <summary>
     /// How values of your own types are shown and read, everywhere: <c>UI.Values.For&lt;Money&gt;().Show(m => …).Read(text => …)</c>.

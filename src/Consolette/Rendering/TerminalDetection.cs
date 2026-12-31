@@ -13,7 +13,8 @@ public static partial class TerminalDetection
     /// Detects the color mode from the environment. <c>NO_COLOR</c> wins over everything, then come <c>FORCE_COLOR</c>
     /// and <c>CLICOLOR_FORCE</c>. A pipe and a file get no colors.
     /// </summary>
-    public static ColorMode DetectColorMode(bool outputIsInteractive) => ColorsOf(outputIsInteractive, WindowsBuild);
+    public static ColorMode DetectColorMode(bool outputIsInteractive) =>
+        outputIsInteractive && RemoteTerminal.Now is { } remote ? remote.Colors : ColorsOf(outputIsInteractive, WindowsBuild);
 
     /// <summary>
     /// Whether pictures may move in the terminal. A build server often gives the program a terminal too, but its log
@@ -42,12 +43,12 @@ public static partial class TerminalDetection
     /// <summary>
     /// Whether standard output is an interactive terminal (not redirected to a file or pipe).
     /// </summary>
-    public static bool IsOutputInteractive() => !Console.IsOutputRedirected;
+    public static bool IsOutputInteractive() => RemoteTerminal.Now is not null || !Console.IsOutputRedirected;
 
     /// <summary>
     /// Whether standard input is an interactive terminal that can deliver key presses.
     /// </summary>
-    public static bool IsInputInteractive() => !Console.IsInputRedirected;
+    public static bool IsInputInteractive() => RemoteTerminal.Now is not null || !Console.IsInputRedirected;
 
     /// <summary>
     /// Returns the terminal size in columns and rows, or 80x24 when it cannot be determined.
@@ -55,6 +56,7 @@ public static partial class TerminalDetection
     /// </summary>
     public static (int Width, int Height) GetSize()
     {
+        if (RemoteTerminal.Now is { } remote) return remote.Size;
         (int width, int height) = FindSize();
         // A pipe belongs to no window, so there it counts what somebody asks for. "less" and "grep" have no use for the 80 columns either.
         if ((width <= 0 || Console.IsOutputRedirected) && int.TryParse(Environment.GetEnvironmentVariable("COLUMNS"), out int columns) && columns > 0) width = columns;

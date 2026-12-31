@@ -13,8 +13,13 @@ public static partial class UI
     /// </summary>
     public static CultureInfo Culture
     {
-        get => _culture;
-        set => _culture = value ?? throw new ArgumentNullException(nameof(value));
+        get => Visitor.Now?.Culture ?? _culture;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (Visitor.Now is { } person) person.Culture = value;
+            else _culture = value;
+        }
     }
 
     /// <summary>

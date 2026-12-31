@@ -3,6 +3,8 @@ namespace Consolette.Rendering;
 /// <summary>An output that shows other colors than the one it writes to would choose.</summary>
 internal sealed class RecoloredOutput(UiOutput inner, ColorMode colors) : UiOutput
 {
+    public UiOutput Below => inner;
+
     public override bool IsInteractive => inner.IsInteractive;
 
     internal override bool IsConsole => inner.IsConsole;

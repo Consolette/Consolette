@@ -21,7 +21,8 @@ internal static class PromptLoop
         question.Restart();
         using PromptTerminal? terminal = PromptTerminal.Open(own, pipeIsData: false, question.Name, cancellationToken);
         if (terminal is not null) return Ask(question, terminal, cancellationToken);
-        using KeyTurn turn = KeyTurn.Take(null, isWindow: false, question.Name, cancellationToken); // one after the other, also for lines
+        // One after the other, also for lines.
+        using KeyTurn turn = KeyTurn.Take(RemoteTerminal.Now?.Keys, isWindow: false, question.Name, cancellationToken);
         if (ReadLines(question, cancellationToken) is not { } missing) return true;
         // The pipe has no answer, but there can be a person at the terminal.
         using PromptTerminal? late = PromptTerminal.OpenAfterPipe(question.Name, cancellationToken);
@@ -78,7 +79,8 @@ internal static class PromptLoop
         }
 
         // A full screen program has hidden the cursor itself and wants it to stay hidden.
-        bool cursor = live && !question.UsesWindow && !TerminalSession.IsActive, marks = live && pastes is not null;
+        bool covered = terminal.IsRemote ? UiScreen.Of(output) is not null : TerminalSession.IsActive;
+        bool cursor = live && !question.UsesWindow && !covered, marks = live && pastes is not null;
         bool paste = marks && region.Window is not { MarksPastes: true }; // the window below has done it and needs it later
         bool tells = marks && question.TellsShiftEnter && TerminalDetection.TellsShiftEnter();
         string on = (cursor ? Caret.Hide : string.Empty) + (paste ? PasteReader.On : string.Empty) + (tells ? KeyDecoder.TellAll : string.Empty);
@@ -87,7 +89,8 @@ internal static class PromptLoop
         LastMoment? lastMoment = null;
 
         _ = keys?.PeekKey(); // the terminal shows what is typed until somebody looks for a key, and then it would stand in the question
-        if (keys is not null) Console.CancelKeyPress += Stop;
+        bool signals = keys is not null && !terminal.IsRemote; // at the other end of a connection Ctrl+C is a key
+        if (signals) Console.CancelKeyPress += Stop;
         if (inText) region.Open();
         if (on.Length > 0)
         {
@@ -369,7 +372,7 @@ internal static class PromptLoop
                 region.Waits();
                 if ((screen ?? region.Window)?.Waits(question) == true) return;
                 if (check is { IsCompleted: true } || clock.GetElapsedTime(from).TotalSeconds >= seconds) return;
-                Thread.Sleep(16);
+                keys.Wait(16);
                 if (pulse?.Beat(16, isKey) == true) Wake(stopped: true);
             }
         }
@@ -432,7 +435,7 @@ internal static class PromptLoop
             KeyBurst.End();
             if (question.Stage != PromptStage.Done) early.Clear();
             pastes?.Return(early);
-            if (keys is not null) Console.CancelKeyPress -= Stop;
+            if (signals) Console.CancelKeyPress -= Stop;
             (turn.Aside, turn.Back) = (null, null);
             CopyKey.Keep(reader, turn, marked: false);
             ComeBack();
@@ -553,7 +556,7 @@ internal static class PromptLoop
         StateTeller? teller = person ? output.Teller : null;
         question.ByLine = drawn;
         // The terminal shows what is typed until somebody looks for a key. A password can be typed as soon as its question is there.
-        if (person && question.IsSecret) _ = Console.KeyAvailable;
+        if (person && question.IsSecret && RemoteTerminal.Now is null) _ = Console.KeyAvailable;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -570,7 +573,8 @@ internal static class PromptLoop
                 if (teller?.Call(new StateReport(ProgramState.Blocked, Text: question.Name)) is { } call) DesktopMessage.Send(output, StateTeller.App, call);
             }
 
-            string? line = all ? ReadAll(output, person) : person ? TypedLine(output, question.IsSecret) : Console.In.ReadLine();
+            string? line = all ? ReadAll(question, output, person, cancellationToken)
+                : person ? TypedLine(question, output, cancellationToken) : Console.In.ReadLine();
             teller?.IsHere();
             if (line is null)
             {
@@ -587,18 +591,21 @@ internal static class PromptLoop
         }
     }
 
-    private static string? ReadAll(UiOutput output, bool person)
+    private static string? ReadAll(IQuestion question, UiOutput output, bool person, CancellationToken cancellationToken)
     {
         if (!person) return Console.In.ReadToEnd() is { Length: > 0 } text ? text : null;
         // Ctrl+D ends the text of a person. There it is the end of one read only, so reading goes on line by line.
         var lines = new List<string>();
-        while ((lines.Count == 0 ? TypedLine(output, secret: false) : Console.In.ReadLine()) is { } line) lines.Add(line);
+        bool remote = RemoteTerminal.Now is not null;
+        while ((remote || lines.Count == 0 ? TypedLine(question, output, cancellationToken) : Console.In.ReadLine()) is { } line) lines.Add(line);
         return string.Join('\n', lines);
     }
 
     /// <summary>A line from the keyboard. The keys of a secret one do not appear, not even as stars.</summary>
-    private static string? TypedLine(UiOutput output, bool secret)
+    private static string? TypedLine(IQuestion question, UiOutput output, CancellationToken cancellationToken)
     {
+        bool secret = question.IsSecret;
+        if (RemoteTerminal.Now is { } remote) return RemoteLine.Read(output, remote.Keys, secret, question.Name, cancellationToken);
         // Keys that came while the terminal was asked for its colors are the start of the line.
         var line = new System.Text.StringBuilder();
         while (TypedAhead.TryTake(out ConsoleKeyInfo early))

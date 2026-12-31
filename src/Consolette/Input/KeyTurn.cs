@@ -38,7 +38,7 @@ internal sealed class KeyTurn : IDisposable
 
     private KeyTurn(object? terminal, bool isWindow, string name, int thread)
     {
-        (_desk, _isWindow, _name, _thread) = (terminal is null ? Console : Others.GetOrCreateValue(terminal), isWindow, name, thread);
+        (_desk, _isWindow, _name, _thread) = (DeskOf(terminal), isWindow, name, thread);
         _outer = Current.Value;
         while (_outer is { _isOpen: false }) _outer = _outer._outer;
         lock (_desk) _desk.Waiting.Add(this);
@@ -175,19 +175,26 @@ internal sealed class KeyTurn : IDisposable
     }
 
     /// <summary>
-    /// Reads a key of the console for something that moves. It gets one only when there is no question, no window and no other program. Who has
-    /// lent the terminal can show something that moves too.
+    /// Reads a key for something that moves. It gets one only when there is no question, no window and no other program. Who has lent the
+    /// terminal can show something that moves too. <paramref name="terminal"/>: what gives the keys, or null for the console of the program.
     /// </summary>
-    public static bool ReadWhenFree(Func<bool> read)
+    public static bool ReadWhenFree(object? terminal, Func<bool> read)
     {
-        lock (Console) return Console.Top is null or { _isLent: true, IsHere: true } && read();
+        Desk desk = DeskOf(terminal);
+        lock (desk) return desk.Top is null or { _isLent: true, IsHere: true } && read();
     }
 
     /// <summary>Waits for the end of a look that <see cref="ReadWhenFree"/> has begun. It takes no time, the limit is for a terminal that hangs.</summary>
-    public static void WaitForLook()
+    public static void WaitForLook(object? terminal)
     {
-        if (Monitor.TryEnter(Console, 1000)) Monitor.Exit(Console);
+        Desk desk = DeskOf(terminal);
+        if (Monitor.TryEnter(desk, 1000)) Monitor.Exit(desk);
     }
+
+    /// <summary>True while a question or a window has the keys of this connection.</summary>
+    public static bool IsRead(object terminal) => Others.TryGetValue(terminal, out Desk? desk) && Volatile.Read(ref desk.Top) is not null;
+
+    private static Desk DeskOf(object? terminal) => terminal is null ? Console : Others.GetOrCreateValue(terminal);
 
     /// <summary>Runs code of the program for this question. What it asks goes on top, from this thread and from every other one.</summary>
     public void Work(Action code)

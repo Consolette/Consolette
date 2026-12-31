@@ -89,16 +89,20 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     // ------------------------------------------------------------------ keys
 
-    private string EditorCommand => _editor ?? ExternalEditor.Command;
+    /// <summary>Who sits at the other end of a connection gets no program of this computer: an editor can open every file and start others.</summary>
+    private string EditorCommand => RemoteTerminal.Now is not null ? string.Empty : _editor ?? ExternalEditor.Command;
+
+    /// <summary>The window of this computer is an old one of Windows, which has rules of its own for a pasted text.</summary>
+    private static bool IsWindows => OperatingSystem.IsWindows() && RemoteTerminal.Now is null;
 
     // Ctrl+J and a new line that is pasted without marks arrive as Ctrl+Enter on Linux and macOS. They must not end the text.
     private protected override bool Ends(ConsoleKeyInfo key) =>
         (key.Key == ConsoleKey.D && key.Modifiers == ConsoleModifiers.Control)
-        || (_enterSends ? Sends(key) : key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Alt | ConsoleModifiers.Control)) != 0 && (key.KeyChar != '\n' || OperatingSystem.IsWindows()));
+        || (_enterSends ? Sends(key) : key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Alt | ConsoleModifiers.Control)) != 0 && (key.KeyChar != '\n' || IsWindows));
 
     /// <summary>The old window of Windows gives a pasted text as keys, so there an Enter between other keys is a new line.</summary>
     private static bool Sends(ConsoleKeyInfo key) =>
-        key is { Key: ConsoleKey.Enter, Modifiers: 0, KeyChar: not '\n' } && !(OperatingSystem.IsWindows() && (KeyBurst.Begins || KeyBurst.GoesOn));
+        key is { Key: ConsoleKey.Enter, Modifiers: 0, KeyChar: not '\n' } && !(IsWindows && (KeyBurst.Begins || KeyBurst.GoesOn));
 
     private protected override string? EnterDoes => _enterSends ? null : Said("new line");
 
@@ -268,7 +272,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
         (string, string)[] keys = _enterSends ? [("Enter", "send"), (IsAsked && TerminalDetection.TellsShiftEnter() ? "Shift+Enter" : "Ctrl+J", "new line"), ("Esc", "cancel")]
             : [("Ctrl+D", "done"), ("Enter", "new line"), ("Esc", "cancel")];
         // The editor of this computer is not in a picture: that looks the same everywhere.
-        if (_editor is { Length: > 0 } || (IsAsked && EditorCommand.Length > 0)) keys = [.. keys, ("Ctrl+O", "editor")];
+        if (EditorCommand.Length > 0 && (IsAsked || _editor is not null)) keys = [.. keys, ("Ctrl+O", "editor")];
         return PromptLook.Keys(room, string.Empty, theme, keys);
     });
 

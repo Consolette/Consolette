@@ -304,7 +304,8 @@ public sealed partial class UiScreen : IDisposable
             {
                 if (Looks(keys, wait)) return true;
                 if (wait.Rest is not (> 0 and var rest)) return false;
-                Thread.Sleep(rest);
+                if (keys is null) Thread.Sleep(rest);
+                else keys.Wait(rest);
             }
         }
         finally

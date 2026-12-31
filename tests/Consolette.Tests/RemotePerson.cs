@@ -12,10 +12,18 @@ internal sealed class RemotePerson : IDisposable
     private readonly TestTerminal _screen; // knows the cursor
     private readonly MemoryOutput _window; // knows the full screen
     private readonly Thread _reads;
+    private readonly StringBuilder _codes = new();
+    private readonly Lazy<UiOutput> _terminal;
 
-    public RemotePerson(int width = 50, int height = 10)
+    /// <param name="width">The columns of the window.</param>
+    /// <param name="height">Its rows.</param>
+    /// <param name="info">What the connection says about the terminal. Null: nothing, as in <see cref="UiOutput.Terminal"/>.</param>
+    /// <param name="speaks">The language of the person.</param>
+    public RemotePerson(int width = 50, int height = 10, TerminalInfo? info = null, string? speaks = null)
     {
         (_width, _height) = (width, height);
+        _terminal = new Lazy<UiOutput>(() => info is null && speaks is null ? UiOutput.Terminal(Screen!, Keys!, () => (_width, _height))
+            : new RemoteTerminal(Screen!, new StreamKeys(Keys), () => (_width, _height), ColorMode.TrueColor, info, speaks));
         (_screen, _window) = (new TestTerminal(width, height), new MemoryOutput(width, height, interactive: true));
         Keys = new AnonymousPipeClientStream(PipeDirection.In, _type.ClientSafePipeHandle);
         Screen = new AnonymousPipeClientStream(PipeDirection.Out, _see.ClientSafePipeHandle);
@@ -29,6 +37,15 @@ internal sealed class RemotePerson : IDisposable
 
     public string Text => _window.Window().Text;
 
+    /// <summary>Everything that has come, with all codes.</summary>
+    public string Codes
+    {
+        get { lock (_codes) return _codes.ToString(); }
+    }
+
+    /// <summary>The terminal of this person, the same one for everything.</summary>
+    public UiOutput Terminal => _terminal.Value;
+
     public bool CursorVisible => _screen.CursorVisible;
 
     private void Read()
@@ -38,6 +55,7 @@ internal sealed class RemotePerson : IDisposable
         {
             _screen.Write(Encoding.Latin1.GetString(buffer, 0, count));
             _window.WriteRaw(buffer.AsSpan(0, count));
+            lock (_codes) _codes.Append(Encoding.UTF8.GetString(buffer, 0, count));
         }
     }
 
@@ -64,8 +82,7 @@ internal sealed class RemotePerson : IDisposable
     }
 
     /// <summary>Runs a program in this terminal.</summary>
-    public Task Runs(Action program) =>
-        Task.Run(() => UI.WriteTo(UiOutput.Terminal(Screen, Keys, () => (_width, _height)), program));
+    public Task Runs(Action program) => Task.Run(() => UI.WriteTo(Terminal, program));
 
     /// <summary>The rows of the window, also the empty ones.</summary>
     public string[] Rows => [.. (Text + new string('\n', _height)).Split('\n').Take(_height)];

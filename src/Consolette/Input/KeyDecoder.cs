@@ -19,6 +19,9 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
 
     public bool HasKey => _keys.Count > 0;
 
+    /// <summary>The keys that nobody has read yet.</summary>
+    public int Count => _keys.Count;
+
     /// <summary>True while a window wants clicks. Without it a message about the mouse is no key, like every other message of the terminal.</summary>
     public bool TellsMouse { get; set; }
 
@@ -26,6 +29,8 @@ internal sealed class KeyDecoder(TimeProvider? clock = null)
 
     /// <summary>True when the next key is this letter with Ctrl.</summary>
     public bool NextIsCtrl(ConsoleKey letter) => _keys.TryPeek(out ConsoleKeyInfo key) && key.Key == letter && key.Modifiers == ConsoleModifiers.Control;
+
+    public bool NextIs(char character) => _keys.TryPeek(out ConsoleKeyInfo key) && key.KeyChar == character;
 
     /// <summary>How often somebody has pressed Ctrl+C and nobody has read it yet.</summary>
     public int CtrlC

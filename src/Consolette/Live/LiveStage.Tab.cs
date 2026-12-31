@@ -12,7 +12,7 @@ internal sealed partial class LiveStage
     /// <summary>Tells the terminal what the program does. Null: it does not want to know it, or the program has switched it off.</summary>
     public StateTeller? Teller
     {
-        get => HasKeys ? StateTeller.OfConsole : UI.TellsState ? _teller : null;
+        get => IsOurs ? StateTeller.OfConsole : UI.TellsState ? _teller : null;
         init => _teller = value;
     }
 

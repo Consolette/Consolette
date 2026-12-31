@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>
@@ -196,6 +198,10 @@ public sealed class TaskList(TimeProvider? clock = null) : UiBlock<TaskList>
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken); // the program looks for its own token
+        }
+        catch (OperationCanceledException) when (RemoteTerminal.Now is not null)
+        {
+            throw PromptLoop.Quietly(string.Empty); // Ctrl+C at the other end of a connection ends the program of that person alone
         }
     }
 

@@ -85,10 +85,10 @@ internal static class AutoTheme
     public static UiTheme BuiltIn(UiTheme theme) => UiThemes.Find(theme.Name) is { } known && (ReferenceEquals(known, theme) || known == theme) ? known : theme;
 
     /// <summary>Whether the background of the terminal is light. Null: nobody knows, and dark is the better guess.</summary>
-    public static bool? IsLight => _found is { } found ? found.Light : null;
+    public static bool? IsLight => RemoteTerminal.Now is { } remote ? remote.Info?.IsLight : _found is { } found ? found.Light : null;
 
     /// <summary>The background, when the terminal has said it.</summary>
-    public static UiColor Background => _found?.Background ?? UiColor.None;
+    public static UiColor Background => RemoteTerminal.Now is { } remote ? remote.Info?.Background ?? UiColor.None : _found?.Background ?? UiColor.None;
 
     /// <summary>
     /// Looks once: at the variable CONSOLETTE_BACKGROUND, then it asks the terminal, then at COLORFGBG. Returns false while
@@ -97,6 +97,12 @@ internal static class AutoTheme
     public static bool TryFind(out bool light)
     {
         light = false;
+        if (RemoteTerminal.Now is { } remote)
+        {
+            light = remote.Info?.IsLight == true; // the connection has said it, or nobody can know it
+            return true;
+        }
+
         lock (Gate)
         {
             if (_looked)

@@ -1,3 +1,5 @@
+using Consolette.Rendering;
+
 namespace Consolette;
 
 /// <summary>
@@ -18,11 +20,14 @@ public static class ThemeManager
     /// </summary>
     public static UiTheme Current
     {
-        get => _scopes == 0 ? _state.Theme : OfThisFlow();
+        get => _scopes == 0 && !RemoteTerminal.IsUsed ? _state.Theme : OfThisFlow().Theme;
         set
         {
-            _state = new State(value ?? throw new ArgumentNullException(nameof(value)));
-            if (Innermost() is { } scope) scope.State = _state; // who sets it also sees it
+            var state = new State(value ?? throw new ArgumentNullException(nameof(value)));
+            Visitor? person = Visitor.Now;
+            if (person is not null) person.Theme = state;
+            else _state = state;
+            if (Innermost() is { } scope && scope.Person == person) scope.State = state; // who sets it also sees it
         }
     }
 
@@ -39,7 +44,12 @@ public static class ThemeManager
     /// <summary>Chooses between light and dark again.</summary>
     internal static void Refresh() => _state = new State(_state.Wanted);
 
-    private static UiTheme OfThisFlow() => (Innermost()?.State ?? _state).Theme;
+    /// <summary>A theme that somebody at the other end of a connection has chosen is nearer than one that was in use before they came.</summary>
+    private static State OfThisFlow()
+    {
+        (Scope? scope, Visitor? person) = (Innermost(), Visitor.Now);
+        return scope?.Person == person ? scope?.State ?? person?.Theme ?? _state : person?.Theme ?? scope?.State ?? _state;
+    }
 
     /// <summary>
     /// The scope around the code that runs now. Work that began in a scope and goes on after its end still knows it, so the ended
@@ -68,6 +78,9 @@ public static class ThemeManager
 
         public Scope? Outer { get; }
 
+        /// <summary>Whose program has opened it.</summary>
+        public Visitor? Person { get; } = Visitor.Now;
+
         public bool HasEnded => Volatile.Read(ref _ended) != 0;
 
         public void Dispose()
@@ -79,20 +92,28 @@ public static class ThemeManager
     }
 
     /// <summary>The theme that was set and the one that it is in this terminal.</summary>
-    private sealed class State(UiTheme wanted)
+    internal sealed class State(UiTheme wanted)
     {
         private UiTheme? _theme = wanted.IsAuto ? null : wanted;
+        private UiTheme? _dark, _light; // for people at the other end of a connection: each of them has a terminal of their own
+        private Tuple<UiTheme, UiTheme>? _plain; // a real one and the same without signs
 
         public UiTheme Wanted => wanted;
 
-        public UiTheme Theme => UI.Plain ? _plain ??= Real.WithAsciiGlyphs() : Real;
+        public UiTheme Theme => UI.Plain ? PlainOf(Real) : Real;
 
-        private UiTheme? _plain;
+        private UiTheme PlainOf(UiTheme real)
+        {
+            Tuple<UiTheme, UiTheme>? plain = _plain;
+            if (plain is null || !ReferenceEquals(plain.Item1, real)) _plain = plain = Tuple.Create(real, real.WithAsciiGlyphs());
+            return plain.Item2;
+        }
 
         private UiTheme Real
         {
             get
             {
+                if (wanted.IsAuto && RemoteTerminal.Now is { } remote) return remote.Info?.IsLight == true ? _light ??= wanted.For(light: true) : _dark ??= wanted.For(light: false);
                 if (_theme is { } known) return known;
                 bool sure = AutoTheme.TryFind(out bool light);
                 UiTheme theme = wanted.For(light);
