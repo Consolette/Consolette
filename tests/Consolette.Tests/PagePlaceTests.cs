@@ -88,6 +88,52 @@ public sealed class PagePlaceTests
         Assert.Equal(4006, await late.Ends());
     }
 
+    /// <summary>The page shows the end and the button to start again before the server knows that the end has arrived.</summary>
+    [Fact]
+    public async Task Somebody_who_starts_again_at_once_gets_the_own_place()
+    {
+        await using PageHost host = await PageHost.Start(Hello, server => server.MaxPeople(1));
+        using PageClient ann = await host.Open();
+        await ann.Sees("? Name");
+        ann.IsMute = true; // a slow line: she sees the end, and her answer comes later
+        await ann.Types("Ann\r");
+        Assert.Equal(1000, await ann.Ends());
+        using PageClient again = await host.Open();
+        Task sees = again.Sees("? Name"), ends = again.Ends();
+        await Task.WhenAny(ends, Task.Delay(200));
+        Assert.False(ends.IsCompleted, "All places are taken.");
+        await ann.Leaves();
+        await sees;
+    }
+
+    [Fact]
+    public async Task Somebody_can_start_again_many_times()
+    {
+        await using PageHost host = await PageHost.Start(Hello, server => server.MaxPeople(1));
+        for (int i = 0; i < 30; i++)
+        {
+            using PageClient ann = await host.Open();
+            await Task.WhenAny(ann.Sees("? Name"), ann.Ends());
+            Assert.Contains("? Name", ann.Text);
+            await ann.Types("Ann\r");
+            Assert.Equal(1000, await ann.Ends());
+        }
+    }
+
+    /// <summary>A page that never says that it has the end keeps its place for a moment, and nobody waits longer for it.</summary>
+    [Fact]
+    public async Task A_page_that_does_not_answer_keeps_nobody_waiting_for_long()
+    {
+        await using PageHost host = await PageHost.Start(Hello, server => server.MaxPeople(1));
+        using PageClient ann = await host.Open();
+        await ann.Sees("? Name");
+        ann.IsMute = true;
+        await ann.Types("Ann\r");
+        Assert.Equal(1000, await ann.Ends());
+        using PageClient evan = await host.Open();
+        Assert.Equal(4002, await evan.Ends());
+    }
+
     /// <summary>A container has a limit for threads, and other programs of this computer need some too.</summary>
     [Fact]
     public async Task Without_a_thread_for_the_program_its_place_is_free_again()

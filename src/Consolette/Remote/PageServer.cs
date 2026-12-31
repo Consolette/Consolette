@@ -256,26 +256,30 @@ internal sealed class PageServer(UiServer settings, Func<CancellationToken, Task
     {
         if (await _places.WaitAsync(0, cancellationToken).ConfigureAwait(false)) return true;
         long now = Environment.TickCount64;
+        bool isOneLeaving = false;
         List<(long Time, PagePerson Person)> gone = [];
         foreach (PagePerson person in _people.Values)
         {
+            isOneLeaving |= person.IsLeaving(now);
             if (person.GoneFor(now) is > 0 and var time) gone.Add((time, person));
         }
 
+        // A page shows the end before this server knows that it has arrived. Without waiting, whoever starts again at once would find the own place taken.
+        if (isOneLeaving && await _places.WaitAsync(Goodbye, cancellationToken).ConfigureAwait(false)) return true;
         gone.Sort((one, other) => other.Time.CompareTo(one.Time));
         for (int i = 0; i < Math.Min(MostWoken, gone.Count); i++)
         {
             if (gone[i].Person.GiveWay() && await _places.WaitAsync(Goodbye, cancellationToken).ConfigureAwait(false)) return true;
         }
 
-        return false;
+        return await _places.WaitAsync(0, cancellationToken).ConfigureAwait(false); // somebody can have left while this looked at the others
     }
 
     /// <summary>The place is free for somebody else.</summary>
     private async Task Forget(PagePerson person)
     {
         await person.Over.ConfigureAwait(false);
+        _places.Release(); // first, so nobody finds the place taken by somebody who is not there any more
         _people.TryRemove(person.Id, out _);
-        _places.Release();
     }
 }

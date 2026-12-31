@@ -117,17 +117,19 @@ internal sealed class PagePerson
     /// <summary>The program is over. The page gets what it has not read yet, and then the reason.</summary>
     private void IsDone(PageEnd why)
     {
+        _isOver = true; // before the page knows it, because it can want the place at once for a new start
         _output.Finish(why, isOver: true);
-        _isOver = true;
         Ends();
     }
+
+    /// <summary>The program is over, and the page reads the end at this moment. So the place is free soon.</summary>
+    public bool IsLeaving(long now) => _isOver && _output.LostFor(now) <= Hiccup;
 
     /// <summary>
     /// So many milliseconds nobody has been here, though the place is taken. 0: somebody is there or can come back. The largest number: the program is over
     /// too, and only the page could come back to read the end.
     /// </summary>
-    public long GoneFor(long now) =>
-        _isOver ? _output.LostFor(now) > Hiccup ? long.MaxValue : 0 : _output.HasEnded ? Math.Max(1, now - Volatile.Read(ref _toldAt)) : 0;
+    public long GoneFor(long now) => IsLeaving(now) ? 0 : _isOver ? long.MaxValue : _output.HasEnded ? Math.Max(1, now - Volatile.Read(ref _toldAt)) : 0;
 
     /// <summary>Somebody else needs the place. False: it does not become free.</summary>
     public bool GiveWay()
