@@ -396,6 +396,46 @@
     if (ev.key === 'Enter' && first) first.click();
   });
 
+  // ---------------------------------------------------------------- lists with a field above them
+  // A row stays when all words are in it or in the heading above it. "Table.Border" is two words.
+  const seeks = all('.seek').map(seek => {
+    const field = seek.querySelector('input'), count = seek.querySelector('output'), total = count.textContent, lists = all('.list', seek.parentElement);
+    let known = null;
+    const read = () => known ??= lists.map(list => ({
+      list, wasOpen: list.open, head: (list.querySelector('h3, summary b')?.textContent ?? '').toLowerCase(),
+      rows: all('dl > div, .many > button', list).map(row => [row, `${row.textContent} ${row.title} ${row.dataset.text ?? ''}`.toLowerCase()]),
+    }));
+    const show = () => {
+      const words = field.value.toLowerCase().split(/[\s.()]+/).filter(Boolean);
+      let found = 0;
+      for (const { list, wasOpen, head, rows } of read()) {
+        let here = 0;
+        for (const [row, text] of rows) {
+          row.hidden = !words.every(word => text.includes(word) || head.includes(word));
+          if (!row.hidden) here++;
+        }
+        list.hidden = here === 0;
+        if (list.matches('details')) list.open = words.length ? here > 0 : wasOpen;
+        found += here;
+      }
+      count.textContent = !words.length ? total : found ? `${found} of ${total}` : 'Nothing found';
+    };
+    seek.hidden = false;
+    field.addEventListener('input', show);
+    return () => { if (field.value) { field.value = ''; show(); } };
+  });
+  // An address can lead into a part that is closed, or to a row that the field hides.
+  function openHere() {
+    const place = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))), part = place && place.closest('.list');
+    if (!part) return;
+    if (place.closest('[hidden]')) seeks.forEach(reset => reset());
+    else if (!part.matches('details:not([open])')) return;
+    if (part.matches('details')) part.open = true;
+    place.scrollIntoView();
+  }
+  addEventListener('hashchange', openHere);
+  openHere();
+
   // ---------------------------------------------------------------- buttons
   async function copyText(text) {
     try {
@@ -410,17 +450,17 @@
     if (spoken) { spoken.textContent = ''; setTimeout(() => { spoken.textContent = 'Copied'; }, 50); }
   }
   function copy(button) {
-    const from = document.getElementById(button.dataset.copy) ?? (button.closest('.codebox') ?? button.closest('.example')).querySelector('pre.source');
-    copyText(from.textContent);
-    const label = button.dataset.label ??= button.textContent;
-    button.textContent = 'Copied';
-    setTimeout(() => { button.textContent = label; }, 1400);
+    const from = document.getElementById(button.dataset.copy) ?? (button.closest('.codebox') ?? button.closest('.example'))?.querySelector('pre.source');
+    copyText(button.dataset.text ?? from.textContent);
+    const words = button.querySelector('span') ?? button, label = button.dataset.label ??= words.innerHTML;
+    words.textContent = 'Copied';
+    setTimeout(() => { words.innerHTML = label; }, 1400);
   }
   document.addEventListener('click', ev => {
     const button = ev.target.closest('button');
     if (!button) return;
     if (button.matches('.example .playbtn')) { const box = button.closest('.example'); play(box, !moving.has(box)); }
-    if (button.matches('.copybtn, [data-copy]')) copy(button);
+    if (button.matches('.copybtn, [data-copy], [data-text]')) copy(button);
     if (button.dataset.use) setTheme(button.dataset.use);
   });
 
@@ -434,7 +474,7 @@
     document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: failed, async: false }));
   })));
   window.consolette = {
-    all, mac, finger, names, theme: () => theme, setTheme, nextTheme, setScheme, copyText, paint, keep, kept, spoken,
+    all, mac, finger, names, slug, theme: () => theme, setTheme, nextTheme, setScheme, copyText, paint, keep, kept, spoken,
     moves: () => moving.size > 0, still: () => [...moving.keys()].forEach(box => keepMoving(box, false)),
     film: (name, packed) => arrived[name]?.(packed),
   };

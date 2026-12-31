@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compiles and runs everything a reader can copy: the C# examples of README.md, docs/GUIDE.md, docs/EXTENDING.md, of the
-getting started page and under every picture of the website, the lines for a shell, and the dashboards.
+getting started page, of the list for an AI and under every picture of the website, the lines for a shell, and the dashboards.
 
 usage: python3 tests/docs/check_code.py <site dir> [--keep]
 
@@ -12,7 +12,7 @@ A snippet passes when
   5. it prints the same words as the picture above it, so the picture is what a reader gets;
   6. a ```text block below it in one of these files is exactly what it prints.
 
-README.md, GUIDE.md, EXTENDING.md and getting-started.html must stand on their own: a block may use the `using` lines
+README.md, GUIDE.md, EXTENDING.md, llms.txt and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
@@ -46,14 +46,16 @@ def collect():
         source = open(os.path.join(ROOT, path), encoding="utf-8").read()
         for i, (code, output, shown) in enumerate(re.findall(r"```csharp\n(.*?)```(\s*```text\n(.*?)```)?", source, re.S), 1):
             yield page, f"block {i}", code, True, [shown] if output else []
+    for i, code in enumerate(re.findall(r"```csharp\n(.*?)```", open(os.path.join(SITE, "llms.txt"), encoding="utf-8").read(), re.S), 1):
+        yield "llms.txt", f"block {i}", code, True, []
     for path in sorted(glob.glob(os.path.join(SITE, "*.html"))):
         page, source = os.path.basename(path), open(path, encoding="utf-8").read()
         if page == "getting-started.html":
             # A block is every pre that is not a picture. The pictures between it and the next block belong to it.
-            parts = re.split(r'<pre(?! class="term")[^>]*>(.*?)</pre>', source, flags=re.S)
-            blocks = [(text(parts[i]), pictures_of(parts[i + 1])) for i in range(1, len(parts), 2)]
-            for i, (code, pictures) in enumerate((b for b in blocks if not b[0].lstrip().startswith(("dotnet ", "git ", "cd "))), 1):
-                yield page, f"block {i}", code, True, pictures
+            # What has a language is no C#: lines for a shell, and text for a file.
+            parts = re.split(r'<pre(?! class="term")(?![^>]* data-language=)[^>]*>(.*?)</pre>', source, flags=re.S)
+            for i in range(1, len(parts), 2):
+                yield page, f"block {i // 2 + 1}", text(parts[i]), True, pictures_of(parts[i + 1])
             continue
         for part in re.split(r'(?=<div class="example[" ])', source)[1:]:
             if is_for_a_shell(part):

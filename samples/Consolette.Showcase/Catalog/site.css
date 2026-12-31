@@ -254,6 +254,8 @@ main .ground .crumb a { color: var(--soft); }
 .example:not(.tile, .opening) > details.code > summary { display: none; }
 .source { margin: 0; padding: 15px 90px 15px 18px; overflow-x: auto; font-size: .8125rem; line-height: 21px; scrollbar-width: thin; }
 .source code { font-size: inherit; }
+/* Words are read and not scrolled, and so is a single line in a list. */
+.source[data-language="markdown"], .list .one > .source { white-space: pre-wrap; overflow-wrap: anywhere; }
 .source:focus-visible { outline-offset: -2px; }
 .codebox > .copybtn { grid-area: 1 / 2; z-index: 1; margin: 9px 11px 0 0; background: var(--under); box-shadow: -14px 0 8px -8px var(--under), 11px 0 var(--under); }
 .codebox > .source { grid-area: 1 / 1 / 2 / 3; }
@@ -304,6 +306,7 @@ details.sample > .codebox { margin-top: .6rem; }
 /* A row of looks that moves sideways. */
 .strip { padding: 27px 0; border-top: 1px solid var(--line); }
 .body > :is(.strip, .example):first-child, .toc + :is(.strip, .example) { border-top: 0; padding-top: 0; }
+.body > h2:first-child, .toc + h2 { margin-top: 0; }
 @media (scripting: none) { .strip { display: none; } }
 .strip > p { display: flex; justify-content: space-between; gap: 1rem; max-width: none; margin: 0 0 .8rem; font-weight: 600; }
 .strip > div { display: grid; grid-auto-flow: column; grid-auto-columns: 232px; gap: 12px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 9px; }
@@ -338,6 +341,59 @@ details.sample > .codebox { margin-top: .6rem; }
   .toc::details-content { content-visibility: visible; display: block; block-size: calc(100% - 36px); }
   .toc nav { position: sticky; top: calc(var(--bar) + 62px); max-height: calc(100vh - var(--bar) - 90px); overflow: auto; scrollbar-width: none; }
 }
+
+/* ---------------------------------------------------------------- all options, and lists of names */
+/* The field stays in sight while somebody reads the list below it. */
+.seek { position: sticky; top: var(--bar); z-index: 2; display: flex; align-items: center; gap: .9rem; margin: 0 0 .5rem; padding: .7rem 0; background: var(--paper); }
+.seek input { flex: 0 1 340px; min-width: 0; height: 40px; padding: 0 .8rem; background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; }
+.seek input::placeholder { color: var(--soft); }
+.seek output { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.list { --stop: calc(var(--bar) + 78px); margin: 0 0 40px; scroll-margin-top: var(--stop); }
+.list h3 { font: 700 1.0625rem/1.4 var(--mono); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.list h3.some { font-family: var(--body); letter-spacing: -.01em; }
+.list h3 code { background: none; padding: 0; font-size: 1em; }
+.list > p { margin: .3rem 0 0; max-width: 76ch; color: var(--soft); font-size: .9375rem; line-height: 1.55; }
+.list > .codebox { margin: .8rem 0 0; }
+.soon { padding: .1em .45em; border: 1px solid var(--edge); border-radius: 4px; color: var(--soft); font: 500 .75rem/1.4 var(--body); letter-spacing: 0; white-space: nowrap; }
+.ready a { display: inline-block; margin-right: .5rem; font: .8125rem/1.7 var(--mono); }
+.list dl { margin: .8rem 0 0; }
+.list dl > div { padding: .55rem 0; border-top: 1px solid var(--line); scroll-margin-top: var(--stop); }
+/* A long line of code goes on below its beginning, a little to the right. */
+.list dt { padding-left: 2ch; text-indent: -2ch; font: .8125rem/1.6 var(--mono); color: var(--soft); overflow-wrap: anywhere; }
+.list dt b { color: var(--ink); }
+.list dt a { color: inherit; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); }
+.list dt a:hover { color: var(--accent); }
+.list dd { margin: .15rem 0 0; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.list :is(dl > div, .many > button):target { background: color-mix(in oklab, var(--accent) 14%, var(--paper)); box-shadow: -9px 0 color-mix(in oklab, var(--accent) 14%, var(--paper)), 9px 0 color-mix(in oklab, var(--accent) 14%, var(--paper)); }
+@container page (min-width: 760px) {
+  .list dl > div { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 0 27px; }
+  .list dl:is(.known, .index) > div { grid-template-columns: 230px minmax(0, 1fr); }
+  .list dd { margin: 0; }
+  /* A description with an example has the whole width, so that no line of code is cut. */
+  .list dl > div:has(pre) { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+}
+.list dd p { margin: 0; max-width: 76ch; }
+.list dd .codebox { margin: .5rem 0; }
+.index dd a { display: inline-block; margin-right: .7rem; font: .8125rem/1.7 var(--mono); }
+.index dt { font: 600 .9375rem/1.6 var(--body); }
+/* What many pages have in common is closed, and the names say what is in it. */
+details.list { margin-bottom: 0; padding: .9rem 0; border-top: 1px solid var(--line); }
+details.list > summary { font-weight: 660; }
+details.list > summary span { display: block; padding-left: 1.1em; color: var(--soft); font: .8125rem/1.6 var(--mono); }
+/* Small ones beside each other: a click copies the name. */
+.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 2px; margin: .4rem -8px 0; }
+.many button { display: flex; align-items: center; gap: .55rem; min-width: 0; min-height: 40px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; text-align: left; font: .8125rem/1.25 var(--mono); scroll-margin-top: 60px; }
+.many button:hover { background: color-mix(in oklab, var(--accent) 12%, var(--paper)); }
+.many i { flex: none; width: 1.75rem; font: normal 1.375rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); text-align: center; }
+.many i[style] { width: 22px; height: 22px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 18%, transparent); }
+.many span { min-width: 0; overflow-wrap: anywhere; }
+.box { max-height: 480px; margin: 0 0 40px; padding: 0 18px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 6px; }
+.box .list { margin: 0 0 14px; }
+.box h3 { position: sticky; top: 0; z-index: 1; padding: 13px 0 6px; background: var(--paper); font-size: .9375rem; }
+.box dl { margin: 0; }
+.box dl > div:first-child { border: 0; }
+.toall { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; margin: 1.3rem 0; }
+.intro .toall:last-child { margin-bottom: 0; }
 
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 54px; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 .pager a { font: 700 1.0625rem/1.4 var(--mono); letter-spacing: -.02em; text-decoration: none; }
@@ -691,6 +747,6 @@ th { font-weight: 600; color: var(--soft); font-size: .9375rem; }
 @media (max-width: 350px) { .brand { font-size: 0; min-width: 40px; } } /* only the sign, its name stays for a screen reader */
 @container page (max-width: 799px) { .example:not(.tile, .opening) > .head { margin-bottom: 18px; } }
 @media (hover: none) and (pointer: coarse) { kbd { display: none; } }
-@media (scripting: none) { .copybtn, .use, [data-copy] { display: none !important; } } /* nothing that does nothing */
+@media (scripting: none) { .copybtn, .use, [data-copy] { display: none !important; } .many button { pointer-events: none; } } /* nothing that does nothing */
 @media (forced-colors: active) { .find, .button, .codebox, .screen { border: 1px solid; } }
 @media print { .top, .menu, .pager, .copybtn, .playbar, .edge, .toc { display: none !important; } }

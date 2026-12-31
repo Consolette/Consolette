@@ -2,11 +2,12 @@
 // --base-url <address> adds the site map and the addresses for search engines.
 // --program <folder> adds the program with which people try the components out. It comes from:
 //   dotnet publish samples/Consolette.Web -c Release -o <folder>
+// --released <file> marks every option that is not in the package on nuget.org yet. The file is the Consolette.xml in this package.
 int siteIdx = Array.IndexOf(args, "--site");
 if (siteIdx >= 0)
 {
     string dir = siteIdx + 1 < args.Length && !args[siteIdx + 1].StartsWith('-') ? args[siteIdx + 1] : "site";
-    Consolette.Showcase.Catalog.SiteGenerator.Generate(dir, After("--base-url"), program: After("--program"));
+    Consolette.Showcase.Catalog.SiteGenerator.Generate(dir, After("--base-url"), program: After("--program"), released: After("--released"));
     Console.WriteLine($"Site written to {Path.GetFullPath(dir)}");
     return 0;
 

@@ -69,7 +69,7 @@ internal sealed partial class SiteWriter
     {
         Cut cut = _book.Draw((theme, _) => [(ThemeSample.Draw(theme), 0)], [ThemeSample.Columns]).Cuts[0];
         var html = new StringBuilder($"<section class=\"wall cells\"><div class=\"full\"><h2 id=\"themes\"><a href=\"#themes\">{count} themes</a></h2>")
-            .Append("<p>Press one, and this page wears it. In your program it is one line: <code>ThemeManager.Current = UiThemes.<span data-theme-name>Aurora</span>;</code></p></div><fieldset disabled><legend class=\"quiet\">Theme of the pictures</legend>");
+            .Append("<p>Press one, and this page wears it. In your program it is one line: <code>UI.Theme = UiThemes.<span data-theme-name>Aurora</span>;</code></p></div><fieldset disabled><legend class=\"quiet\">Theme of the pictures</legend>");
         foreach (var (number, (name, _)) in ThemeNames.All.Index())
         {
             // Usually there is one drawing for all, and more when a theme has other characters.

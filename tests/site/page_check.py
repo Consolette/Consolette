@@ -215,6 +215,83 @@ def window(self):
     self.end(page, "less motion")
 
 
+def lists(self):
+    """The lists of all options and all names: a field finds a row, a click takes a name, and an address leads to its row."""
+    count, headings = "document.querySelector('.seek output').textContent", "[...document.querySelectorAll('.box h3')].filter(e => e.offsetParent).length"
+    names = "[...document.querySelectorAll('.many > button')].filter(e => e.offsetParent).map(e => e.dataset.text)"
+    rows = "[...document.querySelectorAll('.list dl > div')].filter(e => e.offsetParent).map(e => e.id)"
+    # Below the bar and the field, and above the lower edge.
+    seen = lambda id: f"(e => e.offsetParent && e.getBoundingClientRect().top >= (document.querySelector('.box ' + '#{id}') ? 0 : document.querySelector('.seek').getBoundingClientRect().bottom - 1) && e.getBoundingClientRect().bottom <= innerHeight)(document.getElementById('{id}'))"
+    field = "document.querySelector('.seek').getBoundingClientRect()"
+    page = self.open("emoji.html", lives=False)
+    every, theme = int(page.run(count)), page.run("consolette.theme()")
+    self.ok("the page has every emoji", every > 400 and len(page.run(names)) == every, every)
+    page.click(".seek input")
+    page.press(*"rocket")
+    self.ok("the field finds an emoji", page.run(names) == [":rocket:"], page.run(names))
+    self.ok("it says how many it found", page.run(count) == f"1 of {every}", page.run(count))
+    self.ok("a heading without a row goes too", page.run(headings) == 1, page.run(headings))
+    page.run("navigator.clipboard.writeText = async text => { window.taken = text; }")
+    page.click("#names-rocket")
+    self.ok("a click takes the name with its colons", page.run("window.taken") == ":rocket:", page.run("window.taken"))
+    self.ok("the button says that it is done", page.run("document.querySelector('#names-rocket span').textContent") == "Copied")
+    page.click(".seek input")
+    page.press(*"tt")
+    self.has(page, "a word that no name has", count, "Nothing found")
+    self.ok("the keys of the page are letters in the field", page.run("consolette.theme()") == theme, page.run("consolette.theme()"))
+    page.press(*["Backspace"] * 8)
+    self.ok("an empty field shows all of them again", page.run(count) == str(every) and len(page.run(names)) == every, page.run(count))
+    page.run("document.getElementById('options').scrollIntoView({ behavior: 'instant' })")
+    self.ok("the field goes away with its list", page.run(f"{field}.bottom") < 0, page.run(f"{field}.bottom"))
+    self.end(page, "the emojis")
+
+    page = self.open("table.html", lives=False)
+    every, shared = int(page.run(count)), "document.getElementById('type-uicomponent')"
+    self.ok("what every component has is closed at first", not page.run(f"{shared}.open"))
+    page.click(".seek input")
+    page.press(*"maxrows")
+    self.ok("the field finds an option", page.run(f"{rows}.length > 0 && {rows}.every(id => id.endsWith('-maxrows'))"), page.run(rows))
+    self.ok("a part without a row is away", not page.run(f"!!{shared}.offsetParent"))
+    page.run("location.hash = '#option-tablestyle-zebra'")
+    self.ok("an address leads to a row that the field had hidden", page.wait(seen("option-tablestyle-zebra"), 5), page.run("scrollY"))
+    self.ok("the field is empty again", page.run("document.querySelector('.seek input').value") == "" and page.run(count) == str(every), page.run(count))
+    page.click(".seek input")
+    page.press(*"totext")
+    self.ok("a closed part opens when the row is in it", page.run(f"{shared}.open") and page.run(rows) == ["option-uicomponent-totext"], page.run(rows))
+    page.press(*["Backspace"] * 6)
+    self.ok("and closes again", not page.run(f"{shared}.open"))
+    page.go(self.base + "table.html#option-uicomponent-totext")
+    self.ok("an address opens the part and shows the row", page.wait(f"{shared}.open && {seen('option-uicomponent-totext')}", 5), page.run("scrollY"))
+    page.run("document.getElementById('type-tablecolumn').scrollIntoView({ behavior: 'instant' })")
+    self.ok("the field stays in sight above the list", page.run(f"{field}.top > 0 && {field}.bottom < innerHeight / 2"), page.run(f"{field}.top"))
+    self.end(page, "the options of a component")
+
+    page = self.open("table.html", lives=False)  # from the search of all pages to one row on another page
+    page.press("/")
+    page.wait(OPEN, 5)
+    page.press(*"rocket")
+    self.ok("the search knows the names", page.run(CHOSEN) == ":rocket:", page.run(CHOSEN))
+    page.press("Enter")
+    self.ok("Enter leads to the name", page.wait("location.href.endsWith('/emoji.html#names-rocket') && document.readyState === 'complete'", 10) and page.wait(seen("names-rocket"), 5), page.run("location.href"))
+    page.go(self.base + "reference.html")
+    page.click(".seek input")
+    page.press(*"datagrid")
+    found = "[...document.querySelectorAll('.index > div')].filter(e => e.offsetParent).map(e => e.querySelector('a').getAttribute('href'))"
+    self.ok("the reference leads to the page of a class", "datagrid.html#options" in page.run(found), page.run(found))
+    self.end(page, "the reference")
+
+    page = self.open("emoji.html", 390, 844, touch=True, lives=False)
+    small = page.run("[...document.querySelectorAll('.seek input, .many > button')].filter(e => e.offsetParent && e.offsetHeight < 40).length")
+    self.ok("the names are large enough for a finger", small == 0, small)
+    # A name that needs two lines is broken behind a "_" and never inside of a word.
+    broken = page.run("""[...document.querySelectorAll('.many span')].filter(span => [...span.childNodes].some(node => {
+      const range = document.createRange(); if (node.nodeType !== 3) return false; range.selectNodeContents(node); return range.getClientRects().length > 1; })).map(span => span.textContent)""")
+    self.ok("no word of a name is broken", not broken, broken)
+    # A phone enlarges the page when somebody goes into a field with smaller letters.
+    self.ok("the field has large letters on a phone", page.run("parseFloat(getComputedStyle(document.querySelector('.seek input')).fontSize)") >= 16, page.run("getComputedStyle(document.querySelector('.seek input')).fontSize"))
+    self.end(page, "the emojis on a phone")
+
+
 def phone(self):
     """The menu is a sheet, the search fills the screen, and everything is large enough for a finger."""
     page = self.open("table.html", 320, 640, touch=True, lives=False)
@@ -264,7 +341,7 @@ def bar(self):
 def room(self):
     """Every kind of page in windows between the two sizes in which site_check.py opens all pages: nothing lies on something else."""
     page = self.open("index.html", lives=False)
-    for name in ("index", "dashboards", "components", "table", "spinner", "toast", "themes", "recipes", "shells", "getting-started", "playground"):
+    for name in ("index", "dashboards", "components", "table", "spinner", "toast", "themes", "recipes", "shells", "getting-started", "playground", "emoji", "reference"):
         page.go(self.base + name + ".html")
         for wide in (320, 480, 640, 799, 800, 860, 916, 1024, 1100, 1920):
             page.size(wide, 900, touch=wide < 700)
@@ -274,4 +351,4 @@ def room(self):
     self.end(page, "room for everything")
 
 
-ALL = (search_keys, search_words, light, window, phone, bar, room)
+ALL = (search_keys, search_words, light, window, lists, phone, bar, room)

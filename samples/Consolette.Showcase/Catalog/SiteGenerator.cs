@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Consolette.Showcase.Catalog.Reference;
 using Consolette.Showcase.Catalog.Site;
 
 namespace Consolette.Showcase.Catalog;
@@ -15,8 +16,9 @@ public static class SiteGenerator
     /// <param name="baseUrl">The address of the site on the web, for the site map and for the page "not found". Optional.</param>
     /// <param name="texts">Markdown files that become pages: name and text. Null takes the files of the repository.</param>
     /// <param name="program">The folder with the published samples/Consolette.Web. Without it nothing can be tried out on the site.</param>
-    public static void Generate(string outputDirectory, string? baseUrl = null, IReadOnlyList<(string Name, string Text)>? texts = null, string? program = null) =>
-        new SiteWriter(outputDirectory, Catalog.Entries, baseUrl, texts ?? Texts(), program).Write();
+    /// <param name="released">The Consolette.xml of the package on nuget.org. An option that is not in it gets a mark. Without it no option has one.</param>
+    public static void Generate(string outputDirectory, string? baseUrl = null, IReadOnlyList<(string Name, string Text)>? texts = null, string? program = null, string? released = null) =>
+        new SiteWriter(outputDirectory, Catalog.Entries, baseUrl, texts ?? Texts(), program, released).Write();
 
     /// <summary>The page of a component.</summary>
     public static string FileOf(string component) => SiteText.Slug(component) + ".html";
@@ -54,11 +56,12 @@ internal sealed partial class SiteWriter
     private sealed record Topic(string Group, string Name, string Blurb, string File, IReadOnlyList<Example> Examples);
 
     /// <summary>A page that comes from a Markdown file.</summary>
-    private sealed record TextPage(string File, SiteMarkdown.Page Page);
+    private sealed record TextPage(string File, SiteMarkdown.Page Page, string Text);
 
-    public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts, string? program = null)
+    public SiteWriter(string directory, IReadOnlyList<Entry> entries, string? baseUrl, IReadOnlyList<(string Name, string Text)> texts, string? program = null, string? released = null)
     {
         _directory = directory;
+        _new = new Unreleased(released);
         _program = program is null ? null : FindProgram(program);
         if (!string.IsNullOrWhiteSpace(baseUrl))
         {
@@ -67,7 +70,7 @@ internal sealed partial class SiteWriter
                 : throw new ArgumentException($"'{baseUrl}' is not a web address. Example: https://name.github.io/Consolette/", nameof(baseUrl));
         }
 
-        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, DashboardsFile, PlaygroundFile, "404.html" };
+        var taken = new HashSet<string> { "index.html", "getting-started.html", ComponentsFile, DashboardsFile, PlaygroundFile, ReferenceFile, "404.html" };
         string Free(string name)
         {
             string file = name + ".html";
@@ -82,7 +85,7 @@ internal sealed partial class SiteWriter
         }
 
         foreach (var (name, text) in texts)
-            _texts.Add(new TextPage(Free(SiteText.Slug(Path.GetFileNameWithoutExtension(name))), SiteMarkdown.Read(Path.GetFileNameWithoutExtension(name), text)));
+            _texts.Add(new TextPage(Free(SiteText.Slug(Path.GetFileNameWithoutExtension(name))), SiteMarkdown.Read(Path.GetFileNameWithoutExtension(name), text), text));
     }
 
     public void Write()
@@ -92,6 +95,7 @@ internal sealed partial class SiteWriter
         GettingStartedPage();
         foreach (TextPage text in _texts) MarkdownPage(text);
         foreach (Topic topic in _topics) TopicPage(topic);
+        ReferencePage();
         ComponentsPage();
         DashboardsPage();
         if (HasProgram)
@@ -101,6 +105,7 @@ internal sealed partial class SiteWriter
         }
 
         NotFoundPage();
+        PlainPages();
         Films();
 
         // The colors are complete only after the last picture.
@@ -108,7 +113,7 @@ internal sealed partial class SiteWriter
         Save("site.js", SiteGenerator.ReadEmbedded("site.js").Replace("{ /* the generator writes them here */ }", ThemeLists(), StringComparison.Ordinal));
         Save("icon.svg", SquareLogo.Svg);
         Save("find.js", SiteGenerator.ReadEmbedded("find.js"));
-        Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n],\n{\n" + string.Join(",\n", _topics.Select(t => $"{Quote(t.File)}:{Quote(Small(t))}")) + "\n});\n");
+        Save("search.js", "searchPages([\n" + string.Join(",\n", _index) + "\n],\n{\n" + string.Join(",\n", _topics.Select(t => $"{Quote(t.File)}:{Quote(Small(t))}")) + "\n},\n{\n" + string.Join(",\n", _optionNames) + "\n},\n[\n" + string.Join(",\n", _names) + "\n]);\n");
         for (int t = 0; t < ThemeNames.All.Count; t++)
             Save("themes/" + SiteText.Slug(ThemeNames.All[t].Name) + ".css", _book.ThemeCss(t));
         if (_baseUrl is null) return;
@@ -183,7 +188,7 @@ internal sealed partial class SiteWriter
             {body}
             </main>
             </div>
-            <footer class="bottom ground"><div><p>Every picture here is drawn by the library, and every example is compiled and run before a commit.</p><p><a href="{Repository}">Source</a><a href="{Repository}/issues">Questions and bugs</a><a href="{Repository}/blob/main/LICENSE">MIT license</a></p></div></footer>
+            <footer class="bottom ground"><div><p>Every picture here is drawn by the library, and every example is compiled and run before a commit.</p><p><a href="{ReferenceFile}">Reference</a><a href="{ReferenceFile}#ai">For an AI</a><a href="{Repository}">Source</a><a href="{Repository}/issues">Questions and bugs</a><a href="{Repository}/blob/main/LICENSE">MIT license</a></p></div></footer>
             <p class="quiet" id="spoken" role="status"></p>
             <script src="site.js"></script>
             </body>
@@ -225,7 +230,7 @@ internal sealed partial class SiteWriter
         var html = new StringBuilder($"<details class=\"menu\"><summary aria-label=\"Menu\">{Icons.Menu}</summary><nav aria-label=\"All pages\"><div class=\"pages\">");
         foreach (var (file, label) in MainPages()) html.Append(Link(file, label, current));
         foreach (TextPage text in _texts.Where(IsLong)) html.Append(Link(text.File, text.Page.Title, current));
-        html.Append("</div>");
+        html.Append(Link(ReferenceFile, "Reference", current)).Append("</div>");
         if (kind == Kind.Play) html.Append(PlayFilter);
         foreach (var group in _topics.GroupBy(t => t.Group))
         {
@@ -262,7 +267,12 @@ internal sealed partial class SiteWriter
         Index("page", text.Page.Title, text.File, "", text.Page.Description, text.Page.Title == "In your shell" ? ["bash", "zsh", "fish", "powershell", "cui", "shell script", "command line tool"] : null);
         foreach (var (id, words) in text.Page.Headings) Index("example", words, $"{text.File}#{id}", text.Page.Title);
         string html = LinksOfPages(text.Page.Html, "docs/");
-        Page(text.File, text.Page.Title, Short(text.Page.Description), Intro(text.Page.Title, ref html) + $"<div class=\"body\">{OnThisPage(text.Page.Headings)}<div class=\"text\">{html}</div></div>");
+        string[] later = [.. _new.CommandsIn(text.Text).Select(command => $"`{command}`")];
+        string note = later.Length == 0 ? "" : $"Only in the next version: {string.Join(", ", later)}.\n";
+        Page(text.File, text.Page.Title, Short(text.Page.Description),
+            Intro(text.Page.Title, ref html) + $"<div class=\"body\">{OnThisPage(text.Page.Headings)}<div class=\"text\">{SiteMarkdown.Html(note)}{html}</div></div>", head: PlainLink(text.File));
+        string[] lines = text.Text.ReplaceLineEndings("\n").Split('\n');
+        _plain.Add(new PlainPage(Start, text.Page.Title, PlainOf(text.File), text.Page.Description, note + string.Join('\n', lines.SkipWhile(line => !line.StartsWith("# ", StringComparison.Ordinal)).Skip(1))));
     }
 
     /// <summary>The top of a page of text. The first paragraph says what it is about, so it stands there and no longer in the text.</summary>
@@ -297,7 +307,13 @@ internal sealed partial class SiteWriter
         var body = new StringBuilder("<div class=\"intro ground\"><h1>Getting started</h1><p class=\"lead\">Add the project, print a table, choose a theme. Every block works alone, only <code>using Consolette;</code> has to stand at the top of the file.</p></div>\n<div class=\"body\"><div class=\"text\">");
         int listed = body.Length - "<div class=\"text\">".Length;
         var parts = new List<(string Id, string Text)>();
-        void Text(string markdown) => body.Append(SiteMarkdown.Html(markdown, parts));
+        var plain = new StringBuilder();
+        void Text(string markdown)
+        {
+            body.Append(SiteMarkdown.Html(markdown, parts));
+            plain.Append(markdown.ReplaceLineEndings("\n")).Append("\n\n");
+        }
+
         void Shown(Func<UiComponent> build, UiTheme? theme = null) => body.Append(Plain(build, theme));
 
         Text("""
@@ -372,7 +388,7 @@ internal sealed partial class SiteWriter
         Text("""
             ## Choose a theme
 
-            `ThemeManager.Current = UiThemes.Nord;` sets the theme for the whole program. For one part of it, write:
+            `UI.Theme = UiThemes.Nord;` sets the theme for the whole program. For one part of it, write:
 
             ```csharp
             using (ThemeManager.Use(UiThemes.Ember))
@@ -390,12 +406,22 @@ internal sealed partial class SiteWriter
             - When the output goes into a file or a pipe, the colors are left out and only the text is written.
             - `ToText()`, `ToAnsi()` and `ToHtml()` give you the picture as a text, for logs, tests and web pages.
             """);
+        Text($"""
+            ## Let an AI write it
+
+            Every page of this website exists as Markdown too, with all examples and all options. Put this into the file with the rules for your assistant, for example `AGENTS.md`:
+
+            ```markdown
+            {PlainSentence}
+            ```
+            """);
         body.Append("<h2 id=\"next\">Where to go next</h2><ul>");
         foreach (var (name, why) in new[] { ("Recipes", "short answers to “how do I do that?”"), ("Table", "all looks and options of tables"), ("Themes", "every set of colors with the same picture") })
             if (_topics.FirstOrDefault(t => t.Name == name) is { } topic) body.Append($"<li><a href=\"{topic.File}\">{name}</a>: {why}</li>");
         foreach (TextPage text in _texts) body.Append($"<li><a href=\"{text.File}\">{SiteText.Escape(text.Page.Title)}</a></li>");
         body.Append($"<li><a href=\"{ComponentsFile}\">Components</a>: everything at a glance</li></ul></div></div>");
-        Page("getting-started.html", "Getting started", Description, body.Insert(listed, OnThisPage(parts)).ToString());
+        Page("getting-started.html", "Getting started", Description, body.Insert(listed, OnThisPage(parts)).ToString(), head: PlainLink("getting-started.html"));
+        _plain.Add(new PlainPage(Start, "Getting started", "getting-started.md", Description, plain.ToString()));
     }
 
     /// <summary>The list of the parts of a page. It stands beside the text when there is room.</summary>

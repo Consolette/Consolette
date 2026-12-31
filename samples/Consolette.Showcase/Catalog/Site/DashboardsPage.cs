@@ -63,7 +63,10 @@ internal sealed partial class SiteWriter
         }
 
         body.Append("<section class=\"lines own cells\"><h2 id=\"own\"><span>Build your own</span> <span></span></h2>").Append(LineHtml(YourOwn)).Append("</section>\n");
-        Page(DashboardsFile, "Dashboards", Description, body.ToString(), Kind.Show);
+        Page(DashboardsFile, "Dashboards", Description, body.ToString(), Kind.Show, PlainLink(DashboardsFile));
+        string programs = string.Concat(LiveDashboard.All.Select(info => (info, code: DashboardCode.Of(info.Name))).Select(one =>
+            $"## {one.info.Title}\n\n{one.info.Description} {one.code.About} Save it as `{one.code.File}` and start it with `{one.code.Run}`.\n\n```csharp\n{one.code.Code}\n```\n\n"));
+        _plain.Add(new PlainPage(Start, "Dashboards", PlainOf(DashboardsFile), Description, $"## {YourOwn.Name}\n\n{YourOwn.Description}\n\n```csharp\n{YourOwn.Code}\n```\n\n{programs}"));
     }
 
     /// <summary>The program: a button that takes it, how it is run, what it is made of, and all of its lines.</summary>

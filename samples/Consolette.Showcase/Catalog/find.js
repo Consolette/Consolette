@@ -27,7 +27,8 @@
     return one[b.length];
   }
 
-  const weight = { component: 60, page: 50, action: 45, theme: 40, example: 20, looks: 15, look: 0 };
+  const weight = { component: 60, page: 50, action: 45, theme: 40, example: 20, looks: 15, option: 10, name: 8, look: 0 };
+  const isDetail = e => e.kind === 'option' || e.kind === 'name';
   let index = [], covers = {}, byAddress = new Map();
 
   function word(w, e) {
@@ -47,6 +48,7 @@
     return e.also.some(a => a.words.some(close) || close(a.whole)) ? 35 : 0;
   }
   function score(e, words, whole, text, loose) {
+    const said = text.replaceAll(' ', '');
     let points = 0, hit = 0, why = '';
     for (const w of words) {
       const p = word(w, e) || (loose ? near(w, e) : 0);
@@ -59,9 +61,10 @@
     const begun = whole.length > 2 ? e.also.find(a => a.whole.startsWith(whole)) : null;
     // "let the user pick one of many" has "pick one" in it.
     const phrase = e.also.find(a => a.words.length > 1 && ` ${text} `.includes(` ${a.words.join(' ')} `));
-    if (e.whole === whole || stem(e.whole) === stem(whole)) all(e.kind === 'example' ? 105 : 400);
+    if (e.whole === whole || stem(e.whole) === stem(whole)) all(e.kind === 'example' ? 105 : isDetail(e) ? 160 : 400);
     else if (e.kind === 'look' && e.last === words.at(-1)) points += 25;
-    else if (at >= 0) all(300 - at * 4, e.also[at].text);
+    else if (at >= 0) all(e.kind === 'name' ? 100 : 300 - at * 4, e.also[at].text);
+    else if (e.own === said) all(130); // "OnClick" and "maxrows" are names of options
     else if (whole.length > 2 && e.whole.startsWith(whole)) all(150);
     else if (begun) all(110, begun.text);
     if (phrase && points < 150) all(150, phrase.text);
@@ -73,11 +76,11 @@
     const order = found => found.sort((a, b) => b.score - a.score || a.e.title.length - b.e.title.length || a.e.title.localeCompare(b.e.title));
     // First without typing errors, and every word has to fit.
     const strict = index.map(e => score(e, use, whole, typed.join(' '), false)).filter(f => f.hit === use.length);
-    if (strict.some(f => f.score >= 110)) return { hits: order(strict), closest: false };
-    // Else typing errors are fine, and a word may be missing.
-    const close = index.map(e => score(e, use, whole, typed.join(' '), true)).filter(f => f.hit);
+    if (strict.some(f => f.score >= 110 && !isDetail(f.e))) return { hits: order(strict), closest: false };
+    // Else typing errors are fine, and a word may be missing. But an option or a name has to fit: there are thousands of them.
+    const close = index.filter(e => !isDetail(e)).map(e => score(e, use, whole, typed.join(' '), true)).filter(f => f.hit), details = strict.filter(f => isDetail(f.e));
     for (const f of close) if (f.hit === use.length) f.score += 30;
-    return { hits: order(close).slice(0, 6), closest: close.length > 0 };
+    return { hits: order([...order(close).slice(0, 6), ...details]), closest: close.length > 0 && !details.length };
   }
 
   // ---------------------------------------------------------------- what can be found
@@ -96,11 +99,24 @@
     ['Table', 'Show rows and columns'], ['Select', 'Let somebody choose'], ['Progress', 'Show how far the work is'], ['LineChart', 'Draw numbers over time'], ['Form', 'Ask several questions'], ['Dialog', 'Wait for a decision'],
   ];
 
-  window.searchPages = (list, pictures) => {
+  window.searchPages = (list, pictures, options, lists) => {
     covers = pictures;
     index = list.map(([kind, title, address, group, text, also = [], similar = []]) =>
       ({ kind: kind === 'example' && group === 'Themes' && site.names.includes(title) ? 'theme' : kind, title, address, group, text, similar, also }));
     for (const [title, text, also, run, address = ''] of actions) index.push({ kind: 'action', title, address, group: '', text, similar: [], also, run });
+    // "TableStyle" and "TableStyle.Zebra": every class and all of its options. The address says the same. A component has a page already.
+    const add = (title, address, own) => index.push({ kind: 'option', title, address, own: own && joined(own), group: '', text: '', similar: [], also: [] });
+    const pages = new Set(['UI', ...index.filter(e => e.kind === 'component').map(e => e.title)]);
+    for (const [file, classes] of Object.entries(options)) for (const [type, all] of Object.entries(classes)) {
+      const name = type.split('<')[0];
+      if (!pages.has(name)) add(name, `${file}#type-${site.slug(type)}`);
+      for (const option of all.split(' ')) add(`${name}.${option}`, `${file}#option-${site.slug(name)}-${site.slug(option)}`, option);
+    }
+    // Names of emojis, tags, formats, keys and languages.
+    for (const [address, page, all] of lists) for (const line of all.split('\n')) {
+      const [title, picture, about] = line.split('\t');
+      index.push({ kind: 'name', title, address: `${address}-${site.slug(title)}`, group: '', text: picture ? `${picture} ${page}` : page, similar: [], also: about ? [about] : [] });
+    }
     for (const e of index) {
       e.whole = joined(e.title);
       e.words = parts(e.title);
@@ -118,7 +134,7 @@
     e.append(...inside);
     return e;
   };
-  const field = make('input', { type: 'search', placeholder: 'Component, example or theme', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaExpanded: 'true', ariaAutoComplete: 'list', ariaLabel: 'Find a component' });
+  const field = make('input', { type: 'search', placeholder: 'Component, option or theme', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go', role: 'combobox', ariaExpanded: 'true', ariaAutoComplete: 'list', ariaLabel: 'Find a component' });
   field.setAttribute('autocorrect', 'off');
   field.setAttribute('aria-controls', 'finder-hits');
   const hits = make('div', { className: 'hits', id: 'finder-hits', role: 'listbox', ariaLabel: 'Results' });
@@ -150,8 +166,8 @@
   }
 
   function row(e, words = [], note = '') {
-    const about = note || (e.kind === 'example' || e.kind === 'look' || e.kind === 'looks' ? [e.group, e.text].filter(Boolean).join(' · ') : e.kind === 'theme' ? 'Theme' : e.text);
-    const a = make('a', { role: 'option', id: 'finder-' + rows.length, tabIndex: -1, ariaSelected: 'false', className: e.kind === 'component' || e.kind === 'look' || e.kind === 'looks' ? 'mono' : '' }, marked(e.title, words), make('span', { textContent: about }));
+    const about = note || (e.kind === 'example' || e.kind === 'look' || e.kind === 'looks' ? [e.group, e.text].filter(Boolean).join(' · ') : e.kind === 'theme' ? 'Theme' : e.kind === 'option' ? byAddress.get(e.address.split('#')[0])?.title : e.text);
+    const a = make('a', { role: 'option', id: 'finder-' + rows.length, tabIndex: -1, ariaSelected: 'false', className: ['component', 'look', 'looks', 'option', 'name'].includes(e.kind) ? 'mono' : '' }, marked(e.title, words), make('span', { textContent: about }));
     a.href = e.address || '#';
     a.entry = e;
     rows.push(a);
@@ -161,7 +177,7 @@
     if (entries.length) hits.append(make('h3', { role: 'presentation', textContent: title }), ...entries);
   }
 
-  const groups = [['Components', ['component'], 6], ['Examples', ['example'], 5], ['Looks', ['looks', 'look'], 4], ['Pages', ['page'], 4], ['Themes', ['theme'], 4], ['Actions', ['action'], 3]];
+  const groups = [['Components', ['component'], 6], ['Examples', ['example'], 5], ['Options', ['option'], 5], ['Names', ['name'], 5], ['Looks', ['looks', 'look'], 4], ['Pages', ['page'], 4], ['Themes', ['theme'], 4], ['Actions', ['action'], 3]];
 
   function opened() {
     try { return JSON.parse(site.kept('consolette-opened') ?? '[]').map(a => byAddress.get(a)).filter(Boolean); } catch { return []; }

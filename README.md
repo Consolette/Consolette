@@ -211,6 +211,7 @@ Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourse
 | | |
 |---|---|
 | [Guide](docs/GUIDE.md) | everything with examples: messages, tables, charts, questions, screens, logs, tests, commands |
+| [All options](https://consolette.github.io/Consolette/reference.html) | every class with its options and defaults, for an AI also as [Markdown](https://consolette.github.io/Consolette/llms.txt) |
 | [One line for every task](docs/FEATURES.md) | what works, and what does not work yet |
 | [Make your own](docs/EXTENDING.md) | components, questions, themes, spinners |
 | [In your shell](docs/SHELLS.md) | the command `cui` for zsh, bash, fish and PowerShell |

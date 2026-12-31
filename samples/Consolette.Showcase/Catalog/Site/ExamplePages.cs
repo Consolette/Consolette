@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Consolette.Showcase.Catalog.Reference;
 using Consolette.Showcase.Catalog.Site;
 
 namespace Consolette.Showcase.Catalog;
@@ -51,7 +52,7 @@ internal sealed partial class SiteWriter
     {
         if (_ids.TryGetValue(topic, out Dictionary<object, string>? ids)) return ids;
         _ids[topic] = ids = [];
-        var taken = new HashSet<string>(SiteText.PartNames) { SimilarPart };
+        var taken = new HashSet<string>(SiteText.PartNames) { SimilarPart, OptionsPart };
         void Take(object owner, string name)
         {
             string id = SiteText.Slug(name);
@@ -74,13 +75,17 @@ internal sealed partial class SiteWriter
         Index("component", topic.Name, topic.File, topic.Group, topic.Blurb, Related.Of.GetValueOrDefault(topic.Name)?.Words ?? [], similar.Select(s => (s.Topic.Name, s.When)));
 
         bool canTry = HasProgram && CanTry(topic);
-        var about = new StringBuilder($"<p class=\"crumb\"><a href=\"{ComponentsFile}#{GroupId(topic.Group)}\">{SiteText.Escape(topic.Group)}</a></p><h1>{SiteText.Escape(topic.Name)}</h1><p class=\"lead\">{SiteText.Escape(topic.Blurb)}</p>");
+        var about = new StringBuilder($"<p class=\"crumb\"><a href=\"{ComponentsFile}#{GroupId(topic.Group)}\">{SiteText.Escape(topic.Group)}</a></p><h1>{SiteText.Escape(topic.Name)}{SoonHtml(OptionLists.Of(topic.Name).Any(list => list.Name == topic.Name && _new.Has(list.Type)))}</h1><p class=\"lead\">{SiteText.Escape(topic.Blurb)}</p>");
+        string options = OptionsHtml(topic.Name, topic.File, topic.Examples.Where(e => LookOf(e) is not null).DistinctBy(e => e.Description).ToDictionary(e => e.Description, e => ids[e]));
         if (canTry) about.Append(TryIt);
+        var toAll = NameLists.Of(topic.Name).Select(list => (list.IsFirst, list.Id, list.Title)).ToList();
+        if (options.Length > 0) toAll.Insert(toAll.Count(list => list.IsFirst), (false, OptionsPart, $"All {OptionLists.Of(topic.Name).Where(list => list.Kind != ListKind.Everywhere).Sum(list => list.Options.Count)} options"));
+        if (toAll.Count > 0) about.Append("<p class=\"toall\">").AppendJoin(" ", toAll.Select(list => $"<a href=\"#{list.Id}\">{list.Title}</a>")).Append("</p>");
         if (similar.Count > 0) about.Append("<p class=\"near\">Similar: ").AppendJoin(" ", similar.Select(s => $"<a href=\"{s.Topic.File}\" title=\"{SiteText.Escape(s.When)}\">{SiteText.Escape(s.Topic.Name)}</a>")).Append("</p>");
         var body = new StringBuilder(themePage || parts.Count == 0 ? $"<div class=\"intro ground\">{about}</div>\n" : OpeningHtml(parts[0], ids[parts[0]], about.ToString()));
         if (canTry) body.Append(TryHere(topic.Name));
         body.Append("<div class=\"body\">");
-        if (themePage) body.Append("<p>Press a button to use the theme for all pictures of this website. The program itself takes it with <code>ThemeManager.Current</code>.</p>");
+        if (themePage) body.Append("<p>Press a button to use the theme for all pictures of this website. The program itself takes it with <code>UI.Theme</code>.</p>");
         int listed = body.Length; // the list of the parts comes here, when all of them are known
         var here = new List<(string Id, string Text)>();
         string page = topic.File;
@@ -92,7 +97,7 @@ internal sealed partial class SiteWriter
             Index("example", example.Name, $"{page}#{id}", topic.Name, example.Description ?? "");
             if (!themePage) here.Add((id, example.Name));
             if (i > 0 || themePage) body.Append(ExampleHtml(example, id, themePage ? "h2" : "h3", themePage)); // the first one stands at the top
-            else body.Append(SomeLooks(topic, looks));
+            else body.Append(NamesHtml(topic.Name, page, isFirst: true, here)).Append(SomeLooks(topic, looks));
         }
 
         if (themePage) body.Append("</div>");
@@ -118,6 +123,13 @@ internal sealed partial class SiteWriter
         }
 
         if (topic.Examples.Count == 0) body.Append("<p>There are no examples yet.</p>");
+        body.Append(NamesHtml(topic.Name, page, isFirst: false, here));
+        if (options.Length > 0)
+        {
+            here.Add((OptionsPart, "All options"));
+            body.Append(options);
+        }
+
         if (similar.Count > 0)
         {
             here.Add((SimilarPart, "Similar components"));
@@ -127,7 +139,8 @@ internal sealed partial class SiteWriter
 
         body.Append(Pager(topic));
         string blurb = topic.Blurb.Length > 0 ? topic.Blurb : $"Examples of {topic.Name}.";
-        Page(topic.File, topic.Name, $"{blurb} {topic.Examples.Count} examples with code for .NET.", body.Insert(listed, OnThisPage(here)).Append("</div>").ToString(), Kind.Component);
+        Page(topic.File, topic.Name, $"{blurb} {topic.Examples.Count} examples with code for .NET.", body.Insert(listed, OnThisPage(here)).Append("</div>").ToString(), Kind.Component, PlainLink(topic.File));
+        PlainTopic(topic);
     }
 
     /// <summary>The address of the part with the similar components. No example has it, see <see cref="Ids"/>.</summary>
@@ -169,7 +182,7 @@ internal sealed partial class SiteWriter
         string code = string.IsNullOrWhiteSpace(example.Code) ? "" : CodeHtml(example.Code, open: true, example.Name);
         int longest = (example.Code ?? "").Split('\n').Max(line => line.Length); // a short line has large letters
         return $"<div class=\"intro ground cells\"><div class=\"example opening\" id=\"{id}\" style=\"--longest:{longest}\"{(picture.Frames > 1 ? TimesOf(picture) : "")}{Fixed(OwnTheme(example))}{DrawingOf(example)}><div class=\"about\">{about}</div>{Screen(picture, null, example.Name)}"
-            + $"<div class=\"head\"><h3><span class=\"name\"><a href=\"#{id}\">{SiteText.Escape(example.Name)}</a></span></h3>{text}{moves}</div>{code}</div></div>\n";
+            + $"<div class=\"head\"><h3><span class=\"name\"><a href=\"#{id}\">{SiteText.Escape(example.Name)}</a></span>{SoonHtml(_new.IsIn(example))}</h3>{text}{moves}</div>{code}</div></div>\n";
     }
 
     /// <param name="heading">The tag of the name: h2 or h3.</param>
@@ -181,7 +194,7 @@ internal sealed partial class SiteWriter
         string? own = OwnTheme(example);
         string frames = picture.Frames > 1 ? TimesOf(picture) : "";
         var html = new StringBuilder($"<div class=\"example{(tile ? " tile" : "")}\" id=\"{id}\"{frames}{Fixed(own)}{DrawingOf(example)}>");
-        html.Append($"<div class=\"head\"><{heading}><span class=\"name\"><a href=\"#{id}\">{SiteText.Escape(example.Name)}</a></span></{heading}>");
+        html.Append($"<div class=\"head\"><{heading}><span class=\"name\"><a href=\"#{id}\">{SiteText.Escape(example.Name)}</a></span>{SoonHtml(_new.IsIn(example))}</{heading}>");
         if (!tile && !string.IsNullOrWhiteSpace(example.Description)) html.Append($"<p class=\"desc\">{SiteText.Escape(example.Description)}</p>");
         bool offersTheme = tile && example.Component == "Themes";
         if (offersTheme && own is not null and not "Custom") html.Append($"<button type=\"button\" class=\"use\" data-use=\"{SiteText.Escape(own)}\">Use {SiteText.Escape(own)}</button>");
@@ -235,7 +248,9 @@ internal sealed partial class SiteWriter
 
     private static string SampleDataHtml() =>
         "<details class=\"sample\"><summary>The data of the examples: <code>servers</code>, <code>project</code>, <code>load</code>, <code>sales</code> and others</summary>"
-        + SiteMarkdown.CodeBox(SiteGenerator.ReadEmbedded("SampleData.cs").Split('\n', 3)[2].Trim(), "csharp", "the data") + "</details>";
+        + SiteMarkdown.CodeBox(SampleCode(), "csharp", "the data") + "</details>";
+
+    private static string SampleCode() => SiteGenerator.ReadEmbedded("SampleData.cs").Split('\n', 3)[2].Trim();
 
     // ------------------------------------------------------------------ all components
 
@@ -244,7 +259,7 @@ internal sealed partial class SiteWriter
         string description = $"All {_topics.Count} components of Consolette with a picture: texts, tables, charts, progress, questions and layouts for .NET console programs.";
         Index("page", "Components", ComponentsFile, "", "A picture of every component", ["overview", "gallery", "all pictures", "showcase", "screenshots"]);
         var groups = _topics.GroupBy(t => t.Group).ToList();
-        var body = new StringBuilder($"<div class=\"gallery ground cells\"><h1>Components</h1><p class=\"lead\">All {_topics.Count} at a glance. Press one to see its examples and its code.</p><div class=\"groups\" role=\"group\" aria-label=\"Groups\">");
+        var body = new StringBuilder($"<div class=\"gallery ground cells\"><h1>Components</h1><p class=\"lead\">All {_topics.Count} at a glance. Press one to see its examples, its code and all options. The <a href=\"{ReferenceFile}\">reference</a> has every class.</p><div class=\"groups\" role=\"group\" aria-label=\"Groups\">");
         foreach (var group in groups) body.Append($"<a href=\"#{GroupId(group.Key)}\">{SiteText.Escape(group.Key)}</a>");
         body.Append("</div>");
         foreach (var group in groups)

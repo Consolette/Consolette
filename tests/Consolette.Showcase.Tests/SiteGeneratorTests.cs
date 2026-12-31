@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Consolette.Playground;
 using Consolette.Playground.Dashboards;
 using Consolette.Showcase.Catalog;
+using Consolette.Showcase.Catalog.Reference;
 using Consolette.Showcase.Catalog.Site;
 using Xunit;
 
@@ -363,10 +364,13 @@ public sealed partial class SiteGeneratorTests(GeneratedSite site) : IClassFixtu
     {
         foreach (string file in Directory.GetFiles(site.Plain, "*.html"))
             Assert.True(new FileInfo(file).Length < 500_000, $"{Path.GetFileName(file)} has {new FileInfo(file).Length:N0} bytes");
-        long all = Directory.GetFiles(site.Plain, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        ILookup<bool, long> sizes = Directory.GetFiles(site.Plain, "*", SearchOption.AllDirectories).ToLookup(f => Path.GetExtension(f) is ".md" or ".txt", f => new FileInfo(f).Length);
+        long pages = sizes[false].Sum(), markdown = sizes[true].Sum();
         int examples = Catalog.Catalog.All.Count;
         int dashboards = LiveDashboard.All.Count; // each has a film for three widths, a picture and its whole program
-        Assert.True(all < 1_000_000 + examples * 6_000 + dashboards * 150_000, $"the site has {all:N0} bytes for {examples} examples and {dashboards} dashboards");
+        int options = Catalog.Catalog.Components.Sum(component => OptionLists.Of(component).Sum(list => list.Options.Count)); // each is one row on its page
+        Assert.True(pages < 1_000_000 + examples * 6_000 + dashboards * 150_000 + options * 350, $"the pages have {pages:N0} bytes for {examples} examples, {dashboards} dashboards and {options} options");
+        Assert.True(markdown < 2 * (examples * 700 + options * 120), $"the Markdown has {markdown:N0} bytes"); // once alone and once in llms-full.txt
     }
 
     [Fact]

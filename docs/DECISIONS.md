@@ -35,6 +35,9 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **Sizes on the start page count in cells.** `--grid` is the width of one cell, so letters, pictures and edges stand in the same columns, and lines of output touch each other at every zoom.
 - **A live dashboard of the website is a film first.** The library draws 48 pictures for each of three widths, and a page loads only the film that it needs, 2 to 30 kB. The first key brings the library itself, 3 MB, and the same dashboard goes on with it.
 - **The code of a dashboard has one source.** The picture, the page of the showcase and the program to copy are made from the same file. The program gets its numbers from the computer, the pictures from made-up data that is the same every time.
+- **All options of a component are read from the library**, with the comments that editors show. Nobody writes them a second time, so they are never old. Only the page of a class is chosen by hand (`OptionPlaces.cs`), and a test finds a class without one.
+- **The website marks what the published package does not have yet.** It follows `main`, and an example that nobody can install would look like a bug. The mark comes from the comments of both versions, not from a list.
+- **Every page of the website is there as Markdown too** (`table.md`, listed in `llms.txt`), made from the same lists. An assistant reads one short page with all options instead of guessing.
 - **The picture beside a shared link is drawn by the generator.** Blocks and double lines are rectangles, so the PNG needs no font, no browser and no package. Other servers read it by its whole address, so only a site with `--base-url` has one.
 - **A component of the code group is laid out with endless room first** (`CodeText.Fit`). If that fits, the rules for narrow windows never apply, so alone and in a container it looks the same.
 - **Drawing never touches the disk.** Only `ExceptionView.Code()` reads files, once.

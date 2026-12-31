@@ -22,7 +22,7 @@ internal static partial class SiteText
 
     /// <summary>A block of code with colors. The text inside is exactly the code.</summary>
     public static string Code(string code, string language = "csharp") =>
-        $"<pre class=\"source\" tabindex=\"0\"><code>{Colored(code.Trim('\n'), language)}</code></pre>";
+        $"<pre class=\"source\" tabindex=\"0\"{(language is "csharp" ? "" : $" data-language=\"{Escape(language)}\"")}><code>{Colored(code.Trim('\n'), language)}</code></pre>";
 
     public static string Colored(string code, string language)
     {
