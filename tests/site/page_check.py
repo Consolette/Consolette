@@ -351,4 +351,17 @@ def room(self):
     self.end(page, "room for everything")
 
 
-ALL = (search_keys, search_words, light, window, lists, phone, bar, room)
+def behind(self):
+    """The tests measure the time of films. A page behind another one keeps its time too, so they do not need a screen that is on."""
+    page = self.open("index.html", lives=False)
+    page.order("Emulation.setFocusEmulationEnabled", enabled=False)
+    front = self.open("index.html", lives=False)
+    front.order("Page.bringToFront")
+    page.wait("document.hidden", 3)
+    took = page.run("(async () => { const from = performance.now(); for (let i = 0; i < 4; i++) await new Promise(r => setTimeout(r, 100)); return performance.now() - from; })()")
+    self.ok("a hidden page keeps its time", took < 1500, f"{took:.0f} ms for 400")
+    front.close()
+    page.close()
+
+
+ALL = (search_keys, search_words, light, window, lists, phone, bar, room, behind)

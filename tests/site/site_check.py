@@ -12,7 +12,7 @@ A second Chrome then uses the pages with real keys: the search, the menu, the li
 and the components of a site that was made with --program (play_check.py).
 """
 import concurrent.futures, glob, html, json, os, platform, re, shutil, subprocess, sys, tempfile, time
-import page_check, play_check
+import chrome, page_check, play_check
 
 CHROME = next((c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome"), shutil.which("chromium")] if c and os.path.exists(c)), None)
@@ -278,7 +278,7 @@ def look_at(jobs, folder, number):
     harness = os.path.join(folder, f"harness{number}.html")
     open(harness, "w", encoding="utf-8").write(HARNESS.replace("JOBS", json.dumps(jobs), 1))
     try:
-        dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
+        dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", *chrome.AWAKE,
                               f"--user-data-dir={folder}/profile{number}", "--window-size=1400,1000",
                               "--virtual-time-budget=2000000", "--dump-dom", "file://" + harness],
                              capture_output=True, text=True, timeout=SECONDS).stdout
