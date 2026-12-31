@@ -211,7 +211,7 @@ public sealed partial class UiScreen
 
     private bool IsUsed(ConsoleKeyInfo key)
     {
-        if (MouseReport.Of(key) is { } report)
+        if (ReportIn(key) is { } report)
         {
             Point(report);
             return true; // also when nothing is there, because the program cannot use such a key

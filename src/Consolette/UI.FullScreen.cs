@@ -276,7 +276,7 @@ public sealed partial class UiScreen : IDisposable
             End();
         }
 
-        if (_pressed) return _keys is null ? Clicked(_key) : _key;
+        if (_pressed) return Clicked(_key);
         ThrowIfStopped();
         if (_reader is IKeySource) End(); // the terminal is gone
         throw new OperationCanceledException("There are no more keys.");

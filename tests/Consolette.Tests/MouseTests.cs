@@ -105,7 +105,7 @@ public sealed class MouseTests
         Assert.Null(MouseReport.Of(new ConsoleKeyInfo('\uffff', (ConsoleKey)255, false, false, false)));
     }
 
-    /// <summary>A program that reads the keys itself gets a click as a key too. It looks for "q" and for names of keys, and a click must not be one of them.</summary>
+    /// <summary>A click waits among the keys. A program looks there for "q" and for names of keys, and a click must not be one of them.</summary>
     [Fact]
     public void Every_place_is_a_key_of_its_own_that_no_program_looks_for()
     {
@@ -164,6 +164,60 @@ public sealed class MouseTests
         Assert.Equal(5, keys.Count);
         keys.TellsMouse = false;
         Assert.Equal("ab", string.Concat(keys.TakeRest().Select(key => key.KeyChar)));
+    }
+
+    [Fact]
+    public void The_key_of_a_click_is_no_letter_for_a_program_that_reads_the_keys_itself()
+    {
+        var given = new GivenClicks();
+        for (int i = 0; i < 100; i++)
+        {
+            var report = new MouseReport(i % 2 == 0 ? MouseAction.Press : MouseAction.WheelDown, i, 2, ConsoleModifiers.Shift);
+            ConsoleKeyInfo key = given.KeyOf(report);
+            Assert.Equal(report, given.Of(key));
+            Assert.Null(MouseReport.Of(key)); // it means nothing to another window
+            Assert.True(char.IsControl(key.KeyChar) && key.KeyChar > '\x7f', $"{(int)key.KeyChar}");
+        }
+
+        Assert.Null(given.Of(new ConsoleKeyInfo('q', ConsoleKey.Q, false, false, false)));
+        Assert.Null(new GivenClicks().Of(given.KeyOf(default)));
+    }
+
+    /// <summary>A program with a loop of its own looks at the letters first, and gives the rest to its parts. The clicks before must not end it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // a key of a window begins such a loop
+    public void Many_clicks_do_not_press_a_key_of_the_program(bool inside)
+    {
+        const int Times = 300; // more than there are letters
+        int clicks = 0;
+        string typed = string.Empty;
+        Select<string> towns = new Select<string>("Town").Items(Towns).OnMove(_ => clicks++);
+        UI.Test(() => UI.FullScreen(screen =>
+        {
+            screen.Mouse();
+            if (inside) screen.Run(() => towns, own => own.On("F2", "loop", Loop));
+            else Loop();
+
+            void Loop()
+            {
+                while (true)
+                {
+                    screen.Show(towns);
+                    ConsoleKeyInfo key = screen.ReadKey();
+                    if (key.Key == ConsoleKey.Escape) return;
+                    if (!char.IsControl(key.KeyChar)) typed += key.KeyChar;
+                    else screen.Use(key);
+                }
+            }
+        }), keys =>
+        {
+            if (inside) keys.Press(ConsoleKey.F2);
+            for (int i = 0; i < Times; i++) keys.Click(i % 2 == 0 ? "Durham" : "London");
+            keys.Escape();
+            if (inside) keys.Escape();
+        }, 40, 10);
+        Assert.Equal((string.Empty, Times), (typed, clicks));
     }
 
     // ---------- clicks in a window ----------

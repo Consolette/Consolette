@@ -111,7 +111,7 @@ public sealed partial class UiScreen
             return;
         }
 
-        if (MouseReport.Of(key) is not null || _burst.Paste != 0 || key == default)
+        if (ReportIn(key) is not null || _burst.Paste != 0 || key == default)
         {
             Use(key); // a click, or a pasted text: its letters are no keys of the program
             return;

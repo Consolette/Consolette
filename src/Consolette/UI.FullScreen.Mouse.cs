@@ -45,6 +45,7 @@ public sealed partial class UiScreen
     private ClickMap? _clicks;
     private (object Part, int Item, MouseReport At, long Time, int Times)? _last;
     private long _quiet; // the last look that has found no key
+    private GivenClicks? _given;
 
     // The parts of the picture that the user sees. When it was drawn twice, a part that is made new every time is there twice too, and the keys go
     // to the first one. Both stand in the same place of their lists.
@@ -246,13 +247,21 @@ public sealed partial class UiScreen
         _focus = part;
     }
 
+    private ConsoleKeyInfo Given(MouseReport report) => (_given ??= new GivenClicks()).KeyOf(report);
+
+    private MouseReport? ReportIn(ConsoleKeyInfo key) => MouseReport.Of(key) ?? _given?.Of(key);
+
+    /// <summary>What the mouse says in a key of the window that is used now, or null for a real key.</summary>
+    internal static MouseReport? ReportOf(ConsoleKeyInfo key) => MouseReport.Of(key) ?? Of(UI.Output)?.ReportIn(key);
+
     /// <summary>What a program that reads the keys itself gets for a click or the wheel. A part of the picture gets it with <see cref="Use"/>.</summary>
     private ConsoleKeyInfo Clicked(ConsoleKeyInfo key)
     {
         if (MouseReport.Of(key) is not { } report) return key;
+        if (_keys is not null) return Given(report); // the window looks itself what was hit
         IKeyTaker? seen = Hit(report)?.Part;
-        if (report.IsWheel) return seen is null or ClickSpot || Taker(seen) is null ? Arrow(report) : key;
-        if (seen is not ComponentSpot spot || !((WantsMenu(report) && OpenMenu(spot, 0, report)) || Click(spot, report))) return key;
+        if (report.IsWheel) return seen is null or ClickSpot || Taker(seen) is null ? Arrow(report) : Given(report);
+        if (seen is not ComponentSpot spot || !((WantsMenu(report) && OpenMenu(spot, 0, report)) || Click(spot, report))) return Given(report);
         if (TakeAgain() is { } next) Point(next);
         return default;
     }

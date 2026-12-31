@@ -162,7 +162,7 @@ public sealed partial class Pager : UiBlock<Pager>
     /// </summary>
     public bool HandleKey(ConsoleKeyInfo key)
     {
-        if (MouseReport.Of(key) is not { } report) return UiScreen.Give(key, () => Press(key)) ?? true;
+        if (UiScreen.ReportOf(key) is not { } report) return UiScreen.Give(key, () => Press(key)) ?? true;
         for (int i = 0; report.IsWheel && i < UiScreen.RowsOfTheWheel; i++) Press(UiScreen.Arrow(report));
         return true;
     }
