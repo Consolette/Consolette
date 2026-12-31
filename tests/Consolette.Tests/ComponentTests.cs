@@ -237,6 +237,14 @@ public sealed class ProgressLookTests
         Shown.Is(expected, new ProgressBar("Copy", progress), 20);
 
     [Fact]
+    public void Bar_shows_its_value_also_when_the_end_is_set_later()
+    {
+        Shown.Is("Files ██████░░░░  68%", new ProgressBar("Files", 137).Max(200), 21);
+        Shown.Is("Files ██████░░░░  68%", new ProgressBar("Files").Max(200).Value(137), 21);
+        Shown.Is("Files ██████████ 100%", new ProgressBar("Files", 137).Max(50), 21);
+    }
+
+    [Fact]
     public void Bar_in_a_narrow_window_keeps_the_bar()
     {
         var bar = new ProgressBar("Copying files", 50);

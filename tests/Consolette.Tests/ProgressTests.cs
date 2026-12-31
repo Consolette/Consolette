@@ -56,6 +56,39 @@ public sealed class ProgressTests
     }
 
     [Fact]
+    public void ProgressBar_ValueAndMax_CountInAnyOrder()
+    {
+        Assert.Equal(137, new ProgressBar("Files").Max(200).Value(137).Progress);
+        Assert.Equal(137, new ProgressBar("Files", 137).Max(200).Progress);
+        Assert.Equal(137, new ProgressBar("Files").Value(137).Max(200).Progress);
+        Assert.Equal(137, new ProgressBar("Files") { Progress = 137 }.Max(200).Progress);
+        Assert.Equal(137, new ProgressBar("Files").Advance(90).Advance(47).Max(200).Progress);
+        Assert.Equal(80, new ProgressBar("Files", 80).Max(50).Max(200).Progress); // a smaller end in between takes nothing away
+    }
+
+    [Theory]
+    [InlineData(80, 80)]
+    [InlineData(300, 200)]
+    [InlineData(double.MaxValue, 200)]
+    [InlineData(double.PositiveInfinity, 200)]
+    [InlineData(-5, 0)]
+    [InlineData(double.NegativeInfinity, 0)]
+    [InlineData(double.NaN, 0)]
+    public void ProgressBar_Progress_StaysBetweenZeroAndTotal(double value, double expected)
+    {
+        Assert.Equal(expected, new ProgressBar("Files", value).Max(200).Progress);
+        Assert.Equal(expected, new ProgressBar("Files").Max(200).Value(value).Progress);
+        Assert.Equal(expected, new ProgressBar("Files").Advance(value).Max(200).Progress);
+        foreach (double total in new[] { 50, 0, -1, double.NaN, double.PositiveInfinity })
+        {
+            ProgressBar bar = new ProgressBar("Files", value).Max(total);
+            Assert.InRange(bar.Progress, 0, bar.Total);
+            Assert.InRange(bar.Advance(double.MaxValue).Advance(value).Progress, 0, bar.Total);
+            Assert.DoesNotContain("NaN", Shown.Text(bar));
+        }
+    }
+
+    [Fact]
     public void ProgressBar_Render_ShowsPercentage()
     {
         var bar = new ProgressBar().Max(100);

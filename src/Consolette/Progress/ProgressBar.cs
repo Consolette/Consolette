@@ -10,7 +10,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
 {
     private ProgressBarStyle _style = ProgressBarStyles.Solid;
     private string _label;
-    private double _progress;
+    private double _progress; // what somebody said. It can be more than Total, because Max can come later.
     private TextAlignment _alignment = TextAlignment.Left;
     private bool _noEnd;
 
@@ -27,7 +27,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     }
 
     /// <summary>What is done, from 0 to <see cref="Total"/>.</summary>
-    public double Progress { get => _progress; set => _progress = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, Total); }
+    public double Progress { get => Math.Min(_progress, Total); set => _progress = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, double.MaxValue); }
 
     /// <summary>The value of a full bar. 100, if you do not change it.</summary>
     public double Total { get; private set; } = 100;
@@ -43,7 +43,6 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     public ProgressBar Max(double total)
     {
         Total = total > 0 ? total : 1;
-        Progress = _progress;
         return this;
     }
 
@@ -57,7 +56,7 @@ public sealed partial class ProgressBar : UiBlock<ProgressBar>
     /// <summary>Adds finished work.</summary>
     public ProgressBar Advance(double amount = 1)
     {
-        Progress += amount;
+        Progress = _progress + amount;
         return this;
     }
 
