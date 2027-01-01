@@ -253,8 +253,13 @@ def check(job):
     if name == "keys and sizes":
         r.keys("<Down>")
         expect(lambda: count("key 1 DownArrow") == 1, "the key is not shown")
+        # Another program has ended in the wrong moment, and the terminal gives only whole lines. Nobody presses Enter here.
+        as_in_a_shell(r)
+        r.wait(quiet=0.2, limit=0.5)
+        r.keys("<Down>")
+        expect(lambda: count("key 2 DownArrow") == 1, "the window does not hear the arrows any more after another program")
         r.keys("\x1b[200~xe\rq\x1b[201~")
-        expect(lambda: count("key 6 None") == 1 and r.process.poll() is None, "a pasted letter works as a key")
+        expect(lambda: count("key 7 None") == 1 and r.process.poll() is None, "a pasted letter works as a key")
         for rows, cols in ((20, 90), (9, 33), (14, 60)):
             r.resize(rows, cols)
             expect(lambda: filled() and count(f"width {cols}") == 1, f"wrong picture in {cols}x{rows}")

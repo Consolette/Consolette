@@ -17,6 +17,7 @@ internal static unsafe partial class QuietKeys
     private static bool _isOurs; // the echo is off because of us, and nobody else gives it back
     private static volatile bool _looked;
     private static volatile bool _reads; // a full window takes all keys of the terminal
+    private static (uint Input, uint Local) _forKeys; // how .NET sets the terminal when it reads single keys
 
     /// <summary>
     /// Switches off the echo of the terminal. .NET does it as soon as it looks for a key, keeps Ctrl+C and Ctrl+Z working, gives the
@@ -34,6 +35,7 @@ internal static unsafe partial class QuietKeys
         {
             // It is over before a program is started that reads from the terminal: a look that comes late would take the Enter key away from it.
             _ = Console.KeyAvailable;
+            lock (Gate) Remember();
             _looked = true;
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
@@ -80,7 +82,8 @@ internal static unsafe partial class QuietKeys
     /// <summary>
     /// Switches off the echo where .NET does not do it: when the input is a pipe, and for a program that was started and could read from the
     /// terminal. That one still gets its lines, and who asks for a password changes the echo by itself. Is called again and again, because a
-    /// program can start or end at every moment.
+    /// program can start or end at every moment. When that happens between the reading and the writing of the settings, the terminal waits for the Enter key
+    /// from then on, and .NET does not see it. The next call repairs that.
     /// </summary>
     /// <returns>True when the echo was on. What the user has typed before this can stand in the picture.</returns>
     public static bool Keep()
@@ -89,6 +92,7 @@ internal static unsafe partial class QuietKeys
         lock (Gate)
         {
             bool wasOn = Echo(false);
+            if (!wasOn && _isOurs && _looked) GiveSingleKeys();
             _isOurs |= wasOn;
             return wasOn;
         }
@@ -135,18 +139,56 @@ internal static unsafe partial class QuietKeys
     /// </summary>
     private static bool Echo(bool on)
     {
-        bool mac = OperatingSystem.IsMacOS(), linux = OperatingSystem.IsLinux();
-        if (!mac && !linux && !OperatingSystem.IsFreeBSD()) return false;
         const uint echo = 0x8;
-        uint lines = linux ? 0x2u : 0x100u;
-        byte* settings = stackalloc byte[256]; // larger than struct termios on every system
-        int file = tcgetattr(1, settings) == 0 ? 1 : tcgetattr(2, settings) == 0 ? 2 : -1;
-        if (file < 0 || !IsInFront(file)) return false;
-        uint* flags = (uint*)(settings + (mac ? 24 : 12)); // c_lflag
-        bool isOn = (*flags & echo) != 0;
-        if ((*flags & lines) == 0 || isOn == on) return false;
-        *flags ^= echo;
+        byte* settings = stackalloc byte[Size];
+        int file = Read(settings);
+        if (file < 0) return false;
+        uint* local = Local(settings);
+        bool isOn = (*local & echo) != 0;
+        if ((*local & Lines) == 0 || isOn == on) return false;
+        *local ^= echo;
         return tcsetattr(file, 0, settings) == 0;
+    }
+
+    /// <summary>Takes the terminal back from a program that has ended. As long as one runs, it may wait for a line.</summary>
+    private static void GiveSingleKeys()
+    {
+        byte* settings = stackalloc byte[Size];
+        int file = Read(settings);
+        if (file < 0 || _forKeys == default || (*Local(settings) & Lines) == 0 || HasPrograms()) return;
+        (*(uint*)settings, *Local(settings)) = _forKeys;
+        _ = tcsetattr(file, 0, settings);
+    }
+
+    private static void Remember()
+    {
+        byte* settings = stackalloc byte[Size];
+        if (Read(settings) >= 0 && (*Local(settings) & Lines) == 0) _forKeys = (*(uint*)settings, *Local(settings));
+    }
+
+    private const int Size = 256; // larger than struct termios on every system
+
+    /// <summary>ICANON: the terminal gives whole lines.</summary>
+    private static uint Lines => OperatingSystem.IsLinux() ? 0x2u : 0x100u;
+
+    /// <summary>The part c_lflag.</summary>
+    private static uint* Local(byte* settings) => (uint*)(settings + (OperatingSystem.IsMacOS() ? 24 : 12));
+
+    /// <summary>The settings of the terminal that shows the picture, and its number. -1 without one, and when another program is in front.</summary>
+    private static int Read(byte* settings)
+    {
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux() && !OperatingSystem.IsFreeBSD()) return -1;
+        int file = tcgetattr(1, settings) == 0 ? 1 : tcgetattr(2, settings) == 0 ? 2 : -1;
+        return file >= 0 && IsInFront(file) ? file : -1;
+    }
+
+    /// <summary>True as long as a program runs that this one has started. It only looks: .NET itself takes note of the end.</summary>
+    private static bool HasPrograms()
+    {
+        if (OperatingSystem.IsFreeBSD()) return true; // other numbers
+        const int all = 0, now = 1, ended = 4;
+        byte* about = stackalloc byte[Size]; // larger than siginfo_t
+        return waitid(all, 0, about, now | ended | (OperatingSystem.IsMacOS() ? 0x20 : 0x1000000)) == 0;
     }
 
     /// <summary>
@@ -171,6 +213,9 @@ internal static unsafe partial class QuietKeys
 
     [LibraryImport("libc")]
     private static partial int getpgrp();
+
+    [LibraryImport("libc")]
+    private static partial int waitid(int kind, uint id, byte* about, int options);
 
     [LibraryImport("libc")]
     private static partial int tcgetattr(int file, byte* settings);
