@@ -24,7 +24,9 @@ LONG = "this-is-a-very-long-project-name-that-does-not-fit-into-the-window-END"
 STATIC = ["text", "table", "charts", "input", "sales", "layout", "tree", "status", "pane", "tabbar", "theme", "colors",
           "howto-table", "howto-prompt", "howto-chart", "howto-theme", "howto-layout"]
 SIZES = ((30, 140), (20, 50), (12, 36), (30, 100))
+ANSWER = 10  # seconds for the first sign of a program after a new size. It is there at once, but a busy computer is slow
 LATE = {f"a page that opens late in {cols}x{rows}": (rows, cols) for rows, cols in SIZES}
+LATE_KEY, LATE_SIZE = "a page that answers a key late", "a page that follows the window late"
 NEVER = "a page that never opens is an error"
 PROGRAM = '''using Consolette;
 Console.WriteLine("line before");
@@ -79,9 +81,10 @@ class Run:
     def keys(self, text):
         for part in re.findall(r"<\w+>|[^<]+", text):
             self.send(KEYS.get(part, part.encode()))
+            sc.answers(self.master, 0.8 * self.slow)
             self.wait(quiet=0.2 * self.slow, limit=0.8 * self.slow)
 
-    def resize(self, rows, cols):
+    def resize(self, rows, cols, answer=ANSWER):
         s, old_cols = self.screen, sc.COLS
         lines, y, x = [], s.y, s.x
         for i, row in enumerate(s.g):
@@ -101,6 +104,7 @@ class Run:
             os.killpg(self.process.pid, signal.SIGWINCH)
         except (ProcessLookupError, PermissionError):
             pass
+        sc.answers(self.master, answer)
         self.wait(quiet=0.3 * self.slow, limit=1.2 * self.slow)
 
     def lines(self):
@@ -115,12 +119,19 @@ class Run:
 
 
 class Late(Run):
-    """The same on a computer that is so busy that nothing happens for three seconds after Enter."""
+    """The same on a computer that is so busy that nothing happens for three seconds after Enter and after a new size."""
+    def stands_still(self):
+        os.killpg(self.process.pid, signal.SIGSTOP)
+        threading.Timer(3, os.killpg, [self.process.pid, signal.SIGCONT]).start()
+
     def keys(self, text):
         if text == "<Enter>":
-            os.killpg(self.process.pid, signal.SIGSTOP)
-            threading.Timer(3, os.killpg, [self.process.pid, signal.SIGCONT]).start()
+            self.stands_still()
         super().keys(text)
+
+    def resize(self, rows, cols):
+        self.stands_still()
+        super().resize(rows, cols)
 
 
 def verdict(run, *checks):
@@ -265,6 +276,22 @@ def pages(page):
         lines = r.lines()
         r.close()
         return page, [] if lines[0].strip().startswith("Table  1 of") else ["the check goes on before the page is there"], "\n".join("      |" + l for l in lines if l.strip())
+    if page in (LATE_KEY, LATE_SIZE):
+        size = SIZES[1]
+        if page == LATE_KEY:
+            r = Late(["dotnet", SHOWCASE], *size, "Consolette")
+            r.slow = 10  # the start tells it on such a computer
+            r.keys("table")
+            r.keys("<Enter>")
+        else:
+            r = open_page("table", *SIZES[0], Late)
+            r.resize(*size)
+        after = r.lines()
+        r.close()
+        fresh = open_page("table", *size)
+        same = fresh.lines()
+        fresh.close()
+        return page, [] if after == same else ["the check goes on with the old picture"], "\n".join("      |" + l for l in after if l.strip())
     if page == NEVER:
         try:
             open_page("no page has this name", 30, 100, limit=1).close()
@@ -325,7 +352,7 @@ def main():
     app = ["dotnet", os.path.join(work, "bin", "Release", "net10.0", "resize.dll")]
     names = ["ask: long text in a 40 column window", "ask: window gets wider, no key pressed", "ask: window gets narrower",
              "select: 30 column window", "day: smaller, then big again", "slide: the line grows with the window", "progress: wider, then narrower", "live: wider, then narrower", *MOVING]
-    jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *LATE, NEVER, *STATIC]]
+    jobs = [("prompt", (n, app)) for n in names] + [("page", p) for p in ["menu in 30x8", "input: every field can be reached in 50x20", *LATE, LATE_KEY, LATE_SIZE, NEVER, *STATIC]]
     failed = 0
     with multiprocessing.get_context("fork").Pool(min(12, 2 * os.cpu_count())) as pool:
         for name, problems, picture in pool.imap(job, jobs):

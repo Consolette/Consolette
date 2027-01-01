@@ -81,17 +81,20 @@ class Program(rc.Run):
             raise Missing
 
     def fits(self, size):
-        """The picture is as large as the window: the head is in the first row, the keys are in the last, and no frame is cut."""
-        self.sees(r"q close")
-        lines = self.lines()
-        if "live" not in lines[0]:
-            self.problems.append(f"{size[1]}x{size[0]}: the head is not in the first row")
-        if "q close" not in lines[-1]:
-            self.problems.append(f"{size[1]}x{size[0]}: the keys are not in the last row")
-        if any(line.count("╭") != line.count("╮") or line.count("╰") != line.count("╯") for line in lines):
-            self.problems.append(f"{size[1]}x{size[0]}: a frame is cut")
-        if max(len(line) for line in lines if line[-1:] in "╮╯│") < size[1] - 2:
-            self.problems.append(f"{size[1]}x{size[0]}: the picture is not as wide as the window")
+        """Waits until the picture is as large as the window: the head is in the first row, the keys are in the last, and no frame is cut.
+        Right after a new size the old picture is still there, and a slow computer needs its time for the other one."""
+        def wrong():
+            lines = self.lines()
+            return [why for is_wrong, why in (
+                ("live" not in lines[0], "the head is not in the first row"),
+                ("q close" not in lines[-1], "the keys are not in the last row"),
+                (any(line.count("╭") != line.count("╮") or line.count("╰") != line.count("╯") for line in lines), "a frame is cut"),
+                (max([len(line) for line in lines if line[-1:] in "╮╯│"] or [0]) < size[1] - 2, "the picture is not as wide as the window"),
+            ) if is_wrong]
+        rc.until(self, lambda: not wrong(), PATIENCE)
+        if why := wrong():
+            self.problems += [f"{size[1]}x{size[0]}: {reason}" for reason in why]
+            raise Missing
 
     def ends(self):
         os.write(self.master, b"q")

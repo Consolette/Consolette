@@ -146,6 +146,7 @@ class Tool:
     def keys(self, *keys):
         for key in keys:
             self.send(key if isinstance(key, bytes) else key.encode())
+            sc.answers(self.master, 0.8 * self.slow)
             self.wait(quiet=0.15 * self.slow, limit=0.8 * self.slow)
 
     def send(self, data):

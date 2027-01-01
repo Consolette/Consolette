@@ -379,7 +379,7 @@ def check(job):
             r.keys("e")
             if "size" in name:
                 expect(lambda: lines()[0].startswith("EDITOR"), "the other program is not there")
-                r.resize(30, 90)
+                r.resize(30, 90, answer=0)  # the editor draws nothing
                 edits(lambda: shows("round 1")() and count("width 90") == 1 and lines()[-1].endswith("q close"))
             elif "ctrl+z" in name:
                 expect(lambda: lines()[0].startswith("EDITOR"), "the other program is not there")

@@ -223,6 +223,12 @@ def pump(master, screen, quiet=0.4, limit=8.0, need=None, until=None):
     return raw
 
 
+def answers(master, seconds):
+    """Waits for the first sign of a program after a key or a new size, but not longer than this. As long as a busy computer has not answered,
+    it is quiet, and the old picture is still there."""
+    return bool(select.select([master], [], [], seconds)[0])
+
+
 def text(screen):
     return ["".join(r).rstrip() for r in screen.g]
 
