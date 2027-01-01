@@ -574,7 +574,8 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
             _painter.Put(_cursorHidden ? "\x1b[?25l" : "\x1b[?25h");
         }
 
-        if (IsOurs && frame.Height > 0) QuietKeys.Keep();
+        // When the program ends, .NET has given the echo back just before, and nobody would do it again.
+        if (IsOurs && frame.Height > 0 && !ends) QuietKeys.Keep();
         _painter.Draw(frame);
         ShowTab(ends);
         if (text) _painter.Put(TogetherEnd);

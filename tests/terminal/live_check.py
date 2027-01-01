@@ -26,11 +26,12 @@ usage: python3 tests/terminal/live_check.py [--show]
      everything is there only once;
   16. Ctrl+Z stops a progress at once and leaves a visible cursor, and "fg" brings it back, also when the work of the program has taken all
      threads and no signal can come;
-  17. Ctrl+C ends another program at once, but the work that waited for it is not done and no next step begins: the program ends with 130, also
+  17. after Ctrl+C the terminal shows again what is typed, also when something is drawn until the last moment, and a program that goes on hides it again;
+  18. Ctrl+C ends another program at once, but the work that waited for it is not done and no next step begins: the program ends with 130, also
      when its own handler needs some time, and it goes on only when that one says so. The handler can clean up with other programs too.
 Needs a finished Release build of src/Consolette. Works on macOS and Linux.
 """
-import os, re, select, signal, sys, tempfile, time
+import os, re, select, signal, sys, tempfile, termios, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import input_check as ic
 from input_check import CTRL_C, DOWN, ENTER, Tool
@@ -137,6 +138,25 @@ switch (args[0])
     case "late":
         Console.CancelKeyPress += (_, e) => { Thread.Sleep(700); e.Cancel = args[2] == "goes-on"; };
         await Late(args[1]);
+        Console.WriteLine("goes on");
+        break;
+    case "late-busy":
+        Console.CancelKeyPress += (_, _) =>
+        {
+            Thread.Sleep(600); // the picture moves again by now
+            for (int i = 0; i < 2; i++) new Thread(() => { while (true) Console.WriteLine("more"); }) { IsBackground = true }.Start();
+            Thread.Sleep(20);
+        };
+        UI.Status("Working", Other);
+        break;
+    case "late-quiet":
+        Console.CancelKeyPress += (_, e) => e.Cancel = true;
+        UI.Status("Working", () =>
+        {
+            using var child = System.Diagnostics.Process.Start("sh", ["-c", "trap '' INT; while [ ! -e $0 ]; do sleep 0.05; done", args[1]]);
+            Console.WriteLine("begun");
+            child.WaitForExit();
+        });
         Console.WriteLine("goes on");
         break;
     case "late-clean":
@@ -837,6 +857,34 @@ def cases(app):
         took = re.search(r"cleaned in (\d+) ms", text)
         return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("✓ Cleaning" in text and took, "it did not clean up"), ("✓ Working" not in text and "goes on" not in text, "the work looks like a success"),
                           (not took or int(took.group(1)) < 1900 * t.slow, "the handler waits for itself"))
+
+    def ctrl_c_gives_the_echo_back_while_the_picture_moves():
+        """Something writes until the last moment, so the picture is drawn when .NET has already given the terminal back."""
+        for _ in range(6):  # before the repair every second one was without echo
+            t = LiveTool(app, "late-busy", need="begun")
+            t.keys(CTRL_C)
+            t.end()
+            result = t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"),)
+            if result[0]:
+                break
+        return result
+
+    def keys_stay_quiet_when_the_program_goes_on_after_ctrl_c():
+        with tempfile.TemporaryDirectory(prefix="consolette-quiet-") as folder:
+            path = os.path.join(folder, "end")
+            t = LiveTool(app, "late-quiet", path, need="begun")
+            def shows(wanted, limit=10):
+                until = time.time() + limit
+                while bool(termios.tcgetattr(t.slave)[3] & termios.ECHO) != wanted and time.time() < until:
+                    t.wait(quiet=0, limit=0.02)
+                return bool(termios.tcgetattr(t.slave)[3] & termios.ECHO)
+            before = shows(False)
+            t.keys(CTRL_C)
+            after = shows(False)
+            open(path, "w").close()
+            t.end()
+        return t.problems((not before, "the keys are shown in the picture"), (not after, "the keys are shown after Ctrl+C"),
+                          (t.process.returncode == 0 and t.lines()[-1] == "goes on", f"it did not go on: {t.process.returncode} {t.lines()}"))
 
     def late_words(what):
         """The handler needs so long that the picture moves again. The program ends right after its last words, and no next picture comes."""
