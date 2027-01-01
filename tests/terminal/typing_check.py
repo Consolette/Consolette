@@ -34,7 +34,8 @@ switch (args[0])
     case "list": Console.WriteLine("got " + UI.Select("Name", ["Red", "Green", "Blue"])); break;
     case "two": Console.WriteLine(FormattableString.Invariant($"got {UI.Ask("Name")}|{UI.Ask<decimal>("Price")}|{UI.Confirm("Delete all?")}")); break;
     case "check":
-        string first = new TextBox("Name").ValidateAsync(async _ => { await Task.Delay(700); return null; }).Ask();
+        // The answer is checked until the test makes this file. So what it types before that is early on a slow computer, too.
+        string first = new TextBox("Name").ValidateAsync(async _ => { while (!File.Exists(args[1])) await Task.Delay(20); return null; }).Ask();
         Console.WriteLine($"got {first}|{(args.Contains("danger") ? new Confirm("Delete?").Style(ConfirmStyles.Danger).Ask() : UI.Ask("City"))}");
         break;
     case "taken": Console.WriteLine("got " + new TextBox("Name").ValidateAsync(async x => { await Task.Delay(50); return x == "ann" ? "This name is taken" : null; }).Ask()); break;
@@ -300,16 +301,20 @@ def cases(app):
         return t.problems((t.out == "got Ann y|2.5|False\n", f"wrong: {t.out!r}"),)
 
     def keys_while_an_answer_is_checked(early, *more, **streams):
-        t = Tool(app, "check", *more, **streams)
-        t.send(b"Ann\r")
-        t.wait(need="checking", quiet=0, limit=3)  # the sign moves, so it is never quiet
-        waits = any("checking" in line for line in t.lines())
-        t.send(early)
-        t.wait(quiet=0.9, limit=3)
-        shown = t.lines()
-        t.keys("n" if "danger" in more else ENTER)
-        t.end()
-        return t, shown if waits else ["the check is over too early"]
+        with tempfile.TemporaryDirectory() as folder:
+            over = os.path.join(folder, "over")
+            t = Tool(app, "check", over, *more, **streams)
+            t.send(b"Ann\r")
+            t.wait(need="checking", quiet=0, limit=10)  # the sign moves, so it is never quiet
+            waits = any("checking" in line for line in t.lines())
+            t.send(early)
+            t.wait(quiet=1, limit=0.4)  # the program reads them meanwhile
+            open(over, "w").close()
+            t.wait(need="Delete?" if "danger" in more else "City", quiet=0.5 * t.slow, limit=10)
+            shown = t.lines()
+            t.keys("n" if "danger" in more else ENTER)
+            t.end()
+            return t, shown if waits else ["the answer is not checked"]
 
     def early_keys():
         t, shown = keys_while_an_answer_is_checked(b"Leeds")

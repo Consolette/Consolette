@@ -235,11 +235,11 @@ def check(job):
     def types(keys, what):
         """What the user types while nobody looks for a key waits for the program and does not stand in the picture."""
         expect(lambda: not mode() & termios.ECHO, f"the terminal shows what is typed {what}", 1)
-        before = lines()
+        echo = "^[" if "<" in keys else keys  # as a terminal shows it. Any other new text is the next picture of the program, which did not wait for us
         r.keys(keys)
         r.wait(quiet=0.2, limit=0.5)
-        if lines() != before:
-            problems.append(f"what is typed {what} stands in the picture: {[l for l in lines() if l not in before]}")
+        if count(echo):
+            problems.append(f"what is typed {what} stands in the picture: {[l for l in lines() if echo in l]}")
 
     if "parts" in name:
         expect(lambda: count("loading at 60") == 1, "the first picture is not there")

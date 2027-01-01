@@ -25,6 +25,7 @@ STATIC = ["text", "table", "charts", "input", "sales", "layout", "tree", "status
           "howto-table", "howto-prompt", "howto-chart", "howto-theme", "howto-layout"]
 SIZES = ((30, 140), (20, 50), (12, 36), (30, 100))
 ANSWER = 10  # seconds for the first sign of a program after a new size. It is there at once, but a busy computer is slow
+END = 30  # seconds for the end of a program that moves for five or six. Each of its steps takes longer on a busy computer
 LATE = {f"a page that opens late in {cols}x{rows}": (rows, cols) for rows, cols in SIZES}
 LATE_KEY, LATE_SIZE = "a page that answers a key late", "a page that follows the window late"
 NEVER = "a page that never opens is an error"
@@ -209,7 +210,7 @@ def prompts(job):
         until(r, lambda: arg != "tasks" or max(map(len, r.lines())) > 100, 2)
         wide = max(map(len, r.lines()))
         r.resize(14, 45)
-        until(r, lambda: count(r, "end") == 1, 9)
+        until(r, lambda: count(r, "end") == 1, END)
         result = verdict(r, (lambda: arg != "tasks" or wide > 100, "the bars do not grow with the window"),
                          *[(lambda t=t: count(r, t) == 1, f"'{t}' is not there exactly once") for t in once],
                          (lambda: r.screen.visible, "the cursor is not visible"))
@@ -220,7 +221,7 @@ def prompts(job):
         until(r, lambda: any(l.startswith("╭") and len(l) > 100 for l in r.lines()), 2)
         wide = max(map(len, r.lines()))
         r.resize(14, 45)
-        until(r, lambda: count(r, "end") == 1, 9)
+        until(r, lambda: count(r, "end") == 1, END)
         result = verdict(r, (lambda: wide > 100, "the pane does not grow with the window"), (lambda: count(r, "╭─ Job") == 1 and count(r, "╰") == 1, "old lines are left on the screen"),
                          (lambda: count(r, "line before") == 1, "earlier output was damaged"), (lambda: max(map(len, r.lines())) <= 45, "wider than the window"))
     else:
@@ -232,7 +233,7 @@ def prompts(job):
         r.resize(10, 45)
         bars = lambda: [l for l in r.lines() if "Downloading" in l or "░" in l or "█" in l]
         narrow = verdict(r, (lambda: wide > 90, "the bar does not grow with the window"), (lambda: len(bars()) == 1, "more than one line of the bar is on the screen"))
-        r.wait(quiet=9, limit=7)
+        until(r, lambda: count(r, "end") == 1, END)
         result = narrow if narrow[0] else verdict(r, (lambda: count(r, "100/100") == 1 or count(r, "100%") == 1, "the finished bar is not there exactly once"))
     r.close()
     return name, *result

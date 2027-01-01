@@ -117,6 +117,7 @@ def cases(app):
     def esc_asks_once():
         t = text("text")
         t.keys("much work", ESC)
+        t.wait(need="Esc again", limit=5)
         shown = t.lines()
         t.keys(ESC)
         t.end()
