@@ -25,7 +25,7 @@ public static partial class UI
     internal static bool IsTestWithoutKeys => Keys.Value is null && Streams.Value.Error is UiRecorder;
 
     private static readonly Lock WriterGate = new();
-    private static TextWriter? _consoleWriter, _errorWriter;
+    private static TextWriter? _consoleWriter, _errorWriter, _guard;
     private static int _recordings;
 
     /// <summary>
@@ -140,6 +140,19 @@ public static partial class UI
             if (--_recordings > 0) return;
             Console.SetOut(_consoleWriter!);
             Console.SetError(_errorWriter!);
+        }
+    }
+
+    /// <summary>
+    /// The end of a server. Threads of the people who were there can go on until the process ends, and what they write is not for its console. So our
+    /// writer stays there, once. Everybody else writes through it to the console.
+    /// </summary>
+    private static void GuardConsole()
+    {
+        lock (WriterGate)
+        {
+            if (_recordings == 1 && !ReferenceEquals(_consoleWriter, _guard)) (_guard, _recordings) = (Console.Out, 0);
+            else LeaveConsole();
         }
     }
 

@@ -77,7 +77,7 @@ public static partial class UI
         }
         finally
         {
-            LeaveConsole();
+            GuardConsole();
         }
 
         void Stop(PosixSignalContext signal)
