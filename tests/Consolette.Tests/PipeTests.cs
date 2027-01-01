@@ -28,6 +28,14 @@ public sealed class PipeTests
         return log.Text;
     }
 
+    /// <summary>Also when somebody starts them in a terminal, see <see cref="EmptyInput"/>.</summary>
+    [Fact]
+    public void The_tests_have_an_empty_input()
+    {
+        Assert.True(Console.IsInputRedirected);
+        Assert.Null(Console.In.ReadLine());
+    }
+
     private static InvalidOperationException Fails(string input, Action run)
     {
         InvalidOperationException? error = null;

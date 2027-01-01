@@ -16,9 +16,9 @@
     <ProjectReference Include="../../samples/Consolette.TryOut/Consolette.TryOut.csproj" />
   </ItemGroup>
 
-  <!-- The language of the tests, which is made from the source of the library. -->
+  <!-- The language of the tests, which is made from the source of the library, and the empty input. -->
   <ItemGroup>
-    <Compile Include="../Consolette.Tests/SaidTexts.cs;../Consolette.Tests/TestLanguage.cs" LinkBase="Shared" />
+    <Compile Include="../Consolette.Tests/SaidTexts.cs;../Consolette.Tests/TestLanguage.cs;../Consolette.Tests/EmptyInput.cs" LinkBase="Shared" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
