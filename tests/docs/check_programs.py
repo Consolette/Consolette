@@ -103,9 +103,9 @@ class Case:
                 if value is not None:
                     where[name] = value
 
-    def writes(self, words, *texts, code, given=""):
+    def writes(self, words, *texts, code, given="", without=()):
         """Runs the program without a terminal."""
-        self.problems += cd.written(self.program, words, self.world, *texts, code=code, given=given)
+        self.problems += cd.written(self.program, words, self.world, *texts, code=code, given=given, without=without)
 
     def path(self, name):
         return os.path.join(self.world, name)
@@ -577,6 +577,7 @@ def deploy_can_be_tried(case):
         ann.ends(130)
     case.check(there() == ("old", ["production"]), f"goes on without the word: {there()}")
     case.writes(["--practise"], '"deploy" has no option --practise', "--practice", code=2)  # and not the name of a page
+    case.writes(["--practice"], '"Where to?" needs an answer', code=2, without=["Perhaps"])  # the address of the page is no answer to it
     case.check(there() == ("old", ["production"]), f"does something after a wrong word: {there()}")
 
 

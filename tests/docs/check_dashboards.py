@@ -128,8 +128,8 @@ def used(folder, words, cwd, steps):
     return run.problems
 
 
-def written(folder, words, cwd, *texts, code=None, given=""):
-    """Runs a program without a terminal, with this text in its input. It must end by itself and write these texts."""
+def written(folder, words, cwd, *texts, code=None, given="", without=()):
+    """Runs a program without a terminal, with this text in its input. It must end by itself and write these texts, but not the ones of without."""
     try:
         done = subprocess.run([os.path.join(folder, "bin", "Release", "net10.0", "program"), *words], cwd=cwd, input=given.encode(),
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PATIENCE)
@@ -140,7 +140,8 @@ def written(folder, words, cwd, *texts, code=None, given=""):
         return [f"{' '.join(words) or 'without words'}: writes signs for a terminal into a pipe"]
     if code is not None and done.returncode != code:
         return [f"{' '.join(words) or 'without words'}: ends with {done.returncode} and not with {code} without a terminal:\n{shown}"]
-    return [f"{' '.join(words) or 'without words'}: does not write '{text}' without a terminal, but:\n{shown}" for text in texts if text not in shown]
+    return [f"{' '.join(words) or 'without words'}: does not write '{text}' without a terminal, but:\n{shown}" for text in texts if text not in shown] \
+        + [f"{' '.join(words) or 'without words'}: writes '{text}' without a terminal:\n{shown}" for text in without if text in shown]
 
 
 # ------------------------------------------------------------------ the four dashboards

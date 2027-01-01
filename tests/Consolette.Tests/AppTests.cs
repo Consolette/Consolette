@@ -262,6 +262,30 @@ public class AppTests
         Assert.DoesNotContain("--yes", result.Errors);
     }
 
+    /// <summary>A program does not ask for what it has: a default that says something, or a value of the environment.</summary>
+    [Theory]
+    [InlineData(null, "\nPerhaps this answers it: --port <number>, --colors <text>, --tag <text>, --token <text>, --town <text>")]
+    [InlineData("", "\nPerhaps this answers it: --port <number>, --colors <text>, --tag <text>, --token <text>, --town <text>")]
+    [InlineData("abc", "\nPerhaps this answers it: --port <number>, --colors <text>, --tag <text>, --town <text>")]
+    public void A_value_that_is_there_already_is_no_advice(string? token, string advice)
+    {
+        const string Variable = "UI_TEST_TOKEN";
+        UiAppResult result = null!;
+        UiCommandBase app = UI.App("t", "Test").Argument("page", "The page", "https://example.com").Option("host", "Where", "localhost").Option("port", "0 is any", 0).Option("colors", "How many", "none")
+            .Options<string>("tag", "Tags").Option<string?>("token", "The token", null).FromEnvironment(Variable).Option("town", "The town", "").Do((_, _, _, _, _, _, _) => UI.Ask("Where to?"));
+        Environment.SetEnvironmentVariable(Variable, token);
+        try
+        {
+            PipeTests.With("", () => result = app.Test(""));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Variable, null);
+        }
+
+        Assert.Equal("✗ \"Where to?\" needs an answer, but there is no terminal. Send the answers through a pipe, one line for each question." + advice, result.Errors);
+    }
+
     [Fact]
     public void Shared_options_work_before_and_behind_the_command()
     {

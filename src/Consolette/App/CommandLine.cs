@@ -183,9 +183,14 @@ internal sealed class CommandLine(CommandDefinition root)
     [
         .. Command.Parameters.Concat(Command.SharedOptions)
             .Where(p => !p.IsHidden && !Given.ContainsKey(p) && p.Kind is ParameterKind.Argument or ParameterKind.Option or ParameterKind.Flag && Command.Chain.All(c => c.JsonOption != p))
-            .Where(p => !isYesNo || ValueText.NameOf(p.ValueType) == "yes|no").Take(6)
+            .Where(p => isYesNo ? ValueText.NameOf(p.ValueType) == "yes|no" : !HasValue(p)).Take(6)
             .Select(p => p is { Kind: ParameterKind.Flag, Fallback: true, Names.Count: > 0 } ? "--no-" + p.Name : p.TakesValue ? $"{p.Label} <{CommandHelp.Value(p)}>" : p.Label)
     ];
+
+    // No program asks for what it has: a word of the environment or a default such as "localhost". "0", "no" and "none" can also mean: not given.
+    private static bool HasValue(Parameter p) =>
+        (p.Environment is { } name && Environment.GetEnvironmentVariable(name) is { Length: > 0 })
+        || (!p.IsMany && p.FallbackText is not ("" or "0" or "no" or "yes" or "none"));
 
     /// <summary>The values of all parameters: from the line, else from the environment, else the fallback.</summary>
     public CommandValues Resolve(Func<string, string?> environment)
