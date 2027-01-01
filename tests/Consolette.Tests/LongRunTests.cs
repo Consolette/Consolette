@@ -96,7 +96,7 @@ public class LongRunTests
             long before = Used();
             twoHundredThousandLinks(round);
             long more = Used() - before;
-            if (more < 8_000_000) return;
+            if (more < 2_000_000) return;
             rounds.Add($"{more:N0}");
         }
 
@@ -114,15 +114,16 @@ public class LongRunTests
         GC.KeepAlive(all);
     }
 
+    /// <summary>The memory is put together before it is counted. Without that the holes between the objects count too, now and then 16 MB of them.</summary>
     private static long Used()
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
-            GC.Collect();
             GC.WaitForPendingFinalizers();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         }
 
-        return GC.GetTotalMemory(forceFullCollection: true);
+        return GC.GetTotalMemory(forceFullCollection: false);
     }
 
     [Fact]

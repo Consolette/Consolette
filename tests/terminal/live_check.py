@@ -202,7 +202,8 @@ switch (args[0])
         Thread.Sleep(200);
         break;
     case "download":
-        if (args.Length > 2) Console.CancelKeyPress += (_, e) => { e.Cancel = true; UI.Say("This file first"); };
+        var pressed = new TaskCompletionSource();
+        if (args.Length > 2) Console.CancelKeyPress += (_, e) => { e.Cancel = true; UI.Say("This file first"); pressed.SetResult(); };
         var server = new TcpListener(IPAddress.Loopback, 0);
         server.Start();
         _ = Task.Run(async () =>
@@ -211,7 +212,12 @@ switch (args[0])
             NetworkStream stream = client.GetStream();
             int size = args.Length > 2 ? 300_000 : 1_000_000;
             await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\\r\\nContent-Length: {size}\\r\\n\\r\\n"));
-            for (int sent = 0; sent < size; sent += 10_000) { await stream.WriteAsync(new byte[10_000]); await Task.Delay(50); }
+            for (int sent = 0; sent < size; sent += 10_000)
+            {
+                if (args.Length > 2 && sent == size / 2) await pressed.Task.WaitAsync(TimeSpan.FromSeconds(30)); // on a busy computer the key comes late
+                await stream.WriteAsync(new byte[10_000]);
+                await Task.Delay(50);
+            }
         });
         await UI.Download($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/tool.zip", args[1]);
         break;
@@ -234,15 +240,17 @@ switch (args[0])
 
 return 0;
 
-// The second step does not look at its token, as most work.
+// The second step does not look at its token, as most work. It ends when the check has seen enough of it: on a busy computer the key comes late.
 TaskList Deploy(string name = "first")
 {
     TaskList list = new TaskList().Add("Copy", Step(100));
     if (args[^1] != "without") list.Undo(Back(name));
-    return list.Add("Publish", args[^1] == "long" ? Step(60_000) : Step(4000)).Add("Announce", Step(0));
+    return list.Add("Publish", args[^1] == "long" ? Step(60_000) : Until(args[1] + ".seen")).Add("Announce", Step(0));
 }
 
 static Action Step(int time) => () => Thread.Sleep(time);
+
+static Action Until(string file) => () => { for (int i = 0; i < 1500 && !File.Exists(file); i++) Thread.Sleep(20); };
 
 Action Back(string name) => () => File.AppendAllText(args[1], name + " ");
 
@@ -577,14 +585,20 @@ def cases(app):
             path = os.path.join(folder, "undone.txt")
             t = LiveTool(app, mode, path, *more, need=need, **streams)
             t.wait(limit=0.3)
+            begun, until = b"", time.time() + 20
+            while need is None and "▸ Publish".encode() not in begun and time.time() < until:  # the pipe says it, not the terminal
+                if select.select([t.process.stdout], [], [], 0.1)[0]:
+                    begun += os.read(t.process.stdout.fileno(), 4096)
             t.keys(CTRL_C)
-            if stops:
-                t.wait(need="stopping", limit=5)  # after the key the picture stands still for a moment
+            if not twice:
+                t.wait(need="stopping", limit=20 if stops else 1.5)  # only a list that is taken back says it, and not in a pipe
             asked = t.lines()
             if twice:
                 t.keys(CTRL_C)
+            open(path + ".seen", "w").close()
             began = time.time()
             t.end()
+            t.out = begun.decode() + t.out
             took = time.time() - began
             got = open(path).read() if os.path.exists(path) else ""
         return t, asked, [(t.process.returncode == code, f"the exit code is {t.process.returncode}"), (sorted(got.split()) == sorted(undone.split()), f"taken back: {got!r}"),
@@ -594,7 +608,7 @@ def cases(app):
         t, asked, checks = undo(mode, *more, stops=True)
         lines = [re.sub(" {2,}", "  ", line) for line in t.lines()]
         return t.problems(*checks, (any(re.search("Publish.*stopping", line) for line in asked), f"nobody sees that the key arrived: {asked}"),
-                          (lines[0] == "– Copy  taken back" and re.fullmatch(r"✓ Publish  [\d.]+ s", lines[1]) and lines[2] == "– Announce", f"not the end of the list: {lines}"),
+                          (lines[0] == "– Copy  taken back" and re.fullmatch(r"✓ Publish  [\d.]+ m?s", lines[1]) and lines[2] == "– Announce", f"not the end of the list: {lines}"),
                           ("goes on" not in lines, "the program goes on"), (mode != "undo-token" or lines[-1] == "the program cleans up True", f"the program did not end by itself: {lines}"))
 
     def ctrl_c_takes_back_a_list():

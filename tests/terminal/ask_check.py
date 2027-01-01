@@ -246,7 +246,8 @@ time.sleep(60)
 
 class Asked:
     """Runs a program in a terminal that answers. typed: texts for the program, each after the text that it waits for.
-    press: a key for the program that asks for one, as soon as it has written so many bytes. On a busy computer it draws less often.
+    press: a key for the program that asks for one, as soon as it has written so many bytes. On a busy computer it draws less often, so that needs a
+    longer limit.
     pixels: the width and the height of the window, else a character has 10 and 20."""
     def __init__(self, command, say, env=None, before=b"", typed=(), delay=0.0, size=(24, 80), limit=25, press=None, pixels=None):
         sc.ROWS, sc.COLS = size
@@ -413,7 +414,7 @@ CASES = [
     ("A photo that is higher than the window", "photo", KITTY, {}, lambda r: r.pictures()[0] == [(0, 0, 620, 460)] and r.pictures()[1][-2:] == ["after", ""] and not BLOCKS.search(r.text), "23 rows with real pixels, and all of it is seen"),
     ("The same with sixels", "photo", SIXEL, {}, lambda r: r.pictures()[0] == [(0, 0, 620, 456)] and r.pictures()[1][-2:] == ["after", ""] and not BLOCKS.search(r.text), "23 rows with real pixels"),
     ("Photos with 256 colors", "photos", DARK, {"env": FEW}, lambda r: not re.search(rb"[34]8;2;", r.raw) and all(dots(part) > 500 for part in r.raw.split(b"then")), "dots of the colors that it has: printed, in a live picture and in the full window"),
-    ("A GIF moves until a key", f"sh:exec {CUI} picture {BOAT}", DARK, {"press": (100_000, b"x")}, lambda r: r.code == 0 and r.same and len(r.raw) > 100_000 and BLOCKS.search(r.text), "many pictures, and it ends with the key"),
+    ("A GIF moves until a key", f"sh:exec {CUI} picture {BOAT}", DARK, {"press": (100_000, b"x"), "limit": 90}, lambda r: r.code == 0 and r.same and len(r.raw) > 100_000 and BLOCKS.search(r.text), "many pictures, and it ends with the key"),
     ("A GIF in a low window", f"sh:exec {CUI} picture {BOAT}", DARK, {"size": (8, 60), "press": (10_000, b"x")}, lambda r: r.code == 0 and "more rows" not in r.text and KEY in r.text, "all of it and the line for the key"),
     ("A GIF into a pipe", f"sh:{CUI} picture {BOAT} | cat", DARK, {}, lambda r: r.code == 0 and KEY not in r.text and 15 < len(r.text.strip().splitlines()) < 30, "one picture, and nobody waits"),
     ("A GIF where nothing may move", f"sh:exec {CUI} picture {BOAT}", DARK, {"env": {"TERM": "dumb"}}, lambda r: r.code == 0 and KEY not in r.text and len(r.text.strip().splitlines()) < 30, "one picture, and nobody waits"),
