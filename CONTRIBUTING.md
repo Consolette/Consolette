@@ -36,15 +36,16 @@ Tests do not see if a picture flickers. `dotnet run --project samples/Consolette
 
 ## A release
 
-Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, tries it with Homebrew, publishes the release, sends the packages `Consolette` and `Consolette.Logging` to nuget.org and the formula to [homebrew-tap](https://github.com/Consolette/homebrew-tap). `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
+Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, tries it with Homebrew, publishes the release, sends the packages `Consolette` and `Consolette.Logging` to nuget.org, the formula to [homebrew-tap](https://github.com/Consolette/homebrew-tap) and the files for winget to [Microsoft](https://github.com/microsoft/winget-pkgs), who takes them after some hours or days. `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
 
-No key for nuget.org is stored, and the one for Homebrew can only write into that repository. Three things have to be set once:
+No key for nuget.org is stored, and the one for Homebrew can only write into that repository. Four things have to be set once:
 
 1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `Consolette`, the repository `Consolette` and the workflow file `release.yml`.
 2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
 3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository.
+4. For winget a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=Consolette%20winget) with nothing but `public_repo`: `gh secret set WINGET_TOKEN`. Other tokens cannot open a pull request at Microsoft. It can write into every public repository of its owner, so only the last step of the job `winget` gets it. Before the first version is taken, the owner also accepts Microsoft's license agreement, in a comment that a bot asks for. Without the token the release is as good, and the summary of the job says how to send the files from your computer.
 
-"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew, and publishes nothing.
+"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew, installs the last release with winget, and publishes nothing.
 
 GitHub has few computers with macOS. When the job `mac` gets none for 15 minutes it ends and nothing is published. "Re-run failed jobs" goes on from there.
 

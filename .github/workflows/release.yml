@@ -216,3 +216,68 @@ jobs:
           git add Formula/cui.rb
           git diff --cached --quiet || git commit -m "cui ${TAG#v}"
           git push $try origin HEAD:main
+
+  # "winget install Consolette.cui" reads its packages from a repository of Microsoft, so a new version goes there as a pull request.
+  # That needs the key of a person: the secret WINGET_TOKEN, see "A release" in CONTRIBUTING.md. Without it everything is made and
+  # tried here, and the summary says how to send it. A rehearsal takes the files of the last release and sends nothing.
+  winget:
+    needs: [homebrew, publish]
+    continue-on-error: ${{ github.ref_name == 'try' }}
+    if: >-
+      !cancelled() && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')
+      && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write the files for winget
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$TAG" != v0.0.0-rehearsal ] || TAG=$(gh release view --json tagName --jq .tagName)
+          gh release download "$TAG" --pattern checksums.txt
+          python tools/winget.py make "${TAG#v}" checksums.txt winget
+          echo "WANTED=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Install with winget
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }} # the newest winget is on GitHub, and without a name GitHub answers only some questions an hour
+        run: |
+          # Windows on GitHub has an older winget that does not know this form of the files.
+          Install-PSResource Microsoft.WinGet.Client -TrustRepository -Quiet
+          Repair-WinGetPackageManager -Latest -Force
+          winget --version
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest winget
+          if ($LASTEXITCODE -ne 0) { throw "winget does not accept the files" }
+          winget install --manifest winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget cannot install them" }
+          $links = "$env:LOCALAPPDATA\Microsoft\WinGet\Links", "$env:ProgramFiles\WinGet\Links"
+          $cui = $links | ForEach-Object { Join-Path $_ cui.exe } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$cui) { throw "winget has made no command cui" }
+          $said = & $cui --version
+          if ($said -ne $env:WANTED) { throw "winget installed version $said and not $env:WANTED" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winget
+          path: winget/*
+          if-no-files-found: error
+      - name: Send them to Microsoft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ "$TAG" = v0.0.0-rehearsal ]; then
+            echo "A rehearsal sends nothing. The key is $([ -n "$GH_TOKEN" ] && echo there || echo missing)."
+          elif [ -n "$GH_TOKEN" ]; then
+            python tools/winget.py send winget --tried | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "**winget does not have this version yet**, because the secret WINGET_TOKEN is missing. Send it from your computer:"
+              echo
+              echo '```sh'
+              echo "gh run download $GITHUB_RUN_ID --name winget --dir artifacts/winget && python3 tools/winget.py send artifacts/winget --tried"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

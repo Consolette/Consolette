@@ -42,7 +42,7 @@ sums = {file: f"{i + 1:x}" * 64 for i, file in enumerate(packed)}
 check("a release builds six files", len(packed) == len(set(packed)) == 6, str(packed))
 check("one computer with macOS is enough for a release, GitHub has few", release.count("macos-") == 1, release)
 jobs = re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w#]|\Z)", release[release.index("\njobs:\n") + 7:], re.M | re.S)
-before = {name for name, _ in jobs} - {"checks", "publish", "nuget", "tap"}
+before = {name for name, _ in jobs} - {"checks", "publish", "nuget", "tap", "winget"}
 needs = {name: set(re.findall(r"[\w-]+", re.search(r"needs: (.+)", text).group(1))) for name, text in jobs if "needs:" in text}
 check("nothing is published before everything was built and tried", needs["publish"] == before and before >= {"build", "mac", "homebrew", "sign-in"}, f"{before} {needs}")
 
