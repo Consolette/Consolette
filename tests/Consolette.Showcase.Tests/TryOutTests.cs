@@ -63,12 +63,40 @@ public sealed class TryOutTests : IDisposable
     public void What_is_wrong_stands_in_the_file()
     {
         string text = Run(keys => keys.Down().Enter().See("What did you see?").Type("the lines have gaps").Enter()
-            .Escape().Type("Leeds").Enter().Escape().Enter().Click("top left").Escape().Type("Ann").Click("Copy").Type("Lee").Escape().Escape().Escape());
+            .Escape().Type("Leeds").Enter().See("once more").Escape().Escape().Enter().See("once more").Escape().Click("top left").Escape().Type("Ann").Click("Copy").Type("Lee").Escape().Escape().Escape());
         Assert.Contains("BAD      Signs and colors: the lines have gaps", text);
         Assert.Contains("BAD      Typing: the program got \"Leeds\"", text);
         Assert.Contains("BAD      Lists: the program got Leeds", text);
         Assert.Contains("BAD      Clicks and the wheel: 1 of 4 corners, no room", text);
         Assert.Contains("BAD      Mark with the mouse: the program got \"Lee\"", text);
+    }
+
+    [Fact]
+    public void Who_misread_the_text_may_do_it_once_more()
+    {
+        string text = Run(keys => keys.Escape().Escape()
+            .See("1. Type the word and the number: Leeds 42").Type("142").Enter()
+            .See("Not yet, the program got \"142\". Please do it once more. Esc goes on").Type("Leeds 42").Left(2).Type("1").Enter()
+            .See("Your clipboard").Type("Ann").Enter().See("once more").Type("Evan").Enter()
+            .Escape().Escape().Escape().Escape().Escape());
+        Assert.Contains("good     Typing: the second time, first the program got \"142\"", text);
+        Assert.Contains("BAD      Paste: the program got \"Evan\"", text);
+    }
+
+    [Fact]
+    public void The_result_of_an_earlier_run_stays()
+    {
+        string second = Path.ChangeExtension(_file, null) + "-2.txt";
+        File.WriteAllText(_file, "the first result");
+        try
+        {
+            Assert.Equal("the first result", Run(keys => keys.Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape().Escape()));
+            Assert.Contains("skipped  Typing", File.ReadAllText(second));
+        }
+        finally
+        {
+            File.Delete(second);
+        }
     }
 
     [Fact]

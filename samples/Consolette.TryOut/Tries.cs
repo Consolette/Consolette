@@ -21,7 +21,7 @@ internal sealed class Tries(Action<double> wait)
 
         (string Name, Func<string> Work)[] all =
         [
-            ("Signs and colors", Signs), ("Movement", Movement), ("Typing", Typing), ("Paste", Paste), ("Lists", Lists),
+            ("Signs and colors", Signs), ("Movement", Movement), ("Typing", () => Twice(Typing)), ("Paste", () => Twice(Paste)), ("Lists", () => Twice(Lists)),
             ("Clicks and the wheel", Clicks), ("Mark with the mouse", Mark), ("Size of the window", Size), ("Back in the terminal", Back),
         ];
 
@@ -68,7 +68,10 @@ internal sealed class Tries(Action<double> wait)
 
     private static string Typing()
     {
-        string text = UI.Ask("Type Leeds 42, then go back with ← and make it Leeds 142");
+        UI.Print("1. Type the word and the number: Leeds 42");
+        UI.Print("2. Press ← two times, so that the cursor stands before 42");
+        UI.Print("3. Type 1. Now the line says Leeds 142. Press Enter");
+        string text = UI.Ask("Your line");
         return text == "Leeds 142" ? "" : throw new BadException($"the program got \"{text}\"");
     }
 
@@ -166,6 +169,29 @@ internal sealed class Tries(Action<double> wait)
         throw new BadException(UI.Ask("What did you see?"));
     }
 
+    /// <summary>Who misread the text may do it once more. What came out first stands in the note.</summary>
+    private static string Twice(Func<string> work)
+    {
+        try
+        {
+            return work();
+        }
+        catch (BadException first)
+        {
+            UI.Warn($"Not yet, {first.Message}. Please do it once more. Esc goes on");
+            try
+            {
+                work();
+            }
+            catch (OperationCanceledException)
+            {
+                throw new BadException(first.Message);
+            }
+
+            return $"the second time, first {first.Message}";
+        }
+    }
+
     private void Try(string name, Func<string> work)
     {
         try
@@ -209,15 +235,25 @@ internal sealed class Tries(Action<double> wait)
     {
         try
         {
+            file = Free(file);
             File.WriteAllText(file, text);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            file = Path.Combine(Path.GetTempPath(), Path.GetFileName(file));
+            file = Free(Path.Combine(Path.GetTempPath(), Path.GetFileName(file)));
             File.WriteAllText(file, text);
         }
 
         return file;
+    }
+
+    /// <summary>The result of an earlier run stays. The next one is in <c>consolette-try-2.txt</c>.</summary>
+    private static string Free(string file)
+    {
+        string free = file;
+        for (int i = 2; File.Exists(free); i++)
+            free = Path.Combine(Path.GetDirectoryName(file) ?? "", $"{Path.GetFileNameWithoutExtension(file)}-{i}{Path.GetExtension(file)}");
+        return free;
     }
 
     private sealed class BadException(string message) : Exception(message);
