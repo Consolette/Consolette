@@ -57,7 +57,7 @@ Four things have to be set once:
 3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository. It can only write there.
 4. For winget a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=Consolette%20winget) with nothing but `public_repo`: `gh secret set WINGET_TOKEN`. Other tokens cannot open a pull request at Microsoft. It can write into every public repository of its owner, so only the last step of the job `winget` gets it. Before the first version is taken, the owner also accepts Microsoft's license agreement, in a comment that a bot asks for. Without the token the release is as good, and the summary of the job says how to send the files from your computer.
 
-"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew and the wiki, installs the last release with winget, and publishes nothing.
+"Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the keys for Homebrew, the wiki and winget, installs the last release with winget, and publishes nothing. Start one after you set a new key.
 
 GitHub has few computers with macOS. When the job `mac` gets none for 15 minutes it ends and nothing is published. "Re-run failed jobs" goes on from there.
 

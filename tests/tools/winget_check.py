@@ -29,12 +29,15 @@ if address.startswith(theirs + "/contents/"):
 if address.startswith(theirs + "/pulls?"): say([one for one in state["pulls"] if one["head"] == address.split("&head=")[1]])
 if address.startswith("search/issues"): say({{"items": state["others"]}})
 if address == theirs + "/forks": state["copy"] = 2; say({{}})
-if address == ours: say({{}}) if state["copy"] else no("gh: Not Found (HTTP 404)")
+if address == ours: say({{"permissions": {{"push": state.get("may", True)}}}}) if state["copy"] else no("gh: Not Found (HTTP 404)")
 if address == ours + "/git/ref/heads/master":
     if state["copy"] != 1: state["copy"] -= 1; json.dump(state, open({STATE!r}, "w")); no("gh: Not Found (HTTP 404)")
     say({{"object": {{"sha": "base"}}}})
 if address == ours + "/git/commits/base": say({{"tree": {{"sha": "base-tree"}}}})
 if address == ours + "/git/trees": say({{"sha": "tree"}})
+if "--include" in sys.argv:
+    if state["key"] is None: no("gh: Bad credentials (HTTP 401)")
+    print("HTTP/2.0 200 OK", *state["key"], "", sep="\\n")
 if address == "user": say({{"login": "ann", "id": 7, "name": "Ann Example", "email": "ann@example.com"}})
 if address == ours + "/git/commits": say({{"sha": "commit"}})
 if address.startswith(ours + "/git/ref/heads/cui-"): say({{}}) if address.split("heads/")[1] in state["branches"] else no("gh: Not Found (HTTP 404)")
@@ -81,6 +84,16 @@ def send(folder, *more, **state):
     code, said = winget("send", folder, *more)
     with open(ASKED) as file:
         return code, said, [one for one in map(json.loads, file) if one[0] != "GET"]
+
+
+def key(heads, **state):
+    """Gives (exit code, what was said, what GitHub was asked to change)."""
+    with open(STATE, "w") as file:
+        json.dump({"key": heads, "copy": 1, **state}, file)
+    open(ASKED, "w").close()
+    code, said = winget("key")
+    with open(ASKED) as file:
+        return code, said.strip(), [one for one in map(json.loads, file) if one[0] != "GET"]
 
 
 with open(os.path.join(WORK, "gh"), "w", encoding="utf-8") as file:
@@ -152,6 +165,20 @@ check("files of two versions are not sent", code == 1 and "different versions: 1
 os.remove(os.path.join(folder, "Consolette.cui.yaml"))
 code, said, asked = send(folder)
 check("a file that is missing", code == 1 and "Consolette.cui.yaml is missing" in said and not asked, said)
+for name, state, wanted in (
+        ("a key with a last day", {"heads": ["X-Oauth-Scopes: public_repo", "Github-Authentication-Token-Expiration: 2027-04-01 15:02:03 UTC"]}, "The key for winget works, until 2027-04-01."),
+        ("a key for always", {"heads": ["Date: Fri, 01 Jan 2027 15:02:03 GMT", "X-Oauth-Scopes: gist, repo"]}, "The key for winget works and has no last day."),
+        ("a key before the first version", {"heads": ["X-Oauth-Scopes: public_repo"], "copy": 0}, "The key for winget works and has no last day.")):
+    code, said, asked = key(**state)
+    check(f"{name}: works and changes nothing", code == 0 and said == wanted and not asked, said + str(asked))
+for name, state, why in (
+        ("a wrong or old key", {"heads": None}, "GitHub does not take the key: gh: Bad credentials (HTTP 401)"),
+        ("a key that may do too little", {"heads": ["X-Oauth-Scopes: gist, read:org"]}, "the key has to be a classic token with public_repo, this one has gist, read:org"),
+        ("a classic key that may do nothing", {"heads": ["X-Oauth-Scopes: "]}, "the key has to be a classic token with public_repo, this one has none of these permissions"),
+        ("a key of the other kind", {"heads": ["Date: Fri, 01 Jan 2027 15:02:03 GMT"]}, "the key has to be a classic token with public_repo, this one has none of these permissions"),
+        ("a key of somebody else", {"heads": ["X-Oauth-Scopes: public_repo"], "may": False}, "the owner of the key may not write into Consolette/winget-pkgs")):
+    code, said, asked = key(**state)
+    check(f"{name}: says what is wrong", code == 1 and said == f"winget: {why}" and not asked, said + str(asked))
 check("without words it says how it is used", winget()[0] == 1 and "usage: python3 tools/winget.py" in winget()[1])
 
 job = re.search(r"^  winget:\n(.*?)(?=^  [\w#]|\Z)", release, re.M | re.S)[1]
@@ -162,6 +189,8 @@ steps = re.split(r"\n      - ", job)
 sending = [i for i, step in enumerate(steps) if "winget.py send" in step]
 trying = [i for i, step in enumerate(steps) if "winget install --manifest" in step and "winget validate --manifest" in step]
 check("Windows checks and installs the files before they are sent", len(sending) == len(trying) == 1 and trying < sending, job)
+rehearsal = steps[sending[0]].split("= v0.0.0-rehearsal ]; then\n")[1].split("\n          elif")[0]
+check("a rehearsal tries the key and sends nothing", "winget.py key" in rehearsal and "winget.py send" not in rehearsal, rehearsal)
 check("only the last step gets the key", release.count("secrets.WINGET_TOKEN") == 1 and "secrets.WINGET_TOKEN" in steps[sending[0]], job)
 
 shutil.rmtree(WORK)

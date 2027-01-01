@@ -286,7 +286,8 @@ jobs:
           GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
           if [ "$TAG" = v0.0.0-rehearsal ]; then
-            echo "A rehearsal sends nothing. The key is $([ -n "$GH_TOKEN" ] && echo there || echo missing)."
+            echo "A rehearsal sends nothing."
+            if [ -n "$GH_TOKEN" ]; then python tools/winget.py key; else echo "The key for winget is missing."; fi
           elif [ -n "$GH_TOKEN" ]; then
             python tools/winget.py send winget --tried | tee -a "$GITHUB_STEP_SUMMARY"
           else

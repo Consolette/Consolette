@@ -3,6 +3,7 @@
 
 usage: python3 tools/winget.py make 0.2.0 checksums.txt <folder>   writes the three files that winget wants
        python3 tools/winget.py send <folder> [--tried]             asks Microsoft to take them
+       python3 tools/winget.py key                                 says whether the key can do that, and changes nothing
 
 checksums.txt is the file of the release. winget reads its packages from a repository of Microsoft, so a new version goes there as
 a pull request from our copy of it. Microsoft tries it and takes it after some hours or days. --tried says that Windows has
@@ -109,6 +110,22 @@ def copy():
     return stop(f"{OURS} is not ready after ten minutes, start this again later")
 
 
+def key():
+    """Tries the key in GH_TOKEN before a release needs it: GitHub knows it, it is of the right kind, and it can write into our copy."""
+    done = subprocess.run(["gh", "api", "user", "--include"], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        stop(f"GitHub does not take the key: {done.stderr.strip()}")
+    heads = {name.lower(): value.strip() for name, mark, value in (line.partition(":") for line in done.stdout.split("\n\n")[0].splitlines()) if mark}
+    scopes = [one.strip() for one in heads.get("x-oauth-scopes", "").split(",") if one.strip()]
+    if not {"public_repo", "repo"} & set(scopes):
+        stop(f"the key has to be a classic token with public_repo, this one has {', '.join(scopes) or 'none of these permissions'}")
+    ours = ask(f"repos/{OURS}", missing=True)
+    if ours is not None and not ours["permissions"]["push"]:
+        stop(f"the owner of the key may not write into {OURS}")
+    end = heads.get("github-authentication-token-expiration", "")
+    return print(f"The key for winget works{f', until {end[:10]}' if end else ' and has no last day'}.")
+
+
 def request(version, new, tried):
     """The title and the text, in the form that they ask for. Only what was really done has a mark."""
     mark = "x" if tried else " "
@@ -176,5 +193,7 @@ if __name__ == "__main__":
         make(*args[1:])
     elif args[:1] == ["send"] and len(args) in (2, 3) and args[2:] in ([], ["--tried"]):
         send(args[1], args[2:] == ["--tried"])
+    elif args == ["key"]:
+        key()
     else:
         raise SystemExit(__doc__)
