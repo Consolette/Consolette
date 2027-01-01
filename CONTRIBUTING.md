@@ -36,13 +36,25 @@ Tests do not see if a picture flickers. `dotnet run --project samples/Consolette
 
 ## A release
 
-Only a maintainer makes one: `tools/release.sh` shows the notes, asks, and sets a tag. GitHub then builds the command `cui` for every system, tries it with Homebrew, copies [docs/MIGRATION.md](docs/MIGRATION.md) to the [wiki](https://github.com/Consolette/Consolette/wiki/Migration-guide), publishes the release, sends the packages `Consolette` and `Consolette.Logging` to nuget.org, the formula to [homebrew-tap](https://github.com/Consolette/homebrew-tap) and the files for winget to [Microsoft](https://github.com/microsoft/winget-pkgs), who takes them after some hours or days. `python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
+Only a maintainer makes one, with `tools/release.sh`. Before anything happens it shows what will happen, and asks:
 
-No key for nuget.org is stored, and the one for Homebrew can only write into that repository. Four things have to be set once:
+1. **The version, and why.** "Version 0.2.0, after 0.1.0: 2 changes break programs, 41 are new and 105 repair something." Say yes, or write another version.
+2. **The notes.** They are made from the commit messages. A few words of your own about what matters most stand in `CHANGELOG.md` below `## Next`, and they come first.
+3. **The way from the version before.** When something breaks programs, [docs/MIGRATION.md](docs/MIGRATION.md) needs a part such as `## From 0.1 to 0.2` with the old and the new code. Without it there is no release.
 
-1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `Consolette`, the repository `Consolette` and the workflow file `release.yml`.
+After a yes it writes the changelog and the version, sends the commit to `main` and sets a tag. GitHub does the rest: it builds the command `cui` for every system, tries it with Homebrew, copies the migration guide to the [wiki](https://github.com/Consolette/Consolette/wiki/Migration-guide), publishes the release with its notes, and sends
+
+- the packages `Consolette` and `Consolette.Logging` to nuget.org,
+- the formula to [homebrew-tap](https://github.com/Consolette/homebrew-tap),
+- the files for winget, after Windows has installed them, as a pull request to [Microsoft](https://github.com/microsoft/winget-pkgs), who takes them after some hours or days.
+
+`python3 tests/package/package_check.py` makes the packages on your computer and installs them into a new project, without publishing anything.
+
+Four things have to be set once:
+
+1. On nuget.org, under your name and **Trusted Publishing**, a policy with the repository owner `Consolette`, the repository `Consolette` and the workflow file `release.yml`. No key is stored.
 2. On GitHub the name of that nuget.org account: `gh variable set NUGET_USER --body <name>`.
-3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository.
+3. A deploy key with write access in `homebrew-tap`, and its private half as the secret `HOMEBREW_TAP_KEY` of this repository. It can only write there.
 4. For winget a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=Consolette%20winget) with nothing but `public_repo`: `gh secret set WINGET_TOKEN`. Other tokens cannot open a pull request at Microsoft. It can write into every public repository of its owner, so only the last step of the job `winget` gets it. Before the first version is taken, the owner also accepts Microsoft's license agreement, in a comment that a bot asks for. Without the token the release is as good, and the summary of the job says how to send the files from your computer.
 
 "Run workflow" on the page of `release.yml` is a rehearsal: it builds and tries everything, signs in to nuget.org, tries the key for Homebrew and the wiki, installs the last release with winget, and publishes nothing.

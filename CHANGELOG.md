@@ -4,6 +4,19 @@ What has changed for people who use Consolette, the newest version first. The ve
 
 `tools/release.sh` writes this file from the commit messages. What the next release will bring: `python3 tools/release_notes.py`.
 
+## Next
+
+Whole programs in the terminal, now with the mouse, in the browser, and for AI agents.
+
+- **The mouse.** With `keys.Mouse()` people click buttons, rows, tabs and days, pull the line between two parts, mark and copy a text, and open a menu with the right button.
+- **The browser.** `await UI.Serve(() => Shop.Run())` shows your program on a page, for several people at the same time, on a phone too. The program does not change.
+- **Live tables.** A grid takes new rows while it is open and follows them. People mark rows and copy them into a spreadsheet.
+- **Pictures with real pixels** in a full window, in terminals that can show them.
+- **AI agents.** `.Mcp()` offers the commands of your program as tools, and `.Json()` gives them the data.
+- **Any command, drawn.** `docker ps | cui show` makes a table of it, and `git diff | cui show` colors the changes.
+- **Homebrew.** `brew install consolette/tap/cui` on macOS and Linux.
+- **Five programs to copy**: [a chat, a dashboard, a setup, a deploy and a log](https://github.com/Consolette/Consolette/tree/main/samples/Programs), each in one file with fewer than 100 lines.
+
 ## 0.1.0 – 2026-12-29
 
 ### ⭐ New

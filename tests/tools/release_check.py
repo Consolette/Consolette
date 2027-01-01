@@ -142,6 +142,68 @@ def test_notes():
           and "- **input**: repair part 0 (link)\n\n</details>\n\n[All changes" in shown and shown.count("<details>") == 1, shown)
 
 
+def write(folder, path, text, message):
+    """Changes a file of the project, in a commit of its own."""
+    os.makedirs(os.path.dirname(os.path.join(folder, path)) or folder, exist_ok=True)
+    with open(os.path.join(folder, path), "w", encoding="utf-8") as file:
+        file.write(text)
+    run(folder, "git", "add", path)
+    commit(folder, message)
+
+
+def test_plan():
+    """Before a release it says which version fits, and why. What breaks programs needs a part in the guide."""
+    folder = repository("plan")
+
+    def plan(version, *words, good=True):
+        code, said = run(folder, sys.executable, "tools/release_notes.py", "--plan", version)
+        check(f"plan {version}: {' '.join(words)}", (code == 0) == good and all(word in said for word in words), said)
+
+    commit(folder, "feat: draw a table\n\n- add Table")
+    plan("0.1.0", "Version 0.1.0, the first one: 1 is new.")
+    run(folder, "git", "tag", "v0.1.0")
+    plan("0.1.1", "nothing has changed since v0.1.0", good=False)
+    commit(folder, "docs: explain the colors\n\n- add a page")
+    plan("0.1.1", "Version 0.1.1, after 0.1.0: only small things have changed.")
+    commit(folder, "fix: keep the frame\n\n- close it")
+    commit(folder, "feat: draw a chart\n\n- add Chart")
+    commit(folder, "feat: draw a tree\n\n- add Tree")
+    plan("0.2.0", "Version 0.2.0, after 0.1.0: 2 are new and 1 repairs something.")
+    plan("1.0.0", "Version 1.0.0, after 0.1.0", "The rules in AGENTS.md give 0.2.0.")
+    for version, why in (("two", '"two" is no version'), ("0.1.0", "v0.1.0 exists already"), ("0.0.9", "0.0.9 is older than 0.1.0, the next one is 0.2.0")):
+        plan(version, why, good=False)
+    commit(folder, "refactor!: rename a method\n\n- use one name\n\nBREAKING CHANGE: Look is Style now")
+    plan("0.1.1", "1 change breaks programs, so it has to be 0.2.0 or more, not 0.1.1", good=False)
+    plan("0.2.0", 'docs/MIGRATION.md has no part "## From 0.1 to 0.2"', good=False)
+    check("no link to a guide that says nothing", "MIGRATION" not in notes(folder), notes(folder))
+    write(folder, "docs/MIGRATION.md", "# From one version to the next\n\n## From 0.1 to 0.2\n\nWrite Style.\n", "docs: say how to come to the next version\n\n- add a guide")
+    plan("0.2.0", "Version 0.2.0, after 0.1.0: 1 change breaks programs, 2 are new and 1 repairs something.")
+    plan("1.0.0", 'has no part "## From 0.1 to 1"', good=False)
+    link = "**[From 0.1 to 0.2](https://github.com/Consolette/Consolette/wiki/Migration-guide#from-01-to-02)** shows every place with the old and the new code."
+    shown = notes(folder)
+    check("the notes show the way, below what breaks", "### 💥 You have to change something\n\n- rename a method (link)\n  Look is Style now\n\n" + link + "\n\n### ⭐ New" in shown, shown)
+    before = open(os.path.join(folder, "CHANGELOG.md"), encoding="utf-8").read()
+    write(folder, "CHANGELOG.md", before + "\n## Next\n\nCharts are here.\n\n- look at them\n\n## 0.1.0 – 2026-12-29\n\n- draw a table\n", "docs: say what matters in the next version\n\n- write some words")
+    check("words of a person come first", notes(folder).startswith("Charts are here.\n\n- look at them\n\n### 💥 You have to change something\n"), notes(folder))
+    code, said = run(folder, sys.executable, "tools/release_notes.py", "--release", "0.2.0")
+    changelog = open(os.path.join(folder, "CHANGELOG.md"), encoding="utf-8").read()
+    check("the changelog takes them over", code == 0 and "## Next" not in changelog and re.search(r"^The newest version first\.\n\n## 0\.2\.0 – [\d-]+\n\nCharts are here\.\n\n- look at them\n\n### 💥", changelog, re.M)
+          and changelog.endswith("...v0.2.0)\n\n## 0.1.0 – 2026-12-29\n\n- draw a table\n"), said + changelog)
+    check("the link to the guide stands there too", link in changelog, changelog)
+    run(folder, "git", "add", "-A")
+    commit(folder, "chore(release): publish version 0.2.0\n\n- write it")
+    run(folder, "git", "tag", "v0.2.0")
+    written = changelog[changelog.index("Charts are here"):changelog.index("\n\n## 0.1.0")]
+    code, said = run(folder, sys.executable, "tools/release_notes.py", "v0.2.0")
+    check("GitHub shows what the changelog says", code == 0 and said.strip() == written, said)
+    commit(folder, "fix: keep the color\n\n- give it back")
+    run(folder, "git", "tag", "v1.0.0-beta")
+    commit(folder, "fix!: end with 2\n\n- change it\n\nBREAKING CHANGE: it ends with 2")
+    write(folder, "docs/MIGRATION.md", "## From 0.2 to 1\n\nAsk for 2.\n", "docs: say how to come to 1.0\n\n- write it")
+    plan("1.0.0-beta.2", "Version 1.0.0-beta.2, after 1.0.0-beta: 1 change breaks programs")
+    plan("1.0.0", "Version 1.0.0, after 1.0.0-beta: 1 change breaks programs")
+
+
 def test_messages():
     folder = repository("messages")
     good = ["feat(table): group rows\n\n- add GroupBy", "fix: repair a crash\n\n- ask the clock once\n  and only then\n\nCloses #12",
@@ -294,7 +356,10 @@ def test_release():
     with open(USER, "w") as file:
         file.write("ann\n")
     code, said = run(folder, "sh", "tools/release.sh", keys="\n")
-    check("without a yes nothing happens", code == 1 and "nothing was changed" in said and "nuget.org" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
+    check("without a yes nothing happens", code == 1 and "nothing was changed" in said and "GitHub, nuget.org, Homebrew and winget" in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
+    check("it proposes a version and says why", said.startswith("Version 0.1.0, the first one: 1 is new.\n") and "Publish it as 0.1.0? [y/N, or another version]" in said, said)
+    code, said = run(folder, "sh", "tools/release.sh", keys="")
+    check("an input that ends is no yes", code == 1 and "nothing was changed" in said, said)
     code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
     check("a release", code == 0 and "v0.1.0 is on its way" in said, said)
     check("the tag is on GitHub", "refs/tags/v0.1.0" in run(folder, "git", "ls-remote", "origin")[1])
@@ -311,6 +376,16 @@ def test_release():
     check("the newest version stands first", re.findall(r"^## (\S+)", changelog, re.M) == ["1.0.0", "0.1.0"] and changelog.count("keep the frame") == 1, changelog)
     project = open(os.path.join(folder, "Directory.Build.props"), encoding="utf-8").read()
     check("the version of the packages", project.count("<Version>1.0.0</Version>") == 1)
+    commit(folder, "fix: keep the color\n\n- give it back")
+    run(folder, "git", "push", "--quiet", "origin", "main")
+    code, said = run(folder, "sh", "tools/release.sh", keys="0.9.0\n1.1\nv1.1.0\ny\n")
+    check("another version is an answer, and a wrong one is asked again", code == 0 and "0.9.0 is older than 1.0.0" in said and '"1.1" is no version' in said
+          and "Publish it as 1.0.1?" in said and "Publish it as 1.1.0?" in said and "v1.1.0 is on its way" in said, said)
+    commit(folder, "fix!: take the frame away\n\n- remove it\n\nBREAKING CHANGE: there is no Frame")
+    run(folder, "git", "push", "--quiet", "origin", "main")
+    before = run(folder, "git", "rev-parse", "HEAD")[1]
+    code, said = run(folder, "sh", "tools/release.sh", keys="y\n")
+    check("what breaks programs waits for its guide", code == 1 and 'docs/MIGRATION.md has no part "## From 1 to 2"' in said and run(folder, "git", "rev-parse", "HEAD")[1] == before, said)
     code, said = run(folder, "sh", "tools/release.sh", "1.0.0", keys="y\n")
     check("the same version twice is refused", code == 1 and "exists already" in said, said)
     code, said = run(folder, sys.executable, "tools/release_notes.py", "--release", "one")
@@ -327,7 +402,7 @@ def test_workflows():
 
 
 try:
-    test_check(), test_page(), test_one_check_at_a_time(), test_part_that_hangs(), test_notes(), test_messages(), test_ship(), test_release(), test_workflows()
+    test_check(), test_page(), test_one_check_at_a_time(), test_part_that_hangs(), test_notes(), test_plan(), test_messages(), test_ship(), test_release(), test_workflows()
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 print(f"release_check: {count} checks, {len(failures)} FAILED")

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Makes a release: tools/release.sh           the next version, chosen by what has changed
-#                  tools/release.sh 1.0.0     this version
-# It shows the notes and asks first. Then it writes CHANGELOG.md, sends the commit to main through tools/ship.sh
-# and sets the tag. The tag starts .github/workflows/release.yml, which builds the files, publishes the release and
-# sends the packages to nuget.org.
+# Makes a release: tools/release.sh           proposes the next version, by what has changed
+#                  tools/release.sh 1.0.0     proposes this version
+# It shows why, and the notes, and asks. Another version is an answer too. Then it writes CHANGELOG.md, sends the commit to
+# main through tools/ship.sh and sets the tag. The tag starts .github/workflows/release.yml, which builds the files,
+# publishes the release and sends it to nuget.org, Homebrew and winget.
 set -u
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
@@ -15,16 +15,22 @@ git fetch --quiet --tags origin main || stop "GitHub does not answer"
 [ -n "$(gh variable get NUGET_USER 2> /dev/null)" ] || stop "GitHub does not know who sends the packages to nuget.org, see \"A release\" in CONTRIBUTING.md"
 version=${1:-$(python3 tools/release_notes.py --next)} || exit 1
 version=${version#v}
-git rev-parse --quiet --verify "refs/tags/v$version" > /dev/null && stop "v$version exists already"
+python3 tools/release_notes.py --plan "$version" || exit 1
 
-echo "Version $version"
 echo
 python3 tools/release_notes.py || exit 1
 echo
-echo "It goes to GitHub and to nuget.org. A version on nuget.org can be hidden, but never deleted or replaced."
-printf 'Publish it? [y/N] '
-read -r answer
-case $answer in [yY]|[yY][eE][sS]) ;; *) stop "nothing was changed" ;; esac
+echo "It goes to GitHub, nuget.org, Homebrew and winget. A version on nuget.org can be hidden, but never deleted or replaced."
+while :; do
+    printf 'Publish it as %s? [y/N, or another version] ' "$version"
+    answer=
+    read -r answer
+    case $answer in
+        [yY]|[yY][eE][sS]) break ;;
+        [0-9]*|v[0-9]*) python3 tools/release_notes.py --plan "${answer#v}" && version=${answer#v} ;;
+        *) stop "nothing was changed" ;;
+    esac
+done
 
 python3 tools/release_notes.py --release "$version" || exit 1
 git add CHANGELOG.md Directory.Build.props

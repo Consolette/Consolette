@@ -73,7 +73,7 @@ Closes #42
 - The scope is the part of the project: `table`, `chart`, `input`, `layout`, `theme`, `live`, `cli`, `showcase`, `site`. Leave it out when the change touches everything.
 - After an empty line comes a list of what was done, one line for each thing, at most 72 characters wide. Say why when the reason is not obvious.
 - One commit does one thing. Code, its tests and its documents belong together.
-- A change that breaks programs has a `!` after the type, and a footer `BREAKING CHANGE: <what to write instead>`. It makes a new major version, before 1.0 a new minor version.
+- A change that breaks programs has a `!` after the type, and a footer `BREAKING CHANGE: <what to write instead>`. It makes a new major version, before 1.0 a new minor version. The same commit says in [docs/MIGRATION.md](docs/MIGRATION.md) what to do, with the old and the new code. Without that part there is no release.
 - Every commit builds and is green. A hook checks the message too. Never use `--no-verify`.
 
 ## Versions
@@ -82,10 +82,10 @@ Consolette follows [Semantic Versioning](https://semver.org). The commits since 
 
 ```bash
 python3 tools/release_notes.py   # what the next release would say
-tools/release.sh                 # makes the release, asks first
+tools/release.sh                 # proposes the version, shows the notes, asks, makes the release
 ```
 
-`tools/release.sh` writes `CHANGELOG.md` and the version, sends the commit to `main` and sets the tag. GitHub then builds the files, publishes the release with its notes and sends the packages to nuget.org. Nobody writes a version or the changelog by hand, and only a maintainer makes a release.
+`tools/release.sh` writes `CHANGELOG.md` and the version, sends the commit to `main` and sets the tag. GitHub then builds the files, publishes the release with its notes and sends it to nuget.org, Homebrew and winget. Nobody writes a version by hand, and in the changelog only what stands below `## Next`: a few words about what matters most, which come first in the notes. Only a maintainer makes a release, see [Contributing](CONTRIBUTING.md#a-release).
 
 ## Before you push
 
