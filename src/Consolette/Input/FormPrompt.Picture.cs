@@ -18,11 +18,12 @@ public abstract partial class FormPrompt<TSelf, TResult>
     private Row LastLine(int room, UiTheme theme)
     {
         (string, string) tab = ("Tab", "next"), enter = ("Enter", WhatEnterDoes), leave = ("Esc", "cancel"), back = ("Shift+Tab", "back");
-        if (Here?.Question.ChangesWith is not { } change) return PromptLook.Keys(room, string.Empty, theme, tab, enter, leave, back);
+        (string, string)[] change = ChangesWith;
+        if (change.Length == 0) return PromptLook.Keys(room, string.Empty, theme, tab, enter, leave, back);
         // Nobody guesses that the space bar turns a switch, and where the arrows change the answer they do not go to the next field. With little room this is
         // worth more than Tab, because Enter goes to the next field too.
-        bool fits = PromptLook.Keys(int.MaxValue, string.Empty, theme, tab, enter, change, leave).Columns() <= room;
-        return fits ? PromptLook.Keys(room, string.Empty, theme, tab, enter, change, leave, back) : PromptLook.Keys(room, string.Empty, theme, enter, change, leave);
+        bool fits = PromptLook.Keys(int.MaxValue, string.Empty, theme, [tab, enter, .. change, leave]).Columns() <= room;
+        return PromptLook.Keys(room, string.Empty, theme, fits ? [tab, enter, .. change, leave, back] : [enter, .. change, leave]);
     }
 
     /// <summary>True at the last place of the last page, where Enter sends the form.</summary>

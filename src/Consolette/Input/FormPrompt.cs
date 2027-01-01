@@ -139,6 +139,8 @@ public abstract partial class FormPrompt<TSelf, TResult> : Prompt<TSelf, TResult
     /// <summary>The field with the cursor, or null when the button has it.</summary>
     public IFormInput? FocusedField => Here?.Input;
 
+    private protected override (string Key, string What)[] ChangesWith => Here?.Question.ChangesWith ?? [];
+
     /// <summary>Puts the cursor into the field with this name, also on another page.</summary>
     public TSelf FocusOn(string name)
     {

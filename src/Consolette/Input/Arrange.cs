@@ -75,7 +75,7 @@ public sealed partial class Arrange<T> : ListPrompt<Arrange<T>, T, IReadOnlyList
         ? [(IsFiltered ? "Tab" : "Space", "take"), ("Enter", "done"), ("Esc", "cancel")]
         : [("Space", "put down"), ("Enter", "done"), ("Esc", "back")];
 
-    private protected override (string Key, string What)? ChangesWith => IsFiltered ? null : ("Space", _held is null ? "take" : "put down");
+    private protected override (string Key, string What)[] ChangesWith => IsFiltered ? [] : [("Space", _held is null ? "take" : "put down")];
 
     private protected override bool TakesText => _held is null;
 

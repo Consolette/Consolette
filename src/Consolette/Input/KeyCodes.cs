@@ -8,7 +8,7 @@ namespace Consolette;
 /// </summary>
 internal static class KeyCodes
 {
-    private static readonly ConsoleKeyInfo Escape = new('\x1b', ConsoleKey.Escape, false, false, false);
+    internal static readonly ConsoleKeyInfo Escape = new('\x1b', ConsoleKey.Escape, false, false, false);
 
     /// <summary>No code is longer. What comes then is text.</summary>
     private const int Longest = 40;

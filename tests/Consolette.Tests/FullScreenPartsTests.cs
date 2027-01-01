@@ -320,13 +320,19 @@ public sealed class FullScreenPartsTests
     // ------------------------------------------------------------------ typing where letters are keys of the program
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Where_letters_are_keys_of_the_program_a_slash_begins_the_filter(bool isGrid)
+    [InlineData("table")]
+    [InlineData("list")]
+    [InlineData("files")]
+    public void Where_letters_are_keys_of_the_program_a_slash_begins_the_filter(string kind)
     {
         int saves = 0;
         string[] towns = ["Bury", "Leeds", "Bolton"];
-        UiComponent part = isGrid ? new DataGrid<string>("Towns", towns).Column("Name", x => x) : new Select<string>("Towns").Items(towns);
+        UiComponent part = kind switch
+        {
+            "table" => new DataGrid<string>("Towns", towns).Column("Name", x => x),
+            "files" => new FilePicker("Towns").From([.. towns.Select(town => new FileItem(town))]),
+            _ => new Select<string>("Towns").Items(towns),
+        };
         Test(() => part, keys => keys
             .Look(w => Assert.Contains("/ to filter", Last(w))).Look(w => Assert.DoesNotContain("type to filter", w.Text))
             .Type("?").Look(w => Assert.Matches("/ +to filter", w.Text)).Look(w => Assert.DoesNotMatch("type +to filter", w.Text)).Escape()
@@ -337,6 +343,75 @@ public sealed class FullScreenPartsTests
             .Type("/").Backspace().Type("s").Look(_ => Assert.Equal(2, saves))
             .Type("q"), names => names.On("s", "save", () => saves++), 110);
         Assert.Equal(2, saves);
+    }
+
+    [Fact]
+    public void Letters_of_a_file_name_are_not_keys_of_the_program_once_somebody_types()
+    {
+        int saves = 0;
+        FilePicker files = new FilePicker("File").From(new FileItem("notes.txt"), new FileItem("quotes.txt"), new FileItem("tasks.txt")).OnAnswer(_ => { });
+        Test(() => files, keys => keys
+            .Look(w => Assert.Contains("↑↓ move   Enter choose   type to filter", Last(w)))
+            .Type("t").Look(w => Assert.Contains("Esc show all", Last(w)))
+            .Type("a").Press(ConsoleKey.S).Look(w => Assert.DoesNotContain("quotes", w.Text)).See("tasks.txt")
+            .Escape().See("quotes.txt").Look(w => Assert.Contains("type to filter", Last(w)))
+            .Type("q"), names => names.On("Ctrl+S", "save", () => saves++), 90);
+        Assert.Equal(0, saves);
+    }
+
+    [Fact]
+    public void The_name_of_a_color_can_have_letters_that_are_keys()
+    {
+        var color = new ColorPicker("Color");
+        Test(() => color, keys => keys
+            .Type("te").Look(w => Assert.Contains("Esc back", Last(w))).Type("a").Type("l").Look(_ => Assert.Equal(UiColor.Parse("teal"), color.Color))
+            .Escape().Look(w => Assert.DoesNotContain("Esc back", Last(w))).Type("q"), names => names.On("F5", "reload", () => { }), 90, 20);
+    }
+
+    [Theory]
+    [InlineData("Le", "Esc show all")]
+    [InlineData("2", "Esc back")]
+    public void Esc_takes_away_what_was_typed_and_then_closes_the_window(string typed, string name)
+    {
+        bool day = typed == "2";
+        Form form = day ? new Form("Trip").Date("day", "Day", x => x.Default(new DateOnly(2027, 1, 4))) : new Form("Trip").Select("town", "Town", ["London", "Leeds", "York"]);
+        string before = day ? "Mon, 4 Jan 2027" : "York";
+        Test(() => form, keys => keys
+            .See(before).Look(w => Assert.Contains("q close", Last(w)))
+            .Type(typed).Look(w => Assert.DoesNotContain(before, w.Text)).Look(w => Assert.Contains(name, Last(w)))
+            .Escape().See(before).Look(w => Assert.Contains("q close", Last(w)))
+            .Escape(), width: 80, height: 20);
+    }
+
+    [Fact]
+    public void A_dialog_with_a_form_keeps_its_letters_and_names_its_keys()
+    {
+        var answers = new List<string>();
+        int added = 0;
+        Form form = new Form().Text("name", "Name").Toggle("big", "Big");
+        Dialog dialog = new Dialog("New town").Show(form).Button("Save").Button("Leave").OnAnswer(answers.Add, "save");
+        Test(() => dialog, keys => keys
+            .Look(w => Assert.Contains("Tab next   Enter next   Esc Leave", Last(w)))
+            .Type("Quinn").See("Quinn").Look(_ => Assert.Equal(0, added))
+            .Tab().Look(w => Assert.Contains("Space switch", Last(w))).Type("n").Look(_ => Assert.Equal(1, added))
+            .Tab().Look(w => Assert.Contains("←→ move   Enter save   Esc Leave", Last(w))).Enter().Look(_ => Assert.Equal(["Save"], answers))
+            .Escape().Look(_ => Assert.Equal(["Save", "Leave"], answers))
+            .Type("q"), names => names.On("n", "new", () => added++), 90, 14);
+        Assert.Equal("Quinn", form.Fields.OfType<TextBox>().Single().Text);
+    }
+
+    [Fact]
+    public void Tab_goes_through_a_dialog_with_a_form_and_then_on()
+    {
+        var other = new Counter("other");
+        Dialog dialog = new Dialog("New town").Show(new Form().Text("name", "Name").Text("land", "Country")).Button("Save").Button("Leave");
+        Test(() => new Stack(other, dialog), keys => keys
+            .Look(_ => Assert.True(other.HasFocus)).Tab().Type("York").See("Name      York")
+            .Tab().Type("England").See("Country   England")
+            .Tab().Look(w => Assert.Contains("←→ move", Last(w))).Look(w => Assert.Contains("Tab next part", Last(w)))
+            .Tab().Look(_ => Assert.True(other.HasFocus))
+            .Tab().Type("!").See("York!")
+            .Press(ConsoleKey.Tab, with: ConsoleModifiers.Shift).Look(_ => Assert.True(other.HasFocus)).Type("q"), width: 90, height: 16);
     }
 
     [Fact]
@@ -420,6 +495,29 @@ public sealed class FullScreenPartsTests
         }
 
         Assert.Equal(3, other.Count);
+    }
+
+    [Theory]
+    [InlineData("range", "←→ change   Space other end")]
+    [InlineData("slider", "←→ change")]
+    [InlineData("toggle", "Space switch")]
+    [InlineData("stars", "←→ choose")]
+    [InlineData("day", "↑↓ week")]
+    [InlineData("time", "↑↓ change")]
+    [InlineData("color", "↑↓ choose")]
+    [InlineData("yes or no", "←→ move")]
+    public void The_last_line_says_which_key_changes_an_answer(string kind, string names)
+    {
+        UiComponent question = QuestionOf(kind);
+        Test(() => question, keys => keys.Look(w => Assert.Contains(names + "   Enter choose", Last(w))).Type("q"), width: 90);
+    }
+
+    [Fact]
+    public void A_form_says_which_key_changes_its_field()
+    {
+        Form form = new Form("Search").Question("price", new RangeSlider("Price").Range(0, 100)).Toggle("near", "Near");
+        Test(() => form, keys => keys.Look(w => Assert.Contains("←→ change   Space other end", Last(w)))
+            .Tab().Look(w => Assert.Contains("Space switch", Last(w))).Look(w => Assert.DoesNotContain("←→ change", Last(w))).Type("q"), width: 90);
     }
 
     [Fact]

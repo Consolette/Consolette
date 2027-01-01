@@ -351,8 +351,8 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     /// <summary>What Enter does here when it does not answer, or null.</summary>
     private protected virtual string? EnterDoes => null;
 
-    /// <summary>The key that changes the answer in a form and what it does, or null where the answer is typed.</summary>
-    private protected virtual (string Key, string What)? ChangesWith => null;
+    /// <summary>The keys that change the answer in a form and what they do, the most important one first. None where the answer is typed.</summary>
+    private protected virtual (string Key, string What)[] ChangesWith => [];
 
     /// <summary>What a pasted text does here.</summary>
     private protected virtual PasteUse Paste => PasteUse.Typed;
@@ -498,7 +498,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
                 : _byLine ? HowToAnswer(theme)
                 : KeysShown && !UI.Plain ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
-            Problem = _problem,
+            Problem = _problem.Length == 0 && (InForm || !KeysShown) ? Warning : _problem,
             Refused = _refused,
             Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ " + Said("checking") : string.Empty,
         };
@@ -642,7 +642,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
 
     string? IQuestion.EnterDoes => EnterDoes;
 
-    (string Key, string What)? IQuestion.ChangesWith => ChangesWith;
+    (string Key, string What)[] IQuestion.ChangesWith => ChangesWith;
 
     bool IQuestion.TakesLines => TakesLines;
 

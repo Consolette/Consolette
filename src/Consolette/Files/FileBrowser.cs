@@ -312,6 +312,12 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
         return base.Use(key);
     }
 
+    /// <summary>True for Backspace in a filter without a text.</summary>
+    public bool EndsFilter(ConsoleKeyInfo key) => LeavesFilter(key);
+
+    /// <summary>Takes the filter away. False when there is none.</summary>
+    public bool EndFilter() => ShowsAll();
+
     /// <summary>One click for the list, like <see cref="Key"/>.</summary>
     public bool Click(UiClick click, out bool answers)
     {
@@ -525,17 +531,21 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
 
     public Row KeyRow(UiTheme theme, int room)
     {
+        string count = _chosen.Count == 0 ? string.Empty : Said($"{_chosen.Count} chosen");
+        return PromptLook.Keys(room, count, theme, [.. LineKeys(), ("Esc", "cancel"), ("type", "to filter")]);
+    }
+
+    /// <summary>What does not fit is left out, so the keys that nobody can guess come first.</summary>
+    public (string Key, string Text)[] LineKeys()
+    {
         bool opens = EnterOpens;
-        // What does not fit is left out, so the keys that nobody can guess come first.
         var keys = new List<(string, string)>();
         if (_many) keys.Add((IsFiltered ? "Tab" : "Space", "choose"));
         keys.Add(("Enter", opens ? "open" : _many ? "done" : "choose"));
         if (opens && _chosen.Count > 0) keys.Add(("Ctrl+D", "done"));
         if (Rules.Parent(_folder!) is not null) keys.Add(("←", "up"));
         if (!opens && Current?.Value is { IsFolder: true } at && !ReferenceEquals(at, Here)) keys.Add(("→", "open"));
-        keys.AddRange([("Esc", "cancel"), ("type", "to filter")]);
-        string count = _chosen.Count == 0 ? string.Empty : Said($"{_chosen.Count} chosen");
-        return PromptLook.Keys(room, count, theme, [.. keys]);
+        return [.. keys];
     }
 
     /// <summary>The name of a path without its folders.</summary>

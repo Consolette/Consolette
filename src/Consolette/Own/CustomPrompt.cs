@@ -127,7 +127,7 @@ public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
     // The picture of a question with a start shows the default already.
     private protected override string Aside => _hasStart ? string.Empty : base.Aside;
 
-    private protected override (string Key, string What)? ChangesWith => Keys is [var first, ..] ? first : null;
+    private protected override (string Key, string What)[] ChangesWith => [.. Keys];
 
     private protected override string HowTo => Words;
 

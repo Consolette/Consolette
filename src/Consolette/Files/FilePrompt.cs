@@ -1,7 +1,7 @@
 namespace Consolette;
 
 /// <summary>The base of the questions for files and folders.</summary>
-public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult> where TSelf : FilePrompt<TSelf, TResult>
+public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult>, IFilteredByTyping where TSelf : FilePrompt<TSelf, TResult>
 {
     private SelectStyle? _style;
     private (string Path, UiComponent? Shown)? _preview;
@@ -133,6 +133,22 @@ public abstract partial class FilePrompt<TSelf, TResult> : Prompt<TSelf, TResult
     private protected override bool Ends(ConsoleKeyInfo key) => Browser.IsEnd(key);
 
     private protected override string? EnterDoes => Browser.EnterOpens ? Said("open") : null;
+
+    private protected override bool EnterAnswers => !Browser.EnterOpens;
+
+    private protected override (string Key, string What)[] ChangesWith => [Browser.Many ? ("Space", "choose") : ("↑↓", "choose")];
+
+    // In a window it is a list like every other one, so what is typed there belongs to its filter and not to the program.
+    private protected override bool IsTyping => ((IKeyTaker)Browser).IsTyping;
+
+    private protected override IEnumerable<(string Key, string Text)> PartKeys =>
+        [("↑↓", "move"), .. Browser.LineKeys(), .. IsTyping ? [("Esc", "show all")] : new[] { (UiScreen.LettersAreTaken ? "/" : "type", "to filter") }];
+
+    private protected override bool LeavesFilter(ConsoleKeyInfo key) => Browser.EndsFilter(key);
+
+    private protected override bool ShowsAll() => Browser.EndFilter();
+
+    bool IFilteredByTyping.BeginFilter() => ((IFilteredByTyping)Browser).BeginFilter();
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

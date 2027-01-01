@@ -82,7 +82,7 @@ public sealed partial class Rating : Prompt<Rating, int>
 
     private protected override PasteUse Paste => PasteUse.Line;
 
-    private protected override (string Key, string What)? ChangesWith => (IsList ? "↑↓" : "←→", "choose");
+    private protected override (string Key, string What)[] ChangesWith => [(IsList ? "↑↓" : "←→", "choose")];
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

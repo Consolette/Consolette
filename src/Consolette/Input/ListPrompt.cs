@@ -801,6 +801,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
     /// <summary>Takes the typed text away. The cursor stays on its item.</summary>
     private protected void ShowAll()
     {
+        _slash = false;
         if (!IsFiltered) return;
         _filter.Set(string.Empty);
         FilterChanged();

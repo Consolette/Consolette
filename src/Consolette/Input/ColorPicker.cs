@@ -211,7 +211,9 @@ public sealed partial class ColorPicker : Prompt<ColorPicker, UiColor>
 
     private protected override PasteUse Paste => PasteUse.Line;
 
-    private protected override (string Key, string What)? ChangesWith => ("↑↓", "choose");
+    private protected override (string Key, string What)[] ChangesWith => [("↑↓", "choose")];
+
+    private protected override bool IsTyping => _typed.Text.Length > 0; // the name of a color is made of letters that can be keys of the program
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

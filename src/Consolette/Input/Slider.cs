@@ -264,7 +264,8 @@ public abstract partial class SliderPrompt<TSelf, T, TResult> : Prompt<TSelf, TR
 
     private protected override PasteUse Paste => PasteUse.Line;
 
-    private protected override (string Key, string What)? ChangesWith => ("←→", "change");
+    // Tab goes to the next field or part, so where it stands among others the other end has the space bar.
+    private protected override (string Key, string What)[] ChangesWith => IsSpan ? [("←→", "change"), ("Space", "other end")] : [("←→", "change")];
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

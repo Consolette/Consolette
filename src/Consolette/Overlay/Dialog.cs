@@ -125,10 +125,12 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (_inForm)
         {
             if (((IQuestion)_form!).Handle(key)) return true;
-            if (key.Key is not (ConsoleKey.Tab or ConsoleKey.DownArrow)) return false;
+            if (key.Key is not (ConsoleKey.Tab or ConsoleKey.DownArrow) || (back && Leave())) return false;
             Go(back ? Buttons.Count - 1 : Start);
             return true;
         }
+
+        if (key.Key == ConsoleKey.Tab && !back && Leave()) return false;
 
         int step = key.Key switch
         {
@@ -156,6 +158,13 @@ public sealed partial class Dialog : Prompt<Dialog, string>
         if (key.KeyChar <= ' ' || KeyBurst.IsPasted || (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) != 0 || ButtonOf(key.KeyChar) is < 0) return false;
         Press(ButtonOf(key.KeyChar));
         return true;
+    }
+
+    /// <summary>In a window with other parts Tab does not go round in the dialog, but to the next part. The arrows go to another button.</summary>
+    private bool Leave()
+    {
+        _wasLeft = IsAmongOthers;
+        return IsAmongOthers;
     }
 
     // What a question needs besides its keys, it gets in a dialog too: Enter in a long text, items that load, the editor of the user, work of the program.
@@ -343,6 +352,10 @@ public sealed partial class Dialog : Prompt<Dialog, string>
     private protected override LayerPlace? OnTop => new(Shape.Overlay, Shape.Spot, Shape.Wide);
 
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, body: (room, rows) => Content(theme, active, room, rows));
+
+    private protected override string? EnterDoes => _inForm ? "next" : null;
+
+    private protected override (string Key, string What)[] ChangesWith => _inForm ? _form!.Inner.ChangesWith : Buttons.Count == 1 ? [] : [(Lined && _hidden == 0 ? "↑↓" : "←→", "move")];
 
     private bool Lined { get; set; }
 

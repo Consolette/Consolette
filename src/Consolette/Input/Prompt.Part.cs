@@ -18,6 +18,11 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         return (TSelf)this;
     }
 
+    /// <summary>
+    /// Why the last key has done nothing, for a question that says it in front of the names of its keys. Where it does not name them it stands below.
+    /// </summary>
+    private protected virtual string Warning => string.Empty;
+
     /// <summary>True while a letter belongs to a text, so it is not a key of the program.</summary>
     private protected virtual bool IsTyping => false;
 
@@ -35,7 +40,7 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     /// <summary>True for a question that does something with Tab and gives it back when there is nothing more to do.</summary>
     private protected virtual bool TakesTab => false;
 
-    /// <summary>Esc in a window takes the filter away. False when there is none.</summary>
+    /// <summary>Esc in a window takes away what was typed to find something, such as a filter. False when there is nothing.</summary>
     private protected virtual bool ShowsAll() => false;
 
     /// <summary>The question without its mark, for a pipe.</summary>
@@ -72,9 +77,17 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
             if (Marking?.MarkKeys is { Length: > 0 } marked) return marked;
             (string Key, string Text) answer = AnswerKey;
             (string Key, string Text)[] keys = [.. PartKeys];
+            // Nobody guesses which key moves a slider or turns a switch. A list has named it already.
+            keys = [.. Array.FindAll(ChangesWith, change => !Array.Exists(keys, key => key.Key == change.Key)), .. keys];
             int at = Array.FindIndex(keys, key => key.Key == answer.Key);
             if (_onAnswer is null && EnterAnswers) return keys.Where((_, i) => i != at); // nobody wants the answer
-            if (at < 0) (keys, at) = ([.. keys, answer], keys.Length);
+            if (at < 0)
+            {
+                at = Array.FindIndex(keys, key => key.Key == "Esc"); // the way out is the last one
+                if (at < 0) at = keys.Length;
+                keys = [.. keys[..at], answer, .. keys[at..]];
+            }
+
             if (_answerName.Length > 0 && EnterAnswers) keys[at].Text = _answerName;
             return keys;
         }
@@ -86,7 +99,8 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         IQuestion question = this;
         bool control = (key.Modifiers & ConsoleModifiers.Control) != 0;
         if (control && key.Key == ConsoleKey.C) return Marking?.Copies() == true;
-        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Marking?.Unmark() == true || Escaped() || ShowsAll();
+        // What was typed to find something goes first, before a dialog presses its last button.
+        if (key.Key == ConsoleKey.Escape || LeavesFilter(key)) return Marking?.Unmark() == true || ShowsAll() || (Escaped() && GiveAnswer());
         if (key.Key == ConsoleKey.Tab && !TakesTab) return false; // it goes to the next part of the window
         if (Ends(key)) return TakeEnter();
 
@@ -231,6 +245,12 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
         if (_enter is { } enter) return enter();
         if (NextPart()) return true;
         Enter();
+        return GiveAnswer();
+    }
+
+    /// <summary>Gives the answer to the program, as soon as there is one. Returns false when nobody wants it.</summary>
+    private bool GiveAnswer()
+    {
         if (_stage == PromptStage.Checking) ((IQuestion)this).EndCheck(CheckSlowly(_answer!, CancellationToken.None)?.GetAwaiter().GetResult());
         if (_stage != PromptStage.Done) return true; // a form goes to its next field, a wrong answer gets a message
         Reopen();
@@ -404,11 +424,77 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
     private protected override bool IsTyping => FocusedField is IKeyTaker { IsTyping: true };
 
-    private protected override IEnumerable<(string Key, string Text)> PartKeys => [("Tab", "next")];
+    private protected override IEnumerable<(string Key, string Text)> PartKeys =>
+        [("Tab", "next"), .. FocusedField is IKeyTaker here ? here.Keys.Where(key => key.Key == "Esc") : []];
+
+    // Esc is for the field first: its filter goes away, and not the whole window with all answers.
+    private protected override bool ShowsAll()
+    {
+        bool isUsed = FocusedField is IKeyTaker field && field.TakeKey(KeyCodes.Escape);
+        _isOld |= isUsed;
+        return isUsed;
+    }
 
     private protected override bool EnterAnswers => Sends;
 
     private protected override (string Key, string Text) AnswerKey => ("Enter", WhatEnterDoes);
+}
+
+public abstract partial class DatePrompt<TSelf, TResult>
+{
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => IsTyping ? [("Esc", "back")] : [];
+
+    private protected override bool ShowsAll()
+    {
+        if (!IsTyping) return false;
+        _typed.Set(string.Empty);
+        Typed();
+        return true;
+    }
+}
+
+public sealed partial class ColorPicker
+{
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => IsTyping ? [("Esc", "back")] : [];
+
+    private protected override bool ShowsAll()
+    {
+        if (!IsTyping) return false;
+        _typed.Set(string.Empty);
+        return true;
+    }
+}
+
+public sealed partial class Dialog
+{
+    private bool _wasLeft;
+
+    /// <summary>The form while it has the cursor. It gets its keys through the dialog.</summary>
+    private IKeyTaker? InnerPart => _inForm ? (IKeyTaker)_form!.Inner : null;
+
+    private protected override bool IsTyping => InnerPart?.IsTyping == true;
+
+    private protected override bool TakesTab => _form is not null;
+
+    private protected override bool EnterAnswers => !_inForm;
+
+    private protected override bool ShowsAll() => InnerPart?.TakeKey(KeyCodes.Escape) == true;
+
+    private protected override IEnumerable<(string Key, string Text)> PartKeys
+    {
+        get
+        {
+            List<(string Key, string Text)> keys = InnerPart is { } form ? [.. form.Keys.Where(key => key.Key != "Enter")] : [];
+            if (Way >= 0 && !keys.Exists(key => key.Key == "Esc")) keys.Add(("Esc", Buttons[Way].Text));
+            return keys;
+        }
+    }
+
+    private protected override void Entered()
+    {
+        if (_wasLeft) ToForm(last: false);
+        _wasLeft = false;
+    }
 }
 
 public sealed partial class TextArea
