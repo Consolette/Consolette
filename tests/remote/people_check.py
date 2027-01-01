@@ -4,7 +4,8 @@ a new picture after a key and what the server needs for all of them.
 
 usage: python3 tests/remote/people_check.py [people]     build the solution first (Release)
 
-The limits leave room for a computer that has other work too. What it prints is for a quiet one.
+The limits leave room for a computer that has other work too. How long that one lets a program wait is measured at the same time, with a program that only
+gives back what it gets. What it prints is for a quiet computer.
 """
 import asyncio, base64, os, random, re, signal, socket, struct, subprocess, sys, tempfile, textwrap, shutil, threading, time
 
@@ -96,6 +97,38 @@ class Page:
         return word
 
 
+# A key goes over three threads of a server: one hears that something has come, one reads it, and one draws. A busy computer lets each of them wait for its
+# turn. So here it goes over three as well, and nobody does anything with it.
+ECHO = """import socket, threading
+from queue import SimpleQueue
+def hears(line, reads):
+    while data := line.recv(99): reads.put(data)
+def reads(comes, draws):
+    while True: draws.put(comes.get())
+def draws(comes, line):
+    while True: line.sendall(comes.get())
+server = socket.create_server(("127.0.0.1", 0))
+print(server.getsockname()[1], flush=True)
+while True:
+    line, one, two = server.accept()[0], SimpleQueue(), SimpleQueue()
+    for work in ((hears, line, one), (reads, one, two), (draws, two, line)): threading.Thread(target=work[0], args=work[1:], daemon=True).start()
+"""
+
+
+async def waits(port, number):
+    """Somebody in the same rhythm whose server has nothing to do. So this is what the computer needs by itself."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    dice, times = random.Random(number), []
+    for _ in range(KEYS):
+        await asyncio.sleep(dice.uniform(.05, .25))
+        begun = time.perf_counter()
+        writer.write(b"a")
+        await reader.readexactly(1)
+        times.append((time.perf_counter() - begun) * 1000)
+    writer.close()
+    return sorted(times)[len(times) // 2]
+
+
 def used(pid):
     """The seconds of work and the megabytes of a process."""
     if os.path.exists(f"/proc/{pid}/stat"):
@@ -130,14 +163,18 @@ async def measure(server):
     test("the memory stays small", memory < 300, memory)
 
     begun, before = time.perf_counter(), work
-    words = await asyncio.gather(*[page.works() for page in pages])
-    seconds = time.perf_counter() - begun
+    with subprocess.Popen([sys.executable, "-c", ECHO], stdout=subprocess.PIPE, text=True) as echo:
+        others = asyncio.gather(*[waits(port, number) for port in [int(echo.stdout.readline())] for number in range(PEOPLE // 5)])
+        words = await asyncio.gather(*[page.works() for page in pages])
+        seconds = time.perf_counter() - begun
+        computer = max(await others)
+        echo.kill()
     times = sorted(time for page in pages for time in page.times)
     slowest = max(sorted(page.times)[len(page.times) // 2] for page in pages)
     print(f"  everybody types: a key and its new picture take {times[len(times) // 2]:.1f} ms, 99 of 100 less than {times[len(times) * 99 // 100]:.0f} ms, "
-          f"the slowest person {slowest:.1f} ms ({len(times) / seconds:.0f} keys in a second, {(used(pid)[0] - before) / seconds * 100:.0f} % of one core)")
+          f"the slowest person {slowest:.1f} ms ({len(times) / seconds:.0f} keys in a second, {(used(pid)[0] - before) / seconds * 100:.0f} % of one core), the computer by itself {computer:.1f} ms")
     test("every key has its picture", len(times) == PEOPLE * KEYS, len(times))
-    test("a new picture comes at once, also for the slowest person", slowest < 100, slowest)
+    test("a new picture comes at once, also for the slowest person", slowest < 100 + 2 * computer, f"{slowest:.1f} ms, and the computer by itself needs {computer:.1f} ms")
 
     for page in pages:
         page.types("\r" if page.number % 2 else "\r" + "q")
