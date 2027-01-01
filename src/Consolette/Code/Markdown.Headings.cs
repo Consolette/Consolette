@@ -11,10 +11,10 @@ public sealed partial class Markdown
     /// <summary>The number of rows of the last picture. A title above the text is not in it.</summary>
     internal int DrawnRows { get; private set; }
 
-    internal override UiComponent HeadingList(MarkdownPlace here, Action<MarkdownPlace> onAnswer)
+    internal override UiComponent HeadingList(IKeyTaker owner, MarkdownPlace here, Action<MarkdownPlace> onAnswer)
     {
         int top = Headings.Min(heading => heading.Level);
-        return new Select<MarkdownPlace>().Items(Headings, heading => RowKit.Space(2 * (heading.Level - top)) + heading.Text)
+        return new Select<MarkdownPlace> { Owner = owner }.Items(Headings, heading => RowKit.Space(2 * (heading.Level - top)) + heading.Text)
             .Default(here).ShowKeys(false).OnAnswer(onAnswer);
     }
 

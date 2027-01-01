@@ -23,6 +23,8 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     /// </summary>
     private protected virtual string Warning => string.Empty;
 
+    List<Row> IQuestion.Inside(int width, int height, UiTheme theme) => Layout(width, height, theme);
+
     /// <summary>True while a letter belongs to a text, so it is not a key of the program.</summary>
     private protected virtual bool IsTyping => false;
 
@@ -323,7 +325,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : IFilteredByTyping
     private protected override int WheelSteps => 3;
 
     /// <summary>The question that shows this list as a part of its own picture and gives it the clicks, or null.</summary>
-    private protected IKeyTaker? Owner { get; set; }
+    internal IKeyTaker? Owner { get; set; }
 
     /// <summary>True when the items of this picture can be clicked. The item of a mark is its place in the visible ones.</summary>
     private protected bool BeginClicks()

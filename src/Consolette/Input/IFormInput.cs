@@ -49,6 +49,12 @@ internal interface IQuestion
     /// <summary>Starts from the beginning when the question was already answered.</summary>
     void Restart();
 
+    /// <summary>
+    /// The rows for the picture of another component that gives it the keys, for example the headings of a text. The window does not hear of this question,
+    /// so Tab does not go to it.
+    /// </summary>
+    List<Row> Inside(int width, int height, UiTheme theme);
+
     /// <summary>True for a question that is drawn on the whole window while it is asked.</summary>
     bool UsesWindow { get; }
 

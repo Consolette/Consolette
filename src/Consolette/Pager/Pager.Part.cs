@@ -11,7 +11,11 @@ public sealed partial class Pager : IKeyTaker
     bool IKeyTaker.HasFocus
     {
         get => _hasFocus == true;
-        set => _hasFocus = value;
+        set
+        {
+            _hasFocus = value;
+            if (!value) _outline = null; // the text is what the others want to see
+        }
     }
 
     bool IKeyTaker.IsTyping => _typing || _outline is not null;
@@ -30,6 +34,8 @@ public sealed partial class Pager : IKeyTaker
     // Enter goes one line down only in a pager of its own. Here the program may want it.
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) =>
         (key.Key != ConsoleKey.Enter || _typing || _help || _outline is not null) && !(key.Key == ConsoleKey.C && key.Modifiers == ConsoleModifiers.Control) && Press(key) == true;
+
+    bool IKeyTaker.TakeClick(UiClick click) => _outline is IKeyTaker list && list.TakeClick(click);
 
     // ------------------------------------------------------------------ inside of a component that hands on the keys itself
 

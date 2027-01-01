@@ -26,10 +26,10 @@ public partial class UiComponent
     internal virtual bool GrowsAtEnd => false;
 
     /// <summary>
-    /// Its headings as a list to choose from, with the cursor at this one. Only a text that has headings makes it, so a native program without such a text does
-    /// not carry the list.
+    /// Its headings as a list to choose from, with the cursor at this one. The owner shows it in its own picture and gives it the keys and the clicks. Only a
+    /// text that has headings makes it, so a native program without such a text does not carry the list.
     /// </summary>
-    internal virtual UiComponent? HeadingList(MarkdownPlace here, Action<MarkdownPlace> onAnswer) => null;
+    internal virtual UiComponent? HeadingList(IKeyTaker owner, MarkdownPlace here, Action<MarkdownPlace> onAnswer) => null;
 
     /// <summary>The first rows that stay on the screen while the others move, for example the header of a table.</summary>
     internal virtual int HeadRows(int width) => 0;

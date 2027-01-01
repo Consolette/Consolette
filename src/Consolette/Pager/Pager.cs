@@ -327,7 +327,7 @@ public sealed partial class Pager : UiBlock<Pager>
         int last = height >= 2 && (_style.Line != PagerLine.None || _typing || _word.Length > 0) ? 1 : 0;
         int free = still ? int.MaxValue : Math.Max(1, height - head.Count - below.Count - last - (framed ? 2 : 0));
         List<Row> rows = Text(framed ? page - 4 : page, free, still, theme);
-        if (_outline is not null && !still) rows = Outline(framed ? page - 4 : page, free);
+        if (_outline is not null && !still) rows = Outline(framed ? page - 4 : page, free, theme);
         if (framed)
         {
             rows = RowKit.Frame([.. rows.Select(row => row.Pad(page - 4))], page, _style.Frame!, _style.Tone.Style(theme).Bold(false), theme, title.Cut(page - 6));

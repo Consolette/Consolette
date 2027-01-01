@@ -15,7 +15,7 @@ public sealed partial class Pager
         IReadOnlyList<MarkdownPlace> headings = Headings;
         if (key == 'o')
         {
-            _outline = _content.HeadingList(headings.LastOrDefault(heading => RowOf(heading) <= _top, headings[0]), heading =>
+            _outline = _content.HeadingList(this, headings.LastOrDefault(heading => RowOf(heading) <= _top, headings[0]), heading =>
             {
                 _top = RowOf(heading);
                 _outline = null;
@@ -28,15 +28,17 @@ public sealed partial class Pager
         return true;
     }
 
-    private bool ChooseHeading(ConsoleKeyInfo key)
+    private bool? ChooseHeading(ConsoleKeyInfo key)
     {
+        if (key.Key == ConsoleKey.Tab) return null; // it goes to the next part of the window
         if (!((IKeyTaker)_outline!).TakeKey(key) && key.Key == ConsoleKey.Escape) _outline = null;
         return true;
     }
 
-    private List<Row> Outline(int width, int height)
+    // The window does not hear of the list, or Tab would go to it and take the keys away from the text.
+    private List<Row> Outline(int width, int height, UiTheme theme)
     {
-        List<Row> rows = _outline!.Fill(width, height);
+        List<Row> rows = ((IQuestion)_outline!).Inside(width, height, theme);
         if (rows.Count > height) rows.RemoveRange(height, rows.Count - height);
         while (rows.Count < height) rows.Add([]);
         return rows;

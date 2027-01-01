@@ -154,6 +154,20 @@ public sealed class PagerHeadingTests
     }
 
     [Fact]
+    public void The_list_of_headings_belongs_to_its_text()
+    {
+        var name = new TextBox("Name");
+        Pager text = new Markdown(Text).Scroll();
+        IKeyTaker keysOfText = text;
+        UI.Test(() => UI.FullScreen(() => new Stack(text, name), own => own.Mouse()), keys => keys
+            .Look(_ => Assert.True(keysOfText.HasFocus)).Type("o").See("❯ Part 1").Look(_ => Assert.True(keysOfText.HasFocus))
+            .Click("Detail 2", 2).Look(w => Assert.Contains("Detail 2", First(w))).Look(w => Assert.DoesNotContain("❯", w.Text))
+            .Type("o").See("❯   Detail 2").Tab().Look(_ => Assert.False(keysOfText.HasFocus)).Look(w => Assert.Contains("Detail 2", First(w)))
+            .Type("Ann").Look(_ => Assert.Equal("Ann", name.Text)).Press(ConsoleKey.Tab, with: ConsoleModifiers.Shift)
+            .Type("o").Down().Enter().Look(w => Assert.Contains("Part 3", First(w))).Type("q"), 100, 16);
+    }
+
+    [Fact]
     public void Other_texts_have_no_headings()
     {
         UI.Test(() => new Pager(string.Join('\n', Enumerable.Range(1, 60))).Show(), keys => keys.Type("o]").Look(w => Assert.DoesNotContain("headings", w.Text)).Type("q"), 100, 14);
