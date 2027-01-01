@@ -244,6 +244,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **For bash the program itself quotes the answers of Tab,** because `printf %q` of bash 3.2 breaks letters outside English.
 - **`ui_run` works in a subshell with names of its own,** so it cannot change the settings or hide the variables of a script.
 - **Only a pushed tag publishes a release,** never a start by hand. A project is a package only when it says `IsPackable`.
+- **The migration guide is written in the repository and read in the wiki.** The examples of `docs/MIGRATION.md` are compiled and run before every commit, and a release copies the file to the wiki before its notes link to it. So nobody changes that page in the wiki by hand.
 - **winget gets a new version from a person and not from the project.** GitHub lets no key of a repository open a pull request somewhere else, only a classic token of a person. So the release makes and tries the files without it, and only the last step takes the token. When it is missing the release is green all the same and says what to do.
 - **Code of the program never runs under the lock of the moving picture.** Every part keeps its last rows, and the stage only puts them together.
 - **Text after Ctrl+C is written at once,** because .NET 10 does not raise `ProcessExit` after a signal.

@@ -56,9 +56,9 @@ jobs:
       - name: Release notes and commit messages
         if: runner.os == 'Linux'
         run: python3 tests/tools/release_check.py
-      - name: The files for Homebrew and winget
+      - name: The files for Homebrew and winget, and the wiki
         if: runner.os == 'Linux'
-        run: python3 tests/tools/homebrew_check.py && python3 tests/tools/winget_check.py
+        run: python3 tests/tools/homebrew_check.py && python3 tests/tools/winget_check.py && python3 tests/tools/wiki_check.py
       - name: Resize checks (pty)
         if: runner.os == 'Linux'
         run: python3 tests/terminal/resize_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll

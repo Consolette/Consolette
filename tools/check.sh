@@ -122,6 +122,7 @@ run release  python3 tests/tools/release_check.py
 run package  python3 tests/package/package_check.py
 run homebrew python3 tests/tools/homebrew_check.py
 run winget   python3 tests/tools/winget_check.py
+run wiki     python3 tests/tools/wiki_check.py
 run screen   python3 tests/terminal/screen_check.py samples/Consolette.Showcase/bin/Release/net10.0/Consolette.Showcase.dll
 trap 'exit 1' HUP INT TERM
 [ -z "$stopped" ] || exit 1
@@ -129,7 +130,7 @@ wait
 parts=
 
 red=0
-for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people ssh features plays play shells release homebrew winget package size; do
+for name in format tests terminal screen code resize print fullscreen pause crash mouse input mark typing files turn grid list live layer ask agent state serve people ssh features plays play shells release homebrew winget wiki package size; do
   if [ "$(cat "$WORK/$name.code" 2>/dev/null)" = "0" ]; then
     echo "check: $name green"
   else
