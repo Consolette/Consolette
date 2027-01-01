@@ -206,7 +206,7 @@ def check(job):
     name, app = job
     if name == "no keys":
         app = ["sh", "-c", 'exec "$@" < /dev/null', "sh", *app]
-    if name in ("parts", "no keys") or "ctrl+z" in name or "typed" in name:
+    if name in ("parts", "no keys") or "ctrl+z" in name or "typed" in name and "no shell" not in name:
         app = [*JOB, *app]
     # The message of an exception has long lines and must not scroll away.
     r = rc.Run([*app, next((m for m in ("view", "every", "still", "parts", "log", "begins", "blocks", "program") if m in name), "no-keys" if name == "no keys" else "keys")], *((30, 200) if "exception" in name else (14, 60)), "bottom line", limit=20)
@@ -288,7 +288,7 @@ def check(job):
         r.keys("r")
         r.wait(quiet=0.5, limit=1.5)
         r.keys("q")
-    elif name == "typed while parts load":
+    elif name.startswith("typed while parts load"):  # "no shell": as after "su -c", where the terminal does not say which program is in front
         types("<Down><Down>", "while the work loads")
         expect(lambda: count("❯ third") == 1 and count("row 1.") == 1 and not any("^[" in l for l in lines()), "the keys got lost, or they stand in the picture")
         r.keys("q")
@@ -460,7 +460,7 @@ def main():
     print(("FAIL " if failed else "PASS ") + "pipe: one picture, no codes")
     if failed:
         print(repr(pipe.stdout), pipe.stderr)
-    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "ctrl+z after a busy moment", "ctrl+z while a program blocks", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
+    names = ["keys and sizes", "every", "question", "printed text", "printed text, exception", "exception", "exception in a thread", "exit", "ctrl+c", "ctrl+c twice, busy", "kill", "ctrl+z and back", "ctrl+z after a busy moment", "ctrl+z while a program blocks", "parts", "parts, ctrl+c", "parts, ctrl+c in a list", "log", "view", "typed while parts load", "typed while parts load, no shell", "typed while a program begins", "typed while a program runs", "typed while a program blocks", "no keys",
              "window closed", "window closed, parts", "window closed, still", "window closed, every", "window closed, question"]
     names = ONLY or names
     with multiprocessing.get_context("fork").Pool(4) as pool:

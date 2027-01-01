@@ -423,7 +423,7 @@ public sealed partial class UiScreen : IDisposable
     private void Open()
     {
         // The work may load something before it looks for the first key, or never do it. Not in the lock: .NET waits here for whoever prints now.
-        if (_hidesKeys && _outer is null && !_isGone) QuietKeys.Begin();
+        if (_hidesKeys && _outer is null && !_isGone) QuietKeys.Begin(reads: true);
         lock (_gate)
         {
             _dirty = true;

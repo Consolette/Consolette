@@ -16,13 +16,16 @@ internal static unsafe partial class QuietKeys
 
     private static bool _isOurs; // the echo is off because of us, and nobody else gives it back
     private static volatile bool _looked;
+    private static volatile bool _reads; // a full window takes all keys of the terminal
 
     /// <summary>
     /// Switches off the echo of the terminal. .NET does it as soon as it looks for a key, keeps Ctrl+C and Ctrl+Z working, gives the
     /// settings back at the end and to every other program that is started. Windows shows a key only when somebody reads a line.
     /// </summary>
-    public static void Begin()
+    /// <param name="reads">True: the keys are for this program, also in a terminal where nobody knows which program is in front.</param>
+    public static void Begin(bool reads = false)
     {
+        if (reads) _reads = true;
         if (OperatingSystem.IsWindows() || !TerminalDetection.IsInputInteractive() || !IsInFront()) return;
         LastMoment.KeepTerminal();
         // When another thread waits for a key or a line right now, the echo is off already, and a look would wait too.
@@ -138,7 +141,7 @@ internal static unsafe partial class QuietKeys
         uint lines = linux ? 0x2u : 0x100u;
         byte* settings = stackalloc byte[256]; // larger than struct termios on every system
         int file = tcgetattr(1, settings) == 0 ? 1 : tcgetattr(2, settings) == 0 ? 2 : -1;
-        if (file < 0 || tcgetpgrp(file) != getpgrp()) return false;
+        if (file < 0 || !IsInFront(file)) return false;
         uint* flags = (uint*)(settings + (mac ? 24 : 12)); // c_lflag
         bool isOn = (*flags & echo) != 0;
         if ((*flags & lines) == 0 || isOn == on) return false;
@@ -146,12 +149,16 @@ internal static unsafe partial class QuietKeys
         return tcsetattr(file, 0, settings) == 0;
     }
 
-    /// <summary>A program in the background ("tool &amp;") would be stopped when it changes the terminal.</summary>
-    private static bool IsInFront()
+    /// <summary>
+    /// A program in the background ("tool &amp;") would be stopped when it changes the terminal. After "su -c" or "setsid" the terminal belongs to no
+    /// shell: it names no program (-1) and stops none. Then only a full window takes it, because a tool that just writes can have a shell beside it.
+    /// </summary>
+    private static bool IsInFront(int file = 0)
     {
         try
         {
-            return tcgetpgrp(0) == getpgrp();
+            int front = tcgetpgrp(file);
+            return front == getpgrp() || (front < 0 && _reads);
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
