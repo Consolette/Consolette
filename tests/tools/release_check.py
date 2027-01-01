@@ -246,7 +246,8 @@ subprocess.Popen = Slow
 
     def start(limit, **more):
         env = {**ENV, "TMPDIR": temp, "CONSOLETTE_CHECK_LOCKED": "1", "CONSOLETTE_CHECK_LIMIT": str(limit), **more}
-        return subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        return subprocess.Popen(["tools/check.sh"], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))  # a shell takes Ctrl+C away from "python3 release_check.py &"
 
     def is_over():
         """Nothing of the part is left. A program that nobody waits for any more needs a moment to go."""
