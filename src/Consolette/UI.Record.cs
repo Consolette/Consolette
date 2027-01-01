@@ -18,6 +18,12 @@ public static partial class UI
 
     private static readonly AsyncLocal<Places> Streams = new();
 
+    /// <summary>
+    /// A test runs a command line, see <see cref="UiCommandBase.Test(string)"/>, and it has no keys. So there is nobody to ask, also when
+    /// somebody started the test in a terminal.
+    /// </summary>
+    internal static bool IsTestWithoutKeys => Keys.Value is null && Streams.Value.Error is UiRecorder;
+
     private static readonly Lock WriterGate = new();
     private static TextWriter? _consoleWriter, _errorWriter;
     private static int _recordings;

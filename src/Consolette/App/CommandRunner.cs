@@ -21,8 +21,7 @@ internal sealed class CommandRunner(CommandDefinition root)
         StateTeller.App = root.Name;
         _ = UI.Output.Teller; // the time in which the user waits begins now
         foreach (Parameter parameter in root.All.SelectMany(command => command.Parameters)) parameter.Validate();
-        // A test of one command line has no keys, so nothing can be asked there.
-        if (args.Length == 0 && root.Shell is not null && (UI.TestKeys is not null || errors is not UiRecorder)) return await new CommandShell(root, this).RunAsync(errors, outside).ConfigureAwait(false);
+        if (args.Length == 0 && root.Shell is not null && !UI.IsTestWithoutKeys) return await new CommandShell(root, this).RunAsync(errors, outside).ConfigureAwait(false);
         var line = new CommandLine(root);
         int code;
         try

@@ -583,7 +583,8 @@ internal static class PromptLoop
                 if (teller?.Call(new StateReport(ProgramState.Blocked, Text: question.Name)) is { } call) DesktopMessage.Send(output, StateTeller.App, call);
             }
 
-            string? line = all ? ReadAll(question, output, person, cancellationToken)
+            string? line = !person && !HasLines() ? null
+                : all ? ReadAll(question, output, person, cancellationToken)
                 : person ? TypedLine(question, output, cancellationToken) : Console.In.ReadLine();
             teller?.IsHere();
             if (line is null)
@@ -600,6 +601,12 @@ internal static class PromptLoop
                 : Said($"The answer \"{RowKit.Shorten(line.ReplaceLineEndings(" "), 200)}\" to {NameOf(question)} is not possible.")) + " " + problem);
         }
     }
+
+    /// <summary>
+    /// False in a test of a command line that somebody has started in a terminal: no line comes from there. With <see cref="PromptInput.Lines"/>
+    /// the test has lines of its own in <c>Console.In</c>.
+    /// </summary>
+    private static bool HasLines() => Console.IsInputRedirected || UI.Prompts.Input == PromptInput.Lines;
 
     private static string? ReadAll(IQuestion question, UiOutput output, bool person, CancellationToken cancellationToken)
     {

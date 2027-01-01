@@ -909,6 +909,27 @@ Console.WriteLine(shown);
 ▸ Baking  5.0 s
 ```
 
+A [command line](#a-program-with-commands) has a shorter test, `app.Test("add")`. It gives back the exit code, the output and the errors, and it
+asks nobody, as in a script. Where a test wants to answer, `UI.Test` has the keys:
+
+```csharp
+var app = UI.App("shop", "Manages a small shop")
+    .Command("add", "Adds an item", c => c
+        .Argument<string>("name", "Name of the item").Ask()
+        .Do(name => UI.Ok($"1 x {name}")));
+
+UiAppResult result = app.Test("add");
+Console.WriteLine($"Exit code {result.ExitCode}: {result.Errors}");
+Console.WriteLine(UI.Test(() => app.Run(["add"]), keys => keys.Type("Apple").Enter()));
+```
+
+```text
+Exit code 2: ✗ <name> is missing.
+Help: shop add --help
+✓ Name of the item  Apple
+✓ 1 x Apple
+```
+
 ## A program with commands
 
 Arguments and options reach your code with their types. Help, "Did you mean", exit codes and Tab

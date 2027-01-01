@@ -146,6 +146,22 @@ switch (args[0])
         }));
         Console.WriteLine("over");
         break;
+    case "tested": // somebody starts the tests of a program in a terminal
+        UiCommand shop = UI.App("shop", "Test")
+            .Command("add", "Asks for a value", c => c.Argument<string>("name", "Name?").Ask().Do(name => UI.Ok(name)))
+            .Command("clear", "Asks a question", c => c.Do(() => UI.Confirm("Clear it?") ? 0 : 1))
+            .Command("note", "Asks for a text", c => c.Do(() => UI.Ok(UI.AskText("Note?"))))
+            .Command("key", "Always wants the keyboard", c => c.Do(() =>
+            {
+                UI.Prompts.Input = PromptInput.Terminal;
+                UI.Ask("Key?");
+            }));
+        foreach (string line in new[] { "add", "clear", "note", "key" }) Console.WriteLine($"{line} {shop.Test(line).ExitCode}");
+        UI.Prompts.Input = PromptInput.Lines;
+        Console.SetIn(new StringReader("y"));
+        Console.WriteLine($"lines {shop.Test("clear").ExitCode}");
+        Console.WriteLine(UI.Test(() => shop.Run(["clear"]), keys => keys.Type("y")));
+        break;
 }
 
 // A busy computer starts a thread late. .NET locks its reader as long as somebody waits for a key.
@@ -359,6 +375,7 @@ Delete it? Yes
 2 towns
 over
 """.strip()
+TESTED = "add 2\nclear 2\nnote 2\nkey 2\nlines 0\n"
 
 # name, argument, the terminal, more, test, explanation
 CASES = [
@@ -429,6 +446,9 @@ CASES = [
     ("A known terminal", "copy", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: re.search(rb"\x1b\]52;c;SGVsbG8=\x1b\\\x1b\]99;i=([^:;]+):o=unfocused:d=0;Backup\x1b\\\x1b\]99;i=\1:o=unfocused:p=body;Done\x1b\\", r.raw) and "copied True told True" in r.text, "clipboard and message"),
     ("An unknown terminal", "copy", DARK, {}, lambda r: b"\x1b]52;c;" in r.raw and b"777" not in r.raw and "copied True told False" in r.text, "no message, it could be shown as text"),
     ("Clipboard and message into a pipe", "sh:{app} copy | cat; {app} copy > /dev/null", DARK, {"env": {"TERM": "xterm-kitty"}}, lambda r: "copied False told False" not in r.text or b"\x1b]52" not in r.raw, "nothing into a pipe"),
+    ("A test of a command in a terminal", "tested", DARK, {}, lambda r: r.text.startswith(TESTED) and "✓ Clear it?  Yes" in r.text and r.same, "nobody is asked there, but the test can answer with its own lines and keys"),
+    ("The same with an empty input", "sh:{app} tested < /dev/null", DARK, {}, lambda r: r.text.startswith(TESTED), "the terminal is no part of the test"),
+    ("The same in plain mode", "tested", DARK, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: r.text.startswith(TESTED), "no line is read either"),
     ("The language of the user", "language", DARK, {"env": {"LC_ALL": "es_ES.UTF-8"}, "typed": [("Todo?", b"s"), ("cancelar", b"\x1b[B\r"), ("Nombre", b"\r"), ("Escribe algo", b"Ann\r"), ("Fecha", b"28.12.2026\r")]},
      lambda r: "Todo? Sí" in re.sub(r"\s+", " ", r.text) and "↑↓ mover" in r.text and "es-es True Durham Ann 2026-12-28" in r.text, "LC_ALL chooses the language, and the answers are typed in it"),
     ("The language of the messages", "language", DARK, {"env": {"LC_ALL": "", "LC_MESSAGES": "es_MX", "LANG": "fr_FR"}, "typed": [("Todo?", b"\x03")]}, lambda r: r.ended and r.code in (-2, 130) and r.same, "LC_MESSAGES comes before LANG, and Ctrl+C ends it as always"),

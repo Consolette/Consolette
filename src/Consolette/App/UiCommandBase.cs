@@ -20,7 +20,7 @@ public abstract class UiCommandBase
         new CommandRunner(Definition.Root).RunAsync(args, UI.ErrorStream, cancellationToken);
 
     /// <summary>
-    /// Runs a command line in memory, for tests: <c>app.Test("add apple --count 3").Output</c>. What it writes with
+    /// Runs a command line in memory and asks nobody, for tests: <c>app.Test("add apple --count 3").Output</c>. What it writes with
     /// <c>Console.WriteLine</c> is in the result too.
     /// </summary>
     public UiAppResult Test(string commandLine) => Test(CommandLine.Split(commandLine));

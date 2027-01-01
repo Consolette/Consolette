@@ -66,7 +66,8 @@ internal sealed class PromptTerminal : IDisposable
     /// <param name="cancellationToken">Ends the wait for another question.</param>
     public static PromptTerminal? Open(IInputReader? own, bool pipeIsData = false, string name = "", CancellationToken cancellationToken = default)
     {
-        RemoteTerminal? remote = (own ??= UI.TestKeys) is null ? RemoteTerminal.Now : null;
+        if ((own ??= UI.TestKeys) is null && UI.IsTestWithoutKeys) return null;
+        RemoteTerminal? remote = own is null ? RemoteTerminal.Now : null;
         KeyTurn turn = KeyTurn.Take(own ?? remote?.Keys, isWindow: false, name, cancellationToken);
         PromptTerminal? terminal = null;
         try
@@ -123,7 +124,8 @@ internal sealed class PromptTerminal : IDisposable
     /// </summary>
     public static PromptTerminal? OpenAfterPipe(string name, CancellationToken cancellationToken)
     {
-        if (UI.Plain || UI.Prompts.Input != PromptInput.Auto || TerminalDetection.IsInputInteractive() || Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return null;
+        if (UI.Plain || UI.Prompts.Input != PromptInput.Auto || TerminalDetection.IsInputInteractive() || UI.IsTestWithoutKeys
+            || Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return null;
         using (TerminalDevice? device = TerminalDevice.TryOpen())
         {
             if (device is not { IsInFront: true }) return null;

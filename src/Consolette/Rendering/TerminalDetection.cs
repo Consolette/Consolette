@@ -46,9 +46,9 @@ public static partial class TerminalDetection
     public static bool IsOutputInteractive() => RemoteTerminal.Now is not null || !Console.IsOutputRedirected;
 
     /// <summary>
-    /// Whether standard input is an interactive terminal that can deliver key presses.
+    /// Whether standard input is an interactive terminal that can deliver key presses, and somebody sits there. In a test of a command line nobody does.
     /// </summary>
-    public static bool IsInputInteractive() => RemoteTerminal.Now is not null || !Console.IsInputRedirected;
+    public static bool IsInputInteractive() => (RemoteTerminal.Now is not null || !Console.IsInputRedirected) && !UI.IsTestWithoutKeys;
 
     /// <summary>
     /// Returns the terminal size in columns and rows, or 80x24 when it cannot be determined.

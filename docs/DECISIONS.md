@@ -65,6 +65,7 @@ Why Consolette works the way it does. Read the entry before you change such a th
 - **`cui` reads data from the pipe and keys from the terminal.** Without a terminal a question takes its default or a line of the input, else it says so and ends with 1.
 - **`cui spin` starts the command itself**, without a shell between them, and ends with its exit code (126 and 127 as in a shell). In `$(...)` the output of the command goes on.
 - **`UI.Test` keeps the first failed look** and fails with it at the end, because an app catches errors itself.
+- **A test of a command line, `app.Test("add")`, asks nobody,** also when it was started in a terminal. So it gives the same on every computer, and a question is an error as in a script. To answer it, a test takes `UI.Test` with keys, or `PromptInput.Lines` and its own lines in `Console.In`.
 - **The feature list is tested:** every line in the column "How" of `docs/FEATURES.md` must compile and run.
 - **`UI.Values` holds one description per type** for the whole program, because a Money should look the same in a table, a list and a question. A setting on the component (`Show`, `Format`, `ParseWith`) wins.
 - **The editor of a long text opens with Ctrl+O or F4**, because Ctrl+E is "end of line" in every shell. A line feed never ends the text: pasted text can contain it.
