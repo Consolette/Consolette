@@ -106,7 +106,7 @@ class Shell:
     def send(self, text):
         os.write(self.master, text.encode())
 
-    def run(self, line, limit=10.0, keys=()):
+    def run(self, line, limit=40.0, keys=()):
         """Runs a line and returns its output. keys: (pattern to wait for, keys to press)."""
         self.marks += 1
         # The mark is written in two parts, so the line that was typed does not match.

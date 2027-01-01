@@ -87,7 +87,7 @@ class Window(Tool):
     def rows(self):
         return ["".join(row).rstrip() for row in self.screen.g]
 
-    def until(self, ok, seconds=6):
+    def until(self, ok, seconds=30):
         for _ in range(int(seconds * 10)):
             if ok():
                 return True
@@ -194,13 +194,15 @@ def cases(app):
 
     def message_goes_by_itself():
         t = Window(app, "toast", need="Below")
+        t.until(lambda: t.rows()[-1].startswith("╰"))  # the whole picture, and not only its first rows
         before = t.rows()
         t.keys("s")
         shown = t.until(lambda: any("✓ Saved" in row for row in t.rows()), 1)
         gone = t.until(lambda: t.rows() == before)
+        left = t.rows()
         t.keys("s", "q")
         t.end()
-        return t.problems((shown, "the message does not come"), (gone, "the message does not go, or the picture below it is damaged"), (t.lines() == ["line before", "line after"], "the terminal is not as before"))
+        return t.problems((shown, "the message does not come"), (gone, f"the message does not go, or the picture below it is damaged: {[pair for pair in zip(before, left) if pair[0] != pair[1]]}"), (t.lines() == ["line before", "line after"], "the terminal is not as before"))
 
     def list_of_commands():
         t = Window(app, "palette", need="Below")

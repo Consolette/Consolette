@@ -25,6 +25,7 @@ DLL = os.path.abspath(sys.argv[1])
 SHOW = "--show" in sys.argv
 ENV = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor", DOTNET_NOLOGO="1")
 COLS, ROWS = 100, 30
+LATE = 60  # seconds for the picture after a key. It is there at once, but on a full computer every one of nine arrows has taken more than two
 
 
 class Screen:
@@ -330,7 +331,7 @@ def check_page(job):
             except OSError: return
             time.sleep(pause)
         pump(master, screen, quiet=quiet, limit=2.5)
-        end = time.time() + 15
+        end = time.time() + LATE
         while until and p.poll() is None and not until() and time.time() < end:
             pump(master, screen, quiet=0.1, limit=0.3)
 
@@ -359,7 +360,7 @@ def check_page(job):
         pump(master, screen, need="Consolette Showcase")
         press([b"\x1b[6~"] * (index // 10) + [b"\x1b[B"] * (index % 10), pause=0.01)  # PgDn goes ten entries down
         # On a busy computer the last arrow key may be drawn later than the others.
-        end = time.time() + 15
+        end = time.time() + LATE
         while not on_entry() and time.time() < end:
             pump(master, screen, quiet=0.1, limit=0.3)
         menu = selected()
