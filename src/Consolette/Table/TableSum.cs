@@ -44,23 +44,41 @@ internal static class TableSum
         return sum;
     }
 
-    private static BigInteger Large(List<object?> values)
+    private static object Large(List<object?> values)
     {
-        BigInteger sum = 0;
         foreach (object? value in values)
         {
-            sum += value switch
-            {
-                null => 0,
-                BigInteger number => number,
-                Int128 number => number,
-                UInt128 number => number,
-                _ => new BigInteger(Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
-            };
+            if (value is BigInteger) return Endless(values);
         }
 
+        try
+        {
+            Int128 sum = 0;
+            foreach (object? value in values) sum = checked(sum + (value is UInt128 number ? (Int128)number : Whole(value)));
+            return sum;
+        }
+        catch (OverflowException)
+        {
+            return Fractions(values);
+        }
+    }
+
+    /// <summary>A method of its own: a native program without such numbers does not carry the part of .NET for them.</summary>
+    private static BigInteger Endless(List<object?> values)
+    {
+        BigInteger sum = 0;
+        foreach (object? value in values) sum += value switch { BigInteger number => number, UInt128 number => number, _ => Whole(value) };
         return sum;
     }
+
+    private static Int128 Whole(object? value) => value switch
+    {
+        null => 0,
+        Int128 number => number,
+        nint number => number,
+        nuint number => number,
+        _ => (Int128)Convert.ToDecimal(value, CultureInfo.InvariantCulture),
+    };
 
     private static object Exact(List<object?> values)
     {

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Dynamic;
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -234,8 +235,50 @@ public class TableSourceTests
             .Column("Big", x => x.Big).Column("Wide", x => x.Wide).Column("Half", x => x.Half).Totals());
 
     [Fact]
+    public void Very_large_whole_numbers_keep_every_digit_of_their_sum()
+    {
+        Int128 wide = Int128.Parse("100000000000000000000000000000", CultureInfo.InvariantCulture); // a decimal ends before it
+        BigInteger big = BigInteger.Pow(10, 40); // and an Int128 before this one
+        Shown.Is("""
+                                    Amount
+            ──────────────────────────────
+            100000000000000000000000000000
+                                         7
+                                         –
+            100000000000000000000000000001
+            ──────────────────────────────
+            200000000000000000000000000008
+            """, Sum(wide, 7, null, (UInt128)wide + 1), 60);
+        Shown.Is("""
+                                               Amount
+            ─────────────────────────────────────────
+            10000000000000000000000000000000000000000
+                       100000000000000000000000000000
+                       100000000000000000000000000001
+                                                   -8
+            ─────────────────────────────────────────
+            10000000000199999999999999999999999999993
+            """, Sum(big, wide, (UInt128)wide + 1, -8), 60);
+        Shown.Is("""
+                                    Amount
+            ──────────────────────────────
+                                         7
+                                         2
+            100000000000000000000000000000
+            ──────────────────────────────
+            100000000000000000000000000009
+            """, Sum((nint)7, (nuint)2, wide), 60);
+        Assert.Contains("10000000000000000000000000000000000000009", Sum((nint)7, (nuint)2, big).ToText(60), StringComparison.Ordinal);
+        static UiComponent Sum(params object?[] numbers) => Table.From(numbers).Column("Amount", x => x).Totals();
+    }
+
+    [Fact]
     public void A_sum_that_is_too_large_is_no_error()
     {
+        Assert.Contains("\n                                 3.4e38", Table.From(new[] { Int128.MaxValue, Int128.MaxValue }).Column("Sum", x => x).Totals().ToText(60), StringComparison.Ordinal);
+        Assert.Contains("\n                                 3.4e38", Table.From(new[] { UInt128.MaxValue }).Column("Sum", x => x).Totals().ToText(60), StringComparison.Ordinal);
+        Assert.Contains(" 1e29", Table.From(new object[] { (Int128)1e29, 0.5 }).Column("Sum", x => x).Totals().ToText(60), StringComparison.Ordinal);
+        Assert.Contains(" 1e40", Table.From(new object[] { BigInteger.Pow(10, 40), 0.5 }).Column("Sum", x => x).Totals().ToText(60), StringComparison.Ordinal);
         Assert.Contains("1.58e29", Table.From(new[] { decimal.MaxValue, decimal.MaxValue }).Column("Sum", x => x).Totals().ToText(60), StringComparison.Ordinal);
         Assert.Contains("too long", Table.From(new[] { TimeSpan.MaxValue, TimeSpan.MaxValue }).Column("Time", x => x).Totals().ToText(60), StringComparison.Ordinal);
     }

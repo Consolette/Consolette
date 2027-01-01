@@ -239,12 +239,14 @@ internal static class ValueFormat
     /// <summary>One of the numbers of <see cref="IsNumber"/> as a double.</summary>
     public static double ToDouble(object value) => value switch
     {
-        BigInteger number => (double)number,
         Int128 number => (double)number,
         UInt128 number => (double)number,
         Half number => (double)number,
         nint number => number,
         nuint number => number,
-        _ => ((IConvertible)value).ToDouble(null),
+        _ => IsLarge(value) ? BigToDouble(value) : ((IConvertible)value).ToDouble(null),
     };
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static double BigToDouble(object value) => value is BigInteger number ? (double)number : double.NaN;
 }
