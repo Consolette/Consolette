@@ -11,7 +11,7 @@ namespace Consolette.Rendering;
 internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
 {
     private const int MostBytes = 1000; // no tab shows more, and some terminals throw a longer code away
-    private const int MostWait = 250;
+    private const int MostWait = 1000; // on a full computer a thread that has just written can need longer than a quarter of a second for its next step
 
     /// <summary>Who cannot keep the old title shows the usual one of the window for an empty title.</summary>
     private const string Keep = "\e[22;0t", GiveBack = "\e]0;\a\e[23;0t";
@@ -127,7 +127,7 @@ internal sealed class WindowTitle(Func<UiOutput> window, bool isConsole = false)
         _ = new ShellStop(() => Sleep(true), () => Sleep(false), isGuest: true);
     }
 
-    private void End(bool isOver)
+    internal void End(bool isOver)
     {
         if (!_gate.TryEnter(MostWait)) return; // another thread writes, and the terminal takes nothing
         try

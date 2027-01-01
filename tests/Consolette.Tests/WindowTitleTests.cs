@@ -195,4 +195,32 @@ public sealed class WindowTitleTests
         Assert.Equal(Keep + Title("Ann's shop"), Encoding.UTF8.GetString(ann.ToArray()));
         Assert.Equal(Keep + Title("Evan's shop"), Encoding.UTF8.GetString(evan.ToArray()));
     }
+
+    /// <summary>"kill" comes a moment after a new title, and the computer has no time for the thread that has just written it.</summary>
+    [Fact]
+    public async Task The_old_title_comes_back_when_the_end_comes_while_a_new_one_is_written()
+    {
+        using var window = new SlowStream();
+        var output = UiOutput.Terminal(window, Stream.Null);
+        var title = new WindowTitle(() => output);
+        Task writes = Task.Run(() => title.Text = "Backup");
+        await window.Begun.Task;
+        title.End(isOver: true);
+        await writes;
+        Assert.Equal(Keep + Title("Backup") + GiveBack, Encoding.UTF8.GetString(window.ToArray()));
+    }
+
+    /// <summary>The first text is there at once, but it takes a while until the writer can go on.</summary>
+    private sealed class SlowStream : MemoryStream
+    {
+        public TaskCompletionSource Begun { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override void Write(ReadOnlySpan<byte> buffer) => Write(buffer.ToArray(), 0, buffer.Length);
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            base.Write(buffer, offset, count);
+            if (Begun.TrySetResult()) Thread.Sleep(400);
+        }
+    }
 }
