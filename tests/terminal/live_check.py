@@ -15,7 +15,7 @@ usage: python3 tests/terminal/live_check.py [--show]
   8. another program shows its last lines, and all of them after an error; Ctrl+C ends it too;
   9. half a download goes away at Ctrl+C, and it goes on when the program does; Markdown that arrives in pieces is whole at the end,
      also when it scrolls;
-  10. what a program prints in its handler for Ctrl+C is there, also when it ends or goes on;
+  10. what a program prints in its handler for Ctrl+C is there, also when it ends or goes on, and also when the handler needs some time before;
   11. text without a line end is there after a moment, and it stands in its order; a bar that is full becomes a line;
   12. Ctrl+C takes back the finished steps of a list and ends the program with 130, the second one ends it at once; a program that
      handles the key itself goes on, and without Undo nothing changes;
@@ -148,6 +148,16 @@ switch (args[0])
         };
         UI.Status("Working", Other);
         Console.WriteLine("goes on");
+        break;
+    case "late-words":
+        Console.CancelKeyPress += (_, _) =>
+        {
+            Thread.Sleep(700); // the picture moves again by now
+            Console.WriteLine("The files are safe");
+            UI.Warn("12 of 100 were copied");
+            Console.Write("bye");
+        };
+        await Late(args[1]);
         break;
     case "rest":
         UI.Status("Working", () =>
@@ -814,9 +824,21 @@ def cases(app):
         return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), ("✓ Cleaning" in text and took, "it did not clean up"), ("✓ Working" not in text and "goes on" not in text, "the work looks like a success"),
                           (not took or int(took.group(1)) < 1900 * t.slow, "the handler waits for itself"))
 
-    helpers = {moves_by_itself, wait_for_the_next_picture, stop_by_force, killed, handler, undo, undone_list, pump_a_little, late}
+    def late_words(what):
+        """The handler needs so long that the picture moves again. The program ends right after its last words, and no next picture comes."""
+        def run():
+            t = LiveTool(app, "late-words", what, need="begun")
+            t.keys(CTRL_C)
+            t.end()
+            text = "\n".join(t.lines())
+            said = [text.count(word) for word in ("The files are safe", "12 of 100 were copied", "bye")]
+            return t.problems((t.process.returncode == 130, f"the exit code is {t.process.returncode}"), (said == [1, 1, 1], f"its words are there {said} times"))
+        run.__name__ = f"the_last_words_of_a_slow_handler_in_a_{what}"
+        return run
+
+    helpers = {moves_by_itself, wait_for_the_next_picture, stop_by_force, killed, handler, undo, undone_list, pump_a_little, late, late_words}
     works = ["status", "status_with_await", "status_without_another_program", "time", "progress", "live_picture", "loop", "work_on_many_items", "list_of_steps", "run"]
-    return [value for value in locals().values() if callable(value) and value not in helpers] + [late(what) for what in works] + [late(what, goes_on=True) for what in ("status", "list_of_steps")]
+    return [value for value in locals().values() if callable(value) and value not in helpers] + [late(what) for what in works] + [late(what, goes_on=True) for what in ("status", "list_of_steps")] + [late_words(what) for what in ("status", "progress", "live_picture", "list_of_steps")]
 
 
 ic.cases = cases

@@ -69,6 +69,9 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
 
     private bool IsSilent => _stopped || (_silent && Clock.GetElapsedTime(Volatile.Read(ref _silentSince)) < SignalRest);
 
+    /// <summary>True after Ctrl+C, also when a handler of the program takes so long that the picture moves again.</summary>
+    private bool MayEnd => _silent || StopSignal.Last is { IsOpen: true };
+
     private TimeProvider Clock => _target.Clock;
 
     /// <summary>Shows a part below the ones that already move.</summary>
@@ -273,14 +276,14 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
     {
         if (_broken) return true; // nobody sees it any more
         if (!_texts.Add(text)) return false;
-        if (_silent) WriteNow();
+        if (MayEnd) WriteNow();
         return true;
     }
 
     /// <summary>The program wrote something without a line end. The next picture shows it.</summary>
     public void RestGrows()
     {
-        if (_silent) WriteNow();
+        if (MayEnd) WriteNow();
     }
 
     /// <summary>
@@ -292,7 +295,7 @@ internal sealed partial class LiveStage(bool drawsByItself, bool isConsole = tru
         if (!_gate.TryEnter(200)) return;
         try
         {
-            if (!_silent || _stopped || !CanDraw) return;
+            if (!MayEnd || _stopped || !CanDraw) return;
             Paint(_window);
             _painter.Put(Rest());
             Send();
