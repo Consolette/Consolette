@@ -232,7 +232,7 @@ Medians on one Mac on 29 December 2026, your numbers will differ. Measure yourse
 | [Make your own](docs/EXTENDING.md) | components, questions, themes, spinners |
 | [In your shell](docs/SHELLS.md) | the command `cui` for zsh, bash, fish and PowerShell |
 | [The words of the library](docs/WORDS.md) | another language |
-| [Changelog](CHANGELOG.md) | what is new in every version |
+| [Changelog](CHANGELOG.md) | what is new in every version, and [what to change in your program](docs/MIGRATION.md) when something breaks |
 
 Python and Go are planned, not available yet.
 

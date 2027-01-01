@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compiles and runs everything a reader can copy: the C# examples of README.md, docs/GUIDE.md, docs/EXTENDING.md, of the
-getting started page, of the list for an AI and under every picture of the website, the lines for a shell, and the dashboards.
+"""Compiles and runs everything a reader can copy: the C# examples of README.md, docs/GUIDE.md, docs/EXTENDING.md and
+docs/MIGRATION.md, of the getting started page, of the list for an AI and under every picture of the website, the lines for a shell, and the dashboards.
 
 usage: python3 tests/docs/check_code.py <site dir> [--keep]
 
@@ -15,7 +15,7 @@ A snippet passes when
 The lists of options show the examples in the comments of the library. They use names of the program around them, so
 they are only compiled, together with stand_ins.cs.
 
-README.md, GUIDE.md, EXTENDING.md, llms.txt and getting-started.html must stand on their own: a block may use the `using` lines
+README.md, GUIDE.md, EXTENDING.md, MIGRATION.md, llms.txt and getting-started.html must stand on their own: a block may use the `using` lines
 of earlier blocks in the same file, nothing else. The component pages may use the public
 members of samples/Consolette.Showcase/Catalog/SampleData.cs (public static class SampleData)
 and every Consolette namespace.
@@ -34,7 +34,7 @@ SHELL_LINES = os.path.join(ROOT, "samples", "Consolette.Showcase", "Catalog", "S
 CUI = os.path.join(ROOT, "src", "Consolette.Cli", "bin", "Release", "net10.0")
 LIBRARY = os.path.join(ROOT, "src", "Consolette", "bin", "Release", "net10.0", "Consolette.dll")
 NOT_RUN = re.compile(r"\bUI\.(Ask|Arrange|Select|Search|Confirm|Pick|Slide|Toggle|Rate|Dialog|Palette|Guide|Fill|WaitForKey)|\.(Ask|AskAsync|TryAsk)\(|\.Start\((?!new )|ReadKey|ConsoleInputReader|\bUI\.(Progress|Status|Track|Time|Countdown)\(|\.Down\(TimeSpan|\.TrackRead\(|\.Run(Async)?\(|\bUI\.Log\.|\bUI\.(Terminal|Copy|Notify)\b|\bPicture\.Load\(|\bUI\.(Together|Download|Browse|Pager|Serve)|\bIAsyncEnumerable\b|\.Browse\(|\bnew Pager\(|\bkeys => keys\b|\bUI\.CatchErrors\(")
-PAGES = {"README.md": "README.md", "GUIDE.md": os.path.join("docs", "GUIDE.md"), "EXTENDING.md": os.path.join("docs", "EXTENDING.md")}
+PAGES = {"README.md": "README.md", **{name: os.path.join("docs", name) for name in ("GUIDE.md", "EXTENDING.md", "MIGRATION.md")}}
 INTERNAL = re.compile(r"ScreenBuffer|\bprivate\b|</?example:|\.Render\(")
 TYPE_DECL = re.compile(r"^(public |internal )?(sealed |static |readonly )*(record|class|struct|enum|interface)\b")
 USING = re.compile(r"^using (static )?[\w.]+;\s*$")
