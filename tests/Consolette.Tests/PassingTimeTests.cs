@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Consolette.Rendering;
 
 namespace Consolette.Tests;
 
@@ -173,6 +174,64 @@ public sealed class PassingTimeTests
             UI.Ask("Name", "Ann");
         }, keys => keys.Look(_ => Assert.Empty(rung)).Wait(5).Look(_ => Assert.Equal(3, rung.Count)).Wait(1).Enter());
         Assert.Equal([("often", 2), ("once", 3), ("often", 4), ("often", 6)], rung);
+    }
+
+    [Fact]
+    public void What_a_timer_does_at_this_moment_is_done_before_the_time_goes_on()
+    {
+        // The computer has waited for the timer, so it rings on another thread. Who looks after the wait must see what it has done.
+        using var begun = new ManualResetEventSlim();
+        bool isDone = false;
+        UI.Test(() =>
+        {
+            using ITimer timer = UI.Output.Clock.CreateTimer(_ =>
+            {
+                begun.Set();
+                Thread.Sleep(300);
+                isDone = true;
+            }, null, Seconds(0.01), Timeout.InfiniteTimeSpan);
+            UI.Ask("Name", "Ann");
+        }, keys => keys.Look(_ => begun.Wait()).Wait(1).Look(_ => Assert.True(isDone)).Enter());
+    }
+
+    [Fact]
+    public void A_timer_rings_once_for_every_time_also_when_the_computer_helps()
+    {
+        // Both are due at the same time, and the first one takes so long that the computer rings the second one meanwhile.
+        int rung = 0;
+        UI.Test(() =>
+        {
+            TimeProvider clock = UI.Output.Clock;
+            var wound = new List<ITimer>();
+            using ITimer begin = clock.CreateTimer(_ =>
+            {
+                wound.Add(clock.CreateTimer(_ => Thread.Sleep(200), null, Seconds(0.02), Timeout.InfiniteTimeSpan));
+                wound.Add(clock.CreateTimer(_ => Interlocked.Increment(ref rung), null, Seconds(0.02), Seconds(1000)));
+            }, null, Seconds(60), Timeout.InfiniteTimeSpan);
+            UI.Ask("Name", "Ann");
+            foreach (ITimer timer in wound) timer.Dispose();
+        }, keys => keys.Wait(100).Look(_ => Assert.Equal(1, rung)).Enter());
+    }
+
+    [Fact]
+    public void A_timer_that_waits_for_the_program_does_not_stop_the_time()
+    {
+        var clock = new HandClock(runs: false) { Patience = Seconds(0.05) };
+        var isBusy = new Lock();
+        using ManualResetEventSlim begun = new(), ended = new();
+        using ITimer timer = clock.CreateTimer(_ =>
+        {
+            begun.Set();
+            lock (isBusy) ended.Set();
+        }, null, Seconds(0.01), Timeout.InfiniteTimeSpan);
+        lock (isBusy)
+        {
+            begun.Wait();
+            clock.Pass(Seconds(1));
+            Assert.False(ended.IsSet);
+        }
+
+        ended.Wait();
     }
 
     [Fact]
