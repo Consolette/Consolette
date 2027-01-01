@@ -288,6 +288,7 @@ public sealed partial class TextArea : TextPrompt<TextArea, string>
 
     private List<Row> Area(UiTheme theme, bool active, int room, int left)
     {
+        if (IsSpoken) return SaidArea(theme, active, room);
         PromptStyle look = Look;
         UiStyle color = look.Tone.Style(theme).Bold(false);
         (string first, string other) = Edge(look, room);

@@ -250,6 +250,9 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
 
     // ------------------------------------------------------------------ the picture
 
+    /// <summary>The key that goes through the suggestions, for a window where nobody sees them come.</summary>
+    private protected (string Key, string Text)[] SuggestionKeys => IsSpoken && HasSuggestions ? [("↑↓", "choose")] : [];
+
     private protected override string Ghost => IsSearching || UI.Plain ? string.Empty : _list.Ghost;
 
     private protected override string HowTo => _fixed is null || _only is not null ? string.Empty : SuggestList.InWords(_fixed);
@@ -263,9 +266,9 @@ public abstract partial class WordPrompt<TSelf, TResult> : TextPrompt<TSelf, TRe
             else if (line.PlainText.Length > 0) rows.AddRange(TextLayout.Wrap(line.Row(theme, theme.MutedStyle), room));
         }
 
-        if (!active || UI.Plain) return rows;
+        if (!active || (UI.Plain && !IsSpoken)) return rows;
         if (IsSearching && _list.IsEmpty) rows.Add(RowKit.Of(RowKit.Shorten(Said($"No older answer has \"{Text}\""), room), theme.MutedStyle));
-        else if (_list.IsOpen || IsSearching) rows.AddRange(_list.Rows(theme, room, left - rows.Count, this));
+        else if (_list.IsOpen || IsSearching) rows.AddRange(UI.Plain ? _list.Say(theme, room) : _list.Rows(theme, room, left - rows.Count, this));
         if (IsSearching && KeysShown) rows.Add(PromptLook.Keys(room, string.Empty, theme, ("Enter", "take"), ("Ctrl+R", "older"), ("Esc", "back")));
         return rows;
     }

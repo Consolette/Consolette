@@ -5,9 +5,6 @@ namespace Consolette;
 // The picture: only the lines that are in the window are drawn.
 internal abstract partial class LevelList
 {
-    /// <summary>What nobody would like to hear at once in UI.Plain, and how many lines come instead.</summary>
-    private const int MostSpoken = 40, SomeSpoken = 20;
-
     /// <summary>The first line in the window, and how many of its rows are above the window. <c>Line</c> and <c>Moves</c>: where the user was then.</summary>
     private record struct Place(int Top, int Hidden, int Line = 0, int Moves = 0);
 
@@ -207,36 +204,24 @@ internal abstract partial class LevelList
 
     // ------------------------------------------------------------------ in words
 
-    /// <summary>The lines for UI.Plain: a mark for the one that the user is on, and only a part of very many.</summary>
+    /// <summary>The lines for UI.Plain: a mark for the one that the user is on, and only one page of very many.</summary>
     public List<Row> Say(int width, UiTheme theme)
     {
         Prepare(width, theme);
         Arrange(width);
-        int first = 0, end = _lines.Count;
-        if (end > MostSpoken)
-        {
-            first = Math.Clamp(_line - SomeSpoken / 2, 0, end - SomeSpoken);
-            end = first + SomeSpoken;
-        }
-
+        (int first, int end) = PlainRows.PageOf(_line, _lines.Count);
         var rows = new List<Row>(end - first + 2);
-        if (first > 0) rows.Add(Others("↑", first));
+        if (first > 0) rows.Add(PlainRows.MoreAbove(first, theme));
         for (int i = first; i < end; i++)
         {
             if (_lines[i].Kind == LevelKind.End) continue;
-            Row lead = RowKit.Of(HasFocus && i == _line ? "> " : string.Empty, theme.AccentStyle).Put(RowKit.Space(width < 12 ? 0 : 2 * IndentOf(_lines[i])), default);
-            foreach (Row row in SayLine(i, Math.Max(1, width - lead.Columns()), theme))
-            {
-                rows.AddRange(TextLayout.Wrap(new Row(lead).Put(row), width));
-                lead = RowKit.Of(RowKit.Space(lead.Columns()), default);
-            }
+            int indent = width < 12 ? 0 : 2 * IndentOf(_lines[i]), room = PlainRows.RoomFor(width, indent);
+            PlainRows.Add(rows, PlainRows.Within(SayLine(i, room, theme), room), HasFocus && i == _line, theme, indent);
         }
 
-        if (end < _lines.Count) rows.Add(Others("↓", _lines.Count - end));
-        _page = SomeSpoken / 2;
+        if (end < _lines.Count) rows.Add(PlainRows.MoreBelow(_lines.Count - end, theme));
+        _page = PlainRows.Page;
         return rows;
-
-        Row Others(string arrow, int count) => RowKit.Of(count == 1 ? Said($"{arrow} 1 more row") : Said($"{arrow} {count} more rows"), theme.MutedStyle);
     }
 
     /// <summary>The level as the reader sees it.</summary>

@@ -51,7 +51,7 @@ internal interface IQuestion
 
     /// <summary>
     /// The rows for the picture of another component that gives it the keys, for example the headings of a text. The window does not hear of this question,
-    /// so Tab does not go to it.
+    /// so Tab does not go to it. Without a height it is as high as it wants to be.
     /// </summary>
     List<Row> Inside(int width, int height, UiTheme theme);
 

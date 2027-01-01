@@ -144,6 +144,9 @@ public abstract class UiBlock<TSelf> : UiComponent where TSelf : UiBlock<TSelf>
     {
         List<Row> rows = PlainRows.Of(PlainLayout(width, theme));
         if (TitleText.Length > 0 && !DrawsTitle) rows.InsertRange(0, TextLayout.Wrap(PlainRows.Of(TitleRow(theme, theme.HeadingStyle)), width));
+        // Beside other parts everybody has to hear which one has the keys. A list says its name for that too, and not only the item with the cursor.
+        if (UiScreen.SaysFocus && this is IKeyTaker { HasFocus: true } part && rows.Count > 0 && (part is IQuestion { Name.Length: > 0 } || !rows.Exists(PlainRows.IsHere)))
+            rows[0] = PlainRows.Marked(rows[0], theme);
         return PlainRows.Within(rows, width);
     }
 

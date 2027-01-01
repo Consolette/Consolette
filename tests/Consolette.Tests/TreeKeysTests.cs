@@ -268,13 +268,23 @@ public sealed class TreeKeysTests
         UI.Plain = true;
         try
         {
-            Test(() => tree, keys => keys.Down().Left().See("""
-                shop
-                >   src, closed, 2 inside
+            Heard.Is("""
+                > shop
+                  src
+                    Program.cs
+                    util
+                      Text.cs
+                      Time.cs
                   tests
                     TextTests.cs
                   README.md
-                """.ReplaceLineEndings("\n")).Type("q"));
+                right: open, left: close, +: open all, -: close all, *: open all below
+                ?: all keys, q: close
+                [Down]
+                >   src
+                [Left]
+                >   src, closed, 2 inside
+                """, tree);
         }
         finally
         {

@@ -22,6 +22,9 @@ internal sealed class TimeParts
 
     public int Step { get => _step; set => _step = Math.Clamp(value, 1, 720); }
 
+    /// <summary>The keys of a time, for a window where nobody sees its parts.</summary>
+    public static (string Key, string Text)[] Keys => [("↑↓", "change"), ("←→", "next part"), ("0-9", "type")];
+
     /// <summary>The number of the part that the keys change.</summary>
     public int At { get; private set; }
 
@@ -200,6 +203,15 @@ internal sealed class TimeParts
         Part.Second => (seconds % 60).ToString("00", CultureInfo.InvariantCulture),
         _ => seconds < Day / 2 ? "AM" : "PM",
     };
+
+    /// <summary>"14:30, minutes": the time, and the part that the arrows change.</summary>
+    public Row InWords(UiTheme theme) => RowKit.Of(Text(), theme.AccentStyle.Bold(false)).Put(", " + Parts[At] switch
+    {
+        Part.Hour => Said("hours"),
+        Part.Minute => Said("minutes"),
+        Part.Second => Said("seconds"),
+        _ => Said("AM or PM"),
+    }, theme.MutedStyle);
 
     // ------------------------------------------------------------------ pictures
 

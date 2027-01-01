@@ -330,7 +330,7 @@ public abstract partial class DatePrompt<TSelf, TResult> : Prompt<TSelf, TResult
             return _typed.Show(room, active, theme.TextStyle, theme.MutedStyle, Caret.Style(theme), seen);
         }
 
-        bool line = DayLook.Shape == DatePickerShape.Line && room >= 12;
+        bool line = DayLook.Shape == DatePickerShape.Line && room >= 12 && !UI.Plain;
         Row row = RowKit.Of(TextOf(Day, line ? room - 4 : room), (active ? DayLook.Tone.Style(theme) : theme.TextStyle).Bold(active));
         if (line) row = Signs(RowKit.Of("‹ ", theme.MutedStyle).Put(row).Put(" ›", theme.MutedStyle), ConsoleKey.LeftArrow, ConsoleKey.RightArrow);
         return Note(row, theme, room);

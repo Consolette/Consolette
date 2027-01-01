@@ -27,7 +27,10 @@ public sealed partial class Pager : IKeyTaker
             if (_typing || _outline is not null) return [("Enter", "go there"), ("Esc", "back")];
             if (_word.Length > 0) return [("n", "next"), ("N", "previous"), ("Esc", "end search")];
             if (_follows && !_sticks) return [("End", "follow"), ("/", "search")];
-            return Headings.Count > 1 ? [("/", "search"), ("o", "headings")] : [("/", "search")];
+            List<(string, string)> keys = [("/", "search")];
+            if (Headings.Count > 1) keys.Add(("o", "headings"));
+            if (UI.Plain && _text?.Rows.Count > _page) keys.Insert(0, PageKey); // nobody sees there that the text goes on
+            return keys;
         }
     }
 
@@ -46,5 +49,5 @@ public sealed partial class Pager : IKeyTaker
     internal void Replace(UiComponent content) => (_content, _rereads) = (content.ToRead, true);
 
     /// <summary>The rows for the picture of another component. The window does not hear of this pager, so Tab does not go to it.</summary>
-    internal List<Row> Inside(int width, int height, UiTheme theme) => Layout(width, height, theme);
+    internal List<Row> Inside(int width, int height, UiTheme theme) => IsSaid ? SaidPage(width, theme) : Layout(width, height, theme);
 }

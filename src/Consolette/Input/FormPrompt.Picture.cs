@@ -11,7 +11,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, room));
+        if (UI.Plain) return With(theme, body: (room, _) => PlainBody(theme, active, room), keys: room => LastLine(room, theme));
         return With(theme, body: (room, rows) => Body(theme, active, room, rows), keys: room => LastLine(room, theme));
     }
 
@@ -33,6 +33,8 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
     /// <summary>The word of the button as the name of a key: "Save" is "save", and "OK" stays as it is.</summary>
     private string SendWord => _submit is not { Length: > 0 } word ? Said("send") : word.Length > 1 && char.IsUpper(word[1]) ? word : char.ToLowerInvariant(word[0]) + word[1..];
+
+    private string ButtonText => PageBeside(1) is not null ? Said("Next") : _submit is { Length: > 0 } ? _submit : Said("Submit");
 
     /// <summary>One field with everything that belongs to it.</summary>
     private readonly record struct Block(List<Row> Rows, bool HasCursor);
@@ -99,7 +101,7 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
         if (HasButton)
         {
-            string text = $" {(PageBeside(1) is null ? _submit is { Length: > 0 } ? _submit : Said("Submit") : Said("Next"))} ";
+            string text = $" {ButtonText} ";
             Row button = OnButton && active ? PromptLook.Button(text, true, theme)
                 : RowKit.Of("[", theme.MutedStyle).Put(text, theme.TextStyle).Put("]", theme.MutedStyle);
             if (clicks) button = ClickMap.Mark(button, this, 0);

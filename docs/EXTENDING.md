@@ -114,7 +114,7 @@ public sealed class PinBox() : CustomPrompt<string>("PIN")
 
 In a form it is one field more: `new Form("New card").Text("name", "Name").Question("pin", new PinBox())`.
 
-What you can add when you need it: `Start(value)` puts the question at its default, `Show(answer)` is the text of an answer, `Keys` are the names of the keys below the question (`protected override IReadOnlyList<(string Key, string What)> Keys => [("←→", "change")];`), `Words` says how to answer in plain mode, and `AnswerNow()` answers without Enter.
+What you can add when you need it: `Start(value)` puts the question at its default, `Show(answer)` is the text of an answer, `Keys` are the names of the keys below the question (`protected override IReadOnlyList<(string Key, string What)> Keys => [("←→", "change")];`), `Words` says how to answer in plain mode, and `AnswerNow()` answers without Enter. In a window for a screen reader the texts of `Draw` are said again when they change. With `Words` it is the text of `Show`, as soon as there is a right answer.
 
 ## A part that takes keys
 
@@ -158,6 +158,8 @@ public sealed class Counter(string name) : UiPart, IKeyTaker
 ```
 
 That is the picture for a pipe. In a window a ▸ stands before the part with the keys. A key that you do not use goes on to the program. When your part takes text, let `IsTyping` say so: then a letter is a letter, also when it is a key of the program. Keep the part in a variable, because `UI.FullScreen(() => …)` asks for the picture again and again.
+
+Somebody with a screen reader hears "> small 0", and after a key only the rows that are new: "> small 1". So write what a key changes into the text, and not only into a color.
 
 In a window with `keys.Mouse()` a click gives the focus to the part. `TakeClick` is only for a part that also does something then; leave it out otherwise.
 `Column` and `Row` say where it was clicked, and `TakeDrag` hears where the pointer goes until the button is up:

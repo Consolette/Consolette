@@ -36,7 +36,8 @@ public sealed partial class PasswordBox : TextPrompt<PasswordBox, string>
         return this;
     }
 
-    private protected override string? MaskText => _isShown ? null : _mask;
+    // One bullet alone would be the beginning of an item there.
+    private protected override string? MaskText => _isShown ? null : UI.Plain && _mask == "•" ? "*" : _mask;
 
     private protected override bool IsSecret => true;
 

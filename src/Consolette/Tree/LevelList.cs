@@ -431,6 +431,14 @@ internal abstract partial class LevelList
             LevelLine here = _lines[_line];
             bool group = here.Kind == LevelKind.Node && CanClose(here.Node);
             if (here.Kind == LevelKind.More) yield return ("Enter", "show more");
+            else if (UI.Plain)
+            {
+                // Who listens would hear other names after every step, so they are the same on every line.
+                if (Listens) yield return ("Enter", "choose");
+                if (!HasGroups()) yield break;
+                foreach ((string, string) key in ((string, string)[])[("→", "open"), ("←", "close"), ("+", "open all"), ("-", "close all"), ("*", "open all below")]) yield return key;
+                yield break;
+            }
             else if (group) yield return here.Node.IsClosed ? ("→", "open") : ("←", "close");
             else if (Listens) yield return ("Enter", "choose");
             if (!group || here.Node.IsClosed)

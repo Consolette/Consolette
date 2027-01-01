@@ -24,7 +24,7 @@ public static partial class UI
     /// <summary>
     /// Shows one component in the whole window, for example a <see cref="Split"/> with lists and texts that work:
     /// <c>UI.FullScreen(layout, keys => keys.On("r", "reload", Reload))</c>. Its parts can change at any time. Without keys of your own there is no
-    /// line with their names.
+    /// line with their names, only <see cref="UI.Plain"/> always says how to close the window.
     /// </summary>
     public static bool FullScreen(UiComponent content, Action<ScreenKeys>? keys = null, TimeSpan? every = null)
     {
@@ -47,7 +47,7 @@ public sealed partial class UiScreen
     {
         ArgumentNullException.ThrowIfNull(draw);
         var known = new ScreenKeys();
-        if (keys is null) known.ShowKeys(false);
+        if (keys is null) known.ShowKeys(_plain && UI.Plain); // who only listens has to hear how it is closed
         else keys(known);
         (ScreenKeys? before, bool handedOut, bool mouse, bool changed) = (_keys, _handsOut, _mouse, false);
         (_keys, _handsOut) = (known, true);
@@ -69,10 +69,11 @@ public sealed partial class UiScreen
             }
 
             known.Finish();
+            if (_plain) Draw(); // what the last key has changed is said while the parts still have the keys
         }
         finally
         {
-            (_keys, _handsOut) = (before, handedOut);
+            (_ended, _keys, _handsOut) = (_draw, before, handedOut);
             if (changed) Mouse(mouse);
         }
     }
@@ -137,6 +138,7 @@ public sealed partial class UiScreen
         if (key.Key == ConsoleKey.Escape || KeyText.Matches("q", key)) keys.Close();
         else if (keys.IsShown && (key.Key == ConsoleKey.F1 || KeyText.Matches("?", key))) ShowAllKeys(keys);
         else if (keys.Any && KeyText.Matches("Ctrl+P", key)) keys.AsPalette().Run();
+        else if (_plain && KeyText.Matches("Ctrl+L", key)) SayAgain();
         else return false;
         return true;
     }
@@ -169,6 +171,7 @@ public sealed partial class UiScreen
         bool typing = here is { IsTyping: true };
         if (HasTab && !Takes("Tab")) yield return ("Tab", "next part");
         if (all && keys.Any) yield return ("Ctrl+P", "find a command");
+        if (all && _plain && !keys.Uses("Ctrl+L")) yield return ("Ctrl+L", "say all of it again");
         if (typing || !keys.Uses("?")) yield return (typing ? "F1" : "?", "all keys");
         if (!typing && !keys.Uses("q")) yield return ("q", "close");
         else if (!keys.Uses("Esc") && !Takes("Esc") && Marked is null) yield return ("Esc", "close");
@@ -189,10 +192,18 @@ public sealed partial class UiScreen
 
         internal override IEnumerable<UiComponent> Nested => [content];
 
+        // The keys of the active part have a line of their own: when only they are new, only they are said.
         internal override ScreenBuffer Draw(int width)
         {
             if (!screen._plain || !keys.IsShown) return content.Draw(width);
-            return new Stack(content, Help([.. screen.NamesOf(keys), .. screen.OfPart(keys), .. screen.General(keys, all: false)])).Draw(width);
+            ScreenBuffer page = content.Draw(width); // first, because a part knows its keys only when it is drawn
+            var names = new Stack();
+            if (screen.OfPart(keys) is var part && part.Any()) names.Add(Help([.. part]));
+            ScreenBuffer below = names.Add(Help([.. screen.NamesOf(keys), .. screen.General(keys, all: false)])).Draw(width);
+            var all = ScreenBuffer.Create(width, page.Height + below.Height);
+            all.Copy(page, 0, 0, 0, page.Height);
+            all.Copy(below, 0, page.Height, 0, below.Height);
+            return all;
         }
 
         internal override List<Row> Fill(int width, int height)

@@ -67,6 +67,8 @@ public sealed partial class Section : UiBlock<Section>, IKeyTaker
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => _folds.Take(key);
 
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys => _folds.Keys;
+
     bool IKeyTaker.TakeClick(UiClick click) => _folds.Click(click.Item);
 
     private protected override bool IsAscii => _folds.Style.Ascii;
@@ -149,6 +151,8 @@ public sealed partial class Accordion : UiBlock<Accordion>, IKeyTaker
     bool IKeyTaker.HasFocus { get => _folds.HasFocus; set => _folds.HasFocus = value; }
 
     bool IKeyTaker.TakeKey(ConsoleKeyInfo key) => _folds.Take(key);
+
+    IEnumerable<(string Key, string Text)> IKeyTaker.Keys => _folds.Keys;
 
     bool IKeyTaker.TakeClick(UiClick click) => _folds.Click(click.Item);
 

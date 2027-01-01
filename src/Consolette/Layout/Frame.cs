@@ -8,7 +8,7 @@ internal sealed class Frame(PaneStyle look, UiTheme theme)
     public UiStyle? Border { get; set; }
     public int Sides { get; init; } = 1;
     public int Rows { get; init; }
-    public Row Title { get; init; } = [];
+    public Row Title { get; set; } = [];
     public Row Footer { get; init; } = [];
     public TextAlignment FooterAlignment { get; init; }
 

@@ -158,7 +158,7 @@ internal static class PromptLook
         else if (Hanging() is { Count: > 0 } below) after.AddRange(below);
         else if (parts.Body is null) after.AddRange(help);
         if (parts.Body is not null) top.AddRange(help);
-        if (!bare && parts.Keys?.Invoke(Math.Max(1, room - indent)) is { Count: > 0 } keys) end.AddRange(Indented([keys], indent));
+        if (parts.Keys?.Invoke(Math.Max(1, room - indent)) is { Count: > 0 } keys) end.AddRange(Indented([keys], indent));
 
         List<Row> Hanging()
         {
@@ -287,10 +287,12 @@ internal static class PromptLook
 
     /// <summary>
     /// The keys and what they do: "↑↓ move   Enter choose   Esc cancel". What does not fit is left out. How to finish and how to leave are
-    /// worth more than the arrows, which everybody tries; the way to finish is worth more than the text in front too.
+    /// worth more than the arrows, which everybody tries; the way to finish is worth more than the text in front too. In words nothing is left out, but
+    /// no text stands in front, because a key that changes it would say all of them again.
     /// </summary>
     public static Row Keys(int width, string before, UiTheme theme, params (string Key, string What)[] keys)
     {
+        if (UI.Plain) return KeyHelp.Own(keys).InWords(theme);
         Row row = RowKit.Of(before, theme.AccentStyle.Bold(false));
         int used = row.Columns();
         (string Key, string What)[] said = [.. SaidKeys(keys)];

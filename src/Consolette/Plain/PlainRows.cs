@@ -9,6 +9,69 @@ namespace Consolette;
 /// </summary>
 internal static class PlainRows
 {
+    /// <summary>What stands before the row, the item or the field where the user is. Who hears the picture does not see a color.</summary>
+    public const string Here = "> ";
+
+    /// <summary>More rows than <see cref="Most"/> nobody would like to hear at once. A window says one page of them.</summary>
+    public const int Most = 40, Page = 20;
+
+    /// <summary>What stands before the other rows of a long text that has the mark, so that they belong to it.</summary>
+    private const string Behind = "  ";
+
+    /// <summary>True for a row that begins with <see cref="Here"/>.</summary>
+    public static bool IsHere(Row row) => row.Count > 0 && (row[0].Text.StartsWith(Here, StringComparison.Ordinal) || (row.Count == 1 && row[0].Text == ">")); // an empty line
+
+    /// <summary>True for the same text, when the cursor has come to it or has left it. The mark is the only thing that is different then.</summary>
+    public static bool IsSame(string a, string b)
+    {
+        if (a == b) return true;
+        // A component of a program often keeps the place of the mark free.
+        if (a.Length == b.Length) return HasPlace(a) && HasPlace(b) && a.AsSpan(Here.Length).SequenceEqual(b.AsSpan(Here.Length));
+        (string longer, string text) = a.Length > b.Length ? (a, b) : (b, a);
+        return longer.Length == text.Length + Here.Length && longer.EndsWith(text, StringComparison.Ordinal) && HasPlace(longer);
+
+        static bool HasPlace(string row) => row.StartsWith(Here, StringComparison.Ordinal) || row.StartsWith(Behind, StringComparison.Ordinal);
+    }
+
+    /// <summary>The columns for a text that can get the mark. It has the same rows with the mark and without it.</summary>
+    public static int RoomFor(int width, int indent = 0) => Math.Max(1, width - Here.Length - indent);
+
+    /// <summary>The name of the part that has the keys, or of what it stands in.</summary>
+    public static Row Marked(Row name, UiTheme theme) => RowKit.Of(Here, theme.AccentStyle).Put(name);
+
+    /// <summary>Adds the rows of a text that the cursor can stand on.</summary>
+    public static void Add(List<Row> rows, List<Row> text, bool isHere, UiTheme theme, int indent = 0)
+    {
+        UiScreen.IsOne(text);
+        for (int i = 0; i < text.Count; i++)
+            rows.Add(RowKit.Of(!isHere ? string.Empty : i == 0 ? Here : Behind, theme.AccentStyle).Put(RowKit.Space(indent), default).Put(text[i]));
+    }
+
+    /// <summary>A row of something that belongs to a text above it. Its mark stays at the edge, where everybody looks for it.</summary>
+    public static Row Indented(Row row, int indent)
+    {
+        if (!IsHere(row)) return RowKit.Of(RowKit.Space(indent), default).Put(row);
+        return RowKit.Of(Here, row[0].Style).Put(RowKit.Space(indent), default).Put(row.Take(Here.Length, int.MaxValue));
+    }
+
+    /// <summary>The beginning of a text that is only there to be looked at.</summary>
+    public static List<Row> Start(List<Row> rows, UiTheme theme) => rows.Count <= Page ? rows
+        : [.. rows[..(Page - 1)], RowKit.Of(Said($"… {rows.Count - Page + 1} more rows"), theme.MutedStyle)];
+
+    /// <summary>The rows that a window says: all of them, or the page with this one. So a step changes one row, and not all of them.</summary>
+    public static (int First, int End) PageOf(int at, int count)
+    {
+        if (count <= Most) return (0, count);
+        int first = Math.Max(0, at) / Page * Page;
+        return (first, Math.Min(count, first + Page));
+    }
+
+    /// <summary>How many rows the list has above its page.</summary>
+    public static Row MoreAbove(int count, UiTheme theme) => RowKit.Of(Said($"{count:N0} more above"), theme.MutedStyle);
+
+    /// <summary>How many rows the list has below its page.</summary>
+    public static Row MoreBelow(int count, UiTheme theme) => RowKit.Of(Said($"{count:N0} more below"), theme.MutedStyle);
+
     /// <summary>The rows without anything that is drawn.</summary>
     public static List<Row> Of(List<Row> rows)
     {
@@ -39,7 +102,13 @@ internal static class PlainRows
     {
         if (!rows.Exists(row => row.Columns() > width)) return rows;
         var all = new List<Row>(rows.Count + 1);
-        foreach (Row row in rows) all.AddRange(TextLayout.Wrap(row, width));
+        foreach (Row row in rows)
+        {
+            List<Row> text = TextLayout.Wrap(row, width);
+            UiScreen.IsOne(text);
+            all.AddRange(text);
+        }
+
         return all;
     }
 
@@ -52,10 +121,11 @@ internal static class PlainRows
         bool same = true;
         foreach (TextSegment part in row) same &= Ascii.IsValid(part.Text);
         if (same) return row;
+        bool some = false, both = row.Exists(part => part.Text.AsSpan().IndexOfAny(Empty) >= 0);
         var plain = new Row(row.Count);
         foreach (TextSegment part in row)
         {
-            string text = Of(part.Text, out bool some);
+            string text = Of(part.Text, both, out some);
             drawn |= some;
             plain.Put(text, some && string.IsNullOrWhiteSpace(text) ? default : part.Style);
         }
@@ -64,9 +134,15 @@ internal static class PlainRows
     }
 
     /// <summary>A text with words instead of signs.</summary>
-    public static string Of(string text) => Of(text, out _);
+    public static string Of(string text) => Of(text, text.AsSpan().IndexOfAny(Empty) >= 0, out _);
 
-    private static string Of(string text, out bool drawn)
+    /// <summary>
+    /// Signs that are not filled. When one of them stands in a row with full ones, all together say how much there is of something. The same is true for two
+    /// full ones beside each other, such as in a hidden text. A single one is only the beginning of an item.
+    /// </summary>
+    private const string Empty = "○◯□◇";
+
+    private static string Of(string text, bool both, out bool drawn)
     {
         drawn = false;
         if (Ascii.IsValid(text)) return text;
@@ -84,15 +160,16 @@ internal static class PlainRows
                 plain.Append(' '); // lines, blocks and braille dots
                 drawn = true;
             }
-            else if (c < '\u0080' || (i + 1 < text.Length && text[i + 1] == '\ufe0f') || Word(c) is not { } word) plain.Append(c); // an emoji has a name of its own
+            else if (c < '\u0080' || (i + 1 < text.Length && text[i + 1] == '\ufe0f') || Word(c, both || (i > 0 && text[i - 1] == c) || (i + 1 < text.Length && text[i + 1] == c)) is not { } word) plain.Append(c); // an emoji has a name of its own
             else plain.Append(word);
         }
 
         return plain.ToString();
     }
 
-    private static string? Word(char c) => c switch
+    private static string? Word(char c, bool counts) => c switch
     {
+        '●' or '◉' or '■' or '◆' or '•' when counts => "*",
         '✓' or '✔' => Said("ok"),
         '✗' or '✘' or '✖' => Said("failed"),
         '⚠' => Said("warning:"),

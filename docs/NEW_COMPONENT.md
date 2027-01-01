@@ -49,6 +49,13 @@ Every public member has a `/// <summary>`: one or two short sentences, and an ex
 
 With `UI.Plain` (or `CONSOLETTE_PLAIN=1`, for screen readers) nothing is drawn: the base takes the rows of a component, removes lines and blocks and writes words instead of signs (`PlainRows`). A text or a table needs nothing else. A component that says something only with a drawing, such as a chart, says it in words: override `PlainLayout` in `src/Consolette/Plain/`, for example "api-1: 93". Look at it with `CONSOLETTE_PLAIN=1 dotnet run ...`. `PlainSweepTests` draws the whole catalog this way.
 
+A window says all of itself once, and after a key only the rows that are new. So a component that works in a window tells where its user is and what a key has changed:
+
+- `PlainRows.Add(rows, text, isHere, theme)` puts "> " before the item with the cursor. A long text stays one text for whoever listens.
+- A list shows the page from `PlainRows.PageOf`, with `MoreAbove` and `MoreBelow`.
+- A question that is a drawing says its value with `Told`, and `ChangesWith` names the keys that change it.
+- `Heard.Is("""…""", component)` is the test: the whole talk, with `[Down]` for a key and below it what is said then.
+
 ## Data for other programs
 
 A command with `--json` writes data and no pictures. A component that shows records, such as a table, a list or a tree, says so in `src/Consolette/Data/`: `HasData` is true and `WriteData` writes them, all of them and with their own types. A component that holds others names them in `Nested`, so the data in it is found; `NestedTests` finds the ones that forget it. A picture of one value, such as a `Badge` in a cell, only needs `WriteData`. Everything else is for people and needs nothing. A native program without `.Json()` carries nothing of this.

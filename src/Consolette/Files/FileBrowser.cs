@@ -499,7 +499,7 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     public PromptParts View(UiTheme theme, bool active)
     {
         Open();
-        PromptParts list = Inside(theme, active);
+        PromptParts list = ((IQuestion)this).Inside(theme, active);
         return With(theme, field: list.Field, body: (room, left) =>
         {
             // In a very low window the files are more important than the path.
@@ -538,13 +538,14 @@ internal sealed class FileBrowser() : ListPrompt<FileBrowser, FileItem, IReadOnl
     /// <summary>What does not fit is left out, so the keys that nobody can guess come first.</summary>
     public (string Key, string Text)[] LineKeys()
     {
+        // Who hears the names would hear them again with every step from a folder to a file, so there they stay the same.
         bool opens = EnterOpens;
         var keys = new List<(string, string)>();
         if (_many) keys.Add((IsFiltered ? "Tab" : "Space", "choose"));
-        keys.Add(("Enter", opens ? "open" : _many ? "done" : "choose"));
+        keys.Add(("Enter", opens && !IsSpoken ? "open" : _many ? "done" : "choose"));
         if (opens && _chosen.Count > 0) keys.Add(("Ctrl+D", "done"));
         if (Rules.Parent(_folder!) is not null) keys.Add(("←", "up"));
-        if (!opens && Current?.Value is { IsFolder: true } at && !ReferenceEquals(at, Here)) keys.Add(("→", "open"));
+        if (IsSpoken ? Kind != FileKind.Files : !opens && Current?.Value is { IsFolder: true } at && !ReferenceEquals(at, Here)) keys.Add(("→", "open"));
         return [.. keys];
     }
 

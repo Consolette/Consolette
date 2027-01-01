@@ -559,14 +559,26 @@ public sealed class DataKeysTests
         UI.Plain = true;
         try
         {
-            Test(() => json, keys => keys.Down(2).Left().See("""
+            Heard.Is("""
                 Order
-                5 values
+                > 5 values
                   id: 7
-                >   customer: closed, 2 values
+                  customer: { "name": "Ann", "city": "London" }
                   tags: ["new", "paid"]
                   items: 3 items
-                """.ReplaceLineEndings("\n")).Type("q"), 60, 60);
+                    [0]: { "name": "Tea", "price": 4.5 }
+                    [1]: { "name": "Cup", "price": 12 }
+                    [2]: { "name": "Pot", "price": 30 }
+                  note: null
+                right: open, left: close, +: open all, -: close all, *: open all below
+                ?: all keys, q: close
+                [Down]
+                >   id: 7
+                [Down]
+                >   customer: { "name": "Ann", "city": "London" }
+                [Left]
+                >   customer: closed, 2 values
+                """, json);
         }
         finally
         {

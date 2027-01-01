@@ -1245,7 +1245,7 @@ The user decides with variables, for every program:
 | Variable | What it does |
 |---|---|
 | `NO_COLOR=1`, `FORCE_COLOR=1`, `2` or `3` | no colors, or 16, 256 or all colors, also in a pipe |
-| `CONSOLETTE_PLAIN=1` | for screen readers: words instead of signs, lists instead of charts, no movement, questions line by line. `UI.Plain = true` does it in the code. An AI agent that runs the program in a terminal gets it by itself, `0` switches it off |
+| `CONSOLETTE_PLAIN=1` | for screen readers: words instead of signs, lists instead of charts, no movement, questions line by line. In a window the keys work as always: `> London` is the place where you are, after a key only what is new is said, and Ctrl+L says all of it again. `UI.Plain = true` does it in the code. An AI agent that runs the program in a terminal gets it by itself, `0` switches it off |
 | `CONSOLETTE_BACKGROUND=light` or `dark` | the background, when the terminal does not say it |
 | `CONSOLETTE_PICTURES=blocks`, `kitty` or `sixel` | how pictures are drawn |
 | `CONSOLETTE_NOTIFY=30` | a message on the desktop, when somebody has waited longer than these seconds and the program is done, goes wrong or asks something. `0` never |

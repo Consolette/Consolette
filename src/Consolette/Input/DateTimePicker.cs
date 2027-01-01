@@ -112,7 +112,7 @@ public sealed partial class DateTimePicker : DatePrompt<DateTimePicker, DateTime
 
     private protected override (string Key, string What)[] ChangesWith => _onTime ? [("↑↓", "change")] : base.ChangesWith;
 
-    private protected override IEnumerable<(string Key, string Text)> PartKeys => _onTime ? [] : base.PartKeys;
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => !_onTime ? base.PartKeys : IsSpoken ? TimeParts.Keys : [];
 
     private protected override bool Use(ConsoleKeyInfo key)
     {

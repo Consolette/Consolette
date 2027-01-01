@@ -133,9 +133,14 @@ public abstract partial class CustomPrompt<T> : Prompt<CustomPrompt<T>, T>
 
     private protected override bool IsDrawn => Words.Length > 0;
 
+    /// <summary>As long as there is no value, such as after the second of four digits, a picture with one row says how far it is.</summary>
+    private protected override Row Told(UiTheme theme) =>
+        !TryRead(out _, out _) && Picture(IsFocused, Draw)?.RowsFor(200) is [var row] ? row : base.Told(theme);
+
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         Begin();
+        if (IsSpoken && Words.Length > 0) return With(theme, below: (room, _) => RowKit.Wrap(Words, theme.MutedStyle, room), keys: room => PromptLook.Keys(room, string.Empty, theme, [.. Keys, ("Enter", "take")]));
         UiComponent picture = Picture(active, Draw) ?? throw new InvalidOperationException($"{GetType().Name}.Draw() returned null.");
         Func<int, Row> keys = room => PromptLook.Keys(room, string.Empty, theme, [.. Keys, ("Enter", "take")]);
         // A frame and a sign need some of the columns.

@@ -144,6 +144,7 @@ public sealed partial class Confirm : Prompt<Confirm, bool>
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
         if (_typed is not null) return WordParts(theme, active);
+        if (IsSpoken) return With(theme, field: _ => Told(theme), gap: " ", keys: Keys(theme, "←→"));
         if (UI.Plain)
         {
             Row choice = RowKit.Of(HasDefault ? Said($"({YesText} or {NoText}, Enter is {(Value ? YesText : NoText)})") : Said($"({YesText} or {NoText})"), theme.MutedStyle);

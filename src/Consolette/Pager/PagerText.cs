@@ -57,7 +57,7 @@ internal sealed class PagerText
         {
             width = wraps ? width : Math.Max(width, Widest);
             List<Row> made = UiScreen.Still(() => content.RowsFor(width)); // the pager has the keys
-            int head = Math.Min(content.HeadRows(width), made.Count);
+            int head = UI.Plain ? 0 : Math.Min(content.HeadRows(width), made.Count); // there a row says the names of its columns itself
             List<Row> body = made.GetRange(head, made.Count - head);
             return new PagerText(body, body, null, made.GetRange(0, head));
         }

@@ -92,7 +92,33 @@ public static class TerminalExamples
                 UI.Plain = false;
                 new Columns(normal.InPane("Normal"), plain.InPane("Plain")).Print();
                 """),
+        Example.Of("Terminal", "A window in words", "The keys work in it as always. The sign > stands where the user is, and after a key only what is new is said.",
+            () => Talk().InPane("What is said"),
+            code: """
+                var towns = new Select<string>("Town").Items("London", "Leeds", "York");
+                UI.Plain = true;
+                Recording talk = UI.Test(
+                    () => UI.FullScreen(towns),
+                    keys => keys.Down().Down().Type("q"),
+                    width: 40);
+                UI.Plain = false;
+                talk.InPane("What is said").Print();
+                """),
     ];
+
+    private static Recording Talk()
+    {
+        bool before = UI.Plain;
+        try
+        {
+            UI.Plain = true;
+            return UI.Test(() => UI.FullScreen(new Select<string>("Town").Items("London", "Leeds", "York")), keys => keys.Down().Down().Type("q"), width: 40);
+        }
+        finally
+        {
+            UI.Plain = before;
+        }
+    }
 
     private static void Report()
     {

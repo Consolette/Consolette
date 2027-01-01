@@ -8,7 +8,10 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>While somebody types, at most so many items are read from closed branches.</summary>
     private const int MostRead = 10_000;
 
-    private bool _folds, _allRead;
+    private bool _folds, _allRead, _hadBranches;
+
+    /// <summary>True when branches open and close. Nobody can do that in a list that is answered with a line of text, so all of them are open there.</summary>
+    private bool OpensBranches => _folds && (!UI.Plain || IsSpoken);
     private Func<string, T>? _makes;
     private Node? _new;
     private (string Text, T Value)? _made;
@@ -174,8 +177,9 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     /// <summary>How many items are in a closed group: "Europe 12".</summary>
     private string SizeOf(Node node) => !_folds || node.HasValue || node.IsNew || node.Size == 0 ? string.Empty : "  " + node.Size.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>What the arrows and Enter do on this row, for the line with the keys.</summary>
-    private (string Key, string What)[] FoldKeys => !Folds || EnterOpens || _at is not { } node ? []
+    /// <summary>What the arrows and Enter do on this row, for the line with the keys. Who listens would hear other names after every step, so there they stay.</summary>
+    private (string Key, string What)[] FoldKeys => IsSpoken ? Folds ? [("→", "open"), ("←", "close")] : []
+        : !Folds || EnterOpens || _at is not { } node ? []
         : HasBelow(node) ? [node.IsUnfolded ? ("←", "close") : ("→", "open")]
         : node.Depth > 0 ? [("←", "up")] : [];
 

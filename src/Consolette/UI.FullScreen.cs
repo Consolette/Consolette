@@ -328,29 +328,8 @@ public sealed partial class UiScreen : IDisposable
         throw new OperationCanceledException("The screen is closed.");
     }
 
-    // In plain mode a picture is normal text: it comes at the start and after a key, when it is another one than before.
-    private string? _spoken;
     private bool _pressed, _isClicked;
     private ConsoleKeyInfo _key;
-
-    private void Speak()
-    {
-        UiComponent picture = _draw!();
-        string text = WithParts(() => picture.TextOf(Width));
-        _pressed = false;
-        if (text == _spoken) return;
-        if (_spoken is not null) _output.WriteLine();
-        _spoken = text;
-        _speaks = this;
-        try
-        {
-            _output.Print(picture);
-        }
-        finally
-        {
-            _speaks = null;
-        }
-    }
 
     private void DrawNow()
     {
@@ -550,7 +529,7 @@ public sealed partial class UiScreen : IDisposable
     internal void PrintLast()
     {
         if (_draw is null) return;
-        if (_plain) Speak();
+        if (_plain && _draw != _ended) Speak();
         else if (!_interactive) PrintForPipe(_draw);
     }
 

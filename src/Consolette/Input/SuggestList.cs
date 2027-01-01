@@ -189,6 +189,24 @@ internal sealed class SuggestList
         return rows;
     }
 
+    /// <summary>The same for a window of <see cref="UI.Plain"/>, with a mark for the one that the arrows have reached.</summary>
+    public List<Row> Say(UiTheme theme, int room)
+    {
+        int count = Math.Min(MostRows, _found.Count);
+        _top = Math.Clamp(_at < 0 ? _top : Math.Clamp(_top, _at - count + 1, _at), 0, _found.Count - count);
+        var rows = new List<Row>();
+        if (_top > 0) rows.Add(PlainRows.MoreAbove(_top, theme));
+        for (int i = _top; i < _top + count; i++)
+        {
+            Row row = RowKit.Of(_found[i].Item.Text, theme.TextStyle);
+            if (_found[i].Item.Help.Length > 0) row.Put(", " + _found[i].Item.Help, theme.MutedStyle);
+            PlainRows.Add(rows, TextLayout.Wrap(row, PlainRows.RoomFor(room)), i == _at, theme);
+        }
+
+        if (_top + count < _found.Count) rows.Add(PlainRows.MoreBelow(_found.Count - _top - count, theme));
+        return rows;
+    }
+
     /// <summary>What can be typed, as a sentence for people who hear the screen.</summary>
     public static string InWords(IReadOnlyList<Suggestion> items)
     {

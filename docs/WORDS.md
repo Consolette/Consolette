@@ -61,6 +61,7 @@ A list with commas, such as the months, needs the same number of names. `MMMM yy
 A new name is possible too.
 A secret text is not copied
 A text with spaces needs quotes.
+AM or PM
 All places are taken. Please try again later.
 An AI agent starts this command by itself. Its list of servers needs this:
 Arguments
@@ -78,6 +79,7 @@ Ctrl+T hides it
 Ctrl+T shows it
 Ctrl+V has the text, the clipboard does not
 Ctrl+Z and Enter end the text.
+Details
 Did you mean {0}?
 Done
 Done. It wrote nothing.
@@ -383,21 +385,26 @@ info:
 it cannot be read
 key {0}
 last day
+left
 left/right
 letter
 like 2026-12-28
 loading
 mark
 mark all rows
+marked
 menu
 middle
 min
+minutes
 month
 move
 near {0}
 needed
 new
 new line
+new lines
+new rows
 next
 next field
 next page
@@ -440,14 +447,19 @@ or
 or the variable {0}
 original size
 other end
+page {0} of {1}
 paused
 paused:
 previous
 put down
+right
 run
 running:
+say all of it again
 search
+search:
 sec
+seconds
 send
 show all
 show it
@@ -457,6 +469,8 @@ size
 skipped
 skipped:
 skipped: {0}
+some chosen
+some on
 sort
 sort by {0}
 sorted by
@@ -469,9 +483,12 @@ stopping
 switch
 tab
 take
+taken
 taken back
 taking back
 text to look for
+the lower one
+the upper one
 there is no such file
 there is no such folder
 this folder
@@ -520,6 +537,8 @@ yesterday
 {0} lines
 {0} lines became one
 {0} marked
+{0} more above
+{0} more below
 {0} must be from {1} to {2}, not "{3}".
 {0} must be from {1} to {2}.
 {0} needs a value: {1} <{2}>

@@ -19,11 +19,26 @@ public abstract partial class Prompt<TSelf, TResult> : IKeyTaker
     }
 
     /// <summary>
+    /// True in a window of <see cref="UI.Plain"/>. The keys work there, so the question says what it shows now. Everywhere else it says how to answer with a
+    /// line of text.
+    /// </summary>
+    private protected bool IsSpoken { get; private set; }
+
+    /// <summary>The value in words, for a question that shows it as a drawing everywhere else.</summary>
+    private protected virtual Row Told(UiTheme theme) => ((IQuestion)this).Summary(theme);
+
+    /// <summary>
     /// Why the last key has done nothing, for a question that says it in front of the names of its keys. Where it does not name them it stands below.
     /// </summary>
     private protected virtual string Warning => string.Empty;
 
-    List<Row> IQuestion.Inside(int width, int height, UiTheme theme) => Layout(width, height, theme);
+    PromptParts IQuestion.Inside(UiTheme theme, bool active)
+    {
+        IsSpoken = UI.Plain && UiScreen.IsSpoken;
+        return Inside(theme, active);
+    }
+
+    List<Row> IQuestion.Inside(int width, int height, UiTheme theme) => height == int.MaxValue ? Layout(width, theme) : Layout(width, height, theme);
 
     /// <summary>True while a letter belongs to a text, so it is not a key of the program.</summary>
     private protected virtual bool IsTyping => false;
@@ -410,6 +425,8 @@ public abstract partial class CustomPrompt<T>
 public abstract partial class WordPrompt<TSelf, TResult>
 {
     private protected override bool TakesTab => true; // it takes a suggestion
+
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => SuggestionKeys;
 }
 
 public abstract partial class FormPrompt<TSelf, TResult>
@@ -444,7 +461,15 @@ public abstract partial class FormPrompt<TSelf, TResult>
 
 public abstract partial class DatePrompt<TSelf, TResult>
 {
-    private protected override IEnumerable<(string Key, string Text)> PartKeys => IsTyping ? [("Esc", "back")] : [];
+    // Everybody sees in a calendar what the arrows do. Who does not see it hears it.
+    private protected override IEnumerable<(string Key, string Text)> PartKeys
+    {
+        get
+        {
+            (string, string)[] keys = IsSpoken ? [("←→", "day"), ("↑↓", "week"), ("PgUp/PgDn", "month"), ("0-9", "type")] : [];
+            return IsTyping ? [.. keys, ("Esc", "back")] : keys;
+        }
+    }
 
     private protected override bool ShowsAll()
     {

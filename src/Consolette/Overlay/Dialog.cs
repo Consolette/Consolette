@@ -351,11 +351,12 @@ public sealed partial class Dialog : Prompt<Dialog, string>
 
     private protected override LayerPlace? OnTop => new(Shape.Overlay, Shape.Spot, Shape.Wide);
 
-    private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme, body: (room, rows) => Content(theme, active, room, rows));
+    private protected override PromptParts Inside(UiTheme theme, bool active) =>
+        With(theme, body: (room, rows) => IsSpoken ? [.. Content(theme, active, room, rows), .. SaidButtons(theme, active, room)] : Content(theme, active, room, rows));
 
     private protected override string? EnterDoes => _inForm ? "next" : null;
 
-    private protected override (string Key, string What)[] ChangesWith => _inForm ? _form!.Inner.ChangesWith : Buttons.Count == 1 ? [] : [(Lined && _hidden == 0 ? "↑↓" : "←→", "move")];
+    private protected override (string Key, string What)[] ChangesWith => _inForm ? _form!.Inner.ChangesWith : Buttons.Count == 1 ? [] : [(Lined && _hidden == 0 && !IsSpoken ? "↑↓" : "←→", "move")];
 
     private bool Lined { get; set; }
 
@@ -480,7 +481,7 @@ public sealed partial class Dialog : Prompt<Dialog, string>
             PromptParts parts = ((IQuestion)_form!).Inside(theme, active && _inForm);
             if (parts.Question.Count > 0) rows.Add(parts.Question);
             rows.AddRange(parts.Body!(room, left == int.MaxValue ? left : Math.Max(1, left - rows.Count)));
-            if (parts.Problem.Length > 0) rows.AddRange(RowKit.Wrap("✗ " + parts.Problem, theme.ErrorStyle.Bold(false), room));
+            if (parts.Problem.Length > 0) rows.AddRange(RowKit.Wrap(UI.Plain ? PlainLooks.Error(parts.Problem) : "✗ " + parts.Problem, theme.ErrorStyle.Bold(false), room));
         }
 
         _hidden = rows.Count > left && _form is null ? rows.Count - Math.Max(1, left - 1) : 0;

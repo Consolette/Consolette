@@ -48,7 +48,6 @@ public sealed partial class UiScreen
     }
 
     [ThreadStatic] private static Meeting? _meeting;
-    [ThreadStatic] private static UiScreen? _speaks; // it writes a picture as normal text
     [ThreadStatic] private static bool _isStill;
     [ThreadStatic] private static int _active;
 
@@ -127,11 +126,11 @@ public sealed partial class UiScreen
     internal static bool TakesKeys(ILevelView view)
     {
         if (_isStill || !view.HasLevels) return false;
-        return _meeting is { } now ? now.All || view.HasOwnKeys : _speaks is { } screen && (screen._handsOut || view.HasOwnKeys);
+        return _meeting is { } now && (now.All || view.HasOwnKeys);
     }
 
     /// <summary>True when the picture is written as normal text after every key, for a screen reader or a very simple terminal.</summary>
-    internal static bool IsSpoken => (_meeting?.Screen ?? _speaks) is { _plain: true };
+    internal static bool IsSpoken => _meeting is { Screen._plain: true };
 
     /// <summary>False when the window has no colors, so a background cannot be seen there.</summary>
     internal static bool HasColors => _meeting?.Screen._output.Colors != ColorMode.None;
@@ -166,6 +165,9 @@ public sealed partial class UiScreen
 
     /// <summary>True when there are several parts, so everybody has to see which one gets the keys.</summary>
     internal static bool ShowsFocus => _meeting is { Several: true };
+
+    /// <summary>True when everybody has to hear it, in <see cref="UI.Plain"/>.</summary>
+    internal static bool SaysFocus => _meeting is { Several: true, Screen._plain: true } && UI.Plain;
 
     // ------------------------------------------------------------------ for frames around the parts
 

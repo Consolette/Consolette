@@ -52,8 +52,9 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
         Appears();
         View view = TakeOver();
         return With(theme,
-            field: InForm && _filtering ? room => FilterLine(theme, active, room) : null,
-            body: (room, left) => UI.Plain ? PlainRowsOf(view, theme, room) : Body(view, theme, active, room, left));
+            field: InForm && _filtering && !UI.Plain ? room => FilterLine(theme, active, room) : null,
+            body: (room, left) => IsSpoken ? SaidRows(view, theme, active, room) : UI.Plain ? PlainRowsOf(view, theme, room) : Body(view, theme, active, room, left),
+            keys: UI.Plain ? room => PromptLook.Keys(room, string.Empty, theme, LineKeysIn(view)) : null);
     }
 
     private List<Row> Body(View view, UiTheme theme, bool active, int room, int left)
@@ -476,10 +477,13 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
             _editor.Text.Length == 0 ? Said("words to look for") : string.Empty));
     }
 
+    /// <summary>The name of the column that a key sorts by.</summary>
+    private string ColumnOf(GridRows<T> data) => data.Columns[Math.Clamp(_column, 0, data.Columns.Count - 1)].Spec.Header.PlainText;
+
     private (string Key, string What)[] LineKeysIn(View view)
     {
         GridRows<T> data = view.Rows;
-        string column = data.Columns[Math.Clamp(_column, 0, data.Columns.Count - 1)].Spec.Header.PlainText;
+        string column = ColumnOf(data);
         if (view.Anchor >= 0) return MarkKeys;
         if (_inHead) return [("Enter", Said($"sort by {column}")), ("←→", "column"), ("↓", "back")];
         if (_filtering && !TakesWhileFiltering) return [("Enter", "done"), ("Esc", "show all"), ("↑↓", "move")];

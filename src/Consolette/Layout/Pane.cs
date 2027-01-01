@@ -139,7 +139,9 @@ public sealed class Pane : UiBlock<Pane>
         {
             // Without a frame the title is a heading above the content.
             List<Row> head = TitleText.Length > 0 && height != 1 ? TextLayout.Wrap(TitleRow(theme, _titleStyle ?? theme.HeadingStyle), width) : [];
+            int before = UiScreen.FocusMark;
             List<Row> bare = height > 0 ? _content.Fill(width, Math.Max(1, height - head.Count)) : _content.RowsFor(width);
+            if (head.Count > 0 && UiScreen.SaysFocus && UiScreen.HasFocusSince(before)) head[0] = PlainRows.Marked(head[0], theme);
             if (head.Count > 0) bare = [.. _titleAlignment is { } side ? Areas.Across(head, width, side) : head, .. bare];
             if (height > 0 && bare.Count > height) bare.RemoveRange(height, bare.Count - height);
             return bare;
@@ -159,7 +161,12 @@ public sealed class Pane : UiBlock<Pane>
         int columns = Math.Max(1, width - frame.Across), mark = UiScreen.FocusMark;
         List<Row> rows = height > frame.Down ? _content.Fill(columns, height - frame.Down) : _content.RowsFor(columns);
         if (note) Areas.Limit(rows, columns, height - frame.Down, theme);
-        if (UiScreen.HasFocusSince(mark) && _borderStyle is null && _style is { BorderTone: null, Gradient: false }) frame.Border = theme.AccentStyle.Bold(false);
+        if (UiScreen.HasFocusSince(mark))
+        {
+            if (_borderStyle is null && _style is { BorderTone: null, Gradient: false }) frame.Border = theme.AccentStyle.Bold(false);
+            if (UiScreen.SaysFocus && frame.Title.Count > 0) frame.Title = PlainRows.Marked(frame.Title, theme);
+        }
+
         if (!whole) width = Math.Clamp(Math.Max(RowKit.Widest(rows) + frame.Across, frame.LeastWidth), 1, width);
         return frame.Around(rows, width, height, _least);
     }

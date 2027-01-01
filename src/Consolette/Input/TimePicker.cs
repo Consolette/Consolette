@@ -92,6 +92,8 @@ public sealed partial class TimePicker : Prompt<TimePicker, TimeOnly>
 
     private protected override (string Key, string What)[] ChangesWith => [("↑↓", "change")];
 
+    private protected override IEnumerable<(string Key, string Text)> PartKeys => IsSpoken ? TimeParts.Keys : [];
+
     private protected override bool Use(ConsoleKeyInfo key)
     {
         if (key.KeyChar is not ('n' or 'N') || key.Modifiers is ConsoleModifiers.Control or ConsoleModifiers.Alt) return Begun().Use(key);

@@ -46,12 +46,22 @@ public sealed partial class KeyHelp
     private protected override List<Row> PlainLayout(int width, UiTheme theme)
     {
         // All keys are a list. The few keys at the end of a screen stand in one line.
-        Row[] keys = [.. _keys.Select(k => PlainLooks.Pair(k.Key.Row(theme, theme.AccentStyle), k.Text.Row(theme, theme.TextStyle)))];
-        if (_all) return [.. keys.SelectMany(key => TextLayout.Wrap(key, width))];
-        var row = new Row();
-        foreach (Row key in keys) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(key);
-        return TextLayout.Wrap(row, width);
+        if (_all) return [.. _keys.SelectMany(key => TextLayout.Wrap(InWords(key.Key, key.Text, theme), width))];
+        List<Row> line = TextLayout.Wrap(InWords(theme), width);
+        UiScreen.IsOne(line);
+        return line;
     }
+
+    /// <summary>"up/down: move, Enter: take" in one row, however long it is.</summary>
+    internal Row InWords(UiTheme theme)
+    {
+        var row = new Row();
+        foreach (var (key, text) in _keys) row.Put(row.Count > 0 ? ", " : string.Empty, theme.MutedStyle).Put(InWords(key, text, theme));
+        return row;
+    }
+
+    private static Row InWords(StyledLine key, StyledLine text, UiTheme theme) =>
+        key.Row(theme, theme.AccentStyle).ConvertAll(part => new TextSegment(PlainLooks.Key(part.Text), part.Style)).Put(": ", theme.AccentStyle).Put(text.Row(theme, theme.TextStyle));
 }
 
 public sealed partial class Callout
@@ -164,8 +174,10 @@ public sealed partial class Split
         {
             foreach (SplitArea part in area.Shown()) Add(part);
             if (area.Shown().Count > 0) return;
+            int mark = UiScreen.FocusMark;
             List<Row> own = area.Content?.RowsFor(width) ?? RowKit.Wrap(area.Name, theme.MutedStyle, width);
-            if (area.Head is { } head) own = [.. TextLayout.Wrap(head.Row(theme, theme.HeadingStyle), width), .. own];
+            if (area.Head?.Row(theme, theme.HeadingStyle) is { } head)
+                own = [.. TextLayout.Wrap(UiScreen.SaysFocus && UiScreen.HasFocusSince(mark) ? PlainRows.Marked(head, theme) : head, width), .. own];
             if (own.Count == 0) return;
             if (rows.Count > 0) rows.Add([]);
             rows.AddRange(own);
@@ -227,6 +239,9 @@ public sealed partial class Accordion
 
 internal sealed partial class Folds
 {
+    /// <summary>The names of the keys for a window that is only heard. Everybody else sees them in the sign before a title.</summary>
+    public IEnumerable<(string Key, string Text)> Keys => !UI.Plain ? [] : sections.Count > 1 ? [("↑↓", "move"), ("→", "open"), ("←", "close")] : [("→", "open"), ("←", "close")];
+
     /// <summary>"Network, closed", and an open one has its content below the title.</summary>
     public List<Row> Say(int width, UiTheme theme)
     {
@@ -234,11 +249,11 @@ internal sealed partial class Folds
         var rows = new List<Row>();
         foreach (Section section in sections)
         {
-            Row title = RowKit.Of(HasFocus && sections.Count > 1 && section == sections[At] ? "> " : string.Empty, theme.AccentStyle).Put(section.NameRow(theme, theme.TextStyle.Bold()));
+            Row title = section.NameRow(theme, theme.TextStyle.Bold());
             if (section.NoteRow(theme) is { Count: > 0 } note) title.Put(", ", theme.MutedStyle).Put(note);
             if (!section.IsOpen) title.Put(", " + Said("closed"), theme.MutedStyle);
-            rows.AddRange(TextLayout.Wrap(title, width));
-            if (section.IsOpen) rows.AddRange(section.ContentRows(width - indent).Select(row => RowKit.Of(RowKit.Space(indent), default).Put(row)));
+            PlainRows.Add(rows, TextLayout.Wrap(title, PlainRows.RoomFor(width)), HasFocus && sections.Count > 1 && section == sections[At], theme);
+            if (section.IsOpen) rows.AddRange(section.ContentRows(width - indent).Select(row => PlainRows.Indented(row, indent)));
         }
 
         return rows;

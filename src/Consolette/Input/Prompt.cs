@@ -480,25 +480,27 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     {
         Row question = IsBare ? [] : _label!.Row(theme, theme.TextStyle.Bold());
         bool words = UI.Plain && IsDrawn;
-        string hint = words && HasDefault ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : Aside;
+        string hint = !words ? Aside : HasDefault && !IsSpoken ? string.Concat(Describe(_default!, theme).Select(s => s.Text)) : string.Empty;
         if (question.Count > 0 && hint.Length > 0) question.Put($" ({hint})", theme.MutedStyle);
         if (question.Count > 0 && _seconds >= 0 && ShowsSeconds) question.Put($" {_seconds.ToString(CultureInfo.InvariantCulture)} s", theme.WarningStyle);
         if (Marking is { MarkKeys: { Length: > 0 } marked } marking && (keys is not null || marking.MayAddRow)) keys = room => PromptLook.Keys(room, string.Empty, theme, marked);
         return new PromptParts
         {
             Question = question,
-            Field = words ? null : field,
+            Field = !words ? field : IsSpoken ? room => Told(theme) : null,
             IsTyped = typed,
             FieldRoom = fieldRoom,
             Gap = gap,
             Body = words ? null : body,
             Below = below,
             OpenRows = openRows,
-            Keys = UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle)
+            Keys = IsSpoken ? keys is not null && KeysWanted && _focused != false ? _ => keys(1000) : null // only the ones that work now. A long text wraps
+                : IsBare ? null
+                : UI.Plain && !InForm && HowTo.Length > 0 ? _ => RowKit.Of(HowTo, theme.MutedStyle)
                 : _byLine ? HowToAnswer(theme)
                 : KeysShown && !UI.Plain ? keys : null,
             Help = _help?.Row(theme, theme.MutedStyle) ?? [],
-            Problem = _problem.Length == 0 && (InForm || !KeysShown) ? Warning : _problem,
+            Problem = _problem.Length == 0 && (InForm || UI.Plain || !KeysShown) ? Warning : _problem,
             Refused = _refused,
             Busy = _busy.Length > 0 ? _busy : _stage == PromptStage.Checking ? "⠋ " + Said("checking") : string.Empty,
         };
@@ -524,7 +526,7 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
         {
             PromptStage.Done => [PromptLook.Done(PlainLabel(theme), Describe(_answer!, theme), Look, theme)],
             PromptStage.Cancelled => [PromptLook.Cancelled(PlainLabel(theme), Said("cancelled"), Look, theme)],
-            _ when UI.Plain => PromptLook.Draw(Inside(theme, _focused ?? true), Look, width, _limit, theme),
+            _ when UI.Plain => PromptLook.Draw(((IQuestion)this).Inside(theme, _focused ?? true), Look, width, _limit, theme),
             _ => Paint(theme, _focused ?? true, width, _limit),
         };
     }
@@ -829,8 +831,6 @@ public abstract partial class Prompt<TSelf, TResult> : UiBlock<TSelf>, IFormInpu
     }
 
     Row IQuestion.Label(UiTheme theme) => _label?.Row(theme, theme.TextStyle) ?? [];
-
-    PromptParts IQuestion.Inside(UiTheme theme, bool active) => Inside(theme, active);
 
     Row IQuestion.ShowAnswer(UiTheme theme) => _answer is null ? [] : Describe(_answer, theme);
 }

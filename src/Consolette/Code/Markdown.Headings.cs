@@ -18,6 +18,23 @@ public sealed partial class Markdown
             .Default(here).ShowKeys(false).OnAnswer(onAnswer);
     }
 
+    // The lines of the drawing go away, so the headings stand further up.
+    private protected override List<Row> PlainLayout(int width, UiTheme theme)
+    {
+        List<Row> rows = Layout(width, theme), said = Of(0, rows.Count);
+        int from = 0, at = 0;
+        Headings = [.. Headings.Select(heading =>
+        {
+            at += Of(from, heading.Row + 1).Count - 1;
+            from = heading.Row;
+            return heading with { Row = at };
+        })];
+        DrawnRows = said.Count;
+        return said;
+
+        List<Row> Of(int first, int end) => PlainRows.Within(PlainRows.Of(rows.GetRange(first, end - first)), width);
+    }
+
     private void Keep(List<MarkdownPlace> headings, int rows, Row title, bool framed)
     {
         // The first heading can stand in the line of the frame. Everything else begins one row below it.

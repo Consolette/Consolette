@@ -23,7 +23,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
     private protected override PromptParts Inside(UiTheme theme, bool active)
     {
-        if (!ReferenceEquals(theme, _theme)) Restructured(); // the names are in the colors of the theme
+        if (!ReferenceEquals(theme, _theme) || _hadBranches != OpensBranches) Restructured(); // the names are in the colors of the theme
         Build();
         _own.Check(TypingFilters);
         MeasureNames();
@@ -38,7 +38,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     private (string Key, string What)[] KeysFor(string arrows)
     {
         (string Key, string What)[] keys = KeyNames;
-        if (EnterOpens) keys = [.. keys.Select(key => key.Key == "Enter" ? ("Enter", _at!.IsUnfolded ? "close" : "open") : key)];
+        if (EnterOpens && !IsSpoken) keys = [.. keys.Select(key => key.Key == "Enter" ? ("Enter", _at!.IsUnfolded ? "close" : "open") : key)];
         List<(string, string)> all = [.. keys];
         all.InsertRange(IsMulti ? 2 : Math.Min(1, all.Count), [.. FoldKeys, .. _own.Names, .. _menu is null ? [] : ItemMenu<T>.Names]);
         all.Insert(IsMulti ? 2 : 0, (arrows, "move"));
@@ -87,7 +87,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
 
     private List<Row> Body(UiTheme theme, bool active, int room, int left)
     {
-        if (UI.Plain) return PlainList(theme, room);
+        if (UI.Plain) return IsSpoken ? SaidList(theme, active, room) : PlainList(theme, room);
         if (_preview is null || _at is not { HasValue: true }) return List(theme, active, room, left);
         int page = Math.Min(left, _pageSize ?? (HasArea ? left : RowsOfAPicture));
         UiComponent? preview = _preview(_at.Value);
@@ -234,6 +234,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult>
     {
         get
         {
+            if (IsSpoken) return PlainRows.Page;
             if (_pageOfArea > 0) return _pageOfArea;
             MeasureNames();
             int each = (HasTwoRows ? 2 : 1) + Math.Max(0, ListLook.Gap);

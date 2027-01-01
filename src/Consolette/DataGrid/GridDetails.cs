@@ -147,6 +147,7 @@ public abstract partial class GridPrompt<TSelf, T, TResult>
     /// <summary>Rows below a line with a title.</summary>
     private static List<Row> Titled(string title, List<Row> rows, int room, UiTheme theme)
     {
+        if (UI.Plain) return [.. RowKit.Wrap(title, theme.HeadingStyle, room), .. rows];
         Row line = RowKit.Of("── ", theme.BorderStyle).Put(RowKit.Shorten(title, Math.Max(1, room - 6)), theme.HeadingStyle).Put(" ", default);
         return [line.Put(RowKit.Repeat('─', room - line.Columns()), theme.BorderStyle), .. rows];
     }

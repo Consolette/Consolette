@@ -407,7 +407,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
     private protected override bool IsAscii => ListLook.Ascii || base.IsAscii;
 
-    private protected override string Aside => UI.Plain ? base.Aside : string.Empty;
+    private protected override string Aside => UI.Plain && !IsSpoken ? base.Aside : string.Empty;
 
     /// <summary>The items of the filtered list, without the names of groups.</summary>
     private List<Node> Open()
@@ -454,8 +454,8 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
 
         UiTheme theme = ThemeManager.Current;
         bool read = !_textsAreRead || !ReferenceEquals(theme, _theme);
-        (_textsAreRead, _theme) = (true, theme);
-        if (_folds && (IsFiltered || UI.Plain)) ReadAll();
+        (_textsAreRead, _theme, _hadBranches) = (true, theme, OpensBranches);
+        if (_folds && (IsFiltered || !OpensBranches)) ReadAll();
         _isBuilt = true;
         Node root = _groupBy.Length > 0 ? Grouped() : _root;
         _all = [];
@@ -558,7 +558,7 @@ public abstract partial class ListPrompt<TSelf, T, TResult> : Prompt<TSelf, TRes
         if (words.Length == 0 || !FiltersItself)
         {
             if (typed && !FiltersItself) _at = null;
-            _view = _folds && !UI.Plain ? Unfolded() : [.. _all]; // nobody opens a branch in a list that is only read
+            _view = OpensBranches ? Unfolded() : [.. _all];
         }
         else
         {

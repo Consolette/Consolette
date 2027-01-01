@@ -182,11 +182,16 @@ public sealed partial class DateSpanPicker : DatePrompt<DateSpanPicker, DateSpan
         return null;
     }
 
+    private Row Field(UiTheme theme, bool active, int room)
+    {
+        if (_first is not { } first) return DayRow(theme, active, room).Put(room >= 24 && !IsTyping ? RowKit.Of(" – …", theme.MutedStyle) : []);
+        if (!IsTyping) return Span(Ordered(first, _last ?? Day), DayLook.Tone.Style(theme).Bold(active), theme, room);
+        Row row = RowKit.Of(TextOf(first, 11), theme.TextStyle).Put(" – ", theme.MutedStyle);
+        return row.Put(DayRow(theme, active, Math.Max(4, room - row.Columns())));
+    }
+
     private protected override PromptParts Inside(UiTheme theme, bool active) => With(theme,
-        field: room => _first is not { } first ? DayRow(theme, active, room).Put(room >= 24 && !IsTyping ? RowKit.Of(" – …", theme.MutedStyle) : [])
-            : IsTyping ? RowKit.Of(TextOf(first, 11), theme.TextStyle).Put(" – ", theme.MutedStyle) is var row ? row.Put(DayRow(theme, active, Math.Max(4, room - row.Columns()))) : []
-            : Span(Ordered(first, _last ?? Day), DayLook.Tone.Style(theme).Bold(active), theme, room),
-        fieldRoom: 16, openRows: 8,
+        field: room => Field(theme, active, room), fieldRoom: 16, openRows: 8,
         body: DayLook.Shape == DatePickerShape.Line ? null : (room, rows) => Days(theme, active, room, rows),
         keys: room => DayKeys(theme, room));
 }

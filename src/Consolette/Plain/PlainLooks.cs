@@ -47,6 +47,13 @@ internal static class PlainLooks
         _ => Said("skipped:"),
     };
 
+    /// <summary>The name of a key. In a text an arrow leads to something, here it is the key itself.</summary>
+    public static string Key(string name)
+    {
+        name = PlainRows.Of(name);
+        return name.EndsWith("->", StringComparison.Ordinal) ? name[..^2] + Said("right") : name.EndsWith("<-", StringComparison.Ordinal) ? name[..^2] + Said("left") : name;
+    }
+
     /// <summary>"error: " and what is wrong.</summary>
     public static string Error(string problem) => $"{Said("error:")} {problem}";
 

@@ -4,6 +4,7 @@ namespace Consolette;
 public sealed partial class Pager
 {
     private UiComponent? _outline; // the list, while it is open
+    private int _heading = -1;     // the one where the user has gone to, as long as no other key scrolls
 
     private IReadOnlyList<MarkdownPlace> Headings => (_content as Markdown)?.Headings ?? [];
 
@@ -17,16 +18,20 @@ public sealed partial class Pager
         {
             _outline = _content.HeadingList(this, headings.LastOrDefault(heading => RowOf(heading) <= _top, headings[0]), heading =>
             {
-                _top = RowOf(heading);
+                GoToHeading(RowOf(heading));
                 _outline = null;
             });
             return true;
         }
 
+        // A text that is only heard can stand on one page. There the headings are a way through it as well.
+        int from = _heading >= 0 && UI.Plain ? _heading : _top;
         IEnumerable<int> rows = headings.Select(RowOf);
-        _top = key == ']' ? rows.FirstOrDefault(row => row > _top, _top) : rows.LastOrDefault(row => row < _top, 0);
+        GoToHeading(key == ']' ? rows.FirstOrDefault(row => row > from, from) : rows.LastOrDefault(row => row < from, 0));
         return true;
     }
+
+    private void GoToHeading(int row) => (_top, _heading, _isReached) = (row, row, true);
 
     private bool? ChooseHeading(ConsoleKeyInfo key)
     {

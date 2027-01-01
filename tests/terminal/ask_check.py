@@ -137,6 +137,15 @@ switch (args[0])
         Console.WriteLine("city " + UI.Select("City", ["London", "Durham", "Leeds"]));
         Console.WriteLine("sure " + UI.Confirm("Go on?"));
         break;
+    case "towns":
+        var towns = new Select<string>("Town").Items(["London", "Durham", "Leeds"]);
+        string state = "3 towns";
+        UI.FullScreen(() => new Stack(towns, state), keys => keys.On("d", "delete", () =>
+        {
+            if (UI.Confirm("Delete it?")) state = "2 towns";
+        }));
+        Console.WriteLine("over");
+        break;
 }
 
 // A busy computer starts a thread late. .NET locks its reader as long as somebody waits for a key.
@@ -259,7 +268,7 @@ class Asked:
             if press and KEY.encode() in self.raw and len(self.raw) > press[0]:
                 late.append((time.time(), press[1]))
                 press = None
-            if typed and typed[0][0].encode() in self.raw:
+            if typed and (typed[0][0].encode() in self.raw or typed[0][0] in self.text):
                 if termios.tcgetattr(master)[3] & termios.ECHO: self.shows.append(typed[0][0])
                 late.append((time.time() + 0.1, typed.pop(0)[1]))
         said = os.read(result, 100).split() if gone else []
@@ -274,7 +283,11 @@ class Asked:
         process.wait()
         os.close(result)
         shutil.rmtree(folder)
-        self.text = re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
+
+    @property
+    def text(self):
+        """What a person reads, without the codes."""
+        return re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[_P][^\x1b]*\x1b\\|[=>78])", "", self.raw.decode("utf-8", "replace")).replace("\r", "")
 
     def window(self):
         """The last picture of a full window, in a terminal that shows the codes of kitty as text."""
@@ -325,10 +338,27 @@ def theme(run):
     return found and found[1]
 
 
-def is_plain(run):
+def is_plain(run, unseen=rb"\x1b\[\?1[hl]"):
     """No picture that is drawn again, no other screen, no lines and no signs."""
-    return not re.search(rb"\x1b\[\??[0-9;]*[ABCDHJKfhl]", re.sub(rb"\x1b\[\?1[hl]", b"", run.raw)) and not re.search("[\u2500-\u259f\u2800-\u28ff✓✗]", run.text)
+    return not re.search(rb"\x1b\[\??[0-9;]*[ABCDHJKfhl]", re.sub(unseen, b"", run.raw)) and not re.search("[\u2500-\u259f\u2800-\u28ff✓✗]", run.text)
 
+
+WINDOW = rb"\x1b\[\?((1|2004)[hl]|25h)"  # how the arrows and a paste come, and at the end the cursor is there for certain
+TOWNS = """
+Town
+> London
+Durham
+Leeds
+3 towns
+up/down: move, /: to filter
+d: delete, ?: all keys, q: close
+> Durham
+Delete it? (Yes or No)
+> yes
+Delete it? Yes
+2 towns
+over
+""".strip()
 
 # name, argument, the terminal, more, test, explanation
 CASES = [
@@ -405,6 +435,10 @@ CASES = [
     ("Plain: work", "work", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}}, lambda r: is_plain(r) and ASKS not in r.raw and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "Job\nstep 3", "\nApples      3\n")) and "step 1" not in r.text, "one line for every change, and blanks between two columns"),
     ("Plain: questions", "questions", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"Bolton\r"), ("error:", b"2\r"), ("Go on?", b"yes\r")]},
      lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True", "1. London\n2. Durham\n3. Leeds")) and "geheim" not in r.text and "Password" not in r.shows, "line by line, and the password is never seen, also when it is typed at once"),
+    ("Plain: a window", "towns", LIGHT, {"env": {"CONSOLETTE_PLAIN": "1"}, "typed": [("q: close", b"\x1b[B"), ("> Durham", b"d"), ("Yes or No", b"yes\r"), ("2 towns", b"q")]},
+     lambda r: is_plain(r, WINDOW) and r.same and r.text.strip() == TOWNS, "where the user is, and after a key only what is new"),
+    ("An AI agent: a window", "towns", LIGHT, {"env": {"AI_AGENT": "robot"}, "typed": [("q: close", b"\x1b[B"), ("> Durham", b"d"), ("Yes or No", b"yes\r"), ("2 towns", b"q")]},
+     lambda r: is_plain(r, WINDOW) and r.text.strip() == TOWNS, "the same as for a screen reader"),
     ("An AI agent: work", "work", LIGHT, {"env": {"AI_AGENT": "robot"}}, lambda r: is_plain(r) and all(w in r.text for w in ("running: Writing", "done: Reading", "done: Copy", "\nApples      3\n")), "one line for every change, as in plain mode"),
     ("An AI agent: questions", "questions", LIGHT, {"env": {"AI_AGENT": "robot"}, "typed": [("Password", b"geheim\r"), ("Leeds", b"2\r"), ("Go on?", b"yes\r")]},
      lambda r: is_plain(r) and all(w in r.text for w in ("secret 6", "city Durham", "sure True")), "it can answer with lines of text"),
