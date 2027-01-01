@@ -4,7 +4,7 @@ What has changed for people who use Consolette, the newest version first. The ve
 
 `tools/release.sh` writes this file from the commit messages. What the next release will bring: `python3 tools/release_notes.py`.
 
-## Next
+## 0.2.0 – 2027-01-01
 
 Whole programs in the terminal, now with the mouse, in the browser, and for AI agents.
 
@@ -16,6 +16,214 @@ Whole programs in the terminal, now with the mouse, in the browser, and for AI a
 - **Any command, drawn.** `docker ps | cui show` makes a table of it, and `git diff | cui show` colors the changes.
 - **Homebrew.** `brew install consolette/tap/cui` on macOS and Linux.
 - **Five programs to copy**: [a chat, a dashboard, a setup, a deploy and a log](https://github.com/Consolette/Consolette/tree/main/samples/Programs), each in one file with fewer than 100 lines.
+
+### 💥 You have to change something
+
+- end a command that prints something with exit code 0 ([20b0cb1d](https://github.com/Consolette/Consolette/commit/20b0cb1d))
+  Print() and the functions that show something give back nothing. The rows are component.Measure(UI.Output.Width).Height.
+- **cli**: read the time of cui countdown as on a kitchen timer ([e79dd224](https://github.com/Consolette/Consolette/commit/e79dd224))
+  `cui countdown 1:30` was an hour and a half. Write `1:30:00` or `1h30m` for that.
+
+**[From 0.1 to 0.2](https://github.com/Consolette/Consolette/wiki/Migration-guide#from-01-to-02)** shows every place with the old and the new code.
+
+### ⭐ New
+
+- say in a window for a screen reader where the user is ([a19fb44a](https://github.com/Consolette/Consolette/commit/a19fb44a))
+- show pictures in a full window with real pixels ([b9e44b6f](https://github.com/Consolette/Consolette/commit/b9e44b6f))
+- call somebody who looks at another window ([0e6a106d](https://github.com/Consolette/Consolette/commit/0e6a106d))
+- give the window a title and take it back at the end ([81bf9277](https://github.com/Consolette/Consolette/commit/81bf9277))
+- tell the terminal whether the program works, waits or is done ([6500aa07](https://github.com/Consolette/Consolette/commit/6500aa07))
+- give the text of another program without its colors ([c12a8367](https://github.com/Consolette/Consolette/commit/c12a8367))
+- write words and no drawings for an AI agent in a terminal ([5cbf0d6d](https://github.com/Consolette/Consolette/commit/5cbf0d6d))
+- write any object as JSON with UI.Json(order) ([2e5f4730](https://github.com/Consolette/Consolette/commit/2e5f4730))
+- **banner**: draw art from text and let it move ([639148c0](https://github.com/Consolette/Consolette/commit/639148c0))
+- **cli**: say in the help what a value can be ([6571083b](https://github.com/Consolette/Consolette/commit/6571083b))
+- **cli**: group the rows of cui table by a column ([345071d5](https://github.com/Consolette/Consolette/commit/345071d5))
+- **cli**: offer the commands of a program to AI agents as tools ([4bf2f054](https://github.com/Consolette/Consolette/commit/4bf2f054))
+- **cli**: make tables of chosen commands without another word ([ec9a4f8d](https://github.com/Consolette/Consolette/commit/ec9a4f8d))
+- **cli**: show the output of any command in the way that fits it ([497509ed](https://github.com/Consolette/Consolette/commit/497509ed))
+- **cli**: describe a program for others with --help --json ([07c23d3a](https://github.com/Consolette/Consolette/commit/07c23d3a))
+- **cli**: write the data of a command as JSON with --json ([7f1409aa](https://github.com/Consolette/Consolette/commit/7f1409aa))
+- **cli**: read the time of cui countdown as on a kitchen timer ([e79dd224](https://github.com/Consolette/Consolette/commit/e79dd224))
+- **cli**: install cui with Homebrew ([c6339786](https://github.com/Consolette/Consolette/commit/c6339786))
+- **grid**: read long details on the whole window ([b1cf3ed7](https://github.com/Consolette/Consolette/commit/b1cf3ed7))
+- **grid**: keep the cursor on its row when the values are new ([0791ce61](https://github.com/Consolette/Consolette/commit/0791ce61))
+- **grid**: add rows live and follow them ([6fa45786](https://github.com/Consolette/Consolette/commit/6fa45786))
+- **grid**: do something with the row that was clicked ([387f3b94](https://github.com/Consolette/Consolette/commit/387f3b94))
+- **input**: say in a form which key changes a field ([8a08f22d](https://github.com/Consolette/Consolette/commit/8a08f22d))
+- **input**: say with one word what Enter does in a window ([5b95c235](https://github.com/Consolette/Consolette/commit/5b95c235))
+- **input**: open a menu with the right button of the mouse ([5e4b9a59](https://github.com/Consolette/Consolette/commit/5e4b9a59))
+- **input**: let time pass at once in a test with keys.Wait(3) ([3d86b366](https://github.com/Consolette/Consolette/commit/3d86b366))
+- **input**: mark a text with the mouse ([2782ea4a](https://github.com/Consolette/Consolette/commit/2782ea4a))
+- **input**: mark, copy and cut a part of a typed text ([4f7b1bce](https://github.com/Consolette/Consolette/commit/4f7b1bce))
+- **input**: use a window with the mouse ([d8eba690](https://github.com/Consolette/Consolette/commit/d8eba690))
+- **layout**: let the user move the lines of a Split ([f92ef40e](https://github.com/Consolette/Consolette/commit/f92ef40e))
+- **layout**: show a hint beside the pointer ([32074035](https://github.com/Consolette/Consolette/commit/32074035))
+- **live**: let spinners, skeletons and bars move in a window ([930fba1c](https://github.com/Consolette/Consolette/commit/930fba1c))
+- **live**: use the whole mouse in a page of UI.Serve ([05d47917](https://github.com/Consolette/Consolette/commit/05d47917))
+- **live**: show a program in the browser with UI.Serve ([f68ce858](https://github.com/Consolette/Consolette/commit/f68ce858))
+- **live**: give every terminal over a connection its own settings ([21bb6e18](https://github.com/Consolette/Consolette/commit/21bb6e18))
+- **live**: give the terminal to another program with UI.Pause ([ffcae4c1](https://github.com/Consolette/Consolette/commit/ffcae4c1))
+- **showcase**: show the diff of a commit in the Git history ([eb3a206a](https://github.com/Consolette/Consolette/commit/eb3a206a))
+- **showcase**: add four live dashboards ([917d4c7e](https://github.com/Consolette/Consolette/commit/917d4c7e))
+- **showcase**: open the showcase in the browser ([0c5a796c](https://github.com/Consolette/Consolette/commit/0c5a796c))
+- **table**: mark rows and copy them into a spreadsheet ([5fcc8e68](https://github.com/Consolette/Consolette/commit/5fcc8e68))
+- **terminal**: know iTerm2 also through SSH ([1fcf6fc6](https://github.com/Consolette/Consolette/commit/1fcf6fc6))
+
+### 🐛 Fixed
+
+<details>
+<summary>Show all 107</summary>
+
+- know a terminal that forgets pictures in every process ([b8d60848](https://github.com/Consolette/Consolette/commit/b8d60848))
+- let somebody in as soon as another one leaves the browser ([4466d93c](https://github.com/Consolette/Consolette/commit/4466d93c))
+- keep soft shades in pictures with sixels ([b5e54104](https://github.com/Consolette/Consolette/commit/b5e54104))
+- show a title at once when the pause after the last one is over ([3bda2b30](https://github.com/Consolette/Consolette/commit/3bda2b30))
+- write UTF-8 into a pipe of Git Bash on Windows ([8ecd2fef](https://github.com/Consolette/Consolette/commit/8ecd2fef))
+- show the value of a Lazy and not a sentence of .NET ([29d2be43](https://github.com/Consolette/Consolette/commit/29d2be43))
+- end a command that prints something with exit code 0 ([20b0cb1d](https://github.com/Consolette/Consolette/commit/20b0cb1d))
+- keep hidden codes in a text away from the terminal ([650f26bc](https://github.com/Consolette/Consolette/commit/650f26bc))
+- **chart**: forget what a live chart with Last does not show any more ([7efa4569](https://github.com/Consolette/Consolette/commit/7efa4569))
+- **cli**: advise no option that already has a value ([3ec15f18](https://github.com/Consolette/Consolette/commit/3ec15f18))
+- **cli**: ask nobody in the test of a command line ([eb16f4de](https://github.com/Consolette/Consolette/commit/eb16f4de))
+- **cli**: name what can answer a question when nobody is there ([805d34eb](https://github.com/Consolette/Consolette/commit/805d34eb))
+- **cli**: end every call of an agent, also two with the same id ([9129bb6a](https://github.com/Consolette/Consolette/commit/9129bb6a))
+- **cli**: let no word of a batch file begin another command ([870a872c](https://github.com/Consolette/Consolette/commit/870a872c))
+- **cli**: show files, dates and found lines in Windows PowerShell ([b6299af1](https://github.com/Consolette/Consolette/commit/b6299af1))
+- **cli**: let the keys of cui work in the vi mode of every shell ([77111e42](https://github.com/Consolette/Consolette/commit/77111e42))
+- **cli**: forgive quotes in --show and an unfinished line with Alt+T ([885b43a9](https://github.com/Consolette/Consolette/commit/885b43a9))
+- **cli**: show objects in PowerShell as PowerShell knows them ([70f6a1b6](https://github.com/Consolette/Consolette/commit/70f6a1b6))
+- **cli**: give a command of an agent time to clean up ([bde078f1](https://github.com/Consolette/Consolette/commit/bde078f1))
+- **cli**: let Ctrl+C reach the command of cui spin on a busy computer ([9bd4cdd1](https://github.com/Consolette/Consolette/commit/9bd4cdd1))
+- **cli**: line up rows with colors and numbers like 1,234.56 ([0cb360da](https://github.com/Consolette/Consolette/commit/0cb360da))
+- **cli**: end the command of cui spin when Ctrl+C comes at its start ([79b80a79](https://github.com/Consolette/Consolette/commit/79b80a79))
+- **diff**: cut only the long head of a part and not its lines ([cb9e1657](https://github.com/Consolette/Consolette/commit/cb9e1657))
+- **grid**: name the slash where q closes the table ([4ed867df](https://github.com/Consolette/Consolette/commit/4ed867df))
+- **grid**: close the details with Esc before the table ([cc8451e5](https://github.com/Consolette/Consolette/commit/cc8451e5))
+- **grid**: say in the last line of a window what Enter does ([f32dfd49](https://github.com/Consolette/Consolette/commit/f32dfd49))
+- **grid**: show rows that come later as if they had always been there ([c0aab74a](https://github.com/Consolette/Consolette/commit/c0aab74a))
+- **grid**: let every thread change the rows while a grid is open ([e02ddcd4](https://github.com/Consolette/Consolette/commit/e02ddcd4))
+- **input**: hide typed keys in a window after su -c ([99b89108](https://github.com/Consolette/Consolette/commit/99b89108))
+- **input**: let keys.Wait see what a timer does at this moment ([f49067eb](https://github.com/Consolette/Consolette/commit/f49067eb))
+- **input**: let dialogs, forms and files work in a window like alone ([b7212c19](https://github.com/Consolette/Consolette/commit/b7212c19))
+- **input**: take a default only when it is a good answer ([a2cc9739](https://github.com/Consolette/Consolette/commit/a2cc9739))
+- **input**: name Enter in fields and forms by what it really does ([662bd2a7](https://github.com/Consolette/Consolette/commit/662bd2a7))
+- **input**: keep the name of Enter in the last line of a narrow window ([e94123bb](https://github.com/Consolette/Consolette/commit/e94123bb))
+- **input**: let nobody wait for a key while the terminal is asked ([97024660](https://github.com/Consolette/Consolette/commit/97024660))
+- **input**: do not ask the terminal while a thread waits for a key ([bcb1e013](https://github.com/Consolette/Consolette/commit/bcb1e013))
+- **input**: let a window wait for a real key ([4ff51827](https://github.com/Consolette/Consolette/commit/4ff51827))
+- **input**: copy in a browser what was marked while a program worked ([a8786764](https://github.com/Consolette/Consolette/commit/a8786764))
+- **input**: never read a late answer of the terminal as keys ([de6e1723](https://github.com/Consolette/Consolette/commit/de6e1723))
+- **input**: keep a default that comes before the range or the items ([947453fb](https://github.com/Consolette/Consolette/commit/947453fb))
+- **input**: never give a program a letter for a click or the wheel ([5f03fd75](https://github.com/Consolette/Consolette/commit/5f03fd75))
+- **input**: hear an answer that comes together with its question ([64750a13](https://github.com/Consolette/Consolette/commit/64750a13))
+- **input**: keep the clicks of several people apart ([1a29c6ef](https://github.com/Consolette/Consolette/commit/1a29c6ef))
+- **input**: let Ctrl+C end the work after a window with a marked text ([1f680890](https://github.com/Consolette/Consolette/commit/1f680890))
+- **input**: let Esc close only one thing while the mouse moves ([e62a0833](https://github.com/Consolette/Consolette/commit/e62a0833))
+- **input**: keep the message after Ctrl+C in a window ([d152417e](https://github.com/Consolette/Consolette/commit/d152417e))
+- **input**: let a question in a dialog work as if it was asked alone ([6e8bf548](https://github.com/Consolette/Consolette/commit/6e8bf548))
+- **input**: never show a password that is typed at once in plain mode ([d92ed957](https://github.com/Consolette/Consolette/commit/d92ed957))
+- **input**: answer the questions of a form together with it ([bb7d7a11](https://github.com/Consolette/Consolette/commit/bb7d7a11))
+- **input**: call nobody who has just cancelled a question ([a46b6e73](https://github.com/Consolette/Consolette/commit/a46b6e73))
+- **input**: let the time limit of a question begin when it is there ([1e2b86e7](https://github.com/Consolette/Consolette/commit/1e2b86e7))
+- **input**: do not wait for an answer where nobody sees the question ([9acfd625](https://github.com/Consolette/Consolette/commit/9acfd625))
+- **input**: jump over a whole emoji that begins with a sign ([f6ed7bf1](https://github.com/Consolette/Consolette/commit/f6ed7bf1))
+- **input**: let a list and a long text use all of their area ([e62c8ede](https://github.com/Consolette/Consolette/commit/e62c8ede))
+- **input**: never begin a day and time question in the past ([e184f074](https://github.com/Consolette/Consolette/commit/e184f074))
+- **input**: read clicks that arrive in several pieces ([ce3225fd](https://github.com/Consolette/Consolette/commit/ce3225fd))
+- **input**: keep codes of keys together over a slow line ([5c5892bb](https://github.com/Consolette/Consolette/commit/5c5892bb))
+- **layout**: make everything behind a question equally quiet ([ef2c0c4b](https://github.com/Consolette/Consolette/commit/ef2c0c4b))
+- **layout**: give clicks to the parts of a program ([9699616b](https://github.com/Consolette/Consolette/commit/9699616b))
+- **layout**: keep a click beside a list away from the list ([e293ab39](https://github.com/Consolette/Consolette/commit/e293ab39))
+- **live**: keep the last words of a slow handler for Ctrl+C ([b68f5ab7](https://github.com/Consolette/Consolette/commit/b68f5ab7))
+- **live**: forget what a step has said when it is taken back ([86b0e862](https://github.com/Consolette/Consolette/commit/86b0e862))
+- **live**: show a progress and steps in a window as they are now ([39ae9db9](https://github.com/Consolette/Consolette/commit/39ae9db9))
+- **live**: say only once in the browser that a program has ended ([a07c21d2](https://github.com/Consolette/Consolette/commit/a07c21d2))
+- **live**: forget the languages that only a browser has named ([1a699a68](https://github.com/Consolette/Consolette/commit/1a699a68))
+- **live**: see a port that is taken also on a busy Mac ([75281357](https://github.com/Consolette/Consolette/commit/75281357))
+- **live**: find a port that is really free on a Mac ([4b5c41f2](https://github.com/Consolette/Consolette/commit/4b5c41f2))
+- **live**: let a pause in a film last as long as it says ([deb2ecbe](https://github.com/Consolette/Consolette/commit/deb2ecbe))
+- **live**: begin the wait for a next try when it can be seen ([cd934218](https://github.com/Consolette/Consolette/commit/cd934218))
+- **live**: draw parts again as soon as another thread changes them ([73f007b5](https://github.com/Consolette/Consolette/commit/73f007b5))
+- **live**: let Ctrl+C end the program before the next step begins ([701b9d4e](https://github.com/Consolette/Consolette/commit/701b9d4e))
+- **live**: mark a text in a row that changes below the mouse ([99f7ce55](https://github.com/Consolette/Consolette/commit/99f7ce55))
+- **live**: name a new bar in a pipe only when it begins ([c5fced74](https://github.com/Consolette/Consolette/commit/c5fced74))
+- **live**: count what a progress bar was told before its end is set ([ea21a145](https://github.com/Consolette/Consolette/commit/ea21a145))
+- **live**: keep the keys of UI.Serve when a browser has extensions ([b248c3bc](https://github.com/Consolette/Consolette/commit/b248c3bc))
+- **live**: end a menu that comes again when the connection is closed ([d58f1e83](https://github.com/Consolette/Consolette/commit/d58f1e83))
+- **live**: let a line arrive in a program behind a spinner after a stop ([97b071f4](https://github.com/Consolette/Consolette/commit/97b071f4))
+- **live**: let a busy thread say late that a task begins later ([6654086d](https://github.com/Consolette/Consolette/commit/6654086d))
+- **live**: go on below the text of the shell after every stop ([c290c137](https://github.com/Consolette/Consolette/commit/c290c137))
+- **live**: hear Ctrl+Z in a window after a busy moment ([4a92f8bc](https://github.com/Consolette/Consolette/commit/4a92f8bc))
+- **live**: keep every line of a program on a busy computer ([f7223183](https://github.com/Consolette/Consolette/commit/f7223183))
+- **live**: show nothing else between two tries of a step ([350c5086](https://github.com/Consolette/Consolette/commit/350c5086))
+- **live**: end a program on Windows with everything that it started ([16e80592](https://github.com/Consolette/Consolette/commit/16e80592))
+- **live**: never say in a pipe that a waiting task begins ([9fef5b7b](https://github.com/Consolette/Consolette/commit/9fef5b7b))
+- **live**: show letters such as "ä" of other programs on Windows ([c88daa7b](https://github.com/Consolette/Consolette/commit/c88daa7b))
+- **live**: stop a program at once with Ctrl+Z when all threads are busy ([067622d2](https://github.com/Consolette/Consolette/commit/067622d2))
+- **live**: go on below the text of the shell after a stop by force ([24c92f04](https://github.com/Consolette/Consolette/commit/24c92f04))
+- **live**: give the next program a normal terminal after a progress ([6ddcb4c3](https://github.com/Consolette/Consolette/commit/6ddcb4c3))
+- **live**: show the lower window at once when the upper one ends ([691dd331](https://github.com/Consolette/Consolette/commit/691dd331))
+- **live**: let Ctrl+Z work on macOS while another program runs ([74e8bcf3](https://github.com/Consolette/Consolette/commit/74e8bcf3))
+- **live**: keep what is typed out of a window and a question ([7c167f1d](https://github.com/Consolette/Consolette/commit/7c167f1d))
+- **live**: show at once what a part does with a key ([b44b8062](https://github.com/Consolette/Consolette/commit/b44b8062))
+- **live**: take a pasted text in a full screen as a text ([c2155af6](https://github.com/Consolette/Consolette/commit/c2155af6))
+- **pager**: keep the keys of a text while its headings are open ([7414c42a](https://github.com/Consolette/Consolette/commit/7414c42a))
+- **pager**: stay at the same row when the theme changes ([ce944cab](https://github.com/Consolette/Consolette/commit/ce944cab))
+- **pager**: scroll with the wheel in a loop of the program ([4d4ab857](https://github.com/Consolette/Consolette/commit/4d4ab857))
+- **showcase**: leave no git behind in the folder of a repository ([efbe2f54](https://github.com/Consolette/Consolette/commit/efbe2f54))
+- **showcase**: say "1 commit" for a history with one commit ([322e3629](https://github.com/Consolette/Consolette/commit/322e3629))
+- **showcase**: read "Ctrl+D" as a key without Shift ([47b1e8ee](https://github.com/Consolette/Consolette/commit/47b1e8ee))
+- **showcase**: copy a marked text with Ctrl+C ([838e0bd1](https://github.com/Consolette/Consolette/commit/838e0bd1))
+- **showcase**: record many uploads the same every time ([00f6e680](https://github.com/Consolette/Consolette/commit/00f6e680))
+- **showcase**: open the best page after a search ([59278ab5](https://github.com/Consolette/Consolette/commit/59278ab5))
+- **table**: keep numbers in JSON beside a cell over several columns ([48f06f03](https://github.com/Consolette/Consolette/commit/48f06f03))
+- **table**: show a line break with its blanks as one blank ([b6aeb0e9](https://github.com/Consolette/Consolette/commit/b6aeb0e9))
+- **table**: keep the words of several lines apart in one row ([ff253b81](https://github.com/Consolette/Consolette/commit/ff253b81))
+- **terminal**: take the width of a pipe from COLUMNS in every shell ([790ac435](https://github.com/Consolette/Consolette/commit/790ac435))
+- **theme**: keep the hue of a color in terminals with 16 colors ([2ecc4b5d](https://github.com/Consolette/Consolette/commit/2ecc4b5d))
+
+</details>
+
+### ⚡ Faster and smaller
+
+- keep 190 KB of .NET out of every native program ([c885eeae](https://github.com/Consolette/Consolette/commit/c885eeae))
+- read a color code with very many numbers quickly ([a7423cdf](https://github.com/Consolette/Consolette/commit/a7423cdf))
+- **input**: take a very long text over a connection without a stop ([f31f2964](https://github.com/Consolette/Consolette/commit/f31f2964))
+- **input**: take a pasted text of any length at once ([103ea187](https://github.com/Consolette/Consolette/commit/103ea187))
+- **table**: carry very large numbers only where a program has them ([f599f82c](https://github.com/Consolette/Consolette/commit/f599f82c))
+- **terminal**: ask the terminal only for what a program looks at ([d6f88c8b](https://github.com/Consolette/Consolette/commit/d6f88c8b))
+
+### 📚 Documents
+
+<details>
+<summary>Show all 19</summary>
+
+- say how to come from 0.1 to 0.2 ([835ef80f](https://github.com/Consolette/Consolette/commit/835ef80f))
+- answer two questions of a first reader ([b80d0bf1](https://github.com/Consolette/Consolette/commit/b80d0bf1))
+- let the programs to copy answer more questions ([9eac1d81](https://github.com/Consolette/Consolette/commit/9eac1d81))
+- give people a program through SSH and nothing else ([9d273483](https://github.com/Consolette/Consolette/commit/9d273483))
+- add five programs to copy ([667ca8ae](https://github.com/Consolette/Consolette/commit/667ca8ae))
+- say which files may have more than 850 lines ([eeba3567](https://github.com/Consolette/Consolette/commit/eeba3567))
+- compile the examples that editors show ([6a07add5](https://github.com/Consolette/Consolette/commit/6a07add5))
+- show the new square logo on the website and nuget.org ([eb03c2ca](https://github.com/Consolette/Consolette/commit/eb03c2ca))
+- move the project to the organization Consolette ([7406ba63](https://github.com/Consolette/Consolette/commit/7406ba63))
+- give the readme a logo and a better beginning ([f8bf5522](https://github.com/Consolette/Consolette/commit/f8bf5522))
+- **showcase**: show UI.Serve on a page of its own ([8e4661ce](https://github.com/Consolette/Consolette/commit/8e4661ce))
+- **site**: give every task one line of code on a page ([7d75ef1c](https://github.com/Consolette/Consolette/commit/7d75ef1c))
+- **site**: show the programs to copy with their films ([eacac117](https://github.com/Consolette/Consolette/commit/eacac117))
+- **site**: say that cui table --group comes with the next version ([51bf328c](https://github.com/Consolette/Consolette/commit/51bf328c))
+- **site**: show whole lines of the shell and the AI tools on a phone ([de9ee1e5](https://github.com/Consolette/Consolette/commit/de9ee1e5))
+- **site**: copy what is marked in a component of the page ([2d55ea95](https://github.com/Consolette/Consolette/commit/2d55ea95))
+- **site**: list all options of every component ([6d203e49](https://github.com/Consolette/Consolette/commit/6d203e49))
+- **site**: show a picture where somebody shares a link ([93c6d676](https://github.com/Consolette/Consolette/commit/93c6d676))
+- **site**: build the website anew, with live dashboards ([e76a364f](https://github.com/Consolette/Consolette/commit/e76a364f))
+
+</details>
+
+🔧 And 51 changes inside of the project: tests, builds and tidying up.
+
+[All changes since v0.1.0](https://github.com/Consolette/Consolette/compare/v0.1.0...v0.2.0)
 
 ## 0.1.0 – 2026-12-29
 
